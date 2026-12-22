@@ -1141,7 +1141,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 3001,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_klaerwerk_gelaende"
+      "pavedZoneId": "pz_klaerwerk_gelaende",
+      "archetypeRef": "buildings/archetypes/building_archetype_pump_kiosk.json"
     },
     {
       "id": "kw_pump_kiosk_2",
@@ -1163,7 +1164,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 3002,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_klaerwerk_gelaende"
+      "pavedZoneId": "pz_klaerwerk_gelaende",
+      "archetypeRef": "buildings/archetypes/building_archetype_pump_kiosk.json"
     },
     {
       "id": "kw_werk_garage",
@@ -1185,7 +1187,8 @@
       "damageLevel": "intact",
       "clutterSeed": 3003,
       "lotType": "garage_annex",
-      "pavedZoneId": "pz_klaerwerk_gelaende"
+      "pavedZoneId": "pz_klaerwerk_gelaende",
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "kw_schleuse_hut",
@@ -1207,7 +1210,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 3004,
       "lotType": "garden_shed",
-      "pavedZoneId": "pz_schleusen_hof"
+      "pavedZoneId": "pz_schleusen_hof",
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kw_res_nw1",
@@ -1255,12 +1259,22 @@
       ],
       "walkway": {
         "start": [
-          96.4,
+          103.0,
           362.65
         ],
         "end": [
-          96.4,
+          103.0,
           379.0
+        ],
+        "points": [
+          [
+            103.0,
+            362.65
+          ],
+          [
+            103.0,
+            379.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1274,7 +1288,8 @@
           378.85
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kw_res_nw2",
@@ -1322,12 +1337,26 @@
       ],
       "walkway": {
         "start": [
-          136.4,
+          150.0,
           362.65
         ],
         "end": [
-          136.4,
-          379.0
+          148.0,
+          384.0
+        ],
+        "points": [
+          [
+            150.0,
+            362.65
+          ],
+          [
+            150.0,
+            384.0
+          ],
+          [
+            148.0,
+            384.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1341,7 +1370,8 @@
           378.85
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_bungalow.json"
     },
     {
       "id": "kw_res_nw3",
@@ -1389,12 +1419,26 @@
       ],
       "walkway": {
         "start": [
-          176.4,
+          175.2,
           362.65
         ],
         "end": [
-          176.4,
-          379.0
+          176.0,
+          382.0
+        ],
+        "points": [
+          [
+            175.2,
+            362.65
+          ],
+          [
+            175.2,
+            382.0
+          ],
+          [
+            176.0,
+            382.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1408,7 +1452,8 @@
           378.85
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_doppelhaus.json"
     },
     {
       "id": "kw_res_nw4",
@@ -1424,7 +1469,7 @@
         10.0
       ],
       "rotationY": 90,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "plaster_terracotta",
       "damageLevel": "boarded",
@@ -1456,12 +1501,26 @@
       ],
       "walkway": {
         "start": [
-          234.16,
-          432.67
+          234.2,
+          433.67
         ],
         "end": [
-          211.46,
-          433.58
+          206.0,
+          434.0
+        ],
+        "points": [
+          [
+            234.2,
+            433.67
+          ],
+          [
+            206.0,
+            434.8
+          ],
+          [
+            206.0,
+            434.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1475,7 +1534,8 @@
           421.99
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kw_res_nw5",
@@ -1523,12 +1583,26 @@
       ],
       "walkway": {
         "start": [
-          179.4,
+          178.2,
           349.35
         ],
         "end": [
-          179.4,
-          330.0
+          179.0,
+          325.0
+        ],
+        "points": [
+          [
+            178.2,
+            349.35
+          ],
+          [
+            178.2,
+            325.0
+          ],
+          [
+            179.0,
+            325.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1542,7 +1616,8 @@
           330.15
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "kg_01",
@@ -1590,15 +1665,26 @@
       ],
       "walkway": {
         "start": [
-          112.0,
+          115.0,
           191.05
         ],
         "end": [
-          112.0,
-          211.0
+          115.0,
+          213.0
+        ],
+        "points": [
+          [
+            115.0,
+            191.05
+          ],
+          [
+            115.0,
+            213.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_02",
@@ -1646,15 +1732,30 @@
       ],
       "walkway": {
         "start": [
-          166.0,
+          163.2,
           191.05
         ],
         "end": [
-          166.0,
-          211.0
+          164.0,
+          212.0
+        ],
+        "points": [
+          [
+            163.2,
+            191.05
+          ],
+          [
+            163.2,
+            212.0
+          ],
+          [
+            164.0,
+            212.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_gewaechshaus_schuppen.json"
     },
     {
       "id": "kg_03",
@@ -1703,14 +1804,25 @@
       "walkway": {
         "start": [
           143.75,
-          236.0
+          237.0
         ],
         "end": [
           125.0,
-          236.0
+          237.0
+        ],
+        "points": [
+          [
+            143.75,
+            237.0
+          ],
+          [
+            125.0,
+            237.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_04",
@@ -1759,14 +1871,25 @@
       "walkway": {
         "start": [
           143.75,
-          254.0
+          253.0
         ],
         "end": [
           125.0,
-          254.0
+          253.0
+        ],
+        "points": [
+          [
+            143.75,
+            253.0
+          ],
+          [
+            125.0,
+            253.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_05",
@@ -1814,15 +1937,26 @@
       ],
       "walkway": {
         "start": [
-          174.0,
+          177.0,
           268.25
         ],
         "end": [
-          174.0,
-          291.0
+          177.0,
+          293.0
+        ],
+        "points": [
+          [
+            177.0,
+            268.25
+          ],
+          [
+            177.0,
+            293.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_06",
@@ -1870,15 +2004,30 @@
       ],
       "walkway": {
         "start": [
-          214.0,
+          211.2,
           268.25
         ],
         "end": [
-          214.0,
-          291.0
+          212.0,
+          292.0
+        ],
+        "points": [
+          [
+            211.2,
+            268.25
+          ],
+          [
+            211.2,
+            292.0
+          ],
+          [
+            212.0,
+            292.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_gewaechshaus_schuppen.json"
     },
     {
       "id": "kg_07",
@@ -1926,15 +2075,26 @@
       ],
       "walkway": {
         "start": [
-          134.0,
+          133.0,
           180.95
         ],
         "end": [
-          134.0,
+          133.0,
           161.0
         ],
+        "points": [
+          [
+            133.0,
+            180.95
+          ],
+          [
+            133.0,
+            161.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_08",
@@ -1982,15 +2142,26 @@
       ],
       "walkway": {
         "start": [
-          166.0,
+          167.0,
           180.95
         ],
         "end": [
-          166.0,
+          167.0,
           161.0
         ],
+        "points": [
+          [
+            167.0,
+            180.95
+          ],
+          [
+            167.0,
+            161.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_09",
@@ -2038,15 +2209,26 @@
       ],
       "walkway": {
         "start": [
-          196.0,
+          195.0,
           180.95
         ],
         "end": [
-          196.0,
+          195.0,
           161.0
         ],
+        "points": [
+          [
+            195.0,
+            180.95
+          ],
+          [
+            195.0,
+            161.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_10",
@@ -2095,14 +2277,25 @@
       "walkway": {
         "start": [
           157.9,
-          102.0
+          101.0
         ],
         "end": [
           137.0,
-          102.0
+          101.0
+        ],
+        "points": [
+          [
+            157.9,
+            101.0
+          ],
+          [
+            137.0,
+            101.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_11",
@@ -2150,15 +2343,26 @@
       ],
       "walkway": {
         "start": [
-          190.0,
+          187.0,
           125.9
         ],
         "end": [
-          190.0,
+          187.0,
           105.0
         ],
+        "points": [
+          [
+            187.0,
+            125.9
+          ],
+          [
+            187.0,
+            105.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_gewaechshaus_schuppen.json"
     },
     {
       "id": "kg_12",
@@ -2207,14 +2411,25 @@
       "walkway": {
         "start": [
           226.1,
-          146.0
+          149.0
         ],
         "end": [
-          251.0,
-          146.0
+          253.0,
+          149.0
+        ],
+        "points": [
+          [
+            226.1,
+            149.0
+          ],
+          [
+            253.0,
+            149.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_13",
@@ -2262,15 +2477,26 @@
       ],
       "walkway": {
         "start": [
-          265.75,
-          216.01
+          265.76,
+          215.99
         ],
         "end": [
-          257.91,
-          213.33
+          257.0,
+          213.0
+        ],
+        "points": [
+          [
+            265.76,
+            215.99
+          ],
+          [
+            257.0,
+            213.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_14",
@@ -2318,15 +2544,26 @@
       ],
       "walkway": {
         "start": [
-          283.02,
-          208.12
+          282.0,
+          211.11
         ],
         "end": [
-          308.09,
-          216.67
+          311.0,
+          221.0
+        ],
+        "points": [
+          [
+            282.0,
+            211.11
+          ],
+          [
+            311.0,
+            221.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_15",
@@ -2374,15 +2611,26 @@
       ],
       "walkway": {
         "start": [
-          302.08,
-          146.86
+          300.22,
+          149.18
         ],
         "end": [
-          289.9,
-          137.12
+          285.0,
+          137.0
+        ],
+        "points": [
+          [
+            300.22,
+            149.18
+          ],
+          [
+            285.0,
+            137.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_16",
@@ -2430,15 +2678,26 @@
       ],
       "walkway": {
         "start": [
-          349.62,
-          94.32
+          348.67,
+          95.19
         ],
         "end": [
-          345.32,
-          89.62
+          343.0,
+          89.0
+        ],
+        "points": [
+          [
+            348.67,
+            95.19
+          ],
+          [
+            343.0,
+            89.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kw_d_kiosk4",
@@ -2460,7 +2719,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7001,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_klaerwerk_gelaende"
+      "pavedZoneId": "pz_klaerwerk_gelaende",
+      "archetypeRef": "buildings/archetypes/building_archetype_pump_kiosk.json"
     },
     {
       "id": "kw_d_schleuse2",
@@ -2482,7 +2742,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7003,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_schleusen_hof"
+      "pavedZoneId": "pz_schleusen_hof",
+      "archetypeRef": "buildings/archetypes/building_archetype_pump_kiosk.json"
     },
     {
       "id": "kw_d_verein2",
@@ -2504,7 +2765,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7004,
       "lotType": "garden_shed",
-      "pavedZoneId": "pz_vereins_parkplatz"
+      "pavedZoneId": "pz_vereins_parkplatz",
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kw_d_nw1",
@@ -2552,12 +2814,22 @@
       ],
       "walkway": {
         "start": [
-          68.9,
+          75.0,
           362.65
         ],
         "end": [
-          68.9,
+          75.0,
           379.0
+        ],
+        "points": [
+          [
+            75.0,
+            362.65
+          ],
+          [
+            75.0,
+            379.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2571,7 +2843,8 @@
           378.85
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kw_d_nw2",
@@ -2619,12 +2892,26 @@
       ],
       "walkway": {
         "start": [
-          152.9,
+          165.5,
           349.35
         ],
         "end": [
-          152.9,
-          331.0
+          164.0,
+          326.0
+        ],
+        "points": [
+          [
+            165.5,
+            349.35
+          ],
+          [
+            165.5,
+            326.0
+          ],
+          [
+            164.0,
+            326.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2638,7 +2925,8 @@
           331.15
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_bungalow.json"
     },
     {
       "id": "kw_d_nw3",
@@ -2686,12 +2974,26 @@
       ],
       "walkway": {
         "start": [
-          206.9,
+          205.2,
           349.35
         ],
         "end": [
-          206.9,
-          331.0
+          206.0,
+          326.0
+        ],
+        "points": [
+          [
+            205.2,
+            349.35
+          ],
+          [
+            205.2,
+            326.0
+          ],
+          [
+            206.0,
+            326.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2705,7 +3007,8 @@
           331.15
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kw_d_nw4",
@@ -2753,12 +3056,22 @@
       ],
       "walkway": {
         "start": [
-          208.9,
+          213.0,
           362.65
         ],
         "end": [
-          208.9,
+          213.0,
           379.0
+        ],
+        "points": [
+          [
+            213.0,
+            362.65
+          ],
+          [
+            213.0,
+            379.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2772,7 +3085,8 @@
           378.85
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kw_d_nw5",
@@ -2820,12 +3134,26 @@
       ],
       "walkway": {
         "start": [
-          235.23,
-          459.33
+          235.29,
+          460.83
         ],
         "end": [
-          216.36,
-          460.08
+          211.0,
+          461.0
+        ],
+        "points": [
+          [
+            235.29,
+            460.83
+          ],
+          [
+            211.0,
+            461.8
+          ],
+          [
+            211.0,
+            461.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2839,7 +3167,8 @@
           451.57
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "kw_d_nw6",
@@ -2887,12 +3216,26 @@
       ],
       "walkway": {
         "start": [
-          239.12,
-          525.82
+          238.35,
+          512.48
         ],
         "end": [
-          217.64,
-          527.06
+          212.0,
+          516.0
+        ],
+        "points": [
+          [
+            238.35,
+            512.48
+          ],
+          [
+            212.0,
+            514.0
+          ],
+          [
+            212.0,
+            516.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2906,7 +3249,8 @@
           516.31
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_bungalow.json"
     },
     {
       "id": "kw_d_nw7",
@@ -2954,15 +3298,26 @@
       ],
       "walkway": {
         "start": [
-          252.57,
-          519.35
+          252.61,
+          520.18
         ],
         "end": [
-          272.78,
-          518.19
+          273.0,
+          519.0
+        ],
+        "points": [
+          [
+            252.61,
+            520.18
+          ],
+          [
+            273.0,
+            519.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_pump_kiosk.json"
     },
     {
       "id": "kw_d_nw8",
@@ -3010,15 +3365,26 @@
       ],
       "walkway": {
         "start": [
-          346.0,
+          347.0,
           501.55
         ],
         "end": [
-          346.0,
+          347.0,
           511.0
         ],
+        "points": [
+          [
+            347.0,
+            501.55
+          ],
+          [
+            347.0,
+            511.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_pump_kiosk.json"
     },
     {
       "id": "kw_d_nw9",
@@ -3066,15 +3432,26 @@
       ],
       "walkway": {
         "start": [
-          394.0,
+          393.0,
           501.55
         ],
         "end": [
-          394.0,
+          393.0,
           511.0
         ],
+        "points": [
+          [
+            393.0,
+            501.55
+          ],
+          [
+            393.0,
+            511.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_pump_kiosk.json"
     },
     {
       "id": "kg_d_01",
@@ -3123,14 +3500,25 @@
       "walkway": {
         "start": [
           92.2,
-          214.0
+          215.0
         ],
         "end": [
           77.0,
-          214.0
+          215.0
+        ],
+        "points": [
+          [
+            92.2,
+            215.0
+          ],
+          [
+            77.0,
+            215.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_d_02",
@@ -3179,14 +3567,25 @@
       "walkway": {
         "start": [
           92.2,
-          238.0
+          235.0
         ],
         "end": [
           77.0,
-          238.0
+          235.0
+        ],
+        "points": [
+          [
+            92.2,
+            235.0
+          ],
+          [
+            77.0,
+            235.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_gewaechshaus_schuppen.json"
     },
     {
       "id": "kg_d_03",
@@ -3235,14 +3634,25 @@
       "walkway": {
         "start": [
           92.2,
-          262.0
+          263.0
         ],
         "end": [
           77.0,
-          262.0
+          263.0
+        ],
+        "points": [
+          [
+            92.2,
+            263.0
+          ],
+          [
+            77.0,
+            263.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_d_04",
@@ -3290,15 +3700,26 @@
       ],
       "walkway": {
         "start": [
-          114.0,
+          111.0,
           267.8
         ],
         "end": [
-          114.0,
-          283.0
+          111.0,
+          285.0
+        ],
+        "points": [
+          [
+            111.0,
+            267.8
+          ],
+          [
+            111.0,
+            285.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_d_05",
@@ -3346,15 +3767,26 @@
       ],
       "walkway": {
         "start": [
-          174.0,
+          171.0,
           263.75
         ],
         "end": [
-          174.0,
+          171.0,
           247.0
         ],
+        "points": [
+          [
+            171.0,
+            263.75
+          ],
+          [
+            171.0,
+            247.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_gewaechshaus_schuppen.json"
     },
     {
       "id": "kg_d_06",
@@ -3402,15 +3834,26 @@
       ],
       "walkway": {
         "start": [
-          166.0,
+          163.0,
           268.25
         ],
         "end": [
-          166.0,
-          275.0
+          163.0,
+          277.0
+        ],
+        "points": [
+          [
+            163.0,
+            268.25
+          ],
+          [
+            163.0,
+            277.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_d_07",
@@ -3458,15 +3901,26 @@
       ],
       "walkway": {
         "start": [
-          236.0,
+          239.0,
           268.25
         ],
         "end": [
-          236.0,
-          291.0
+          239.0,
+          293.0
+        ],
+        "points": [
+          [
+            239.0,
+            268.25
+          ],
+          [
+            239.0,
+            293.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_d_08",
@@ -3515,14 +3969,25 @@
       "walkway": {
         "start": [
           92.2,
-          152.0
+          151.0
         ],
         "end": [
           77.0,
-          152.0
+          151.0
+        ],
+        "points": [
+          [
+            92.2,
+            151.0
+          ],
+          [
+            77.0,
+            151.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_d_10",
@@ -3570,15 +4035,26 @@
       ],
       "walkway": {
         "start": [
-          112.0,
+          113.0,
           126.2
         ],
         "end": [
-          112.0,
+          113.0,
           111.0
         ],
+        "points": [
+          [
+            113.0,
+            126.2
+          ],
+          [
+            113.0,
+            111.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_d_11",
@@ -3626,15 +4102,26 @@
       ],
       "walkway": {
         "start": [
-          134.0,
+          137.0,
           129.8
         ],
         "end": [
-          134.0,
-          141.0
+          137.0,
+          143.0
+        ],
+        "points": [
+          [
+            137.0,
+            129.8
+          ],
+          [
+            137.0,
+            143.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_d_12",
@@ -3682,15 +4169,26 @@
       ],
       "walkway": {
         "start": [
-          184.0,
+          181.0,
           130.1
         ],
         "end": [
-          184.0,
-          141.0
+          181.0,
+          143.0
+        ],
+        "points": [
+          [
+            181.0,
+            130.1
+          ],
+          [
+            181.0,
+            143.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_d_13",
@@ -3738,15 +4236,26 @@
       ],
       "walkway": {
         "start": [
-          222.0,
+          219.0,
           125.9
         ],
         "end": [
-          222.0,
+          219.0,
           105.0
         ],
+        "points": [
+          [
+            219.0,
+            125.9
+          ],
+          [
+            219.0,
+            105.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_gewaechshaus_schuppen.json"
     },
     {
       "id": "kg_d_15",
@@ -3794,15 +4303,26 @@
       ],
       "walkway": {
         "start": [
-          271.18,
-          242.86
+          271.99,
+          240.47
         ],
         "end": [
-          294.09,
-          250.67
+          297.0,
+          249.0
+        ],
+        "points": [
+          [
+            271.99,
+            240.47
+          ],
+          [
+            297.0,
+            249.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "kg_d_18",
@@ -3850,15 +4370,26 @@
       ],
       "walkway": {
         "start": [
-          414.7,
-          153.77
+          415.0,
+          156.64
         ],
         "end": [
-          428.63,
-          152.35
+          431.0,
+          155.0
+        ],
+        "points": [
+          [
+            415.0,
+            156.64
+          ],
+          [
+            431.0,
+            155.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     }
   ],
   "playerSpawns": [
@@ -4124,6 +4655,8 @@
     }
   ],
   "worldDetails": {
-    "minReliefMeters": 14.0
+    "minReliefMeters": 14.0,
+    "pipelineVersion": 4,
+    "zeroFakeFillers": true
   }
 }

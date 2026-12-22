@@ -1,0 +1,280 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_munitionsdepot",
+  "displayName": "Militär-Munitionsdepot West",
+  "sectorId": "sector_05_bahnhof",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 7,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 156.0,
+    "baseY": 12.4,
+    "centerZ": 412.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Checkpoint-Hof (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true,
+      "beltCornice": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "security_airlock": {
+      "label": "Blast-Schleuse",
+      "roomType": "security_airlock",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "ammo_bunker": {
+      "label": "Munitions-Bunker",
+      "roomType": "ammo_bunker",
+      "lootTier": "weapon_high",
+      "antidoteEligible": false
+    },
+    "armory": {
+      "label": "Waffenkammer",
+      "roomType": "armory",
+      "lootTier": "weapon_high",
+      "antidoteEligible": false
+    },
+    "guard_room": {
+      "label": "Wachraum",
+      "roomType": "guard_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Blast-Schleuse, Munitions-Bunker & Waffenkammer)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "security_airlock",
+          "ammo_bunker",
+          "ammo_bunker",
+          "ammo_bunker",
+          "ammo_bunker"
+        ],
+        [
+          "security_airlock",
+          "security_airlock",
+          "security_airlock",
+          "ammo_bunker",
+          "ammo_bunker",
+          "ammo_bunker",
+          "ammo_bunker"
+        ],
+        [
+          "security_airlock",
+          "security_airlock",
+          "security_airlock",
+          "ammo_bunker",
+          "ammo_bunker",
+          "ammo_bunker",
+          "ammo_bunker"
+        ],
+        [
+          "armory",
+          "armory",
+          "armory",
+          "armory",
+          "guard_room",
+          "guard_room",
+          "guard_room"
+        ],
+        [
+          "armory",
+          "armory",
+          "armory",
+          "armory",
+          "guard_room",
+          "guard_room",
+          "guard_room"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Blast-Tor Süd"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Notausgang Ost"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 6,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Munitions-Paletten"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Waffen-Racks"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Taktik-Koffer"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 5,
+    "zones": [
+      {
+        "zoneId": "f0_depot_bunker",
+        "floorIndex": 0,
+        "rooms": [
+          "ammo_bunker",
+          "armory"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      },
+      {
+        "zoneId": "f0_depot_guard",
+        "floorIndex": 0,
+        "rooms": [
+          "security_airlock",
+          "guard_room"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      }
+    ]
+  },
+  "stairs": []
+}

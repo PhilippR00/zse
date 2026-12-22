@@ -1,0 +1,236 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_trafo_nord",
+  "displayName": "Trafo- & Notstromhaus Nord",
+  "sectorId": "sector_03_klaerwerk",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 212.0,
+    "baseY": 14.7,
+    "centerZ": 488.0,
+    "rotationY": 0.0,
+    "frontSide": "E",
+    "frontStreetLabel": "Uferstraße (Osten)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "hv_transformer": {
+      "label": "Traforaum",
+      "roomType": "hv_transformer",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "switchgear_room": {
+      "label": "Schaltwarte",
+      "roomType": "switchgear_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "generator_hall": {
+      "label": "Diesel-Notstrom",
+      "roomType": "generator_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Trafo, Schaltwarte & Diesel-Notstrom)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer",
+          "generator_hall",
+          "generator_hall",
+          "generator_hall"
+        ],
+        [
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer",
+          "generator_hall",
+          "generator_hall",
+          "generator_hall"
+        ],
+        [
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer",
+          "generator_hall",
+          "generator_hall",
+          "generator_hall"
+        ],
+        [
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room"
+        ],
+        [
+          "",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Generator-Tor"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Wartungstür Nische"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Trafo-Zugang"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 5,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Schaltwarten-Elektronik"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Diesel- & Werkzeug-Kiste"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 1,
+    "buildingMaxEnemies": 3,
+    "zones": [
+      {
+        "zoneId": "f0_trafo",
+        "floorIndex": 0,
+        "rooms": [
+          "hv_transformer",
+          "switchgear_room",
+          "generator_hall"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      }
+    ]
+  },
+  "stairs": []
+}

@@ -1,0 +1,385 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_feldlazarett",
+  "displayName": "Feld-Lazarett & Evakuierungs-Triage",
+  "sectorId": "sector_05_bahnhof",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 9,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 184.0,
+    "baseY": 11.55,
+    "centerZ": 232.0,
+    "rotationY": 0.0,
+    "frontSide": "N",
+    "frontStreetLabel": "Checkpoint-Achse (Norden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Plaster_MutedSage",
+    "interiorWallMaterial": "Mat_Interior_WallSage",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true,
+      "entranceCanopy": true
+    },
+    "heroLandmark": "Lazarett_MilitaryTent"
+  },
+  "rooms": {
+    "triage_airlock": {
+      "label": "Triage-Schleuse",
+      "roomType": "triage_airlock",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "triage_ward": {
+      "label": "Sichtung & Triage",
+      "roomType": "triage_ward",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "field_hospital": {
+      "label": "Behandlungs-Halle",
+      "roomType": "field_hospital",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "med_vault": {
+      "label": "Medikamenten-Safe",
+      "roomType": "med_vault",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "triage_supply": {
+      "label": "Sanitäts-Lager",
+      "roomType": "triage_supply",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Triage-Schleuse, Behandlung & Medikamenten-Safe)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_airlock",
+          "triage_airlock",
+          "triage_airlock",
+          "med_vault",
+          "med_vault",
+          "med_vault"
+        ],
+        [
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_airlock",
+          "triage_airlock",
+          "triage_airlock",
+          "med_vault",
+          "med_vault",
+          "med_vault"
+        ],
+        [
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "",
+          "",
+          "",
+          "med_vault",
+          "med_vault",
+          "med_vault"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Triage-Schleuse Nord"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Rettungstor West"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Notausgang Süd"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Lieferung Ost"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BROKEN"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "S",
+          "kind": "OPEN"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "S",
+          "kind": "OPEN"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 8,
+          "z": 5,
+          "kind": "LOOT_MED",
+          "label": "Antidot-Tresor"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "kind": "LOOT_MED",
+          "label": "Triage-Gegenmittel"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "kind": "LOOT_MED",
+          "label": "OP-Medizinkiste"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Feldverbände"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 3,
+    "buildingMaxEnemies": 6,
+    "zones": [
+      {
+        "zoneId": "f0_laz_triage",
+        "floorIndex": 0,
+        "rooms": [
+          "triage_airlock",
+          "triage_ward",
+          "field_hospital"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      {
+        "zoneId": "f0_laz_vault",
+        "floorIndex": 0,
+        "rooms": [
+          "med_vault",
+          "triage_supply"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": []
+}

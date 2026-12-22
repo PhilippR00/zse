@@ -1,0 +1,458 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_altstadt_buergerhaus_schmal",
+  "archetypeId": "arch_altstadt_buergerhaus_schmal",
+  "buildingRole": "residential_archetype",
+  "displayName": "Schmales Altstadt-Gassenhaus",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 5,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "N",
+    "frontStreetLabel": "Altstadt-Gasse"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
+    "upperExteriorMaterial": "Mat_Plaster_WarmSand",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_WoodFloor",
+    "roofStyle": "gable_slate",
+    "roofMaterial": "Mat_RoofSlate",
+    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "facadeAccents": {
+      "shutters": true,
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Flur OG",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "entry_hall": {
+      "label": "Diele",
+      "roomType": "entry_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "corner_shop": {
+      "label": "Gassenladen",
+      "roomType": "corner_shop",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "pantry": {
+      "label": "Kammer",
+      "roomType": "pantry",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "apartment_living": {
+      "label": "Wohnen",
+      "roomType": "apartment_living",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "apartment_bed": {
+      "label": "Schlafen",
+      "roomType": "apartment_bed",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "bathroom": {
+      "label": "Bad",
+      "roomType": "bathroom",
+      "lootTier": "none",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Diele & Gassenladen)",
+      "tiles": [
+        [
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          ""
+        ],
+        [
+          "entry_hall",
+          "entry_hall",
+          "pantry",
+          "pantry",
+          "pantry"
+        ],
+        [
+          "entry_hall",
+          "entry_hall",
+          "corner_shop",
+          "corner_shop",
+          "corner_shop"
+        ],
+        [
+          "entry_hall",
+          "entry_hall",
+          "corner_shop",
+          "corner_shop",
+          "corner_shop"
+        ],
+        [
+          "entry_hall",
+          "entry_hall",
+          "corner_shop",
+          "corner_shop",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Eingang Nord"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Hoftür Ost"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 4,
+          "z": 3,
+          "kind": "LOOT_SUPPLY",
+          "label": "Regal-Vorrat",
+          "householdLoot": true
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "OG (Wohnung)",
+      "tiles": [
+        [
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "apartment_living",
+          "apartment_living",
+          "apartment_bed",
+          "apartment_bed",
+          "bathroom"
+        ],
+        [
+          "apartment_living",
+          "apartment_living",
+          "apartment_bed",
+          "apartment_bed",
+          "bathroom"
+        ],
+        [
+          "apartment_living",
+          "apartment_living",
+          "apartment_bed",
+          "apartment_bed",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 3,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Wohnung",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 2,
+    "spawnChance": 0.2,
+    "zones": [
+      {
+        "zoneId": "f0_res",
+        "floorIndex": 0,
+        "rooms": [
+          "entry_hall",
+          "corner_shop",
+          "pantry"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.75,
+        "runnerWeight": 0.25
+      },
+      {
+        "zoneId": "f1_res",
+        "floorIndex": 1,
+        "rooms": [
+          "apartment_living",
+          "apartment_bed",
+          "corridor"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.75,
+        "runnerWeight": 0.25
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          3,
+          0
+        ]
+      ],
+      "bottomEntryCell": [
+        0,
+        0
+      ],
+      "topLandingCell": [
+        4,
+        0
+      ],
+      "direction": "E"
+    }
+  ]
+}

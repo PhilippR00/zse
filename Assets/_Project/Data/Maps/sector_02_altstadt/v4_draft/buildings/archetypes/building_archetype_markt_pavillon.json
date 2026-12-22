@@ -1,0 +1,180 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_markt_pavillon",
+  "archetypeId": "arch_markt_pavillon",
+  "buildingRole": "commercial_archetype",
+  "displayName": "Altstadt-Marktpavillon",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 4,
+  "gridDepth": 3,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Altstadt-Marktplatz"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_WoodWeathered",
+    "upperExteriorMaterial": "Mat_WoodWeathered",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_WoodFloor",
+    "roofStyle": "hip_brown",
+    "roofMaterial": "Mat_RoofTiles_WeatheredBrown",
+    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "facadeAccents": {
+      "gutters": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "market_stall": {
+      "label": "Marktstand",
+      "roomType": "market_stall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Marktpavillon)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "market_stall",
+          "market_stall",
+          "market_stall",
+          ""
+        ],
+        [
+          "market_stall",
+          "market_stall",
+          "market_stall",
+          "market_stall"
+        ],
+        [
+          "market_stall",
+          "market_stall",
+          "market_stall",
+          "market_stall"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Stand-Eingang Süd"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Stand-Eingang Nord"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 2,
+          "kind": "LOOT_SUPPLY",
+          "label": "Markt-Kisten",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 1,
+    "spawnChance": 0.15,
+    "zones": [
+      {
+        "zoneId": "f0_stall",
+        "floorIndex": 0,
+        "rooms": [
+          "market_stall"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.8,
+        "runnerWeight": 0.2
+      }
+    ]
+  },
+  "stairs": []
+}

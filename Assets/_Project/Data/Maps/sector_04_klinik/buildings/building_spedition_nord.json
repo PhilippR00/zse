@@ -1,0 +1,326 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_spedition_nord",
+  "displayName": "Spedition & Laderampe Nord",
+  "sectorId": "sector_04_klinik",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 10,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 476.0,
+    "baseY": 14.4,
+    "centerZ": 474.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Gewerbepark-Achse (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_CorrugatedMetal",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Concrete",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": "Gewerbe_LoadingDock"
+  },
+  "rooms": {
+    "logistics_hall": {
+      "label": "Speditionshalle",
+      "roomType": "logistics_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "loading_dock": {
+      "label": "Versandrampe",
+      "roomType": "loading_dock",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "workshop_office": {
+      "label": "Dispo-Büro",
+      "roomType": "workshop_office",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "workshop_parts": {
+      "label": "Teile-Lager",
+      "roomType": "workshop_parts",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Speditionshalle, Versandrampe & Dispo)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "loading_dock",
+          "loading_dock",
+          "workshop_office",
+          "workshop_office"
+        ],
+        [
+          "",
+          "",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "loading_dock",
+          "loading_dock",
+          "workshop_office",
+          "workshop_office"
+        ],
+        [
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "loading_dock",
+          "loading_dock",
+          "workshop_office",
+          "workshop_office"
+        ],
+        [
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "loading_dock",
+          "loading_dock",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "loading_dock",
+          "loading_dock",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "loading_dock",
+          "loading_dock",
+          "workshop_parts",
+          "workshop_parts"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Rampe West"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Hof-Tor Süd"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Rampe Nord"
+        },
+        {
+          "x": 9,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Büro Ost"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 5,
+          "kind": "LOOT_SUPPLY",
+          "label": "Paletten-Vorräte"
+        },
+        {
+          "x": 9,
+          "z": 5,
+          "kind": "LOOT_SUPPLY",
+          "label": "KFZ-Teile"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "kind": "LOOT_TECH",
+          "label": "Dispo-Rechner"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 5,
+    "zones": [
+      {
+        "zoneId": "f0_sped",
+        "floorIndex": 0,
+        "rooms": [
+          "logistics_hall",
+          "loading_dock",
+          "workshop_office",
+          "workshop_parts"
+        ],
+        "minCount": 2,
+        "maxCount": 5,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": []
+}

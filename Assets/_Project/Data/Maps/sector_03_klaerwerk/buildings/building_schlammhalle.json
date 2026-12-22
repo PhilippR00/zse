@@ -1,0 +1,296 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_schlammhalle",
+  "displayName": "Schlamm-Trockenhalle & Werkhof",
+  "sectorId": "sector_03_klaerwerk",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 9,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 276.0,
+    "baseY": 11.55,
+    "centerZ": 356.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Klärwerk-Zufahrt (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_CorrugatedMetal",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_shed",
+    "roofMaterial": "Mat_CorrugatedMetal",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "sludge_bay": {
+      "label": "Trockenhalle",
+      "roomType": "sludge_bay",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "chemical_storage": {
+      "label": "Chemikalienlager",
+      "roomType": "chemical_storage",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "workshop_parts": {
+      "label": "Werkstatt-Bucht",
+      "roomType": "workshop_parts",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Laderampe, Trockenhalle, Chemikalien & Werkstatt)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "workshop_parts",
+          "workshop_parts",
+          "",
+          ""
+        ],
+        [
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage"
+        ],
+        [
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage"
+        ],
+        [
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 7,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Laderampe Werkstatt"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Nebentor West"
+        },
+        {
+          "x": 8,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Chemikalien-Tor Ost"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_BROKEN"
+        },
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "IBC-Chemietank"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Fässer & Filter"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "kind": "LOOT_TECH",
+          "label": "Werkbank-Ersatzteile"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 4,
+    "zones": [
+      {
+        "zoneId": "f0_sludge",
+        "floorIndex": 0,
+        "rooms": [
+          "sludge_bay",
+          "chemical_storage",
+          "workshop_parts"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      }
+    ]
+  },
+  "stairs": []
+}

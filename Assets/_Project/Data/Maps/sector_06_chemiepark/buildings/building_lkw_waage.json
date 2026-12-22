@@ -1,0 +1,263 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_lkw_waage",
+  "displayName": "LKW-Waage & Versand-Büro West",
+  "sectorId": "sector_06_chemiepark",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 7,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 94.0,
+    "baseY": 12.3,
+    "centerZ": 412.0,
+    "rotationY": 0.0,
+    "frontSide": "E",
+    "frontStreetLabel": "Anlieferungs-Straße West (Osten)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "weighbridge_office": {
+      "label": "Wiege-Büro",
+      "roomType": "weighbridge_office",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "loading_dock": {
+      "label": "Lagerhalle",
+      "roomType": "loading_dock",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "break_room": {
+      "label": "Pausenraum",
+      "roomType": "break_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Wiege-Büro, Lagerhalle & Pause)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "break_room",
+          "break_room",
+          "",
+          ""
+        ],
+        [
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "break_room",
+          "break_room",
+          "",
+          ""
+        ],
+        [
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "weighbridge_office",
+          "weighbridge_office",
+          "weighbridge_office",
+          "weighbridge_office"
+        ],
+        [
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "weighbridge_office",
+          "weighbridge_office",
+          "weighbridge_office",
+          "weighbridge_office"
+        ],
+        [
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "weighbridge_office",
+          "weighbridge_office",
+          "weighbridge_office",
+          "weighbridge_office"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Wiege-Eingang"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Laderampe Süd"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "West-Tor"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 5,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Waagen-Terminal"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "kind": "LOOT_SUPPLY",
+          "label": "Fracht-Paletten"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 1,
+    "buildingMaxEnemies": 4,
+    "zones": [
+      {
+        "zoneId": "f0_waage",
+        "floorIndex": 0,
+        "rooms": [
+          "weighbridge_office",
+          "loading_dock",
+          "break_room"
+        ],
+        "minCount": 1,
+        "maxCount": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": []
+}

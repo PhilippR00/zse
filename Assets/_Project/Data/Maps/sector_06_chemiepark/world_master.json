@@ -1402,7 +1402,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 6001,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_labor_nord"
+      "pavedZoneId": "pz_labor_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_chemie_modul.json"
     },
     {
       "id": "ch_trafo_1",
@@ -1424,7 +1425,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 6002,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_reaktor_kern"
+      "pavedZoneId": "pz_reaktor_kern",
+      "archetypeRef": "buildings/archetypes/building_archetype_trafo_bunker.json"
     },
     {
       "id": "ch_wartung_1",
@@ -1436,7 +1438,7 @@
         268.0
       ],
       "footprintMeters": [
-        14.0,
+        12.0,
         8.0
       ],
       "rotationY": 0,
@@ -1446,7 +1448,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 6003,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_gefahrstoff_hof"
+      "pavedZoneId": "pz_gefahrstoff_hof",
+      "archetypeRef": "buildings/archetypes/building_archetype_werks_halle_klein.json"
     },
     {
       "id": "ch_fw_garage",
@@ -1468,7 +1471,8 @@
       "damageLevel": "intact",
       "clutterSeed": 6004,
       "lotType": "garage_annex",
-      "pavedZoneId": "pz_feuerwehr_hof"
+      "pavedZoneId": "pz_feuerwehr_hof",
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "ch_cont_1",
@@ -1490,7 +1494,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 6005,
       "lotType": "military_yard",
-      "pavedZoneId": "pz_feuerwehr_hof"
+      "pavedZoneId": "pz_feuerwehr_hof",
+      "archetypeRef": "../sector_05_bahnhof/buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "ch_trafo_2",
@@ -1512,7 +1517,8 @@
       "damageLevel": "boarded",
       "clutterSeed": 6006,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_tanklager_sw"
+      "pavedZoneId": "pz_tanklager_sw",
+      "archetypeRef": "buildings/archetypes/building_archetype_trafo_bunker.json"
     },
     {
       "id": "ch_mod_w",
@@ -1534,7 +1540,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 6007,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_leitstand_hof"
+      "pavedZoneId": "pz_leitstand_hof",
+      "archetypeRef": "buildings/archetypes/building_archetype_chemie_modul.json"
     },
     {
       "id": "ch_cont_2",
@@ -1556,11 +1563,12 @@
       "damageLevel": "cracked",
       "clutterSeed": 6008,
       "lotType": "military_yard",
-      "pavedZoneId": "pz_b54_abfahrt_hof"
+      "pavedZoneId": "pz_b54_abfahrt_hof",
+      "archetypeRef": "../sector_05_bahnhof/buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "ch_p01",
-      "archetypeId": "arch_werks_halle_klein",
+      "archetypeId": "arch_werks_halle_mittel",
       "reuseFromMap01": false,
       "districtId": "d_labor_nord",
       "center": [
@@ -1605,11 +1613,21 @@
       "walkway": {
         "start": [
           122.45,
-          337.4
+          348.0
         ],
         "end": [
-          99.0,
-          337.4
+          97.0,
+          348.0
+        ],
+        "points": [
+          [
+            122.45,
+            348.0
+          ],
+          [
+            97.0,
+            348.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1623,7 +1641,8 @@
           350.6
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_werks_halle_mittel.json"
     },
     {
       "id": "ch_p02",
@@ -1671,15 +1690,26 @@
       ],
       "walkway": {
         "start": [
-          156.0,
+          157.0,
           493.8
         ],
         "end": [
-          156.0,
+          157.0,
           516.0
         ],
+        "points": [
+          [
+            157.0,
+            493.8
+          ],
+          [
+            157.0,
+            516.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_chemie_modul.json"
     },
     {
       "id": "ch_p03",
@@ -1727,19 +1757,30 @@
       ],
       "walkway": {
         "start": [
-          222.0,
+          220.0,
           493.8
         ],
         "end": [
-          222.0,
+          220.0,
           516.0
         ],
+        "points": [
+          [
+            220.0,
+            493.8
+          ],
+          [
+            220.0,
+            516.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_trafo_bunker.json"
     },
     {
       "id": "ch_p04",
-      "archetypeId": "arch_werks_halle_klein",
+      "archetypeId": "arch_werks_halle_mittel",
       "reuseFromMap01": false,
       "districtId": "d_feuerwehr_ost",
       "center": [
@@ -1783,12 +1824,22 @@
       ],
       "walkway": {
         "start": [
-          323.4,
+          334.0,
           493.8
         ],
         "end": [
-          323.4,
+          334.0,
           515.0
+        ],
+        "points": [
+          [
+            334.0,
+            493.8
+          ],
+          [
+            334.0,
+            515.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1802,7 +1853,8 @@
           514.85
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_werks_halle_mittel.json"
     },
     {
       "id": "ch_p05",
@@ -1851,11 +1903,25 @@
       "walkway": {
         "start": [
           122.45,
-          147.4
+          148.2
         ],
         "end": [
-          98.0,
-          147.4
+          97.0,
+          149.0
+        ],
+        "points": [
+          [
+            122.45,
+            148.2
+          ],
+          [
+            97.0,
+            148.2
+          ],
+          [
+            97.0,
+            149.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1869,7 +1935,8 @@
           156.6
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "ch_p06",
@@ -1918,14 +1985,29 @@
       "walkway": {
         "start": [
           122.45,
-          242.0
+          247.8
         ],
         "end": [
-          97.0,
-          242.0
+          94.0,
+          247.0
+        ],
+        "points": [
+          [
+            122.45,
+            247.8
+          ],
+          [
+            94.0,
+            247.8
+          ],
+          [
+            94.0,
+            247.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_05_bahnhof/buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "ch_d_1",
@@ -1947,7 +2029,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7000,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_labor_nord"
+      "pavedZoneId": "pz_labor_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_chemie_modul.json"
     },
     {
       "id": "ch_d_2",
@@ -1969,7 +2052,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7001,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_labor_nord"
+      "pavedZoneId": "pz_labor_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_trafo_bunker.json"
     },
     {
       "id": "ch_d_3",
@@ -1991,7 +2075,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7002,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_leitstand_hof"
+      "pavedZoneId": "pz_leitstand_hof",
+      "archetypeRef": "buildings/archetypes/building_archetype_chemie_modul.json"
     },
     {
       "id": "ch_d_4",
@@ -2013,7 +2098,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7003,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_leitstand_hof"
+      "pavedZoneId": "pz_leitstand_hof",
+      "archetypeRef": "buildings/archetypes/building_archetype_trafo_bunker.json"
     },
     {
       "id": "ch_d_5",
@@ -2035,7 +2121,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7004,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_reaktor_kern"
+      "pavedZoneId": "pz_reaktor_kern",
+      "archetypeRef": "buildings/archetypes/building_archetype_werks_halle_klein.json"
     },
     {
       "id": "ch_d_6",
@@ -2057,7 +2144,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7005,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_reaktor_kern"
+      "pavedZoneId": "pz_reaktor_kern",
+      "archetypeRef": "buildings/archetypes/building_archetype_trafo_bunker.json"
     },
     {
       "id": "ch_d_7",
@@ -2079,7 +2167,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7006,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_reaktor_kern"
+      "pavedZoneId": "pz_reaktor_kern",
+      "archetypeRef": "../sector_05_bahnhof/buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "ch_d_8",
@@ -2101,7 +2190,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7007,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_reaktor_kern"
+      "pavedZoneId": "pz_reaktor_kern",
+      "archetypeRef": "../sector_05_bahnhof/buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "ch_d_9",
@@ -2123,7 +2213,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7008,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_gefahrstoff_hof"
+      "pavedZoneId": "pz_gefahrstoff_hof",
+      "archetypeRef": "buildings/archetypes/building_archetype_trafo_bunker.json"
     },
     {
       "id": "ch_d_10",
@@ -2145,7 +2236,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7009,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_gefahrstoff_hof"
+      "pavedZoneId": "pz_gefahrstoff_hof",
+      "archetypeRef": "buildings/archetypes/building_archetype_werks_halle_klein.json"
     },
     {
       "id": "ch_d_12",
@@ -2167,7 +2259,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7011,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_tanklager_sw"
+      "pavedZoneId": "pz_tanklager_sw",
+      "archetypeRef": "buildings/archetypes/building_archetype_trafo_bunker.json"
     },
     {
       "id": "ch_d_13",
@@ -2189,7 +2282,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7012,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_tanklager_sw"
+      "pavedZoneId": "pz_tanklager_sw",
+      "archetypeRef": "buildings/archetypes/building_archetype_chemie_modul.json"
     },
     {
       "id": "ch_d_14",
@@ -2211,7 +2305,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7013,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_feuerwehr_hof"
+      "pavedZoneId": "pz_feuerwehr_hof",
+      "archetypeRef": "buildings/archetypes/building_archetype_werks_halle_klein.json"
     },
     {
       "id": "ch_d_18",
@@ -2233,11 +2328,12 @@
       "damageLevel": "intact",
       "clutterSeed": 7017,
       "lotType": "military_yard",
-      "pavedZoneId": "pz_b54_abfahrt_hof"
+      "pavedZoneId": "pz_b54_abfahrt_hof",
+      "archetypeRef": "../sector_05_bahnhof/buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "ch_dp_1",
-      "archetypeId": "arch_werks_halle_klein",
+      "archetypeId": "arch_werks_halle_mittel",
       "reuseFromMap01": false,
       "districtId": "d_tanklager_sw",
       "center": [
@@ -2249,7 +2345,7 @@
         10.0
       ],
       "rotationY": 90,
-      "mirrorX": false,
+      "mirrorX": true,
       "mirrorZ": false,
       "paletteId": "corrugated_industrial",
       "damageLevel": "cracked",
@@ -2282,11 +2378,21 @@
       "walkway": {
         "start": [
           122.45,
-          191.9
+          194.0
         ],
         "end": [
-          99.0,
-          191.9
+          97.0,
+          194.0
+        ],
+        "points": [
+          [
+            122.45,
+            194.0
+          ],
+          [
+            97.0,
+            194.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2300,7 +2406,8 @@
           204.1
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_werks_halle_mittel.json"
     },
     {
       "id": "ch_dp_2",
@@ -2349,14 +2456,29 @@
       "walkway": {
         "start": [
           122.45,
-          274.0
+          279.8
         ],
         "end": [
-          98.0,
-          274.0
+          95.0,
+          279.0
+        ],
+        "points": [
+          [
+            122.45,
+            279.8
+          ],
+          [
+            95.0,
+            279.8
+          ],
+          [
+            95.0,
+            279.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_trafo_bunker.json"
     },
     {
       "id": "ch_dp_3",
@@ -2405,14 +2527,29 @@
       "walkway": {
         "start": [
           122.45,
-          456.0
+          449.2
         ],
         "end": [
-          98.0,
-          456.0
+          95.0,
+          450.0
+        ],
+        "points": [
+          [
+            122.45,
+            449.2
+          ],
+          [
+            95.0,
+            449.2
+          ],
+          [
+            95.0,
+            450.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_chemie_modul.json"
     },
     {
       "id": "ch_dp_4",
@@ -2460,15 +2597,30 @@
       ],
       "walkway": {
         "start": [
-          156.0,
+          149.2,
           482.2
         ],
         "end": [
-          156.0,
-          460.0
+          150.0,
+          457.0
+        ],
+        "points": [
+          [
+            149.2,
+            482.2
+          ],
+          [
+            149.2,
+            457.0
+          ],
+          [
+            150.0,
+            457.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_chemie_modul.json"
     },
     {
       "id": "ch_dp_5",
@@ -2516,15 +2668,26 @@
       ],
       "walkway": {
         "start": [
-          298.0,
+          296.0,
           493.8
         ],
         "end": [
-          298.0,
+          296.0,
           516.0
         ],
+        "points": [
+          [
+            296.0,
+            493.8
+          ],
+          [
+            296.0,
+            516.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_trafo_bunker.json"
     },
     {
       "id": "ch_dp_6",
@@ -2572,12 +2735,22 @@
       ],
       "walkway": {
         "start": [
-          394.22,
-          494.97
+          402.41,
+          496.39
         ],
         "end": [
-          391.24,
-          512.13
+          399.0,
+          516.0
+        ],
+        "points": [
+          [
+            402.41,
+            496.39
+          ],
+          [
+            399.0,
+            516.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2591,7 +2764,8 @@
           513.93
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_werks_halle_klein.json"
     },
     {
       "id": "ch_dp_7",
@@ -2639,15 +2813,30 @@
       ],
       "walkway": {
         "start": [
-          492.17,
-          512.0
+          488.15,
+          511.3
         ],
         "end": [
-          488.65,
-          532.24
+          485.0,
+          534.0
+        ],
+        "points": [
+          [
+            488.15,
+            511.3
+          ],
+          [
+            484.2,
+            534.0
+          ],
+          [
+            485.0,
+            534.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_05_bahnhof/buildings/archetypes/building_archetype_container_bunker.json"
     }
   ],
   "playerSpawns": [
@@ -2913,6 +3102,8 @@
     }
   ],
   "worldDetails": {
-    "minReliefMeters": 14.0
+    "minReliefMeters": 14.0,
+    "pipelineVersion": 4,
+    "zeroFakeFillers": true
   }
 }

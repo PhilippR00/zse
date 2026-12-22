@@ -1,0 +1,613 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_schleusenhaus",
+  "displayName": "Schleusen-Kontrollhaus & Posten",
+  "sectorId": "sector_03_klaerwerk",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 8,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 392.0,
+    "baseY": 11.6,
+    "centerZ": 248.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Schleusenstraße / Brücke (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true,
+      "entranceCanopy": true
+    },
+    "heroLandmark": "Schleuse_ControlBridge"
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "sluice_control": {
+      "label": "Brücken-Kontrolle",
+      "roomType": "sluice_control",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "guard_room": {
+      "label": "Wachstube",
+      "roomType": "guard_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "armory": {
+      "label": "Waffenkammer",
+      "roomType": "armory",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "observation_deck": {
+      "label": "Aussichtsetage",
+      "roomType": "observation_deck",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "radio_room": {
+      "label": "Funkraum",
+      "roomType": "radio_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Brücken-Kontrolle, Wachstube & Waffenkammer)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_2"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_3"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "SOLID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "stairwell"
+        ],
+        [
+          "sluice_control",
+          "sluice_control",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "stairwell"
+        ],
+        [
+          "sluice_control",
+          "sluice_control",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "stairwell"
+        ],
+        [
+          "sluice_control",
+          "sluice_control",
+          "sluice_control",
+          "sluice_control",
+          "armory",
+          "armory",
+          "armory",
+          "stairwell"
+        ],
+        [
+          "sluice_control",
+          "sluice_control",
+          "sluice_control",
+          "sluice_control",
+          "armory",
+          "armory",
+          "armory",
+          ""
+        ],
+        [
+          "sluice_control",
+          "sluice_control",
+          "sluice_control",
+          "sluice_control",
+          "armory",
+          "armory",
+          "armory",
+          "armory"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Brücken-Posten"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Südtor Vorplatz"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nord-Ausgang"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "W",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "E",
+          "kind": "OPEN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 6,
+          "z": 5,
+          "kind": "LOOT_SUPPLY",
+          "label": "Munitionskiste Waffenkammer"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "kind": "LOOT_TECH",
+          "label": "Schleusen-Schaltpult"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "OG (Aussichtsetage mit Rundum-Fenstern & Funkraum)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_TOP"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck"
+        ],
+        [
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          ""
+        ],
+        [
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          ""
+        ],
+        [
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          ""
+        ],
+        [
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck"
+        ],
+        [
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "S",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 5,
+          "kind": "LOOT_TECH",
+          "label": "Funkgerät-Station"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 3,
+    "buildingMaxEnemies": 5,
+    "zones": [
+      {
+        "zoneId": "f0_guard",
+        "floorIndex": 0,
+        "rooms": [
+          "guard_room",
+          "sluice_control",
+          "armory"
+        ],
+        "minCount": 2,
+        "maxCount": 3,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      {
+        "zoneId": "f1_obs",
+        "floorIndex": 1,
+        "rooms": [
+          "observation_deck",
+          "radio_room"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          7,
+          1
+        ],
+        [
+          7,
+          2
+        ],
+        [
+          7,
+          3
+        ]
+      ],
+      "bottomEntryCell": [
+        7,
+        0
+      ],
+      "topLandingCell": [
+        7,
+        4
+      ],
+      "direction": "N"
+    }
+  ]
+}

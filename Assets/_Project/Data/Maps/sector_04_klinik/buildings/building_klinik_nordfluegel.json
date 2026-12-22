@@ -1,0 +1,1583 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_klinik_nordfluegel",
+  "displayName": "Klinik-Nordflügel (Bettenhaus & OP)",
+  "sectorId": "sector_04_klinik",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 14,
+  "gridDepth": 8,
+  "worldPlacement": {
+    "centerX": 266.0,
+    "baseY": 11.7,
+    "centerZ": 376.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Skybridge-Hof (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "upperExteriorMaterial": "Mat_Plaster_MutedSage",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true,
+      "beltCornice": true,
+      "entranceCanopy": true
+    },
+    "heroLandmark": "Klinik_SkybridgeNorth"
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Flur",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "entry_hall": {
+      "label": "Skybridge-Foyer",
+      "roomType": "entry_hall",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "hospital_ward": {
+      "label": "Bettenstation West",
+      "roomType": "hospital_ward",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "hospital_ward_b": {
+      "label": "Bettenstation Ost",
+      "roomType": "hospital_ward",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "waiting_lounge": {
+      "label": "Tagesraum",
+      "roomType": "waiting_lounge",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Aktenlager",
+      "roomType": "storage_alcove",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "bathroom": {
+      "label": "Bad / Wäsche",
+      "roomType": "bathroom",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "operating_room": {
+      "label": "OP-Saal 1",
+      "roomType": "operating_room",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "operating_room_b": {
+      "label": "OP-Saal 2",
+      "roomType": "operating_room",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "recovery_ward": {
+      "label": "Aufwachraum",
+      "roomType": "hospital_ward",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "sterilization": {
+      "label": "Sterilisation",
+      "roomType": "sterilization",
+      "lootTier": "med_high",
+      "antidoteEligible": false
+    },
+    "chief_office": {
+      "label": "Chefarzt-Flügel",
+      "roomType": "chief_office",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "clinic_lab": {
+      "label": "Diagnostik-Labor",
+      "roomType": "clinic_lab",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "office_archive": {
+      "label": "Klinik-Archiv",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Skybridge-Foyer, Korridore & Bettenzimmer)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID",
+          "F",
+          "F",
+          "F",
+          "F",
+          "SOLID",
+          "STAIR_RUN_3",
+          "STAIR_RUN_2",
+          "STAIR_RUN_1",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "",
+          "",
+          "",
+          "",
+          "hospital_ward_b",
+          "hospital_ward_b",
+          "hospital_ward_b",
+          "hospital_ward_b",
+          "hospital_ward_b"
+        ],
+        [
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "entry_hall",
+          "entry_hall",
+          "entry_hall",
+          "entry_hall",
+          "hospital_ward_b",
+          "hospital_ward_b",
+          "hospital_ward_b",
+          "hospital_ward_b",
+          "hospital_ward_b"
+        ],
+        [
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "entry_hall",
+          "entry_hall",
+          "entry_hall",
+          "entry_hall",
+          "hospital_ward_b",
+          "hospital_ward_b",
+          "hospital_ward_b",
+          "hospital_ward_b",
+          "hospital_ward_b"
+        ],
+        [
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "entry_hall",
+          "entry_hall",
+          "entry_hall",
+          "entry_hall",
+          "hospital_ward_b",
+          "hospital_ward_b",
+          "hospital_ward_b",
+          "hospital_ward_b",
+          "hospital_ward_b"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell"
+        ],
+        [
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "bathroom",
+          "bathroom",
+          "bathroom",
+          "bathroom",
+          "bathroom"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Skybridge-Portal"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "West-Ausgang"
+        },
+        {
+          "x": 13,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Ost-Ausgang"
+        },
+        {
+          "x": 7,
+          "z": 7,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nord-Ausgang"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 12,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 13,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 13,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 11,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 4,
+          "z": 7,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
+          "z": 7,
+          "dir": "W",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 13,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 1,
+          "kind": "LOOT_MED",
+          "label": "Notfall-Wagen"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1. OG (OP-Säle, Sterilisation & Aufwachraum)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_TOP",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "F"
+        ],
+        [
+          "SOLID",
+          "STAIR_RUN_3",
+          "STAIR_RUN_2",
+          "STAIR_RUN_1",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "",
+          "",
+          "",
+          "",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b"
+        ],
+        [
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "recovery_ward",
+          "recovery_ward",
+          "recovery_ward",
+          "recovery_ward",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b"
+        ],
+        [
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "recovery_ward",
+          "recovery_ward",
+          "recovery_ward",
+          "recovery_ward",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b"
+        ],
+        [
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "recovery_ward",
+          "recovery_ward",
+          "recovery_ward",
+          "recovery_ward",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b"
+        ],
+        [
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "operating_room",
+          "recovery_ward",
+          "recovery_ward",
+          "recovery_ward",
+          "recovery_ward",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b",
+          "operating_room_b"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor",
+          "sterilization",
+          "sterilization",
+          "sterilization",
+          "sterilization",
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor"
+        ],
+        [
+          "",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "sterilization",
+          "sterilization",
+          "sterilization",
+          "sterilization",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 6,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 13,
+          "z": 6,
+          "dir": "W",
+          "kind": "RAILING"
+        },
+        {
+          "x": 12,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 11,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 10,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 12,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 13,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 7,
+          "z": 4,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 11,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 1,
+          "kind": "LOOT_MED",
+          "label": "OP-Antidot-Schrank"
+        },
+        {
+          "x": 7,
+          "z": 7,
+          "kind": "LOOT_SUPPLY",
+          "label": "OP-Besteck"
+        }
+      ]
+    },
+    {
+      "floorIndex": 2,
+      "code": "F2",
+      "label": "2. OG (Chefarzt-Flügel, Diagnostik & Archiv)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "STAIR_TOP",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "",
+          "",
+          "",
+          "",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "chief_office",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 4,
+          "z": 7,
+          "dir": "W",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 9,
+          "z": 7,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 10,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 11,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 12,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 12,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 13,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 13,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 11,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 12,
+          "z": 1,
+          "kind": "LOOT_TECH",
+          "label": "Forschungsdaten"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 4,
+    "buildingMaxEnemies": 7,
+    "zones": [
+      {
+        "zoneId": "f0_ward",
+        "floorIndex": 0,
+        "rooms": [
+          "entry_hall",
+          "hospital_ward",
+          "hospital_ward_b",
+          "waiting_lounge",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      },
+      {
+        "zoneId": "f1_op",
+        "floorIndex": 1,
+        "rooms": [
+          "operating_room",
+          "operating_room_b",
+          "recovery_ward",
+          "sterilization",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.48,
+        "runnerWeight": 0.52
+      },
+      {
+        "zoneId": "f2_lab",
+        "floorIndex": 2,
+        "rooms": [
+          "chief_office",
+          "clinic_lab",
+          "office_archive",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "stair_west_01",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          3,
+          6
+        ]
+      ],
+      "bottomEntryCell": [
+        0,
+        6
+      ],
+      "topLandingCell": [
+        4,
+        6
+      ],
+      "direction": "E"
+    },
+    {
+      "id": "stair_west_12",
+      "fromFloor": 1,
+      "toFloor": 2,
+      "runCells": [
+        [
+          3,
+          7
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          1,
+          7
+        ]
+      ],
+      "bottomEntryCell": [
+        4,
+        7
+      ],
+      "topLandingCell": [
+        0,
+        7
+      ],
+      "direction": "W"
+    },
+    {
+      "id": "stair_east_01",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          12,
+          6
+        ],
+        [
+          11,
+          6
+        ],
+        [
+          10,
+          6
+        ]
+      ],
+      "bottomEntryCell": [
+        13,
+        6
+      ],
+      "topLandingCell": [
+        9,
+        6
+      ],
+      "direction": "W"
+    },
+    {
+      "id": "stair_east_12",
+      "fromFloor": 1,
+      "toFloor": 2,
+      "runCells": [
+        [
+          10,
+          7
+        ],
+        [
+          11,
+          7
+        ],
+        [
+          12,
+          7
+        ]
+      ],
+      "bottomEntryCell": [
+        9,
+        7
+      ],
+      "topLandingCell": [
+        13,
+        7
+      ],
+      "direction": "E"
+    }
+  ]
+}

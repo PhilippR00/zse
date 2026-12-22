@@ -1,0 +1,170 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_container_bunker",
+  "archetypeId": "arch_container_bunker",
+  "buildingRole": "military_archetype",
+  "displayName": "Seecontainer-Unterstand",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 5,
+  "gridDepth": 3,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Container-Gasse (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_CorrugatedMetal",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "container_interior": {
+      "label": "Container-Unterstand",
+      "roomType": "container_interior",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Lager-Kammer",
+      "roomType": "storage_alcove",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Schleuse, Container-Innenraum & Lager)",
+      "tiles": [
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "container_interior",
+          "container_interior",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "container_interior",
+          "container_interior",
+          "container_interior",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "container_interior",
+          "container_interior",
+          "container_interior",
+          "storage_alcove",
+          "storage_alcove"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Container-Schleuse"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Notausgang Ost"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 3,
+          "z": 2,
+          "kind": "LOOT_SUPPLY",
+          "label": "Militär-Kiste",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 1,
+    "spawnChance": 0.25,
+    "zones": [
+      {
+        "zoneId": "f0_container",
+        "floorIndex": 0,
+        "rooms": [
+          "container_interior",
+          "storage_alcove"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      }
+    ]
+  },
+  "stairs": []
+}

@@ -1,0 +1,591 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_klinik_apotheke",
+  "displayName": "Klinik-Apotheke & Zentrallager",
+  "sectorId": "sector_04_klinik",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 8,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 196.0,
+    "baseY": 11.0,
+    "centerZ": 354.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Feuerwehrring (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster_MutedSage",
+    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "interiorWallMaterial": "Mat_Interior_WallSage",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true,
+      "entranceCanopy": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Flur",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "pharmacy_sales": {
+      "label": "Zentralausgabe",
+      "roomType": "pharmacy_sales",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "apothecary_lab": {
+      "label": "Rezeptur",
+      "roomType": "apothecary_lab",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "apothecary_vault": {
+      "label": "Med-Tresor",
+      "roomType": "apothecary_vault",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "pharmacy_storage": {
+      "label": "Zentrallager",
+      "roomType": "pharmacy_storage",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "office_archive": {
+      "label": "Apotheken-Büro",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Ausgabe, Rezeptur & Med-Tresor)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_2"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_3"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "SOLID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "apothecary_lab",
+          "apothecary_lab",
+          "apothecary_lab",
+          "apothecary_vault",
+          "apothecary_vault",
+          "apothecary_vault",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "apothecary_lab",
+          "apothecary_lab",
+          "apothecary_lab",
+          "apothecary_vault",
+          "apothecary_vault",
+          "apothecary_vault",
+          "corridor",
+          ""
+        ],
+        [
+          "apothecary_lab",
+          "apothecary_lab",
+          "apothecary_lab",
+          "apothecary_vault",
+          "apothecary_vault",
+          "apothecary_vault",
+          "corridor",
+          "corridor"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Apotheke SW"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "West-Tür"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Lieferung Nord"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 4,
+          "z": 4,
+          "kind": "LOOT_MED",
+          "label": "Tresor-Antidot"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "kind": "LOOT_MED",
+          "label": "Rezeptur-Medkit"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1. OG (Zentrallager & Apotheken-Büro)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_TOP"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          ""
+        ],
+        [
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          ""
+        ],
+        [
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          ""
+        ],
+        [
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          "corridor"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 4,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Bestell-PC"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 5,
+    "zones": [
+      {
+        "zoneId": "f0_apo",
+        "floorIndex": 0,
+        "rooms": [
+          "pharmacy_sales",
+          "apothecary_lab",
+          "apothecary_vault",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      {
+        "zoneId": "f1_apo",
+        "floorIndex": 1,
+        "rooms": [
+          "pharmacy_storage",
+          "office_archive",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          7,
+          1
+        ],
+        [
+          7,
+          2
+        ],
+        [
+          7,
+          3
+        ]
+      ],
+      "bottomEntryCell": [
+        7,
+        0
+      ],
+      "topLandingCell": [
+        7,
+        4
+      ],
+      "direction": "N"
+    }
+  ]
+}

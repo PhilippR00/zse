@@ -222,7 +222,7 @@
         268.0
       ],
       "footprintMeters": [
-        14.0,
+        12.0,
         8.0
       ],
       "rotationY": 0.0,
@@ -334,7 +334,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.9
+      "padElevationMeters": 11.75
     },
     "ch_p05": {
       "center": [
@@ -346,7 +346,7 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 11.85
+      "padElevationMeters": 11.9
     },
     "ch_p06": {
       "center": [

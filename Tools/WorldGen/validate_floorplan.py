@@ -141,6 +141,7 @@ def validate_building(json_path: Path):
 
     # Validate stairs & slope & headroom
     stair_edges = []
+    used_stair_run_cells = set()
     for st in stairs:
         sid = st["id"]
         f_from = int(st["fromFloor"])
@@ -154,6 +155,10 @@ def validate_building(json_path: Path):
             errors.append(f"Treppe '{sid}': Stockwerk {f_from} oder {f_to} fehlt.")
             continue
 
+        if f_to != f_from + 1:
+            errors.append(f"Treppe '{sid}': muss genau ein Stockwerk überwinden (F{f_from}->F{f_to}).")
+            continue
+
         if st_dir not in DIRS:
             errors.append(f"Treppe '{sid}': ungültige Richtung '{st_dir}' (erwartet N/S/E/W).")
             continue
@@ -161,6 +166,12 @@ def validate_building(json_path: Path):
         if not run_cells:
             errors.append(f"Treppe '{sid}': runCells ist leer.")
             continue
+
+        for rc in run_cells:
+            key = (f_from, int(rc[0]), int(rc[1]))
+            if key in used_stair_run_cells:
+                errors.append(f"Treppe '{sid}': runCell {rc} auf F{f_from} überschneidet sich mit einer anderen Treppe.")
+            used_stair_run_cells.add(key)
 
         dx, dz = DIRS[st_dir]
         expected_chain = [(bx + k * dx, bz + k * dz) for k in range(len(run_cells) + 2)]

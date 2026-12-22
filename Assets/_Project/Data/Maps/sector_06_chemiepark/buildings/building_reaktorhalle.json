@@ -1,0 +1,980 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_reaktorhalle",
+  "displayName": "Reaktorhalle & Prozess-Anlage",
+  "sectorId": "sector_06_chemiepark",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 13,
+  "gridDepth": 8,
+  "worldPlacement": {
+    "centerX": 330.0,
+    "baseY": 10.85,
+    "centerZ": 356.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Reaktorhof & Prozessachse (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true,
+      "beltCornice": true
+    },
+    "heroLandmark": "Reaktor_PipeStacks"
+  },
+  "rooms": {
+    "reactor_hall": {
+      "label": "Reaktorhalle",
+      "roomType": "reactor_hall",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "catwalk_gallery": {
+      "label": "Wartungs-Steg",
+      "roomType": "catwalk_gallery",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "safety_control": {
+      "label": "Sicherheits-Warte",
+      "roomType": "safety_control",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "electrical_room": {
+      "label": "Technikraum",
+      "roomType": "electrical_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "switchgear_room": {
+      "label": "Schaltanlage",
+      "roomType": "switchgear_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "workshop_parts": {
+      "label": "Wartungs-Bühne",
+      "roomType": "workshop_parts",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Reaktorhalle, Sicherheits-Warte & Technik)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "",
+          "electrical_room",
+          "electrical_room",
+          "",
+          "",
+          ""
+        ],
+        [
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "electrical_room",
+          "electrical_room",
+          "",
+          "",
+          ""
+        ],
+        [
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
+        ],
+        [
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
+        ],
+        [
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control"
+        ],
+        [
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control"
+        ],
+        [
+          "",
+          "",
+          "",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control"
+        ],
+        [
+          "",
+          "",
+          "",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "reactor_hall",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Rohrbrücken-Tor"
+        },
+        {
+          "x": 12,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Ost-Zugang"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Tankhof-Tor"
+        },
+        {
+          "x": 5,
+          "z": 7,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nord-Tor"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "S",
+          "kind": "OPEN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 12,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 12,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 12,
+          "z": 6,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 9,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 2,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Reaktor-Steuerpult"
+        },
+        {
+          "x": 11,
+          "z": 2,
+          "kind": "LOOT_SUPPLY",
+          "label": "Ersatzteil-Regal"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1.OG (Wartungs-Steg, Schaltanlage & Warte)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "",
+          "",
+          "",
+          "catwalk_gallery",
+          "electrical_room",
+          "electrical_room",
+          "",
+          "",
+          ""
+        ],
+        [
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "electrical_room",
+          "electrical_room",
+          "",
+          "",
+          ""
+        ],
+        [
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
+        ],
+        [
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
+        ],
+        [
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control"
+        ],
+        [
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control"
+        ],
+        [
+          "",
+          "",
+          "",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control"
+        ],
+        [
+          "",
+          "",
+          "",
+          "catwalk_gallery",
+          "catwalk_gallery",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control",
+          "safety_control"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "W",
+          "kind": "D_INT"
+        },
+        {
+          "x": 10,
+          "z": 4,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 10,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 11,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 12,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 12,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 12,
+          "z": 6,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 11,
+          "z": 6,
+          "kind": "LOOT_TECH",
+          "label": "Warten-Konsole"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Wartungs-Kiste"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 4,
+    "buildingMaxEnemies": 8,
+    "zones": [
+      {
+        "zoneId": "f0_hall",
+        "floorIndex": 0,
+        "rooms": [
+          "reactor_hall"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      },
+      {
+        "zoneId": "f0_ctrl",
+        "floorIndex": 0,
+        "rooms": [
+          "safety_control",
+          "electrical_room"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      },
+      {
+        "zoneId": "f1_upper",
+        "floorIndex": 1,
+        "rooms": [
+          "catwalk_gallery",
+          "safety_control",
+          "switchgear_room",
+          "electrical_room",
+          "workshop_parts"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          4,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          6,
+          0
+        ]
+      ],
+      "bottomEntryCell": [
+        3,
+        0
+      ],
+      "topLandingCell": [
+        7,
+        0
+      ],
+      "direction": "E"
+    }
+  ]
+}

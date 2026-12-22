@@ -1,0 +1,279 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_werkstor_sued",
+  "displayName": "Werkstor Süd & Sicherheits-Schleuse",
+  "sectorId": "sector_06_chemiepark",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 8,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 332.0,
+    "baseY": 10.2,
+    "centerZ": 168.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Werkstor Süd & B54-Zufahrt"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": "Werkstor_SecurityCanopy"
+  },
+  "rooms": {
+    "gatehouse_security": {
+      "label": "Werkschutz-Schleuse",
+      "roomType": "gatehouse_security",
+      "lootTier": "med",
+      "antidoteEligible": false
+    },
+    "guard_room": {
+      "label": "Wachstube",
+      "roomType": "guard_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "armory": {
+      "label": "Waffenkammer",
+      "roomType": "armory",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Tor-Schleuse, Wachstube & Waffenkammer)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "gatehouse_security",
+          "gatehouse_security",
+          "gatehouse_security",
+          "armory",
+          "armory",
+          "armory",
+          "",
+          ""
+        ],
+        [
+          "gatehouse_security",
+          "gatehouse_security",
+          "gatehouse_security",
+          "armory",
+          "armory",
+          "armory",
+          "",
+          ""
+        ],
+        [
+          "gatehouse_security",
+          "gatehouse_security",
+          "gatehouse_security",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room"
+        ],
+        [
+          "gatehouse_security",
+          "gatehouse_security",
+          "gatehouse_security",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room"
+        ],
+        [
+          "gatehouse_security",
+          "gatehouse_security",
+          "gatehouse_security",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Tor Süd"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Kontrolle West"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Wach-Ausgang"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 5,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Munitions-Kiste"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Schlüsselkarten"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "kind": "LOOT_MED",
+          "label": "Wach-Sanikasten"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 5,
+    "zones": [
+      {
+        "zoneId": "f0_gate",
+        "floorIndex": 0,
+        "rooms": [
+          "gatehouse_security",
+          "guard_room",
+          "armory"
+        ],
+        "minCount": 2,
+        "maxCount": 5,
+        "walkerWeight": 0.48,
+        "runnerWeight": 0.52
+      }
+    ]
+  },
+  "stairs": []
+}

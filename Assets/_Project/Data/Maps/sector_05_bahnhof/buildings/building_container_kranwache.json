@@ -1,0 +1,270 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_container_kranwache",
+  "displayName": "Container-Umschlag & Kranwache",
+  "sectorId": "sector_05_bahnhof",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 7,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 482.0,
+    "baseY": 8.15,
+    "centerZ": 134.0,
+    "rotationY": 0.0,
+    "frontSide": "N",
+    "frontStreetLabel": "Container-Terminal (Norden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_CorrugatedMetal",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": "Container_Gantry"
+  },
+  "rooms": {
+    "control_room": {
+      "label": "Kran-Leitstand",
+      "roomType": "control_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "freight_bay": {
+      "label": "Lager-Bucht",
+      "roomType": "freight_bay",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "guard_room": {
+      "label": "Wach-Nische",
+      "roomType": "guard_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Kran-Leitstand, Lager-Bucht & Wach-Nische)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "freight_bay",
+          "freight_bay",
+          "freight_bay",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room"
+        ],
+        [
+          "freight_bay",
+          "freight_bay",
+          "freight_bay",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room"
+        ],
+        [
+          "freight_bay",
+          "freight_bay",
+          "freight_bay",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room"
+        ],
+        [
+          "freight_bay",
+          "freight_bay",
+          "freight_bay",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room"
+        ],
+        [
+          "",
+          "",
+          "freight_bay",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Leitstand Nord"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Lager-Tor West"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Wach-Ausgang Süd"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "S",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 6,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Kran-Steuerung"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "kind": "LOOT_SUPPLY",
+          "label": "Terminal-Kisten"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Wach-Ausrüstung"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 4,
+    "zones": [
+      {
+        "zoneId": "f0_kranwache",
+        "floorIndex": 0,
+        "rooms": [
+          "control_room",
+          "freight_bay",
+          "guard_room"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": []
+}

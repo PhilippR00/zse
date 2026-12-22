@@ -1,0 +1,817 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_pathologie_labor",
+  "displayName": "Pathologie & Isolations-Labor",
+  "sectorId": "sector_04_klinik",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 10,
+  "gridDepth": 8,
+  "worldPlacement": {
+    "centerX": 332.0,
+    "baseY": 10.95,
+    "centerZ": 330.0,
+    "rotationY": 0.0,
+    "frontSide": "N",
+    "frontStreetLabel": "Feuerwehrring (Norden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true,
+      "beltCornice": true
+    },
+    "heroLandmark": "Klinik_BiohazardWing"
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Flur",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "biohazard_airlock": {
+      "label": "Biohazard-Schleuse",
+      "roomType": "biohazard_airlock",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "morgue_cold": {
+      "label": "Kühlkammer",
+      "roomType": "morgue_cold",
+      "lootTier": "med_high",
+      "antidoteEligible": false
+    },
+    "autopsy_room": {
+      "label": "Autopsie-Saal",
+      "roomType": "autopsy_room",
+      "lootTier": "med_high",
+      "antidoteEligible": false
+    },
+    "locker_washroom": {
+      "label": "Umkleide",
+      "roomType": "locker_washroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "research_lab": {
+      "label": "Forschungslabor",
+      "roomType": "research_lab",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "isolation_room": {
+      "label": "Iso-Zelle",
+      "roomType": "isolation_room",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "clinic_lab": {
+      "label": "Analytik",
+      "roomType": "clinic_lab",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "office_archive": {
+      "label": "Labor-Archiv",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Schleuse, Kühlkammer & Autopsie)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_2"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_3"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "SOLID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "autopsy_room",
+          "autopsy_room",
+          "autopsy_room",
+          "autopsy_room",
+          "autopsy_room",
+          "locker_washroom",
+          "locker_washroom",
+          "locker_washroom",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "autopsy_room",
+          "autopsy_room",
+          "autopsy_room",
+          "autopsy_room",
+          "autopsy_room",
+          "locker_washroom",
+          "locker_washroom",
+          "locker_washroom",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "autopsy_room",
+          "autopsy_room",
+          "autopsy_room",
+          "autopsy_room",
+          "autopsy_room",
+          "locker_washroom",
+          "locker_washroom",
+          "locker_washroom",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "autopsy_room",
+          "autopsy_room",
+          "autopsy_room",
+          "autopsy_room",
+          "autopsy_room",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "morgue_cold",
+          "morgue_cold",
+          "morgue_cold",
+          "morgue_cold",
+          "morgue_cold",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          ""
+        ],
+        [
+          "morgue_cold",
+          "morgue_cold",
+          "morgue_cold",
+          "morgue_cold",
+          "morgue_cold",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "",
+          "",
+          "",
+          "biohazard_airlock",
+          "biohazard_airlock",
+          "biohazard_airlock",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "",
+          "",
+          "",
+          "biohazard_airlock",
+          "biohazard_airlock",
+          "biohazard_airlock",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Schleuse NW"
+        },
+        {
+          "x": 7,
+          "z": 7,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nord-Zugang"
+        },
+        {
+          "x": 9,
+          "z": 6,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Ost-Ausgang"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Hof Süd"
+        },
+        {
+          "x": 4,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 5,
+          "kind": "LOOT_MED",
+          "label": "Proben-Kühler"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "kind": "LOOT_SUPPLY",
+          "label": "Sektions-Besteck"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1. OG (Forschungslabor, Iso-Zelle & Archiv)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_TOP"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "corridor",
+          ""
+        ],
+        [
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "corridor",
+          ""
+        ],
+        [
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "corridor",
+          ""
+        ],
+        [
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "research_lab",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "",
+          "",
+          "",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "",
+          "",
+          "",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 9,
+          "z": 0,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 8,
+          "z": 3,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 1,
+          "kind": "LOOT_MED",
+          "label": "Serum-Antidot"
+        },
+        {
+          "x": 8,
+          "z": 7,
+          "kind": "LOOT_TECH",
+          "label": "Labor-Server"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 3,
+    "buildingMaxEnemies": 6,
+    "zones": [
+      {
+        "zoneId": "f0_path",
+        "floorIndex": 0,
+        "rooms": [
+          "autopsy_room",
+          "morgue_cold",
+          "biohazard_airlock",
+          "locker_washroom",
+          "corridor"
+        ],
+        "minCount": 2,
+        "maxCount": 3,
+        "walkerWeight": 0.48,
+        "runnerWeight": 0.52
+      },
+      {
+        "zoneId": "f1_lab",
+        "floorIndex": 1,
+        "rooms": [
+          "research_lab",
+          "clinic_lab",
+          "isolation_room",
+          "office_archive",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.48,
+        "runnerWeight": 0.52
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          9,
+          1
+        ],
+        [
+          9,
+          2
+        ],
+        [
+          9,
+          3
+        ]
+      ],
+      "bottomEntryCell": [
+        9,
+        0
+      ],
+      "topLandingCell": [
+        9,
+        4
+      ],
+      "direction": "N"
+    }
+  ]
+}

@@ -1,0 +1,478 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_altstadt_handwerker",
+  "archetypeId": "arch_altstadt_handwerker",
+  "buildingRole": "commercial_archetype",
+  "displayName": "Handwerker-Haus (Werkstatt + Wohnung)",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Handwerker-Gasse"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_ClinkerBrick",
+    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "gable_brown",
+    "roofMaterial": "Mat_RoofTiles_WeatheredBrown",
+    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "facadeAccents": {
+      "beltCornice": true,
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Flur OG",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "craft_workshop": {
+      "label": "Werkstatt",
+      "roomType": "craft_workshop",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Material",
+      "roomType": "storage_alcove",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "apartment_living": {
+      "label": "Wohnzimmer",
+      "roomType": "apartment_living",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "apartment_kitchen": {
+      "label": "Küche",
+      "roomType": "apartment_kitchen",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "apartment_bed": {
+      "label": "Schlafzimmer",
+      "roomType": "apartment_bed",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Werkstatt & Material)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop",
+          "storage_alcove",
+          ""
+        ],
+        [
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "",
+          "storage_alcove"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Werkstatt-Tor"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Hof-Nische"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Seiten-Tür"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "S",
+          "kind": "OPEN"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 3,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Werkbank",
+          "householdLoot": true
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "OG (Wohnung)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "apartment_living",
+          "apartment_living",
+          "apartment_living",
+          "apartment_kitchen",
+          "apartment_kitchen",
+          ""
+        ],
+        [
+          "apartment_living",
+          "apartment_living",
+          "apartment_living",
+          "apartment_kitchen",
+          "apartment_kitchen",
+          "apartment_bed"
+        ],
+        [
+          "apartment_living",
+          "apartment_living",
+          "apartment_living",
+          "apartment_kitchen",
+          "apartment_kitchen",
+          "apartment_bed"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "apartment_bed"
+        ],
+        [
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor",
+          "apartment_bed"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "N",
+          "kind": "RAILING"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Vorrat OG",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 2,
+    "spawnChance": 0.25,
+    "zones": [
+      {
+        "zoneId": "f0_craft",
+        "floorIndex": 0,
+        "rooms": [
+          "craft_workshop",
+          "storage_alcove"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      },
+      {
+        "zoneId": "f1_apt",
+        "floorIndex": 1,
+        "rooms": [
+          "apartment_living",
+          "apartment_kitchen",
+          "apartment_bed"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          1,
+          4
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "bottomEntryCell": [
+        0,
+        4
+      ],
+      "topLandingCell": [
+        4,
+        4
+      ],
+      "direction": "E"
+    }
+  ]
+}

@@ -1,0 +1,231 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_militaer_baracke",
+  "archetypeId": "arch_militaer_baracke",
+  "buildingRole": "military_archetype",
+  "displayName": "Militär-Baracke & Wache",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 4,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Lagergasse (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Plaster_MutedSage",
+    "interiorWallMaterial": "Mat_Interior_WallSage",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "industrial_shed",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true,
+      "entranceCanopy": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "barracks_dorm": {
+      "label": "Mannschaftsraum",
+      "roomType": "barracks_dorm",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "guard_room": {
+      "label": "Wachkammer",
+      "roomType": "guard_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "armory": {
+      "label": "Waffenkammer",
+      "roomType": "armory",
+      "lootTier": "weapon_high",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Eingangs-Nische, Mannschaft & Wach-/Waffenkammer)",
+      "tiles": [
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "barracks_dorm",
+          "barracks_dorm",
+          "guard_room",
+          "guard_room",
+          "guard_room"
+        ],
+        [
+          "barracks_dorm",
+          "barracks_dorm",
+          "barracks_dorm",
+          "guard_room",
+          "guard_room",
+          "guard_room"
+        ],
+        [
+          "barracks_dorm",
+          "barracks_dorm",
+          "barracks_dorm",
+          "armory",
+          "armory",
+          "armory"
+        ],
+        [
+          "barracks_dorm",
+          "barracks_dorm",
+          "barracks_dorm",
+          "armory",
+          "armory",
+          "armory"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Eingang SW"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Wachtür Süd"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Hintertür Ost"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 3,
+          "kind": "LOOT_SUPPLY",
+          "label": "Spind-Vorräte",
+          "householdLoot": true
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "kind": "LOOT_TECH",
+          "label": "Funk & Munition",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 2,
+    "spawnChance": 0.35,
+    "zones": [
+      {
+        "zoneId": "f0_baracke",
+        "floorIndex": 0,
+        "rooms": [
+          "barracks_dorm",
+          "guard_room",
+          "armory"
+        ],
+        "minCount": 0,
+        "maxCount": 2,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      }
+    ]
+  },
+  "stairs": []
+}

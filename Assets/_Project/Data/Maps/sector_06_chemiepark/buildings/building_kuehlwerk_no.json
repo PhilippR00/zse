@@ -1,0 +1,293 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_kuehlwerk_no",
+  "displayName": "Kühlwerk & Umspannstation NO",
+  "sectorId": "sector_06_chemiepark",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 8,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 446.0,
+    "baseY": 11.3,
+    "centerZ": 514.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Feuerwehr-Ring Nord (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": "Kuehlwerk_CoolingFans"
+  },
+  "rooms": {
+    "cooling_plant": {
+      "label": "Kühl-Anlagenhalle",
+      "roomType": "cooling_plant",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "hv_transformer": {
+      "label": "Hochspannungs-Trafo",
+      "roomType": "hv_transformer",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "switchgear_room": {
+      "label": "Schaltwarte",
+      "roomType": "switchgear_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Kühlhalle, Trafo & Schaltwarte)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "cooling_plant",
+          "cooling_plant",
+          "cooling_plant",
+          "cooling_plant",
+          "switchgear_room",
+          "switchgear_room",
+          "",
+          ""
+        ],
+        [
+          "cooling_plant",
+          "cooling_plant",
+          "cooling_plant",
+          "cooling_plant",
+          "switchgear_room",
+          "switchgear_room",
+          "",
+          ""
+        ],
+        [
+          "cooling_plant",
+          "cooling_plant",
+          "cooling_plant",
+          "cooling_plant",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room"
+        ],
+        [
+          "cooling_plant",
+          "cooling_plant",
+          "cooling_plant",
+          "cooling_plant",
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer"
+        ],
+        [
+          "cooling_plant",
+          "cooling_plant",
+          "cooling_plant",
+          "cooling_plant",
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer"
+        ],
+        [
+          "cooling_plant",
+          "cooling_plant",
+          "cooling_plant",
+          "cooling_plant",
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Anlagen-Tor"
+        },
+        {
+          "x": 7,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Trafo-Tür Ost"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Kühlhof Nord"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 6,
+          "z": 5,
+          "kind": "LOOT_TECH",
+          "label": "Trafo-Ersatzteile"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "kind": "LOOT_SUPPLY",
+          "label": "Kühl-Werkzeug"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 4,
+    "zones": [
+      {
+        "zoneId": "f0_cool",
+        "floorIndex": 0,
+        "rooms": [
+          "cooling_plant",
+          "hv_transformer",
+          "switchgear_room"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": []
+}

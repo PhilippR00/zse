@@ -1,0 +1,761 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_kirche_pfarrheim",
+  "displayName": "St.-Jakobus-Kirche & Pfarrheim",
+  "sectorId": "sector_02_altstadt",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 10,
+  "gridDepth": 7,
+  "worldPlacement": {
+    "centerX": 496.0,
+    "baseY": 21.65,
+    "centerZ": 344.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Kirchplatz"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
+    "upperExteriorMaterial": "Mat_Plaster_WarmSand",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "gable_slate",
+    "roofMaterial": "Mat_RoofSlate",
+    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "facadeAccents": {
+      "beltCornice": true,
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": "Kirche_BellTower"
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Turmtreppe",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "church_nave": {
+      "label": "Kirchenschiff",
+      "roomType": "church_nave",
+      "lootTier": "med",
+      "antidoteEligible": false
+    },
+    "church_gallery": {
+      "label": "Empore",
+      "roomType": "church_gallery",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "sacristy": {
+      "label": "Sakristei",
+      "roomType": "sacristy",
+      "lootTier": "med",
+      "antidoteEligible": false
+    },
+    "sacristy_og": {
+      "label": "Chor-Kammer",
+      "roomType": "sacristy",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "parish_hall": {
+      "label": "Pfarr-Hilfsst.",
+      "roomType": "parish_hall",
+      "lootTier": "med",
+      "antidoteEligible": true
+    },
+    "triage_supply": {
+      "label": "Hilfslager",
+      "roomType": "triage_supply",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "living_quarter": {
+      "label": "Notunterkunft",
+      "roomType": "living_quarter",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "studio_office": {
+      "label": "Pfarrbüro",
+      "roomType": "studio_office",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Schiff, Sakristei & Hilfsstation)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "parish_hall",
+          "parish_hall",
+          "parish_hall",
+          "parish_hall",
+          "parish_hall",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
+          "",
+          ""
+        ],
+        [
+          "parish_hall",
+          "parish_hall",
+          "parish_hall",
+          "parish_hall",
+          "parish_hall",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
+          "",
+          ""
+        ],
+        [
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave"
+        ],
+        [
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave"
+        ],
+        [
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave"
+        ],
+        [
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "sacristy",
+          "sacristy",
+          "sacristy",
+          "",
+          ""
+        ],
+        [
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "",
+          "sacristy",
+          "sacristy",
+          "sacristy",
+          "",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Hauptportal"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Pfarrsaal-Tür"
+        },
+        {
+          "x": 7,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Sakristei-Tür"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 6,
+          "dir": "S",
+          "kind": "OPEN"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 0,
+          "kind": "LOOT_MED",
+          "label": "Hilfs-Antidot"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Konserven"
+        },
+        {
+          "x": 9,
+          "z": 3,
+          "kind": "LOOT_MED",
+          "label": "Altar-Koffer"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "OG (Empore & Pfarrbüro)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "living_quarter",
+          "living_quarter",
+          "living_quarter",
+          "living_quarter",
+          "living_quarter",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
+          "",
+          ""
+        ],
+        [
+          "living_quarter",
+          "living_quarter",
+          "living_quarter",
+          "living_quarter",
+          "living_quarter",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
+          "",
+          ""
+        ],
+        [
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "sacristy_og",
+          "sacristy_og",
+          "sacristy_og",
+          "sacristy_og"
+        ],
+        [
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "sacristy_og",
+          "sacristy_og",
+          "sacristy_og",
+          "sacristy_og"
+        ],
+        [
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "sacristy_og",
+          "sacristy_og",
+          "sacristy_og",
+          "sacristy_og"
+        ],
+        [
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "studio_office",
+          "studio_office",
+          "",
+          ""
+        ],
+        [
+          "church_gallery",
+          "",
+          "",
+          "",
+          "church_gallery",
+          "church_gallery",
+          "studio_office",
+          "studio_office",
+          "",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 6,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 7,
+          "z": 6,
+          "kind": "LOOT_TECH",
+          "label": "Pfarr-Funk"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 5,
+    "zones": [
+      {
+        "zoneId": "f0_church",
+        "floorIndex": 0,
+        "rooms": [
+          "church_nave",
+          "sacristy",
+          "parish_hall",
+          "triage_supply"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      },
+      {
+        "zoneId": "f1_gallery",
+        "floorIndex": 1,
+        "rooms": [
+          "church_gallery",
+          "living_quarter",
+          "triage_supply",
+          "studio_office",
+          "sacristy_og"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          3,
+          6
+        ]
+      ],
+      "bottomEntryCell": [
+        0,
+        6
+      ],
+      "topLandingCell": [
+        4,
+        6
+      ],
+      "direction": "E"
+    }
+  ]
+}

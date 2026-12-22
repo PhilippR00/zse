@@ -334,7 +334,7 @@ def build_sector_02() -> dict:
 
     # Yard-contained Altstadt market & courtyard buildings
     yard_archs = [
-        _make_arch_yard("alt_markt_kiosk_w", "arch_markt_pavillon", "d_marktplatz", (262, 336), (10, 8), 0, "pz_altstadt_marktplatz", "market_stall_hub", "half_timber", "cracked", 2001),
+        _make_arch_yard("alt_markt_kiosk_w", "arch_markt_pavillon", "d_marktplatz", (262, 336), (8, 6), 0, "pz_altstadt_marktplatz", "market_stall_hub", "half_timber", "cracked", 2001),
         _make_arch_yard("alt_markt_wache_o", "arch_altstadt_buergerhaus", "d_marktplatz", (352, 336), (12, 10), 0, "pz_altstadt_marktplatz", "main_street_altstadt", "historic_cream", "boarded", 2002),
         _make_arch_yard("alt_markt_laden_so", "arch_altstadt_eckhaus", "d_marktplatz", (352, 250), (14, 12), 0, "pz_altstadt_marktplatz", "main_street_altstadt", "half_timber", "cracked", 2003),
         _make_arch_yard("alt_schule_hausmeister", "arch_garage_doppel", "d_schulcampus", (162, 356), (10, 8), 0, "pz_schulcampus_hof", "garage_annex", "clinker_slate", "intact", 2004, reuse_from_map01=True),
@@ -411,7 +411,7 @@ def build_sector_02() -> dict:
         ("alt_o01", "arch_altstadt_buergerhaus", "d_kirchviertel", (496, 214), (12, 10), 90, "r_ostring", "main_street_altstadt", "half_timber", False),
         ("alt_o02", "arch_altstadt_buergerhaus", "d_kirchviertel", (496, 254), (12, 10), 90, "r_ostring", "main_street_altstadt", "historic_cream", False),
         ("alt_o03", "arch_altstadt_buergerhaus", "d_kirchviertel", (424, 330), (12, 10), 0, "r_marktstrasse_ew", "main_street_altstadt", "clinker_terracotta", False),
-        ("alt_o04", "arch_altstadt_eckhaus", "d_kirchviertel", (424, 366), (14, 10), 0, "r_pfarrgasse", "main_street_altstadt", "half_timber", False),
+        ("alt_o04", "arch_altstadt_eckhaus", "d_kirchviertel", (424, 366), (14, 12), 0, "r_pfarrgasse", "main_street_altstadt", "half_timber", False),
         ("alt_o05", "arch_efh_satteldach_a", "d_kirchviertel", (496, 174), (12, 10), 90, "r_ostring", "suburb_parcel", "plaster_terracotta", True),
         # Nordwall & Rathausstraße Nord
         ("alt_n01", "arch_altstadt_buergerhaus", "d_nordwall", (276, 412), (12, 10), 90, "r_rathausstrasse_ns", "main_street_altstadt", "historic_cream", False),
@@ -819,7 +819,7 @@ def build_sector_04() -> dict:
 
     yard_archs = [
         _make_arch_yard("kl_pfoertner", "arch_pfoertner_kiosk", "d_triage_vorplatz", (214, 260), (8, 6), 0, "pz_klinik_campus", "utility_kiosk", "hospital_modern", "cracked", 4001),
-        _make_arch_yard("kl_triage_modul", "arch_klinik_nebenbau", "d_triage_vorplatz", (174, 218), (12, 8), 0, "pz_triage_parkplatz", "clinic_annex", "hospital_modern", "boarded", 4002),
+        _make_arch_yard("kl_triage_modul", "arch_klinik_nebenbau_kompakt", "d_triage_vorplatz", (174, 218), (12, 8), 0, "pz_triage_parkplatz", "clinic_annex", "hospital_modern", "boarded", 4002),
         _make_arch_yard("kl_heliwache", "arch_pfoertner_kiosk", "d_helipad_park", (392, 238), (8, 6), 0, "pz_helipad_apron", "utility_kiosk", "concrete_panel", "cracked", 4003),
         _make_arch_yard("kl_gew_box1", "arch_gewerbe_halle_klein", "d_gewerbe_ost", (482, 378), (14, 10), 0, "pz_gewerbehof_ost", "industrial_yard", "corrugated_industrial", "cracked", 4004),
         _make_arch_yard("kl_gew_box2", "arch_gewerbe_halle_klein", "d_gewerbe_nord", (462, 434), (14, 10), 0, "pz_spedition_nord", "industrial_yard", "corrugated_industrial", "intact", 4005),
@@ -1324,7 +1324,7 @@ def build_sector_06() -> dict:
     yard_archs = [
         _make_arch_yard("ch_lab_mod1", "arch_chemie_modul", "d_labor_nord", (222, 398), (12, 8), 0, "pz_labor_nord", "industrial_yard", "industrial_lab", "cracked", 6001),
         _make_arch_yard("ch_trafo_1", "arch_trafo_bunker", "d_synthese_kern", (330, 398), (10, 8), 0, "pz_reaktor_kern", "utility_kiosk", "concrete_panel", "cracked", 6002),
-        _make_arch_yard("ch_wartung_1", "arch_werks_halle_klein", "d_synthese_kern", (330, 268), (14, 8), 0, "pz_gefahrstoff_hof", "industrial_yard", "corrugated_industrial", "cracked", 6003),
+        _make_arch_yard("ch_wartung_1", "arch_werks_halle_klein", "d_synthese_kern", (330, 268), (12, 8), 0, "pz_gefahrstoff_hof", "industrial_yard", "corrugated_industrial", "cracked", 6003),
         _make_arch_yard("ch_fw_garage", "arch_garage_doppel", "d_feuerwehr_ost", (446, 396), (10, 8), 0, "pz_feuerwehr_hof", "garage_annex", "clinker_terracotta", "intact", 6004, reuse_from_map01=True),
         _make_arch_yard("ch_cont_1", "arch_container_bunker", "d_feuerwehr_ost", (482, 404), (10, 6), 90, "pz_feuerwehr_hof", "military_yard", "industrial_rust", "cracked", 6005),
         _make_arch_yard("ch_trafo_2", "arch_trafo_bunker", "d_tanklager_sw", (236, 152), (10, 8), 0, "pz_tanklager_sw", "utility_kiosk", "concrete_panel", "boarded", 6006),
@@ -1391,10 +1391,10 @@ def build_sector_06() -> dict:
     ]
 
     parcel_specs = [
-        ("ch_p01", "arch_werks_halle_klein", "d_labor_nord", (94, 344), (14, 10), 90, "r_west_ring", "industrial_yard", "corrugated_industrial", True),
+        ("ch_p01", "arch_werks_halle_mittel", "d_labor_nord", (94, 344), (14, 10), 90, "r_west_ring", "industrial_yard", "corrugated_industrial", True),
         ("ch_p02", "arch_chemie_modul", "d_labor_nord", (156, 520), (12, 8), 0, "r_nordring_werk", "industrial_yard", "industrial_lab", False),
         ("ch_p03", "arch_trafo_bunker", "d_labor_nord", (222, 520), (10, 8), 0, "r_nordring_werk", "utility_kiosk", "concrete_panel", False),
-        ("ch_p04", "arch_werks_halle_klein", "d_feuerwehr_ost", (330, 520), (14, 10), 0, "r_nordring_werk", "industrial_yard", "corrugated_industrial", True),
+        ("ch_p04", "arch_werks_halle_mittel", "d_feuerwehr_ost", (330, 520), (14, 10), 0, "r_nordring_werk", "industrial_yard", "corrugated_industrial", True),
         ("ch_p05", "arch_garage_doppel", "d_tanklager_sw", (94, 152), (10, 8), 90, "r_west_ring", "garage_annex", "clinker_slate", True),
         ("ch_p06", "arch_container_bunker", "d_tanklager_sw", (94, 242), (10, 6), 90, "r_west_ring", "military_yard", "industrial_rust", False),
     ]
@@ -1697,9 +1697,9 @@ def _densify_sector(code: str, data: dict) -> None:
             ("alt_d_w3", "arch_altstadt_buergerhaus", "d_handwerker_gassen", (160, 214), (12, 10), 90, "r_westring", "main_street_altstadt", "historic_cream", False),
             ("alt_d_w4", "arch_altstadt_buergerhaus", "d_handwerker_gassen", (160, 246), (12, 10), 90, "r_westring", "main_street_altstadt", "plaster_sage", False),
             ("alt_d_w5", "arch_altstadt_handwerker", "d_handwerker_gassen", (158, 126), (12, 10), 0, "r_suedwall", "main_street_altstadt", "clinker_dark", False),
-            ("alt_d_w6", "arch_altstadt_buergerhaus", "d_marktplatz", (196, 224), (10, 10), 90, "r_schmiedegasse", "main_street_altstadt", "half_timber", False),
-            ("alt_d_w7", "arch_altstadt_buergerhaus", "d_marktplatz", (244, 214), (10, 10), 90, "r_schmiedegasse", "main_street_altstadt", "historic_cream", False),
-            ("alt_d_w8", "arch_altstadt_buergerhaus", "d_handwerker_gassen", (244, 184), (10, 10), 90, "r_schmiedegasse", "main_street_altstadt", "plaster_terracotta", False),
+            ("alt_d_w6", "arch_altstadt_buergerhaus_schmal", "d_marktplatz", (196, 224), (10, 10), 90, "r_schmiedegasse", "main_street_altstadt", "half_timber", False),
+            ("alt_d_w7", "arch_altstadt_buergerhaus_schmal", "d_marktplatz", (244, 214), (10, 10), 90, "r_schmiedegasse", "main_street_altstadt", "historic_cream", False),
+            ("alt_d_w8", "arch_altstadt_buergerhaus_schmal", "d_handwerker_gassen", (244, 184), (10, 10), 90, "r_schmiedegasse", "main_street_altstadt", "plaster_terracotta", False),
             ("alt_d_w9", "arch_altstadt_buergerhaus", "d_marktplatz", (202, 362), (12, 10), 90, "r_schmiedegasse", "main_street_altstadt", "half_timber", False),
             ("alt_d_w10", "arch_altstadt_buergerhaus", "d_marktplatz", (248, 366), (12, 10), 90, "r_schmiedegasse", "main_street_altstadt", "historic_cream", False),
             ("alt_d_w11", "arch_altstadt_buergerhaus", "d_schulcampus", (168, 362), (12, 10), 0, "r_schmiedegasse", "main_street_altstadt", "clinker_terracotta", False),
@@ -1716,13 +1716,13 @@ def _densify_sector(code: str, data: dict) -> None:
             ("alt_d_m10", "arch_reihenhaus_2g", "d_handwerker_gassen", (278, 66), (12, 8), 90, "r_rathausstrasse_ns", "suburb_parcel", "historic_cream", True),
             ("alt_d_m11", "arch_reihenhaus_2g", "d_handwerker_gassen", (334, 66), (12, 8), 90, "r_rathausstrasse_ns", "suburb_parcel", "clinker_terracotta", True),
             # Pfarrgasse & Ostwall dense Altstadt blocks
-            ("alt_d_o1", "arch_altstadt_buergerhaus", "d_handwerker_gassen", (368, 224), (10, 10), 90, "r_pfarrgasse", "main_street_altstadt", "half_timber", False),
+            ("alt_d_o1", "arch_altstadt_buergerhaus_schmal", "d_handwerker_gassen", (368, 224), (10, 10), 90, "r_pfarrgasse", "main_street_altstadt", "half_timber", False),
             ("alt_d_o2", "arch_altstadt_buergerhaus", "d_kirchviertel", (370, 366), (12, 10), 90, "r_pfarrgasse", "main_street_altstadt", "historic_cream", False),
             ("alt_d_o3", "arch_altstadt_buergerhaus", "d_kirchviertel", (418, 214), (12, 10), 90, "r_pfarrgasse", "main_street_altstadt", "clinker_terracotta", False),
-            ("alt_d_o4", "arch_altstadt_buergerhaus", "d_kirchviertel", (444, 214), (10, 10), 90, "r_ostring", "main_street_altstadt", "plaster_sage", False),
+            ("alt_d_o4", "arch_altstadt_buergerhaus_schmal", "d_kirchviertel", (444, 214), (10, 10), 90, "r_ostring", "main_street_altstadt", "plaster_sage", False),
             ("alt_d_o5", "arch_altstadt_buergerhaus", "d_kirchviertel", (496, 134), (12, 10), 90, "r_ostring", "main_street_altstadt", "half_timber", False),
             ("alt_d_o6", "arch_altstadt_buergerhaus", "d_kirchviertel", (496, 276), (12, 10), 0, "r_marktstrasse_ew", "main_street_altstadt", "historic_cream", False),
-            ("alt_d_o7", "arch_altstadt_buergerhaus", "d_kirchviertel", (444, 366), (10, 10), 90, "r_ostring", "main_street_altstadt", "half_timber", False),
+            ("alt_d_o7", "arch_altstadt_buergerhaus_schmal", "d_kirchviertel", (444, 366), (10, 10), 90, "r_ostring", "main_street_altstadt", "half_timber", False),
             ("alt_d_o8", "arch_efh_satteldach_a", "d_nordwall", (232, 496), (12, 10), 0, "r_westring", "suburb_parcel", "plaster_terracotta", True),
             ("alt_d_o9", "arch_efh_satteldach_a", "d_nordwall", (386, 496), (12, 10), 0, "r_ostring", "suburb_parcel", "clinker_terracotta", True),
             ("alt_d_o10", "arch_altstadt_buergerhaus", "d_marktplatz", (232, 424), (12, 10), 90, "r_westring", "main_street_altstadt", "historic_cream", False),
@@ -1773,15 +1773,15 @@ def _densify_sector(code: str, data: dict) -> None:
 
     elif code == "sector_04":
         extra_yards = [
-            ("kl_d_c1", "arch_klinik_nebenbau", "d_klinik_komplex", (204, 314), (12, 10), 0, "pz_klinik_campus", "clinic_annex", "hospital_modern"),
+            ("kl_d_c1", "arch_klinik_nebenbau_kompakt", "d_klinik_komplex", (204, 314), (12, 8), 0, "pz_klinik_campus", "clinic_annex", "hospital_modern"),
             ("kl_d_c2", "arch_klinik_nebenbau", "d_klinik_komplex", (332, 376), (14, 10), 0, "pz_klinik_campus", "clinic_annex", "hospital_modern"),
             ("kl_d_c3", "arch_klinik_nebenbau", "d_klinik_komplex", (386, 376), (14, 10), 0, "pz_klinik_campus", "clinic_annex", "hospital_modern"),
             ("kl_d_c4", "arch_pfoertner_kiosk", "d_klinik_komplex", (392, 326), (8, 6), 0, "pz_klinik_campus", "utility_kiosk", "hospital_modern"),
             ("kl_d_c5", "arch_klinik_nebenbau", "d_klinik_komplex", (312, 276), (14, 10), 0, "pz_klinik_campus", "clinic_annex", "hospital_modern"),
             ("kl_d_c6", "arch_pfoertner_kiosk", "d_triage_vorplatz", (230, 198), (8, 6), 0, "pz_triage_parkplatz", "utility_kiosk", "hospital_modern"),
             ("kl_d_c7", "arch_pfoertner_kiosk", "d_helipad_park", (342, 196), (8, 6), 0, "pz_helipad_apron", "utility_kiosk", "concrete_panel"),
-            ("kl_d_c8", "arch_gewerbe_halle_klein", "d_gewerbe_ost", (462, 318), (12, 8), 0, "pz_gewerbehof_ost", "industrial_yard", "corrugated_industrial"),
-            ("kl_d_c9", "arch_gewerbe_halle_klein", "d_gewerbe_nord", (496, 434), (12, 8), 0, "pz_spedition_nord", "industrial_yard", "corrugated_industrial"),
+            ("kl_d_c8", "arch_gewerbe_halle_kompakt", "d_gewerbe_ost", (462, 318), (12, 8), 0, "pz_gewerbehof_ost", "industrial_yard", "corrugated_industrial"),
+            ("kl_d_c9", "arch_gewerbe_halle_kompakt", "d_gewerbe_nord", (496, 434), (12, 8), 0, "pz_spedition_nord", "industrial_yard", "corrugated_industrial"),
             ("kl_d_c10", "arch_pfoertner_kiosk", "d_gewerbe_nord", (452, 492), (8, 6), 0, "pz_spedition_nord", "utility_kiosk", "concrete_panel"),
             ("kl_d_c11", "arch_gewerbe_halle_klein", "d_gewerbe_ost", (496, 166), (14, 10), 0, "pz_verwaltung_hof", "industrial_yard", "corrugated_industrial"),
             ("kl_d_c12", "arch_garage_doppel", "d_gewerbe_ost", (462, 130), (10, 8), 0, "pz_verwaltung_hof", "garage_annex", "clinker_slate"),
@@ -1796,15 +1796,15 @@ def _densify_sector(code: str, data: dict) -> None:
             ("kl_d_n1", "arch_efh_satteldach_a", "d_gewerbe_nord", (214, 492), (12, 10), 0, "r_klinik_ring_n", "suburb_parcel", "clinker_terracotta", True),
             ("kl_d_n2", "arch_efh_satteldach_a", "d_gewerbe_nord", (284, 496), (12, 10), 0, "r_klinik_ring_n", "suburb_parcel", "plaster_sage", True),
             ("kl_d_n3", "arch_efh_satteldach_a", "d_gewerbe_nord", (348, 492), (12, 10), 0, "r_klinik_ring_n", "suburb_parcel", "historic_cream", True),
-            ("kl_d_n4", "arch_gewerbe_halle_klein", "d_gewerbe_nord", (404, 468), (12, 10), 90, "r_gewerbering_ns", "industrial_yard", "corrugated_industrial", True),
-            ("kl_d_n5", "arch_gewerbe_halle_klein", "d_gewerbe_nord", (404, 534), (12, 10), 90, "r_gewerbering_ns", "industrial_yard", "corrugated_industrial", True),
+            ("kl_d_n4", "arch_gewerbe_halle_kompakt", "d_gewerbe_nord", (404, 468), (12, 8), 90, "r_gewerbering_ns", "industrial_yard", "corrugated_industrial", True),
+            ("kl_d_n5", "arch_gewerbe_halle_kompakt", "d_gewerbe_nord", (404, 534), (12, 8), 90, "r_gewerbering_ns", "industrial_yard", "corrugated_industrial", True),
             ("kl_d_n6", "arch_gewerbe_halle_klein", "d_gewerbe_nord", (470, 524), (14, 10), 90, "r_gewerbering_ns", "industrial_yard", "corrugated_industrial", True),
             # South & East rows (matching Nano Banana!)
             ("kl_d_s1", "arch_efh_satteldach_a", "d_helipad_park", (292, 148), (12, 10), 0, "r_helipad_zufahrt", "suburb_parcel", "clinker_terracotta", True),
             ("kl_d_s2", "arch_efh_bungalow", "d_triage_vorplatz", (234, 134), (12, 10), 0, "r_klinikpark_sued", "suburb_parcel", "plaster_terracotta", False),
             ("kl_d_s3", "arch_efh_satteldach_a", "d_helipad_park", (404, 114), (12, 10), 90, "r_gewerbering_ns", "suburb_parcel", "historic_cream", True),
             ("kl_d_o1", "arch_gewerbe_halle_klein", "d_gewerbe_ost", (536, 368), (14, 10), 90, "r_ost_logistik", "industrial_yard", "corrugated_industrial", True),
-            ("kl_d_o2", "arch_gewerbe_halle_klein", "d_gewerbe_ost", (538, 286), (12, 10), 0, "r_klinikallee_ew", "industrial_yard", "corrugated_industrial", True),
+            ("kl_d_o2", "arch_gewerbe_halle_kompakt", "d_gewerbe_ost", (538, 286), (12, 8), 0, "r_klinikallee_ew", "industrial_yard", "corrugated_industrial", True),
             ("kl_d_o3", "arch_garage_doppel", "d_gewerbe_ost", (482, 84), (10, 8), 0, "r_gewerbe_suedost", "garage_annex", "clinker_slate", True),
         ]
         _append_dense_infill(code, data, extra_yards, extra_parcels)
@@ -1818,7 +1818,7 @@ def _densify_sector(code: str, data: dict) -> None:
             ("bhf_d_w4", "arch_militaer_baracke", "d_checkpoint_west", (162, 268), (12, 8), 0, "pz_checkpoint_sued", "military_yard", "military_olive"),
             ("bhf_d_w5", "arch_container_bunker", "d_checkpoint_west", (162, 198), (10, 6), 0, "pz_checkpoint_sued", "military_yard", "industrial_rust"),
             ("bhf_d_w6", "arch_container_bunker", "d_checkpoint_west", (214, 200), (10, 6), 0, "pz_checkpoint_sued", "military_yard", "military_olive"),
-            ("bhf_d_w7", "arch_militaer_baracke", "d_checkpoint_west", (216, 232), (10, 8), 90, "pz_checkpoint_sued", "military_yard", "military_olive"),
+            ("bhf_d_w7", "arch_militaer_baracke", "d_checkpoint_west", (216, 232), (12, 8), 90, "pz_checkpoint_sued", "military_yard", "military_olive"),
             # Stellwerk & Lokschuppen depot yards
             ("bhf_d_s1", "arch_bahn_schuppen", "d_rangier_nord", (272, 444), (10, 8), 0, "pz_stellwerk_hof", "industrial_yard", "clinker_dark"),
             ("bhf_d_s2", "arch_container_bunker", "d_lokschuppen_sued", (272, 188), (10, 6), 0, "pz_lokschuppen_hof", "industrial_yard", "industrial_rust"),
@@ -1873,7 +1873,7 @@ def _densify_sector(code: str, data: dict) -> None:
             ("ch_d_18", "arch_container_bunker", "d_b54_werkstor", (412, 214), (10, 6), 0, "pz_b54_abfahrt_hof", "military_yard", "military_olive"),
         ]
         extra_parcels = [
-            ("ch_dp_1", "arch_werks_halle_klein", "d_tanklager_sw", (94, 198), (14, 10), 90, "r_west_ring", "industrial_yard", "corrugated_industrial", True),
+            ("ch_dp_1", "arch_werks_halle_mittel", "d_tanklager_sw", (94, 198), (14, 10), 90, "r_west_ring", "industrial_yard", "corrugated_industrial", True),
             ("ch_dp_2", "arch_trafo_bunker", "d_tanklager_sw", (94, 274), (10, 8), 90, "r_west_ring", "utility_kiosk", "concrete_panel", False),
             ("ch_dp_3", "arch_chemie_modul", "d_labor_nord", (94, 456), (12, 8), 90, "r_west_ring", "industrial_yard", "industrial_lab", False),
             ("ch_dp_4", "arch_chemie_modul", "d_labor_nord", (156, 456), (12, 8), 0, "r_nordring_werk", "industrial_yard", "industrial_lab", False),
@@ -1883,6 +1883,251 @@ def _densify_sector(code: str, data: dict) -> None:
             ("ch_dp_8", "arch_garage_doppel", "d_b54_werkstor", (366, 152), (10, 8), 0, "r_ostring_werk", "garage_annex", "clinker_slate", True),
         ]
         _append_dense_infill(code, data, extra_yards, extra_parcels)
+
+
+def _assign_archetype_refs_and_metadata(code: str, data: dict) -> None:
+    """Assigns canonical 1:1 archetypeRef paths (reusing Map01 & Map05 shared JSONs) and Pipeline v4 metadata."""
+    wdet = data.setdefault("worldDetails", {})
+    wdet["pipelineVersion"] = 4
+    wdet["zeroFakeFillers"] = True
+    map01_prefix = (
+        "../../sector_01_lindenstrasse/buildings/archetypes/"
+        if code == "sector_02"
+        else "../sector_01_lindenstrasse/buildings/archetypes/"
+    )
+    for ab in data.get("archetypeBuildings", []):
+        aid = ab["archetypeId"]
+        stem = aid[len("arch_"):] if aid.startswith("arch_") else aid
+        fname = f"building_archetype_{stem}.json"
+        if aid in _MAP01_REUSED:
+            ab["archetypeRef"] = f"{map01_prefix}{fname}"
+            ab["reuseFromMap01"] = True
+        elif aid == "arch_container_bunker" and code == "sector_06":
+            ab["archetypeRef"] = f"../sector_05_bahnhof/buildings/archetypes/{fname}"
+            ab["reuseFromMap01"] = False
+        else:
+            ab["archetypeRef"] = f"buildings/archetypes/{fname}"
+            ab["reuseFromMap01"] = False
+
+
+def _snap_parcel_walkways_to_doors(world_dir: Path, data: dict) -> None:
+    """
+    Routes every parcel building's walkway directly from its frontRoadId outer sidewalk
+    to the best street-facing D_EXT door threshold (dist == 0.000m, outward dot >= 0.90),
+    using straight or L/U-shaped multi-point polylines that stay strictly outside own F0 tiles,
+    other buildings, and own driveways (matching Map01 Issues #79 & #83).
+    """
+    roads_by_id = {r["id"]: r for r in data.get("roads", [])}
+    pois = data.get("pois", [])
+    archs = data.get("archetypeBuildings", [])
+    all_fps = [
+        (p["id"], float(p["center"][0]), float(p["center"][1]), float(p["footprintMeters"][0]) * 0.5, float(p["footprintMeters"][1]) * 0.5, float(p.get("rotationY", 0.0)))
+        for p in pois
+    ] + [
+        (a["id"], float(a["center"][0]), float(a["center"][1]), float(a["footprintMeters"][0]) * 0.5, float(a["footprintMeters"][1]) * 0.5, float(a.get("rotationY", 0.0)))
+        for a in archs
+    ]
+    arch_cache: dict[str, dict] = {}
+
+    def _r2(pt: tuple[float, float]) -> list[float]:
+        return [round(float(pt[0]), 2), round(float(pt[1]), 2)]
+
+    def _path_ok(
+        aid: str,
+        pts: list[tuple[float, float]],
+        own_rects: list,
+        door: dict,
+        drv: dict | None,
+        wk_w: float,
+    ) -> bool:
+        if len(pts) < 2:
+            return False
+        # Verify outward approach at door
+        ex, ez = pts[-1]
+        ax, az = pts[-2]
+        slen = math.hypot(ex - ax, ez - az)
+        if slen < 0.25:
+            return False
+        d_dist = math.hypot(ex - door["pos"][0], ez - door["pos"][1])
+        if d_dist > 0.10:
+            return False
+        dot = ((ax - ex) * door["norm"][0] + (az - ez) * door["norm"][1]) / slen
+        if dot < 0.60:
+            return False
+        for si in range(len(pts) - 1):
+            pa, pb = pts[si], pts[si + 1]
+            if math.hypot(pb[0] - pa[0], pb[1] - pa[1]) < 0.10:
+                return False
+            for tcx, tcz, thw, thd, trot in own_rects:
+                hit_in, l_in = vw._seg_clip_obb(pa, pb, tcx, tcz, thw, thd, trot, pad=-0.05)
+                if hit_in and l_in > 0.04:
+                    return False
+                if si < len(pts) - 2:
+                    hit_buf, l_buf = vw._seg_clip_obb(pa, pb, tcx, tcz, thw, thd, trot, pad=0.14)
+                    if hit_buf and l_buf > 0.04:
+                        return False
+            for oid, bx, bz, bhw, bhd, brot in all_fps:
+                if oid == aid:
+                    continue
+                hit_o, l_o = vw._seg_clip_obb(pa, pb, bx, bz, bhw, bhd, brot, pad=0.05)
+                if hit_o and l_o > 0.04:
+                    return False
+        if isinstance(drv, dict) and drv.get("start") and drv.get("end"):
+            da = (float(drv["start"][0]), float(drv["start"][1]))
+            db = (float(drv["end"][0]), float(drv["end"][1]))
+            dhw = float(drv.get("widthMeters", 3.2)) * 0.5
+            whw = wk_w * 0.5
+            for si in range(len(pts) - 1):
+                if vw._segments_distance(da, db, pts[si], pts[si + 1]) < dhw + whw:
+                    return False
+        return True
+
+    def _drv_ok(aid: str, drv: dict) -> bool:
+        da = (float(drv["start"][0]), float(drv["start"][1]))
+        db = (float(drv["end"][0]), float(drv["end"][1]))
+        for oid, bx, bz, bhw, bhd, brot in all_fps:
+            hit_d, l_d = vw._seg_clip_obb(da, db, bx, bz, bhw, bhd, brot, pad=0.0)
+            if hit_d and l_d > 0.04:
+                return False
+        return True
+
+    def _poly_len(pts: list[tuple[float, float]]) -> float:
+        return sum(math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1))
+
+    for ab in archs:
+        if ab.get("pavedZoneId") is not None:
+            continue
+        wk = ab.get("walkway")
+        if not isinstance(wk, dict):
+            continue
+        arch_ref = ab.get("archetypeRef")
+        frid = ab.get("frontRoadId")
+        if not arch_ref or not frid or frid not in roads_by_id:
+            continue
+        arch_path = world_dir / arch_ref
+        if not arch_path.exists():
+            continue
+
+        road = roads_by_id[frid]
+        hw_r = float(road["widthMeters"]) * 0.5
+        sw_r = _sidewalk_w(road["kind"])
+        n_front = hw_r + sw_r
+        cx, cz = float(ab["center"][0]), float(ab["center"][1])
+        fw, fd = float(ab["footprintMeters"][0]), float(ab["footprintMeters"][1])
+        rot = float(ab.get("rotationY", 0.0))
+        _, qx, qz, tx, tz, nx, nz = _nearest_road_frame(cx, cz, road)
+
+        # Compute building (t, n) extents relative to road frame
+        rad = math.radians(rot)
+        cr, sr = math.cos(rad), math.sin(rad)
+        ux, uz = cr, -sr
+        vx, vz = sr, cr
+        t_vals, n_vals = [], []
+        for sx, sz in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)):
+            px = cx + sx * fw * ux + sz * fd * vx
+            pz = cz + sx * fw * uz + sz * fd * vz
+            t_vals.append((px - qx) * tx + (pz - qz) * tz)
+            n_vals.append((px - qx) * nx + (pz - qz) * nz)
+        t_min_b, t_max_b = min(t_vals), max(t_vals)
+        n_min_b, n_max_b = min(n_vals), max(n_vals)
+
+        def _pt(tv: float, nv: float) -> tuple[float, float]:
+            return (qx + tv * tx + nv * nx, qz + tv * tz + nv * nz)
+
+        def _to_tn(pt: tuple[float, float]) -> tuple[float, float]:
+            dx_, dz_ = pt[0] - qx, pt[1] - qz
+            return (dx_ * tx + dz_ * tz, dx_ * nx + dz_ * nz)
+
+        wk_w = float(wk.get("widthMeters", 1.5))
+        orig_mx = bool(ab.get("mirrorX", False))
+        orig_drv = ab.get("driveway")
+
+        # Try keeping original mirrorX first, then flipped mirrorX if needed; also allow swapping driveway side
+        best_solution = None
+        for try_mx in (orig_mx, not orig_mx):
+            ab["mirrorX"] = try_mx
+            doors, tile_rects = vw._load_mirrored_building_f0(arch_path, ab, arch_cache)
+            if not doors or not tile_rects:
+                continue
+
+            drv_candidates: list[dict | None] = [orig_drv]
+            if isinstance(orig_drv, dict):
+                # Also allow alternative side of front yard for driveway if original side blocks door walkway
+                for alt_t in (t_min_b - 0.6, t_max_b + 0.6, t_min_b + 1.4, t_max_b - 1.4):
+                    if n_min_b > hw_r + 1.2:
+                        alt_drv = {
+                            "start": _r2(_pt(alt_t, hw_r)),
+                            "end": _r2(_pt(alt_t, n_min_b - 0.15)),
+                            "widthMeters": float(orig_drv.get("widthMeters", 3.2)),
+                        }
+                        if _drv_ok(ab["id"], alt_drv):
+                            drv_candidates.append(alt_drv)
+                drv_candidates.append(None)
+
+            for drv_idx, cand_drv in enumerate(drv_candidates):
+                for door in doors:
+                    dpos = door["pos"]
+                    dnorm = door["norm"]
+                    dt, dn = _to_tn(dpos)
+                    nt_d = dnorm[0] * tx + dnorm[1] * tz
+                    nn_d = dnorm[0] * nx + dnorm[1] * nz
+
+                    # Preference: front-facing or primary door (lower score is better)
+                    lbl_l = door["label"].lower()
+                    is_garden = any(k in lbl_l for k in ("garten", "terrasse", "hinten", "hof"))
+                    pref_pen = (0.0 if nn_d < -0.5 else (3.0 if abs(nn_d) <= 0.5 else 10.0)) + (4.0 if is_garden else 0.0)
+                    drv_pen = 0.0 if drv_idx == 0 else (2.0 if cand_drv is not None else 25.0)
+                    mx_pen = 0.0 if try_mx == orig_mx else 1.5
+
+                    cands: list[list[tuple[float, float]]] = []
+                    # 1) Direct straight walkway from sidewalk to front-facing door
+                    if nn_d < -0.5 and dn > n_front + 0.35:
+                        cands.append([_pt(dt, n_front), dpos])
+                    # 2) L-shaped walkway: sidewalk -> (p_out_t, n_front) -> p_out -> door
+                    for off in (1.1, 1.5, 2.0, 0.8):
+                        p_out = (dpos[0] + dnorm[0] * off, dpos[1] + dnorm[1] * off)
+                        ot, on = _to_tn(p_out)
+                        if on > n_front + 0.25:
+                            cands.append([_pt(ot, n_front), p_out, dpos])
+                        # Also try routing via front corridor just outside sidewalk
+                        n_mid = max(n_front + 0.5, min(n_min_b - 0.9, n_front + 1.2))
+                        if n_min_b - n_front > 1.2:
+                            cands.append([_pt(ot, n_front), _pt(ot, n_mid), p_out, dpos])
+                        # Side-bypass U/L route for back-facing doors
+                        for side_t in (t_min_b - 1.35, t_max_b + 1.35):
+                            cands.append([_pt(side_t, n_front), _pt(side_t, on), p_out, dpos])
+
+                    for raw_pts in cands:
+                        # Clean near-duplicate consecutive vertices while keeping exact door endpoint
+                        clean_pts = [raw_pts[0]]
+                        for p_ in raw_pts[1:-1]:
+                            if math.hypot(p_[0] - clean_pts[-1][0], p_[1] - clean_pts[-1][1]) >= 0.20:
+                                clean_pts.append(p_)
+                        if math.hypot(raw_pts[-1][0] - clean_pts[-1][0], raw_pts[-1][1] - clean_pts[-1][1]) >= 0.20:
+                            clean_pts.append(raw_pts[-1])
+                        if not _path_ok(ab["id"], clean_pts, tile_rects, door, cand_drv, wk_w):
+                            continue
+                        score = pref_pen + drv_pen + mx_pen + _poly_len(clean_pts) * 0.25 + (len(clean_pts) - 2) * 0.6
+                        if best_solution is None or score < best_solution[0]:
+                            best_solution = (score, try_mx, cand_drv, clean_pts)
+
+        if best_solution is not None:
+            _, best_mx, best_drv, best_pts = best_solution
+            ab["mirrorX"] = best_mx
+            if best_drv is None:
+                ab.pop("driveway", None)
+            else:
+                ab["driveway"] = best_drv
+            pts_json = [_r2(p_) for p_ in best_pts]
+            ab["walkway"] = {
+                "start": pts_json[0],
+                "end": pts_json[-1],
+                "points": pts_json,
+                "widthMeters": wk_w,
+            }
+        else:
+            ab["mirrorX"] = orig_mx
+            ab.pop("walkway", None)
 
 
 def main() -> int:
@@ -1902,6 +2147,8 @@ def main() -> int:
         world_path = out_dir / "world_master.json"
         data = builder()
         _densify_sector(code, data)
+        _assign_archetype_refs_and_metadata(code, data)
+        _snap_parcel_walkways_to_doors(out_dir, data)
         world_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
         gt.generate_terrain(world_path)

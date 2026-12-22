@@ -1,0 +1,586 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_verwaltung_ost",
+  "displayName": "Klinik-Verwaltung & Parkhaus-Wache",
+  "sectorId": "sector_04_klinik",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 8,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 482.0,
+    "baseY": 11.05,
+    "centerZ": 214.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Gewerbepark-Achse (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
+    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true,
+      "beltCornice": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Flur",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "reception": {
+      "label": "Empfang",
+      "roomType": "reception",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "waiting_lounge": {
+      "label": "Wartezone",
+      "roomType": "waiting_lounge",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "guard_room": {
+      "label": "Parkhaus-Loge",
+      "roomType": "guard_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "electrical_room": {
+      "label": "Server / Technik",
+      "roomType": "electrical_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "office_archive": {
+      "label": "Verwaltungs-Büro",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "study_room": {
+      "label": "Archiv / Leitung",
+      "roomType": "study_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Empfang, Parkhaus-Loge & Technik)",
+      "tiles": [
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_2"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_3"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "SOLID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "reception",
+          "reception",
+          "reception",
+          "waiting_lounge",
+          "waiting_lounge",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "",
+          "reception",
+          "reception",
+          "reception",
+          "waiting_lounge",
+          "waiting_lounge",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "reception",
+          "reception",
+          "reception",
+          "reception",
+          "waiting_lounge",
+          "waiting_lounge",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "corridor",
+          ""
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "corridor",
+          "corridor"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Haupteingang"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Parkhaus-Nord"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Süd-Ausgang"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Schlüsselkarten"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "kind": "LOOT_TECH",
+          "label": "Netzwerk-Rack"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1. OG (Verwaltungs-Büro & Archiv)",
+      "tiles": [
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_TOP"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          ""
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          ""
+        ],
+        [
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "corridor",
+          ""
+        ],
+        [
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "corridor",
+          "corridor"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 5,
+          "kind": "LOOT_SUPPLY",
+          "label": "Büro-Kiste"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "kind": "LOOT_TECH",
+          "label": "Büro-PC"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 4,
+    "zones": [
+      {
+        "zoneId": "f0_vw",
+        "floorIndex": 0,
+        "rooms": [
+          "reception",
+          "guard_room",
+          "waiting_lounge",
+          "electrical_room",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      {
+        "zoneId": "f1_vw",
+        "floorIndex": 1,
+        "rooms": [
+          "office_archive",
+          "study_room",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          7,
+          1
+        ],
+        [
+          7,
+          2
+        ],
+        [
+          7,
+          3
+        ]
+      ],
+      "bottomEntryCell": [
+        7,
+        0
+      ],
+      "topLandingCell": [
+        7,
+        4
+      ],
+      "direction": "N"
+    }
+  ]
+}

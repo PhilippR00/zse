@@ -1,0 +1,192 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_werks_halle_klein",
+  "archetypeId": "arch_werks_halle_klein",
+  "buildingRole": "industrial_archetype",
+  "displayName": "Werkshalle Klein",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 4,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Werksgelände (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_shed",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "workshop_bay": {
+      "label": "Werkstatthalle",
+      "roomType": "workshop_bay",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "workshop_parts": {
+      "label": "Teilelager",
+      "roomType": "workshop_parts",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Werkstatthalle & Teilelager)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_parts",
+          "workshop_parts"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Tor SW"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Lager-Tür Ost"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 3,
+          "kind": "LOOT_SUPPLY",
+          "label": "Werkbank",
+          "householdLoot": true
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "kind": "LOOT_TECH",
+          "label": "Teile-Regal",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 2,
+    "spawnChance": 0.26,
+    "zones": [
+      {
+        "zoneId": "f0_wk",
+        "floorIndex": 0,
+        "rooms": [
+          "workshop_bay",
+          "workshop_parts"
+        ],
+        "minCount": 0,
+        "maxCount": 2,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": []
+}

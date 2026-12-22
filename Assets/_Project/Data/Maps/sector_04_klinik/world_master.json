@@ -1179,11 +1179,12 @@
       "damageLevel": "cracked",
       "clutterSeed": 4001,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_klinik_campus"
+      "pavedZoneId": "pz_klinik_campus",
+      "archetypeRef": "buildings/archetypes/building_archetype_pfoertner_kiosk.json"
     },
     {
       "id": "kl_triage_modul",
-      "archetypeId": "arch_klinik_nebenbau",
+      "archetypeId": "arch_klinik_nebenbau_kompakt",
       "reuseFromMap01": false,
       "districtId": "d_triage_vorplatz",
       "center": [
@@ -1201,7 +1202,8 @@
       "damageLevel": "boarded",
       "clutterSeed": 4002,
       "lotType": "clinic_annex",
-      "pavedZoneId": "pz_triage_parkplatz"
+      "pavedZoneId": "pz_triage_parkplatz",
+      "archetypeRef": "buildings/archetypes/building_archetype_klinik_nebenbau_kompakt.json"
     },
     {
       "id": "kl_heliwache",
@@ -1223,7 +1225,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 4003,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_helipad_apron"
+      "pavedZoneId": "pz_helipad_apron",
+      "archetypeRef": "buildings/archetypes/building_archetype_pfoertner_kiosk.json"
     },
     {
       "id": "kl_gew_box1",
@@ -1245,7 +1248,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 4004,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_gewerbehof_ost"
+      "pavedZoneId": "pz_gewerbehof_ost",
+      "archetypeRef": "buildings/archetypes/building_archetype_gewerbe_halle_klein.json"
     },
     {
       "id": "kl_gew_box2",
@@ -1267,7 +1271,8 @@
       "damageLevel": "intact",
       "clutterSeed": 4005,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_spedition_nord"
+      "pavedZoneId": "pz_spedition_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_gewerbe_halle_klein.json"
     },
     {
       "id": "kl_garage_n",
@@ -1289,7 +1294,8 @@
       "damageLevel": "intact",
       "clutterSeed": 4006,
       "lotType": "garage_annex",
-      "pavedZoneId": "pz_klinik_campus"
+      "pavedZoneId": "pz_klinik_campus",
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "kl_garage_so",
@@ -1311,7 +1317,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 4007,
       "lotType": "garage_annex",
-      "pavedZoneId": "pz_verwaltung_hof"
+      "pavedZoneId": "pz_verwaltung_hof",
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "kl_nebenbau_nw",
@@ -1333,7 +1340,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 4008,
       "lotType": "clinic_annex",
-      "pavedZoneId": "pz_klinik_campus"
+      "pavedZoneId": "pz_klinik_campus",
+      "archetypeRef": "buildings/archetypes/building_archetype_klinik_nebenbau.json"
     },
     {
       "id": "kl_wohn_w1",
@@ -1382,14 +1390,29 @@
       "walkway": {
         "start": [
           142.2,
-          286.0
+          278.2
         ],
         "end": [
-          122.0,
-          286.0
+          121.0,
+          279.0
+        ],
+        "points": [
+          [
+            142.2,
+            278.2
+          ],
+          [
+            121.0,
+            278.2
+          ],
+          [
+            121.0,
+            279.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_mfh_eckhaus_2g.json"
     },
     {
       "id": "kl_wohn_w2",
@@ -1438,14 +1461,29 @@
       "walkway": {
         "start": [
           142.2,
-          336.0
+          343.8
         ],
         "end": [
-          122.0,
-          336.0
+          121.0,
+          343.0
+        ],
+        "points": [
+          [
+            142.2,
+            343.8
+          ],
+          [
+            121.0,
+            343.8
+          ],
+          [
+            121.0,
+            343.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_mfh_eckhaus_2g.json"
     },
     {
       "id": "kl_wohn_w3",
@@ -1493,12 +1531,26 @@
       ],
       "walkway": {
         "start": [
-          106.2,
+          105.2,
           232.6
         ],
         "end": [
-          106.2,
-          211.0
+          106.0,
+          206.0
+        ],
+        "points": [
+          [
+            105.2,
+            232.6
+          ],
+          [
+            105.2,
+            206.0
+          ],
+          [
+            106.0,
+            206.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1512,7 +1564,8 @@
           211.15
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_bungalow.json"
     },
     {
       "id": "kl_wohn_w4",
@@ -1528,7 +1581,7 @@
         10.0
       ],
       "rotationY": 0,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "clinker_terracotta",
       "damageLevel": "intact",
@@ -1560,12 +1613,26 @@
       ],
       "walkway": {
         "start": [
-          70.2,
+          69.2,
           232.6
         ],
         "end": [
-          70.2,
-          211.0
+          70.0,
+          206.0
+        ],
+        "points": [
+          [
+            69.2,
+            232.6
+          ],
+          [
+            69.2,
+            206.0
+          ],
+          [
+            70.0,
+            206.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1579,7 +1646,8 @@
           211.15
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_bungalow.json"
     },
     {
       "id": "kl_wohn_n1",
@@ -1627,12 +1695,26 @@
       ],
       "walkway": {
         "start": [
-          249.25,
-          468.48
+          252.31,
+          468.76
         ],
         "end": [
-          247.31,
-          489.76
+          251.0,
+          492.0
+        ],
+        "points": [
+          [
+            252.31,
+            468.76
+          ],
+          [
+            250.2,
+            492.0
+          ],
+          [
+            251.0,
+            492.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1646,7 +1728,8 @@
           490.91
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_klinik_nebenbau.json"
     },
     {
       "id": "kl_wohn_n2",
@@ -1694,12 +1777,26 @@
       ],
       "walkway": {
         "start": [
-          300.55,
-          469.7
+          312.23,
+          467.97
         ],
         "end": [
-          303.74,
-          491.19
+          315.0,
+          492.0
+        ],
+        "points": [
+          [
+            312.23,
+            467.97
+          ],
+          [
+            315.8,
+            492.0
+          ],
+          [
+            315.0,
+            492.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1713,7 +1810,8 @@
           488.84
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_klinik_nebenbau.json"
     },
     {
       "id": "kl_wohn_n3",
@@ -1762,11 +1860,25 @@
       "walkway": {
         "start": [
           427.1,
-          495.2
+          505.8
         ],
         "end": [
-          409.0,
-          495.2
+          408.0,
+          505.0
+        ],
+        "points": [
+          [
+            427.1,
+            505.8
+          ],
+          [
+            408.0,
+            505.8
+          ],
+          [
+            408.0,
+            505.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1780,7 +1892,8 @@
           508.8
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_gewerbe_halle_klein.json"
     },
     {
       "id": "kl_wohn_s1",
@@ -1796,7 +1909,7 @@
         10.0
       ],
       "rotationY": 0,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "plaster_sage",
       "damageLevel": "intact",
@@ -1828,12 +1941,26 @@
       ],
       "walkway": {
         "start": [
-          320.2,
+          319.2,
           168.45
         ],
         "end": [
-          320.2,
-          153.0
+          320.0,
+          148.0
+        ],
+        "points": [
+          [
+            319.2,
+            168.45
+          ],
+          [
+            319.2,
+            148.0
+          ],
+          [
+            320.0,
+            148.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1847,7 +1974,8 @@
           153.15
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kl_wohn_s2",
@@ -1895,12 +2023,26 @@
       ],
       "walkway": {
         "start": [
-          360.2,
+          359.2,
           168.45
         ],
         "end": [
-          360.2,
-          153.0
+          360.0,
+          148.0
+        ],
+        "points": [
+          [
+            359.2,
+            168.45
+          ],
+          [
+            359.2,
+            148.0
+          ],
+          [
+            360.0,
+            148.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1914,7 +2056,8 @@
           153.15
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kl_wohn_s3",
@@ -1962,12 +2105,26 @@
       ],
       "walkway": {
         "start": [
-          399.2,
+          400.2,
           168.45
         ],
         "end": [
-          399.2,
-          152.0
+          401.0,
+          151.0
+        ],
+        "points": [
+          [
+            400.2,
+            168.45
+          ],
+          [
+            400.2,
+            151.0
+          ],
+          [
+            401.0,
+            151.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1981,11 +2138,12 @@
           152.15
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "kl_d_c1",
-      "archetypeId": "arch_klinik_nebenbau",
+      "archetypeId": "arch_klinik_nebenbau_kompakt",
       "reuseFromMap01": false,
       "districtId": "d_klinik_komplex",
       "center": [
@@ -1994,7 +2152,7 @@
       ],
       "footprintMeters": [
         12.0,
-        10.0
+        8.0
       ],
       "rotationY": 0,
       "mirrorX": false,
@@ -2003,7 +2161,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7000,
       "lotType": "clinic_annex",
-      "pavedZoneId": "pz_klinik_campus"
+      "pavedZoneId": "pz_klinik_campus",
+      "archetypeRef": "buildings/archetypes/building_archetype_klinik_nebenbau_kompakt.json"
     },
     {
       "id": "kl_d_c2",
@@ -2025,7 +2184,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7001,
       "lotType": "clinic_annex",
-      "pavedZoneId": "pz_klinik_campus"
+      "pavedZoneId": "pz_klinik_campus",
+      "archetypeRef": "buildings/archetypes/building_archetype_klinik_nebenbau.json"
     },
     {
       "id": "kl_d_c3",
@@ -2047,7 +2207,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7002,
       "lotType": "clinic_annex",
-      "pavedZoneId": "pz_klinik_campus"
+      "pavedZoneId": "pz_klinik_campus",
+      "archetypeRef": "buildings/archetypes/building_archetype_klinik_nebenbau.json"
     },
     {
       "id": "kl_d_c4",
@@ -2069,7 +2230,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7003,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_klinik_campus"
+      "pavedZoneId": "pz_klinik_campus",
+      "archetypeRef": "buildings/archetypes/building_archetype_pfoertner_kiosk.json"
     },
     {
       "id": "kl_d_c7",
@@ -2091,11 +2253,12 @@
       "damageLevel": "cracked",
       "clutterSeed": 7006,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_helipad_apron"
+      "pavedZoneId": "pz_helipad_apron",
+      "archetypeRef": "buildings/archetypes/building_archetype_pfoertner_kiosk.json"
     },
     {
       "id": "kl_d_c8",
-      "archetypeId": "arch_gewerbe_halle_klein",
+      "archetypeId": "arch_gewerbe_halle_kompakt",
       "reuseFromMap01": false,
       "districtId": "d_gewerbe_ost",
       "center": [
@@ -2113,11 +2276,12 @@
       "damageLevel": "intact",
       "clutterSeed": 7007,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_gewerbehof_ost"
+      "pavedZoneId": "pz_gewerbehof_ost",
+      "archetypeRef": "buildings/archetypes/building_archetype_gewerbe_halle_kompakt.json"
     },
     {
       "id": "kl_d_c9",
-      "archetypeId": "arch_gewerbe_halle_klein",
+      "archetypeId": "arch_gewerbe_halle_kompakt",
       "reuseFromMap01": false,
       "districtId": "d_gewerbe_nord",
       "center": [
@@ -2135,7 +2299,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7008,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_spedition_nord"
+      "pavedZoneId": "pz_spedition_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_gewerbe_halle_kompakt.json"
     },
     {
       "id": "kl_d_c10",
@@ -2157,7 +2322,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7009,
       "lotType": "utility_kiosk",
-      "pavedZoneId": "pz_spedition_nord"
+      "pavedZoneId": "pz_spedition_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_pfoertner_kiosk.json"
     },
     {
       "id": "kl_d_c11",
@@ -2179,7 +2345,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7010,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_verwaltung_hof"
+      "pavedZoneId": "pz_verwaltung_hof",
+      "archetypeRef": "buildings/archetypes/building_archetype_gewerbe_halle_klein.json"
     },
     {
       "id": "kl_d_c12",
@@ -2201,7 +2368,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7011,
       "lotType": "garage_annex",
-      "pavedZoneId": "pz_verwaltung_hof"
+      "pavedZoneId": "pz_verwaltung_hof",
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "kl_d_w1",
@@ -2249,12 +2417,22 @@
       ],
       "walkway": {
         "start": [
-          70.9,
+          77.0,
           247.4
         ],
         "end": [
-          70.9,
+          77.0,
           269.0
+        ],
+        "points": [
+          [
+            77.0,
+            247.4
+          ],
+          [
+            77.0,
+            269.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2268,7 +2446,8 @@
           268.85
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kl_d_w2",
@@ -2316,12 +2495,22 @@
       ],
       "walkway": {
         "start": [
-          106.9,
+          111.0,
           247.4
         ],
         "end": [
-          106.9,
+          111.0,
           263.0
+        ],
+        "points": [
+          [
+            111.0,
+            247.4
+          ],
+          [
+            111.0,
+            263.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2335,7 +2524,8 @@
           262.85
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kl_d_w3",
@@ -2351,7 +2541,7 @@
         10.0
       ],
       "rotationY": 90,
-      "mirrorX": false,
+      "mirrorX": true,
       "mirrorZ": false,
       "paletteId": "historic_cream",
       "damageLevel": "intact",
@@ -2383,12 +2573,26 @@
       ],
       "walkway": {
         "start": [
-          140.6,
-          361.73
+          140.55,
+          361.56
         ],
         "end": [
-          120.38,
-          368.02
+          116.0,
+          370.0
+        ],
+        "points": [
+          [
+            140.55,
+            361.56
+          ],
+          [
+            116.0,
+            369.2
+          ],
+          [
+            116.0,
+            370.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2402,7 +2606,8 @@
           380.04
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kl_d_w4",
@@ -2450,12 +2655,26 @@
       ],
       "walkway": {
         "start": [
-          153.57,
-          403.43
+          153.52,
+          403.26
         ],
         "end": [
-          132.38,
-          410.02
+          128.0,
+          412.0
+        ],
+        "points": [
+          [
+            153.52,
+            403.26
+          ],
+          [
+            128.0,
+            411.2
+          ],
+          [
+            128.0,
+            412.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2469,7 +2688,8 @@
           422.04
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_bungalow.json"
     },
     {
       "id": "kl_d_n1",
@@ -2517,12 +2737,22 @@
       ],
       "walkway": {
         "start": [
-          210.9,
-          465.0
+          216.95,
+          465.55
         ],
         "end": [
-          208.99,
-          486.0
+          215.0,
+          487.0
+        ],
+        "points": [
+          [
+            216.95,
+            465.55
+          ],
+          [
+            215.0,
+            487.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2536,7 +2766,8 @@
           486.85
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kl_d_n2",
@@ -2584,15 +2815,26 @@
       ],
       "walkway": {
         "start": [
-          280.69,
-          471.34
+          284.75,
+          471.71
         ],
         "end": [
-          278.99,
-          490.0
+          283.0,
+          491.0
+        ],
+        "points": [
+          [
+            284.75,
+            471.71
+          ],
+          [
+            283.0,
+            491.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kl_d_n3",
@@ -2640,12 +2882,22 @@
       ],
       "walkway": {
         "start": [
-          338.02,
-          464.13
+          345.44,
+          463.03
         ],
         "end": [
-          341.44,
-          487.08
+          349.0,
+          487.0
+        ],
+        "points": [
+          [
+            345.44,
+            463.03
+          ],
+          [
+            349.0,
+            487.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2659,11 +2911,12 @@
           485.24
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kl_d_n4",
-      "archetypeId": "arch_gewerbe_halle_klein",
+      "archetypeId": "arch_gewerbe_halle_kompakt",
       "reuseFromMap01": false,
       "districtId": "d_gewerbe_nord",
       "center": [
@@ -2672,10 +2925,10 @@
       ],
       "footprintMeters": [
         12.0,
-        10.0
+        8.0
       ],
       "rotationY": 90,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "corrugated_industrial",
       "damageLevel": "intact",
@@ -2693,26 +2946,36 @@
           475.3
         ],
         [
-          396.6,
+          397.6,
           475.3
         ],
         [
-          396.6,
+          397.6,
           460.7
         ]
       ],
       "gardenGate": [
-        396.6,
+        397.6,
         468.0
       ],
       "walkway": {
         "start": [
           427.1,
-          462.9
+          463.0
         ],
         "end": [
-          409.0,
-          462.9
+          408.0,
+          463.0
+        ],
+        "points": [
+          [
+            427.1,
+            463.0
+          ],
+          [
+            408.0,
+            463.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2722,15 +2985,16 @@
           473.1
         ],
         "end": [
-          409.15,
+          408.15,
           473.1
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_gewerbe_halle_kompakt.json"
     },
     {
       "id": "kl_d_n5",
-      "archetypeId": "arch_gewerbe_halle_klein",
+      "archetypeId": "arch_gewerbe_halle_kompakt",
       "reuseFromMap01": false,
       "districtId": "d_gewerbe_nord",
       "center": [
@@ -2739,7 +3003,7 @@
       ],
       "footprintMeters": [
         12.0,
-        10.0
+        8.0
       ],
       "rotationY": 90,
       "mirrorX": false,
@@ -2760,26 +3024,36 @@
           541.3
         ],
         [
-          396.6,
+          397.6,
           541.3
         ],
         [
-          396.6,
+          397.6,
           526.7
         ]
       ],
       "gardenGate": [
-        396.6,
+        397.6,
         534.0
       ],
       "walkway": {
         "start": [
           427.1,
-          528.9
+          529.0
         ],
         "end": [
-          409.0,
-          528.9
+          408.0,
+          529.0
+        ],
+        "points": [
+          [
+            427.1,
+            529.0
+          ],
+          [
+            408.0,
+            529.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2789,11 +3063,12 @@
           539.1
         ],
         "end": [
-          409.15,
+          408.15,
           539.1
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_gewerbe_halle_kompakt.json"
     },
     {
       "id": "kl_d_n6",
@@ -2842,11 +3117,21 @@
       "walkway": {
         "start": [
           440.9,
-          517.9
+          520.0
         ],
         "end": [
           465.0,
-          517.9
+          520.0
+        ],
+        "points": [
+          [
+            440.9,
+            520.0
+          ],
+          [
+            465.0,
+            520.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2860,7 +3145,8 @@
           530.1
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_gewerbe_halle_klein.json"
     },
     {
       "id": "kl_d_s2",
@@ -2876,7 +3162,7 @@
         10.0
       ],
       "rotationY": 0,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "plaster_terracotta",
       "damageLevel": "intact",
@@ -2908,15 +3194,30 @@
       ],
       "walkway": {
         "start": [
-          229.76,
-          145.25
+          223.8,
+          143.0
         ],
         "end": [
-          231.6,
-          140.36
+          228.0,
+          134.0
+        ],
+        "points": [
+          [
+            223.8,
+            143.0
+          ],
+          [
+            227.2,
+            134.0
+          ],
+          [
+            228.0,
+            134.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_bungalow.json"
     },
     {
       "id": "kl_d_s3",
@@ -2965,11 +3266,25 @@
       "walkway": {
         "start": [
           427.1,
-          108.9
+          121.5
         ],
         "end": [
-          409.0,
-          108.9
+          404.0,
+          120.0
+        ],
+        "points": [
+          [
+            427.1,
+            121.5
+          ],
+          [
+            404.0,
+            121.5
+          ],
+          [
+            404.0,
+            120.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2983,7 +3298,8 @@
           119.1
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "kl_d_o1",
@@ -2999,7 +3315,7 @@
         10.0
       ],
       "rotationY": 90,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "corrugated_industrial",
       "damageLevel": "intact",
@@ -3032,11 +3348,21 @@
       "walkway": {
         "start": [
           519.25,
-          374.1
+          372.0
         ],
         "end": [
           531.0,
-          374.1
+          372.0
+        ],
+        "points": [
+          [
+            519.25,
+            372.0
+          ],
+          [
+            531.0,
+            372.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -3050,11 +3376,12 @@
           361.9
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_gewerbe_halle_klein.json"
     },
     {
       "id": "kl_d_o2",
-      "archetypeId": "arch_gewerbe_halle_klein",
+      "archetypeId": "arch_gewerbe_halle_kompakt",
       "reuseFromMap01": false,
       "districtId": "d_gewerbe_ost",
       "center": [
@@ -3063,10 +3390,10 @@
       ],
       "footprintMeters": [
         12.0,
-        10.0
+        8.0
       ],
       "rotationY": 0,
-      "mirrorX": false,
+      "mirrorX": true,
       "mirrorZ": false,
       "paletteId": "corrugated_industrial",
       "damageLevel": "intact",
@@ -3076,48 +3403,59 @@
       "frontRoadId": "r_klinikallee_ew",
       "lotPolygon": [
         [
-          517.78,
-          306.96
+          518.18,
+          307.15
         ],
         [
-          533.74,
-          314.81
+          533.34,
+          314.61
         ],
         [
-          550.19,
-          281.37
+          549.39,
+          281.98
         ],
         [
           534.23,
-          273.52
+          274.52
         ]
       ],
       "gardenGate": [
-        542.21,
-        277.44
+        541.81,
+        278.25
       ],
       "walkway": {
         "start": [
-          519.76,
-          307.93
+          523.32,
+          309.68
         ],
         "end": [
-          528.85,
-          289.45
+          533.0,
+          290.0
+        ],
+        "points": [
+          [
+            523.32,
+            309.68
+          ],
+          [
+            533.0,
+            290.0
+          ]
         ],
         "widthMeters": 1.5
       },
       "driveway": {
         "start": [
-          530.71,
-          315.99
+          530.31,
+          315.79
         ],
         "end": [
           540.79,
-          295.49
+          294.49
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_gewerbe_halle_kompakt.json"
     },
     {
       "id": "kl_d_o3",
@@ -3165,12 +3503,26 @@
       ],
       "walkway": {
         "start": [
-          477.9,
+          478.2,
           102.45
         ],
         "end": [
-          477.9,
-          88.0
+          479.0,
+          87.0
+        ],
+        "points": [
+          [
+            478.2,
+            102.45
+          ],
+          [
+            478.2,
+            87.0
+          ],
+          [
+            479.0,
+            87.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -3184,7 +3536,8 @@
           88.15
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     }
   ],
   "playerSpawns": [
@@ -3460,6 +3813,8 @@
     }
   ],
   "worldDetails": {
-    "minReliefMeters": 14.0
+    "minReliefMeters": 14.0,
+    "pipelineVersion": 4,
+    "zeroFakeFillers": true
   }
 }

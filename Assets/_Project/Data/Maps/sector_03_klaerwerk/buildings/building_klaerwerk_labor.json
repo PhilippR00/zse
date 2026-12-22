@@ -1,0 +1,833 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_klaerwerk_labor",
+  "displayName": "Klärwerk Betriebsgebäude & Labor",
+  "sectorId": "sector_03_klaerwerk",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 10,
+  "gridDepth": 7,
+  "worldPlacement": {
+    "centerX": 278.0,
+    "baseY": 13.25,
+    "centerZ": 412.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Uferstraße / Betriebseinfahrt (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true,
+      "entranceCanopy": true
+    },
+    "heroLandmark": "Klaerwerk_ControlFacade"
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Flur",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "entry_hall": {
+      "label": "Empfang",
+      "roomType": "entry_hall",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "locker_washroom": {
+      "label": "Umkleide & Bad",
+      "roomType": "locker_washroom",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "chemical_storage": {
+      "label": "Chemikalienlager",
+      "roomType": "chemical_storage",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "water_lab": {
+      "label": "Wasser-Labor",
+      "roomType": "water_lab",
+      "lootTier": "med",
+      "antidoteEligible": true
+    },
+    "control_room": {
+      "label": "Leitwarte",
+      "roomType": "control_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "office_archive": {
+      "label": "Büro & Archiv",
+      "roomType": "office_archive",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "radio_room": {
+      "label": "Mess- & Funkraum",
+      "roomType": "radio_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Eingangs-Nische, Labor, Chemikalien & Umkleide)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "locker_washroom",
+          "locker_washroom",
+          "locker_washroom",
+          "corridor",
+          "corridor",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          ""
+        ],
+        [
+          "locker_washroom",
+          "locker_washroom",
+          "locker_washroom",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "",
+          "entry_hall",
+          "entry_hall",
+          "entry_hall",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab"
+        ],
+        [
+          "",
+          "entry_hall",
+          "entry_hall",
+          "entry_hall",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab"
+        ],
+        [
+          "",
+          "entry_hall",
+          "entry_hall",
+          "entry_hall",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab"
+        ],
+        [
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab"
+        ],
+        [
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab",
+          "water_lab"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Haupteingang"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Chemikalien-Tor"
+        },
+        {
+          "x": 9,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Becken-Ausgang"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Süd-Ausgang"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN_BROKEN"
+        },
+        {
+          "x": 9,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 9,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "S",
+          "kind": "OPEN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 9,
+          "z": 5,
+          "kind": "LOOT_MED",
+          "label": "Antidot-Kühlschrank Labor"
+        },
+        {
+          "x": 0,
+          "z": 6,
+          "kind": "LOOT_SUPPLY",
+          "label": "Chemikalien-Schrank"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "OG (Leitwarte, Büro/Archiv & Messraum)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor"
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "",
+          "corridor",
+          "corridor",
+          "corridor",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room"
+        ],
+        [
+          "",
+          "corridor",
+          "corridor",
+          "corridor",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room"
+        ],
+        [
+          "",
+          "corridor",
+          "corridor",
+          "corridor",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room"
+        ],
+        [
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room"
+        ],
+        [
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 7,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 9,
+          "z": 6,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 9,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 9,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 9,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 9,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 9,
+          "z": 5,
+          "kind": "LOOT_TECH",
+          "label": "Leitwarten-Terminals"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Archiv-Aktenschrank"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 3,
+    "buildingMaxEnemies": 6,
+    "zones": [
+      {
+        "zoneId": "f0_lab",
+        "floorIndex": 0,
+        "rooms": [
+          "water_lab",
+          "chemical_storage",
+          "entry_hall",
+          "corridor"
+        ],
+        "minCount": 2,
+        "maxCount": 3,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      {
+        "zoneId": "f1_control",
+        "floorIndex": 1,
+        "rooms": [
+          "control_room",
+          "office_archive",
+          "radio_room",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          6,
+          0
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          8,
+          0
+        ]
+      ],
+      "bottomEntryCell": [
+        5,
+        0
+      ],
+      "topLandingCell": [
+        9,
+        0
+      ],
+      "direction": "E"
+    }
+  ]
+}

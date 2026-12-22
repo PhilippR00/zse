@@ -995,6 +995,123 @@ class TestWorldGenPipeline(unittest.TestCase):
                     f"Issue #72 regression: '{oid}' outer-ring median sink {med_sink:+.3f}m > 0.50m (pad={pad_h:.2f}m)",
                 )
 
+    def test_floorplan_validator_3g_stair_checks(self):
+        """Verifies 3G (F0/F1/F2) stair validation accepts valid 3G POIs and rejects F0->F2 skips & overlapping runCells."""
+        stellwerk = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "sector_05_bahnhof" / "buildings" / "building_stellwerk.json"
+        self.assertTrue(stellwerk.exists(), f"Missing {stellwerk}")
+        self.assertEqual(vf.validate_building(stellwerk), 0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1) Stair skipping a floor (F0 -> F2) must FAIL
+            bad_skip = json.loads(stellwerk.read_text(encoding="utf-8"))
+            bad_skip["stairs"][0]["toFloor"] = 2
+            p_skip = Path(tmp) / "bad_skip.json"
+            p_skip.write_text(json.dumps(bad_skip), encoding="utf-8")
+            self.assertNotEqual(vf.validate_building(p_skip), 0)
+
+            # 2) Duplicate stair runCell on same floor must FAIL
+            bad_dup = json.loads(stellwerk.read_text(encoding="utf-8"))
+            bad_dup["stairs"].append(copy.deepcopy(bad_dup["stairs"][0]))
+            bad_dup["stairs"][-1]["id"] = "dup_stair"
+            p_dup = Path(tmp) / "bad_dup.json"
+            p_dup.write_text(json.dumps(bad_dup), encoding="utf-8")
+            self.assertNotEqual(vf.validate_building(p_dup), 0)
+
+    def test_sectors_02_to_06_v4_worlds_floorplans_and_cad_sheets(self):
+        """Regression test for Pipeline v4 Phase 2 (Gate 2): 50 POIs (incl. 4x 3G), 19 new archetypes, 240 instances & 15 CAD sheets."""
+        maps_root = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps"
+        sector_specs = [
+            ("sector_02", maps_root / "sector_02_altstadt" / "v4_draft", 5),
+            ("sector_03", maps_root / "sector_03_klaerwerk", 2),
+            ("sector_04", maps_root / "sector_04_klinik", 5),
+            ("sector_05", maps_root / "sector_05_bahnhof", 3),
+            ("sector_06", maps_root / "sector_06_chemiepark", 4),
+        ]
+        expected_3g_pois = {
+            "poi_klinik_hauptbau",
+            "poi_klinik_nordfluegel",
+            "poi_stellwerk",
+            "poi_leitstand",
+        }
+        total_pois = 0
+        total_new_archs = 0
+        total_instances = 0
+        found_3g = set()
+
+        for code, sdir, expected_new_arch_count in sector_specs:
+            world_path = sdir / "world_master.json"
+            self.assertTrue(world_path.exists(), f"Missing {world_path}")
+            res = vw.validate_world(world_path, check_terrain=True)
+            self.assertTrue(res["passed"], f"{code} world failed: {res['errors']}")
+            self.assertEqual(res["warnings"], [], f"{code} world warnings: {res['warnings']}")
+            cad = res["stats"]["cadastre"]
+            self.assertLessEqual(cad["maxWalkwayDoorDistMeters"], 0.30, f"{code}: walkway door dist > 0.30m")
+            self.assertGreaterEqual(cad["minWalkwayDoorDot"], 0.45, f"{code}: walkway approach dot < 0.45")
+
+            world = json.loads(world_path.read_text(encoding="utf-8"))
+            wdet = world.get("worldDetails") or {}
+            self.assertEqual(wdet.get("pipelineVersion"), 4)
+            self.assertTrue(wdet.get("zeroFakeFillers"))
+
+            # Verify all 10 POIs
+            self.assertEqual(len(world["pois"]), 10, f"{code}: expected 10 POIs")
+            for poi in world["pois"]:
+                bpath = sdir / poi["buildingRef"]
+                self.assertTrue(bpath.exists(), f"Missing POI floorplan: {bpath}")
+                self.assertEqual(vf.validate_building(bpath), 0, f"POI floorplan failed: {bpath}")
+                bdata = json.loads(bpath.read_text(encoding="utf-8"))
+                self.assertAlmostEqual(bdata["gridWidth"] * bdata["gridCellSizeMeters"], poi["footprintMeters"][0], places=3)
+                self.assertAlmostEqual(bdata["gridDepth"] * bdata["gridCellSizeMeters"], poi["footprintMeters"][1], places=3)
+                self.assertAlmostEqual(bdata["worldPlacement"]["centerX"], poi["center"][0], places=3)
+                self.assertAlmostEqual(bdata["worldPlacement"]["centerZ"], poi["center"][1], places=3)
+                self.assertEqual(len(bdata["floors"]), int(poi["floorsPlanned"]), f"{poi['id']}: floor count mismatch")
+                if len(bdata["floors"]) == 3:
+                    found_3g.add(poi["id"])
+                total_anc = sum(len(fl.get("anchors", [])) for fl in bdata["floors"])
+                self.assertTrue(2 <= total_anc <= 4, f"{poi['id']}: expected 2..4 loot anchors, got {total_anc}")
+                if poi.get("antidoteEligible"):
+                    has_med_antidote = any(
+                        anc["kind"] == "LOOT_MED"
+                        and bdata["rooms"][fl["roomGrid"][anc["z"]][anc["x"]]].get("antidoteEligible")
+                        for fl in bdata["floors"]
+                        for anc in fl.get("anchors", [])
+                    )
+                    self.assertTrue(has_med_antidote, f"{poi['id']}: antidoteEligible POI needs LOOT_MED in antidoteEligible room")
+                total_pois += 1
+
+            # Verify all new sector archetypes
+            arch_files = sorted((sdir / "buildings" / "archetypes").glob("building_archetype_*.json"))
+            self.assertEqual(len(arch_files), expected_new_arch_count, f"{code}: expected {expected_new_arch_count} new archetypes")
+            for ap in arch_files:
+                self.assertEqual(vf.validate_building(ap), 0, f"Archetype failed: {ap}")
+                adata = json.loads(ap.read_text(encoding="utf-8"))
+                self.assertTrue(str(adata.get("buildingRole", "")).endswith("_archetype"), f"{ap.name}: bad buildingRole")
+                ancs = [anc for fl in adata["floors"] for anc in fl.get("anchors", [])]
+                self.assertTrue(1 <= len(ancs) <= 2, f"{ap.name}: expected 1..2 householdLoot anchors, got {len(ancs)}")
+                self.assertTrue(all(a.get("householdLoot") is True for a in ancs), f"{ap.name}: all anchors must set householdLoot=True")
+                total_new_archs += 1
+
+            # Verify 100% 1:1 footprint parity across ALL archetype instances (reused + new)
+            for inst in world.get("archetypeBuildings", []):
+                aref = inst.get("archetypeRef")
+                self.assertTrue(aref, f"{code}/{inst['id']}: missing archetypeRef")
+                apath = (sdir / aref).resolve()
+                self.assertTrue(apath.exists(), f"{code}/{inst['id']}: archetypeRef not found -> {apath}")
+                adata = json.loads(apath.read_text(encoding="utf-8"))
+                self.assertAlmostEqual(adata["gridWidth"] * adata["gridCellSizeMeters"], inst["footprintMeters"][0], places=3, msg=f"{code}/{inst['id']} width mismatch")
+                self.assertAlmostEqual(adata["gridDepth"] * adata["gridCellSizeMeters"], inst["footprintMeters"][1], places=3, msg=f"{code}/{inst['id']} depth mismatch")
+                total_instances += 1
+
+            # Verify all 3 Gate-2 CAD overview sheets exist
+            for suffix in ("main_pois", "secondary_pois", "archetypes_new"):
+                sheet = sdir / "previews" / f"{code}_v4_cad_{suffix}.png"
+                self.assertTrue(sheet.exists() and sheet.stat().st_size > 20000, f"Missing/empty CAD sheet: {sheet}")
+
+        self.assertEqual(total_pois, 50)
+        self.assertEqual(total_new_archs, 19)
+        self.assertEqual(total_instances, 240)
+        self.assertEqual(found_3g, expected_3g_pois)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,251 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_werks_halle_mittel",
+  "archetypeId": "arch_werks_halle_mittel",
+  "buildingRole": "industrial_archetype",
+  "displayName": "Werkshalle Mittel",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 7,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Werksgelände (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true,
+      "beltCornice": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "workshop_bay": {
+      "label": "Montagehalle",
+      "roomType": "workshop_bay",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "oil_parts": {
+      "label": "Öl-Kammer",
+      "roomType": "oil_parts",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "workshop_office": {
+      "label": "Meister-Büro",
+      "roomType": "workshop_office",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Montagehalle, Öl-Kammer & Büro)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "oil_parts",
+          "oil_parts",
+          "oil_parts"
+        ],
+        [
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "oil_parts",
+          "oil_parts",
+          "oil_parts"
+        ],
+        [
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_office",
+          "workshop_office",
+          "workshop_office"
+        ],
+        [
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_office",
+          "workshop_office",
+          "workshop_office"
+        ],
+        [
+          "",
+          "",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_office",
+          "workshop_office",
+          "workshop_office"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Laderampe NW"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Hallentor Süd"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Büro-Tür Ost"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 6,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Öl-Kanister",
+          "householdLoot": true
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Meister-Pult",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 2,
+    "spawnChance": 0.3,
+    "zones": [
+      {
+        "zoneId": "f0_wm",
+        "floorIndex": 0,
+        "rooms": [
+          "workshop_bay",
+          "oil_parts",
+          "workshop_office"
+        ],
+        "minCount": 0,
+        "maxCount": 2,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      }
+    ]
+  },
+  "stairs": []
+}

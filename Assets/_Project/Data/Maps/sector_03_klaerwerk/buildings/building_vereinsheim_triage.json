@@ -1,0 +1,350 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_vereinsheim_triage",
+  "displayName": "Kleingarten-Vereinsheim & Sanitätszelt",
+  "sectorId": "sector_03_klaerwerk",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 8,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 204.0,
+    "baseY": 10.35,
+    "centerZ": 232.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Vereinsplatz & Sanitäts-Parkplatz (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
+    "upperExteriorMaterial": "Mat_WoodWeathered",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_WoodFloor",
+    "roofStyle": "gable_terracotta",
+    "roofMaterial": "Mat_RoofTiles_Terracotta",
+    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "facadeAccents": {
+      "chimney": true,
+      "gutters": true,
+      "downspouts": true,
+      "entranceCanopy": true
+    },
+    "heroLandmark": "Vereinsheim_PorchSign"
+  },
+  "rooms": {
+    "tavern_hall": {
+      "label": "Schankraum",
+      "roomType": "tavern_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "kitchen": {
+      "label": "Küche",
+      "roomType": "kitchen",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "pantry": {
+      "label": "Vorratskammer",
+      "roomType": "pantry",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "triage_ward": {
+      "label": "Sanitätsraum",
+      "roomType": "triage_ward",
+      "lootTier": "med",
+      "antidoteEligible": true
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Veranda, Schankraum, Küche, Vorrat & Sanität)",
+      "tiles": [
+        [
+          "F",
+          "0",
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "tavern_hall",
+          "",
+          "",
+          "",
+          "",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
+        ],
+        [
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
+        ],
+        [
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
+        ],
+        [
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
+        ],
+        [
+          "kitchen",
+          "kitchen",
+          "kitchen",
+          "pantry",
+          "pantry",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
+        ],
+        [
+          "kitchen",
+          "kitchen",
+          "kitchen",
+          "pantry",
+          "pantry",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Haupteingang Veranda"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Sanitäts-Zugang"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "RTW-Zufahrt Ost"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Küchen-Hintertür"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN_BROKEN"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 7,
+          "z": 5,
+          "kind": "LOOT_MED",
+          "label": "Antidot-Depot Sanität"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Vereins-Vorräte"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Schankraum-Konserven"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 5,
+    "zones": [
+      {
+        "zoneId": "f0_hall",
+        "floorIndex": 0,
+        "rooms": [
+          "tavern_hall",
+          "kitchen",
+          "pantry"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      },
+      {
+        "zoneId": "f0_triage",
+        "floorIndex": 0,
+        "rooms": [
+          "triage_ward"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      }
+    ]
+  },
+  "stairs": []
+}

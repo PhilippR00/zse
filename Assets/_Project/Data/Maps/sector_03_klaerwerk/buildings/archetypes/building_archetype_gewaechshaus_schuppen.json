@@ -1,0 +1,189 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_gewaechshaus_schuppen",
+  "archetypeId": "arch_gewaechshaus_schuppen",
+  "buildingRole": "utility_archetype",
+  "displayName": "Kleingarten-Gewächshaus (1G)",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 4,
+  "gridDepth": 3,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Parzellenweg (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_WoodWeathered",
+    "upperExteriorMaterial": "Mat_WoodWeathered",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "gable_slate",
+    "roofMaterial": "Mat_RoofSlate",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "greenhouse_hall": {
+      "label": "Gewächshaus",
+      "roomType": "greenhouse_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "garden_shed": {
+      "label": "Gerätekammer",
+      "roomType": "garden_shed",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Eingangs-Nische, Gewächshaus & Gerätekammer)",
+      "tiles": [
+        [
+          "0",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall"
+        ],
+        [
+          "garden_shed",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall"
+        ],
+        [
+          "garden_shed",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Eingangs-Nische"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Gartentür"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 1,
+          "kind": "LOOT_SUPPLY",
+          "label": "Pflanz- & Gerätekiste",
+          "householdLoot": true
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Saatgut & Konserven",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 1,
+    "spawnChance": 0.25,
+    "zones": [
+      {
+        "zoneId": "f0_greenhouse",
+        "floorIndex": 0,
+        "rooms": [
+          "greenhouse_hall",
+          "garden_shed"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.9,
+        "runnerWeight": 0.1
+      }
+    ]
+  },
+  "stairs": []
+}

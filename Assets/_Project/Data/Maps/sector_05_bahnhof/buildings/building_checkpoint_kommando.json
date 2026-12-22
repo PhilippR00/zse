@@ -1,0 +1,919 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_checkpoint_kommando",
+  "displayName": "Militär-Checkpoint Kommando & Waffenlager",
+  "sectorId": "sector_05_bahnhof",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 10,
+  "gridDepth": 7,
+  "worldPlacement": {
+    "centerX": 196.0,
+    "baseY": 12.3,
+    "centerZ": 344.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Checkpoint-Achse (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true,
+      "beltCornice": true
+    },
+    "heroLandmark": "Checkpoint_WatchtowerGate"
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Hauptflur",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "security_airlock": {
+      "label": "Durchsuchungs-Schleuse",
+      "roomType": "security_airlock",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "guard_room": {
+      "label": "Wachstube",
+      "roomType": "guard_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "command_post": {
+      "label": "Befehlsstand",
+      "roomType": "command_post",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "armory": {
+      "label": "Waffenkammer",
+      "roomType": "armory",
+      "lootTier": "weapon_high",
+      "antidoteEligible": false
+    },
+    "office_archive": {
+      "label": "Einsatz-Archiv",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "break_room": {
+      "label": "Bereitschaft",
+      "roomType": "break_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Ausrüstung",
+      "roomType": "storage_alcove",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "radio_room": {
+      "label": "Funkzentrale",
+      "roomType": "radio_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "observation_deck": {
+      "label": "Überwachungs-Deck",
+      "roomType": "observation_deck",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Schleuse, Befehlsstand & Waffenkammer)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "",
+          "",
+          "",
+          "command_post",
+          "command_post",
+          "command_post",
+          "command_post"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "security_airlock",
+          "security_airlock",
+          "security_airlock",
+          "command_post",
+          "command_post",
+          "command_post",
+          "command_post"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "security_airlock",
+          "security_airlock",
+          "security_airlock",
+          "command_post",
+          "command_post",
+          "command_post",
+          "command_post"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "armory",
+          "armory",
+          "armory",
+          "office_archive",
+          "office_archive",
+          "break_room",
+          "break_room",
+          "break_room",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "armory",
+          "armory",
+          "armory",
+          "office_archive",
+          "office_archive",
+          "break_room",
+          "break_room",
+          "break_room",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "armory",
+          "armory",
+          "armory",
+          "office_archive",
+          "office_archive",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Schleuse Süd"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Westtor"
+        },
+        {
+          "x": 9,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Seitenausgang Ost"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Hinterausgang Nord"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 8,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 6,
+          "kind": "LOOT_SUPPLY",
+          "label": "Waffen- & Munitionskiste"
+        },
+        {
+          "x": 9,
+          "z": 0,
+          "kind": "LOOT_TECH",
+          "label": "Einsatz-Funkgerät"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1. OG (Überwachungs-Deck, Funk & Waffenlager)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "",
+          "",
+          "",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "radio_room"
+        ],
+        [
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "radio_room"
+        ],
+        [
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "radio_room"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "armory",
+          "armory",
+          "armory",
+          "command_post",
+          "command_post",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "armory",
+          "armory",
+          "armory",
+          "command_post",
+          "command_post",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "armory",
+          "armory",
+          "armory",
+          "command_post",
+          "command_post",
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN_BROKEN"
+        },
+        {
+          "x": 9,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Späh-Ausrüstung"
+        },
+        {
+          "x": 9,
+          "z": 0,
+          "kind": "LOOT_TECH",
+          "label": "Satelliten-Terminal"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 4,
+    "buildingMaxEnemies": 7,
+    "zones": [
+      {
+        "zoneId": "f0_chk_front",
+        "floorIndex": 0,
+        "rooms": [
+          "security_airlock",
+          "guard_room",
+          "command_post",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      },
+      {
+        "zoneId": "f0_chk_rear",
+        "floorIndex": 0,
+        "rooms": [
+          "armory",
+          "office_archive",
+          "break_room",
+          "storage_alcove"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      },
+      {
+        "zoneId": "f1_chk_upper",
+        "floorIndex": 1,
+        "rooms": [
+          "observation_deck",
+          "radio_room",
+          "command_post",
+          "armory",
+          "corridor"
+        ],
+        "minCount": 2,
+        "maxCount": 3,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          6,
+          6
+        ],
+        [
+          7,
+          6
+        ],
+        [
+          8,
+          6
+        ]
+      ],
+      "bottomEntryCell": [
+        5,
+        6
+      ],
+      "topLandingCell": [
+        9,
+        6
+      ],
+      "direction": "E"
+    }
+  ]
+}

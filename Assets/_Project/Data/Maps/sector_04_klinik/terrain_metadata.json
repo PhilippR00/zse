@@ -298,7 +298,7 @@
         12.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 10.35
+      "padElevationMeters": 10.3
     },
     "kl_wohn_w2": {
       "center": [
@@ -310,7 +310,7 @@
         12.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 10.7
+      "padElevationMeters": 10.65
     },
     "kl_wohn_w3": {
       "center": [
@@ -358,7 +358,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 13.6
+      "padElevationMeters": 13.75
     },
     "kl_wohn_n3": {
       "center": [
@@ -370,7 +370,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 13.6
+      "padElevationMeters": 13.7
     },
     "kl_wohn_s1": {
       "center": [
@@ -415,7 +415,7 @@
       ],
       "footprintMeters": [
         12.0,
-        10.0
+        8.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 10.2
@@ -562,7 +562,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 10.4
+      "padElevationMeters": 10.35
     },
     "kl_d_w4": {
       "center": [
@@ -610,7 +610,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 13.85
+      "padElevationMeters": 13.9
     },
     "kl_d_n4": {
       "center": [
@@ -619,7 +619,7 @@
       ],
       "footprintMeters": [
         12.0,
-        10.0
+        8.0
       ],
       "rotationY": 90.0,
       "padElevationMeters": 13.3
@@ -631,7 +631,7 @@
       ],
       "footprintMeters": [
         12.0,
-        10.0
+        8.0
       ],
       "rotationY": 90.0,
       "padElevationMeters": 14.0
@@ -658,7 +658,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 7.9
+      "padElevationMeters": 7.85
     },
     "kl_d_s3": {
       "center": [
@@ -691,7 +691,7 @@
       ],
       "footprintMeters": [
         12.0,
-        10.0
+        8.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 10.65

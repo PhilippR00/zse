@@ -1,0 +1,866 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_gewerbe_medtech",
+  "displayName": "Medizintechnik- & Logistik-Halle Ost",
+  "sectorId": "sector_04_klinik",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 12,
+  "gridDepth": 8,
+  "worldPlacement": {
+    "centerX": 482.0,
+    "baseY": 11.35,
+    "centerZ": 344.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Gewerbepark-Achse (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_CorrugatedMetal",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Concrete",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": "Gewerbe_LoadingDock"
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Emporen-Gang",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "logistics_hall": {
+      "label": "Hochregal-Halle",
+      "roomType": "logistics_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "loading_dock": {
+      "label": "Versandrampe",
+      "roomType": "loading_dock",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "reception": {
+      "label": "Warenannahme",
+      "roomType": "reception",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "workshop_office": {
+      "label": "Dispo-Büro",
+      "roomType": "workshop_office",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "electrical_room": {
+      "label": "Technikraum",
+      "roomType": "electrical_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Teile-Kammer",
+      "roomType": "storage_alcove",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "mezzanine_parts": {
+      "label": "Teile-Empore",
+      "roomType": "mezzanine_parts",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "office_archive": {
+      "label": "Büro-Empore",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Laderampen, Hochregal-Halle & Dispo)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID",
+          "F",
+          "F",
+          "0",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "reception",
+          "reception",
+          "reception"
+        ],
+        [
+          "",
+          "",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "reception",
+          "reception",
+          "reception"
+        ],
+        [
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "reception",
+          "reception",
+          "reception"
+        ],
+        [
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "workshop_office",
+          "workshop_office",
+          "workshop_office"
+        ],
+        [
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "workshop_office",
+          "workshop_office",
+          "workshop_office"
+        ],
+        [
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "workshop_office",
+          "workshop_office",
+          "workshop_office"
+        ],
+        [
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "electrical_room",
+          "electrical_room",
+          "",
+          ""
+        ],
+        [
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "",
+          "electrical_room",
+          "electrical_room",
+          "",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Laderampe West"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Rolltor SW"
+        },
+        {
+          "x": 11,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Ost-Zugang"
+        },
+        {
+          "x": 10,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Rampe NO"
+        },
+        {
+          "x": 0,
+          "z": 6,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 7,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 8,
+          "z": 6,
+          "dir": "S",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 6,
+          "z": 1,
+          "kind": "LOOT_SUPPLY",
+          "label": "Hochregal-Palette"
+        },
+        {
+          "x": 10,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Medtech-Server"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1. OG (Teile-Empore & Büro-Empore)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP",
+          "F",
+          "F",
+          "0",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "",
+          "",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "storage_alcove",
+          "storage_alcove",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "storage_alcove",
+          "storage_alcove",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "storage_alcove",
+          "storage_alcove",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "storage_alcove",
+          "storage_alcove",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "",
+          ""
+        ],
+        [
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "",
+          "",
+          "",
+          "corridor",
+          "corridor",
+          "corridor",
+          "",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 4,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 6,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 4,
+          "z": 2,
+          "kind": "LOOT_SUPPLY",
+          "label": "Ersatzteil-Kisten"
+        },
+        {
+          "x": 10,
+          "z": 2,
+          "kind": "LOOT_TECH",
+          "label": "Archiv-Terminals"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 3,
+    "buildingMaxEnemies": 6,
+    "zones": [
+      {
+        "zoneId": "f0_hall",
+        "floorIndex": 0,
+        "rooms": [
+          "logistics_hall",
+          "loading_dock",
+          "reception",
+          "workshop_office"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      {
+        "zoneId": "f1_mezz",
+        "floorIndex": 1,
+        "rooms": [
+          "mezzanine_parts",
+          "office_archive",
+          "storage_alcove",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          4,
+          7
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          6,
+          7
+        ]
+      ],
+      "bottomEntryCell": [
+        3,
+        7
+      ],
+      "topLandingCell": [
+        7,
+        7
+      ],
+      "direction": "E"
+    }
+  ]
+}

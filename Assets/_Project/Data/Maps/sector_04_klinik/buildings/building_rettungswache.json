@@ -1,0 +1,313 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_rettungswache",
+  "displayName": "Rettungswache & RTW-Depot",
+  "sectorId": "sector_04_klinik",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 8,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 174.0,
+    "baseY": 11.0,
+    "centerZ": 274.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Klinik-Allee (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "ambulance_bay": {
+      "label": "RTW-Halle",
+      "roomType": "ambulance_bay",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "break_room": {
+      "label": "Bereitschaft",
+      "roomType": "break_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "triage_supply": {
+      "label": "Material-Lager",
+      "roomType": "triage_supply",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "office_archive": {
+      "label": "Wachleitung",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (3 RTW-Buchten, Bereitschaft & Material-Lager)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "break_room",
+          "break_room",
+          "break_room"
+        ],
+        [
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "break_room",
+          "break_room",
+          "break_room"
+        ],
+        [
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "break_room",
+          "break_room",
+          "break_room"
+        ],
+        [
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
+          "office_archive",
+          "",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "RTW-Tor 1"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "RTW-Tor 2"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "RTW-Tor 3"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nord-Ausgang"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 5,
+          "kind": "LOOT_MED",
+          "label": "Notfall-Rucksack"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "kind": "LOOT_SUPPLY",
+          "label": "Wach-Vorräte"
+        },
+        {
+          "x": 7,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Einsatzfunk"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 4,
+    "zones": [
+      {
+        "zoneId": "f0_rtw",
+        "floorIndex": 0,
+        "rooms": [
+          "ambulance_bay",
+          "break_room",
+          "triage_supply",
+          "office_archive"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.58,
+        "runnerWeight": 0.42
+      }
+    ]
+  },
+  "stairs": []
+}

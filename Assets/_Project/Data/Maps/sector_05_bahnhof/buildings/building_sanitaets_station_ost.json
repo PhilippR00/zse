@@ -1,0 +1,277 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_sanitaets_station_ost",
+  "displayName": "Sanitäts-Waggon-Station Ost",
+  "sectorId": "sector_05_bahnhof",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 7,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 468.0,
+    "baseY": 10.85,
+    "centerZ": 466.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Güter-Ladestraße Ost (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Plaster_MutedSage",
+    "interiorWallMaterial": "Mat_Interior_WallSage",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true,
+      "entranceCanopy": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "triage_ward": {
+      "label": "Triage-Raum",
+      "roomType": "triage_ward",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "triage_supply": {
+      "label": "Not-Lager",
+      "roomType": "triage_supply",
+      "lootTier": "med_standard",
+      "antidoteEligible": true
+    },
+    "break_room": {
+      "label": "Aufenthalt",
+      "roomType": "break_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "triage_airlock": {
+      "label": "Schleuse",
+      "roomType": "triage_airlock",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Bahnsteig-Nische, Triage-Raum & Not-Lager)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_supply",
+          "",
+          ""
+        ],
+        [
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "triage_airlock",
+          "triage_airlock",
+          "triage_airlock"
+        ],
+        [
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "triage_airlock",
+          "triage_airlock",
+          "triage_airlock"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Bahnsteig West"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Rampen-Tür Süd"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Zugang Nord"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_BROKEN"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 2,
+          "z": 0,
+          "kind": "LOOT_MED",
+          "label": "Not-Antidot"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "kind": "LOOT_MED",
+          "label": "Med-Kühlbox"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Sanitäts-Proviant"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 4,
+    "zones": [
+      {
+        "zoneId": "f0_san_ost",
+        "floorIndex": 0,
+        "rooms": [
+          "triage_ward",
+          "triage_supply",
+          "break_room",
+          "triage_airlock"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": []
+}

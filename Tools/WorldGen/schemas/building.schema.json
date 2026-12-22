@@ -25,7 +25,16 @@
     "sectorId": { "type": "string" },
     "buildingRole": {
       "type": "string",
-      "enum": ["poi", "residential_archetype", "garage_archetype", "shed_archetype"]
+      "enum": [
+        "poi",
+        "residential_archetype",
+        "commercial_archetype",
+        "industrial_archetype",
+        "utility_archetype",
+        "military_archetype",
+        "garage_archetype",
+        "shed_archetype"
+      ]
     },
     "archetypeId": { "type": ["string", "null"] },
     "gridCellSizeMeters": { "type": "number", "minimum": 1.8, "maximum": 3.0 },

@@ -1,0 +1,199 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_bahn_schuppen",
+  "archetypeId": "arch_bahn_schuppen",
+  "buildingRole": "industrial_archetype",
+  "displayName": "Gleis- & Weichenschuppen",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 5,
+  "gridDepth": 4,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Gleisweg (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_ClinkerBrick",
+    "upperExteriorMaterial": "Mat_Clinker_DarkBrown",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_shed",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "beltCornice": true,
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "workshop_parts": {
+      "label": "Werkstattraum",
+      "roomType": "workshop_parts",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "relay_room": {
+      "label": "Schaltkammer",
+      "roomType": "relay_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Laderampen-Nische, Werkstatt & Schaltkammer)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts",
+          "relay_room",
+          "relay_room"
+        ],
+        [
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts",
+          "relay_room",
+          "relay_room"
+        ],
+        [
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts",
+          "relay_room",
+          "relay_room"
+        ],
+        [
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts",
+          "relay_room",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Werkstatt-Tor West"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Laderampe NO"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Techniktür Süd"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 3,
+          "kind": "LOOT_SUPPLY",
+          "label": "Gleis-Werkzeug",
+          "householdLoot": true
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "kind": "LOOT_TECH",
+          "label": "Weichen-Relais",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 1,
+    "spawnChance": 0.25,
+    "zones": [
+      {
+        "zoneId": "f0_bahn_schuppen",
+        "floorIndex": 0,
+        "rooms": [
+          "workshop_parts",
+          "relay_room"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      }
+    ]
+  },
+  "stairs": []
+}
