@@ -1003,7 +1003,7 @@ def build_sector_05() -> dict:
         {"id": "r_west_ladestrasse", "name": "Depot- & Stellwerkstraße West", "kind": "side_street", "widthMeters": 8.0, "surface": "asphalt",
          "points": [[212, 102], [234, 200], [244, 300], [244, 428], [268, 558]]},
         {"id": "r_ost_ladestrasse", "name": "Güter-Ladestraße Ost", "kind": "side_street", "widthMeters": 8.5, "surface": "asphalt",
-         "points": [[488, 62], [434, 152], [434, 300], [434, 444], [528, 518]]},
+         "points": [[488, 62], [434, 152], [434, 300], [434, 444], [452, 480], [528, 518]]},
         {"id": "r_sued_querung", "name": "Bahnübergang Süd (Lokschuppen)", "kind": "side_street", "widthMeters": 7.5, "surface": "asphalt",
          "points": [[122, 174], [234, 174], [348, 174], [434, 174]]},
         {"id": "r_nord_querung", "name": "Rangier-Übergang Nord", "kind": "alley", "widthMeters": 6.5, "surface": "asphalt",

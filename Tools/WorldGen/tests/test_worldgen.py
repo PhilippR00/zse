@@ -591,6 +591,23 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Prop_LabBench_V4.fbx",
         }
         self.assertEqual(script_exports.get("build_sector04_klinik_kit.py"), expected_sector04_klinik_kit)
+        expected_sector05_bahnhof_kit = {
+            "Landmark_S05_RailTrack_12m.fbx",
+            "Landmark_S05_Waggon_Boxcar.fbx",
+            "Landmark_S05_Waggon_Tanker.fbx",
+            "Landmark_S05_Waggon_Flatbed.fbx",
+            "Landmark_S05_Overpass_B54.fbx",
+            "Landmark_S05_HescoWall_6m.fbx",
+            "Landmark_S05_MilitaryWatchtower.fbx",
+            "Landmark_S05_CheckpointGate_Arch.fbx",
+            "Landmark_Checkpoint_WatchtowerGate.fbx",
+            "Landmark_Bahnhof_CranesAndBay.fbx",
+            "Landmark_Stellwerk_GlassTower.fbx",
+            "Landmark_Lazarett_MilitaryTent.fbx",
+            "Landmark_Lokschuppen_ArchDoors.fbx",
+            "Landmark_Container_Gantry.fbx",
+        }
+        self.assertEqual(script_exports.get("build_sector05_bahnhof_kit.py"), expected_sector05_bahnhof_kit)
         self.assertEqual(len(script_exports.get("build_vehicles_v4.py", set())), 10)
         self.assertIn("Prop_Veh_PoliceTransporter_V4.fbx", script_exports.get("build_vehicles_v4.py", set()))
         self.assertIn("Prop_Veh_AmbulanceRTW_V3.fbx", script_exports.get("build_vehicles_v4.py", set()))

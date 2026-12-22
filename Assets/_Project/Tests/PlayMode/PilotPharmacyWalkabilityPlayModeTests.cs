@@ -352,6 +352,92 @@ namespace ZSE.Tests.PlayMode
             AssertCompletePath(spawnNav, helipadNav, "Map04 Spawn -> ex_loud_helipad (364, 224)");
         }
 
+        [UnityTest]
+        public IEnumerator Map05Bahnhof_ThreeStoryStellwerkRailyardAndOverpassAreVerified()
+        {
+            AsyncOperation loadOp = SceneManager.LoadSceneAsync("Map05_Bahnhof", LoadSceneMode.Single);
+            while (loadOp != null && !loadOp.isDone)
+            {
+                yield return null;
+            }
+
+            yield return null;
+
+            LargeMapWorldRuntime runtime = Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Assert.That(runtime, Is.Not.Null, "LargeMapWorldRuntime missing in Map05_Bahnhof.");
+            Assert.That(runtime.PlayerSpawns.Count, Is.EqualTo(4), "Map05_Bahnhof must expose 4 player spawns.");
+
+            GameObject sectorFeatures = GameObject.Find("Environment/SetDressing/SectorFeatures");
+            Assert.That(sectorFeatures, Is.Not.Null, "Environment/SetDressing/SectorFeatures missing in Map05_Bahnhof.");
+
+            int railTrackCount = 0;
+            int railCarCount = 0;
+            foreach (Transform child in sectorFeatures.transform)
+            {
+                if (child.name.StartsWith("RailTrack_", System.StringComparison.Ordinal))
+                {
+                    railTrackCount++;
+                }
+                else if (child.name.StartsWith("RailCar_", System.StringComparison.Ordinal))
+                {
+                    railCarCount++;
+                }
+            }
+
+            Assert.That(railTrackCount, Is.GreaterThanOrEqualTo(6), "Map05_Bahnhof must contain >= 6 RailTrack_* groups under SectorFeatures.");
+            Assert.That(railCarCount, Is.EqualTo(22), "Map05_Bahnhof must contain exactly 22 RailCar_* objects under SectorFeatures.");
+
+            Transform overpass = FindDescendantByToken(sectorFeatures.transform, "Bridge_br_gleis_ueberfuehrung");
+            Assert.That(overpass, Is.Not.Null, "Bridge_br_gleis_ueberfuehrung missing under SectorFeatures.");
+
+            BuildingEnemySpawnZone[] allBuildings = Object.FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
+            Assert.That(allBuildings.Length, Is.GreaterThanOrEqualTo(10),
+                "Map05_Bahnhof must contain >= 10 walkable compiled buildings (BuildingEnemySpawnZone).");
+
+            GameObject stellwerk = GameObject.Find("Environment/Buildings/Compiled_building_stellwerk");
+            GameObject checkpoint = GameObject.Find("Environment/Buildings/Compiled_building_checkpoint_kommando");
+            GameObject rangierhalle = GameObject.Find("Environment/Buildings/Compiled_building_rangierhalle");
+            Assert.That(stellwerk, Is.Not.Null, "Compiled_building_stellwerk missing.");
+            Assert.That(checkpoint, Is.Not.Null, "Compiled_building_checkpoint_kommando missing.");
+            Assert.That(rangierhalle, Is.Not.Null, "Compiled_building_rangierhalle missing.");
+
+            Vector3 spawnNav = SampleOnNavMesh(runtime.PlayerSpawns[0].Position, "Map05 NW B54 Spawn");
+
+            // Stellwerk (3G: F0 / F1 +3.5m / F2 +7.0m — tile (2,3) = (-2, +1) is clear across all 3 floors)
+            Vector3 swPos = stellwerk.transform.position;
+            Vector3 swF0 = SampleOnNavMesh(swPos + new Vector3(-2.0f, 0.0f, 1.0f), "Stellwerk F0 Relay Room");
+            Vector3 swF1 = SampleOnNavMesh(swPos + new Vector3(-2.0f, 3.5f, 1.0f), "Stellwerk F1 Corridor");
+            Vector3 swF2 = SampleOnNavMesh(swPos + new Vector3(-2.0f, 7.0f, 1.0f), "Stellwerk F2 Signal Deck");
+            Assert.That(swF0.y, Is.EqualTo(swPos.y).Within(0.8f), "Stellwerk F0 height mismatch.");
+            Assert.That(swF1.y, Is.EqualTo(swPos.y + 3.5f).Within(0.8f), "Stellwerk F1 height mismatch.");
+            Assert.That(swF2.y, Is.EqualTo(swPos.y + 7.0f).Within(0.8f), "Stellwerk F2 height mismatch.");
+
+            AssertCompletePath(spawnNav, swF0, "Map05 Spawn -> poi_stellwerk (F0)");
+            AssertCompletePath(swF0, swF1, "Map05 poi_stellwerk F0 -> F1");
+            AssertCompletePath(swF1, swF2, "Map05 poi_stellwerk F1 -> F2");
+
+            // Checkpoint Kommando -> B54 Overpass deck (+4.8m) -> Rangierhalle
+            Vector3 chkPos = checkpoint.transform.position;
+            Vector3 chkNav = SampleOnNavMesh(chkPos + new Vector3(-1.0f, 0.0f, -7.5f), "Checkpoint Kommando South Airlock");
+            Vector3 rngPos = rangierhalle.transform.position;
+            Vector3 rngNav = SampleOnNavMesh(rngPos + new Vector3(-14.5f, 0.0f, -1.0f), "Rangierhalle West Rail Gate");
+
+            AssertCompletePath(spawnNav, chkNav, "Map05 Spawn -> poi_checkpoint_kommando");
+            AssertCompletePath(chkNav, rngNav, "Map05 poi_checkpoint_kommando -> poi_rangierhalle");
+
+            Vector3 overpassTarget = new Vector3(355.0f, overpass.position.y + 4.8f, 300.0f);
+            bool overpassFound = NavMesh.SamplePosition(overpassTarget, out NavMeshHit overpassHit, 2.5f, NavMesh.AllAreas);
+            if (overpassFound && overpassHit.position.y >= overpass.position.y + 3.5f)
+            {
+                AssertCompletePath(chkNav, overpassHit.position, "Map05 poi_checkpoint_kommando -> Bridge_br_gleis_ueberfuehrung deck");
+                AssertCompletePath(overpassHit.position, rngNav, "Map05 Bridge_br_gleis_ueberfuehrung deck -> poi_rangierhalle");
+            }
+            else
+            {
+                Assert.Fail($"NavMesh missing on elevated B54 overpass deck near {overpassTarget} (found={overpassFound}, y={(overpassFound ? overpassHit.position.y : -999f):F2}, baseY={overpass.position.y:F2}).");
+            }
+        }
+
         private static Transform FindDescendantByToken(Transform root, string token)
         {
             if (root == null || string.IsNullOrEmpty(token))

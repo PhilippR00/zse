@@ -92,7 +92,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.4
+      "padElevationMeters": 12.3
     },
     "poi_sanitaets_station_ost": {
       "center": [
@@ -104,7 +104,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.85
+      "padElevationMeters": 10.8
     },
     "poi_container_kranwache": {
       "center": [
@@ -128,7 +128,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.8
+      "padElevationMeters": 11.55
     }
   },
   "playerSpawns": {
@@ -158,7 +158,7 @@
         524.0,
         514.0
       ],
-      "elevationMeters": 10.2607
+      "elevationMeters": 10.2795
     }
   },
   "exfils": {
@@ -358,7 +358,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.5
+      "padElevationMeters": 10.6
     },
     "bhf_p05": {
       "center": [
