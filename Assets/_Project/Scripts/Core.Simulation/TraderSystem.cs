@@ -438,6 +438,7 @@ namespace ZSE.Core.Simulation
                             "loot_electronics",
                             "loot_scrap_metal",
                             "loot_vehicle_parts",
+                            "loot_fuel_canister",
                             "mod_red_dot",
                             "mod_tactical_light",
                             "mod_suppressor",
@@ -457,9 +458,10 @@ namespace ZSE.Core.Simulation
                             new TraderOfferData { offerId = "tech_mod_vertgrip", itemId = "mod_vertical_grip", bundleQuantity = 1, priceCredits = 290, requiredRepLevel = 2 },
                             new TraderOfferData { offerId = "tech_ammo_12", itemId = "ammo_9mm", bundleQuantity = 12, priceCredits = 85, requiredRepLevel = 2 },
                             new TraderOfferData { offerId = "tech_ammo_762_10", itemId = "ammo_762", bundleQuantity = 10, priceCredits = 195, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "tech_fuel_canister", itemId = "loot_fuel_canister", bundleQuantity = 1, priceCredits = 320, requiredRepLevel = 2 },
                             new TraderOfferData { offerId = "tech_mod_suppressor", itemId = "mod_suppressor", bundleQuantity = 1, priceCredits = 360, requiredRepLevel = 3 },
                             new TraderOfferData { offerId = "tech_sledgehammer", itemId = "melee_sledgehammer", bundleQuantity = 1, priceCredits = 390, requiredRepLevel = 3 },
-                            new TraderOfferData { offerId = "tech_vehicle_parts", itemId = "loot_vehicle_parts", bundleQuantity = 1, priceCredits = 260, requiredRepLevel = 3 }
+                            new TraderOfferData { offerId = "tech_vehicle_parts", itemId = "loot_vehicle_parts", bundleQuantity = 1, priceCredits = 420, requiredRepLevel = 3 }
                         }
                     },
                     new TraderDefinitionData

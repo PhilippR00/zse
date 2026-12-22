@@ -323,6 +323,13 @@ namespace ZSE.Game.Runtime
             }
 
             bool vehicleUnlocked = IsVehicleCurrentlyUnlocked();
+            int requiredFuel = selected.RequiredFuelCanisters;
+            int fuelCount = _session != null && _session.Profile != null
+                ? SectorCatalogConfig.GetFuelCanisterCount(_session.Profile)
+                : SectorCatalogConfig.GetFuelCanisterCount(_catalog != null ? _catalog.ActiveProfile : null);
+            bool fuelOk = requiredFuel <= 0 || fuelCount >= requiredFuel;
+            BunkerAndCraftingConfig bCfgForDeploy = _bunkerConfig ?? BunkerAndCraftingConfig.Default();
+            int requiredGarageLevel = bCfgForDeploy.VehicleUnlock != null ? bCfgForDeploy.VehicleUnlock.RequiredGarageLevel : 2;
             if (_mapEastStrip != null)
             {
                 _mapEastStrip.RemoveFromClassList("map-strip-warn");
@@ -378,6 +385,11 @@ namespace ZSE.Game.Runtime
                     _deployStatusBadge.text = "GESPERRT · KFZ";
                     _deployStatusBadge.AddToClassList("pill-vehicle");
                 }
+                else if (string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeFuelRequired, StringComparison.Ordinal))
+                {
+                    _deployStatusBadge.text = "GESPERRT · SPRIT";
+                    _deployStatusBadge.AddToClassList("pill-vehicle");
+                }
                 else if (selected.TravelMode == SectorTravelMode.Vehicle && vehicleUnlocked)
                 {
                     _deployStatusBadge.text = "KFZ FREI · ABGERIEGELT";
@@ -424,9 +436,31 @@ namespace ZSE.Game.Runtime
 
             if (_deployAccessValue != null)
             {
-                _deployAccessValue.text = selected.TravelMode == SectorTravelMode.Vehicle
-                    ? (vehicleUnlocked ? "Einsatzfahrzeug bereit · Zugang frei" : "Fahrzeug erforderlich (Garage)")
-                    : (selected.IsPlayableInBuild ? "Zu Fuß · Direkt erreichbar" : "Zu Fuß · Aufklärung ausstehend");
+                if (selected.TravelMode == SectorTravelMode.Vehicle)
+                {
+                    if (!vehicleUnlocked)
+                    {
+                        _deployAccessValue.text = requiredFuel > 0
+                            ? string.Format(CultureInfo.InvariantCulture, "Fahrzeug (Garage Lv. {0}) & {1}× Benzinkanister nötig", requiredGarageLevel, requiredFuel)
+                            : string.Format(CultureInfo.InvariantCulture, "Fahrzeug erforderlich (Garage Lv. {0})", requiredGarageLevel);
+                    }
+                    else if (fuelOk)
+                    {
+                        _deployAccessValue.text = requiredFuel > 0
+                            ? string.Format(CultureInfo.InvariantCulture, "Einsatzfahrzeug bereit · {0}× Benzinkanister vorhanden", requiredFuel)
+                            : "Einsatzfahrzeug bereit · Zugang frei";
+                    }
+                    else
+                    {
+                        _deployAccessValue.text = "Fahrzeug bereit · Benzinkanister fehlt";
+                    }
+                }
+                else
+                {
+                    _deployAccessValue.text = selected.IsPlayableInBuild
+                        ? "Zu Fuß · Direkt erreichbar"
+                        : "Zu Fuß · Aufklärung ausstehend";
+                }
             }
 
             if (_deployLootValue != null)
@@ -437,6 +471,20 @@ namespace ZSE.Game.Runtime
             if (_deployExfilValue != null)
             {
                 _deployExfilValue.text = selected.ExfilSummary;
+            }
+
+            bool showFuelCell = selected.TravelMode == SectorTravelMode.Vehicle || requiredFuel > 0;
+            SetVisible(_deployFuelCell, showFuelCell);
+            if (showFuelCell && _deployFuelCell != null)
+            {
+                _deployFuelCell.EnableInClassList("fuel-ready", fuelOk);
+                _deployFuelCell.EnableInClassList("fuel-missing", !fuelOk);
+                if (_deployFuelValue != null)
+                {
+                    _deployFuelValue.text = fuelOk
+                        ? string.Format(CultureInfo.InvariantCulture, "{0}× Benzinkanister benötigt · Bestand: {1} (Bereit)", requiredFuel, fuelCount)
+                        : string.Format(CultureInfo.InvariantCulture, "{0}× Benzinkanister benötigt · Bestand: {1} (Fehlt)", requiredFuel, fuelCount);
+                }
             }
 
             bool isNight = _timeOfDayPreset == RaidTimeOfDayPreset.QuarantineNight;
@@ -484,7 +532,8 @@ namespace ZSE.Game.Runtime
             {
                 bool isInfectedBlock = string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeInfectedInHub, StringComparison.Ordinal);
                 bool isVehicleBlock = string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeVehicleRequired, StringComparison.Ordinal);
-                bool isDanger = isInfectedBlock || isVehicleBlock;
+                bool isFuelBlock = string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeFuelRequired, StringComparison.Ordinal);
+                bool isDanger = isInfectedBlock || isVehicleBlock || isFuelBlock;
                 _deployBlockerBanner.RemoveFromClassList("blocker-banner-info");
                 if (!isDanger)
                 {
@@ -497,6 +546,7 @@ namespace ZSE.Game.Runtime
                     {
                         SectorDeployCheck.CodeInfectedInHub => "QUARANTÄNE-SPERRE AKTIV",
                         SectorDeployCheck.CodeVehicleRequired => "EINSATZFAHRZEUG BENÖTIGT",
+                        SectorDeployCheck.CodeFuelRequired => "BENZINKANISTER BENÖTIGT",
                         _ => "ABGERIEGELT · AUFKLÄRUNG AUSSTEHEND"
                     };
                 }
@@ -508,7 +558,7 @@ namespace ZSE.Game.Runtime
 
                 if (_deployBlockerActionBtn != null)
                 {
-                    SetVisible(_deployBlockerActionBtn, isInfectedBlock || isVehicleBlock);
+                    SetVisible(_deployBlockerActionBtn, isDanger);
                     if (isInfectedBlock)
                     {
                         _deployBlockerActionBtn.text = "Sanitätsstation öffnen →";
@@ -516,6 +566,10 @@ namespace ZSE.Game.Runtime
                     else if (isVehicleBlock)
                     {
                         _deployBlockerActionBtn.text = "Garage öffnen →";
+                    }
+                    else if (isFuelBlock)
+                    {
+                        _deployBlockerActionBtn.text = "Händler öffnen →";
                     }
                 }
             }

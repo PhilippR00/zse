@@ -326,6 +326,7 @@ namespace ZSE.Tests.EditMode
                 Assert.That(actual.RaidDurationSeconds, Is.EqualTo(expected.RaidDurationSeconds));
                 Assert.That(actual.MapX, Is.EqualTo(expected.MapX).Within(0.0001f));
                 Assert.That(actual.MapY, Is.EqualTo(expected.MapY).Within(0.0001f));
+                Assert.That(actual.RequiredFuelCanisters, Is.EqualTo(expected.RequiredFuelCanisters));
             }
         }
 
@@ -334,7 +335,13 @@ namespace ZSE.Tests.EditMode
         {
             SectorCatalogConfig catalog = SectorCatalogConfig.Default();
             var profileNoVehicle = new ProfileSaveRecord { ProfileId = "p1", VehicleUnlocked = false };
-            var profileWithVehicle = new ProfileSaveRecord { ProfileId = "p2", VehicleUnlocked = true };
+            var profileWithVehicleNoFuel = new ProfileSaveRecord { ProfileId = "p2_dry", VehicleUnlocked = true };
+            var profileWithVehicle = new ProfileSaveRecord
+            {
+                ProfileId = "p2",
+                VehicleUnlocked = true,
+                Stash = new List<ItemStack> { new ItemStack(SectorCatalogConfig.FuelCanisterItemId, 1) }
+            };
 
             // 1. Playable Foot sector when healthy -> OK
             SectorDeployCheck ok = catalog.EvaluateDeployment("sector_01_lindenstrasse", profileNoVehicle, isInfectedInHub: false);
@@ -369,7 +376,12 @@ namespace ZSE.Tests.EditMode
             Assert.That(chemieNoCar.CanDeploy, Is.False);
             Assert.That(chemieNoCar.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeVehicleRequired));
 
-            // 5. All vehicle sectors (04, 05, 06) WITH vehicle unlocked -> OK
+            // 5. All vehicle sectors (04, 05, 06) WITH vehicle unlocked but 0 fuel -> FUEL_REQUIRED
+            SectorDeployCheck klinikNoFuel = catalog.EvaluateDeployment("sector_04_klinik", profileWithVehicleNoFuel, isInfectedInHub: false);
+            Assert.That(klinikNoFuel.CanDeploy, Is.False);
+            Assert.That(klinikNoFuel.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeFuelRequired));
+
+            // 6. All vehicle sectors (04, 05, 06) WITH vehicle unlocked & 1 fuel canister -> OK
             SectorDeployCheck klinikWithCar = catalog.EvaluateDeployment("sector_04_klinik", profileWithVehicle, isInfectedInHub: false);
             Assert.That(klinikWithCar.CanDeploy, Is.True);
             Assert.That(klinikWithCar.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeOk));

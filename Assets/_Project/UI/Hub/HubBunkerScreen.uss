@@ -5421,3 +5421,21 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .coop-lamp-chip-amber .coop-lamp-chip-status { color: var(--zse-amber); }
 
 .coop-lamp-chip-red .coop-lamp-chip-status { color: var(--zse-red-soft); }
+
+/* Vehicle Fuel Status (Deploy Dossier) */
+.fuel-ready {
+    border-left-color: var(--zse-moss-bright);
+}
+
+.fuel-ready .intel-value-wrap {
+    color: var(--zse-moss-pale);
+}
+
+.fuel-missing {
+    border-left-color: var(--zse-red);
+    background-color: var(--zse-red-10);
+}
+
+.fuel-missing .intel-value-wrap {
+    color: var(--zse-red-soft);
+}

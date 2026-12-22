@@ -992,6 +992,7 @@ namespace ZSE.Core.Simulation
                     return new[]
                     {
                         new WeightedLootEntry("loot_vehicle_parts", 18f, 0.20f, 1, 1),
+                        new WeightedLootEntry("loot_fuel_canister", 16f, 0.15f, 1, 1),
                         new WeightedLootEntry("loot_med_kit", 14f, 0.15f, 1, 2),
                         new WeightedLootEntry("med_bandage", 18f, 0.00f, 1, 2),
                         new WeightedLootEntry("ammo_9mm", 18f, 0.15f, 6, 12),
@@ -1016,7 +1017,8 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("melee_combat_knife", 8f, 0.25f, 1, 1),
                         new WeightedLootEntry("melee_baseball_bat", 7f, 0.20f, 1, 1),
                         new WeightedLootEntry("melee_machete", 5f, 0.40f, 1, 1),
-                        new WeightedLootEntry("loot_vehicle_parts", 10f, 0.25f, 1, 1)
+                        new WeightedLootEntry("loot_vehicle_parts", 10f, 0.25f, 1, 1),
+                        new WeightedLootEntry("loot_fuel_canister", 6f, 0.15f, 1, 1)
                     };
 
                 case OutdoorCacheArchetype.ForestCamp:
@@ -1045,6 +1047,7 @@ namespace ZSE.Core.Simulation
                     {
                         new WeightedLootEntry("loot_electronics", 20f, 0.20f, 1, 2),
                         new WeightedLootEntry("loot_vehicle_parts", 22f, 0.20f, 1, 1),
+                        new WeightedLootEntry("loot_fuel_canister", 18f, 0.20f, 1, 1),
                         new WeightedLootEntry("loot_scrap_metal", 20f, 0.00f, 2, 4),
                         new WeightedLootEntry("ammo_556", 12f, 0.30f, 6, 12),
                         new WeightedLootEntry("ammo_762", 10f, 0.30f, 6, 12),
@@ -1118,6 +1121,7 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("loot_electronics", 7f, 0.20f, 1, 1),
                         new WeightedLootEntry("loot_med_supplies", 8f, 0.15f, 1, 2),
                         new WeightedLootEntry("loot_vehicle_parts", 5f, 0.20f, 1, 1),
+                        new WeightedLootEntry("loot_fuel_canister", 5f, 0.20f, 1, 1),
                         new WeightedLootEntry("gun_shotgun_12g", 2.5f, 0.60f, 1, 1)
                     };
 
@@ -1145,6 +1149,7 @@ namespace ZSE.Core.Simulation
                     {
                         new WeightedLootEntry("loot_scrap_metal", 18f, 0.00f, 1, 3),
                         new WeightedLootEntry("loot_vehicle_parts", 14f, 0.20f, 1, 1),
+                        new WeightedLootEntry("loot_fuel_canister", 16f, 0.20f, 1, 1),
                         new WeightedLootEntry("loot_water_bottle", 15f, 0.00f, 1, 2),
                         new WeightedLootEntry("loot_canned_food", 14f, 0.00f, 1, 2),
                         new WeightedLootEntry("ammo_9mm", 12f, 0.15f, 4, 12),
@@ -1169,7 +1174,8 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("melee_combat_knife", 7f, 0.25f, 1, 1),
                         new WeightedLootEntry("melee_baseball_bat", 6f, 0.20f, 1, 1),
                         new WeightedLootEntry("melee_machete", 4.5f, 0.35f, 1, 1),
-                        new WeightedLootEntry("loot_vehicle_parts", 7f, 0.20f, 1, 1)
+                        new WeightedLootEntry("loot_vehicle_parts", 7f, 0.20f, 1, 1),
+                        new WeightedLootEntry("loot_fuel_canister", 6f, 0.15f, 1, 1)
                     };
 
                 case LooseItemZoneKind.OutdoorForest:
@@ -1202,6 +1208,7 @@ namespace ZSE.Core.Simulation
                     {
                         new WeightedLootEntry("loot_electronics", 18f, 0.20f, 1, 1),
                         new WeightedLootEntry("loot_vehicle_parts", 18f, 0.20f, 1, 1),
+                        new WeightedLootEntry("loot_fuel_canister", 16f, 0.20f, 1, 1),
                         new WeightedLootEntry("loot_scrap_metal", 18f, 0.00f, 1, 3),
                         new WeightedLootEntry("ammo_556", 10f, 0.30f, 4, 10),
                         new WeightedLootEntry("ammo_762", 9f, 0.30f, 6, 12),

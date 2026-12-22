@@ -463,6 +463,109 @@ namespace ZSE.Tests.PlayMode
                         schoolPath.status == UnityEngine.AI.NavMeshPathStatus.PathComplete, Is.True, "NavMesh must reach Grundschule 1.OG via staircase.");
         }
 
+        [UnityTest]
+        public IEnumerator VehicleSectorFuelGating_DeployUi_CoopPreCheck_AndAtomicFuelConsumption_WorkEndToEnd()
+        {
+            AsyncOperation loadHub = SceneManager.LoadSceneAsync(HubBunkerSceneName, LoadSceneMode.Single);
+            while (!loadHub.isDone) yield return null;
+            yield return null;
+            yield return null;
+
+            ZseGameApp app = ZseGameApp.Instance;
+            HubBunkerUiController ui = UnityEngine.Object.FindAnyObjectByType<HubBunkerUiController>();
+            HubBunkerSceneController sceneCtrl = UnityEngine.Object.FindAnyObjectByType<HubBunkerSceneController>();
+            Assert.That(app, Is.Not.Null);
+            Assert.That(ui, Is.Not.Null);
+            Assert.That(sceneCtrl, Is.Not.Null);
+
+            app.ConfigureIsolatedSaveStore(_tempSaveRoot, reloadCatalog: true);
+            app.CreateProfile("FuelTester");
+            app.Session.Profile.SetBunkerStationLevel(BunkerStationType.Garage, 2);
+            app.Session.Profile.SetVehicleUnlocked(true);
+            sceneCtrl.PushStateToUi();
+            yield return null;
+
+            ClickButton(ui.Root.Q<Button>("enter-hub-button"));
+            yield return null;
+            ClickButton(ui.Root.Q<Button>("sector-pin-sector_04_klinik"));
+            yield return null;
+
+            // 1. Vehicle unlocked, 0 fuel canisters -> FUEL_REQUIRED, red fuel cell, Tarek Novak shortcut, blocked deploy
+            VisualElement fuelCell = ui.Root.Q("deploy-fuel-cell");
+            Label fuelValue = ui.Root.Q<Label>("deploy-fuel-value");
+            Label statusBadge = ui.Root.Q<Label>("deploy-status-badge");
+            Label accessValue = ui.Root.Q<Label>("deploy-access-value");
+            Label blockerTitle = ui.Root.Q<Label>("deploy-blocker-title");
+            Button blockerActionBtn = ui.Root.Q<Button>("deploy-blocker-action-btn");
+            Button startRaidBtn = ui.Root.Q<Button>("deploy-start-raid-button");
+
+            Assert.That(app.EvaluateSelectedSectorDeployment().ReasonCode, Is.EqualTo(SectorDeployCheck.CodeFuelRequired));
+            Assert.That(fuelCell, Is.Not.Null);
+            Assert.That(fuelCell.ClassListContains("hidden"), Is.False);
+            Assert.That(fuelCell.ClassListContains("fuel-missing"), Is.True);
+            Assert.That(fuelValue.text, Does.Contain("Bestand: 0"));
+            Assert.That(statusBadge.text, Is.EqualTo("GESPERRT · SPRIT"));
+            Assert.That(blockerTitle.text, Is.EqualTo("BENZINKANISTER BENÖTIGT"));
+            Assert.That(blockerActionBtn.text, Is.EqualTo("Händler öffnen →"));
+            Assert.That(startRaidBtn.enabledSelf, Is.False);
+            Assert.That(app.DeployToSelectedSector(loadScene: false), Is.False);
+            Assert.That(app.Session.Phase, Is.EqualTo(GameLoopPhase.Hub));
+
+            ClickButton(blockerActionBtn);
+            yield return null;
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Traders));
+            Assert.That(ui.SelectedTraderId, Is.EqualTo("trader_tech"));
+
+            // 2. Add 2x fuel canisters -> green fuel status & Co-op pre-check failure consumes 0 fuel!
+            Assert.That(app.Session.Profile.TryAddToStashAtomic(SectorCatalogConfig.FuelCanisterItemId, 2), Is.True);
+            sceneCtrl.PushStateToUi();
+            ClickButton(ui.Root.Q<Button>("tab-deploy"));
+            yield return null;
+            ClickButton(ui.Root.Q<Button>("sector-pin-sector_04_klinik"));
+            yield return null;
+
+            Assert.That(fuelCell.ClassListContains("fuel-ready"), Is.True);
+            Assert.That(fuelCell.ClassListContains("fuel-missing"), Is.False);
+            Assert.That(accessValue.text, Does.Contain("1× Benzinkanister vorhanden"));
+            Assert.That(startRaidBtn.enabledSelf, Is.True);
+
+            CoopSessionController coop = app.EnsureCoopSession();
+            Assert.That(coop.StartHostLobby(7789).Succeeded, Is.True);
+            Assert.That(coop.LobbyState.TryAddClient(77UL, new CoopJoinRequest("UNREADY_SQUAD", 1, 0, 0, "Standard", false)).Succeeded, Is.True);
+            Assert.That(app.DeployToSelectedSector(loadScene: false), Is.False);
+            Assert.That(app.Session.Phase, Is.EqualTo(GameLoopPhase.Hub));
+            Assert.That(app.Session.Profile.Stash.GetCount(SectorCatalogConfig.FuelCanisterItemId), Is.EqualTo(2),
+                "Failed Co-op deploy must not consume Host fuel canisters.");
+            Assert.That(coop.StopCoopSession().Succeeded, Is.True);
+            yield return null;
+
+            // 3. Solo deploy to Vehicle sector consumes exactly 1 canister atomically from Stash & StashGrid
+            Assert.That(app.DeployToSelectedSector(loadScene: false), Is.True);
+            Assert.That(app.Session.Phase, Is.EqualTo(GameLoopPhase.InRaid));
+            Assert.That(app.Session.Profile.Stash.GetCount(SectorCatalogConfig.FuelCanisterItemId), Is.EqualTo(1));
+            int gridFuelCount = 0;
+            for (int i = 0; i < app.Session.Profile.StashGrid.Placements.Count; i++)
+            {
+                GridItemPlacement p = app.Session.Profile.StashGrid.Placements[i];
+                if (string.Equals(p.ItemId, SectorCatalogConfig.FuelCanisterItemId, StringComparison.Ordinal))
+                {
+                    gridFuelCount += p.Quantity;
+                }
+            }
+            Assert.That(gridFuelCount, Is.EqualTo(1), "StashGrid fuel count must match legacy Stash count after deploy.");
+
+            // 4. Foot sector hides fuel cell and consumes 0 canisters
+            app.ReturnToHubBunker(loadScene: false);
+            yield return null;
+            ClickButton(ui.Root.Q<Button>("sector-pin-sector_01_lindenstrasse"));
+            yield return null;
+            Assert.That(fuelCell.ClassListContains("hidden"), Is.True, "Foot sectors must hide deploy-fuel-cell.");
+            Assert.That(app.DeployToSelectedSector(loadScene: false), Is.True);
+            Assert.That(app.Session.Profile.Stash.GetCount(SectorCatalogConfig.FuelCanisterItemId), Is.EqualTo(1),
+                "Foot sectors must not consume fuel canisters.");
+            app.ReturnToHubBunker(loadScene: false);
+        }
+
         private static void ClickButton(Button button)
         {
             Assert.That(button, Is.Not.Null, "Attempted to click a null UI Toolkit Button.");

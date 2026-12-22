@@ -41,11 +41,11 @@ namespace ZSE.Core.Simulation
     [Serializable]
     public sealed class VehicleUnlockConfigData
     {
-        public int requiredGarageLevel = 1;
-        public int creditsCost = 600;
+        public int requiredGarageLevel = 2;
+        public int creditsCost = 1200;
         public List<ItemStackData> requiredMaterials = new List<ItemStackData>();
         public string displayName = "Zivilschutz-Geländewagen (SUV)";
-        public string effectSummaryDe = "Schaltet die äußeren Sperrzonen (Sektoren 04–06) dauerhaft frei.";
+        public string effectSummaryDe = "Hebt die Fahrzeug-Sperre für die äußeren Sektoren 04–06 dauerhaft auf (Fahrten benötigen je 1× Benzinkanister).";
     }
 
     [Serializable]
@@ -379,7 +379,7 @@ namespace ZSE.Core.Simulation
                                     new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
                                     new ItemStackData { itemId = "loot_electronics", quantity = 1 }
                                 },
-                                effectSummaryDe = "Schaltet 9mm-Großpackung (×24) & KFZ-Reparatursatz frei."
+                                effectSummaryDe = "Schaltet 9mm-Großpackung (×24), 5.56-/7.62-Munition & Waffen-Mods frei."
                             },
                             new BunkerStationTierData
                             {
@@ -391,7 +391,7 @@ namespace ZSE.Core.Simulation
                                     new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
                                     new ItemStackData { itemId = "loot_electronics", quantity = 2 }
                                 },
-                                effectSummaryDe = "Schaltet 9mm-Dienstpistolen-Montage & Profi-Munition frei."
+                                effectSummaryDe = "Schaltet 9mm-Dienstpistole, KFZ-Reparatursatz, Profi-Munition & Zielfernrohr frei."
                             }
                         }
                     },
@@ -447,7 +447,7 @@ namespace ZSE.Core.Simulation
                                     new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
                                     new ItemStackData { itemId = "loot_electronics", quantity = 1 }
                                 },
-                                effectSummaryDe = "Öffnet die Werkstatt-Bucht für die Einsatzfahrzeug-Montage."
+                                effectSummaryDe = "Öffnet die Werkstatt-Bucht · Basis für den weiteren Garagen-Ausbau."
                             },
                             new BunkerStationTierData
                             {
@@ -459,7 +459,7 @@ namespace ZSE.Core.Simulation
                                     new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
                                     new ItemStackData { itemId = "loot_vehicle_parts", quantity = 1 }
                                 },
-                                effectSummaryDe = "Verstärkte Hebebühne · Vorbereitung für Fahrzeug-Panzerung."
+                                effectSummaryDe = "Verstärkte Hebebühne · Schaltet die Einsatzfahrzeug-Montage frei."
                             },
                             new BunkerStationTierData
                             {
@@ -479,15 +479,17 @@ namespace ZSE.Core.Simulation
                 },
                 vehicleUnlock = new VehicleUnlockConfigData
                 {
-                    requiredGarageLevel = 1,
-                    creditsCost = 600,
+                    requiredGarageLevel = 2,
+                    creditsCost = 1200,
                     requiredMaterials = new List<ItemStackData>
                     {
-                        new ItemStackData { itemId = "loot_vehicle_parts", quantity = 2 },
-                        new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 }
+                        new ItemStackData { itemId = "loot_vehicle_parts", quantity = 6 },
+                        new ItemStackData { itemId = "loot_scrap_metal", quantity = 8 },
+                        new ItemStackData { itemId = "loot_electronics", quantity = 4 },
+                        new ItemStackData { itemId = "loot_fuel_canister", quantity = 1 }
                     },
                     displayName = "Zivilschutz-Geländewagen (SUV)",
-                    effectSummaryDe = "Hebt die Fahrzeug-Sperre für die äußeren Sektoren 04–06 dauerhaft auf."
+                    effectSummaryDe = "Hebt die Fahrzeug-Sperre für die äußeren Sektoren 04–06 dauerhaft auf (Fahrten benötigen je 1× Benzinkanister)."
                 },
                 recipes = new List<CraftingRecipeData>
                 {
@@ -555,13 +557,13 @@ namespace ZSE.Core.Simulation
                         displayName = "KFZ-Reparatursatz / Fahrzeugteile (×1)",
                         description = "Montiert aus Schrott und Elektronik eine vollwertige Fahrzeug-Baugruppe für die Garage.",
                         requiredStation = "Workbench",
-                        requiredStationLevel = 2,
+                        requiredStationLevel = 3,
                         outputItemId = "loot_vehicle_parts",
                         outputQuantity = 1,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
-                            new ItemStackData { itemId = "loot_electronics", quantity = 1 }
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 5 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 2 }
                         }
                     },
                     new CraftingRecipeData
@@ -1175,7 +1177,7 @@ namespace ZSE.Core.Simulation
             {
                 return new VehicleUnlockEvaluation(
                     false, true, meetsCredits, meetsMats,
-                    string.Format(CultureInfo.InvariantCulture, "Fahrzeugteile, Schrott und {0} CR erforderlich.", effectiveCost),
+                    BuildMissingVehicleRequirementsMessage(profile, veh, effectiveCost),
                     effectiveCost);
             }
 
@@ -1227,6 +1229,53 @@ namespace ZSE.Core.Simulation
                     CultureInfo.InvariantCulture,
                     "{0} freigeschaltet! Äußere Sperrzonen (Sektoren 04–06) jetzt zugänglich.",
                     veh.DisplayName));
+        }
+
+        private static string BuildMissingVehicleRequirementsMessage(
+            PlayerProfileState profile,
+            VehicleUnlockConfig veh,
+            int effectiveCost)
+        {
+            var missing = new List<string>();
+            ItemsAndLoadoutsConfig itemsCfg = ItemsAndLoadoutsConfig.Default();
+            if (veh.RequiredMaterials != null)
+            {
+                for (int i = 0; i < veh.RequiredMaterials.Count; i++)
+                {
+                    ItemStack req = veh.RequiredMaterials[i];
+                    int have = profile != null ? profile.Stash.GetCount(req.ItemId) : 0;
+                    if (have < req.Quantity)
+                    {
+                        string displayName = itemsCfg.GetDisplayName(req.ItemId);
+                        missing.Add(string.Format(
+                            CultureInfo.InvariantCulture,
+                            "{0}× {1} ({2}/{0})",
+                            req.Quantity,
+                            displayName,
+                            have));
+                    }
+                }
+            }
+
+            int haveCredits = profile != null ? profile.Credits : 0;
+            if (haveCredits < effectiveCost)
+            {
+                missing.Add(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} CR ({1}/{0})",
+                    effectiveCost,
+                    haveCredits));
+            }
+
+            if (missing.Count == 0)
+            {
+                return string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Erforderliche Materialien und {0} CR prüfen.",
+                    effectiveCost);
+            }
+
+            return "Fehlt: " + string.Join(", ", missing) + ".";
         }
 
         internal static bool HasAllMaterials(PlayerProfileState profile, IReadOnlyList<ItemStack> required)

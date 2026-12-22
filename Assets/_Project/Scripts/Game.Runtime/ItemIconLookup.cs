@@ -83,6 +83,7 @@ namespace ZSE.Game.Runtime
                 case "loot_med_supplies": return "T_UI_Icon_MedSupplies";
                 case "loot_scrap_metal": return "T_UI_Icon_Scrap";
                 case "loot_electronics": return "T_UI_Icon_Electronics";
+                case "loot_fuel_canister": return "T_UI_Icon_FuelCanister";
             }
 
             return category switch

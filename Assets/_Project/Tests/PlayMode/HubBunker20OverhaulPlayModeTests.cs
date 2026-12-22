@@ -142,7 +142,8 @@ namespace ZSE.Tests.PlayMode
             app.Session.Profile.TryAddToStashAtomic("loot_scrap_metal", 12);
             app.Session.Profile.TryAddToStashAtomic("loot_electronics", 8);
             app.Session.Profile.TryAddToStashAtomic("loot_med_supplies", 8);
-            app.Session.Profile.TryAddToStashAtomic("loot_vehicle_parts", 4);
+            app.Session.Profile.TryAddToStashAtomic("loot_vehicle_parts", 6);
+            app.Session.Profile.TryAddToStashAtomic("loot_fuel_canister", 1);
             app.Session.Profile.TryAddToStashAtomic("gun_carbine_556", 1);
             app.Session.Profile.TryAddToStashAtomic("mod_suppressor", 1);
             app.Session.Profile.TryAddToStashAtomic("mod_red_dot", 1);

@@ -1,7 +1,7 @@
 """
 ZSE World Loot & Items Single-Owner Blender 5.0 FBX & PBR Texture Builder
 =========================================================================
-Generates 12 bespoke Clean-Gritty Stylized PBR 3D world pickup models matching
+Generates 13 bespoke Clean-Gritty Stylized PBR 3D world pickup models matching
 Docs/Art/Items/item_refs_medical_food.jpg and item_refs_ammo_tech.jpg.
 
 Single-owner rule: imports ONLY blender_common.py (export-free) plus stdlib,
@@ -1519,7 +1519,335 @@ def build_vehicle_parts():
     return objs
 
 
-# Explicit Single-Owner FBX manifest for ALL 12 world pickup items (verified by test_worldgen.py)
+def _make_jerrycan_paint_mat(name):
+    """Weathered industrial red painted sheet steel with crevice grime & subtle dark edge wear (zero text/decals)."""
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+
+    # Multi-scale paint variation (clean-gritty NATO red enamel)
+    n_macro = nt.nodes.new("ShaderNodeTexNoise")
+    n_macro.inputs["Scale"].default_value = 9.0
+    n_macro.inputs["Detail"].default_value = 5.0
+    n_macro.inputs["Roughness"].default_value = 0.62
+    nt.links.new(tc.outputs["Object"], n_macro.inputs["Vector"])
+
+    n_micro = nt.nodes.new("ShaderNodeTexNoise")
+    n_micro.inputs["Scale"].default_value = 46.0
+    n_micro.inputs["Detail"].default_value = 6.0
+    n_micro.inputs["Roughness"].default_value = 0.68
+    nt.links.new(tc.outputs["Object"], n_micro.inputs["Vector"])
+
+    mix_red = nt.nodes.new("ShaderNodeMix")
+    mix_red.data_type = "RGBA"
+    mix_red.inputs[6].default_value = _srgb_tuple(0.71, 0.155, 0.125)
+    mix_red.inputs[7].default_value = _srgb_tuple(0.51, 0.10, 0.08)
+    nt.links.new(n_macro.outputs["Fac"], mix_red.inputs[0])
+
+    # Local Cycles AO for subtle oil/dust buildup inside X-grooves, weld seam, and handle corners
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 0.042
+    ao_mr = nt.nodes.new("ShaderNodeMapRange")
+    ao_mr.inputs["From Min"].default_value = 0.42
+    ao_mr.inputs["From Max"].default_value = 0.88
+    ao_mr.inputs["To Min"].default_value = 0.44
+    ao_mr.inputs["To Max"].default_value = 0.0
+    nt.links.new(ao.outputs["AO"], ao_mr.inputs["Value"])
+
+    # Lower-body splash grime gradient (z = 0.0..0.11)
+    z_mr = nt.nodes.new("ShaderNodeMapRange")
+    z_mr.inputs["From Min"].default_value = 0.0
+    z_mr.inputs["From Max"].default_value = 0.11
+    z_mr.inputs["To Min"].default_value = 0.28
+    z_mr.inputs["To Max"].default_value = 0.0
+    nt.links.new(sep.outputs["Z"], z_mr.inputs["Value"])
+
+    grime_mul = nt.nodes.new("ShaderNodeMath")
+    grime_mul.operation = "MULTIPLY"
+    nt.links.new(z_mr.outputs["Result"], grime_mul.inputs[0])
+    n_gmap = nt.nodes.new("ShaderNodeMapRange")
+    n_gmap.inputs["From Min"].default_value = 0.32
+    n_gmap.inputs["From Max"].default_value = 0.72
+    n_gmap.inputs["To Min"].default_value = 0.25
+    n_gmap.inputs["To Max"].default_value = 1.0
+    nt.links.new(n_macro.outputs["Fac"], n_gmap.inputs["Value"])
+    nt.links.new(n_gmap.outputs["Result"], grime_mul.inputs[1])
+
+    grime_add = nt.nodes.new("ShaderNodeMath")
+    grime_add.operation = "MAXIMUM"
+    nt.links.new(ao_mr.outputs["Result"], grime_add.inputs[0])
+    nt.links.new(grime_mul.outputs["Value"], grime_add.inputs[1])
+
+    mix_grime = nt.nodes.new("ShaderNodeMix")
+    mix_grime.data_type = "RGBA"
+    mix_grime.inputs[7].default_value = _srgb_tuple(0.14, 0.10, 0.085)
+    nt.links.new(grime_add.outputs["Value"], mix_grime.inputs[0])
+    nt.links.new(mix_red.outputs[2], mix_grime.inputs[6])
+
+    # Subtle steel edge wear driven by clamped Pointiness broken up with micro noise
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    pt_mr = nt.nodes.new("ShaderNodeMapRange")
+    pt_mr.inputs["From Min"].default_value = 0.518
+    pt_mr.inputs["From Max"].default_value = 0.558
+    pt_mr.inputs["To Min"].default_value = 0.0
+    pt_mr.inputs["To Max"].default_value = 1.0
+    nt.links.new(geom.outputs["Pointiness"], pt_mr.inputs["Value"])
+
+    wear_n = nt.nodes.new("ShaderNodeMapRange")
+    wear_n.inputs["From Min"].default_value = 0.48
+    wear_n.inputs["From Max"].default_value = 0.68
+    wear_n.inputs["To Min"].default_value = 0.0
+    wear_n.inputs["To Max"].default_value = 0.62
+    nt.links.new(n_micro.outputs["Fac"], wear_n.inputs["Value"])
+
+    wear_fac = nt.nodes.new("ShaderNodeMath")
+    wear_fac.operation = "MULTIPLY"
+    nt.links.new(pt_mr.outputs["Result"], wear_fac.inputs[0])
+    nt.links.new(wear_n.outputs["Result"], wear_fac.inputs[1])
+
+    mix_wear = nt.nodes.new("ShaderNodeMix")
+    mix_wear.data_type = "RGBA"
+    mix_wear.inputs[7].default_value = _srgb_tuple(0.29, 0.30, 0.32)
+    nt.links.new(wear_fac.outputs["Value"], mix_wear.inputs[0])
+    nt.links.new(mix_grime.outputs[2], mix_wear.inputs[6])
+    nt.links.new(mix_wear.outputs[2], bsdf.inputs["Base Color"])
+
+    # Metallic rises subtly on chipped dark-steel ridges
+    met_mix = nt.nodes.new("ShaderNodeMapRange")
+    met_mix.inputs["From Min"].default_value = 0.0
+    met_mix.inputs["From Max"].default_value = 0.62
+    met_mix.inputs["To Min"].default_value = 0.18
+    met_mix.inputs["To Max"].default_value = 0.86
+    nt.links.new(wear_fac.outputs["Value"], met_mix.inputs["Value"])
+    nt.links.new(met_mix.outputs["Result"], bsdf.inputs["Metallic"])
+
+    # Semi-satin painted steel roughness rising in oil/grime crevices
+    rgh_base = nt.nodes.new("ShaderNodeMapRange")
+    rgh_base.inputs["From Min"].default_value = 0.28
+    rgh_base.inputs["From Max"].default_value = 0.72
+    rgh_base.inputs["To Min"].default_value = 0.34
+    rgh_base.inputs["To Max"].default_value = 0.54
+    nt.links.new(n_macro.outputs["Fac"], rgh_base.inputs["Value"])
+
+    rgh_grime = nt.nodes.new("ShaderNodeMix")
+    rgh_grime.data_type = "FLOAT"
+    rgh_grime.inputs[3].default_value = 0.76
+    nt.links.new(grime_add.outputs["Value"], rgh_grime.inputs[0])
+    nt.links.new(rgh_base.outputs["Result"], rgh_grime.inputs[2])
+    nt.links.new(rgh_grime.outputs[0], bsdf.inputs["Roughness"])
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.028
+    bump.inputs["Distance"].default_value = 0.0025
+    nt.links.new(n_micro.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def _bm_extrude_yz(name, pts_yz, x_min, x_max, mat, bevel=0.0, segs=1, smooth_mode="FLAT"):
+    bm = bmesh.new()
+    v_lo = [bm.verts.new((x_min, y, z)) for y, z in pts_yz]
+    v_hi = [bm.verts.new((x_max, y, z)) for y, z in pts_yz]
+    n = len(pts_yz)
+    bm.faces.new(list(reversed(v_lo)))
+    bm.faces.new(v_hi)
+    for i in range(n):
+        ni = (i + 1) % n
+        bm.faces.new((v_lo[i], v_lo[ni], v_hi[ni], v_hi[i]))
+    if bevel > 0.0:
+        bmesh.ops.bevel(
+            bm,
+            geom=list(bm.edges),
+            offset=bevel,
+            segments=segs,
+            profile=0.5,
+            affect="EDGES",
+            clamp_overlap=True,
+        )
+    return _new_obj(name, bm, mat, smooth_mode=smooth_mode)
+
+
+def _bm_side_pad_x(name, pts_yz, x_base, x_top, inset_m, mat):
+    """Builds a solid tapered stamped sheet-metal pad protruding along +/-X from flat body wall."""
+    cy = sum(p[0] for p in pts_yz) / len(pts_yz)
+    cz = sum(p[1] for p in pts_yz) / len(pts_yz)
+    top_pts = []
+    for y, z in pts_yz:
+        dy, dz = y - cy, z - cz
+        dist = math.hypot(dy, dz)
+        scale = max(0.25, (dist - inset_m) / max(dist, 1e-5))
+        top_pts.append((cy + dy * scale, cz + dz * scale))
+
+    bm = bmesh.new()
+    v_b = [bm.verts.new((x_base, y, z)) for y, z in pts_yz]
+    v_t = [bm.verts.new((x_top, y, z)) for y, z in top_pts]
+    n = len(pts_yz)
+    bm.faces.new(list(reversed(v_b)))
+    bm.faces.new(v_t)
+    for i in range(n):
+        ni = (i + 1) % n
+        bm.faces.new((v_b[i], v_b[ni], v_t[ni], v_t[i]))
+    return _new_obj(name, bm, mat, smooth_mode="FLAT")
+
+
+def build_fuel_canister():
+    objs = []
+    mat_red = _make_jerrycan_paint_mat("FC_RedPaint")
+    mat_steel = _make_pbr_mat(
+        "FC_Steel",
+        (0.58, 0.60, 0.62),
+        (0.34, 0.35, 0.37),
+        metallic=0.90,
+        roughness=0.31,
+        noise_scale=46.0,
+        bump_strength=0.05,
+    )
+    mat_gunmetal = _make_pbr_mat(
+        "FC_Gunmetal",
+        (0.26, 0.27, 0.29),
+        (0.15, 0.16, 0.17),
+        metallic=0.82,
+        roughness=0.42,
+        noise_scale=38.0,
+        bump_strength=0.05,
+    )
+    mat_gasket = _make_pbr_mat(
+        "FC_Gasket",
+        (0.11, 0.10, 0.10),
+        (0.07, 0.06, 0.06),
+        metallic=0.04,
+        roughness=0.72,
+        noise_scale=60.0,
+    )
+    mat_handle_wear = _make_pbr_mat(
+        "FC_HandleWear",
+        (0.54, 0.13, 0.11),
+        (0.30, 0.26, 0.25),
+        metallic=0.52,
+        roughness=0.38,
+        noise_scale=32.0,
+        bump_strength=0.05,
+    )
+
+    # Classic 20L NATO/Wehrmacht Jerrycan silhouette (~0.16 x 0.32 x 0.43 m), spout facing -Y front
+    body_yz = [
+        (-0.142, 0.010),
+        (0.142, 0.010),
+        (0.158, 0.026),
+        (0.158, 0.342),
+        (0.140, 0.368),
+        (-0.044, 0.368),
+        (-0.118, 0.332),
+        (-0.158, 0.284),
+        (-0.158, 0.026),
+    ]
+    body = _bm_extrude_yz("Body", body_yz, -0.068, 0.068, mat_red, bevel=0.017, segs=2, smooth_mode="SMOOTH")
+    # Flat-shade pure broad side walls so stamped X-panel shading stays crisp & artifact-free
+    for p in body.data.polygons:
+        if abs(p.normal.x) > 0.92:
+            p.use_smooth = False
+    objs.append(body)
+
+    # Rolled protective bottom foot skirt seating solidly at Z=0.0 (painted red steel with subtle recessed dark wear edge)
+    objs.append(_bm_bevel_box("FootSkirt", (0.146, 0.304, 0.020), mat_red, (0.0, 0.0, 0.010), bevel=0.004, segs=1))
+    objs.append(_bm_bevel_box("FootLip", (0.142, 0.300, 0.004), mat_gunmetal, (0.0, 0.0, 0.002), bevel=0.0, segs=1))
+
+    # Central vertical welded press seam joining left & right stamped steel halves (X = 0)
+    objs.append(_bm_bevel_box("SeamFront", (0.010, 0.010, 0.268), mat_red, (0.0, -0.156, 0.152), bevel=0.002, segs=1))
+    objs.append(_bm_bevel_box("SeamRear", (0.010, 0.010, 0.320), mat_red, (0.0, 0.156, 0.184), bevel=0.002, segs=1))
+    objs.append(_bm_bevel_box("SeamTop", (0.010, 0.186, 0.010), mat_red, (0.0, 0.048, 0.367), bevel=0.0, segs=1))
+    objs.append(_bm_bevel_box("SeamSlope", (0.010, 0.092, 0.010), mat_red, (0.0, -0.080, 0.349), rot=(math.radians(-26.0), 0.0, 0.0), bevel=0.0, segs=1))
+
+    # Signature deep pressed X-embossment on BOTH broad side faces (+/-X)
+    # 4 tapered trapezoidal pillow pads surrounding a crisp recessed X-groove + subtle center boss
+    zc = 0.165
+    pad_defs = [
+        ("Top", [(-0.088, zc + 0.106), (0.088, zc + 0.106), (0.098, zc + 0.090), (0.020, zc + 0.022), (-0.020, zc + 0.022), (-0.098, zc + 0.090)]),
+        ("Bot", [(-0.098, zc - 0.090), (-0.020, zc - 0.022), (0.020, zc - 0.022), (0.098, zc - 0.090), (0.088, zc - 0.106), (-0.088, zc - 0.106)]),
+        ("Frt", [(-0.118, zc - 0.078), (-0.032, zc - 0.012), (-0.032, zc + 0.012), (-0.118, zc + 0.078), (-0.124, zc + 0.068), (-0.124, zc - 0.068)]),
+        ("Rea", [(0.124, zc - 0.068), (0.124, zc + 0.068), (0.118, zc + 0.078), (0.032, zc + 0.012), (0.032, zc - 0.012), (0.118, zc - 0.078)]),
+    ]
+    for sgn in (-1.0, 1.0):
+        side_tag = "L" if sgn < 0 else "R"
+        xb = sgn * 0.062
+        xt = sgn * 0.078
+        for ptag, pts in pad_defs:
+            objs.append(_bm_side_pad_x(f"XPad_{side_tag}_{ptag}", pts, xb, xt, 0.010, mat_red))
+        # Subtle stamped flat center rectangle inside X intersection
+        c_pts = [(-0.020, zc - 0.026), (0.020, zc - 0.026), (0.020, zc + 0.026), (-0.020, zc + 0.026)]
+        objs.append(_bm_side_pad_x(f"XCenter_{side_tag}", c_pts, xb, sgn * 0.0725, 0.005, mat_red))
+
+    # Classic 3-bar NATO top carry handle (twin outer protection rails + central steel grip tube)
+    for sx in (-0.048, 0.048):
+        rail_pts = [
+            (sx, -0.046, 0.354),
+            (sx, -0.044, 0.398),
+            (sx, -0.034, 0.422),
+            (sx, -0.016, 0.430),
+            (sx, 0.104, 0.430),
+            (sx, 0.122, 0.422),
+            (sx, 0.130, 0.398),
+            (sx, 0.132, 0.354),
+        ]
+        objs.append(_bm_tube_along_points(f"HandleOuter_{sx:.2f}", rail_pts, 0.0105, 8, mat_red, closed=False))
+        # Welded mounting flange ears at top deck
+        objs.append(_bm_bevel_box(f"HMountF_{sx:.2f}", (0.026, 0.028, 0.014), mat_red, (sx, -0.046, 0.368), bevel=0.0, segs=1))
+        objs.append(_bm_bevel_box(f"HMountR_{sx:.2f}", (0.026, 0.028, 0.014), mat_red, (sx, 0.132, 0.368), bevel=0.0, segs=1))
+
+    # Central grab tube slightly rubbed down to dark steel along palm contact
+    objs.append(_bm_cyl("HandleCenter", 0.0112, 0.0112, 0.168, 8, mat_handle_wear, (0.0, 0.044, 0.428), rot=(math.pi * 0.5, 0.0, 0.0)))
+    # Front & rear stamped cross-bars joining the 3 rails cleanly
+    objs.append(_bm_bevel_box("HandleCrossF", (0.118, 0.022, 0.018), mat_red, (0.0, -0.036, 0.427), bevel=0.003, segs=1))
+    objs.append(_bm_bevel_box("HandleCrossR", (0.118, 0.022, 0.018), mat_red, (0.0, 0.124, 0.427), bevel=0.003, segs=1))
+
+    # Angled front-top pour spout (+34 deg around +X tilts +Z toward -Y front!)
+    spout_origin = Vector((0.0, -0.100, 0.326))
+    spout_rot = (math.radians(34.0), 0.0, 0.0)
+    spout_mat = Matrix.Translation(spout_origin) @ Euler(spout_rot, "XYZ").to_matrix().to_4x4()
+
+    def add_spout_part(part):
+        bpy.context.view_layer.update()
+        part.matrix_world = spout_mat @ part.matrix_world
+        objs.append(part)
+
+    # Welded steel collar flange seated into angled shoulder
+    add_spout_part(_bm_cyl("SpoutCollar", 0.035, 0.032, 0.022, 12, mat_red, (0.0, 0.0, 0.006), bevel=0.002))
+    # Bare steel neck + flared pour lip
+    add_spout_part(_bm_cyl("SpoutNeck", 0.0255, 0.0255, 0.050, 12, mat_steel, (0.0, 0.0, 0.036), bevel=0.002))
+    add_spout_part(_bm_cyl("SpoutLip", 0.0295, 0.0285, 0.012, 12, mat_steel, (0.0, 0.0, 0.060), bevel=0.002))
+    # Dark rubber sealing gasket right beneath flip cap
+    add_spout_part(_bm_cyl("SpoutGasket", 0.0285, 0.0285, 0.007, 12, mat_gasket, (0.0, 0.0, 0.067)))
+    # Hinged metallic flip-top cap lid
+    add_spout_part(_bm_cyl("SpoutCap", 0.031, 0.028, 0.015, 12, mat_steel, (0.0, 0.0, 0.076), bevel=0.002))
+    add_spout_part(_bm_bevel_box("CapTopRib", (0.016, 0.050, 0.009), mat_gunmetal, (0.0, 0.0, 0.085), bevel=0.0, segs=1))
+
+    # Rear hinge bracket & horizontal hinge pin (+Y side in spout local space)
+    add_spout_part(_bm_bevel_box("HingeMount", (0.032, 0.024, 0.048), mat_gunmetal, (0.0, 0.029, 0.054), bevel=0.0, segs=1))
+    add_spout_part(_bm_cyl("HingePin", 0.005, 0.005, 0.046, 6, mat_steel, (0.0, 0.036, 0.072), rot=(0.0, math.pi * 0.5, 0.0)))
+
+    # Front cam-lock bail arms, clamping lever tab & horizontal safety pin (-Y side in spout local space)
+    for sx in (-0.031, 0.031):
+        add_spout_part(_bm_bevel_box(f"BailArm_{sx:.2f}", (0.007, 0.048, 0.010), mat_steel, (sx, -0.004, 0.069), rot=(math.radians(22.0), 0.0, 0.0), bevel=0.0, segs=1))
+    add_spout_part(_bm_bevel_box("ClampHook", (0.028, 0.014, 0.038), mat_gunmetal, (0.0, -0.031, 0.052), bevel=0.0, segs=1))
+    add_spout_part(_bm_bevel_box("LockLever", (0.024, 0.012, 0.034), mat_steel, (0.0, -0.035, 0.068), rot=(math.radians(-16.0), 0.0, 0.0), bevel=0.0, segs=1))
+    # Safety cotter pin protruding laterally with pull ring
+    add_spout_part(_bm_cyl("SafetyPin", 0.0032, 0.0032, 0.044, 6, mat_steel, (0.012, -0.034, 0.058), rot=(0.0, math.pi * 0.5, 0.0)))
+    add_spout_part(_bm_washer("SafetyRing", 0.006, 0.009, 0.003, 10, mat_steel, (0.036, -0.034, 0.058), rot=(0.0, math.pi * 0.5, 0.0)))
+
+    return objs
+
+
+# Explicit Single-Owner FBX manifest for ALL 13 world pickup items (verified by test_worldgen.py)
 OWNED_ITEM_FBX_FILES = (
     "Item_Med_Antidote.fbx",
     "Item_Med_Bandage.fbx",
@@ -1533,6 +1861,7 @@ OWNED_ITEM_FBX_FILES = (
     "Item_Electronics.fbx",
     "Item_ScrapMetal.fbx",
     "Item_VehicleParts.fbx",
+    "Item_FuelCanister.fbx",
 )
 
 ITEM_BUILDERS = [
@@ -1548,6 +1877,7 @@ ITEM_BUILDERS = [
     ("Electronics", build_electronics),
     ("ScrapMetal", build_scrap_metal),
     ("VehicleParts", build_vehicle_parts),
+    ("FuelCanister", build_fuel_canister),
 ]
 
 
@@ -1913,7 +2243,11 @@ def render_contact_sheet(item_names, samples=20):
     mosaic = np.full((rows * ch, cols * cw, 4), 0.85, dtype=np.float32)
     mosaic[:, :, 3] = 1.0
 
-    for idx, name in enumerate(item_names[:12]):
+    # Keep 4x3 mosaic layout safe even when >12 items exist
+    sheet_items = item_names[:12]
+    if len(item_names) > 12:
+        print(f"[WORLD ITEMS] Note: contact sheet renders first 12 of {len(item_names)} items; skipped: {item_names[12:]}")
+    for idx, name in enumerate(sheet_items):
         fbx_path = os.path.join(MODELS_DIR, f"Item_{name}.fbx")
         base_path = os.path.join(TEX_DIR, f"T_Item_{name}_BaseMap.png")
         norm_path = os.path.join(TEX_DIR, f"T_Item_{name}_Normal.png")

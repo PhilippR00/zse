@@ -521,7 +521,7 @@ class TestWorldGenPipeline(unittest.TestCase):
         }
         self.assertEqual(script_exports.get("build_weapons_v2.py"), expected_weapons_v2_all)
 
-        # World items builder must own ALL 12 bespoke non-weapon/non-mod pickup FBXs
+        # World items builder must own ALL 13 bespoke non-weapon/non-mod pickup FBXs
         expected_world_items_all = {
             "Item_Med_Antidote.fbx",
             "Item_Med_Bandage.fbx",
@@ -535,6 +535,7 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Item_Electronics.fbx",
             "Item_ScrapMetal.fbx",
             "Item_VehicleParts.fbx",
+            "Item_FuelCanister.fbx",
         }
         self.assertEqual(script_exports.get("build_world_items.py"), expected_world_items_all)
 

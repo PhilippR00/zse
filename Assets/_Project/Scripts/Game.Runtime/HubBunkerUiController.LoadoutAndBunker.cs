@@ -1865,8 +1865,8 @@ namespace ZSE.Game.Runtime
                 _bunkerWorkbenchBonus.text = workbenchLevel switch
                 {
                     >= 3 => "Aktiv (Max): 9mm-Handladung, Großpaket ×24, KFZ-Teile & 9mm-Dienstpistolen-Montage.",
-                    2 => "Aktiv: 9mm-Handladung ×12/×24 & KFZ-Reparatursatz. Stufe 3 schaltet 9mm-Pistolen-Bau frei.",
-                    _ => "Aktiv: 9mm-Handladung (×12). Stufe 2 schaltet Großmunition (×24) & KFZ-Teile frei."
+                    2 => "Aktiv: 9mm-Handladung ×12/×24, 5.56/7.62 & Mods. Stufe 3 schaltet KFZ-Teile & 9mm-Pistolen-Bau frei.",
+                    _ => "Aktiv: 9mm-Handladung (×12). Stufe 2 schaltet Großmunition (×24) & Mods, Stufe 3 KFZ-Teile frei."
                 };
             }
             RenderBunkerUpgradeControls(
@@ -1932,12 +1932,17 @@ namespace ZSE.Game.Runtime
             UpdateLevelBars(_bunkerGarageBars, garageLevel, "level-seg-amber");
             if (_bunkerGarageBonus != null)
             {
+                int requiredGarageLevel = bCfg.VehicleUnlock != null ? bCfg.VehicleUnlock.RequiredGarageLevel : 2;
                 _bunkerGarageBonus.text = garageLevel switch
                 {
                     >= 3 => "Voll ausgerüsteter Fuhrpark für tiefe Sperrzonen-Expeditionen.",
-                    2 => "Verstärkte Hebebühne aktiv. Einsatzfahrzeug-Wartung bereit.",
-                    1 => "Werkstatt-Bucht offen: Einsatzfahrzeug-Montage freigeschaltet!",
-                    _ => "Schaltet ab Stufe 1 die Fahrzeug-Montage frei, um äußere Sektoren (04–06) zu erreichen."
+                    2 => garageLevel >= requiredGarageLevel
+                        ? "Verstärkte Hebebühne aktiv: Einsatzfahrzeug-Montage freigeschaltet!"
+                        : "Verstärkte Hebebühne aktiv. Einsatzfahrzeug-Wartung bereit.",
+                    1 => garageLevel >= requiredGarageLevel
+                        ? "Werkstatt-Bucht offen: Einsatzfahrzeug-Montage freigeschaltet!"
+                        : string.Format(CultureInfo.InvariantCulture, "Werkstatt-Bucht offen · Basis für den Ausbau auf Stufe {0} (Fahrzeug-Montage).", requiredGarageLevel),
+                    _ => string.Format(CultureInfo.InvariantCulture, "Schaltet ab Stufe {0} die Fahrzeug-Montage frei, um äußere Sektoren (04–06) zu erreichen.", requiredGarageLevel)
                 };
             }
             RenderBunkerUpgradeControls(
