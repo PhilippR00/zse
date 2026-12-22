@@ -3317,6 +3317,7 @@ namespace ZSE.Tests.EditMode
             var sampledWalkables = SelectSampledWalkableBuildings(walkableRoots, targetCount: 18);
             int walkableEgPass = 0;
             int walkableOgPass = 0;
+            int walkableTwoStoryCount = 0;
             var walkableOgFailures = new List<string>();
             for (int i = 0; i < sampledWalkables.Count; i++)
             {
@@ -3328,6 +3329,7 @@ namespace ZSE.Tests.EditMode
 
                 if (IsTwoStoryBuilding(wh))
                 {
+                    walkableTwoStoryCount++;
                     if (TrySampleBuildingFloorNavMesh(wh, floorIndex: 1, out string ogFail))
                     {
                         walkableOgPass++;
@@ -3340,8 +3342,27 @@ namespace ZSE.Tests.EditMode
             }
             Assert.That(walkableEgPass, Is.GreaterThanOrEqualTo(12),
                 $"{scenePath}: Expected >= 12 sampled Walkable_* houses walkable on EG (radius 2.5m), got {walkableEgPass}/{sampledWalkables.Count}.");
-            Assert.That(walkableOgPass, Is.GreaterThanOrEqualTo(1),
-                $"{scenePath}: Expected walkable upper-floor (OG) NavMesh inside sampled 2-story Walkable_* houses. Failures:\n{FormatSample(walkableOgFailures)}");
+            if (walkableTwoStoryCount > 0)
+            {
+                Assert.That(walkableOgPass, Is.GreaterThanOrEqualTo(1),
+                    $"{scenePath}: Expected walkable upper-floor (OG) NavMesh inside sampled 2-story Walkable_* houses. Failures:\n{FormatSample(walkableOgFailures)}");
+            }
+            else
+            {
+                // Industrial/rail sectors whose walkable archetypes are 1-story verify upper-floor (OG) NavMesh across multi-story POIs instead.
+                int poiOgPass = 0;
+                var poiOgFailures = new List<string>();
+                for (int i = 0; i < poiRoots.Count; i++)
+                {
+                    if (!IsTwoStoryBuilding(poiRoots[i])) continue;
+                    if (TrySampleBuildingFloorNavMesh(poiRoots[i], floorIndex: 1, out string ogFail))
+                        poiOgPass++;
+                    else
+                        poiOgFailures.Add($"{poiRoots[i].name}: {ogFail}");
+                }
+                Assert.That(poiOgPass, Is.GreaterThanOrEqualTo(1),
+                    $"{scenePath}: Expected walkable upper-floor (OG) NavMesh inside multi-story POIs. Failures:\n{FormatSample(poiOgFailures)}");
+            }
 
             // 6. 0 Dach-NavMesh-Inseln (POIs + Stichproben-Wohnhäuser, roofTopY + 0.15m, radius 0.35m)
             var roofCheckList = new List<GameObject>(poiRoots);
@@ -5280,8 +5301,9 @@ namespace ZSE.Tests.EditMode
             float maxY = baseY;
             foreach (Transform t in bld.GetComponentsInChildren<Transform>(true))
             {
-                if (t.name.IndexOf("Floor_1", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    string.Equals(t.name, "F1", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(t.name, "F1", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(t.name, "F2", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(t.name, "Floor_1", StringComparison.OrdinalIgnoreCase))
                 {
                     hasFloor1 = true;
                     break;

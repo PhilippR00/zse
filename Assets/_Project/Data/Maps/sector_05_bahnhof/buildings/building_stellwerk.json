@@ -848,8 +848,8 @@
           "label": "Zugfunk-Zentrale"
         },
         {
-          "x": 3,
-          "z": 1,
+          "x": 6,
+          "z": 3,
           "kind": "LOOT_TECH",
           "label": "Stellpult-Optik"
         }

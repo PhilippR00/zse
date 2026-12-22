@@ -503,7 +503,7 @@ def build_pois(world: dict, meta: dict) -> dict[str, dict]:
                 ] + rails_f2,
                 "anchors": [
                     {"x": 6, "z": 5, "kind": "LOOT_TECH", "label": "Zugfunk-Zentrale"},
-                    {"x": 3, "z": 1, "kind": "LOOT_TECH", "label": "Stellpult-Optik"},
+                    {"x": 6, "z": 3, "kind": "LOOT_TECH", "label": "Stellpult-Optik"},
                 ],
             },
         ],

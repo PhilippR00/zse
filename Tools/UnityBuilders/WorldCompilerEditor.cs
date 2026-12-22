@@ -518,6 +518,9 @@ public static class WorldCompilerEditor
         // 10. Bake NavMeshSurface across entire 600x600m terrain + all 10 walkable multi-story interiors!
         BakeLargeMapNavMesh(envRoot, worldSize);
 
+        // 10a. Snap any street/raider patrol enemies onto baked NavMesh (prevents bridge-ramp/rail/prop drift, Issue #73)
+        SnapPatrolEnemiesToNavMesh(streetPatrolsRoot.transform, raiderPatrolsRoot.transform);
+
         // 10b. Bake URP Rendering Layers onto all compiled lights & PlayerFlashlight (Issues #2, #3, #4, #5)
         ZseRenderingLayers.ConfigureAllWorldLightsInActiveScene(null);
 
@@ -11478,6 +11481,7 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "VignetteProp_cks_Gen", pGen, new Vector2(150.0f, 229.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_cks_SB", pSandbag, new Vector2(180.0f, 277.0f), 14f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_cks_Warn", pWarn, new Vector2(200.0f, 277.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "TrashBox_cks_yard", pTrash, new Vector2(150.0f, 217.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
         }
 
         // S5.3) pz_gueter_nord: Freight yard by Rangierhalle — delivery vans, containers, pallets, drums, floodlights & lamps
@@ -11501,6 +11505,7 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "VignetteProp_gn_Dump", pDumpster, new Vector2(502.0f, 368.0f), 180f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_gn_Flood", pFlood, new Vector2(462.0f, 392.0f), 45f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_gn_Gen", pGen, new Vector2(472.0f, 404.0f), 0f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "TrashBox_gn_yard", pTrash, new Vector2(502.0f, 380.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
         }
 
         // S5.4) pz_gueter_sued: South freight yard — containers, vans, pallets, drums, tires & lamps
@@ -11521,6 +11526,7 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "VignetteProp_gs_Drums", pDrums, new Vector2(492.0f, 229.0f), 25f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_gs_Tires", pTires, new Vector2(502.0f, 253.0f), 18f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_gs_Dump", pDumpster, new Vector2(492.0f, 289.0f), 180f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "TrashBox_gs_yard", pTrash, new Vector2(502.0f, 277.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
         }
 
         // S5.5) pz_stellwerk_hof: Signal-box yard — utility vehicles, rail tools/pallets, barrels, generator, floodlight & lamps
@@ -15678,6 +15684,29 @@ public static class WorldCompilerEditor
         surface.tileSize = 256;    // Bounded tile memory on 600x600m terrain
         Physics.SyncTransforms();
         surface.BuildNavMesh();
+    }
+
+    private static void SnapPatrolEnemiesToNavMesh(params Transform[] roots)
+    {
+        if (roots == null) return;
+        foreach (Transform root in roots)
+        {
+            if (root == null) continue;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform enemy = root.GetChild(i);
+                Vector3 pos = enemy.position;
+                if (NavMesh.SamplePosition(pos, out NavMeshHit closeHit, 0.35f, NavMesh.AllAreas))
+                {
+                    enemy.position = closeHit.position + Vector3.up * 0.05f;
+                    continue;
+                }
+                if (NavMesh.SamplePosition(pos, out NavMeshHit snapHit, 12.0f, NavMesh.AllAreas))
+                {
+                    enemy.position = snapHit.position + Vector3.up * 0.05f;
+                }
+            }
+        }
     }
 
     private static void EnsureSceneInBuildSettings(string scenePath)
