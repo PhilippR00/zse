@@ -46,6 +46,7 @@ namespace ZSE.Tests.PlayMode
             var sectorsCfg = SectorCatalogConfig.Default();
             var tradersCfg = TraderCatalogConfig.Default();
             var bunkerCfg = BunkerAndCraftingConfig.Default();
+            var csCfg = CrewAndSkillsConfig.Default();
 
             var catalog = new ProfileCatalogState();
             ProfileSaveRecord profileRec = catalog.CreateProfile("EconomyTester", itemsCfg, new DateTime(2026, 12, 15, 20, 0, 0, DateTimeKind.Utc));
@@ -160,7 +161,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.Profile.BunkerWorkbenchLevel, Is.EqualTo(2));
 
             // Grant XP for Player Level 3 -> upgrade Medbay to St. 2 (140 CR) & St. 3 (90 CR) and Garage to St. 1
-            session.Profile.AddXp(1000);
+            session.Profile.AddXp(csCfg.LevelCurve.GetTotalXpForLevel(3));
             RefreshUi();
             simulate.FrameUpdate();
 

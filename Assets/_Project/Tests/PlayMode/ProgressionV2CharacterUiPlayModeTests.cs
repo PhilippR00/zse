@@ -475,6 +475,12 @@ namespace ZSE.Tests.PlayMode
         {
             Assert.That(button, Is.Not.Null, "Expected UI Toolkit button was null.");
             Assert.That(button.enabledSelf, Is.True, $"Button '{button.name}' is disabled.");
+            ScrollView scrollView = button.GetFirstAncestorOfType<ScrollView>();
+            if (scrollView != null)
+            {
+                scrollView.ScrollTo(button);
+                simulate.FrameUpdate();
+            }
             Assert.That(button.layout.width, Is.GreaterThan(0f), $"Button '{button.name}' has zero layout width.");
             Assert.That(button.layout.height, Is.GreaterThan(0f), $"Button '{button.name}' has zero layout height.");
             simulate.Click(button);
