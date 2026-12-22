@@ -2,7 +2,7 @@
 ZSE WorldGen — Pipeline v4 Sector 02–06 Floorplan Master Builder (Gate 2)
 Generates and validates all 50 bespoke POI building_*.json floorplans and all
 19 new sector archetype building_archetype_*.json floorplans across:
-  - sector_02_altstadt (written strictly to sector_02_altstadt/v4_draft/ so live v3 Map02 stays 100% intact)
+  - sector_02_altstadt (promoted from v4_draft)
   - sector_03_klaerwerk
   - sector_04_klinik
   - sector_05_bahnhof
@@ -44,7 +44,7 @@ import floorplans_s06_chemiepark as fp_s06
 
 
 SECTOR_SPECS = [
-    ("sector_02", "sector_02_altstadt", MAPS_ROOT / "sector_02_altstadt" / "v4_draft", fp_s02, world_v4.build_sector_02),
+    ("sector_02", "sector_02_altstadt", MAPS_ROOT / "sector_02_altstadt", fp_s02, world_v4.build_sector_02),
     ("sector_03", "sector_03_klaerwerk", MAPS_ROOT / "sector_03_klaerwerk", fp_s03, world_v4.build_sector_03),
     ("sector_04", "sector_04_klinik", MAPS_ROOT / "sector_04_klinik", fp_s04, world_v4.build_sector_04),
     ("sector_05", "sector_05_bahnhof", MAPS_ROOT / "sector_05_bahnhof", fp_s05, world_v4.build_sector_05),

@@ -183,9 +183,10 @@ namespace ZSE.Tests.PlayMode
 
             yield return null;
 
-            GameObject plaza = GameObject.Find("Environment/SetDressing/StreetsAndVehicles/Plazas_Cobble_3D");
-            Assert.That(plaza, Is.Not.Null, "Map02_Altstadt must have 3D Plazas_Cobble_3D mesh.");
-            Assert.That(plaza.GetComponent<MeshCollider>(), Is.Not.Null, "Plazas_Cobble_3D must have MeshCollider for NavMesh walkability.");
+            GameObject plaza = GameObject.Find("Environment/SetDressing/StreetsAndVehicles/PavedZone_pz_altstadt_marktplatz_3D")
+                ?? GameObject.Find("Environment/SetDressing/StreetsAndVehicles/Plazas_Cobble_3D");
+            Assert.That(plaza, Is.Not.Null, "Map02_Altstadt must have 3D Marktplatz surface mesh (PavedZone_pz_altstadt_marktplatz_3D or Plazas_Cobble_3D).");
+            Assert.That(plaza.GetComponent<MeshCollider>(), Is.Not.Null, "Marktplatz surface mesh must have MeshCollider for NavMesh walkability.");
 
             LargeMapWorldRuntime runtime = Object.FindAnyObjectByType<LargeMapWorldRuntime>();
             Assert.That(runtime, Is.Not.Null, "LargeMapWorldRuntime missing in Map02_Altstadt.");

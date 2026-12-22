@@ -376,18 +376,42 @@ namespace ZSE.Tests.EditMode
             }
             else
             {
-                // Issue #15: Marktplatz cobble plaza must sit cleanly above flattened terrain across entire interior
-                Transform plazaTf = env.transform.Find("SetDressing/StreetsAndVehicles/Plazas_Cobble_3D");
-                Assert.That(plazaTf, Is.Not.Null, "Map02 missing Plazas_Cobble_3D (Issue #15).");
-                Mesh plazaMesh = plazaTf.GetComponent<MeshFilter>()?.sharedMesh;
-                Assert.That(plazaMesh, Is.Not.Null);
-                Vector3[] pVerts = plazaMesh.vertices;
-                Assert.That(pVerts.Length, Is.GreaterThan(1500), "Map02 Plazas_Cobble_3D must use fine 1.0m grid resolution (Issue #15).");
-                for (int i = 0; i < pVerts.Length; i++)
+                if (IsPipelineV4Scene())
                 {
-                    float ty = terrain.SampleHeight(new Vector3(pVerts[i].x, 0f, pVerts[i].z));
-                    Assert.That(pVerts[i].y, Is.GreaterThanOrEqualTo(ty + 0.045f),
-                        $"Map02 Plaza vertex at ({pVerts[i].x:F1},{pVerts[i].z:F1}) sunk below clearance ({pVerts[i].y:F3} vs terrain {ty:F3} — Issue #15).");
+                    // Pipeline v4 replaces legacy Plazas_Cobble_3D with road-flush PavedZone_pz_altstadt_marktplatz_3D
+                    Transform plazaTf = env.transform.Find("SetDressing/StreetsAndVehicles/PavedZone_pz_altstadt_marktplatz_3D");
+                    Assert.That(plazaTf, Is.Not.Null, "Map02 v4 missing PavedZone_pz_altstadt_marktplatz_3D (Issue #15).");
+                    Assert.That(plazaTf.GetComponent<MeshCollider>(), Is.Not.Null, "Map02 v4 PavedZone_pz_altstadt_marktplatz_3D needs MeshCollider.");
+                    Mesh plazaMesh = plazaTf.GetComponent<MeshFilter>()?.sharedMesh;
+                    Assert.That(plazaMesh, Is.Not.Null, "Map02 v4 PavedZone_pz_altstadt_marktplatz_3D missing sharedMesh.");
+                    Vector3[] pVerts = plazaMesh.vertices;
+                    Assert.That(pVerts.Length, Is.GreaterThan(100), "Map02 v4 PavedZone_pz_altstadt_marktplatz_3D mesh unexpectedly sparse.");
+                    int topChecked = 0;
+                    for (int i = 0; i < pVerts.Length; i++)
+                    {
+                        float ty = terrain.SampleHeight(new Vector3(pVerts[i].x, 0f, pVerts[i].z));
+                        if (pVerts[i].y < ty - 0.05f) continue; // vertical skirt bottom vertex
+                        topChecked++;
+                        Assert.That(pVerts[i].y, Is.GreaterThanOrEqualTo(ty + 0.020f),
+                            $"Map02 v4 Plaza top vertex at ({pVerts[i].x:F1},{pVerts[i].z:F1}) sunk below clearance ({pVerts[i].y:F3} vs terrain {ty:F3} — Issue #15).");
+                    }
+                    Assert.That(topChecked, Is.GreaterThan(50), "Map02 v4 PavedZone_pz_altstadt_marktplatz_3D has too few top vertices.");
+                }
+                else
+                {
+                    // Issue #15: Marktplatz cobble plaza must sit cleanly above flattened terrain across entire interior
+                    Transform plazaTf = env.transform.Find("SetDressing/StreetsAndVehicles/Plazas_Cobble_3D");
+                    Assert.That(plazaTf, Is.Not.Null, "Map02 missing Plazas_Cobble_3D (Issue #15).");
+                    Mesh plazaMesh = plazaTf.GetComponent<MeshFilter>()?.sharedMesh;
+                    Assert.That(plazaMesh, Is.Not.Null);
+                    Vector3[] pVerts = plazaMesh.vertices;
+                    Assert.That(pVerts.Length, Is.GreaterThan(1500), "Map02 Plazas_Cobble_3D must use fine 1.0m grid resolution (Issue #15).");
+                    for (int i = 0; i < pVerts.Length; i++)
+                    {
+                        float ty = terrain.SampleHeight(new Vector3(pVerts[i].x, 0f, pVerts[i].z));
+                        Assert.That(pVerts[i].y, Is.GreaterThanOrEqualTo(ty + 0.045f),
+                            $"Map02 Plaza vertex at ({pVerts[i].x:F1},{pVerts[i].z:F1}) sunk below clearance ({pVerts[i].y:F3} vs terrain {ty:F3} — Issue #15).");
+                    }
                 }
 
                 // Issue #16: Grundschule must have Schulschild (SchoolSign_Face) & ZERO yellow QuarantineStencil on its schoolyard
@@ -400,7 +424,7 @@ namespace ZSE.Tests.EditMode
                 }
                 Assert.That(foundSchoolSign, Is.True, "Map02 Grundschule missing SchoolSign_Face Schulschild (Issue #16).");
 
-                Vector2 schoolPos = new Vector2(182f, 424f);
+                Vector2 schoolPos = new Vector2(schoolTf.position.x, schoolTf.position.z);
                 foreach (Transform t in env.GetComponentsInChildren<Transform>(true))
                 {
                     if (t.name.StartsWith("Decal_QuarantineStencil_", StringComparison.Ordinal))
@@ -910,9 +934,9 @@ namespace ZSE.Tests.EditMode
         // Pipeline v3 (AP 6) Extended Regression Suite — Checks A through F (Map01 & Map02)
         // =========================================================================
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
-        public void PlayableMap_CheckA_V3BuildingDiversityAndZeroLegacyFillers(string scenePath)
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json")]
+        public void PlayableMap_CheckA_V3BuildingDiversityAndZeroLegacyFillers(string scenePath, string worldMasterPath)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
             GameObject env = GameObject.Find("Environment");
@@ -981,7 +1005,7 @@ namespace ZSE.Tests.EditMode
                 List<GameObject> poiRoots = CollectPoiRoots(env);
 
                 Dictionary<string, ArchetypeBuildingMeta> metaById =
-                    LoadArchetypeBuildingsFromWorldMaster("Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json");
+                    LoadArchetypeBuildingsFromWorldMaster(worldMasterPath);
                 var distinctVariations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
                 foreach (GameObject wh in walkableHouses)
@@ -2413,7 +2437,8 @@ namespace ZSE.Tests.EditMode
                     }
                 }
 
-                Assert.That(checkedDriveways, Is.GreaterThanOrEqualTo(40), $"{scenePath}: Pipeline v4 expected >= 40 parcel driveways, checked {checkedDriveways}.");
+                int minDriveways = expectIntegratedGarages ? 40 : 10;
+                Assert.That(checkedDriveways, Is.GreaterThanOrEqualTo(minDriveways), $"{scenePath}: Pipeline v4 expected >= {minDriveways} parcel driveways, checked {checkedDriveways}.");
                 Assert.That(checkedWalkways, Is.GreaterThanOrEqualTo(40), $"{scenePath}: Pipeline v4 expected >= 40 parcel walkways, checked {checkedWalkways}.");
                 Assert.That(v4Violations.Count, Is.EqualTo(0),
                     $"{scenePath}: Found {v4Violations.Count} v4 driveway/walkway violations:\n{FormatSample(v4Violations)}");
@@ -3072,14 +3097,13 @@ namespace ZSE.Tests.EditMode
         }
 
         // =========================================================================
-        // Pipeline v4 Full Compliance Audit (Map01_Lindenstrasse)
+        // Pipeline v4 Full Compliance Audit (Map01_Lindenstrasse & Map02_Altstadt)
         // =========================================================================
 
-        [Test]
-        public void PlayableMap01_PipelineV4_FullComplianceAudit()
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json", 14, 10)]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json", 12, 8)]
+        public void PlayableMap_PipelineV4_FullComplianceAudit(string scenePath, string worldMasterPath, int minVignettes, int minSurfaceMeshes)
         {
-            const string scenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
-            const string worldMasterPath = "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json";
 
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
             Physics.SyncTransforms();
@@ -3107,11 +3131,11 @@ namespace ZSE.Tests.EditMode
             Assert.That(walkableRoots.Count, Is.GreaterThanOrEqualTo(60), $"{scenePath}: Expected >= 60 Walkable_* buildings, found {walkableRoots.Count}.");
             Assert.That(poiRoots.Count + walkableRoots.Count, Is.GreaterThanOrEqualTo(70), $"{scenePath}: Expected >= 70 total enterable buildings.");
 
-            // 2. Alle 5 Storytelling-Vignetten-Kategorien (>= 14 Vignetten)
+            // 2. Alle 5 Storytelling-Vignetten-Kategorien
             Transform vigRoot = env.transform.Find("SetDressing/StorytellingVignettes");
             Assert.That(vigRoot, Is.Not.Null, $"{scenePath}: Missing SetDressing/StorytellingVignettes.");
-            Assert.That(vigRoot.childCount, Is.GreaterThanOrEqualTo(14),
-                $"{scenePath}: Expected >= 14 storytelling vignettes, found {vigRoot.childCount}.");
+            Assert.That(vigRoot.childCount, Is.GreaterThanOrEqualTo(minVignettes),
+                $"{scenePath}: Expected >= {minVignettes} storytelling vignettes, found {vigRoot.childCount}.");
 
             Dictionary<string, string> vignetteCategoriesById = LoadVignetteCategoriesFromWorldMaster(worldMasterPath);
             var coveredCategories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -3387,8 +3411,8 @@ namespace ZSE.Tests.EditMode
                 }
             }
 
-            Assert.That(checkedSurfaceMeshes, Is.GreaterThanOrEqualTo(10),
-                $"{scenePath}: Expected >= 10 non-road/alley surface meshes for carriageway intrusion audit, found {checkedSurfaceMeshes}.");
+            Assert.That(checkedSurfaceMeshes, Is.GreaterThanOrEqualTo(minSurfaceMeshes),
+                $"{scenePath}: Expected >= {minSurfaceMeshes} non-road/alley surface meshes for carriageway intrusion audit, found {checkedSurfaceMeshes}.");
             Assert.That(roadIntrusionViolations.Count, Is.EqualTo(0),
                 $"{scenePath}: Found {roadIntrusionViolations.Count} surface triangle(s) intruding > 0.12m into a higher-priority road carriageway:\n{FormatSample(roadIntrusionViolations)}");
 
@@ -3757,10 +3781,10 @@ namespace ZSE.Tests.EditMode
             Debug.Log(auditSummary);
         }
 
-        [Test]
-        public void Map01_AllDoorLeaves_AreWideOpenAndDoNotBlockDoorways()
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_AllDoorLeaves_AreWideOpenAndDoNotBlockDoorways(string scenePath)
         {
-            const string scenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
             Physics.SyncTransforms();
 
@@ -3907,10 +3931,10 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
-        [Test]
-        public void Map01_NavMeshSurface_PrecedesSceneEnemiesAndEnemiesSitOnNavMesh()
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_NavMeshSurface_PrecedesSceneEnemiesAndEnemiesSitOnNavMesh(string scenePath)
         {
-            const string scenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
 
             GameObject[] roots = EditorSceneManager.GetActiveScene().GetRootGameObjects();
@@ -4212,12 +4236,11 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
-        [Test]
-        public void Map01_WalkableBuildings_NoInteriorPropBlocksStairsOrPassages()
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse", "res_w01_eichen_s1")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt", null)]
+        public void PlayableMap_WalkableBuildings_NoInteriorPropBlocksStairsOrPassages(string scenePath, string sectorDir, string expectReportedId)
         {
-            const string scenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
-            const string sectorDir = "Assets/_Project/Data/Maps/sector_01_lindenstrasse";
-            const string worldMasterPath = sectorDir + "/world_master.json";
+            string worldMasterPath = sectorDir + "/world_master.json";
             const float step = 0.20f;
             const float capsuleRadius = 0.45f; // >= 0.90m clear passable width
 
@@ -4278,15 +4301,15 @@ namespace ZSE.Tests.EditMode
                     continue;
                 }
                 auditedBuildings++;
-                if (string.Equals(id, "res_w01_eichen_s1", StringComparison.OrdinalIgnoreCase))
+                if (!string.IsNullOrEmpty(expectReportedId) && string.Equals(id, expectReportedId, StringComparison.OrdinalIgnoreCase))
                     checkedReportedBuilding = true;
 
-                if (!archetypeCache.TryGetValue(archRef, out Dictionary<string, object> archData))
+                string fullArchPath = Path.GetFullPath(Path.Combine(sectorDir, archRef.Replace('/', Path.DirectorySeparatorChar)));
+                if (!archetypeCache.TryGetValue(fullArchPath, out Dictionary<string, object> archData))
                 {
-                    string fullArchPath = Path.Combine(sectorDir, archRef.Replace('/', Path.DirectorySeparatorChar));
                     archData = AuditJsonParser.Parse(File.ReadAllText(fullArchPath, Encoding.UTF8)) as Dictionary<string, object>;
                     Assert.That(archData, Is.Not.Null, $"Failed to parse archetype {fullArchPath}");
-                    archetypeCache[archRef] = archData;
+                    archetypeCache[fullArchPath] = archData;
                 }
 
                 int gw = Convert.ToInt32(archData["gridWidth"], CultureInfo.InvariantCulture);
@@ -4613,7 +4636,10 @@ namespace ZSE.Tests.EditMode
             }
 
             Assert.That(auditedBuildings, Is.GreaterThanOrEqualTo(50), $"{scenePath}: Expected >= 50 walkable buildings.");
-            Assert.That(checkedReportedBuilding, Is.True, $"{scenePath}: Missing reported building Walkable_res_w01_eichen_s1 (Issue #87).");
+            if (!string.IsNullOrEmpty(expectReportedId))
+            {
+                Assert.That(checkedReportedBuilding, Is.True, $"{scenePath}: Missing reported building Walkable_{expectReportedId} (Issue #87).");
+            }
             Assert.That(violations.Count, Is.EqualTo(0),
                 $"{scenePath}: Found {violations.Count} interior passage/stair clearance violation(s) (Issue #87):\n{FormatSample(violations)}");
 

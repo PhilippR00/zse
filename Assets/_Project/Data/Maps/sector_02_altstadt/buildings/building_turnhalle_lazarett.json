@@ -5,54 +5,80 @@
   "sectorId": "sector_02_altstadt",
   "gridCellSizeMeters": 2.0,
   "floorHeightMeters": 3.5,
-  "gridWidth": 9,
-  "gridDepth": 6,
+  "gridWidth": 11,
+  "gridDepth": 7,
   "worldPlacement": {
-    "centerX": 108.0,
-    "baseY": 8.55,
-    "centerZ": 354.0,
+    "centerX": 100.0,
+    "baseY": 11.05,
+    "centerZ": 356.0,
     "rotationY": 0.0,
     "frontSide": "E",
-    "frontStreetLabel": "Schulhof (Osten)"
+    "frontStreetLabel": "Schulhof-Zufahrt"
   },
   "style": {
     "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_CorrugatedMetal",
-    "interiorWallMaterial": "Mat_Interior_WallSage",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
     "floorMaterial": "Mat_Interior_FloorConcrete",
-    "roofStyle": "industrial_flat",
+    "roofStyle": "flat_parapet",
     "roofMaterial": "Mat_Roof_BitumenFlat",
     "windowFrameMaterial": "Mat_MetalDark",
     "facadeAccents": {
-      "downspouts": true
+      "gutters": true,
+      "downspouts": true,
+      "entranceCanopy": true
     },
-    "heroLandmark": "Turnhalle_RedCrossBanner"
+    "heroLandmark": "Turnhalle_RedCrossTriage"
   },
   "rooms": {
     "gym_court": {
-      "label": "Lazarett-Halle",
+      "label": "Turnhalle",
       "roomType": "gym_court",
-      "lootTier": "med_high",
-      "antidoteEligible": true
-    },
-    "triage_supply": {
-      "label": "Antidot-Depot",
-      "roomType": "triage_supply",
-      "lootTier": "med_high",
-      "antidoteEligible": true
+      "lootTier": "med",
+      "antidoteEligible": false
     },
     "gym_locker": {
-      "label": "Umkleide & Gerät",
+      "label": "Umkleide",
       "roomType": "gym_locker",
       "lootTier": "supply",
       "antidoteEligible": false
+    },
+    "bathroom": {
+      "label": "Duschen",
+      "roomType": "bathroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Geräteraum",
+      "roomType": "storage_alcove",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "triage_airlock": {
+      "label": "Triage-Schleuse",
+      "roomType": "triage_airlock",
+      "lootTier": "med",
+      "antidoteEligible": false
+    },
+    "triage_ward": {
+      "label": "Triage-Zone",
+      "roomType": "triage_ward",
+      "lootTier": "med",
+      "antidoteEligible": false
+    },
+    "emergency_op": {
+      "label": "Not-OP",
+      "roomType": "emergency_op",
+      "lootTier": "med",
+      "antidoteEligible": true
     }
   },
   "floors": [
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "Erdgeschoss (Turnhalle · Not-Lazarett)",
+      "label": "EG (Turnhalle & Not-Lazarett)",
       "tiles": [
         [
           "F",
@@ -63,31 +89,13 @@
           "F",
           "F",
           "F",
-          "F"
+          "F",
+          "0",
+          "0"
         ],
         [
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -107,9 +115,52 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -123,37 +174,30 @@
       ],
       "roomGrid": [
         [
-          "triage_supply",
-          "triage_supply",
-          "triage_supply",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
           "gym_court",
           "gym_court",
           "gym_court",
           "gym_court",
           "gym_court",
-          "gym_court"
+          "gym_court",
+          "",
+          ""
         ],
         [
-          "triage_supply",
-          "triage_supply",
-          "triage_supply",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
           "gym_court",
           "gym_court",
           "gym_court",
           "gym_court",
           "gym_court",
-          "gym_court"
-        ],
-        [
-          "triage_supply",
-          "triage_supply",
-          "triage_supply",
-          "gym_court",
-          "gym_court",
-          "gym_court",
-          "gym_court",
-          "gym_court",
-          "gym_court"
+          "triage_airlock",
+          "triage_airlock",
+          "triage_airlock"
         ],
         [
           "gym_locker",
@@ -164,7 +208,9 @@
           "gym_court",
           "gym_court",
           "gym_court",
-          "gym_court"
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
         ],
         [
           "gym_locker",
@@ -175,7 +221,9 @@
           "gym_court",
           "gym_court",
           "gym_court",
-          "gym_court"
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
         ],
         [
           "gym_locker",
@@ -186,60 +234,119 @@
           "gym_court",
           "gym_court",
           "gym_court",
-          "gym_court"
+          "emergency_op",
+          "emergency_op",
+          "emergency_op"
+        ],
+        [
+          "bathroom",
+          "bathroom",
+          "bathroom",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "emergency_op",
+          "emergency_op",
+          "emergency_op"
+        ],
+        [
+          "bathroom",
+          "bathroom",
+          "bathroom",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "emergency_op",
+          "emergency_op",
+          "emergency_op"
         ]
       ],
       "openings": [
         {
-          "x": 8,
-          "z": 3,
+          "x": 9,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Ambulanz-Zufahrt"
+        },
+        {
+          "x": 10,
+          "z": 2,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Haupteingang Schulhof"
+          "label": "Ost-Eingang"
         },
         {
           "x": 5,
-          "z": 0,
-          "dir": "S",
+          "z": 6,
+          "dir": "N",
           "kind": "D_EXT",
-          "label": "Süd-Tor"
+          "label": "Nord-Ausgang"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 1,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Notausgang West"
+          "label": "Geräte-Tor"
         },
         {
-          "x": 8,
-          "z": 1,
-          "dir": "E",
+          "x": 4,
+          "z": 0,
+          "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 8,
-          "z": 5,
-          "dir": "E",
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 4,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 6,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
           "z": 5,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 0,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 0,
-          "z": 1,
+          "z": 4,
           "dir": "W",
-          "kind": "WIN_BOARDED"
+          "kind": "WIN"
         },
         {
           "x": 2,
@@ -249,41 +356,83 @@
         },
         {
           "x": 2,
-          "z": 4,
+          "z": 3,
           "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 1,
-          "z": 2,
+          "z": 4,
           "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 9,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "E",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
+          "x": 10,
+          "z": 6,
+          "kind": "LOOT_MED",
+          "label": "Not-OP Antidot"
+        },
+        {
           "x": 5,
           "z": 3,
           "kind": "LOOT_MED",
-          "label": "Feldbett-Triage"
+          "label": "Triage-Koffer"
         },
         {
-          "x": 1,
-          "z": 1,
-          "kind": "LOOT_MED",
-          "label": "Not-Lazarett-Antidot"
-        },
-        {
-          "x": 1,
-          "z": 4,
+          "x": 0,
+          "z": 3,
           "kind": "LOOT_SUPPLY",
-          "label": "Umkleide-Vorräte"
+          "label": "Spind-Vorrat"
         },
         {
-          "x": 7,
-          "z": 4,
-          "kind": "LOOT_TECH",
-          "label": "Notstrom-Technik"
+          "x": 1,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Feldbett-Kiste"
         }
       ]
     }
@@ -293,10 +442,12 @@
     "buildingMaxEnemies": 6,
     "zones": [
       {
-        "zoneId": "f0_gym",
+        "zoneId": "f0_court",
         "floorIndex": 0,
         "rooms": [
-          "gym_court"
+          "gym_court",
+          "triage_ward",
+          "triage_airlock"
         ],
         "minCount": 2,
         "maxCount": 4,
@@ -304,11 +455,13 @@
         "runnerWeight": 0.45
       },
       {
-        "zoneId": "f0_locker",
+        "zoneId": "f0_side",
         "floorIndex": 0,
         "rooms": [
-          "triage_supply",
-          "gym_locker"
+          "gym_locker",
+          "storage_alcove",
+          "bathroom",
+          "emergency_op"
         ],
         "minCount": 1,
         "maxCount": 2,

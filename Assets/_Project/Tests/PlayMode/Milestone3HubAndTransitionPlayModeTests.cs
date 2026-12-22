@@ -419,7 +419,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(terrain.terrainData.size.z, Is.EqualTo(600f).Within(0.5f));
 
             BuildingEnemySpawnZone[] buildings = UnityEngine.Object.FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
-            Assert.That(buildings.Length, Is.EqualTo(10), "Map02_Altstadt must contain all 10 walkable compiled buildings.");
+            Assert.That(buildings.Length, Is.GreaterThanOrEqualTo(10), "Map02_Altstadt must contain at least all 10 walkable compiled POI buildings (Pipeline v4 includes walkable neighborhood archetypes).");
             Assert.That(UnityEngine.Object.FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Exclude).Length, Is.EqualTo(4));
 
             // Verify ZERO loot-vs-prop overlap across all 10 Altstadt buildings
