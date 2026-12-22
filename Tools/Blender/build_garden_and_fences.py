@@ -1,13 +1,16 @@
 """
 ZSE — Single-Owner Blender 5.0 Builder (v4 Upgraded): Garden, Fences, Block-Infill & Outdoor Furniture Props.
-Sole owner of the exact 14 active outdoor parcel/garden/fence/street props under
+Sole owner of the exact 17 active outdoor parcel/garden/fence/street props under
 Assets/_Project/Art/Models/Environment/V2/:
   - Prop_Fence_WoodPicket_4m.fbx
   - Prop_Fence_MetalMesh_4m.fbx
   - Prop_Wall_GardenLow_4m.fbx
-  - Prop_Hedge_Trimmed_4m.fbx        (v4: organic sculpted multi-cluster hedge silhouette!)
-  - Prop_GardenGate_Open_4m.fbx      (108-deg open swung gate leaf, BUG-019)
-  - Prop_GardenShed.fbx              (v4: Z-brace plank door Mat_ShedDoorWood [Check L!], trim, gutter)
+  - Prop_Hedge_Trimmed_4m.fbx             (v4: organic sculpted multi-cluster hedge silhouette!)
+  - Prop_GardenGate_Open_4m.fbx           (108-deg open wood picket gate leaf, BUG-019)
+  - Prop_GardenGate_MetalMesh_Open_4m.fbx (108-deg open dark metal mesh gate leaf, Issue #89)
+  - Prop_GardenGate_BrickWall_Open_4m.fbx (108-deg open wrought-iron gate in clinker brick wall, Issue #89)
+  - Prop_GardenGate_Hedge_Open_4m.fbx     (108-deg open dark metal gate in trimmed hedge, Issue #89)
+  - Prop_GardenShed.fbx                   (v4: Z-brace plank door Mat_ShedDoorWood [Check L!], trim, gutter)
   - Prop_Carport.fbx                 (v4: post shoes, knee braces, rafters, fascia)
   - Prop_RaisedGardenBed.fbx         (v4: stacked sleeper planks, corner posts, soil, herbs)
   - Prop_PicnicTable.fbx             (v4: multi-plank top & benches, A-frame braces)
@@ -176,6 +179,157 @@ def build_garden_gate_open_4m(out_dir):
         objs.append(gp)
 
     env.join_and_export(objs, os.path.join(out_dir, "Prop_GardenGate_Open_4m.fbx"), "Prop_GardenGate_Open_4m")
+
+
+def _apply_gate_swing(gate_parts, pivot, open_ang_rad, dst_objs):
+    rot_m = Euler((0.0, 0.0, open_ang_rad), "XYZ")
+    for gp in gate_parts:
+        v = gp.location.copy()
+        v.rotate(rot_m)
+        gp.location = pivot + v
+        gp.rotation_euler.z += open_ang_rad
+        dst_objs.append(gp)
+
+
+def build_garden_gate_metal_mesh_open_4m(out_dir):
+    """Matching 4.0m 108-deg open metal mesh gate for Prop_Fence_MetalMesh_4m."""
+    env.clear_scene()
+    objs = []
+    for side_sign in (-1.0, 1.0):
+        outer_x = side_sign * 1.95
+        gate_post_x = side_sign * 0.84
+        # Outer seam posts match Prop_Fence_MetalMesh_4m exactly
+        objs.append(make_bevel_box(f"EndPost_{side_sign}", (0.075, 0.075, 1.82), (outer_x, 0.0, 0.46), mat="Mat_MetalDark", bevel=0.006))
+        objs.append(make_bevel_box(f"EndCap_{side_sign}", (0.092, 0.092, 0.028), (outer_x, 0.0, 1.38), mat="Mat_MetalDark", bevel=0.005))
+        # Slightly sturdier flanking gate posts (+/-0.84m -> ~1.68m post-center opening)
+        objs.append(make_bevel_box(f"GatePost_{side_sign}", (0.095, 0.095, 1.88), (gate_post_x, 0.0, 0.49), mat="Mat_MetalDark", bevel=0.006))
+        objs.append(make_bevel_box(f"GatePostCap_{side_sign}", (0.118, 0.118, 0.034), (gate_post_x, 0.0, 1.445), mat="Mat_MetalDark", bevel=0.005))
+        for cz in (0.34, 0.80, 1.24):
+            objs.append(make_bevel_box(f"EndClamp_{side_sign}_{cz}", (0.095, 0.092, 0.038), (outer_x, 0.0, cz), mat="Mat_Trim_Zinc", bevel=0.004))
+            objs.append(make_bevel_box(f"GateClamp_{side_sign}_{cz}", (0.115, 0.112, 0.040), (gate_post_x, 0.0, cz), mat="Mat_Trim_Zinc", bevel=0.004))
+        wing_cx = side_sign * 1.395
+        for rz in (0.18, 0.72, 1.26):
+            objs.append(make_bevel_box(f"WingRail_{side_sign}_{rz}", (1.08, 0.042, 0.042), (wing_cx, 0.0, rz), mat="Mat_MetalDark", bevel=0.005))
+        for k in range(5):
+            sx = side_sign * (0.99 + k * 0.20)
+            objs.append(make_bevel_box(f"WingBar_{side_sign}_{k}", (0.022, 0.022, 1.24), (sx, 0.0, 0.73), mat="Mat_MetalDark", bevel=0.004))
+
+    pivot = Vector((-0.79, 0.03, 0.0))
+    open_ang = math.radians(108.0)
+    gate_w = 1.18
+    gate_parts = [
+        make_bevel_box("GateStileL", (0.055, 0.055, 1.24), (0.028, 0.0, 0.72), mat="Mat_MetalDark", bevel=0.005),
+        make_bevel_box("GateStileR", (0.055, 0.055, 1.24), (gate_w - 0.028, 0.0, 0.72), mat="Mat_MetalDark", bevel=0.005),
+        make_bevel_box("GateRailTop", (gate_w, 0.048, 0.048), (gate_w * 0.5, 0.0, 1.26), mat="Mat_MetalDark", bevel=0.005),
+        make_bevel_box("GateRailMid", (gate_w, 0.042, 0.042), (gate_w * 0.5, 0.0, 0.72), mat="Mat_MetalDark", bevel=0.004),
+        make_bevel_box("GateRailBot", (gate_w, 0.048, 0.048), (gate_w * 0.5, 0.0, 0.18), mat="Mat_MetalDark", bevel=0.005),
+        make_bevel_box("GateHingeTop", (0.14, 0.072, 0.046), (0.05, 0.0, 1.08), mat="Mat_Trim_Zinc", bevel=0.004),
+        make_bevel_box("GateHingeBot", (0.14, 0.072, 0.046), (0.05, 0.0, 0.34), mat="Mat_Trim_Zinc", bevel=0.004),
+        make_bevel_box("GateLatch", (0.10, 0.088, 0.050), (gate_w - 0.06, 0.0, 0.88), mat="Mat_Trim_Zinc", bevel=0.005),
+        make_bevel_box("GateHandle", (0.042, 0.115, 0.028), (gate_w - 0.08, 0.0, 0.94), mat="Mat_Trim_Zinc", bevel=0.004),
+    ]
+    for k in range(6):
+        px = 0.15 + k * 0.175
+        gate_parts.append(make_bevel_box(f"GateBar_{k}", (0.022, 0.022, 1.22), (px, 0.0, 0.73), mat="Mat_MetalDark", bevel=0.004))
+
+    _apply_gate_swing(gate_parts, pivot, open_ang, objs)
+    env.join_and_export(objs, os.path.join(out_dir, "Prop_GardenGate_MetalMesh_Open_4m.fbx"), "Prop_GardenGate_MetalMesh_Open_4m")
+
+
+def build_garden_gate_brick_wall_open_4m(out_dir):
+    """Matching 4.0m 108-deg open wrought-iron gate flanked by clinker brick wings for Prop_Wall_GardenLow_4m."""
+    env.clear_scene()
+    objs = []
+    for side_sign in (-1.0, 1.0):
+        outer_x = side_sign * 1.92
+        gate_pier_x = side_sign * 1.06  # 0.44m piers -> exact 1.68m clear brick opening
+        wing_cx = side_sign * 1.49
+        # Clinker brick wing + concrete plinth/coping matching Prop_Wall_GardenLow_4m
+        objs.append(make_bevel_box(f"WingBody_{side_sign}", (0.86, 0.34, 1.45), (wing_cx, 0.0, 0.175), mat="Mat_ClinkerBrick", bevel=0.010, uv_scale=0.45))
+        objs.append(make_bevel_box(f"WingPlinth_{side_sign}", (0.90, 0.38, 0.24), (wing_cx, 0.0, -0.35), mat="Mat_Concrete", bevel=0.010, uv_scale=0.45))
+        objs.append(make_bevel_box(f"WingCoping_{side_sign}", (0.92, 0.44, 0.095), (wing_cx, 0.0, 0.94), mat="Mat_Concrete", bevel=0.018))
+        # Outer seam pier matching Prop_Wall_GardenLow_4m
+        objs.append(make_bevel_box(f"EndPier_{side_sign}", (0.44, 0.44, 1.62), (outer_x, 0.0, 0.26), mat="Mat_ClinkerBrick", bevel=0.012, uv_scale=0.45))
+        objs.append(make_bevel_box(f"EndPierCap_{side_sign}", (0.54, 0.54, 0.085), (outer_x, 0.0, 1.11), mat="Mat_Concrete", bevel=0.022))
+        objs.append(make_bevel_box(f"EndPierCrown_{side_sign}", (0.40, 0.40, 0.055), (outer_x, 0.0, 1.175), mat="Mat_Concrete", bevel=0.016))
+        # Slightly taller flanking gate piers
+        objs.append(make_bevel_box(f"GatePier_{side_sign}", (0.44, 0.44, 1.72), (gate_pier_x, 0.0, 0.31), mat="Mat_ClinkerBrick", bevel=0.012, uv_scale=0.45))
+        objs.append(make_bevel_box(f"GatePierCap_{side_sign}", (0.54, 0.54, 0.090), (gate_pier_x, 0.0, 1.21), mat="Mat_Concrete", bevel=0.022))
+        objs.append(make_bevel_box(f"GatePierCrown_{side_sign}", (0.40, 0.40, 0.060), (gate_pier_x, 0.0, 1.28), mat="Mat_Concrete", bevel=0.016))
+
+    pivot = Vector((-0.82, 0.04, 0.0))
+    open_ang = math.radians(108.0)
+    gate_w = 1.20
+    gate_parts = [
+        make_bevel_box("IronStileL", (0.048, 0.048, 1.08), (0.024, 0.0, 0.64), mat="Mat_MetalDark", bevel=0.005),
+        make_bevel_box("IronStileR", (0.048, 0.048, 1.08), (gate_w - 0.024, 0.0, 0.64), mat="Mat_MetalDark", bevel=0.005),
+        make_bevel_box("IronRailTop", (gate_w, 0.044, 0.044), (gate_w * 0.5, 0.0, 1.08), mat="Mat_MetalDark", bevel=0.005),
+        make_bevel_box("IronRailMid", (gate_w, 0.036, 0.036), (gate_w * 0.5, 0.0, 0.62), mat="Mat_MetalDark", bevel=0.004),
+        make_bevel_box("IronRailBot", (gate_w, 0.044, 0.044), (gate_w * 0.5, 0.0, 0.18), mat="Mat_MetalDark", bevel=0.005),
+        make_bevel_box("IronHingeTop", (0.16, 0.068, 0.042), (0.05, 0.0, 0.98), mat="Mat_MetalDark", bevel=0.004),
+        make_bevel_box("IronHingeBot", (0.16, 0.068, 0.042), (0.05, 0.0, 0.28), mat="Mat_MetalDark", bevel=0.004),
+        make_bevel_box("IronLatch", (0.095, 0.086, 0.048), (gate_w - 0.06, 0.0, 0.84), mat="Mat_Trim_Zinc", bevel=0.005),
+    ]
+    for k in range(7):
+        px = 0.14 + k * 0.153
+        arch_lift = (1.0 - abs((k - 3.0) / 3.0)) * 0.14
+        bar_h = 1.04 + arch_lift
+        gate_parts.append(make_bevel_box(f"IronBar_{k}", (0.024, 0.024, bar_h), (px, 0.0, 0.14 + bar_h * 0.5), mat="Mat_MetalDark", bevel=0.004))
+        gate_parts.append(make_bevel_box(f"IronFinial_{k}", (0.042, 0.024, 0.042), (px, 0.0, 0.15 + bar_h), (0.0, math.pi * 0.25, 0.0), mat="Mat_MetalDark", bevel=0.003))
+
+    _apply_gate_swing(gate_parts, pivot, open_ang, objs)
+    env.join_and_export(objs, os.path.join(out_dir, "Prop_GardenGate_BrickWall_Open_4m.fbx"), "Prop_GardenGate_BrickWall_Open_4m")
+
+
+def build_garden_gate_hedge_open_4m(out_dir):
+    """Matching 4.0m 108-deg open dark metal gate flanked by organic trimmed hedge wings for Prop_Hedge_Trimmed_4m."""
+    env.clear_scene()
+    objs = []
+    rng = random.Random(91)
+    for side_sign in (-1.0, 1.0):
+        gate_post_x = side_sign * 0.84
+        wing_cx = side_sign * 1.46
+        # Organic hedge wing core + cushions matching Prop_Hedge_Trimmed_4m
+        objs.append(make_bevel_box(f"HedgeWingCore_{side_sign}", (0.94, 0.54, 1.24), (wing_cx, 0.0, 0.24), mat="Mat_Hedge", bevel=0.16, segs=2, uv_scale=0.65))
+        for i, x_abs in enumerate((1.14, 1.46, 1.76)):
+            hx = side_sign * x_abs + rng.uniform(-0.04, 0.04)
+            hy = rng.uniform(-0.08, 0.08)
+            hz = 0.44 + rng.uniform(-0.06, 0.06)
+            objs.append(env.make_faceted_blob(
+                f"HedgeWingLo_{side_sign}_{i}", 0.42, (hx, hy, hz),
+                (1.06, rng.uniform(0.92, 1.12), rng.uniform(0.95, 1.10)),
+                "Mat_Hedge", seed=500 + (10 if side_sign > 0 else 0) + i, jitter=0.22, subdiv=2))
+            objs.append(env.make_faceted_blob(
+                f"HedgeWingTop_{side_sign}_{i}", 0.38, (hx, rng.uniform(-0.07, 0.07), 0.96 + rng.uniform(-0.06, 0.08)),
+                (1.10, rng.uniform(0.84, 1.02), rng.uniform(0.72, 0.90)),
+                "Mat_Hedge", seed=600 + (10 if side_sign > 0 else 0) + i, jitter=0.23, subdiv=2))
+        for i, x_abs in enumerate((1.24, 1.66)):
+            objs.append(env.make_faceted_blob(
+                f"HedgeWingCrown_{side_sign}_{i}", 0.28, (side_sign * x_abs, rng.uniform(-0.10, 0.10), 1.20),
+                (1.18, 0.85, 0.62), "Mat_Hedge", seed=700 + (10 if side_sign > 0 else 0) + i, jitter=0.24, subdiv=1))
+        # Dark metal gate posts anchoring the opening cleanly inside the hedge wings
+        objs.append(make_bevel_box(f"GatePost_{side_sign}", (0.095, 0.095, 1.84), (gate_post_x, 0.0, 0.47), mat="Mat_MetalDark", bevel=0.006))
+        objs.append(make_bevel_box(f"GatePostCap_{side_sign}", (0.120, 0.120, 0.036), (gate_post_x, 0.0, 1.40), mat="Mat_MetalDark", bevel=0.005))
+
+    pivot = Vector((-0.79, 0.04, 0.0))
+    open_ang = math.radians(108.0)
+    gate_w = 1.18
+    gate_parts = [
+        make_bevel_box("GateStileL", (0.052, 0.052, 1.16), (0.026, 0.0, 0.68), mat="Mat_MetalDark", bevel=0.005),
+        make_bevel_box("GateStileR", (0.052, 0.052, 1.16), (gate_w - 0.026, 0.0, 0.68), mat="Mat_MetalDark", bevel=0.005),
+        make_bevel_box("GateRailTop", (gate_w, 0.046, 0.046), (gate_w * 0.5, 0.0, 1.18), mat="Mat_MetalDark", bevel=0.005),
+        make_bevel_box("GateRailMid", (gate_w, 0.040, 0.040), (gate_w * 0.5, 0.0, 0.68), mat="Mat_MetalDark", bevel=0.004),
+        make_bevel_box("GateRailBot", (gate_w, 0.046, 0.046), (gate_w * 0.5, 0.0, 0.20), mat="Mat_MetalDark", bevel=0.005),
+        make_bevel_box("GateHingeTop", (0.14, 0.070, 0.044), (0.05, 0.0, 1.04), mat="Mat_Trim_Zinc", bevel=0.004),
+        make_bevel_box("GateHingeBot", (0.14, 0.070, 0.044), (0.05, 0.0, 0.34), mat="Mat_Trim_Zinc", bevel=0.004),
+        make_bevel_box("GateLatch", (0.095, 0.086, 0.048), (gate_w - 0.06, 0.0, 0.86), mat="Mat_Trim_Zinc", bevel=0.005),
+    ]
+    for k in range(6):
+        px = 0.15 + k * 0.175
+        gate_parts.append(make_bevel_box(f"GateBar_{k}", (0.022, 0.022, 1.14), (px, 0.0, 0.69), mat="Mat_MetalDark", bevel=0.004))
+
+    _apply_gate_swing(gate_parts, pivot, open_ang, objs)
+    env.join_and_export(objs, os.path.join(out_dir, "Prop_GardenGate_Hedge_Open_4m.fbx"), "Prop_GardenGate_Hedge_Open_4m")
 
 
 # ---------------------------------------------------------------------------
@@ -401,6 +555,9 @@ ASSET_BUILDERS = {
     "Prop_Wall_GardenLow_4m": build_wall_garden_low,
     "Prop_Hedge_Trimmed_4m": build_hedge_trimmed_4m,
     "Prop_GardenGate_Open_4m": build_garden_gate_open_4m,
+    "Prop_GardenGate_MetalMesh_Open_4m": build_garden_gate_metal_mesh_open_4m,
+    "Prop_GardenGate_BrickWall_Open_4m": build_garden_gate_brick_wall_open_4m,
+    "Prop_GardenGate_Hedge_Open_4m": build_garden_gate_hedge_open_4m,
     "Prop_GardenShed": build_garden_shed,
     "Prop_Carport": build_carport,
     "Prop_RaisedGardenBed": build_raised_garden_bed,
