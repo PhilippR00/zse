@@ -457,7 +457,7 @@ namespace ZSE.Core.Simulation
                         subtitle = "Krankenhaus-Komplex & Gewerbepark Ost",
                         sceneName = "Map04_Klinik",
                         travelMode = "Vehicle",
-                        isPlayableInBuild = false,
+                        isPlayableInBuild = true,
                         riskLevel = 4,
                         riskLabel = "HOCH",
                         raidTempoLabel = "Straff (35:00 Min)",

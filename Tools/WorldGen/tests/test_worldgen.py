@@ -577,6 +577,20 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Landmark_Sperrlinie_Watchtower.fbx",
         }
         self.assertEqual(script_exports.get("build_sector03_klaerwerk_kit.py"), expected_sector03_klaerwerk_kit)
+        expected_sector04_klinik_kit = {
+            "Landmark_S04_Helipad_31m.fbx",
+            "Landmark_Klinik_MainEmergencyCanopy.fbx",
+            "Landmark_Klinik_SkybridgeNorth.fbx",
+            "Landmark_Klinik_BiohazardWing.fbx",
+            "Landmark_Gewerbe_LoadingDock.fbx",
+            "Landmark_RTW_GarageDoors.fbx",
+            "Landmark_Klinik_ChimneyStack.fbx",
+            "Landmark_Spedition_TruckBay.fbx",
+            "Prop_HospitalBed_V4.fbx",
+            "Prop_OperatingTable_V4.fbx",
+            "Prop_LabBench_V4.fbx",
+        }
+        self.assertEqual(script_exports.get("build_sector04_klinik_kit.py"), expected_sector04_klinik_kit)
         self.assertEqual(len(script_exports.get("build_vehicles_v4.py", set())), 10)
         self.assertIn("Prop_Veh_PoliceTransporter_V4.fbx", script_exports.get("build_vehicles_v4.py", set()))
         self.assertIn("Prop_Veh_AmbulanceRTW_V3.fbx", script_exports.get("build_vehicles_v4.py", set()))

@@ -281,6 +281,77 @@ namespace ZSE.Tests.PlayMode
             AssertCompletePath(spawnNav, ostuferNav, "Map03 Spawn -> Ostufer (poi_ostufer_bunker)");
         }
 
+        [UnityTest]
+        public IEnumerator Map04Klinik_ThreeStoryNavMeshHelipadAndSkybridgeAreVerified()
+        {
+            AsyncOperation loadOp = SceneManager.LoadSceneAsync("Map04_Klinik", LoadSceneMode.Single);
+            while (loadOp != null && !loadOp.isDone)
+            {
+                yield return null;
+            }
+
+            yield return null;
+
+            LargeMapWorldRuntime runtime = Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Assert.That(runtime, Is.Not.Null, "LargeMapWorldRuntime missing in Map04_Klinik.");
+            Assert.That(runtime.PlayerSpawns.Count, Is.EqualTo(4), "Map04_Klinik must expose 4 player spawns.");
+
+            GameObject sectorFeatures = GameObject.Find("Environment/SetDressing/SectorFeatures");
+            Assert.That(sectorFeatures, Is.Not.Null, "Environment/SetDressing/SectorFeatures missing in Map04_Klinik.");
+            Transform helipad = FindDescendantByToken(sectorFeatures.transform, "Helipad_hp_st_elisabeth");
+            Assert.That(helipad, Is.Not.Null, "Helipad_hp_st_elisabeth missing under SectorFeatures.");
+
+            BuildingEnemySpawnZone[] allBuildings = Object.FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
+            Assert.That(allBuildings.Length, Is.GreaterThanOrEqualTo(10),
+                "Map04_Klinik must contain >= 10 walkable compiled buildings (BuildingEnemySpawnZone).");
+
+            GameObject hauptbau = GameObject.Find("Environment/Buildings/Compiled_building_klinik_hauptbau");
+            GameObject nordfluegel = GameObject.Find("Environment/Buildings/Compiled_building_klinik_nordfluegel");
+            Assert.That(hauptbau, Is.Not.Null, "Compiled_building_klinik_hauptbau missing.");
+            Assert.That(nordfluegel, Is.Not.Null, "Compiled_building_klinik_nordfluegel missing.");
+
+            Transform skybridge = FindDescendantByToken(nordfluegel.transform, "Landmark_Klinik_SkybridgeNorth")
+                ?? FindDescendantByToken(GameObject.Find("Environment")?.transform, "Landmark_Klinik_SkybridgeNorth");
+            Assert.That(skybridge, Is.Not.Null, "Landmark_Klinik_SkybridgeNorth missing in Map04_Klinik.");
+
+            Vector3 spawnNav = SampleOnNavMesh(runtime.PlayerSpawns[0].Position, "Map04 West Spawn");
+
+            // Hauptbau (3G: F0 / F1 +3.5m / F2 +7.0m — center corridor cells completely clear of stair voids)
+            Vector3 hbPos = hauptbau.transform.position;
+            Vector3 hbF0 = SampleOnNavMesh(hbPos + new Vector3(0.0f, 0.0f, 1.0f), "Hauptbau F0 Corridor");
+            Vector3 hbF1 = SampleOnNavMesh(hbPos + new Vector3(0.0f, 3.5f, 3.0f), "Hauptbau F1 Corridor");
+            Vector3 hbF2 = SampleOnNavMesh(hbPos + new Vector3(0.0f, 7.0f, 5.0f), "Hauptbau F2 Corridor");
+            Assert.That(hbF0.y, Is.EqualTo(hbPos.y).Within(0.8f), "Hauptbau F0 height mismatch.");
+            Assert.That(hbF1.y, Is.EqualTo(hbPos.y + 3.5f).Within(0.8f), "Hauptbau F1 height mismatch.");
+            Assert.That(hbF2.y, Is.EqualTo(hbPos.y + 7.0f).Within(0.8f), "Hauptbau F2 height mismatch.");
+
+            AssertCompletePath(spawnNav, hbF0, "Map04 Spawn -> poi_klinik_hauptbau (F0)");
+            AssertCompletePath(hbF0, hbF1, "Map04 poi_klinik_hauptbau F0 -> F1");
+            AssertCompletePath(hbF1, hbF2, "Map04 poi_klinik_hauptbau F1 -> F2");
+
+            // Nordflügel (3G: F0 / F1 +3.5m / F2 +7.0m — center corridor cells completely clear of stair voids)
+            Vector3 nfPos = nordfluegel.transform.position;
+            Vector3 nfF0 = SampleOnNavMesh(nfPos + new Vector3(1.0f, 0.0f, 1.0f), "Nordflügel F0 Corridor");
+            Vector3 nfF1 = SampleOnNavMesh(nfPos + new Vector3(1.0f, 3.5f, 3.0f), "Nordflügel F1 Corridor");
+            Vector3 nfF2 = SampleOnNavMesh(nfPos + new Vector3(1.0f, 7.0f, 5.0f), "Nordflügel F2 Corridor");
+            Assert.That(nfF0.y, Is.EqualTo(nfPos.y).Within(0.8f), "Nordflügel F0 height mismatch.");
+            Assert.That(nfF1.y, Is.EqualTo(nfPos.y + 3.5f).Within(0.8f), "Nordflügel F1 height mismatch.");
+            Assert.That(nfF2.y, Is.EqualTo(nfPos.y + 7.0f).Within(0.8f), "Nordflügel F2 height mismatch.");
+
+            AssertCompletePath(spawnNav, nfF0, "Map04 Spawn -> poi_klinik_nordfluegel (F0)");
+            AssertCompletePath(nfF0, nfF1, "Map04 poi_klinik_nordfluegel F0 -> F1");
+            AssertCompletePath(nfF1, nfF2, "Map04 poi_klinik_nordfluegel F1 -> F2");
+
+            // Loud Helipad Exfil at (364, 224) on raised Helipad deck
+            Terrain terrain = Object.FindAnyObjectByType<Terrain>();
+            Assert.That(terrain, Is.Not.Null, "Terrain missing in Map04_Klinik.");
+            float helipadGroundY = terrain.SampleHeight(new Vector3(364.0f, 0.0f, 224.0f)) + terrain.transform.position.y;
+            Vector3 helipadDeckTarget = new Vector3(364.0f, helipadGroundY + 0.28f, 224.0f);
+            Vector3 helipadNav = SampleOnNavMesh(helipadDeckTarget, "ex_loud_helipad platform");
+            Assert.That(helipadNav.y, Is.EqualTo(helipadGroundY + 0.28f).Within(0.45f), "ex_loud_helipad NavMesh must sit on Helipad platform deck.");
+            AssertCompletePath(spawnNav, helipadNav, "Map04 Spawn -> ex_loud_helipad (364, 224)");
+        }
+
         private static Transform FindDescendantByToken(Transform root, string token)
         {
             if (root == null || string.IsNullOrEmpty(token))

@@ -207,6 +207,12 @@ namespace ZSE.Tests.PlayMode
             Label transportBadge = rootVisualElement.Q<Label>("deploy-transport-badge");
             Assert.That(transportBadge, Is.Not.Null);
             Assert.That(transportBadge.text, Is.EqualTo("FAHRZEUG BEREIT"));
+            SectorDeployCheck klinikDeploy = sectorsCfg.EvaluateDeployment("sector_04_klinik", profileRec, isInfectedInHub: false);
+            Assert.That(klinikDeploy.CanDeploy, Is.True);
+            Assert.That(klinikDeploy.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeOk));
+            Button startRaidBtn = rootVisualElement.Q<Button>("deploy-start-raid-button");
+            Assert.That(startRaidBtn, Is.Not.Null);
+            Assert.That(startRaidBtn.enabledSelf, Is.True, "Sector 04 Klinik must be deployable once the vehicle is unlocked.");
 
             UnityEngine.Object.Destroy(hubGo);
             UnityEngine.Object.Destroy(camGo);
@@ -357,7 +363,12 @@ namespace ZSE.Tests.PlayMode
             yield return null;
             ClickButton(ui.Root.Q<Button>("sector-pin-sector_04_klinik"));
             yield return null;
-            Assert.That(app.EvaluateSelectedSectorDeployment().ReasonCode, Is.Not.EqualTo(SectorDeployCheck.CodeVehicleRequired));
+            SectorDeployCheck klinikAfterUnlock = app.EvaluateSelectedSectorDeployment();
+            Assert.That(klinikAfterUnlock.CanDeploy, Is.True);
+            Assert.That(klinikAfterUnlock.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeOk));
+            Button startRaidAfterUnlock = ui.Root.Q<Button>("deploy-start-raid-button");
+            Assert.That(startRaidAfterUnlock, Is.Not.Null);
+            Assert.That(startRaidAfterUnlock.enabledSelf, Is.True, "Sector 04 Klinik must be deployable after vehicle unlock.");
 
             // Trade with Hagen Brandt & Craft bandages -> verify immediate v3 disk persistence
             ClickButton(ui.Root.Q<Button>("tab-traders"));

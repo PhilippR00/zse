@@ -405,9 +405,20 @@ namespace ZSE.Tests.Headless
             Assert.That(catalog.FindById("sector_03_klaerwerk"), Is.Not.Null);
             Assert.That(catalog.FindById("sector_03_klaerwerk").IsPlayableInBuild, Is.True);
             Assert.That(catalog.FindById("sector_04_klinik").TravelMode, Is.EqualTo(SectorTravelMode.Vehicle));
+            Assert.That(catalog.FindById("sector_04_klinik").IsPlayableInBuild, Is.True);
+            Assert.That(catalog.FindById("sector_05_bahnhof").IsPlayableInBuild, Is.False);
+            Assert.That(catalog.FindById("sector_06_chemiepark").IsPlayableInBuild, Is.False);
+            var profileNoVehicle = new ProfileSaveRecord { VehicleUnlocked = false };
+            SectorDeployCheck noVehicleCheck = catalog.EvaluateDeployment("sector_04_klinik", profileNoVehicle, isInfectedInHub: false);
+            Assert.That(noVehicleCheck.CanDeploy, Is.False);
+            Assert.That(noVehicleCheck.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeVehicleRequired));
             var profileWithVehicle = new ProfileSaveRecord { VehicleUnlocked = true };
-            SectorDeployCheck lockedCheck = catalog.EvaluateDeployment("sector_04_klinik", profileWithVehicle, isInfectedInHub: false);
+            SectorDeployCheck unlockedCheck = catalog.EvaluateDeployment("sector_04_klinik", profileWithVehicle, isInfectedInHub: false);
+            Assert.That(unlockedCheck.CanDeploy, Is.True);
+            Assert.That(unlockedCheck.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeOk));
+            SectorDeployCheck lockedCheck = catalog.EvaluateDeployment("sector_05_bahnhof", profileWithVehicle, isInfectedInHub: false);
             Assert.That(lockedCheck.CanDeploy, Is.False);
+            Assert.That(lockedCheck.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeNotPlayableInBuild));
             Assert.That(lockedCheck.ReasonMessageDe, Does.Not.Contain("Sprint"));
             Assert.That(lockedCheck.ReasonMessageDe, Does.Contain("Abgeriegelt"));
         }
