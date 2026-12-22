@@ -1,12 +1,14 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 using ZSE.Core.Simulation;
 using ZSE.Game.Runtime;
 
@@ -722,7 +724,7 @@ namespace ZSE.Tests.PlayMode
                 Assert.That(res.Succeeded, Is.True, $"Failed to allocate skill_stamina_economy rank {i + 1}: {res.MessageDe}");
             }
 
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 3; i++)
             {
                 SkillActionResult res = SkillTreeSystem.TryAllocateSkill(profile, "skill_metabolism", crewCfg);
                 Assert.That(res.Succeeded, Is.True, $"Failed to allocate skill_metabolism rank {i + 1}: {res.MessageDe}");
@@ -735,6 +737,132 @@ namespace ZSE.Tests.PlayMode
             }
 
             return SkillTreeSystem.ComputeModifiers(profile, crewCfg);
+        }
+    }
+
+    [TestFixture]
+    [Explicit]
+    public sealed class JumpUiVerificationCaptureTests
+    {
+        private const string OutDir = "Temp/JumpVerification";
+        private string _tempSaveRoot;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _tempSaveRoot = Path.Combine(Path.GetTempPath(), "ZSE_JumpUiCap_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_tempSaveRoot);
+            Directory.CreateDirectory(OutDir);
+            ZseGameApp.DestroySingletonForTests();
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            ZseGameApp.DestroySingletonForTests();
+            yield return PlayModeSceneTestHelper.ShutdownNetworkManagers();
+            if (!string.IsNullOrEmpty(_tempSaveRoot) && Directory.Exists(_tempSaveRoot))
+            {
+                try { Directory.Delete(_tempSaveRoot, recursive: true); } catch (IOException) { }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Capture_JumpUi_CharacterOptionsAndRaidHud()
+        {
+#if UNITY_EDITOR
+            // 1) Hub_Bunker: Character tab (STEALTH & ÜBERLEBEN) + OptionsModal (STEUERUNG)
+            AsyncOperation hubLoad = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                "Assets/_Project/Scenes/Hub_Bunker.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            while (!hubLoad.isDone) yield return null;
+            yield return WaitFrames(4);
+
+            ZseGameApp app = ZseGameApp.Instance;
+            HubBunkerUiController ui = UnityEngine.Object.FindAnyObjectByType<HubBunkerUiController>();
+            HubBunkerSceneController sceneCtrl = UnityEngine.Object.FindAnyObjectByType<HubBunkerSceneController>();
+            Assert.That(app, Is.Not.Null);
+            Assert.That(ui, Is.Not.Null);
+            Assert.That(sceneCtrl, Is.Not.Null);
+
+            app.ConfigureIsolatedSaveStore(_tempSaveRoot, reloadCatalog: true);
+            app.CreateProfile("Viktor");
+            PlayerProfileState profile = app.Session.Profile;
+            CrewAndSkillsConfig crewCfg = CrewAndSkillsConfig.Default();
+            profile.AddXp(crewCfg.LevelCurve.GetTotalXpForLevel(30));
+
+            for (int i = 0; i < 4; i++) app.TryAllocateSkill("skill_stamina_economy");
+            for (int i = 0; i < 3; i++) app.TryAllocateSkill("skill_metabolism");
+            for (int i = 0; i < 4; i++) app.TryAllocateSkill("skill_second_wind");
+
+            sceneCtrl.PushStateToUi();
+            sceneCtrl.SyncLiveStage(snapAnimations: true);
+            yield return WaitFrames(3);
+
+            Click(ui.Root.Q<Button>("enter-hub-button"));
+            yield return WaitFrames(4);
+            Click(ui.Root.Q<Button>("tab-character"));
+            yield return WaitFrames(3);
+            Click(ui.Root.Q<Button>("skill-tab-stealth"));
+            sceneCtrl.PushStateToUi();
+            yield return WaitFrames(5);
+            yield return Capture("01_character_tab_stealth_survival.png");
+
+            OptionsModalController optCtrl = UnityEngine.Object.FindAnyObjectByType<OptionsModalController>();
+            Assert.That(optCtrl, Is.Not.Null);
+            optCtrl.OpenOptions(app.GameSettings, openedFromRaid: false);
+            yield return WaitFrames(2);
+            Click(optCtrl.Root.Q<Button>("options-tab-controls"));
+            yield return WaitFrames(4);
+            yield return Capture("02_options_modal_controls.png");
+            optCtrl.Close(notify: false);
+            yield return WaitFrames(2);
+
+            // 2) Map01_Lindenstrasse: RaidHud with [F1] controls hint visible
+            AsyncOperation raidLoad = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                "Assets/_Project/Scenes/Map01_Lindenstrasse.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            while (!raidLoad.isDone) yield return null;
+            yield return WaitFrames(5);
+
+            RaidHudController hud = UnityEngine.Object.FindAnyObjectByType<RaidHudController>();
+            Assert.That(hud, Is.Not.Null);
+            hud.SetHudVisible(true);
+            hud.SetHudPreferences(showControlsHint: true, showCompassStrip: true);
+            yield return WaitFrames(4);
+            yield return Capture("03_raid_hud_f1_controls.png");
+            hud.SetHudPreferences(showControlsHint: false, showCompassStrip: true);
+#else
+            yield return null;
+#endif
+        }
+
+        private static void Click(Button btn)
+        {
+            if (btn == null) return;
+            using var ev = NavigationSubmitEvent.GetPooled();
+            ev.target = btn;
+            btn.SendEvent(ev);
+        }
+
+        private static IEnumerator WaitFrames(int count)
+        {
+            for (int i = 0; i < count; i++) yield return null;
+        }
+
+        private static IEnumerator Capture(string fileName)
+        {
+            yield return new WaitForEndOfFrame();
+            Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
+            if (tex == null) yield break;
+            try
+            {
+                File.WriteAllBytes(Path.Combine(OutDir, fileName), tex.EncodeToPNG());
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(tex);
+            }
         }
     }
 }
