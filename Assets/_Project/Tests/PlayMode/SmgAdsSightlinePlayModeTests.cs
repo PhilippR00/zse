@@ -130,16 +130,29 @@ namespace ZSE.Tests.PlayMode
                     modGo = null;
                 }
 
-                // 5. Rearmost mesh vertex must stay well past the FP camera near-clip plane in both ADS modes.
-                Vector3[] verts = smgMeshFilter.sharedMesh.vertices;
+                // 5. Rearmost mesh bound corner must stay well past the FP camera near-clip plane in both ADS modes
+                //    (uses sharedMesh.bounds so WP_Smg9mm.fbx keeps Read/Write disabled for VRAM efficiency).
+                Bounds meshBounds = smgMeshFilter.sharedMesh.bounds;
+                Vector3 bMin = meshBounds.min;
+                Vector3 bMax = meshBounds.max;
                 float minHeroLocalZ = float.PositiveInfinity;
-                for (int i = 0; i < verts.Length; i++)
+                for (int ix = 0; ix < 2; ix++)
                 {
-                    Vector3 worldPt = smgMeshFilter.transform.TransformPoint(verts[i]);
-                    float localZ = heroGo.transform.InverseTransformPoint(worldPt).z;
-                    if (localZ < minHeroLocalZ)
+                    for (int iy = 0; iy < 2; iy++)
                     {
-                        minHeroLocalZ = localZ;
+                        for (int iz = 0; iz < 2; iz++)
+                        {
+                            Vector3 corner = new Vector3(
+                                ix == 0 ? bMin.x : bMax.x,
+                                iy == 0 ? bMin.y : bMax.y,
+                                iz == 0 ? bMin.z : bMax.z);
+                            Vector3 worldPt = smgMeshFilter.transform.TransformPoint(corner);
+                            float localZ = heroGo.transform.InverseTransformPoint(worldPt).z;
+                            if (localZ < minHeroLocalZ)
+                            {
+                                minHeroLocalZ = localZ;
+                            }
+                        }
                     }
                 }
 

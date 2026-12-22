@@ -33,7 +33,7 @@ namespace ZSE.Tests.PlayMode
 
         private ZseProceduralAudio CreateAudioHost(bool withMainCamera = false)
         {
-            if (withMainCamera)
+            if (withMainCamera && Camera.main == null)
             {
                 var camGo = new GameObject("Test_FootstepListenerCam");
                 camGo.tag = "MainCamera";
@@ -141,7 +141,8 @@ namespace ZSE.Tests.PlayMode
             yield return null;
 
             string previousClip = string.Empty;
-            Vector3 nearPos = new Vector3(1.5f, 0f, 0f);
+            Vector3 listenerOrigin = Camera.main != null ? Camera.main.transform.position : Vector3.zero;
+            Vector3 nearPos = listenerOrigin + new Vector3(1.5f, 0f, 0f);
             for (int step = 0; step < 12; step++)
             {
                 bool sprinting = (step % 2) == 1;
@@ -164,7 +165,7 @@ namespace ZSE.Tests.PlayMode
             // Beyond max attenuation distance, no new footstep clip should be triggered.
             string clipBeforeFar = audio.LastPlayedClipName;
             float volBeforeFar = audio.LastPlayedVolume;
-            Assert.DoesNotThrow(() => audio.PlayWorldFootstep(new Vector3(40f, 0f, 0f), isSprinting: false));
+            Assert.DoesNotThrow(() => audio.PlayWorldFootstep(listenerOrigin + new Vector3(40f, 0f, 0f), isSprinting: false));
             Assert.That(audio.LastPlayedClipName, Is.EqualTo(clipBeforeFar));
             Assert.That(audio.LastPlayedVolume, Is.EqualTo(volBeforeFar));
         }
