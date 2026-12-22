@@ -1,46 +1,50 @@
 {
   "schemaVersion": "1.0",
   "buildingId": "building_eisenwaren_sued",
-  "displayName": "Eisenwaren & Werkstatt",
+  "displayName": "Eisenwaren & Schlosser-Hof",
   "sectorId": "sector_02_altstadt",
   "gridCellSizeMeters": 2.0,
   "floorHeightMeters": 3.5,
-  "gridWidth": 6,
+  "gridWidth": 7,
   "gridDepth": 5,
   "worldPlacement": {
-    "centerX": 346.0,
-    "baseY": 7.95,
-    "centerZ": 194.0,
+    "centerX": 352.0,
+    "baseY": 10.35,
+    "centerZ": 192.0,
     "rotationY": 0.0,
-    "frontSide": "W",
-    "frontStreetLabel": "Südtorstraße (Westen)"
+    "frontSide": "N",
+    "frontStreetLabel": "Südwall / Schmiedegasse"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_ClinkerBrick",
-    "upperExteriorMaterial": "Mat_ClinkerBrick",
+    "groundExteriorMaterial": "Mat_Clinker_DarkBrown",
+    "upperExteriorMaterial": "Mat_Clinker_DarkBrown",
     "interiorWallMaterial": "Mat_Interior_WallPlaster",
     "floorMaterial": "Mat_Interior_FloorConcrete",
     "roofStyle": "gable_brown",
     "roofMaterial": "Mat_RoofTiles_WeatheredBrown",
-    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "windowFrameMaterial": "Mat_MetalDark",
     "facadeAccents": {
-      "chimney": true,
       "gutters": true,
-      "downspouts": true,
-      "entranceCanopy": true
+      "downspouts": true
     },
     "heroLandmark": null
   },
   "rooms": {
     "hardware_shop": {
-      "label": "Eisenwarenladen",
+      "label": "Eisenwaren",
       "roomType": "hardware_shop",
       "lootTier": "supply",
       "antidoteEligible": false
     },
-    "workshop_parts": {
-      "label": "Werkzeug-Lager",
-      "roomType": "workshop_parts",
+    "craft_workshop": {
+      "label": "Schlosserei",
+      "roomType": "craft_workshop",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Metalllager",
+      "roomType": "storage_alcove",
       "lootTier": "tech",
       "antidoteEligible": false
     }
@@ -49,7 +53,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "Erdgeschoss (Eisenwaren & Werkbank)",
+      "label": "EG (Laden & Schlosserei)",
       "tiles": [
         [
           "F",
@@ -57,6 +61,16 @@
           "F",
           "F",
           "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -65,13 +79,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
@@ -81,9 +88,11 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
           "F",
           "F",
           "F",
@@ -94,104 +103,158 @@
       ],
       "roomGrid": [
         [
-          "hardware_shop",
-          "hardware_shop",
-          "hardware_shop",
-          "hardware_shop",
-          "hardware_shop",
-          "hardware_shop"
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "craft_workshop",
+          "",
+          ""
+        ],
+        [
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop"
         ],
         [
           "hardware_shop",
           "hardware_shop",
           "hardware_shop",
           "hardware_shop",
-          "hardware_shop",
-          "hardware_shop"
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop"
         ],
         [
           "hardware_shop",
           "hardware_shop",
           "hardware_shop",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts"
+          "hardware_shop",
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop"
         ],
         [
           "hardware_shop",
           "hardware_shop",
           "hardware_shop",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts"
-        ],
-        [
           "hardware_shop",
-          "hardware_shop",
-          "hardware_shop",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts"
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop"
         ]
       ],
       "openings": [
         {
-          "x": 0,
-          "z": 2,
-          "dir": "W",
-          "kind": "D_EXT",
-          "label": "Laden-Eingang"
-        },
-        {
-          "x": 4,
+          "x": 2,
           "z": 4,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Hof-Ausgang"
-        },
-        {
-          "x": 0,
-          "z": 1,
-          "dir": "W",
-          "kind": "WIN_SHOP"
+          "label": "Ladeneingang"
         },
         {
           "x": 0,
           "z": 3,
           "dir": "W",
-          "kind": "WIN_SHOP"
+          "kind": "D_EXT",
+          "label": "Seiten-Tür"
         },
         {
           "x": 5,
-          "z": 2,
-          "dir": "E",
-          "kind": "WIN_BOARDED"
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Laderampe"
         },
         {
-          "x": 2,
+          "x": 0,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
           "z": 3,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 4,
+          "x": 1,
+          "z": 2,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
           "z": 1,
-          "dir": "N",
+          "dir": "E",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 1,
-          "z": 3,
+          "x": 0,
+          "z": 4,
           "kind": "LOOT_SUPPLY",
           "label": "Werkzeug-Regal"
         },
         {
-          "x": 4,
-          "z": 3,
+          "x": 6,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Schlosser-Stahl"
+        },
+        {
+          "x": 0,
+          "z": 0,
           "kind": "LOOT_TECH",
-          "label": "Bunker-Materialien"
+          "label": "Ersatzteile"
         }
       ]
     }
@@ -201,11 +264,12 @@
     "buildingMaxEnemies": 3,
     "zones": [
       {
-        "zoneId": "f0_hw",
+        "zoneId": "f0_shop",
         "floorIndex": 0,
         "rooms": [
           "hardware_shop",
-          "workshop_parts"
+          "craft_workshop",
+          "storage_alcove"
         ],
         "minCount": 1,
         "maxCount": 3,

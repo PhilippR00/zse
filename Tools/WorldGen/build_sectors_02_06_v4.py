@@ -2,7 +2,7 @@
 ZSE WorldGen — Pipeline v4 2D Cartography & Macro World Builder (Sectors 02–06)
 Generates validated 600x600m Pipeline-v4 world_master.json files, 16-bit heightmaps,
 splatmaps, and 2D coordinate maps for:
-  - sector_02_altstadt (written to sector_02_altstadt/v4_draft/ so live v3 Map02 stays 100% green)
+  - sector_02_altstadt (promoted from v4_draft)
   - sector_03_klaerwerk
   - sector_04_klinik
   - sector_05_bahnhof
@@ -1890,11 +1890,7 @@ def _assign_archetype_refs_and_metadata(code: str, data: dict) -> None:
     wdet = data.setdefault("worldDetails", {})
     wdet["pipelineVersion"] = 4
     wdet["zeroFakeFillers"] = True
-    map01_prefix = (
-        "../../sector_01_lindenstrasse/buildings/archetypes/"
-        if code == "sector_02"
-        else "../sector_01_lindenstrasse/buildings/archetypes/"
-    )
+    map01_prefix = "../sector_01_lindenstrasse/buildings/archetypes/"
     for ab in data.get("archetypeBuildings", []):
         aid = ab["archetypeId"]
         stem = aid[len("arch_"):] if aid.startswith("arch_") else aid
@@ -2132,7 +2128,7 @@ def _snap_parcel_walkways_to_doors(world_dir: Path, data: dict) -> None:
 
 def main() -> int:
     sectors = [
-        ("sector_02", MAPS_ROOT / "sector_02_altstadt" / "v4_draft", build_sector_02),
+        ("sector_02", MAPS_ROOT / "sector_02_altstadt", build_sector_02),
         ("sector_03", MAPS_ROOT / "sector_03_klaerwerk", build_sector_03),
         ("sector_04", MAPS_ROOT / "sector_04_klinik", build_sector_04),
         ("sector_05", MAPS_ROOT / "sector_05_bahnhof", build_sector_05),

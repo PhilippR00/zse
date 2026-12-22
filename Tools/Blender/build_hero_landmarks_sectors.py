@@ -1,8 +1,7 @@
 """
 ZSE WorldGen Pipeline v4 — Blender 5.0 Sector Hero Landmarks & Architectural Silhouettes
-Upgrades all 5 Sector-01 (Map01_Lindenstrasse) landmarks with steel beam profiles, bevels (profile=0.5),
-lighting housings, cable conduits, tie-rods, and weathering details — while keeping ALL Map02_Altstadt
-landmarks and export filenames 100% preserved!
+Single-Owner builder for Shared + Sector-01 (Map01_Lindenstrasse) Hero Landmarks (6 FBXs).
+Sector-02 (Map02_Altstadt) landmarks & props are owned exclusively by build_sector02_altstadt_kit.py.
 
 All assets follow verified Phase-0 Blender->Unity FBX conventions:
   axis_forward='-Z', axis_up='Y', bake_space_transform=True
@@ -435,103 +434,6 @@ def build_exfil_tunnel_portal(out_dir):
     export_fbx(objs, os.path.join(out_dir, "Landmark_ExfilTunnel_Portal.fbx"))
 
 
-# ---------------------------------------------------------------------------
-# Map02_Altstadt Hero Landmarks (100% PRESERVED!)
-# ---------------------------------------------------------------------------
-
-def build_markt_apotheke_canopy(out_dir):
-    clear_scene()
-    objs = []
-    objs.append(make_box("MarktApo_Canopy", (1.65, 9.6, 0.20), loc=(-7.82, 0.0, 3.02), mat="Mat_MetalDark", bevel=0.02))
-    objs.append(make_box("MarktApo_Fascia", (0.14, 9.6, 0.44), loc=(-8.64, 0.0, 3.16), mat="Mat_Plaster_OldTownCream", bevel=0.015))
-    objs.append(make_box("MarktApo_Trim", (0.18, 9.7, 0.08), loc=(-8.64, 0.0, 3.40), mat="Mat_MetalDark"))
-    objs.append(make_box("MarktCross_Back", (0.16, 1.32, 1.32), loc=(-7.18, -2.6, 4.25), mat="Mat_MetalDark", bevel=0.02))
-    objs.append(make_box("MarktCross_H", (0.10, 0.90, 0.28), loc=(-7.28, -2.6, 4.25), mat="Mat_EmissiveRedCross"))
-    objs.append(make_box("MarktCross_V", (0.10, 0.28, 0.90), loc=(-7.28, -2.6, 4.25), mat="Mat_EmissiveRedCross"))
-    export_fbx(objs, os.path.join(out_dir, "Landmark_MarktApotheke_Canopy.fbx"))
-
-
-def build_grundschule_portal(out_dir):
-    clear_scene()
-    objs = []
-    objs.append(make_box("Portico_Step", (2.15, 5.2, 0.12), loc=(10.95, 0.0, 0.06), mat="Mat_CurbGranite", bevel=0.015))
-    objs.append(make_box("Portico_Roof", (2.15, 5.4, 0.34), loc=(10.98, 0.0, 3.04), mat="Mat_Concrete", bevel=0.03))
-    objs.append(make_box("Portico_RoofCap", (2.28, 5.54, 0.10), loc=(10.98, 0.0, 3.25), mat="Mat_RoofSlate", bevel=0.02))
-    for py in (-2.15, 2.15):
-        objs.append(make_box(f"Portico_Base_{py}", (0.50, 0.50, 0.34), loc=(11.72, py, 0.24), mat="Mat_CurbGranite", bevel=0.02))
-        objs.append(make_box(f"Portico_Pillar_{py}", (0.36, 0.36, 2.58), loc=(11.72, py, 1.66), mat="Mat_Concrete", bevel=0.02))
-        objs.append(make_box(f"Portico_Cap_{py}", (0.48, 0.48, 0.16), loc=(11.72, py, 2.86), mat="Mat_CurbGranite", bevel=0.015))
-        objs.append(make_box(f"Portico_LampHousing_{py}", (0.20, 0.20, 0.34), loc=(11.98, py, 2.38), mat="Mat_MetalDark", bevel=0.01))
-        objs.append(make_box(f"Portico_LampGlow_{py}", (0.14, 0.14, 0.22), loc=(12.02, py, 2.38), mat="Mat_AmberEmissive"))
-    objs.append(make_box("SchoolSign_Frame", (0.18, 3.92, 0.94), loc=(12.04, 0.0, 3.55), mat="Mat_MetalDark", bevel=0.02))
-    objs.append(make_sign_box("SchoolSign_Face", (0.06, 3.74, 0.78), loc=(12.14, 0.0, 3.55), face_axis='+X', mat="Mat_SignSchule"))
-    objs.append(make_box("ClockTurret_Base", (3.2, 3.2, 3.4), loc=(0.0, 0.0, 2 * FH + 2.8), mat="Mat_ClinkerBrick", bevel=0.03))
-    objs.append(make_box("ClockTurret_Cornice", (3.5, 3.5, 0.18), loc=(0.0, 0.0, 2 * FH + 4.48), mat="Mat_Concrete", bevel=0.02))
-    objs.append(make_box("ClockTurret_Roof", (3.6, 3.6, 1.2), loc=(0.0, 0.0, 2 * FH + 5.10), mat="Mat_RoofSlate", bevel=0.04))
-    objs.append(make_cyl("ClockFace_W", 0.72, 0.14, segments=16, loc=(1.65, 0.0, 2 * FH + 3.4), rot=(0, math.pi * 0.5, 0), mat="Mat_AmberEmissive"))
-    objs.append(make_cyl("ClockFace_E", 0.72, 0.14, segments=16, loc=(-1.65, 0.0, 2 * FH + 3.4), rot=(0, math.pi * 0.5, 0), mat="Mat_AmberEmissive"))
-    objs.append(make_cyl("ClockSpire", 0.08, 2.2, segments=8, loc=(0.0, 0.0, 2 * FH + 6.7), mat="Mat_MetalDark"))
-    export_fbx(objs, os.path.join(out_dir, "Landmark_Grundschule_Portal.fbx"))
-
-
-def build_turnhalle_banner(out_dir):
-    clear_scene()
-    objs = []
-    objs.append(make_box("Gym_Canopy", (1.8, 6.4, 0.22), loc=(-9.85, 0.0, 2.95), mat="Mat_MetalDark"))
-    objs.append(make_box("Gym_Banner", (0.14, 5.8, 1.45), loc=(-9.15, 0.0, 4.15), mat="Mat_Plaster"))
-    objs.append(make_box("Gym_CrossH", (0.10, 1.15, 0.34), loc=(-9.24, 0.0, 4.15), mat="Mat_EmissiveRedCross"))
-    objs.append(make_box("Gym_CrossV", (0.10, 0.34, 1.15), loc=(-9.24, 0.0, 4.15), mat="Mat_EmissiveRedCross"))
-    for vx in (-4.0, 0.0, 4.0):
-        objs.append(make_box(f"Gym_Vent_{vx}", (1.6, 1.2, 0.75), loc=(vx, 0.0, FH + 0.48), mat="Mat_MetalDark"))
-    export_fbx(objs, os.path.join(out_dir, "Landmark_Turnhalle_Banner.fbx"))
-
-
-def build_rathaus_gable(out_dir):
-    clear_scene()
-    objs = []
-    objs.append(make_box("Rathaus_PorticoRoof", (2.2, 5.8, 0.38), loc=(9.0, -1.0, 3.1), mat="Mat_RoofSlate", bevel=0.03))
-    for py in (-3.4, 1.4):
-        objs.append(make_box(f"Rathaus_Col_{py}", (0.42, 0.42, 3.05), loc=(9.8, py, 1.525), mat="Mat_Plaster"))
-    objs.append(make_box("Belfry_Shaft", (3.4, 3.4, 5.2), loc=(2.5, 0.0, 2 * FH + 3.4), mat="Mat_Plaster", bevel=0.04))
-    objs.append(make_box("Belfry_Crown", (3.9, 3.9, 0.45), loc=(2.5, 0.0, 2 * FH + 6.1), mat="Mat_MetalDark"))
-    objs.append(make_box("Belfry_Lantern", (2.4, 2.4, 1.8), loc=(2.5, 0.0, 2 * FH + 7.2), mat="Mat_RoofSlate"))
-    objs.append(make_cyl("Belfry_Spire", 0.12, 2.8, segments=8, loc=(2.5, 0.0, 2 * FH + 9.4), mat="Mat_MetalDark"))
-    objs.append(make_cyl("Rathaus_Clock", 0.78, 0.16, segments=16, loc=(4.26, 0.0, 2 * FH + 4.4), rot=(0, math.pi * 0.5, 0), mat="Mat_AmberEmissive"))
-    export_fbx(objs, os.path.join(out_dir, "Landmark_Rathaus_Gable.fbx"))
-
-
-def build_marktbrunnen(out_dir):
-    clear_scene()
-    objs = []
-    objs.append(make_cyl("Fountain_Step", 3.4, 0.25, segments=8, loc=(0, 0, 0.125), mat="Mat_Concrete"))
-    objs.append(make_cyl("Fountain_BasinRim", 2.7, 0.85, segments=8, loc=(0, 0, 0.55), mat="Mat_Plaster"))
-    objs.append(make_cyl("Fountain_Column", 0.55, 2.6, segments=8, loc=(0, 0, 1.75), mat="Mat_Concrete"))
-    objs.append(make_cyl("Fountain_TopBowl", 1.15, 0.28, segments=8, loc=(0, 0, 2.95), mat="Mat_Plaster"))
-    objs.append(make_box("Fountain_Beacon", (0.35, 0.35, 0.35), loc=(0, 0, 3.28), mat="Mat_QuarantineYellow"))
-    export_fbx(objs, os.path.join(out_dir, "Landmark_Marktbrunnen.fbx"))
-
-
-def build_market_stall(out_dir):
-    clear_scene()
-    objs = []
-    objs.append(make_box("Stall_Counter", (3.2, 1.1, 0.92), loc=(0, 0, 0.46), mat="Mat_WoodWeathered", bevel=0.02))
-    for px in (-1.5, 1.5):
-        for py in (-0.48, 0.48):
-            objs.append(make_box(f"Stall_Post_{px}_{py}", (0.10, 0.10, 2.35), loc=(px, py, 1.175), mat="Mat_WoodWeathered"))
-    objs.append(make_box("Stall_Canopy", (3.5, 1.85, 0.10), loc=(0, 0, 2.38), rot=(0.18, 0, 0), mat="Mat_Sandbag"))
-    export_fbx(objs, os.path.join(out_dir, "Landmark_MarketStall.fbx"))
-
-
-def build_town_wall_segment(out_dir):
-    clear_scene()
-    objs = []
-    objs.append(make_box("TownWall_Main", (10.0, 0.95, 3.2), loc=(0, 0, 1.6), mat="Mat_Concrete", bevel=0.04))
-    objs.append(make_box("TownWall_Cap", (10.1, 1.15, 0.25), loc=(0, 0, 3.25), mat="Mat_RoofSlate", bevel=0.02))
-    for cx in (-4.0, -2.0, 0.0, 2.0, 4.0):
-        objs.append(make_box(f"Merlon_{cx}", (1.1, 0.95, 0.65), loc=(cx, 0, 3.65), mat="Mat_Concrete", bevel=0.02))
-    export_fbx(objs, os.path.join(out_dir, "Landmark_TownWall_Segment.fbx"))
-
-
 def main():
     argv = sys.argv
     out_dir = argv[argv.index("--") + 1] if "--" in argv else "Assets/_Project/Art/Models/Architecture/Landmarks"
@@ -540,17 +442,10 @@ def main():
     build_gable_roof_unit(out_dir)
     build_nahkauf_canopy(out_dir)
     build_arztpraxis_canopy(out_dir)
-    build_markt_apotheke_canopy(out_dir)
     build_werkstatt_gantry(out_dir)
     build_checkpoint_arch(out_dir)
-    build_grundschule_portal(out_dir)
-    build_turnhalle_banner(out_dir)
-    build_rathaus_gable(out_dir)
-    build_marktbrunnen(out_dir)
-    build_market_stall(out_dir)
-    build_town_wall_segment(out_dir)
     build_exfil_tunnel_portal(out_dir)
-    print(f"=== All 13 Sector Hero Landmarks built in {out_dir} ===")
+    print(f"=== All 6 Sector Hero Landmarks built in {out_dir} ===")
 
 
 if __name__ == "__main__":

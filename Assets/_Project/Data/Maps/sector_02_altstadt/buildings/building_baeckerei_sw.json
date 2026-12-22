@@ -1,22 +1,22 @@
 {
   "schemaVersion": "1.0",
   "buildingId": "building_baeckerei_sw",
-  "displayName": "Eck-Bäckerei & Wohnhaus",
+  "displayName": "Eck-Bäckerei & Café",
   "sectorId": "sector_02_altstadt",
   "gridCellSizeMeters": 2.0,
   "floorHeightMeters": 3.5,
-  "gridWidth": 6,
+  "gridWidth": 7,
   "gridDepth": 5,
   "worldPlacement": {
-    "centerX": 194.0,
-    "baseY": 5.5,
-    "centerZ": 194.0,
+    "centerX": 184.0,
+    "baseY": 3.95,
+    "centerZ": 192.0,
     "rotationY": 0.0,
-    "frontSide": "E",
-    "frontStreetLabel": "Schmiedegasse (Osten)"
+    "frontSide": "N",
+    "frontStreetLabel": "Westwall / Schmiedegasse"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
     "upperExteriorMaterial": "Mat_HalfTimber_Altstadt",
     "interiorWallMaterial": "Mat_Interior_WallWarm",
     "floorMaterial": "Mat_Interior_WoodFloor",
@@ -24,13 +24,10 @@
     "roofMaterial": "Mat_RoofTiles_Terracotta",
     "windowFrameMaterial": "Mat_Trim_WarmWood",
     "facadeAccents": {
-      "chimney": true,
-      "dormers": true,
-      "gutters": true,
-      "downspouts": true,
       "beltCornice": true,
       "shutters": true,
-      "entranceCanopy": true
+      "gutters": true,
+      "downspouts": true
     },
     "heroLandmark": null
   },
@@ -42,39 +39,51 @@
       "antidoteEligible": false
     },
     "corridor": {
-      "label": "Flur",
+      "label": "Flur OG",
       "roomType": "corridor",
       "lootTier": "none",
       "antidoteEligible": false
     },
     "bakery_shop": {
-      "label": "Bäckerei-Laden",
+      "label": "Café / Verkauf",
       "roomType": "bakery_shop",
       "lootTier": "supply",
       "antidoteEligible": false
     },
     "bakery_oven": {
-      "label": "Backstube & Mehl",
+      "label": "Backstube",
       "roomType": "bakery_oven",
       "lootTier": "supply",
       "antidoteEligible": false
     },
-    "living_room": {
-      "label": "Wohnstube",
-      "roomType": "living_room",
+    "pantry": {
+      "label": "Mehl-Lager",
+      "roomType": "pantry",
       "lootTier": "supply",
       "antidoteEligible": false
     },
-    "kitchen": {
-      "label": "Vorratsküche",
-      "roomType": "kitchen",
+    "apartment_living": {
+      "label": "Wohnzimmer",
+      "roomType": "apartment_living",
       "lootTier": "supply",
       "antidoteEligible": false
     },
-    "bedroom": {
-      "label": "Schlafkammer",
-      "roomType": "bedroom",
+    "apartment_kitchen": {
+      "label": "Küche",
+      "roomType": "apartment_kitchen",
       "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "apartment_bed": {
+      "label": "Schlafzimmer",
+      "roomType": "apartment_bed",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "bathroom": {
+      "label": "Bad",
+      "roomType": "bathroom",
+      "lootTier": "none",
       "antidoteEligible": false
     }
   },
@@ -82,17 +91,19 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "Erdgeschoss (Bäckerei & Backstube)",
+      "label": "EG (Café & Backstube)",
       "tiles": [
         [
-          "F",
           "F",
           "STAIR_RUN_1",
           "STAIR_RUN_2",
           "STAIR_RUN_3",
-          "SOLID"
+          "SOLID",
+          "0",
+          "0"
         ],
         [
+          "F",
           "F",
           "F",
           "F",
@@ -106,17 +117,20 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -131,117 +145,167 @@
           "stairwell",
           "stairwell",
           "stairwell",
-          "stairwell",
+          "",
+          "",
           ""
         ],
         [
+          "pantry",
+          "pantry",
+          "pantry",
+          "pantry",
           "bakery_oven",
           "bakery_oven",
-          "bakery_oven",
-          "bakery_shop",
-          "bakery_shop",
-          "bakery_shop"
+          "bakery_oven"
         ],
         [
-          "bakery_oven",
-          "bakery_oven",
-          "bakery_oven",
           "bakery_shop",
           "bakery_shop",
-          "bakery_shop"
+          "bakery_shop",
+          "bakery_shop",
+          "bakery_oven",
+          "bakery_oven",
+          "bakery_oven"
         ],
         [
-          "bakery_oven",
-          "bakery_oven",
-          "bakery_oven",
           "bakery_shop",
           "bakery_shop",
-          "bakery_shop"
+          "bakery_shop",
+          "bakery_shop",
+          "bakery_oven",
+          "bakery_oven",
+          "bakery_oven"
         ],
         [
-          "bakery_oven",
-          "bakery_oven",
-          "bakery_oven",
           "bakery_shop",
           "bakery_shop",
-          "bakery_shop"
+          "bakery_shop",
+          "bakery_shop",
+          "bakery_oven",
+          "bakery_oven",
+          "bakery_oven"
         ]
       ],
       "openings": [
-        {
-          "x": 5,
-          "z": 2,
-          "dir": "E",
-          "kind": "D_EXT",
-          "label": "Bäckerei-Tür"
-        },
         {
           "x": 1,
           "z": 4,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Backstuben-Hof"
+          "label": "Café-Eingang"
         },
         {
-          "x": 5,
+          "x": 0,
           "z": 3,
-          "dir": "E",
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Eck-Eingang"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Backhof-Tür"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
-          "x": 4,
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
           "z": 4,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 0,
-          "z": 2,
+          "z": 4,
           "dir": "W",
-          "kind": "WIN_BOARDED"
+          "kind": "WIN_SHOP"
         },
         {
-          "x": 1,
-          "z": 1,
-          "dir": "S",
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 2,
           "z": 2,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 1,
           "dir": "E",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 4,
-          "z": 3,
+          "x": 6,
+          "z": 4,
           "kind": "LOOT_SUPPLY",
-          "label": "Theken-Vorräte"
+          "label": "Backofen-Vorrat"
         },
         {
           "x": 1,
-          "z": 3,
+          "z": 1,
           "kind": "LOOT_SUPPLY",
-          "label": "Mehl- & Konservenlager"
+          "label": "Mehl-Säcke"
         }
       ]
     },
     {
       "floorIndex": 1,
       "code": "F1",
-      "label": "1. Obergeschoss (Bäckerwohnung)",
+      "label": "OG (Bäcker-Wohnung)",
       "tiles": [
         [
           "F",
-          "F",
           "STAIR_VOID",
           "STAIR_VOID",
           "STAIR_VOID",
-          "STAIR_TOP"
+          "STAIR_TOP",
+          "0",
+          "0"
         ],
         [
+          "F",
           "F",
           "F",
           "F",
@@ -255,17 +319,20 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -276,47 +343,130 @@
       ],
       "roomGrid": [
         [
-          "bedroom",
-          "bedroom",
+          "corridor",
           "",
           "",
           "",
-          "corridor"
+          "corridor",
+          "",
+          ""
         ],
         [
-          "bedroom",
-          "bedroom",
           "corridor",
           "corridor",
           "corridor",
-          "corridor"
-        ],
-        [
-          "bedroom",
-          "bedroom",
           "corridor",
-          "kitchen",
-          "kitchen",
-          "kitchen"
+          "corridor",
+          "bathroom",
+          "bathroom"
         ],
         [
-          "living_room",
-          "living_room",
-          "living_room",
-          "kitchen",
-          "kitchen",
-          "kitchen"
+          "apartment_living",
+          "apartment_living",
+          "apartment_living",
+          "apartment_kitchen",
+          "apartment_kitchen",
+          "apartment_bed",
+          "apartment_bed"
         ],
         [
-          "living_room",
-          "living_room",
-          "living_room",
-          "kitchen",
-          "kitchen",
-          "kitchen"
+          "apartment_living",
+          "apartment_living",
+          "apartment_living",
+          "apartment_kitchen",
+          "apartment_kitchen",
+          "apartment_bed",
+          "apartment_bed"
+        ],
+        [
+          "apartment_living",
+          "apartment_living",
+          "apartment_living",
+          "apartment_kitchen",
+          "apartment_kitchen",
+          "apartment_bed",
+          "apartment_bed"
         ]
       ],
       "openings": [
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
         {
           "x": 2,
           "z": 1,
@@ -328,68 +478,14 @@
           "z": 1,
           "dir": "S",
           "kind": "RAILING"
-        },
-        {
-          "x": 4,
-          "z": 1,
-          "dir": "S",
-          "kind": "RAILING"
-        },
-        {
-          "x": 0,
-          "z": 3,
-          "dir": "W",
-          "kind": "WIN"
-        },
-        {
-          "x": 2,
-          "z": 4,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 4,
-          "z": 4,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 5,
-          "z": 3,
-          "dir": "E",
-          "kind": "WIN"
-        },
-        {
-          "x": 1,
-          "z": 1,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
-          "x": 2,
-          "z": 3,
-          "dir": "S",
-          "kind": "D_INT"
-        },
-        {
-          "x": 4,
-          "z": 1,
-          "dir": "N",
-          "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 4,
-          "z": 3,
-          "kind": "LOOT_SUPPLY",
-          "label": "Speisekammer"
-        },
-        {
-          "x": 1,
+          "x": 0,
           "z": 4,
-          "kind": "LOOT_MED",
-          "label": "Haus-Verbandkasten"
+          "kind": "LOOT_SUPPLY",
+          "label": "Bäcker-Kiste"
         }
       ]
     }
@@ -399,28 +495,29 @@
     "buildingMaxEnemies": 3,
     "zones": [
       {
-        "zoneId": "f0_bak",
+        "zoneId": "f0_bakery",
         "floorIndex": 0,
         "rooms": [
           "bakery_shop",
-          "bakery_oven"
+          "bakery_oven",
+          "pantry"
         ],
-        "minCount": 0,
+        "minCount": 1,
         "maxCount": 2,
         "walkerWeight": 0.7,
         "runnerWeight": 0.3
       },
       {
-        "zoneId": "f1_bak",
+        "zoneId": "f1_apt",
         "floorIndex": 1,
         "rooms": [
-          "living_room",
-          "kitchen",
-          "bedroom",
+          "apartment_living",
+          "apartment_kitchen",
+          "apartment_bed",
           "corridor"
         ],
         "minCount": 0,
-        "maxCount": 2,
+        "maxCount": 1,
         "walkerWeight": 0.7,
         "runnerWeight": 0.3
       }
@@ -433,24 +530,24 @@
       "toFloor": 1,
       "runCells": [
         [
+          1,
+          0
+        ],
+        [
           2,
           0
         ],
         [
           3,
           0
-        ],
-        [
-          4,
-          0
         ]
       ],
       "bottomEntryCell": [
-        1,
+        0,
         0
       ],
       "topLandingCell": [
-        5,
+        4,
         0
       ],
       "direction": "E"

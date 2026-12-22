@@ -273,6 +273,7 @@ class TestWorldGenPipeline(unittest.TestCase):
             "build_characters_and_weapons.py",
             "build_milestone36_assets.py",
             "build_fp_weapons.py",
+            "build_suburb_buildings_v3.py",
             "char_phase2b_builders.py",
         }
         forbidden_legacy_fbx_exports = {
@@ -307,6 +308,10 @@ class TestWorldGenPipeline(unittest.TestCase):
             "WP_CombatKnife_World.fbx",
             "WP_Crowbar_Hero.fbx",
             "WP_Crowbar_World.fbx",
+            "Landmark_MarktApotheke_Canopy.fbx",
+            "Landmark_Grundschule_Portal.fbx",
+            "Landmark_Turnhalle_Banner.fbx",
+            "Landmark_Rathaus_Gable.fbx",
         }
         forbidden_imports = {Path(f).stem for f in forbidden_builder_files}
 
@@ -544,7 +549,19 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Prop_FernWeed_Clump.fbx",
         }
         self.assertEqual(script_exports.get("build_vegetation_v3.py"), expected_v3_vegetation)
-        self.assertEqual(len(script_exports.get("build_suburb_buildings_v3.py", set())), 12)
+        expected_sector02_altstadt_kit = {
+            "Landmark_Marktbrunnen.fbx",
+            "Landmark_MarketStall.fbx",
+            "Landmark_MarketStall_Goods.fbx",
+            "Landmark_TownWall_Segment.fbx",
+            "Landmark_Rathaus_SteepGableClock.fbx",
+            "Landmark_Grundschule_PortalClock.fbx",
+            "Landmark_Turnhalle_RedCrossTriage.fbx",
+            "Landmark_MarktApotheke_HistoricSign.fbx",
+            "Landmark_Kirche_BellTower.fbx",
+            "Landmark_Nordtor_StoneArch.fbx",
+        }
+        self.assertEqual(script_exports.get("build_sector02_altstadt_kit.py"), expected_sector02_altstadt_kit)
         self.assertEqual(len(script_exports.get("build_vehicles_v4.py", set())), 10)
         self.assertIn("Prop_Veh_PoliceTransporter_V4.fbx", script_exports.get("build_vehicles_v4.py", set()))
         self.assertIn("Prop_Veh_AmbulanceRTW_V3.fbx", script_exports.get("build_vehicles_v4.py", set()))
@@ -1021,7 +1038,7 @@ class TestWorldGenPipeline(unittest.TestCase):
         """Regression test for Pipeline v4 Phase 2 (Gate 2): 50 POIs (incl. 4x 3G), 19 new archetypes, 240 instances & 15 CAD sheets."""
         maps_root = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps"
         sector_specs = [
-            ("sector_02", maps_root / "sector_02_altstadt" / "v4_draft", 5),
+            ("sector_02", maps_root / "sector_02_altstadt", 5),
             ("sector_03", maps_root / "sector_03_klaerwerk", 2),
             ("sector_04", maps_root / "sector_04_klinik", 5),
             ("sector_05", maps_root / "sector_05_bahnhof", 3),
