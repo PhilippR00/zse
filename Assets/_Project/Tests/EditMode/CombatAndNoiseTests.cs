@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using NUnit.Framework;
-using UnityEngine;
 using ZSE.Core.Simulation;
 
 namespace ZSE.Tests.EditMode
@@ -177,6 +176,17 @@ namespace ZSE.Tests.EditMode
             return Path.Combine("Assets", "_Project", "Data", fileName);
         }
 
+        private static T DeserializeJson<T>(string json)
+        {
+#if UNITY_5_3_OR_NEWER
+            return UnityEngine.JsonUtility.FromJson<T>(json);
+#else
+            return System.Text.Json.JsonSerializer.Deserialize<T>(
+                json,
+                new System.Text.Json.JsonSerializerOptions { IncludeFields = true, PropertyNameCaseInsensitive = true });
+#endif
+        }
+
         [Test]
         public void CombatAndNoiseConfig_JumpAndLandDefaults_JsonValues_AndLegacyFallback()
         {
@@ -190,7 +200,7 @@ namespace ZSE.Tests.EditMode
 
             string jsonPath = FindDataFilePath("combat_and_noise.json");
             Assert.That(File.Exists(jsonPath), Is.True, $"Missing config file at {jsonPath}");
-            CombatAndNoiseConfigData jsonData = JsonUtility.FromJson<CombatAndNoiseConfigData>(File.ReadAllText(jsonPath));
+            CombatAndNoiseConfigData jsonData = DeserializeJson<CombatAndNoiseConfigData>(File.ReadAllText(jsonPath));
             Assert.That(jsonData, Is.Not.Null);
             CombatAndNoiseConfig fromJson = CombatAndNoiseConfig.FromData(jsonData);
 
@@ -215,7 +225,7 @@ namespace ZSE.Tests.EditMode
                 ""sprintNoiseIntensity"": 0.62,
                 ""footstepNoiseIntervalSeconds"": 0.55
             }";
-            CombatAndNoiseConfigData legacyData = JsonUtility.FromJson<CombatAndNoiseConfigData>(legacyJson);
+            CombatAndNoiseConfigData legacyData = DeserializeJson<CombatAndNoiseConfigData>(legacyJson);
             Assert.That(legacyData, Is.Not.Null);
             CombatAndNoiseConfig legacyCfg = CombatAndNoiseConfig.FromData(legacyData);
 

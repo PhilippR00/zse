@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
-using UnityEngine;
 using ZSE.Core.Simulation;
 
 namespace ZSE.Tests.EditMode
@@ -510,12 +509,23 @@ namespace ZSE.Tests.EditMode
             return Path.Combine("Assets", "_Project", "Data", fileName);
         }
 
+        private static T DeserializeJson<T>(string json)
+        {
+#if UNITY_5_3_OR_NEWER
+            return UnityEngine.JsonUtility.FromJson<T>(json);
+#else
+            return System.Text.Json.JsonSerializer.Deserialize<T>(
+                json,
+                new System.Text.Json.JsonSerializerOptions { IncludeFields = true, PropertyNameCaseInsensitive = true });
+#endif
+        }
+
         [Test]
         public void JumpStaminaSkills_JsonParity_Multipliers_GermanFormatting_AndSilentStepNoise()
         {
             string jsonPath = FindDataFilePath("crew_and_skills.json");
             Assert.That(File.Exists(jsonPath), Is.True, $"Missing config file at {jsonPath}");
-            CrewAndSkillsConfigData jsonData = JsonUtility.FromJson<CrewAndSkillsConfigData>(File.ReadAllText(jsonPath));
+            CrewAndSkillsConfigData jsonData = DeserializeJson<CrewAndSkillsConfigData>(File.ReadAllText(jsonPath));
             Assert.That(jsonData, Is.Not.Null);
 
             CrewAndSkillsConfig fromJson = CrewAndSkillsConfig.FromData(jsonData);
