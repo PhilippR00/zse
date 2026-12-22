@@ -11435,7 +11435,8 @@ public static class WorldCompilerEditor
             GameObject hpGo;
             if (File.Exists(fbx))
             {
-                hpGo = SpawnModule(fbx, goName, sfRoot, new Vector3(hp.Center.x, terY, hp.Center.y), Quaternion.identity, mats, addCollider: true);
+                // Visual-only FBX (addCollider: false) so perimeter light/curb trim never blocks the smooth cardinal NavMesh ramps below.
+                hpGo = SpawnModule(fbx, goName, sfRoot, new Vector3(hp.Center.x, terY, hp.Center.y), Quaternion.identity, mats, addCollider: false);
                 MarkStaticModule(hpGo);
             }
             else
