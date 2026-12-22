@@ -17,6 +17,18 @@ namespace ZSE.Game.Runtime
         private const int SfxPoolSize = 6;
         private const float BaseSfxSourceVolume = 0.72f;
         private const float BaseAmbienceVolume = 0.14f;
+        private const int FootstepBankSize = 6;
+        private const float WalkFootstepInterval = 0.52f;
+        private const float SprintFootstepInterval = 0.34f;
+        private const float CrouchFootstepInterval = 0.64f;
+        private const float WalkFootstepVolume = 0.10f;
+        private const float SprintFootstepVolume = 0.18f;
+        private const float CrouchFootstepVolume = 0.055f;
+        private const float WorldWalkFootstepVolume = 0.085f;
+        private const float WorldSprintFootstepVolume = 0.15f;
+        private const float WorldWalkFootstepMaxDist = 14f;
+        private const float WorldSprintFootstepMaxDist = 22f;
+        private const float MinFootstepSpeedSq = 0.16f;
 
         private AudioSource[] _sfxPool;
         private int _sfxPoolIndex;
@@ -24,6 +36,7 @@ namespace ZSE.Game.Runtime
         private RaidGameCoordinator _coordinator;
         private PlayerCombatBridge _combat;
         private ThirdPersonCapsuleController _player;
+        private CharacterController _playerController;
         private float _masterGain = 1.0f;
         private float _effectsGain = 1.0f;
         private float _ambientGain = 1.0f;
@@ -52,7 +65,7 @@ namespace ZSE.Game.Runtime
         private AudioClip _clipHeavyHammerSwing;
         private AudioClip _clipHeavyHammerHit;
         private AudioClip _clipKillConfirm;
-        private AudioClip _clipFootstep;
+        private AudioClip[] _clipFootsteps;
         private AudioClip _clipFlashlightClick;
         private AudioClip _clipFireModeClick;
         private AudioClip _clipLootPickup;
@@ -74,6 +87,10 @@ namespace ZSE.Game.Runtime
         private AudioClip _clipDoorKnock;
 
         private float _footstepTimer;
+        private int _lastFootstepIndex = -1;
+        private bool _nextFootstepLeft;
+        private int _lastWorldFootstepIndex = -1;
+        private bool _nextWorldFootstepLeft;
         private int _lastAlarmPulseCount;
         private float _clientAlarmTimer;
         private float _lastClientObservedHp = -1f;
@@ -82,6 +99,17 @@ namespace ZSE.Game.Runtime
         public string LastPlayedClipName { get; private set; } = string.Empty;
         public string LastPlayedImpactClipName { get; private set; } = string.Empty;
         public float LastPlayedVolume { get; private set; }
+        public int FootstepClipCount => _clipFootsteps != null ? _clipFootsteps.Length : 0;
+
+        public AudioClip GetFootstepClip(int index)
+        {
+            if (_clipFootsteps == null || index < 0 || index >= _clipFootsteps.Length)
+            {
+                return null;
+            }
+
+            return _clipFootsteps[index];
+        }
         public float CurrentMasterGain => _masterGain;
         public float CurrentEffectsGain => _effectsGain;
         public float CurrentAmbientGain => _ambientGain;
@@ -145,6 +173,7 @@ namespace ZSE.Game.Runtime
             _coordinator = FindAnyObjectByType<RaidGameCoordinator>();
             _combat = FindAnyObjectByType<PlayerCombatBridge>();
             _player = FindAnyObjectByType<ThirdPersonCapsuleController>();
+            _playerController = _player != null ? _player.GetComponent<CharacterController>() : null;
 
             if (_combat != null)
             {
@@ -224,7 +253,15 @@ namespace ZSE.Game.Runtime
             DestroyClip(ref _clipHeavyHammerSwing);
             DestroyClip(ref _clipHeavyHammerHit);
             DestroyClip(ref _clipKillConfirm);
-            DestroyClip(ref _clipFootstep);
+            if (_clipFootsteps != null)
+            {
+                for (int i = 0; i < _clipFootsteps.Length; i++)
+                {
+                    DestroyClip(ref _clipFootsteps[i]);
+                }
+
+                _clipFootsteps = null;
+            }
             DestroyClip(ref _clipFlashlightClick);
             DestroyClip(ref _clipFireModeClick);
             DestroyClip(ref _clipLootPickup);
@@ -292,6 +329,7 @@ namespace ZSE.Game.Runtime
                 _player = _coordinator != null && _coordinator.PlayerController != null
                     ? _coordinator.PlayerController
                     : FindAnyObjectByType<ThirdPersonCapsuleController>();
+                _playerController = _player != null ? _player.GetComponent<CharacterController>() : null;
             }
 
             if (_coordinator == null)
@@ -321,18 +359,43 @@ namespace ZSE.Game.Runtime
                 AudioListener.volume = _hasExplicitAudioSettings ? _masterGain : 1f;
             }
 
-            if (_player != null && _player.enabled && _player.CurrentMoveInput.sqrMagnitude > 0.04f)
+            bool hasMoveInput = _player != null && _player.enabled && _player.CurrentMoveInput.sqrMagnitude > 0.04f;
+            bool canPlayFootstep = hasMoveInput && _player.CameraLifeState == PlayerLifeState.Alive && Time.deltaTime > 0f;
+            if (canPlayFootstep)
+            {
+                if (_playerController == null)
+                {
+                    _playerController = _player.GetComponent<CharacterController>();
+                }
+
+                if (_playerController != null)
+                {
+                    Vector3 vel = _playerController.velocity;
+                    float horizSpeedSq = (vel.x * vel.x) + (vel.z * vel.z);
+                    canPlayFootstep = _playerController.enabled && _playerController.isGrounded && horizSpeedSq > MinFootstepSpeedSq;
+                }
+            }
+
+            if (canPlayFootstep)
             {
                 _footstepTimer -= Time.deltaTime;
                 if (_footstepTimer <= 0f)
                 {
-                    _footstepTimer = _player.IsSprinting ? 0.30f : 0.48f;
-                    PlayOneShotSafe(_clipFootstep, _player.IsSprinting ? 0.42f : 0.24f, UnityEngine.Random.Range(0.92f, 1.08f));
+                    bool isCrouching = _player.IsCrouching;
+                    bool isSprinting = !isCrouching && _player.IsSprinting;
+                    _footstepTimer = isSprinting
+                        ? SprintFootstepInterval
+                        : (isCrouching ? CrouchFootstepInterval : WalkFootstepInterval);
+                    float baseVolume = isSprinting
+                        ? SprintFootstepVolume
+                        : (isCrouching ? CrouchFootstepVolume : WalkFootstepVolume);
+                    AudioClip stepClip = SelectNextFootstepClip(ref _lastFootstepIndex, ref _nextFootstepLeft, out float lrGain, out float lrPitch);
+                    PlayOneShotSafe(stepClip, baseVolume * lrGain, lrPitch);
                 }
             }
             else
             {
-                _footstepTimer = 0.10f;
+                _footstepTimer = 0.12f;
             }
 
             if (_coordinator.IsAuthority)
@@ -456,10 +519,43 @@ namespace ZSE.Game.Runtime
 
         public void PlayWorldFootstep(Vector3 worldPos, bool isSprinting)
         {
-            float atten = ComputeWorldAttenuation(worldPos, isSprinting ? 26f : 18f);
+            float atten = ComputeWorldAttenuation(worldPos, isSprinting ? WorldSprintFootstepMaxDist : WorldWalkFootstepMaxDist);
             if (atten <= 0.02f) return;
 
-            PlayOneShotSafe(_clipFootstep, (isSprinting ? 0.36f : 0.22f) * atten, UnityEngine.Random.Range(0.90f, 1.10f));
+            float baseVolume = isSprinting ? WorldSprintFootstepVolume : WorldWalkFootstepVolume;
+            AudioClip stepClip = SelectNextFootstepClip(ref _lastWorldFootstepIndex, ref _nextWorldFootstepLeft, out float lrGain, out float lrPitch);
+            PlayOneShotSafe(stepClip, baseVolume * lrGain * atten, lrPitch);
+        }
+
+        private AudioClip SelectNextFootstepClip(ref int lastIndex, ref bool isLeftFoot, out float gainMultiplier, out float pitchMultiplier)
+        {
+            gainMultiplier = isLeftFoot ? 0.96f : 1.04f;
+            float basePitch = isLeftFoot ? 0.97f : 1.02f;
+            pitchMultiplier = Mathf.Clamp(basePitch * UnityEngine.Random.Range(0.97f, 1.03f), 0.94f, 1.05f);
+            isLeftFoot = !isLeftFoot;
+
+            if (_clipFootsteps == null || _clipFootsteps.Length == 0)
+            {
+                return null;
+            }
+
+            int count = _clipFootsteps.Length;
+            int nextIndex;
+            if (count == 1)
+            {
+                nextIndex = 0;
+            }
+            else if (lastIndex < 0 || lastIndex >= count)
+            {
+                nextIndex = UnityEngine.Random.Range(0, count);
+            }
+            else
+            {
+                nextIndex = (lastIndex + UnityEngine.Random.Range(1, count)) % count;
+            }
+
+            lastIndex = nextIndex;
+            return _clipFootsteps[nextIndex];
         }
 
         public void PlayWorldHowlerScream(Vector3 worldPos)
@@ -915,12 +1011,11 @@ namespace ZSE.Game.Runtime
                 return Mathf.Sin(t * 2f * Mathf.PI * 130f) * 0.5f * Mathf.Exp(-t * 22f);
             });
 
-            _clipFootstep = SynthClip("ZSE_FootstepAsphalt", 0.11f, (t, rng) =>
+            _clipFootsteps = new AudioClip[FootstepBankSize];
+            for (int i = 0; i < FootstepBankSize; i++)
             {
-                float grit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 42f);
-                float heel = Mathf.Sin(t * 2f * Mathf.PI * 95f) * Mathf.Exp(-t * 35f);
-                return Mathf.Clamp((grit * 0.45f + heel * 0.40f), -1f, 1f);
-            });
+                _clipFootsteps[i] = SynthFootstepVariant($"ZSE_Footstep_{i + 1:00}", 9001 + (i * 137), i);
+            }
 
             _clipFlashlightClick = SynthClip("ZSE_FlashlightClick", 0.06f, (t, rng) =>
             {
@@ -1100,6 +1195,104 @@ namespace ZSE.Game.Runtime
                 }
                 return Mathf.Clamp((k1 + k2) * 0.90f, -1f, 1f);
             });
+        }
+
+        private static AudioClip SynthFootstepVariant(string name, int seed, int variantIndex)
+        {
+            float dt = 1f / SampleRate;
+            float duration = 0.098f + ((variantIndex % 3) * 0.006f) + (variantIndex >= 3 ? 0.004f : 0f);
+            int count = Mathf.Max(64, Mathf.RoundToInt(duration * SampleRate));
+            float[] samples = new float[count];
+            var rng = new System.Random(seed);
+
+            float attackDuration = 0.0055f + ((variantIndex % 3) * 0.0006f);
+            float fadeOutDuration = 0.016f + ((variantIndex % 2) * 0.003f);
+            float heelStartHz = 76f + ((variantIndex % 4) * 2.5f);
+            float heelEndHz = 36f + (((variantIndex * 3) % 4) * 1.8f);
+            float heelDecay = 44f + ((variantIndex % 3) * 3.0f);
+            float heelWeight = 0.28f + ((variantIndex % 2) * 0.04f);
+
+            float lpHeelHz = 900f + ((variantIndex * 73) % 320);
+            float lpToeHz = 760f + ((variantIndex * 59) % 240);
+            float hpHz = 120f + ((variantIndex % 3) * 12f);
+            float alphaLpHeel = 1f - Mathf.Exp((-2f * Mathf.PI * lpHeelHz) / SampleRate);
+            float alphaLpToe = 1f - Mathf.Exp((-2f * Mathf.PI * lpToeHz) / SampleRate);
+            float rcHp = 1f / (2f * Mathf.PI * hpHz);
+            float alphaHp = rcHp / (rcHp + dt);
+
+            float toeDelay = 0.026f + ((variantIndex % 4) * 0.0032f);
+            float toeDecay = 60f + ((variantIndex % 3) * 4.5f);
+            float toeWeight = 0.44f + ((variantIndex % 3) * 0.05f);
+            float heelNoiseDecay = 54f + (((variantIndex * 5) % 4) * 3.5f);
+
+            float heelPhase = 0f;
+            float hpState = 0f;
+            float prevWhite = 0f;
+            float lpHeel1 = 0f;
+            float lpHeel2 = 0f;
+            float lpToe1 = 0f;
+            float lpToe2 = 0f;
+            float peak = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i * dt;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+
+                // 1-pole highpass (~120-144 Hz) removes DC drift & muddy sub-rumble.
+                hpState = alphaHp * (hpState + white - prevWhite);
+                prevWhite = white;
+
+                // Cascaded 2-pole lowpass (~900-1220 Hz heel, ~760-1000 Hz toe) removes harsh static hiss.
+                lpHeel1 += alphaLpHeel * (hpState - lpHeel1);
+                lpHeel2 += alphaLpHeel * (lpHeel1 - lpHeel2);
+
+                lpToe1 += alphaLpToe * (hpState - lpToe1);
+                lpToe2 += alphaLpToe * (lpToe1 - lpToe2);
+
+                // Phase-continuous damped heel thud (~78 Hz -> ~38 Hz).
+                float sweepT = Mathf.Clamp01(t / 0.055f);
+                float instFreq = Mathf.Lerp(heelStartHz, heelEndHz, sweepT);
+                heelPhase += 2f * Mathf.PI * instFreq * dt;
+                float heelTone = Mathf.Sin(heelPhase) * Mathf.Exp(-t * heelDecay) * heelWeight;
+
+                float heelTexture = lpHeel2 * Mathf.Exp(-t * heelNoiseDecay) * 1.65f;
+
+                float toeTexture = 0f;
+                if (t >= toeDelay)
+                {
+                    float dtToe = t - toeDelay;
+                    float toeAttack = 0.5f - (0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(dtToe / 0.0055f)));
+                    toeTexture = lpToe2 * toeAttack * Mathf.Exp(-dtToe * toeDecay) * toeWeight * 1.45f;
+                }
+
+                float attackEnv = 0.5f - (0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(t / attackDuration)));
+                float remaining = duration - t;
+                float releaseEnv = remaining < fadeOutDuration
+                    ? 0.5f - (0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(remaining / fadeOutDuration)))
+                    : 1f;
+
+                float val = (heelTone + heelTexture + toeTexture) * attackEnv * releaseEnv;
+                val = (float)Math.Tanh(val * 1.15f);
+                samples[i] = val;
+
+                float absVal = Mathf.Abs(val);
+                if (absVal > peak)
+                {
+                    peak = absVal;
+                }
+            }
+
+            float targetPeak = 0.36f + ((variantIndex % 3) * 0.03f) + (variantIndex >= 3 ? 0.015f : 0f);
+            float scale = peak > 0.00001f ? (targetPeak / peak) : 0f;
+            for (int i = 0; i < count; i++)
+            {
+                samples[i] *= scale;
+            }
+
+            AudioClip clip = AudioClip.Create(name, count, 1, SampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
         }
 
         private static AudioClip SynthClip(string name, float durationSeconds, Func<float, System.Random, float> generator)
