@@ -4915,12 +4915,12 @@ public static class WorldCompilerEditor
             var stairDoorIndices = new HashSet<int>();
             for (int di = 0; di < floorDoors.Count; di++)
             {
-                Vector3 dc = floorDoors[di].CenterLocal;
+                Vector3 doorCenter = floorDoors[di].CenterLocal;
                 foreach (var sc in stairCellsOnFloor)
                 {
                     float scx = ox + (sc.x + 0.5f) * cs;
                     float scz = oz + (sc.z + 0.5f) * cs;
-                    if (Vector2.Distance(new Vector2(dc.x, dc.z), new Vector2(scx, scz)) <= cs * 0.78f)
+                    if (Vector2.Distance(new Vector2(doorCenter.x, doorCenter.z), new Vector2(scx, scz)) <= cs * 0.78f)
                     {
                         stairDoorIndices.Add(di);
                         break;

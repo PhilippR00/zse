@@ -3681,7 +3681,7 @@ namespace ZSE.Tests.EditMode
 
             // 4. Issues #79 & #83: Zero walkway segments cut through the actual floor slab of any building
             //    (uses real Floor_/CombinedShell_Floor collider raycasts so open L-shaped veranda porches are respected!)
-            Terrain terrain = UnityEngine.Object.FindFirstObjectByType<Terrain>();
+            Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
             Assert.That(terrain, Is.Not.Null, $"{scenePath}: Missing Terrain.");
 
             static bool TryFindBuildingFloorCollider(Collider c, out string bldName)
