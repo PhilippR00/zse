@@ -341,7 +341,8 @@ namespace ZSE.Tests.EditMode
             Assert.That(session.TryAddRaidLoot("loot_electronics", 2, preferSecureContainer: false), Is.True);
             Assert.That(session.TryAddRaidLoot("loot_water_bottle", 3, preferSecureContainer: false), Is.True);
 
-            // 5 looted units (excludes initial loadout items!) + 120 base + 5*20 + 6*25 = 370 XP -> total 770 XP (Level 2: 270/500)
+            // 5 looted units (excludes initial loadout items!) + 100 base + 5*14 + 4*18 + 2*35 + 3*6 = 330 XP
+            // -> total 730 XP (Level 2: 650 used for Lv1->2, 80/900 towards Lv3)
             Assert.That(session.CompleteExtraction(
                 isInfected: false,
                 raidDurationSeconds: 457.0,
@@ -360,22 +361,25 @@ namespace ZSE.Tests.EditMode
             Assert.That(s.HeadshotRatePercent, Is.EqualTo(50f).Within(0.01f));
             Assert.That(s.LootedItemCount, Is.EqualTo(5));
             Assert.That(s.EarnedCredits, Is.EqualTo(100));
-            Assert.That(s.EarnedXp, Is.EqualTo(370));
+            Assert.That(s.EarnedXp, Is.EqualTo(330));
             Assert.That(s.PlayerLevelBefore, Is.EqualTo(1));
             Assert.That(s.PlayerLevelAfter, Is.EqualTo(2));
             Assert.That(s.LeveledUp, Is.True);
-            Assert.That(s.XpPerLevel, Is.EqualTo(500));
-            Assert.That(s.XpInCurrentLevel, Is.EqualTo(270));
-            Assert.That(s.XpToNextLevel, Is.EqualTo(230));
-            Assert.That(s.LevelProgress01, Is.EqualTo(270f / 500f).Within(0.0001f));
+            Assert.That(s.SkillPointsGained, Is.EqualTo(1));
+            Assert.That(s.IsMaxLevel, Is.False);
+            Assert.That(s.XpRequiredForCurrentLevel, Is.EqualTo(900));
+            Assert.That(s.XpPerLevel, Is.EqualTo(900));
+            Assert.That(s.XpInCurrentLevel, Is.EqualTo(80));
+            Assert.That(s.XpToNextLevel, Is.EqualTo(820));
+            Assert.That(s.LevelProgress01, Is.EqualTo(80f / 900f).Within(0.0001f));
 
-            // Multi-level jump check via constructor (200 -> 1300 XP = Level 1 -> Level 3, 300/500)
+            // Multi-level jump check via constructor (200 -> 1600 XP = Level 1 -> Level 3, 50/1200)
             var multi = new RaidSummarySnapshot(
                 RaidOutcome.Extracted,
                 survived: true,
                 extractedInfected: false,
-                xpGained: 1100,
-                totalXpAfter: 1300,
+                xpGained: 1400,
+                totalXpAfter: 1600,
                 creditsGained: 100,
                 totalCreditsAfter: 900,
                 raidDurationSeconds: 180.0,
@@ -387,15 +391,17 @@ namespace ZSE.Tests.EditMode
                 raiderKills: 3,
                 headshotKills: 4,
                 lootedItemCount: 12,
-                xpPerLevel: 500,
+                xpPerLevel: 650,
                 xpBeforeOverride: 200);
 
             Assert.That(multi.PlayerLevelBefore, Is.EqualTo(1));
             Assert.That(multi.PlayerLevelAfter, Is.EqualTo(3));
             Assert.That(multi.LeveledUp, Is.True);
-            Assert.That(multi.XpInCurrentLevel, Is.EqualTo(300));
-            Assert.That(multi.XpToNextLevel, Is.EqualTo(200));
-            Assert.That(multi.LevelProgress01, Is.EqualTo(0.6f).Within(0.0001f));
+            Assert.That(multi.SkillPointsGained, Is.EqualTo(2));
+            Assert.That(multi.XpRequiredForCurrentLevel, Is.EqualTo(1200));
+            Assert.That(multi.XpInCurrentLevel, Is.EqualTo(50));
+            Assert.That(multi.XpToNextLevel, Is.EqualTo(1150));
+            Assert.That(multi.LevelProgress01, Is.EqualTo(50f / 1200f).Within(0.0001f));
 
             // Death keeps looted count from run and 0 earned credits
             Assert.That(session.ReturnToHub(), Is.True);
@@ -426,12 +432,15 @@ namespace ZSE.Tests.EditMode
                 savedBySecureContainer: Array.Empty<ItemStack>(),
                 lostOnDeath: Array.Empty<ItemStack>());
 
+            // On progressive curve, 500 XP is still Level 1 (650 XP required for Level 2)
             Assert.That(legacy.PlayerLevelBefore, Is.EqualTo(1));
-            Assert.That(legacy.PlayerLevelAfter, Is.EqualTo(2));
-            Assert.That(legacy.LeveledUp, Is.True);
-            Assert.That(legacy.XpInCurrentLevel, Is.EqualTo(0));
-            Assert.That(legacy.XpToNextLevel, Is.EqualTo(500));
-            Assert.That(legacy.LevelProgress01, Is.EqualTo(0f));
+            Assert.That(legacy.PlayerLevelAfter, Is.EqualTo(1));
+            Assert.That(legacy.LeveledUp, Is.False);
+            Assert.That(legacy.SkillPointsGained, Is.EqualTo(0));
+            Assert.That(legacy.XpRequiredForCurrentLevel, Is.EqualTo(650));
+            Assert.That(legacy.XpInCurrentLevel, Is.EqualTo(500));
+            Assert.That(legacy.XpToNextLevel, Is.EqualTo(150));
+            Assert.That(legacy.LevelProgress01, Is.EqualTo(500f / 650f).Within(0.0001f));
             Assert.That(legacy.ZombieKills, Is.EqualTo(0));
             Assert.That(legacy.RaiderKills, Is.EqualTo(0));
             Assert.That(legacy.HeadshotKills, Is.EqualTo(0));

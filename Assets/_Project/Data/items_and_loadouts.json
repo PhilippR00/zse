@@ -501,10 +501,13 @@
     "defaultWaterCount": 1
   },
   "raidRewards": {
-    "extractBaseXp": 120,
-    "deathBaseXp": 35,
-    "xpPerLootItem": 20,
-    "xpPerKill": 25,
+    "extractBaseXp": 100,
+    "deathBaseXp": 25,
+    "xpPerLootItem": 14,
+    "xpPerKill": 18,
+    "xpPerRaiderKill": 35,
+    "xpPerHeadshotBonus": 6,
+    "deathKillXpMultiplier": 0.50,
     "extractBaseCredits": 100
   }
 }

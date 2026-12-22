@@ -4120,27 +4120,92 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 
 /* ============================================================================
-   09. TAB 7 · CHARAKTER & SKILLTREE (3-COLUMN LAYOUT)
+   09. TAB 7 · CHARAKTER & SKILLTREE v2 (29% Dossier | 27% Hero | 44% Tree)
    ============================================================================ */
 
 .char-level-box {
     background-color: var(--zse-overlay-75);
     padding: 10px 12px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     border-left-width: 3px;
     border-left-color: var(--zse-moss-bright);
+    border-radius: var(--zse-radius-xs);
+    flex-shrink: 0;
+}
+
+.char-level-box-max {
+    border-left-color: var(--zse-amber);
+}
+
+.char-level-header-row {
+    align-items: center;
+    margin-bottom: 6px;
 }
 
 .char-level-title {
     color: var(--zse-text-primary);
-    font-size: 12px;
+    font-size: 11px;
     -unity-font-style: bold;
+    letter-spacing: 0.7px;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 8px;
+    white-space: normal;
+}
+
+.char-xp-detail-val {
+    flex-shrink: 0;
+}
+
+.char-xp-meta-line {
+    color: var(--zse-text-dim);
+    font-size: 10px;
+    letter-spacing: 0.4px;
+    margin-top: 5px;
+    white-space: normal;
+}
+
+.char-migration-banner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    background-color: var(--zse-info-wash);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-info-border);
+    border-right-color: var(--zse-info-border);
+    border-bottom-color: var(--zse-info-border);
+    border-left-color: var(--zse-info);
+    border-radius: var(--zse-radius-sm);
+    padding: 7px 10px;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+}
+
+.char-migration-text {
+    color: var(--zse-info-text);
+    font-size: 10px;
+    -unity-font-style: bold;
+    white-space: normal;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 8px;
+}
+
+.char-migration-dismiss-btn {
+    height: 26px;
+    min-width: 44px;
+    padding-left: 10px;
+    padding-right: 10px;
+    font-size: 10px;
     letter-spacing: 0.8px;
+    flex-shrink: 0;
 }
 
 .char-metrics-row {
     flex-direction: row;
     margin-bottom: 8px;
+    flex-shrink: 0;
 }
 
 .char-metric-box {
@@ -4148,7 +4213,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-basis: 0;
     margin-right: 8px;
     background-color: var(--zse-card-bg);
-    padding: 10px 12px;
+    padding: 9px 11px;
     border-top-width: 1px;
     border-top-color: var(--zse-hairline);
 }
@@ -4157,13 +4222,13 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .char-metric-val {
     color: var(--zse-text-primary);
-    font-size: 22px;
+    font-size: 20px;
     -unity-font-style: bold;
     margin-top: 2px;
 }
 
 .traits-box {
-    margin-top: 6px;
+    margin-top: 4px;
     background-color: var(--zse-overlay-75);
     padding: 10px 12px;
     flex-grow: 1;
@@ -4182,60 +4247,6 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     color: var(--zse-text-secondary);
     font-size: 12px;
     margin-top: 2px;
-    white-space: normal;
-}
-
-.skill-branch {
-    flex-grow: 1;
-    flex-basis: 0;
-    margin-right: 12px;
-    flex-direction: column;
-}
-
-.skill-branch-last { margin-right: 0; }
-
-.branch-header {
-    padding: 8px 10px;
-    margin-bottom: 10px;
-    background-color: var(--zse-overlay-88);
-    color: var(--zse-text-primary);
-    font-size: 12px;
-    -unity-font-style: bold;
-    letter-spacing: 1px;
-    border-bottom-width: 2px;
-    flex-shrink: 0;
-}
-
-.branch-moss { border-bottom-color: var(--zse-moss-bright); }
-
-.branch-red { border-bottom-color: var(--zse-red); }
-
-.branch-amber { border-bottom-color: var(--zse-amber); }
-
-.skill-node-last { margin-bottom: 0; }
-
-.skill-node-top {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-}
-
-.skill-title {
-    color: var(--zse-text-primary);
-    font-size: 13px;
-    -unity-font-style: bold;
-}
-
-.skill-rank {
-    color: var(--zse-amber);
-    font-size: 11px;
-    -unity-font-style: bold;
-}
-
-.skill-desc {
-    color: var(--zse-text-secondary);
-    font-size: 12px;
     white-space: normal;
 }
 
@@ -4264,12 +4275,43 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     padding-right: 4px;
 }
 
+.char-bonus-group-header {
+    color: var(--zse-amber);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+    margin-top: 6px;
+    margin-bottom: 3px;
+    padding-bottom: 2px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--zse-line-16);
+}
+
+.char-bonus-group-header-first {
+    margin-top: 0;
+}
+
 .char-bonus-row {
+    flex-direction: row;
+    align-items: flex-start;
     background-color: var(--zse-surface-card);
     border-left-width: 2px;
     border-left-color: var(--zse-moss-bright);
     padding: 4px 8px;
-    margin-bottom: 5px;
+    margin-bottom: 4px;
+}
+
+.char-bonus-row-tag {
+    margin-left: 0;
+    margin-right: 6px;
+    margin-top: 1px;
+    flex-shrink: 0;
+}
+
+.char-bonus-tag-both {
+    color: var(--zse-amber-highlight);
+    background-color: var(--zse-amber-16);
+    border-color: var(--zse-border-amber-soft);
 }
 
 .char-bonus-text {
@@ -4277,6 +4319,9 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     font-size: 11px;
     -unity-font-style: bold;
     white-space: normal;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
 }
 
 .char-origin-strip {
@@ -4289,88 +4334,14 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .char-respec-btn {
     height: 28px;
     font-size: 10px;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.7px;
     padding-left: 10px;
     padding-right: 10px;
     margin-left: 8px;
-}
-
-.skill-branch-nodes {
-    flex-direction: column;
-    flex-grow: 1;
-}
-
-.skill-node-live {
-    flex-grow: 1;
-    flex-basis: 0;
-    background-color: var(--zse-card-bg);
-    border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-hairline-strong);
-    border-radius: var(--zse-radius-sm);
-    padding: 9px 11px;
-    margin-bottom: 8px;
-    flex-direction: column;
-    justify-content: space-between;
-}
-
-.skill-node-invested {
-    border-left-color: var(--zse-amber);
-    background-color: var(--zse-surface-card);
-}
-
-.skill-node-maxed {
-    border-left-color: var(--zse-moss-bright);
-    background-color: var(--zse-moss-wash-strong);
-}
-
-.skill-rank-bars {
-    flex-direction: row;
-    height: 5px;
-    margin-bottom: 6px;
-}
-
-.skill-rank-seg {
-    flex-grow: 1;
-    margin-right: 4px;
-    background-color: var(--zse-bg-backdrop-strong);
-    border-radius: 2px;
-}
-
-.skill-rank-seg-last { margin-right: 0; }
-
-.skill-rank-seg-on { background-color: var(--zse-amber); }
-
-.skill-rank-seg-max { background-color: var(--zse-moss-bright); }
-
-.skill-effect-meta {
-    color: var(--zse-moss-bright);
-    font-size: 10px;
-    -unity-font-style: bold;
-    margin-top: 4px;
-    margin-bottom: 6px;
-    white-space: normal;
-}
-
-.skill-learn-btn {
-    height: 27px;
-    font-size: 10px;
-    letter-spacing: 0.9px;
-    padding-left: 8px;
-    padding-right: 8px;
+    flex-shrink: 0;
 }
 
 .view-stage-character { padding: 10px 16px; }
-
-.char-right-skills {
-    flex-grow: 1;
-    width: 61%;
-    flex-direction: column;
-    padding: 10px 14px;
-    background-color: var(--zse-surface-glass);
-}
 
 .char-three-col {
     flex-direction: row;
@@ -4381,8 +4352,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .char-left-dossier {
-    width: 30%;
-    min-width: 340px;
+    width: 29%;
+    min-width: 320px;
     flex-shrink: 0;
     flex-direction: column;
     padding: 12px 14px;
@@ -4410,9 +4381,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     max-height: none;
 }
 
-.char-right-skills-narrow {
-    width: 32%;
-    min-width: 360px;
+.char-right-skills {
     flex-grow: 0;
     flex-shrink: 0;
     flex-direction: column;
@@ -4421,10 +4390,21 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     min-height: 0;
 }
 
+.char-right-skills-v2 {
+    width: 44%;
+    min-width: 480px;
+}
+
 .char-skills-top-header {
     flex-direction: column;
     flex-shrink: 0;
     margin-bottom: 8px;
+}
+
+.char-skills-title-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
 }
 
 .char-skills-points-row {
@@ -4435,8 +4415,28 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .skill-discipline-tabs {
-    margin-bottom: 8px;
+    margin-bottom: 6px;
     flex-shrink: 0;
+}
+
+.skill-tab-btn {
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    padding-left: 4px;
+    padding-right: 4px;
+    white-space: nowrap;
+}
+
+.skill-tab-firearms.filter-pill-active {
+    background-color: var(--zse-red-wash-strong);
+    border-color: var(--zse-red);
+    color: var(--zse-red-pale);
+}
+
+.skill-tab-melee.filter-pill-active {
+    background-color: var(--zse-rust-wash);
+    border-color: var(--zse-ochre);
+    color: var(--zse-amber-highlight);
 }
 
 .skill-tab-stealth.filter-pill-active {
@@ -4445,30 +4445,304 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     color: var(--zse-moss-pale);
 }
 
-.skill-tab-combat.filter-pill-active {
-    background-color: var(--zse-red-wash-strong);
-    border-color: var(--zse-red);
-    color: var(--zse-red-pale);
+.skill-tab-logistics.filter-pill-active {
+    background-color: var(--zse-info-wash-strong);
+    border-color: var(--zse-info-border);
+    color: var(--zse-info-text);
 }
 
-.skill-tab-tech.filter-pill-active {
+.skill-firearms-filter-bar {
+    margin-bottom: 6px;
+    flex-shrink: 0;
+}
+
+.skill-filter-pill {
+    height: 24px;
+    font-size: 9px;
+    letter-spacing: 0.7px;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+.skill-tree-scroll {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    margin-top: 2px;
+}
+
+.skill-tree-content {
+    flex-direction: column;
+    padding-right: 6px;
+    padding-bottom: 8px;
+}
+
+.skill-tier-section {
+    flex-direction: column;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+}
+
+.skill-tier-section-last {
+    margin-bottom: 0;
+}
+
+.skill-tier-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 9px;
+    margin-bottom: 7px;
+    background-color: var(--zse-overlay-88);
+    border-width: 1px 1px 2px 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline-strong);
+    border-left-color: var(--zse-moss-bright);
+    border-radius: var(--zse-radius-xs);
+    flex-shrink: 0;
+}
+
+.skill-tier-header-locked {
+    border-left-color: var(--zse-plaster);
+    border-bottom-color: var(--zse-hairline);
+    opacity: 0.80;
+}
+
+.skill-tier-header-capstone {
+    border-left-color: var(--zse-amber);
+    border-bottom-color: var(--zse-border-amber);
+}
+
+.skill-tier-header-title {
+    color: var(--zse-text-primary);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 0.9px;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 8px;
+    white-space: normal;
+}
+
+.skill-tier-header-badge {
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+    color: var(--zse-moss-pale);
+    flex-shrink: 0;
+}
+
+.skill-tier-header-badge-locked {
+    color: var(--zse-text-muted);
+}
+
+.skill-tier-header-badge-capstone {
+    color: var(--zse-amber-highlight);
+}
+
+.skill-tier-row {
+    flex-direction: row;
+    align-items: stretch;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.skill-tier-row-last {
+    margin-bottom: 0;
+}
+
+.skill-node-live {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    background-color: var(--zse-card-bg);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-hairline-strong);
+    border-radius: var(--zse-radius-sm);
+    padding: 8px 10px;
+    margin-right: 8px;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.skill-node-row-last {
+    margin-right: 0;
+}
+
+.skill-node-available {
+    border-left-color: var(--zse-info);
+    border-top-color: var(--zse-border-default);
+    border-right-color: var(--zse-border-default);
+    border-bottom-color: var(--zse-border-default);
+}
+
+.skill-node-locked {
+    background-color: var(--zse-overlay-75);
+    border-left-color: var(--zse-plaster);
+    opacity: 0.68;
+}
+
+.skill-node-invested {
+    border-left-color: var(--zse-amber);
+    background-color: var(--zse-surface-card);
+}
+
+.skill-node-maxed {
+    border-left-color: var(--zse-moss-bright);
+    background-color: var(--zse-moss-wash);
+}
+
+.skill-node-capstone {
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-border-amber);
+    border-right-color: var(--zse-border-amber);
+    border-bottom-color: var(--zse-border-amber);
+    border-left-color: var(--zse-amber-highlight);
+    background-color: var(--zse-amber-08);
+}
+
+.skill-node-capstone.skill-node-locked {
+    background-color: var(--zse-overlay-75);
+    border-top-color: var(--zse-border-amber-soft);
+    border-right-color: var(--zse-border-amber-soft);
+    border-bottom-color: var(--zse-border-amber-soft);
+    border-left-color: var(--zse-amber-dark);
+    opacity: 0.78;
+}
+
+.skill-node-capstone.skill-node-maxed {
+    background-color: var(--zse-amber-16);
+    border-top-color: var(--zse-amber-highlight);
+    border-right-color: var(--zse-amber-highlight);
+    border-bottom-color: var(--zse-amber-highlight);
+    border-left-color: var(--zse-amber-highlight);
+}
+
+.skill-node-top {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 4px;
+}
+
+.skill-title {
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    -unity-font-style: bold;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 6px;
+    white-space: normal;
+}
+
+.skill-rank {
+    color: var(--zse-amber);
+    font-size: 11px;
+    -unity-font-style: bold;
+    flex-shrink: 0;
+}
+
+.skill-badge-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 5px;
+}
+
+.skill-path-badge {
+    padding: 1px 5px;
+    margin-right: 5px;
+    margin-bottom: 2px;
+    font-size: 8px;
+    -unity-font-style: bold;
+    letter-spacing: 0.7px;
+    color: var(--zse-text-secondary);
+    background-color: var(--zse-surface-track);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-xs);
+    flex-shrink: 0;
+}
+
+.skill-capstone-badge {
+    padding: 1px 6px;
+    margin-bottom: 2px;
+    font-size: 8px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+    color: var(--zse-text-dark);
+    background-color: var(--zse-amber);
+    border-width: 1px;
+    border-color: var(--zse-amber-highlight);
+    border-radius: var(--zse-radius-xs);
+    flex-shrink: 0;
+}
+
+.skill-rank-bars {
+    flex-direction: row;
+    height: 5px;
+    margin-bottom: 5px;
+}
+
+.skill-rank-seg {
+    flex-grow: 1;
+    margin-right: 4px;
+    background-color: var(--zse-bg-backdrop-strong);
+    border-radius: 2px;
+}
+
+.skill-rank-seg-last { margin-right: 0; }
+
+.skill-rank-seg-on { background-color: var(--zse-amber); }
+
+.skill-rank-seg-max { background-color: var(--zse-moss-bright); }
+
+.skill-rank-seg-capstone { background-color: var(--zse-amber-highlight); }
+
+.skill-desc {
+    color: var(--zse-text-secondary);
+    font-size: 10px;
+    white-space: normal;
+}
+
+.skill-effect-meta {
+    color: var(--zse-moss-pale);
+    font-size: 10px;
+    -unity-font-style: bold;
+    margin-top: 4px;
+    margin-bottom: 6px;
+    white-space: normal;
+}
+
+.skill-effect-meta-capstone {
+    color: var(--zse-amber-highlight);
+}
+
+.skill-learn-btn {
+    min-height: 27px;
+    height: auto;
+    font-size: 9px;
+    letter-spacing: 0.7px;
+    padding: 4px 8px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+    flex-shrink: 0;
+}
+
+.skill-learn-btn-capstone {
     background-color: var(--zse-amber-28);
     border-color: var(--zse-amber);
     color: var(--zse-amber-highlight);
 }
 
-.skill-single-column-host {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-height: 0;
-    flex-direction: column;
-}
-
-.skill-branch-single {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-height: 0;
-    margin-right: 0;
+.skill-learn-btn-capstone:hover {
+    background-color: var(--zse-amber-wash-strong);
+    border-color: var(--zse-amber-highlight);
+    color: var(--zse-white);
 }
 
 

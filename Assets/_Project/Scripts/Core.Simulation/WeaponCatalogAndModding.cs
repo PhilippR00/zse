@@ -4,6 +4,19 @@ using System.Globalization;
 
 namespace ZSE.Core.Simulation
 {
+    public enum WeaponClass
+    {
+        None = 0,
+        MeleeLight = 1,
+        MeleeHeavy = 2,
+        Pistol = 3,
+        Smg = 4,
+        Shotgun = 5,
+        Carbine = 6,
+        Dmr = 7,
+        Sniper = 8
+    }
+
     public enum WeaponModSlot
     {
         None = 0,
@@ -38,6 +51,7 @@ namespace ZSE.Core.Simulation
         public string weaponId = string.Empty;
         public string displayName = string.Empty;
         public string slot = "Firearm";
+        public string weaponClass = string.Empty;
         public string ammoItemId = string.Empty;
         public int damage = 34;
         public int pelletCount = 1;
@@ -115,6 +129,7 @@ namespace ZSE.Core.Simulation
         public string WeaponId { get; }
         public string DisplayName { get; }
         public ActiveWeaponSlot Slot { get; }
+        public WeaponClass WeaponClass { get; }
         public string AmmoItemId { get; }
         public int Damage { get; }
         public int PelletCount { get; }
@@ -163,6 +178,7 @@ namespace ZSE.Core.Simulation
             WeaponId = data.weaponId.Trim();
             DisplayName = string.IsNullOrWhiteSpace(data.displayName) ? WeaponId : data.displayName.Trim();
             Slot = ParseSlot(data.slot);
+            WeaponClass = ParseWeaponClass(data.weaponClass, WeaponId, Slot);
             AmmoItemId = Slot == ActiveWeaponSlot.Firearm && !string.IsNullOrWhiteSpace(data.ammoItemId)
                 ? data.ammoItemId.Trim()
                 : string.Empty;
@@ -313,6 +329,60 @@ namespace ZSE.Core.Simulation
             }
 
             return result;
+        }
+
+        public static WeaponClass ParseWeaponClass(string raw, string weaponId, ActiveWeaponSlot slot)
+        {
+            if (!string.IsNullOrWhiteSpace(raw) &&
+                Enum.TryParse(raw.Trim(), ignoreCase: true, out WeaponClass parsed) &&
+                parsed != WeaponClass.None)
+            {
+                return parsed;
+            }
+
+            switch (weaponId?.Trim().ToLowerInvariant())
+            {
+                case "melee_combat_knife":
+                case "melee_police_baton":
+                case "melee_machete":
+                    return WeaponClass.MeleeLight;
+                case "melee_crowbar":
+                case "melee_pipe_wrench":
+                case "melee_baseball_bat":
+                case "melee_fire_axe":
+                case "melee_sledgehammer":
+                    return WeaponClass.MeleeHeavy;
+                case "gun_pistol_9mm":
+                    return WeaponClass.Pistol;
+                case "gun_smg_9mm":
+                    return WeaponClass.Smg;
+                case "gun_shotgun_12g":
+                    return WeaponClass.Shotgun;
+                case "gun_carbine_556":
+                    return WeaponClass.Carbine;
+                case "gun_dmr_sks":
+                    return WeaponClass.Dmr;
+                case "gun_sniper_308":
+                    return WeaponClass.Sniper;
+                default:
+                    return slot == ActiveWeaponSlot.Melee ? WeaponClass.MeleeHeavy : WeaponClass.Pistol;
+            }
+        }
+
+        public static string GetWeaponClassLabelDe(WeaponClass weaponClass)
+        {
+            return weaponClass switch
+            {
+                WeaponClass.MeleeLight => "Leichte Klingen",
+                WeaponClass.MeleeHeavy => "Schwere Nahkampf",
+                WeaponClass.Pistol => "Pistolen",
+                WeaponClass.Smg => "Maschinenpistolen",
+                WeaponClass.Shotgun => "Schrotflinten",
+                WeaponClass.Carbine => "Karabiner",
+                WeaponClass.Dmr => "DMR",
+                WeaponClass.Sniper => "Scharfschützen",
+                _ => "Alle Waffen"
+            };
         }
 
         private static ActiveWeaponSlot ParseSlot(string raw)
@@ -724,20 +794,22 @@ namespace ZSE.Core.Simulation
 
             if (def.Slot == ActiveWeaponSlot.Melee)
             {
-                int meleeDmg = mods.MeleeDamageMultiplier > 1.001f
-                    ? Math.Max(1, (int)Math.Round(def.Damage * mods.MeleeDamageMultiplier, MidpointRounding.AwayFromZero))
-                    : def.Damage;
-                float meleeStamina = def.ArmStaminaCost * mods.CombatArmStaminaCostMultiplier;
+                WeaponClassModifiers meleeWm = mods.GetWeaponModifiers(def.WeaponClass);
+                int meleeDmg = Math.Max(1, (int)Math.Round(def.Damage * meleeWm.DamageMul, MidpointRounding.AwayFromZero));
+                float meleeCooldown = Math.Max(0.08f, def.CooldownSeconds * meleeWm.CooldownMul);
+                float meleeRange = def.RangeMeters * meleeWm.RangeMul;
+                float meleeStamina = def.ArmStaminaCost * meleeWm.ArmStaminaCostMul;
+                float meleeNoise = def.NoiseRadiusMeters * meleeWm.NoiseRadiusMul;
 
                 return new WeaponStatsSnapshot(
                     def.WeaponId,
                     ActiveWeaponSlot.Melee,
                     meleeDmg,
-                    def.RangeMeters,
-                    def.CooldownSeconds,
+                    meleeRange,
+                    meleeCooldown,
                     magazineCapacity: 0,
                     reloadSeconds: 0f,
-                    def.NoiseRadiusMeters,
+                    meleeNoise,
                     def.NoiseIntensity,
                     WeaponAttachmentFlags.None,
                     ammoItemId: string.Empty,
@@ -753,7 +825,7 @@ namespace ZSE.Core.Simulation
                     meleeMaxTargets: def.MeleeMaxTargets,
                     supportedFireModes: WeaponFireModeFlags.None,
                     defaultFireMode: WeaponFireMode.Semi,
-                    fullAutoCooldownSeconds: def.CooldownSeconds,
+                    fullAutoCooldownSeconds: meleeCooldown,
                     burstCount: def.BurstCount,
                     burstShotIntervalSeconds: def.BurstShotIntervalSeconds,
                     burstCooldownSeconds: def.BurstCooldownSeconds,
@@ -761,7 +833,10 @@ namespace ZSE.Core.Simulation
                     fullAutoRecoilMultiplier: 1.0f,
                     sustainedBloomPerShotDegrees: 0f,
                     maxSustainedBloomDegrees: 0f,
-                    bloomDecayPerSecondDegrees: 0f);
+                    bloomDecayPerSecondDegrees: 0f,
+                    weaponClass: def.WeaponClass,
+                    headshotBonusMultiplier: meleeWm.HeadshotBonusMul,
+                    armorPenetrationBonus: meleeWm.ArmorPenetrationBonus);
             }
 
             WeaponAttachmentFlags effectiveAttachments = attachments & def.SupportedAttachments;
@@ -930,29 +1005,36 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            int firearmDmg = mods.FirearmDamageMultiplier > 1.001f
-                ? Math.Max(1, (int)Math.Round(def.Damage * mods.FirearmDamageMultiplier, MidpointRounding.AwayFromZero))
-                : def.Damage;
-            float effectiveReload = Math.Max(0.25f, def.ReloadSeconds * reloadMul * mods.ReloadDurationMultiplier);
-            float effectiveStamina = def.ArmStaminaCost * armStaminaMul * mods.CombatArmStaminaCostMultiplier;
+            WeaponClassModifiers wm = mods.GetWeaponModifiers(def.WeaponClass);
+            bool hasSuppressor = (effectiveAttachments & WeaponAttachmentFlags.Suppressor) != 0;
+
+            int firearmDmg = Math.Max(1, (int)Math.Round(def.Damage * wm.DamageMul, MidpointRounding.AwayFromZero));
+            float effectiveCooldown = Math.Max(0.05f, def.CooldownSeconds * wm.CooldownMul);
+            float effectiveFullAutoCooldown = Math.Max(0.05f, def.FullAutoCooldownSeconds * wm.CooldownMul);
+            float effectiveReload = Math.Max(0.25f, def.ReloadSeconds * reloadMul * wm.ReloadDurationMul);
+            float effectiveStamina = def.ArmStaminaCost * armStaminaMul * wm.ArmStaminaCostMul;
+            int skillMagBonus = wm.MagazineCapacityBonusRatio > 0f || wm.MagazineMinFlatBonus > 0
+                ? Math.Max(wm.MagazineMinFlatBonus, (int)Math.Round(def.MagazineCapacity * wm.MagazineCapacityBonusRatio, MidpointRounding.AwayFromZero))
+                : 0;
+            float effectiveNoiseRadius = def.NoiseRadiusMeters * noiseRadiusMul * wm.NoiseRadiusMul * (hasSuppressor ? mods.SuppressorNoiseRadiusMultiplier : 1.0f);
 
             return new WeaponStatsSnapshot(
                 def.WeaponId,
                 ActiveWeaponSlot.Firearm,
                 firearmDmg,
-                def.RangeMeters,
-                def.CooldownSeconds,
-                def.MagazineCapacity + magBonus,
+                def.RangeMeters * wm.RangeMul,
+                effectiveCooldown,
+                def.MagazineCapacity + magBonus + skillMagBonus,
                 effectiveReload,
-                def.NoiseRadiusMeters * noiseRadiusMul,
+                effectiveNoiseRadius,
                 def.NoiseIntensity * noiseIntensityMul,
                 effectiveAttachments,
                 ammoItemId: def.AmmoItemId,
-                pelletCount: def.PelletCount,
+                pelletCount: def.PelletCount + wm.ExtraPelletCount,
                 armStaminaCost: effectiveStamina,
-                spreadHipDegrees: def.SpreadHipDegrees * spreadHipMul,
-                spreadAdsDegrees: def.SpreadAdsDegrees * spreadAdsMul,
-                recoilScale: def.RecoilScale * recoilMul,
+                spreadHipDegrees: def.SpreadHipDegrees * spreadHipMul * wm.SpreadHipMul,
+                spreadAdsDegrees: def.SpreadAdsDegrees * spreadAdsMul * wm.SpreadAdsMul,
+                recoilScale: def.RecoilScale * recoilMul * wm.RecoilMul,
                 weightKg: def.WeightKg + attachmentWeight,
                 tacticalLightRangeMultiplier: tacRangeMul,
                 tacticalLightDrainMultiplier: tacDrainMul,
@@ -960,26 +1042,29 @@ namespace ZSE.Core.Simulation
                 meleeMaxTargets: def.MeleeMaxTargets,
                 supportedFireModes: def.SupportedFireModeFlags,
                 defaultFireMode: def.DefaultFireMode,
-                fullAutoCooldownSeconds: def.FullAutoCooldownSeconds,
+                fullAutoCooldownSeconds: effectiveFullAutoCooldown,
                 burstCount: def.BurstCount,
                 burstShotIntervalSeconds: def.BurstShotIntervalSeconds,
                 burstCooldownSeconds: def.BurstCooldownSeconds,
-                fullAutoSpreadMultiplier: def.FullAutoSpreadMultiplier,
+                fullAutoSpreadMultiplier: Math.Max(0.5f, def.FullAutoSpreadMultiplier * wm.FullAutoSpreadMul),
                 fullAutoRecoilMultiplier: def.FullAutoRecoilMultiplier,
                 sustainedBloomPerShotDegrees: def.SustainedBloomPerShotDegrees,
                 maxSustainedBloomDegrees: def.MaxSustainedBloomDegrees,
                 bloomDecayPerSecondDegrees: def.BloomDecayPerSecondDegrees,
-                maxBallisticRangeMeters: def.MaxBallisticRangeMeters,
-                muzzleVelocityMps: def.MuzzleVelocityMps * muzzleVelocityMul,
+                maxBallisticRangeMeters: def.MaxBallisticRangeMeters * wm.RangeMul,
+                muzzleVelocityMps: def.MuzzleVelocityMps * muzzleVelocityMul * wm.MuzzleVelocityMul,
                 bulletDropGravityScale: def.BulletDropGravityScale,
                 zeroingRangeMeters: def.ZeroingRangeMeters,
                 minDamageFalloffMultiplier: def.MinDamageFalloffMultiplier,
                 adsZoomFovDropDegrees: adsZoomFovDrop,
-                adsSpeedMultiplier: adsSpeedMul,
-                bloomMultiplier: bloomMul,
-                crouchRecoilMultiplier: crouchRecoilMul,
-                crouchSpreadMultiplier: crouchSpreadMul,
-                crouchBloomMultiplier: crouchBloomMul);
+                adsSpeedMultiplier: adsSpeedMul * wm.AdsSpeedMul,
+                bloomMultiplier: bloomMul * wm.SustainedBloomMul,
+                crouchRecoilMultiplier: crouchRecoilMul * wm.CrouchSpreadRecoilBonusMul,
+                crouchSpreadMultiplier: crouchSpreadMul * wm.CrouchSpreadRecoilBonusMul,
+                crouchBloomMultiplier: crouchBloomMul * wm.CrouchSpreadRecoilBonusMul,
+                weaponClass: def.WeaponClass,
+                headshotBonusMultiplier: wm.HeadshotBonusMul,
+                armorPenetrationBonus: wm.ArmorPenetrationBonus);
         }
 
         public static WeaponCatalogConfig FromData(WeaponCatalogConfigData data) => new WeaponCatalogConfig(data);
@@ -1016,6 +1101,7 @@ namespace ZSE.Core.Simulation
                     if (SimpleJsonCodec.TryGetString(wObj, "weaponId", out string wId)) w.weaponId = wId;
                     if (SimpleJsonCodec.TryGetString(wObj, "displayName", out string dName)) w.displayName = dName;
                     if (SimpleJsonCodec.TryGetString(wObj, "slot", out string slot)) w.slot = slot;
+                    if (SimpleJsonCodec.TryGetString(wObj, "weaponClass", out string wClass)) w.weaponClass = wClass;
                     if (SimpleJsonCodec.TryGetString(wObj, "ammoItemId", out string ammoId)) w.ammoItemId = ammoId;
                     if (SimpleJsonCodec.TryGetInt(wObj, "damage", out int dmg)) w.damage = dmg;
                     if (SimpleJsonCodec.TryGetInt(wObj, "pelletCount", out int pellets)) w.pelletCount = pellets;
@@ -1136,6 +1222,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "melee_combat_knife",
                         displayName = "Kampfmesser",
                         slot = "Melee",
+                        weaponClass = "MeleeLight",
                         ammoItemId = "",
                         damage = 22,
                         pelletCount = 1,
@@ -1161,6 +1248,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "melee_police_baton",
                         displayName = "Taktischer Schlagstock",
                         slot = "Melee",
+                        weaponClass = "MeleeLight",
                         ammoItemId = "",
                         damage = 26,
                         pelletCount = 1,
@@ -1186,6 +1274,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "melee_machete",
                         displayName = "Machete",
                         slot = "Melee",
+                        weaponClass = "MeleeLight",
                         ammoItemId = "",
                         damage = 32,
                         pelletCount = 1,
@@ -1211,6 +1300,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "melee_crowbar",
                         displayName = "Brechstange",
                         slot = "Melee",
+                        weaponClass = "MeleeHeavy",
                         ammoItemId = "",
                         damage = 34,
                         pelletCount = 1,
@@ -1236,6 +1326,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "melee_pipe_wrench",
                         displayName = "Schwere Rohrzange",
                         slot = "Melee",
+                        weaponClass = "MeleeHeavy",
                         ammoItemId = "",
                         damage = 44,
                         pelletCount = 1,
@@ -1261,6 +1352,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "melee_baseball_bat",
                         displayName = "Baseballschläger",
                         slot = "Melee",
+                        weaponClass = "MeleeHeavy",
                         ammoItemId = "",
                         damage = 40,
                         pelletCount = 1,
@@ -1286,6 +1378,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "melee_fire_axe",
                         displayName = "Feuerwehraxt",
                         slot = "Melee",
+                        weaponClass = "MeleeHeavy",
                         ammoItemId = "",
                         damage = 58,
                         pelletCount = 1,
@@ -1311,6 +1404,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "melee_sledgehammer",
                         displayName = "Vorschlaghammer",
                         slot = "Melee",
+                        weaponClass = "MeleeHeavy",
                         ammoItemId = "",
                         damage = 86,
                         pelletCount = 1,
@@ -1336,6 +1430,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "gun_pistol_9mm",
                         displayName = "9mm Pistole",
                         slot = "Firearm",
+                        weaponClass = "Pistol",
                         ammoItemId = "ammo_9mm",
                         damage = 45,
                         pelletCount = 1,
@@ -1374,6 +1469,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "gun_smg_9mm",
                         displayName = "9mm Maschinenpistole",
                         slot = "Firearm",
+                        weaponClass = "Smg",
                         ammoItemId = "ammo_9mm",
                         damage = 32,
                         pelletCount = 1,
@@ -1412,6 +1508,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "gun_shotgun_12g",
                         displayName = "12G Pump-Action Schrotflinte",
                         slot = "Firearm",
+                        weaponClass = "Shotgun",
                         ammoItemId = "ammo_12g",
                         damage = 18,
                         pelletCount = 8,
@@ -1450,6 +1547,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "gun_carbine_556",
                         displayName = "5.56 Karabiner",
                         slot = "Firearm",
+                        weaponClass = "Carbine",
                         ammoItemId = "ammo_556",
                         damage = 56,
                         pelletCount = 1,
@@ -1488,6 +1586,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "gun_dmr_sks",
                         displayName = "7.62 SKS",
                         slot = "Firearm",
+                        weaponClass = "Dmr",
                         ammoItemId = "ammo_762",
                         damage = 68,
                         pelletCount = 1,
@@ -1527,6 +1626,7 @@ namespace ZSE.Core.Simulation
                         weaponId = "gun_sniper_308",
                         displayName = ".308 AWP",
                         slot = "Firearm",
+                        weaponClass = "Sniper",
                         ammoItemId = "ammo_308",
                         damage = 112,
                         pelletCount = 1,

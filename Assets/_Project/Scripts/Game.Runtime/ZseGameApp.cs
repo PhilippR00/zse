@@ -613,7 +613,8 @@ namespace ZSE.Game.Runtime
                 traderId,
                 offerId,
                 _traderCatalog,
-                _itemsConfig);
+                _itemsConfig,
+                CurrentProgressionModifiers);
 
             if (result.Succeeded)
             {
@@ -832,7 +833,8 @@ namespace ZSE.Game.Runtime
                 stationType,
                 _bunkerConfig,
                 preferredPath,
-                CurrentProgressionModifiers);
+                CurrentProgressionModifiers,
+                _crewAndSkillsConfig?.LevelCurve);
 
             if (result.Succeeded)
             {
@@ -984,6 +986,24 @@ namespace ZSE.Game.Runtime
             }
 
             return result;
+        }
+
+        public void DismissSkillTreeMigrationNotice()
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null || _session.Profile == null)
+            {
+                return;
+            }
+
+            if (!_session.Profile.HasPendingSkillTreeMigrationNotice)
+            {
+                return;
+            }
+
+            _session.Profile.DismissSkillTreeMigrationNotice();
+            SyncActiveProfileFromSessionAndSave("HINWEIS BESTÄTIGT");
+            NotifyStateChanged();
         }
 
         public SectorDefinition GetSelectedSector()

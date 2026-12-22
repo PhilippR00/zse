@@ -131,8 +131,8 @@ namespace ZSE.Tests.EditMode
             Assert.That(profile.Stash.GetCount("loot_scrap_metal"), Is.EqualTo(0));
             Assert.That(profile.Stash.GetCount("loot_electronics"), Is.EqualTo(0));
 
-            // Upgrade Medbay 1 -> 2 -> 3 via Player Level (XP >= 1000 => Level 3): consumes 0 credits & 0 materials!
-            profile.AddXp(1000);
+            // Upgrade Medbay 1 -> 2 -> 3 via Player Level (progressive curve Lv 3 = 1550 XP): consumes 0 credits & 0 materials!
+            profile.AddXp(PlayerLevelCurve.Default.GetTotalXpForLevel(3));
             Assert.That(bunkerCfg.ComputePlayerLevel(profile.Xp), Is.EqualTo(3));
             int creditsBeforeMed = profile.Credits;
 

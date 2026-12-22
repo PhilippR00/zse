@@ -98,11 +98,17 @@ namespace ZSE.Tests.EditMode
 
             var profile = new PlayerProfileState(itemsCfg);
             profile.AddCredits(2000);
-            profile.AddXp(2500);
+            profile.AddXp(csCfg.LevelCurve.GetTotalXpForLevel(15));
             Assert.That(CrewSystem.TryHireRole(profile, "crew_weapons", csCfg).Succeeded, Is.True);
-            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_pistol_control", csCfg).Succeeded, Is.True);
-            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_crowbar_impact", csCfg).Succeeded, Is.True);
-            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_bow_precision", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_firearms_handling", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_firearms_handling", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_firearms_handling", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_firearms_sightline", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_carbine_556_basics", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_carbine_556_basics", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_carbine_556_basics", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_carbine_556_auto", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_melee_basics", csCfg).Succeeded, Is.True);
             PlayerProgressionModifiers mods = SkillTreeSystem.ComputeModifiers(profile, csCfg);
 
             WeaponStatsSnapshot baseCarbine = WeaponStatsSnapshot.FromWeaponCatalog(catalog, "gun_carbine_556", WeaponAttachmentFlags.None);
@@ -389,7 +395,10 @@ namespace ZSE.Tests.EditMode
                 ProfileCatalogState restored = ProfileSaveSerializer.DeserializeCatalog(jsonA);
                 ProfileSaveRecord r = restored.FindById("drakton");
                 Assert.That(r, Is.Not.Null);
-                Assert.That(r.SchemaVersion, Is.EqualTo(5));
+                Assert.That(r.SchemaVersion, Is.EqualTo(6));
+                Assert.That(r.SkillTreeVersion, Is.EqualTo(ProfileSaveRecord.CurrentSkillTreeVersion));
+                Assert.That(r.PendingSkillTreeMigrationNotice, Is.True);
+                Assert.That(r.SkillRanks.Count, Is.EqualTo(0));
                 Assert.That(r.LastLoadout.MeleeWeaponId, Is.EqualTo("melee_fire_axe"));
                 Assert.That(r.LastLoadout.FirearmWeaponId, Is.EqualTo("gun_carbine_556"));
                 Assert.That(r.LastLoadout.AmmoItemId, Is.EqualTo("ammo_556"));

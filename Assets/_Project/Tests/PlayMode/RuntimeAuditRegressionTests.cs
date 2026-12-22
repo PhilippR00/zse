@@ -32,7 +32,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(JsonConfigLoader.LoadSurvival(null).MaxHunger, Is.EqualTo(100.0f));
             Assert.That(JsonConfigLoader.LoadTraderCatalog(null).Traders.Count, Is.EqualTo(3));
             Assert.That(JsonConfigLoader.LoadBunkerAndCrafting(null).Stations.Count, Is.EqualTo(3));
-            Assert.That(JsonConfigLoader.LoadCrewAndSkills(null).Skills.Count, Is.EqualTo(9));
+            Assert.That(JsonConfigLoader.LoadCrewAndSkills(null).Skills.Count, Is.EqualTo(44));
         }
 
         [UnityTest]

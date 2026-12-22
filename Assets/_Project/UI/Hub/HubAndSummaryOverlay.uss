@@ -265,6 +265,10 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     border-color: var(--zse-border-moss);
 }
 
+.xp-panel-max {
+    border-color: var(--zse-border-amber);
+}
+
 .xp-panel-header {
     flex-direction: row;
     justify-content: space-between;
@@ -278,13 +282,17 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     align-items: center;
     flex-shrink: 1;
     min-width: 0;
+    margin-right: var(--zse-space-3);
 }
 
 .xp-level-label {
     color: var(--zse-text-primary);
-    font-size: var(--zse-font-xl);
+    font-size: var(--zse-font-lg);
     -unity-font-style: bold;
-    letter-spacing: 1.5px;
+    letter-spacing: 1.1px;
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
 }
 
 .level-up-badge {
@@ -297,7 +305,8 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     color: var(--zse-tritium);
     font-size: var(--zse-font-xs);
     -unity-font-style: bold;
-    letter-spacing: 1.2px;
+    letter-spacing: 1.1px;
+    flex-shrink: 0;
 }
 
 .xp-run-gain-label {
@@ -328,6 +337,10 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
 
 .xp-bar-fill-levelup {
     background-color: var(--zse-tritium);
+}
+
+.xp-bar-fill-max {
+    background-color: var(--zse-amber);
 }
 
 .xp-panel-footer {

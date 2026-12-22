@@ -410,9 +410,45 @@ namespace ZSE.Core.Simulation
 
         public PlayerSurvivalState Survival { get; }
         public InfectionState Infection { get; }
+        public PlayerProgressionModifiers ProgressionModifiers { get; internal set; } = PlayerProgressionModifiers.Identity;
+        public int BaseMaxHealth { get; internal set; } = 100;
         public ActiveRaidLoadout Loadout { get; internal set; }
         public RaidExtractionState ExtractionState { get; internal set; }
         public CoopPlayerRaidOutcome Outcome { get; internal set; }
+
+        public void ApplyProgressionModifiers(PlayerProgressionModifiers modifiers)
+        {
+            PlayerProgressionModifiers oldMods = ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
+            PlayerProgressionModifiers newMods = modifiers ?? PlayerProgressionModifiers.Identity;
+            int oldBonus = oldMods.MaxHpBonus;
+            int newBonus = newMods.MaxHpBonus;
+            ProgressionModifiers = newMods;
+            Survival?.ApplyProgressionModifiers(newMods);
+            Infection?.ApplyProgressionModifiers(newMods);
+
+            if (newBonus != oldBonus)
+            {
+                float oldMax = MaxHealth;
+                float newMax = Math.Max(1f, BaseMaxHealth + newBonus);
+                bool wasFull = Health >= oldMax - 0.01f;
+                MaxHealth = newMax;
+                if (LifeState == PlayerLifeState.Alive)
+                {
+                    if (wasFull)
+                    {
+                        Health = newMax;
+                    }
+                    else if (newMax > oldMax)
+                    {
+                        Health = Math.Min(newMax, Health + (newMax - oldMax));
+                    }
+                    else
+                    {
+                        Health = Math.Min(newMax, Health);
+                    }
+                }
+            }
+        }
 
         public bool IsExtracting => ExtractionState != null && ExtractionState.IsExtracting;
         public bool IsExtractingLoud => IsExtracting && ExtractionState.ActiveZone != null && ExtractionState.ActiveZone.EmitsAlarmNoise;
@@ -459,6 +495,7 @@ namespace ZSE.Core.Simulation
             Infection = new InfectionState(infectionConfig ?? InfectionConfig.Default());
 
             MaxHealth = Math.Max(1f, SimMath.SanitizeFinite(maxHealth, 100f));
+            BaseMaxHealth = Math.Max(1, (int)Math.Round(MaxHealth, MidpointRounding.AwayFromZero));
             Health = MaxHealth;
             MaxLegStamina = Math.Max(1f, SimMath.SanitizeFinite(maxLegStamina, 100f));
             MaxArmStamina = Math.Max(1f, SimMath.SanitizeFinite(maxArmStamina, 100f));
@@ -668,6 +705,7 @@ namespace ZSE.Core.Simulation
                 float newMax = Math.Max(1f, SimMath.SanitizeFinite(maxHealthOverride.Value, oldMax));
                 bool wasFull = p.Health >= oldMax - 0.01f;
                 p.MaxHealth = newMax;
+                p.BaseMaxHealth = Math.Max(1, (int)Math.Round(newMax, MidpointRounding.AwayFromZero) - p.ProgressionModifiers.MaxHpBonus);
                 p.Health = wasFull ? newMax : Math.Min(p.Health, newMax);
             }
 
@@ -736,19 +774,35 @@ namespace ZSE.Core.Simulation
                 }
 
                 p.Infection.ForceCureFromExternalConsumption();
-                feedbackDe = "Gegenmittel injiziert — Infektion geheilt!";
+                int antidoteHealed = 0;
+                PlayerProgressionModifiers cureMods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
+                if (cureMods.AntidoteHealHp > 0 && p.LifeState == PlayerLifeState.Alive)
+                {
+                    int effectiveAntidoteHeal = Math.Max(
+                        1,
+                        (int)Math.Round(cureMods.AntidoteHealHp * cureMods.HealAmountMultiplier, MidpointRounding.AwayFromZero));
+                    float hpBefore = p.Health;
+                    HealParticipant(clientId, effectiveAntidoteHeal);
+                    antidoteHealed = (int)Math.Round(p.Health - hpBefore, MidpointRounding.AwayFromZero);
+                }
+
+                feedbackDe = antidoteHealed > 0
+                    ? $"Gegenmittel injiziert — Infektion geheilt (+{antidoteHealed} HP)!"
+                    : "Gegenmittel injiziert — Infektion geheilt!";
                 return true;
             }
 
+            PlayerProgressionModifiers mods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
             bool isBleeding = p.Survival != null && p.Survival.IsBleeding;
+            bool effectiveStopsBleeding = def.StopsBleeding || (mods.MedkitCuresBleeding && def.Category == ItemCategory.Medical && def.HealHp > 0);
             bool canHeal = def.HealHp > 0 && p.Health < p.MaxHealth - 0.01f;
             bool canEat = def.RestoreHunger > 0f && p.Survival != null && p.Survival.Hunger < p.Survival.Config.MaxHunger - 0.5f;
             bool canDrink = def.RestoreThirst > 0f && p.Survival != null && p.Survival.Thirst < p.Survival.Config.MaxThirst - 0.5f;
-            bool useful = (def.StopsBleeding && isBleeding) || canHeal || canEat || canDrink;
+            bool useful = (effectiveStopsBleeding && isBleeding) || canHeal || canEat || canDrink;
 
             if (!useful)
             {
-                if (def.StopsBleeding && !isBleeding && def.HealHp <= 0)
+                if (effectiveStopsBleeding && !isBleeding && def.HealHp <= 0)
                 {
                     feedbackDe = "Keine aktive Blutung.";
                 }
@@ -778,22 +832,28 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            bool stoppedBleed = def.StopsBleeding && p.Survival != null && p.Survival.StopBleeding();
-            if (def.RestoreHunger > 0f && p.Survival != null)
+            bool stoppedBleed = effectiveStopsBleeding && p.Survival != null && p.Survival.StopBleeding();
+            float restoreMul = mods.ConsumableRestoreMultiplier;
+            float hungerRestored = def.RestoreHunger > 0f ? def.RestoreHunger * restoreMul : 0f;
+            float thirstRestored = def.RestoreThirst > 0f ? def.RestoreThirst * restoreMul : 0f;
+            if (hungerRestored > 0f && p.Survival != null)
             {
-                p.Survival.RestoreHunger(def.RestoreHunger);
+                p.Survival.RestoreHunger(hungerRestored);
             }
 
-            if (def.RestoreThirst > 0f && p.Survival != null)
+            if (thirstRestored > 0f && p.Survival != null)
             {
-                p.Survival.RestoreThirst(def.RestoreThirst);
+                p.Survival.RestoreThirst(thirstRestored);
             }
 
             int healed = 0;
             if (def.HealHp > 0)
             {
+                int effectiveHeal = mods.HealAmountMultiplier > 1.001f
+                    ? Math.Max(1, (int)Math.Round(def.HealHp * mods.HealAmountMultiplier, MidpointRounding.AwayFromZero))
+                    : def.HealHp;
                 float hpBefore = p.Health;
-                HealParticipant(clientId, def.HealHp);
+                HealParticipant(clientId, effectiveHeal);
                 healed = (int)Math.Round(p.Health - hpBefore, MidpointRounding.AwayFromZero);
             }
 
@@ -809,13 +869,13 @@ namespace ZSE.Core.Simulation
             {
                 feedbackDe = $"{def.DisplayName} genutzt (+{healed} HP).";
             }
-            else if (def.RestoreHunger > 0f)
+            else if (hungerRestored > 0f)
             {
-                feedbackDe = $"{def.DisplayName} gegessen (+{def.RestoreHunger:0} Hunger).";
+                feedbackDe = $"{def.DisplayName} gegessen (+{hungerRestored:0} Hunger).";
             }
-            else if (def.RestoreThirst > 0f)
+            else if (thirstRestored > 0f)
             {
-                feedbackDe = $"{def.DisplayName} getrunken (+{def.RestoreThirst:0} Durst).";
+                feedbackDe = $"{def.DisplayName} getrunken (+{thirstRestored:0} Durst).";
             }
             else
             {
@@ -893,7 +953,8 @@ namespace ZSE.Core.Simulation
             bool causesInfection = false,
             double bleedRoll01 = 0.0,
             double infectionRoll01 = 0.0,
-            RaidOutcome deathOutcomeIfFatal = RaidOutcome.Died)
+            RaidOutcome deathOutcomeIfFatal = RaidOutcome.Died,
+            bool applyArmorMitigation = false)
         {
             CoopRaidParticipantState p = GetParticipant(clientId);
             if (p == null || p.LifeState != PlayerLifeState.Alive || float.IsNaN(amount) || float.IsInfinity(amount) || amount <= 0f)
@@ -901,18 +962,31 @@ namespace ZSE.Core.Simulation
                 return new CoopDamageResult(false, 0f, p != null ? p.LifeState : PlayerLifeState.Dead, false, false, false, false);
             }
 
+            PlayerProgressionModifiers mods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
+            float effectiveAmount = applyArmorMitigation && mods.IncomingDamageMultiplier < 0.999f
+                ? Math.Max(1f, amount * mods.IncomingDamageMultiplier)
+                : amount;
+
             float before = p.Health;
-            p.Health = Math.Max(0f, p.Health - amount);
+            p.Health = Math.Max(0f, p.Health - effectiveAmount);
             float applied = Math.Max(0f, before - p.Health);
 
             if (causesBleed)
             {
-                p.Survival.ApplyBiteBleedWithRoll(p.Survival.Config.DefaultBiteBleedChance, bleedRoll01);
+                float bleedChance = Math.Clamp(
+                    p.Survival.Config.DefaultBiteBleedChance - p.Survival.ProgressionModifiers.BiteBleedChanceReduction,
+                    0f,
+                    1f);
+                p.Survival.ApplyBiteBleedWithRoll(bleedChance, bleedRoll01);
             }
 
             if (causesInfection)
             {
-                p.Infection.ApplyBiteWithRoll(p.Infection.Config.DefaultBiteInfectionChance, infectionRoll01);
+                float infectionChance = Math.Clamp(
+                    p.Infection.Config.DefaultBiteInfectionChance - p.Infection.BiteInfectionChanceReduction,
+                    0f,
+                    1f);
+                p.Infection.ApplyBiteWithRoll(infectionChance, infectionRoll01);
             }
 
             bool interrupted = false;
@@ -1077,8 +1151,55 @@ namespace ZSE.Core.Simulation
             }
 
             p.ArmStamina = Math.Max(0f, p.ArmStamina - amount);
-            p.ArmStaminaRegenDelayRemaining = Math.Max(0f, SimMath.SanitizeFinite(regenDelaySeconds, 0.65f));
+            float delayMul = (p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity).ArmStaminaRegenDelayMultiplier;
+            p.ArmStaminaRegenDelayRemaining = Math.Max(0f, SimMath.SanitizeFinite(regenDelaySeconds, 0.65f)) * delayMul;
             return true;
+        }
+
+        public void NotifyMeleeKill(ulong clientId)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || p.LifeState != PlayerLifeState.Alive)
+            {
+                return;
+            }
+
+            float refund = (p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity).MeleeKillArmStaminaRefund;
+            if (refund > 0f)
+            {
+                p.ArmStamina = Math.Min(p.MaxArmStamina, p.ArmStamina + refund);
+            }
+        }
+
+        public void DrainArmStaminaWithResistance(ulong clientId, float amount, float regenDelaySeconds = 0.65f)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || p.LifeState != PlayerLifeState.Alive || float.IsNaN(amount) || float.IsInfinity(amount) || amount <= 0f)
+            {
+                return;
+            }
+
+            PlayerProgressionModifiers mods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
+            float effectiveAmount = amount * mods.BruiserStaminaDrainMultiplier;
+            p.ArmStamina = Math.Max(0f, p.ArmStamina - effectiveAmount);
+            p.ArmStaminaRegenDelayRemaining = Math.Max(0f, SimMath.SanitizeFinite(regenDelaySeconds, 0.65f)) * mods.ArmStaminaRegenDelayMultiplier;
+        }
+
+        public WeaponStatsSnapshot GetWeaponStatsSnapshot(ulong clientId, ActiveWeaponSlot slot, WeaponCatalogConfig weaponCatalog = null)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+            if (p == null)
+            {
+                return catalog.BuildWeaponStatsSnapshot(
+                    slot == ActiveWeaponSlot.Firearm ? "gun_pistol_9mm" : "melee_crowbar",
+                    WeaponAttachmentFlags.None,
+                    PlayerProgressionModifiers.Identity);
+            }
+
+            string weaponId = slot == ActiveWeaponSlot.Firearm ? p.ActiveFirearmWeaponId : p.ActiveMeleeWeaponId;
+            WeaponAttachmentFlags atts = slot == ActiveWeaponSlot.Firearm ? p.ActiveAttachments : WeaponAttachmentFlags.None;
+            return catalog.BuildWeaponStatsSnapshot(weaponId, atts, p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity);
         }
 
         /// <summary>
@@ -1254,7 +1375,8 @@ namespace ZSE.Core.Simulation
                 bool requested = p.ReportedSprintRequested && p.LocomotionIntentAgeSeconds <= LocomotionIntentTimeoutSeconds;
 
                 float max = Math.Min(p.MaxLegStamina, combatConfig.PlayerMaxMoveStamina);
-                float drainMul = 1.0f;
+                PlayerProgressionModifiers mods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
+                float drainMul = mods.SprintStaminaDrainMultiplier;
                 if (p.Survival != null)
                 {
                     if (p.Survival.EffectiveMaxMoveStamina > 0.5f)
@@ -1262,7 +1384,7 @@ namespace ZSE.Core.Simulation
                         max = Math.Min(max, p.Survival.EffectiveMaxMoveStamina);
                     }
 
-                    drainMul = p.Survival.CurrentSprintStaminaMultiplier;
+                    drainMul *= p.Survival.CurrentSprintStaminaMultiplier;
                 }
 
                 float stamina = p.LegStamina;
@@ -1277,7 +1399,9 @@ namespace ZSE.Core.Simulation
                     drainMul,
                     ref stamina,
                     ref delay,
-                    ref wasSprinting);
+                    ref wasSprinting,
+                    mods.LegStaminaRegenMultiplier,
+                    mods.LegStaminaRegenDelayMultiplier);
                 p.LegStamina = stamina;
                 p.LegStaminaRegenDelayRemaining = delay;
                 p.IsSprinting = sprinting;
@@ -1336,7 +1460,8 @@ namespace ZSE.Core.Simulation
 
                             if (regenDt > 0f)
                             {
-                                p.ArmStamina = Math.Min(cap, p.ArmStamina + (safeRegenRate * regenDt));
+                                float regenMul = (p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity).ArmStaminaRegenMultiplier;
+                                p.ArmStamina = Math.Min(cap, p.ArmStamina + (safeRegenRate * regenMul * regenDt));
                             }
                         }
 
@@ -1401,7 +1526,8 @@ namespace ZSE.Core.Simulation
                 if (p.Survival != null)
                 {
                     SurvivalTickResult surv = p.Survival.TickRemoteParticipant(safeDt, p.Loadout, p.Infection, _itemsConfig, weaponCatalog);
-                    p.MaxHealth = Math.Clamp(surv.EffectiveMaxHp, 1, 100);
+                    int maxHealthCap = Math.Max(100, p.BaseMaxHealth + (p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity).MaxHpBonus);
+                    p.MaxHealth = Math.Clamp(surv.EffectiveMaxHp, 1, maxHealthCap);
                     if (p.Health > p.MaxHealth)
                     {
                         p.Health = p.MaxHealth;
@@ -1650,7 +1776,10 @@ namespace ZSE.Core.Simulation
             }
 
             WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
-            WeaponStatsSnapshot snap = catalog.BuildWeaponStatsSnapshot(p.ActiveFirearmWeaponId, p.ActiveAttachments);
+            WeaponStatsSnapshot snap = catalog.BuildWeaponStatsSnapshot(
+                p.ActiveFirearmWeaponId,
+                p.ActiveAttachments,
+                p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity);
             if (!snap.CanToggleFireMode)
             {
                 newMode = snap.NormalizeFireMode(p.ActiveFireMode);
@@ -1680,7 +1809,10 @@ namespace ZSE.Core.Simulation
             }
 
             WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
-            WeaponStatsSnapshot snap = catalog.BuildWeaponStatsSnapshot(p.ActiveFirearmWeaponId, p.ActiveAttachments);
+            WeaponStatsSnapshot snap = catalog.BuildWeaponStatsSnapshot(
+                p.ActiveFirearmWeaponId,
+                p.ActiveAttachments,
+                p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity);
             if (!snap.SupportsFireMode(mode))
             {
                 return false;

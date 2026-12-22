@@ -113,15 +113,16 @@ namespace ZSE.Tests.PlayMode
                 "Workbench filter must hide Medbay recipes (Issue #11).");
             Assert.That(hubUi.Root.Query(className: "craft-card-workbench").ToList().Count, Is.EqualTo(wbCardsAll));
 
-            // Issue #12: Character tab renamed to FÄHIGKEITEN + single-column discipline tabs
+            // Issue #12 / Progression v2: Character tab FÄHIGKEITEN with 4 discipline tabs + firearms weapon filter
             ClickButton(hubUi.Root.Q<Button>("tab-character"));
             yield return null;
-            Assert.That(hubUi.Root.Q<Button>("skill-tab-stealth"), Is.Not.Null, "Missing #skill-tab-stealth (Issue #12).");
-            Assert.That(hubUi.Root.Q<Button>("skill-tab-combat"), Is.Not.Null, "Missing #skill-tab-combat (Issue #12).");
-            Assert.That(hubUi.Root.Q<Button>("skill-tab-tech"), Is.Not.Null, "Missing #skill-tab-tech (Issue #12).");
-            ClickButton(hubUi.Root.Q<Button>("skill-tab-combat"));
+            Assert.That(hubUi.Root.Q<Button>("skill-tab-firearms"), Is.Not.Null, "Missing #skill-tab-firearms (Progression v2).");
+            Assert.That(hubUi.Root.Q<Button>("skill-tab-melee"), Is.Not.Null, "Missing #skill-tab-melee (Progression v2).");
+            Assert.That(hubUi.Root.Q<Button>("skill-tab-stealth"), Is.Not.Null, "Missing #skill-tab-stealth (Progression v2).");
+            Assert.That(hubUi.Root.Q<Button>("skill-tab-logistics"), Is.Not.Null, "Missing #skill-tab-logistics (Progression v2).");
+            ClickButton(hubUi.Root.Q<Button>("skill-tab-melee"));
             yield return null;
-            Assert.That(hubUi.Root.Q<Button>("skill-tab-combat").ClassListContains("filter-pill-active"), Is.True);
+            Assert.That(hubUi.Root.Q<Button>("skill-tab-melee").ClassListContains("filter-pill-active"), Is.True);
 
             // Issue #8: Pack unlimited ammo (>48), medkit, food, water into Backpack & Secure Container in Hub Loadout
             ClickButton(hubUi.Root.Q<Button>("tab-loadout"));

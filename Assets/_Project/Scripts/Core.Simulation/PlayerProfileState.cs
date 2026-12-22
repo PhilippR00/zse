@@ -44,6 +44,8 @@ namespace ZSE.Core.Simulation
         public int CrewCount { get; private set; } = 1;
         public int RecruitedCrewCount => _recruitedCrewRoles.Count;
         public bool IsCrewUndersupplied { get; private set; }
+        public int SkillTreeVersion { get; private set; } = ProfileSaveRecord.CurrentSkillTreeVersion;
+        public bool HasPendingSkillTreeMigrationNotice { get; private set; }
         public InventoryContainer Stash { get; }
         public InventoryGrid StashGrid { get; private set; }
         public InventoryGrid LoadoutBackpackGrid { get; private set; }
@@ -911,6 +913,11 @@ namespace ZSE.Core.Simulation
             _skillRanks.Clear();
         }
 
+        public void DismissSkillTreeMigrationNotice()
+        {
+            HasPendingSkillTreeMigrationNotice = false;
+        }
+
         public int GetTotalSpentSkillPoints(CrewAndSkillsConfig config = null)
         {
             int total = 0;
@@ -1235,6 +1242,8 @@ namespace ZSE.Core.Simulation
             IsCrewUndersupplied = record.IsCrewUndersupplied && _recruitedCrewRoles.Count > 0;
 
             _skillRanks.Clear();
+            bool needsSkillMigration = record.SkillTreeVersion < ProfileSaveRecord.CurrentSkillTreeVersion;
+            bool hadLegacySkills = false;
             if (record.SkillRanks != null)
             {
                 for (int i = 0; i < record.SkillRanks.Count; i++)
@@ -1242,9 +1251,24 @@ namespace ZSE.Core.Simulation
                     SkillRankSaveData sk = record.SkillRanks[i];
                     if (!string.IsNullOrWhiteSpace(sk.SkillId) && sk.Rank > 0)
                     {
-                        _skillRanks[sk.SkillId.Trim()] = sk.Rank;
+                        hadLegacySkills = true;
+                        if (!needsSkillMigration)
+                        {
+                            _skillRanks[sk.SkillId.Trim()] = sk.Rank;
+                        }
                     }
                 }
+            }
+
+            if (needsSkillMigration)
+            {
+                SkillTreeVersion = ProfileSaveRecord.CurrentSkillTreeVersion;
+                HasPendingSkillTreeMigrationNotice = record.PendingSkillTreeMigrationNotice || hadLegacySkills;
+            }
+            else
+            {
+                SkillTreeVersion = record.SkillTreeVersion;
+                HasPendingSkillTreeMigrationNotice = record.PendingSkillTreeMigrationNotice;
             }
 
             if (record.LoadoutBackpackPlacements != null && record.LoadoutBackpackPlacements.Count > 0)

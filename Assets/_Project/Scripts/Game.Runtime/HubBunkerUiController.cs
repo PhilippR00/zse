@@ -45,6 +45,15 @@ namespace ZSE.Game.Runtime
         Mods = 5
     }
 
+    public enum FirearmsSkillFilter
+    {
+        All = 0,
+        Cqb9mm = 1,
+        Shotgun12g = 2,
+        Carbine556 = 3,
+        Precision = 4
+    }
+
     /// <summary>
     /// Thin UI Toolkit presentation controller for the Main Menu / Profile Selector
     /// and the full-window 8-tab Tarkov-style Bunker Hub.
@@ -348,12 +357,16 @@ namespace ZSE.Game.Runtime
         private Button _craftingFilterMedbayBtn;
         private CraftingStationFilter _craftingStationFilter = CraftingStationFilter.All;
 
-        // Tab 7: Character
+        // Tab 7: Character (Progression v2)
         private Label _charProfileName;
         private Label _charStatusPill;
+        private VisualElement _charLevelBox;
         private Label _charLevelLabel;
         private Label _charXpDetail;
         private VisualElement _charXpBarFill;
+        private Label _charXpMetaLine;
+        private VisualElement _charMigrationBanner;
+        private Button _charMigrationDismissBtn;
         private Label _charRaidsValue;
         private Label _charExtractedValue;
         private Label _charDiedValue;
@@ -363,19 +376,23 @@ namespace ZSE.Game.Runtime
         private Label _charDossierIdentityLine;
         private Button _charOpenCrewBtn;
         private Label _charSkillPointsPill;
+        private Label _charBranchSummaryPill;
         private Button _charRespecButton;
         private VisualElement _charFeedbackBanner;
         private Label _charFeedbackText;
+        private Button _skillTabFirearmsBtn;
+        private Button _skillTabMeleeBtn;
         private Button _skillTabStealthBtn;
-        private Button _skillTabCombatBtn;
-        private Button _skillTabTechBtn;
-        private VisualElement _skillBranchPanelStealth;
-        private VisualElement _skillBranchPanelCombat;
-        private VisualElement _skillBranchPanelTech;
-        private VisualElement _skillBranchStealth;
-        private VisualElement _skillBranchCombat;
-        private VisualElement _skillBranchTech;
-        private SkillDiscipline _activeSkillDiscipline = SkillDiscipline.StealthAndSurvival;
+        private Button _skillTabLogisticsBtn;
+        private VisualElement _skillFirearmsFilterBar;
+        private Button _skillFilterAllBtn;
+        private Button _skillFilter9mmBtn;
+        private Button _skillFilter12gBtn;
+        private Button _skillFilter556Btn;
+        private Button _skillFilterPrecisionBtn;
+        private VisualElement _skillTreeContent;
+        private SkillDiscipline _activeSkillDiscipline = SkillDiscipline.Firearms;
+        private FirearmsSkillFilter _activeFirearmsFilter = FirearmsSkillFilter.All;
 
         // Tab 8: Interactive Co-op Lobby
         private Label _coopModePill;
@@ -467,7 +484,7 @@ namespace ZSE.Game.Runtime
         private bool _craftingFeedbackIsWarning;
         private string _crewFeedbackMessage = "Rekrutiere bis zu 4 Spezialisten für permanente Hub- & Raid-Boni. Nach jedem Raid verbraucht die Crew Vorräte aus dem Stash.";
         private bool _crewFeedbackIsWarning;
-        private string _characterFeedbackMessage = "Investiere Skillpunkte (1 SP pro Spieler-Stufe, ab Stufe 1) in 3 Disziplinen. Alle Boni wirken direkt im Hub und im Raid.";
+        private string _characterFeedbackMessage = "Investiere Skillpunkte in 4 Disziplinen (Bonus-SP alle 5 Stufen). Tier II ab 3 · Tier III ab 7 · Tier IV ab 12 Punkten im Baum.";
         private bool _characterFeedbackIsWarning;
 
         public VisualElement Root { get; private set; }
@@ -535,6 +552,7 @@ namespace ZSE.Game.Runtime
         public event Action CrewResupplyRequested;
         public event Action<string> SkillAllocateRequested;
         public event Action SkillRespecRequested;
+        public event Action SkillTreeMigrationNoticeDismissed;
         public event Action<ushort> CoopHostStartRequested;
         public event Action CoopInviteRequested;
         public event Action CoopCopyInviteTokenRequested;
@@ -1402,9 +1420,13 @@ namespace ZSE.Game.Runtime
 
             _charProfileName = Root.Q<Label>("char-profile-name");
             _charStatusPill = Root.Q<Label>("char-status-pill");
+            _charLevelBox = Root.Q("char-level-box");
             _charLevelLabel = Root.Q<Label>("char-level-label");
             _charXpDetail = Root.Q<Label>("char-xp-detail");
             _charXpBarFill = Root.Q("char-xp-bar-fill");
+            _charXpMetaLine = Root.Q<Label>("char-xp-meta-line");
+            _charMigrationBanner = Root.Q("char-migration-banner");
+            _charMigrationDismissBtn = Root.Q<Button>("char-migration-dismiss-btn");
             _charRaidsValue = Root.Q<Label>("char-raids-value");
             _charExtractedValue = Root.Q<Label>("char-extracted-value");
             _charDiedValue = Root.Q<Label>("char-died-value");
@@ -1414,18 +1436,21 @@ namespace ZSE.Game.Runtime
             _charDossierIdentityLine = Root.Q<Label>("char-dossier-identity-line");
             _charOpenCrewBtn = Root.Q<Button>("char-open-crew-btn");
             _charSkillPointsPill = Root.Q<Label>("char-skillpoints-pill");
+            _charBranchSummaryPill = Root.Q<Label>("char-branch-summary-pill");
             _charRespecButton = Root.Q<Button>("char-respec-button");
             _charFeedbackBanner = Root.Q("char-feedback-banner");
             _charFeedbackText = Root.Q<Label>("char-feedback-text");
+            _skillTabFirearmsBtn = Root.Q<Button>("skill-tab-firearms");
+            _skillTabMeleeBtn = Root.Q<Button>("skill-tab-melee");
             _skillTabStealthBtn = Root.Q<Button>("skill-tab-stealth");
-            _skillTabCombatBtn = Root.Q<Button>("skill-tab-combat");
-            _skillTabTechBtn = Root.Q<Button>("skill-tab-tech");
-            _skillBranchPanelStealth = Root.Q("skill-branch-panel-stealth");
-            _skillBranchPanelCombat = Root.Q("skill-branch-panel-combat");
-            _skillBranchPanelTech = Root.Q("skill-branch-panel-tech");
-            _skillBranchStealth = Root.Q("skill-branch-stealth");
-            _skillBranchCombat = Root.Q("skill-branch-combat");
-            _skillBranchTech = Root.Q("skill-branch-tech");
+            _skillTabLogisticsBtn = Root.Q<Button>("skill-tab-logistics");
+            _skillFirearmsFilterBar = Root.Q("skill-firearms-filter-bar");
+            _skillFilterAllBtn = Root.Q<Button>("skill-filter-all");
+            _skillFilter9mmBtn = Root.Q<Button>("skill-filter-9mm");
+            _skillFilter12gBtn = Root.Q<Button>("skill-filter-12g");
+            _skillFilter556Btn = Root.Q<Button>("skill-filter-556");
+            _skillFilterPrecisionBtn = Root.Q<Button>("skill-filter-precision");
+            _skillTreeContent = Root.Q("skill-tree-content");
 
             _coopModePill = Root.Q<Label>("coop-mode-pill");
             _coopTransportPill = Root.Q<Label>("coop-transport-pill");
@@ -1534,13 +1559,20 @@ namespace ZSE.Game.Runtime
             }
             if (_crewResupplyButton != null) _crewResupplyButton.clicked += HandleCrewResupply;
             if (_charOpenCrewBtn != null) _charOpenCrewBtn.clicked += HandleJumpToCrew;
+            if (_charMigrationDismissBtn != null) _charMigrationDismissBtn.clicked += HandleSkillMigrationDismiss;
             if (_charRespecButton != null) _charRespecButton.clicked += HandleSkillRespec;
             if (_craftingFilterAllBtn != null) _craftingFilterAllBtn.clicked += HandleCraftingFilterAll;
             if (_craftingFilterWorkbenchBtn != null) _craftingFilterWorkbenchBtn.clicked += HandleCraftingFilterWorkbench;
             if (_craftingFilterMedbayBtn != null) _craftingFilterMedbayBtn.clicked += HandleCraftingFilterMedbay;
+            if (_skillTabFirearmsBtn != null) _skillTabFirearmsBtn.clicked += HandleSkillTabFirearms;
+            if (_skillTabMeleeBtn != null) _skillTabMeleeBtn.clicked += HandleSkillTabMelee;
             if (_skillTabStealthBtn != null) _skillTabStealthBtn.clicked += HandleSkillTabStealth;
-            if (_skillTabCombatBtn != null) _skillTabCombatBtn.clicked += HandleSkillTabCombat;
-            if (_skillTabTechBtn != null) _skillTabTechBtn.clicked += HandleSkillTabTech;
+            if (_skillTabLogisticsBtn != null) _skillTabLogisticsBtn.clicked += HandleSkillTabLogistics;
+            if (_skillFilterAllBtn != null) _skillFilterAllBtn.clicked += HandleSkillFilterAll;
+            if (_skillFilter9mmBtn != null) _skillFilter9mmBtn.clicked += HandleSkillFilter9mm;
+            if (_skillFilter12gBtn != null) _skillFilter12gBtn.clicked += HandleSkillFilter12g;
+            if (_skillFilter556Btn != null) _skillFilter556Btn.clicked += HandleSkillFilter556;
+            if (_skillFilterPrecisionBtn != null) _skillFilterPrecisionBtn.clicked += HandleSkillFilterPrecision;
             if (_hubTileUnpackBtn != null) _hubTileUnpackBtn.clicked += HandleSelectedLoadoutTileUnpack;
             if (_hubTileUnpackOneBtn != null) _hubTileUnpackOneBtn.clicked += HandleSelectedLoadoutTileUnpackOne;
             if (_hubTileUnpackHalfBtn != null) _hubTileUnpackHalfBtn.clicked += HandleSelectedLoadoutTileUnpackHalf;
@@ -1654,13 +1686,20 @@ namespace ZSE.Game.Runtime
             }
             if (_crewResupplyButton != null) _crewResupplyButton.clicked -= HandleCrewResupply;
             if (_charOpenCrewBtn != null) _charOpenCrewBtn.clicked -= HandleJumpToCrew;
+            if (_charMigrationDismissBtn != null) _charMigrationDismissBtn.clicked -= HandleSkillMigrationDismiss;
             if (_charRespecButton != null) _charRespecButton.clicked -= HandleSkillRespec;
             if (_craftingFilterAllBtn != null) _craftingFilterAllBtn.clicked -= HandleCraftingFilterAll;
             if (_craftingFilterWorkbenchBtn != null) _craftingFilterWorkbenchBtn.clicked -= HandleCraftingFilterWorkbench;
             if (_craftingFilterMedbayBtn != null) _craftingFilterMedbayBtn.clicked -= HandleCraftingFilterMedbay;
+            if (_skillTabFirearmsBtn != null) _skillTabFirearmsBtn.clicked -= HandleSkillTabFirearms;
+            if (_skillTabMeleeBtn != null) _skillTabMeleeBtn.clicked -= HandleSkillTabMelee;
             if (_skillTabStealthBtn != null) _skillTabStealthBtn.clicked -= HandleSkillTabStealth;
-            if (_skillTabCombatBtn != null) _skillTabCombatBtn.clicked -= HandleSkillTabCombat;
-            if (_skillTabTechBtn != null) _skillTabTechBtn.clicked -= HandleSkillTabTech;
+            if (_skillTabLogisticsBtn != null) _skillTabLogisticsBtn.clicked -= HandleSkillTabLogistics;
+            if (_skillFilterAllBtn != null) _skillFilterAllBtn.clicked -= HandleSkillFilterAll;
+            if (_skillFilter9mmBtn != null) _skillFilter9mmBtn.clicked -= HandleSkillFilter9mm;
+            if (_skillFilter12gBtn != null) _skillFilter12gBtn.clicked -= HandleSkillFilter12g;
+            if (_skillFilter556Btn != null) _skillFilter556Btn.clicked -= HandleSkillFilter556;
+            if (_skillFilterPrecisionBtn != null) _skillFilterPrecisionBtn.clicked -= HandleSkillFilterPrecision;
             if (_hubTileUnpackBtn != null) _hubTileUnpackBtn.clicked -= HandleSelectedLoadoutTileUnpack;
             if (_hubTileUnpackOneBtn != null) _hubTileUnpackOneBtn.clicked -= HandleSelectedLoadoutTileUnpackOne;
             if (_hubTileUnpackHalfBtn != null) _hubTileUnpackHalfBtn.clicked -= HandleSelectedLoadoutTileUnpackHalf;
@@ -2123,6 +2162,14 @@ namespace ZSE.Game.Runtime
 
         public SkillDiscipline ActiveSkillDiscipline => _activeSkillDiscipline;
 
+        public void SetFirearmsSkillFilter(FirearmsSkillFilter filter)
+        {
+            _activeFirearmsFilter = filter;
+            RenderCharacterView();
+        }
+
+        public FirearmsSkillFilter ActiveFirearmsSkillFilter => _activeFirearmsFilter;
+
         private void HandleCraftingFilterAll()
         {
             EmitClickFeedback();
@@ -2141,22 +2188,75 @@ namespace ZSE.Game.Runtime
             SetCraftingStationFilter(CraftingStationFilter.Medbay);
         }
 
+        private void HandleSkillTabFirearms()
+        {
+            EmitClickFeedback();
+            SetActiveSkillDiscipline(SkillDiscipline.Firearms);
+        }
+
+        private void HandleSkillTabMelee()
+        {
+            EmitClickFeedback();
+            SetActiveSkillDiscipline(SkillDiscipline.MeleeAndStrength);
+        }
+
         private void HandleSkillTabStealth()
         {
             EmitClickFeedback();
             SetActiveSkillDiscipline(SkillDiscipline.StealthAndSurvival);
         }
 
-        private void HandleSkillTabCombat()
+        private void HandleSkillTabLogistics()
         {
             EmitClickFeedback();
-            SetActiveSkillDiscipline(SkillDiscipline.CombatAndWeapons);
+            SetActiveSkillDiscipline(SkillDiscipline.ScavengingAndLogistics);
         }
 
-        private void HandleSkillTabTech()
+        private void HandleSkillFilterAll()
         {
             EmitClickFeedback();
-            SetActiveSkillDiscipline(SkillDiscipline.ScavengingAndTech);
+            SetFirearmsSkillFilter(FirearmsSkillFilter.All);
+        }
+
+        private void HandleSkillFilter9mm()
+        {
+            EmitClickFeedback();
+            SetFirearmsSkillFilter(FirearmsSkillFilter.Cqb9mm);
+        }
+
+        private void HandleSkillFilter12g()
+        {
+            EmitClickFeedback();
+            SetFirearmsSkillFilter(FirearmsSkillFilter.Shotgun12g);
+        }
+
+        private void HandleSkillFilter556()
+        {
+            EmitClickFeedback();
+            SetFirearmsSkillFilter(FirearmsSkillFilter.Carbine556);
+        }
+
+        private void HandleSkillFilterPrecision()
+        {
+            EmitClickFeedback();
+            SetFirearmsSkillFilter(FirearmsSkillFilter.Precision);
+        }
+
+        private void HandleSkillMigrationDismiss()
+        {
+            EmitClickFeedback();
+            if (_session != null && _session.Profile != null)
+            {
+                _session.Profile.DismissSkillTreeMigrationNotice();
+            }
+
+            if (_catalog != null && _catalog.ActiveProfile != null)
+            {
+                _catalog.ActiveProfile.PendingSkillTreeMigrationNotice = false;
+            }
+
+            SetVisible(_charMigrationBanner, false);
+            SkillTreeMigrationNoticeDismissed?.Invoke();
         }
 
         private void HandleCoopSelectSteamTransport()

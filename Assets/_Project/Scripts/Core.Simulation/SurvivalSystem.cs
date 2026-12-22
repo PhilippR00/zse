@@ -256,12 +256,16 @@ namespace ZSE.Core.Simulation
             }
         }
 
+        public float EffectiveComfortableWeightKg => Config.ComfortableWeightKg + ProgressionModifiers.CarryWeightBonusKg;
+        public float EffectiveHeavyWeightKg => Config.HeavyWeightKg + ProgressionModifiers.CarryWeightBonusKg;
+        public float EffectiveOverweightMaxKg => Config.OverweightMaxKg + ProgressionModifiers.CarryWeightBonusKg;
+
         public EncumbranceLevel WeightLevel
         {
             get
             {
-                if (CurrentCarryWeightKg >= Config.OverweightMaxKg) return EncumbranceLevel.Overweight;
-                if (CurrentCarryWeightKg >= Config.HeavyWeightKg) return EncumbranceLevel.Heavy;
+                if (CurrentCarryWeightKg >= EffectiveOverweightMaxKg) return EncumbranceLevel.Overweight;
+                if (CurrentCarryWeightKg >= EffectiveHeavyWeightKg) return EncumbranceLevel.Heavy;
                 return EncumbranceLevel.Light;
             }
         }
@@ -445,7 +449,10 @@ namespace ZSE.Core.Simulation
         public void ComputeWeightModifiers(float totalWeightKg, out float sprintStaminaMultiplier, out float moveSpeedMultiplier)
         {
             float w = Math.Max(0f, SimMath.SanitizeFinite(totalWeightKg, 0f));
-            if (w <= Config.ComfortableWeightKg)
+            float comfortableKg = EffectiveComfortableWeightKg;
+            float heavyKg = EffectiveHeavyWeightKg;
+            float overweightKg = EffectiveOverweightMaxKg;
+            if (w <= comfortableKg)
             {
                 sprintStaminaMultiplier = 1.0f;
                 moveSpeedMultiplier = 1.0f;
@@ -453,19 +460,19 @@ namespace ZSE.Core.Simulation
             }
 
             float staminaRatio = Math.Clamp(
-                (w - Config.ComfortableWeightKg) / (Config.OverweightMaxKg - Config.ComfortableWeightKg),
+                (w - comfortableKg) / Math.Max(0.1f, overweightKg - comfortableKg),
                 0f,
                 1f);
             sprintStaminaMultiplier = 1.0f + (staminaRatio * (Config.MaxWeightSprintStaminaMultiplier - 1.0f));
 
-            if (w <= Config.HeavyWeightKg)
+            if (w <= heavyKg)
             {
                 moveSpeedMultiplier = 1.0f;
                 return;
             }
 
             float speedRatio = Math.Clamp(
-                (w - Config.HeavyWeightKg) / (Config.OverweightMaxKg - Config.HeavyWeightKg),
+                (w - heavyKg) / Math.Max(0.1f, overweightKg - heavyKg),
                 0f,
                 1f);
             moveSpeedMultiplier = 1.0f - (speedRatio * Config.MaxWeightMoveSpeedPenalty);
@@ -476,7 +483,7 @@ namespace ZSE.Core.Simulation
             InfectionStage infectionStage,
             float totalCarryWeightKg)
         {
-            int baseMaxHp = combatConfig != null ? combatConfig.PlayerMaxHp : 100;
+            int baseMaxHp = (combatConfig != null ? combatConfig.PlayerMaxHp : 100) + ProgressionModifiers.MaxHpBonus;
             float baseMaxMove = combatConfig != null ? combatConfig.PlayerMaxMoveStamina : 100f;
             float baseMaxCombat = combatConfig != null ? combatConfig.PlayerMaxCombatStamina : 100f;
 
@@ -485,8 +492,11 @@ namespace ZSE.Core.Simulation
             CurrentSprintStaminaMultiplier = sprintMul;
             CurrentMoveSpeedMultiplier = speedMul;
 
-            int hpPenalty = ComputeHungerHpCapPenalty() + ComputeInfectionHpCapPenalty(infectionStage);
-            float stamPenalty = ComputeThirstStaminaCapPenalty() + ComputeInfectionStaminaCapPenalty(infectionStage);
+            float capPenaltyMul = ProgressionModifiers.SurvivalCapPenaltyMultiplier;
+            int rawHpPenalty = ComputeHungerHpCapPenalty() + ComputeInfectionHpCapPenalty(infectionStage);
+            float rawStamPenalty = ComputeThirstStaminaCapPenalty() + ComputeInfectionStaminaCapPenalty(infectionStage);
+            int hpPenalty = (int)Math.Round(rawHpPenalty * capPenaltyMul, MidpointRounding.AwayFromZero);
+            float stamPenalty = rawStamPenalty * capPenaltyMul;
 
             EffectiveMaxHp = Math.Clamp(baseMaxHp - hpPenalty, Math.Min(Config.MinEffectiveMaxHp, baseMaxHp), baseMaxHp);
             EffectiveMaxMoveStamina = Math.Clamp(baseMaxMove - stamPenalty, Math.Min(Config.MinEffectiveMaxStamina, baseMaxMove), baseMaxMove);
@@ -601,7 +611,7 @@ namespace ZSE.Core.Simulation
             int bleedApplied = 0;
             if (BleedStacks > 0 && Config.BleedDamagePerSecond > 0f)
             {
-                float rate = Config.BleedDamagePerSecond * (BleedStacks > 1 ? Config.HeavyBleedMultiplier : 1.0f);
+                float rate = Config.BleedDamagePerSecond * (BleedStacks > 1 ? Config.HeavyBleedMultiplier : 1.0f) * ProgressionModifiers.BleedDpsMultiplier;
                 _bleedDamageAccumulator += rate * dt;
                 int wholeDmg = (int)Math.Floor(_bleedDamageAccumulator);
                 if (wholeDmg > 0)
@@ -705,7 +715,7 @@ namespace ZSE.Core.Simulation
                 // 4) Bleeding DoT
                 if (BleedStacks > 0 && Config.BleedDamagePerSecond > 0f && combat != null && !combat.IsDead)
                 {
-                    float rate = Config.BleedDamagePerSecond * (BleedStacks > 1 ? Config.HeavyBleedMultiplier : 1.0f);
+                    float rate = Config.BleedDamagePerSecond * (BleedStacks > 1 ? Config.HeavyBleedMultiplier : 1.0f) * ProgressionModifiers.BleedDpsMultiplier;
                     _bleedDamageAccumulator += rate * dt;
                     int wholeDmg = (int)Math.Floor(_bleedDamageAccumulator);
                     if (wholeDmg > 0)
@@ -757,8 +767,9 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
+            bool stopsBleed = DoesItemStopBleeding(def);
             bool useful = false;
-            if (def.StopsBleeding && IsBleeding)
+            if (stopsBleed && IsBleeding)
             {
                 useful = true;
             }
@@ -783,7 +794,7 @@ namespace ZSE.Core.Simulation
                 return true;
             }
 
-            if (def.StopsBleeding && !IsBleeding && def.HealHp <= 0)
+            if (stopsBleed && !IsBleeding && def.HealHp <= 0)
             {
                 rejectReason = "Keine aktive Blutung.";
             }
@@ -848,7 +859,22 @@ namespace ZSE.Core.Simulation
                     infection.Stage,
                     session.CurrentRaid != null ? session.CurrentRaid.ComputeTotalCarriedWeightKg(session.Config) : CurrentCarryWeightKg);
                 PushModifiersToCombat(combat);
-                return new ItemUseResult(true, false, def.Id, "Gegenmittel injiziert — Infektion geheilt!");
+
+                int antidoteHealed = 0;
+                if (ProgressionModifiers.AntidoteHealHp > 0 && combat != null && !combat.IsDead)
+                {
+                    int effectiveAntidoteHeal = Math.Max(
+                        1,
+                        (int)Math.Round(ProgressionModifiers.AntidoteHealHp * ProgressionModifiers.HealAmountMultiplier, MidpointRounding.AwayFromZero));
+                    int hpBefore = combat.CurrentHp;
+                    combat.Heal(effectiveAntidoteHeal);
+                    antidoteHealed = combat.CurrentHp - hpBefore;
+                }
+
+                string cureFeedback = antidoteHealed > 0
+                    ? $"Gegenmittel injiziert — Infektion geheilt (+{antidoteHealed} HP)!"
+                    : "Gegenmittel injiziert — Infektion geheilt!";
+                return new ItemUseResult(true, false, def.Id, cureFeedback);
             }
 
             if (!CanItemHaveEffect(def, combat, infection, out string noEffectReason))
@@ -865,15 +891,18 @@ namespace ZSE.Core.Simulation
                 return new ItemUseResult(false, false, def.Id, $"{def.DisplayName} nicht mehr verfügbar.");
             }
 
-            bool stoppedBleed = def.StopsBleeding && StopBleeding();
-            if (def.RestoreHunger > 0f)
+            bool stoppedBleed = DoesItemStopBleeding(def) && StopBleeding();
+            float restoreMul = ProgressionModifiers.ConsumableRestoreMultiplier;
+            float hungerRestored = def.RestoreHunger > 0f ? def.RestoreHunger * restoreMul : 0f;
+            float thirstRestored = def.RestoreThirst > 0f ? def.RestoreThirst * restoreMul : 0f;
+            if (hungerRestored > 0f)
             {
-                RestoreHunger(def.RestoreHunger);
+                RestoreHunger(hungerRestored);
             }
 
-            if (def.RestoreThirst > 0f)
+            if (thirstRestored > 0f)
             {
-                RestoreThirst(def.RestoreThirst);
+                RestoreThirst(thirstRestored);
             }
 
             // Recalculate caps BEFORE healing so eating food can lift HP cap first if combined
@@ -908,13 +937,13 @@ namespace ZSE.Core.Simulation
             {
                 feedback = $"{def.DisplayName} genutzt (+{healed} HP).";
             }
-            else if (def.RestoreHunger > 0f)
+            else if (hungerRestored > 0f)
             {
-                feedback = $"{def.DisplayName} gegessen (+{def.RestoreHunger:0} Hunger).";
+                feedback = $"{def.DisplayName} gegessen (+{hungerRestored:0} Hunger).";
             }
-            else if (def.RestoreThirst > 0f)
+            else if (thirstRestored > 0f)
             {
-                feedback = $"{def.DisplayName} getrunken (+{def.RestoreThirst:0} Durst).";
+                feedback = $"{def.DisplayName} getrunken (+{thirstRestored:0} Durst).";
             }
             else
             {
@@ -922,6 +951,17 @@ namespace ZSE.Core.Simulation
             }
 
             return new ItemUseResult(true, false, def.Id, feedback);
+        }
+
+        private bool DoesItemStopBleeding(ItemDefinition def)
+        {
+            if (def == null)
+            {
+                return false;
+            }
+
+            return def.StopsBleeding ||
+                   (ProgressionModifiers.MedkitCuresBleeding && def.Category == ItemCategory.Medical && def.HealHp > 0);
         }
 
         private void PushModifiersToCombat(PlayerCombatState combat)

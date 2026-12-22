@@ -283,6 +283,7 @@ namespace ZSE.Game.Runtime
                 _uiController.CrewResupplyRequested += HandleCrewResupplyRequested;
                 _uiController.SkillAllocateRequested += HandleSkillAllocateRequested;
                 _uiController.SkillRespecRequested += HandleSkillRespecRequested;
+                _uiController.SkillTreeMigrationNoticeDismissed += HandleSkillTreeMigrationNoticeDismissed;
                 _uiController.CoopHostStartRequested += HandleCoopHostStartRequested;
                 _uiController.CoopInviteRequested += HandleCoopInviteRequested;
                 _uiController.CoopCopyInviteTokenRequested += HandleCoopCopyInviteTokenRequested;
@@ -423,6 +424,7 @@ namespace ZSE.Game.Runtime
                 _uiController.CrewResupplyRequested -= HandleCrewResupplyRequested;
                 _uiController.SkillAllocateRequested -= HandleSkillAllocateRequested;
                 _uiController.SkillRespecRequested -= HandleSkillRespecRequested;
+                _uiController.SkillTreeMigrationNoticeDismissed -= HandleSkillTreeMigrationNoticeDismissed;
                 _uiController.CoopHostStartRequested -= HandleCoopHostStartRequested;
                 _uiController.CoopInviteRequested -= HandleCoopInviteRequested;
                 _uiController.CoopCopyInviteTokenRequested -= HandleCoopCopyInviteTokenRequested;
@@ -1104,6 +1106,13 @@ namespace ZSE.Game.Runtime
                     _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
                 }
             }
+        }
+
+        private void HandleSkillTreeMigrationNoticeDismissed()
+        {
+            if (_app == null) return;
+            _app.DismissSkillTreeMigrationNotice();
+            PushStateToUi();
         }
 
         private void HandleCoopLobbyChanged()

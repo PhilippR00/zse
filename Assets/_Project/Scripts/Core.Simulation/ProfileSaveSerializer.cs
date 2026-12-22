@@ -310,8 +310,10 @@ namespace ZSE.Core.Simulation
 
             sb.Append("],\n");
             SimpleJsonCodec.WriteBoolProperty(sb, "isCrewUndersupplied", record.IsCrewUndersupplied && sortedCrew.Count > 0, childIndent, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "skillTreeVersion", record.SkillTreeVersion > 0 ? record.SkillTreeVersion : ProfileSaveRecord.CurrentSkillTreeVersion, childIndent, true);
+            SimpleJsonCodec.WriteBoolProperty(sb, "pendingSkillTreeMigrationNotice", record.PendingSkillTreeMigrationNotice, childIndent, true);
 
-            // Deterministic invested character skill ranks (v4)
+            // Deterministic invested character skill ranks (v4 / v6 skillTreeVersion 2)
             var sortedSkills = BuildSortedSkillRanks(record.SkillRanks);
             SimpleJsonCodec.WriteIndent(sb, childIndent);
             sb.Append("\"skillRanks\": [");
@@ -747,6 +749,11 @@ namespace ZSE.Core.Simulation
                                        SimpleJsonCodec.TryGetBool(obj, "isCrewUndersupplied", out bool parsedUndersupplied) &&
                                        parsedUndersupplied;
 
+            int skillTreeVersion = SimpleJsonCodec.TryGetInt(obj, "skillTreeVersion", out int parsedSkillTreeVersion) && parsedSkillTreeVersion > 0
+                ? parsedSkillTreeVersion
+                : 1;
+            bool pendingSkillTreeMigrationNotice = SimpleJsonCodec.TryGetBool(obj, "pendingSkillTreeMigrationNotice", out bool parsedNotice) && parsedNotice;
+
             var skillRanksList = new List<SkillRankSaveData>();
             if (SimpleJsonCodec.TryGetArray(obj, "skillRanks", out List<object> skillsArray))
             {
@@ -761,6 +768,14 @@ namespace ZSE.Core.Simulation
                         skillRanksList.Add(new SkillRankSaveData(sId.Trim(), sRank));
                     }
                 }
+            }
+
+            if (skillTreeVersion < ProfileSaveRecord.CurrentSkillTreeVersion)
+            {
+                bool hadLegacySkills = skillRanksList.Count > 0;
+                skillRanksList.Clear();
+                skillTreeVersion = ProfileSaveRecord.CurrentSkillTreeVersion;
+                pendingSkillTreeMigrationNotice = hadLegacySkills;
             }
 
             record = new ProfileSaveRecord
@@ -810,6 +825,8 @@ namespace ZSE.Core.Simulation
                 TraderReputation = traderRepList,
                 RecruitedCrewRoles = crewRolesList,
                 IsCrewUndersupplied = isCrewUndersupplied,
+                SkillTreeVersion = skillTreeVersion,
+                PendingSkillTreeMigrationNotice = pendingSkillTreeMigrationNotice,
                 SkillRanks = skillRanksList
             };
 

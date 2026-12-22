@@ -593,7 +593,10 @@ namespace ZSE.Game.Runtime
             // Classic over-the-shoulder WASD strafe & forward/back relative to facing yaw
             float dt = Time.deltaTime;
             Vector3 moveDirection = ComputeFacingRelativeDirection(moveInput);
-            float postureSpeedMul = _isCrouching ? 0.60f : 1.0f;
+            float crouchSpeedMul = (_combatBridge != null && _combatBridge.CombatState != null && _combatBridge.CombatState.ProgressionModifiers != null)
+                ? _combatBridge.CombatState.ProgressionModifiers.CrouchSpeedMultiplier
+                : 1.0f;
+            float postureSpeedMul = _isCrouching ? (0.60f * crouchSpeedMul) : 1.0f;
             float slowMul = (_combatBridge != null && _combatBridge.CombatState != null)
                 ? _combatBridge.CombatState.ActiveMoveSlowMultiplier
                 : 1.0f;

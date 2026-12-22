@@ -64,7 +64,7 @@ namespace ZSE.Core.Simulation
     [Serializable]
     public sealed class BunkerAndCraftingConfigData
     {
-        public int xpPerPlayerLevel = 500;
+        public int xpPerPlayerLevel = 650;
         public int medbayLevel1TreatmentCostCredits = 200;
         public int medbayLevel2TreatmentCostCredits = 140;
         public int medbayLevel3TreatmentCostCredits = 90;
@@ -198,9 +198,9 @@ namespace ZSE.Core.Simulation
             Recipes = recipes ?? Array.Empty<CraftingRecipeDefinition>();
         }
 
-        public int ComputePlayerLevel(int xp)
+        public int ComputePlayerLevel(int xp, PlayerLevelCurve levelCurve = null)
         {
-            return (Math.Max(0, xp) / XpPerPlayerLevel) + 1;
+            return (levelCurve ?? PlayerLevelCurve.Default).ComputeLevel(xp);
         }
 
         public int GetHubTreatmentCostCredits(int medbayLevel, int fallbackBaseCost = 200, PlayerProgressionModifiers progressionModifiers = null)
@@ -324,7 +324,7 @@ namespace ZSE.Core.Simulation
             }
 
             return new BunkerAndCraftingConfig(
-                data.xpPerPlayerLevel > 0 ? data.xpPerPlayerLevel : 500,
+                data.xpPerPlayerLevel > 0 ? data.xpPerPlayerLevel : 650,
                 data.medbayLevel1TreatmentCostCredits,
                 data.medbayLevel2TreatmentCostCredits,
                 data.medbayLevel3TreatmentCostCredits,
@@ -355,7 +355,7 @@ namespace ZSE.Core.Simulation
         {
             var data = new BunkerAndCraftingConfigData
             {
-                xpPerPlayerLevel = 500,
+                xpPerPlayerLevel = 650,
                 medbayLevel1TreatmentCostCredits = 200,
                 medbayLevel2TreatmentCostCredits = 140,
                 medbayLevel3TreatmentCostCredits = 90,
@@ -975,13 +975,14 @@ namespace ZSE.Core.Simulation
             PlayerProfileState profile,
             BunkerStationType stationType,
             BunkerAndCraftingConfig config,
-            PlayerProgressionModifiers progressionModifiers = null)
+            PlayerProgressionModifiers progressionModifiers = null,
+            PlayerLevelCurve levelCurve = null)
         {
             BunkerAndCraftingConfig cfg = config ?? BunkerAndCraftingConfig.Default();
             BunkerStationDefinition def = cfg.GetStation(stationType);
             int currentLevel = profile != null ? profile.GetBunkerStationLevel(stationType) : 0;
             int maxLevel = def != null ? def.MaxLevel : 3;
-            int playerLevel = profile != null ? cfg.ComputePlayerLevel(profile.Xp) : 1;
+            int playerLevel = profile != null ? (levelCurve ?? PlayerLevelCurve.Default).ComputeLevel(profile.Xp) : 1;
 
             if (def == null || currentLevel >= maxLevel)
             {
@@ -1048,7 +1049,8 @@ namespace ZSE.Core.Simulation
             BunkerStationType stationType,
             BunkerAndCraftingConfig config,
             BunkerUpgradePath preferredPath = BunkerUpgradePath.Auto,
-            PlayerProgressionModifiers progressionModifiers = null)
+            PlayerProgressionModifiers progressionModifiers = null,
+            PlayerLevelCurve levelCurve = null)
         {
             if (profile == null)
             {
@@ -1057,7 +1059,7 @@ namespace ZSE.Core.Simulation
 
             BunkerAndCraftingConfig cfg = config ?? BunkerAndCraftingConfig.Default();
             BunkerStationDefinition def = cfg.GetStation(stationType);
-            BunkerUpgradeEvaluation eval = EvaluateStationUpgrade(profile, stationType, cfg, progressionModifiers);
+            BunkerUpgradeEvaluation eval = EvaluateStationUpgrade(profile, stationType, cfg, progressionModifiers, levelCurve);
 
             if (eval.IsMaxLevel || eval.NextTier == null)
             {

@@ -1828,8 +1828,8 @@ namespace ZSE.Game.Runtime
             bool infected = IsCurrentlyInfected();
             int credits = profile != null ? profile.Credits : (active != null ? active.Credits : 0);
             int xp = profile != null ? profile.Xp : (active != null ? active.Xp : 0);
-            int playerLevel = bCfg.ComputePlayerLevel(xp);
             CrewAndSkillsConfig csCfg = _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default();
+            int playerLevel = bCfg.ComputePlayerLevel(xp, csCfg.LevelCurve);
             PlayerProgressionModifiers mods = SkillTreeSystem.ComputeModifiers(profile, csCfg);
             int treatmentCost = bCfg.GetHubTreatmentCostCredits(medbayLevel, _hubTreatmentCostCredits, mods);
 
@@ -1870,7 +1870,7 @@ namespace ZSE.Game.Runtime
                 };
             }
             RenderBunkerUpgradeControls(
-                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Workbench, bCfg, mods),
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Workbench, bCfg, mods, csCfg.LevelCurve),
                 _bunkerWorkbenchReq,
                 _bunkerUpgradeWorkbenchBtn,
                 iCfg);
@@ -1914,7 +1914,7 @@ namespace ZSE.Game.Runtime
                 _bunkerMedbayTreatButton.SetEnabled(infected && credits >= treatmentCost);
             }
             RenderBunkerUpgradeControls(
-                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Medbay, bCfg, mods),
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Medbay, bCfg, mods, csCfg.LevelCurve),
                 _bunkerMedbayReq,
                 _bunkerUpgradeMedbayBtn,
                 iCfg);
@@ -1941,7 +1941,7 @@ namespace ZSE.Game.Runtime
                 };
             }
             RenderBunkerUpgradeControls(
-                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Garage, bCfg, mods),
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Garage, bCfg, mods, csCfg.LevelCurve),
                 _bunkerGarageReq,
                 _bunkerUpgradeGarageBtn,
                 iCfg);

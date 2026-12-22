@@ -143,14 +143,14 @@ namespace ZSE.Tests.Headless
             Assert.That(klara.Description, Does.Not.Contain("9mm"));
             Assert.That(klara.Description, Does.Not.Contain("Brechstangen"));
 
-            SkillDefinition meleeSkill = crewFromJson.FindSkillById("skill_crowbar_impact");
+            SkillDefinition meleeSkill = crewFromJson.FindSkillById("skill_melee_basics");
             Assert.That(meleeSkill, Is.Not.Null);
             Assert.That(meleeSkill.DisplayName, Is.EqualTo("Nahkampf-Wucht"));
             Assert.That(meleeSkill.Description, Does.Not.Contain("Brechstange"));
 
-            SkillDefinition firearmSkill = crewFromJson.FindSkillById("skill_pistol_control");
+            SkillDefinition firearmSkill = crewFromJson.FindSkillById("skill_firearms_handling");
             Assert.That(firearmSkill, Is.Not.Null);
-            Assert.That(firearmSkill.DisplayName, Is.EqualTo("Schusswaffen-Beherrschung"));
+            Assert.That(firearmSkill.DisplayName, Is.EqualTo("Waffenhandhabung"));
             Assert.That(firearmSkill.Description, Does.Not.Contain("9mm"));
         }
 

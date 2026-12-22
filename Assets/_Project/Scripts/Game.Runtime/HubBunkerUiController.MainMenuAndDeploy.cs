@@ -234,9 +234,9 @@ namespace ZSE.Game.Runtime
             PlayerProgressionModifiers mods = SkillTreeSystem.ComputeModifiers(profile, csCfg);
 
             bool anyBunkerUpgradeAffordable = profile != null && (
-                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Workbench, bCfg, mods).CanUpgrade ||
-                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Medbay, bCfg, mods).CanUpgrade ||
-                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Garage, bCfg, mods).CanUpgrade ||
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Workbench, bCfg, mods, csCfg.LevelCurve).CanUpgrade ||
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Medbay, bCfg, mods, csCfg.LevelCurve).CanUpgrade ||
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Garage, bCfg, mods, csCfg.LevelCurve).CanUpgrade ||
                 BunkerProgressionService.EvaluateVehicleUnlock(profile, bCfg, mods).CanUnlock);
             if (_tabAlertBunker != null)
             {
@@ -418,7 +418,8 @@ namespace ZSE.Game.Runtime
 
             if (_deployTempoValue != null)
             {
-                _deployTempoValue.text = selected.RaidTempoLabel;
+                string xpTag = "XP ×" + selected.XpMultiplier.ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',');
+                _deployTempoValue.text = string.Format(CultureInfo.InvariantCulture, "{0} · {1}", selected.RaidTempoLabel, xpTag);
             }
 
             if (_deployAccessValue != null)

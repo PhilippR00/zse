@@ -357,7 +357,8 @@ namespace ZSE.Core.Simulation
             int rawDamage,
             CombatHitZone hitZone,
             string weaponId,
-            bool isMelee)
+            bool isMelee,
+            float armorPenetrationBonus = 0f)
         {
             if (rawDamage <= 0)
             {
@@ -369,15 +370,39 @@ namespace ZSE.Core.Simulation
                 return new ArmorMitigationResult(rawDamage, false);
             }
 
+            float safePen = Math.Max(0f, SimMath.SanitizeFinite(armorPenetrationBonus, 0f));
             if (IsArmorPiercingWeapon(weaponId))
             {
-                int pierced = Math.Max(1, (int)Math.Round(rawDamage * (1f - ArmorPiercingReduction)));
+                float effectiveReduction = Math.Clamp(ArmorPiercingReduction - safePen, 0f, 0.95f);
+                int pierced = Math.Max(1, (int)Math.Round(rawDamage * (1f - effectiveReduction)));
                 return new ArmorMitigationResult(pierced, false);
             }
 
-            float reduction = Math.Clamp(config.BodyArmorDamageReduction, 0f, 0.95f);
+            float reduction = Math.Clamp(config.BodyArmorDamageReduction - safePen, 0f, 0.95f);
             int reduced = Math.Max(1, (int)Math.Round(rawDamage * (1f - reduction)));
-            return new ArmorMitigationResult(reduced, true);
+            return new ArmorMitigationResult(reduced, reduction > 0.05f);
+        }
+    }
+
+    public static class EnemyArmorRules
+    {
+        public static ArmorMitigationResult EvaluateZombieHit(
+            EnemyArchetype archetype,
+            EnemyArchetypeConfig config,
+            int rawDamage,
+            CombatHitZone hitZone,
+            string weaponId,
+            bool isMelee,
+            float armorPenetrationBonus = 0f)
+        {
+            return ZombieArmorMitigationRules.EvaluateZombieHit(
+                archetype,
+                config,
+                rawDamage,
+                hitZone,
+                weaponId,
+                isMelee,
+                armorPenetrationBonus);
         }
     }
 

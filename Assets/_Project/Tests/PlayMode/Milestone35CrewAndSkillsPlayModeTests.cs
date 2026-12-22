@@ -53,7 +53,7 @@ namespace ZSE.Tests.PlayMode
             session.ConfigureCrewAndSkills(csCfg);
 
             session.Profile.AddCredits(2500);
-            session.Profile.AddXp(1500); // Level 4 -> 4 Skill Points
+            session.Profile.AddXp(2750); // Level 4 -> 4 Skill Points (Progression v2)
 
             void RefreshUi()
             {
@@ -168,42 +168,48 @@ namespace ZSE.Tests.PlayMode
             Assert.That(CrewSystem.GetSupplyStatus(session.Profile), Is.EqualTo(CrewSupplyStatus.Supplied));
             Assert.That(rootVisualElement.Q<Label>("crew-supply-status-pill").text, Does.Contain("VERSORGT"));
 
-            // 2. CHARAKTER TAB: Learn skills in all 3 branches, verify live bonuses, then Respec!
+            // 2. CHARAKTER TAB: Learn skills in all 4 disciplines, verify live bonuses & dynamic respec!
             ClickButton(rootVisualElement.Q<Button>("tab-character"));
             simulate.FrameUpdate();
             Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Character));
 
             Assert.That(rootVisualElement.Q<Label>("char-skillpoints-pill").text, Does.Contain("FREIE PUNKTE: 4"));
+            Assert.That(ui.ActiveSkillDiscipline, Is.EqualTo(SkillDiscipline.Firearms));
 
+            ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_firearms_handling"));
+            simulate.FrameUpdate();
+            ClickButton(rootVisualElement.Q<Button>("skill-tab-melee"));
+            simulate.FrameUpdate();
+            ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_melee_basics"));
+            simulate.FrameUpdate();
+            ClickButton(rootVisualElement.Q<Button>("skill-tab-stealth"));
+            simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_silent_step"));
             simulate.FrameUpdate();
-            ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_infection_resistance"));
-            simulate.FrameUpdate();
-            ClickButton(rootVisualElement.Q<Button>("skill-tab-combat"));
-            simulate.FrameUpdate();
-            ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_crowbar_impact"));
-            simulate.FrameUpdate();
-            ClickButton(rootVisualElement.Q<Button>("skill-tab-tech"));
+            ClickButton(rootVisualElement.Q<Button>("skill-tab-logistics"));
             simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_fast_scavenge"));
             simulate.FrameUpdate();
 
+            Assert.That(session.Profile.GetSkillRank("skill_firearms_handling"), Is.EqualTo(1));
+            Assert.That(session.Profile.GetSkillRank("skill_melee_basics"), Is.EqualTo(1));
             Assert.That(session.Profile.GetSkillRank("skill_silent_step"), Is.EqualTo(1));
-            Assert.That(session.Profile.GetSkillRank("skill_crowbar_impact"), Is.EqualTo(1));
-            Assert.That(session.Profile.GetSkillRank("skill_infection_resistance"), Is.EqualTo(1));
             Assert.That(session.Profile.GetSkillRank("skill_fast_scavenge"), Is.EqualTo(1));
             Assert.That(rootVisualElement.Q<Label>("char-skillpoints-pill").text, Does.Contain("FREIE PUNKTE: 0"));
             Assert.That(rootVisualElement.Q("char-active-bonuses-list").childCount, Is.GreaterThanOrEqualTo(6));
 
-            // Respec skills -> credits deducted, 4 SP returned!
+            // Respec skills -> dynamic cost (100 + 25*4 = 200 CR) deducted, 4 SP returned!
+            int expectedRespecCost = csCfg.ComputeRespecCostCredits(4);
             int creditsBeforeRespec = session.Profile.Credits;
             Button respecBtn = rootVisualElement.Q<Button>("char-respec-button");
             Assert.That(respecBtn, Is.Not.Null);
             Assert.That(respecBtn.enabledSelf, Is.True);
+            Assert.That(respecBtn.text, Does.Contain($"{expectedRespecCost} CR"));
             ClickButton(respecBtn);
             simulate.FrameUpdate();
 
-            Assert.That(session.Profile.Credits, Is.EqualTo(creditsBeforeRespec - csCfg.RespecCostCredits));
+            Assert.That(session.Profile.Credits, Is.EqualTo(creditsBeforeRespec - expectedRespecCost));
+            Assert.That(session.Profile.GetSkillRank("skill_firearms_handling"), Is.EqualTo(0));
             Assert.That(session.Profile.GetSkillRank("skill_silent_step"), Is.EqualTo(0));
             Assert.That(rootVisualElement.Q<Label>("char-skillpoints-pill").text, Does.Contain("FREIE PUNKTE: 4"));
 
@@ -260,7 +266,7 @@ namespace ZSE.Tests.PlayMode
                 string profilesDir = Path.Combine(tempRoot, "profiles");
                 Directory.CreateDirectory(profilesDir);
 
-                // Seed a legacy Schema v3 DRAKTON profile (XP 620 => Level 2 => 2 SP derived on load!)
+                // Seed a legacy Schema v3 DRAKTON profile (XP 650 => Level 2 => 2 SP derived on load in v2!)
                 const string legacyV3ProfileJson = @"{
   ""schemaVersion"": 3,
   ""profileId"": ""drakton"",
@@ -268,7 +274,7 @@ namespace ZSE.Tests.PlayMode
   ""createdUtc"": ""2026-12-15T12:00:00Z"",
   ""lastPlayedUtc"": ""2026-12-15T20:45:00Z"",
   ""credits"": 2400,
-  ""xp"": 620,
+  ""xp"": 650,
   ""raidsCompleted"": 4,
   ""raidsExtracted"": 4,
   ""raidsDied"": 0,
@@ -325,7 +331,7 @@ namespace ZSE.Tests.PlayMode
                 Assert.That(app.ActiveProfile, Is.Not.Null);
                 Assert.That(app.ActiveProfile.DisplayName, Is.EqualTo("DRAKTON"));
 
-                // Derived skill points from existing 620 XP => Level 2 => 2 SP
+                // Derived skill points from existing 650 XP => Level 2 => 2 SP
                 SkillPointSummary sp = SkillTreeSystem.ComputeSkillPoints(app.Session.Profile, app.CrewAndSkillsConfig);
                 Assert.That(sp.PlayerLevel, Is.EqualTo(2));
                 Assert.That(sp.AvailablePoints, Is.EqualTo(2));
@@ -333,23 +339,24 @@ namespace ZSE.Tests.PlayMode
                 // Baseline Hub treatment cost (Medbay 1, no Medic) == 200 CR
                 Assert.That(app.HubTreatmentCostCredits, Is.EqualTo(200));
 
-                // Recruit Medic + Weapons + Armor + Cook, allocate 2 skills (Infektions-Resistenz + Brechstangen-Wucht)
+                // Recruit Medic + Weapons + Armor + Cook, allocate 2 Tier-1 skills (Nahkampf-Wucht + Lautloser Schritt)
                 Assert.That(app.TryHireCrewRole("crew_medic").Succeeded, Is.True);
                 Assert.That(app.TryHireCrewRole("crew_weapons").Succeeded, Is.True);
                 Assert.That(app.TryHireCrewRole("crew_armor").Succeeded, Is.True);
                 Assert.That(app.TryHireCrewRole("crew_cook").Succeeded, Is.True);
-                Assert.That(app.TryAllocateSkill("skill_infection_resistance").Succeeded, Is.True);
-                Assert.That(app.TryAllocateSkill("skill_crowbar_impact").Succeeded, Is.True);
+                Assert.That(app.TryAllocateSkill("skill_melee_basics").Succeeded, Is.True);
+                Assert.That(app.TryAllocateSkill("skill_silent_step").Succeeded, Is.True);
 
                 // Medic (-20%) immediately drops Hub treatment cost from 200 CR to 160 CR!
                 Assert.That(app.HubTreatmentCostCredits, Is.EqualTo(160));
 
-                // Verify Schema v4 persisted on disk
+                // Verify Schema v6 persisted on disk
                 var verifyStore = new ProfileSaveStore(tempRoot);
                 ProfileCatalogState diskCat = verifyStore.LoadCatalog();
                 ProfileSaveRecord diskDrakton = diskCat.FindById("drakton");
                 Assert.That(diskDrakton, Is.Not.Null);
                 Assert.That(diskDrakton.SchemaVersion, Is.EqualTo(ProfileSaveRecord.CurrentSchemaVersion));
+                Assert.That(diskDrakton.SkillTreeVersion, Is.EqualTo(ProfileSaveRecord.CurrentSkillTreeVersion));
                 Assert.That(diskDrakton.RecruitedCrewRoles.Count, Is.EqualTo(4));
                 Assert.That(diskDrakton.SkillRanks.Count, Is.EqualTo(2));
 
@@ -369,11 +376,11 @@ namespace ZSE.Tests.PlayMode
                 Assert.That(coordinator, Is.Not.Null);
                 Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
 
-                // 1) Infection timer extended: 420s base + 30s (Medic) + 25s (Infektions-Resistenz) = 475s!
+                // 1) Infection timer extended: 420s base + 30s (Medic) = 450s!
                 Assert.That(coordinator.Infection.ForceInfect(), Is.True);
-                Assert.That(coordinator.Infection.RemainingSeconds, Is.EqualTo(475.0).Within(1.5));
+                Assert.That(coordinator.Infection.RemainingSeconds, Is.EqualTo(450.0).Within(1.5));
 
-                // 2) Combat melee damage boosted (+10% Weapons + 10% Brechstangen-Wucht = +20% -> 34 * 1.20 = 41)
+                // 2) Combat melee damage boosted (+10% Weapons + 6% Nahkampf-Wucht = +16% -> 34 * 1.16 = 39)
                 AttackAttemptResult meleeHit = coordinator.CombatBridge.RequestAttack(Vector3.forward);
                 Assert.That(meleeHit.Succeeded, Is.True);
                 Assert.That(meleeHit.Damage, Is.GreaterThan(34));

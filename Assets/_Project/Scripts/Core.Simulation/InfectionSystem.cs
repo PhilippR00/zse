@@ -73,6 +73,7 @@ namespace ZSE.Core.Simulation
         public bool IsZombified => Stage == InfectionStage.Zombified;
         public double RemainingSeconds { get; private set; }
         public double BonusTimerSeconds { get; private set; }
+        public float BiteInfectionChanceReduction { get; private set; }
         public double EffectiveMaxTimerSeconds => Config.InfectionTimerSeconds + BonusTimerSeconds;
         public int BiteInfectionsTriggered { get; private set; }
         public int AntidotesUsed { get; private set; }
@@ -100,6 +101,7 @@ namespace ZSE.Core.Simulation
             Stage = InfectionStage.Clean;
             RemainingSeconds = 0.0;
             BonusTimerSeconds = 0.0;
+            BiteInfectionChanceReduction = 0.0f;
             BiteInfectionsTriggered = 0;
             AntidotesUsed = 0;
         }
@@ -107,6 +109,7 @@ namespace ZSE.Core.Simulation
         public void ApplyProgressionModifiers(PlayerProgressionModifiers modifiers)
         {
             BonusTimerSeconds = modifiers != null ? Math.Max(0.0, modifiers.InfectionTimerBonusSeconds) : 0.0;
+            BiteInfectionChanceReduction = modifiers != null ? Math.Clamp(modifiers.BiteInfectionChanceReduction, 0f, 0.90f) : 0f;
         }
 
         /// <summary>
@@ -115,9 +118,10 @@ namespace ZSE.Core.Simulation
         /// </summary>
         public bool ApplyBiteDeterministic(float? biteChanceOverride = null)
         {
-            float chance = biteChanceOverride.HasValue
+            float baseChance = biteChanceOverride.HasValue
                 ? Math.Clamp(biteChanceOverride.Value, 0f, 1f)
                 : Config.DefaultBiteInfectionChance;
+            float chance = Math.Clamp(baseChance - BiteInfectionChanceReduction, 0f, 1f);
 
             double roll01 = NextUnitDouble();
             return ApplyBiteWithRoll(chance, roll01);
