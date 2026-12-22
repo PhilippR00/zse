@@ -1,0 +1,20 @@
+﻿{
+  "scene": "Map04_Klinik",
+  "textureCount": 264,
+  "editorTextureMemoryMB": 688.97,
+  "estimatedGpuVramMB": 344.48,
+  "totalRenderers": 20388,
+  "totalTriangles": 7972877,
+  "poiCount": 10,
+  "walkableArchetypeCount": 43,
+  "fakeFillerCount": 0,
+  "pavedZoneCount": 9,
+  "vehicleCount": 63,
+  "distinctVehicleTypes": 10,
+  "vignetteCount": 13,
+  "navMeshTriangles": 27094,
+  "navMeshWalkablePois": 10,
+  "navMeshWalkableHouses": 43,
+  "helipadCount": 1,
+  "threeStoryPoiCount": 2
+}
