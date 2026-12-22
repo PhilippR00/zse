@@ -5414,19 +5414,19 @@ public static class WorldCompilerEditor
                 frameMatName = "Mat_MetalDark";
                 break;
             case "industrial_lab":
-                groundMatName = "Mat_Concrete";
+                groundMatName = "Mat_V4_Plaster_OldTownCream";
                 upperMatName = "Mat_V4_Plaster_OldTownCream";
                 roofMatName = "Mat_V4_RoofSlate_Weathered";
                 frameMatName = "Mat_MetalDark";
                 break;
             case "concrete_panel":
-                groundMatName = "Mat_Concrete";
+                groundMatName = "Mat_V4_Plaster_Weathered";
                 upperMatName = "Mat_V4_Plaster_Weathered";
                 roofMatName = "Mat_Roof_BitumenFlat";
                 frameMatName = "Mat_Trim_Zinc";
                 break;
             case "corrugated_industrial":
-                groundMatName = "Mat_Concrete";
+                groundMatName = "Mat_CorrugatedMetal";
                 upperMatName = "Mat_CorrugatedMetal";
                 roofMatName = "Mat_V4_RoofSlate_Weathered";
                 frameMatName = "Mat_MetalDark";

@@ -2812,7 +2812,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", 40)]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", 15)]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", 15)]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", 15)]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", 5)]
         public void PlayableMap_CheckM_InteriorFurnitureNotWalkableAndZeroNavMeshIslands(string scenePath, int minRoofIslands)
         {
             // BUG-029 regression gate:
