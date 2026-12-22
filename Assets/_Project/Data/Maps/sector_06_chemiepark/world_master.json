@@ -206,19 +206,23 @@
         "widthMeters": 3.8,
         "points": [
           [
-            214,
+            242,
             266
           ],
           [
-            214,
-            300
+            242,
+            286
           ],
           [
-            312,
-            300
+            306,
+            286
           ],
           [
-            312,
+            306,
+            356
+          ],
+          [
+            317,
             356
           ]
         ]
@@ -228,15 +232,15 @@
         "widthMeters": 3.6,
         "points": [
           [
-            312,
-            356
+            322,
+            364
           ],
           [
-            272,
+            322,
             434
           ],
           [
-            222,
+            234,
             434
           ]
         ]
@@ -246,16 +250,16 @@
         "widthMeters": 3.6,
         "points": [
           [
-            348,
-            356
-          ],
-          [
-            388,
+            343,
             356
           ],
           [
             424,
-            336
+            356
+          ],
+          [
+            424,
+            343
           ]
         ]
       }
@@ -1148,18 +1152,18 @@
       "kind": "commercial_yard",
       "surface": "concrete",
       "center": [
-        231.62,
+        233.38,
         434.0
       ],
       "sizeMeters": [
-        71.25,
+        67.75,
         100
       ],
       "rotationY": 0,
       "linkedPoiId": "poi_serum_labor",
       "polygon": [
         [
-          196,
+          199.5,
           384
         ],
         [
@@ -1171,7 +1175,7 @@
           484
         ],
         [
-          196,
+          199.5,
           484
         ]
       ],
@@ -1208,11 +1212,11 @@
       "kind": "commercial_yard",
       "surface": "concrete",
       "center": [
-        171.88,
+        164.88,
         358.38
       ],
       "sizeMeters": [
-        80.25,
+        66.25,
         107.25
       ],
       "rotationY": 0,
@@ -1223,11 +1227,11 @@
           304.75
         ],
         [
-          212,
+          198,
           304.75
         ],
         [
-          212,
+          198,
           412
         ],
         [
@@ -1322,6 +1326,121 @@
       ]
     },
     {
+      "id": "pz_tanklager_ost",
+      "name": "Silo-Auffangwanne Ost (6 Drucksilos)",
+      "kind": "industrial_yard",
+      "surface": "concrete",
+      "center": [
+        440.05,
+        325.0
+      ],
+      "sizeMeters": [
+        95.9,
+        46
+      ],
+      "rotationY": 0,
+      "linkedPoiId": null,
+      "polygon": [
+        [
+          392.1,
+          302
+        ],
+        [
+          488,
+          302
+        ],
+        [
+          488,
+          348
+        ],
+        [
+          392.1,
+          348
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_ostring_werk"
+      ],
+      "containedBuildingIds": [],
+      "accessDriveways": [
+        {
+          "id": "acc_tank_o_w",
+          "roadId": "r_ostring_werk",
+          "start": [
+            392.1,
+            325
+          ],
+          "end": [
+            408,
+            325
+          ],
+          "widthMeters": 7.5
+        }
+      ]
+    },
+    {
+      "id": "pz_werkstor_sued_apron",
+      "name": "Werkstor Süd Vorplatz & Kontroll-Zufahrt",
+      "kind": "forecourt",
+      "surface": "asphalt",
+      "center": [
+        332.0,
+        162.0
+      ],
+      "sizeMeters": [
+        36.0,
+        38.0
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_werkstor_sued",
+      "polygon": [
+        [
+          312.5,
+          168.0
+        ],
+        [
+          328.0,
+          141.0
+        ],
+        [
+          348.0,
+          152.0
+        ],
+        [
+          348.0,
+          178.0
+        ],
+        [
+          314.0,
+          178.0
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_werksachse_ns",
+        "r_ostring_werk"
+      ],
+      "containedBuildingIds": [
+        "poi_werkstor_sued"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_werkstor_s",
+          "roadId": "r_ostring_werk",
+          "start": [
+            336.0,
+            145.4
+          ],
+          "end": [
+            336.0,
+            160.0
+          ],
+          "widthMeters": 7.0
+        }
+      ]
+    },
+    {
       "id": "pz_b54_abfahrt_hof",
       "name": "B54-Sperrposten & Silo-Hof Ost",
       "kind": "commercial_yard",
@@ -1398,7 +1517,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "industrial_lab",
+      "paletteId": "clinic_panels",
       "damageLevel": "cracked",
       "clutterSeed": 6001,
       "lotType": "industrial_yard",
@@ -1421,7 +1540,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "exposed_concrete",
       "damageLevel": "cracked",
       "clutterSeed": 6002,
       "lotType": "utility_kiosk",
@@ -1444,7 +1563,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_rust",
       "damageLevel": "cracked",
       "clutterSeed": 6003,
       "lotType": "industrial_yard",
@@ -1467,7 +1586,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "clinker_terracotta",
+      "paletteId": "clinker_dark",
       "damageLevel": "intact",
       "clutterSeed": 6004,
       "lotType": "garage_annex",
@@ -1490,7 +1609,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "industrial_rust",
+      "paletteId": "corrugated_rust",
       "damageLevel": "cracked",
       "clutterSeed": 6005,
       "lotType": "military_yard",
@@ -1513,7 +1632,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "clinker_dark",
       "damageLevel": "boarded",
       "clutterSeed": 6006,
       "lotType": "utility_kiosk",
@@ -1536,7 +1655,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "clinic_panels",
       "damageLevel": "cracked",
       "clutterSeed": 6007,
       "lotType": "industrial_yard",
@@ -1559,7 +1678,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "military_olive",
+      "paletteId": "corrugated_bluegrey",
       "damageLevel": "cracked",
       "clutterSeed": 6008,
       "lotType": "military_yard",
@@ -1582,7 +1701,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_rust",
       "damageLevel": "cracked",
       "clutterSeed": 6100,
       "lotType": "industrial_yard",
@@ -1660,7 +1779,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "industrial_lab",
+      "paletteId": "exposed_concrete",
       "damageLevel": "cracked",
       "clutterSeed": 6101,
       "lotType": "industrial_yard",
@@ -1727,7 +1846,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "exposed_concrete",
       "damageLevel": "cracked",
       "clutterSeed": 6102,
       "lotType": "utility_kiosk",
@@ -1794,7 +1913,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_rust",
       "damageLevel": "cracked",
       "clutterSeed": 6103,
       "lotType": "industrial_yard",
@@ -1872,7 +1991,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "clinker_slate",
+      "paletteId": "clinker_dark",
       "damageLevel": "cracked",
       "clutterSeed": 6104,
       "lotType": "garage_annex",
@@ -1954,7 +2073,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "industrial_rust",
+      "paletteId": "corrugated_bluegrey",
       "damageLevel": "cracked",
       "clutterSeed": 6105,
       "lotType": "military_yard",
@@ -2025,7 +2144,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "industrial_lab",
+      "paletteId": "clinic_panels",
       "damageLevel": "cracked",
       "clutterSeed": 7000,
       "lotType": "industrial_yard",
@@ -2048,7 +2167,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "exposed_concrete",
       "damageLevel": "intact",
       "clutterSeed": 7001,
       "lotType": "utility_kiosk",
@@ -2071,7 +2190,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "clinic_panels",
       "damageLevel": "cracked",
       "clutterSeed": 7002,
       "lotType": "industrial_yard",
@@ -2094,7 +2213,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "clinker_dark",
       "damageLevel": "intact",
       "clutterSeed": 7003,
       "lotType": "utility_kiosk",
@@ -2117,7 +2236,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_steel",
       "damageLevel": "cracked",
       "clutterSeed": 7004,
       "lotType": "industrial_yard",
@@ -2140,7 +2259,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "exposed_concrete",
       "damageLevel": "intact",
       "clutterSeed": 7005,
       "lotType": "utility_kiosk",
@@ -2163,7 +2282,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "industrial_rust",
+      "paletteId": "corrugated_rust",
       "damageLevel": "cracked",
       "clutterSeed": 7006,
       "lotType": "industrial_yard",
@@ -2186,7 +2305,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "industrial_rust",
+      "paletteId": "corrugated_bluegrey",
       "damageLevel": "intact",
       "clutterSeed": 7007,
       "lotType": "industrial_yard",
@@ -2209,7 +2328,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "exposed_concrete",
       "damageLevel": "cracked",
       "clutterSeed": 7008,
       "lotType": "utility_kiosk",
@@ -2232,7 +2351,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_rust",
       "damageLevel": "intact",
       "clutterSeed": 7009,
       "lotType": "industrial_yard",
@@ -2255,7 +2374,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "exposed_concrete",
       "damageLevel": "intact",
       "clutterSeed": 7011,
       "lotType": "utility_kiosk",
@@ -2278,7 +2397,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "exposed_concrete",
       "damageLevel": "cracked",
       "clutterSeed": 7012,
       "lotType": "industrial_yard",
@@ -2301,7 +2420,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_rust",
       "damageLevel": "intact",
       "clutterSeed": 7013,
       "lotType": "industrial_yard",
@@ -2324,7 +2443,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "military_olive",
+      "paletteId": "corrugated_bluegrey",
       "damageLevel": "intact",
       "clutterSeed": 7017,
       "lotType": "military_yard",
@@ -2347,7 +2466,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_bluegrey",
       "damageLevel": "cracked",
       "clutterSeed": 8000,
       "lotType": "industrial_yard",
@@ -2425,7 +2544,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "clinker_dark",
       "damageLevel": "intact",
       "clutterSeed": 8001,
       "lotType": "utility_kiosk",
@@ -2496,7 +2615,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "industrial_lab",
+      "paletteId": "clinic_panels",
       "damageLevel": "intact",
       "clutterSeed": 8002,
       "lotType": "industrial_yard",
@@ -2567,7 +2686,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "industrial_lab",
+      "paletteId": "exposed_concrete",
       "damageLevel": "cracked",
       "clutterSeed": 8003,
       "lotType": "industrial_yard",
@@ -2638,7 +2757,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "clinker_dark",
       "damageLevel": "intact",
       "clutterSeed": 8004,
       "lotType": "utility_kiosk",
@@ -2705,7 +2824,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_steel",
       "damageLevel": "intact",
       "clutterSeed": 8005,
       "lotType": "industrial_yard",
@@ -2783,7 +2902,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "industrial_rust",
+      "paletteId": "corrugated_rust",
       "damageLevel": "cracked",
       "clutterSeed": 8006,
       "lotType": "military_yard",

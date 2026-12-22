@@ -6,7 +6,7 @@
   "minHeightMeters": 5.768,
   "maxHeightMeters": 28.4522,
   "maxTerrainSlopeDegrees": 43.15,
-  "meanTerrainSlopeDegrees": 5.16,
+  "meanTerrainSlopeDegrees": 5.1,
   "heightmapFile": "terrain_heightmap.raw",
   "splatmapFile": "terrain_splatmap.png",
   "pois": {
@@ -32,7 +32,7 @@
         16.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.85
+      "padElevationMeters": 11.3
     },
     "poi_leitstand": {
       "center": [
@@ -44,7 +44,7 @@
         14.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.1
+      "padElevationMeters": 12.5
     },
     "poi_werksfeuerwehr": {
       "center": [
@@ -56,7 +56,7 @@
         14.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.15
+      "padElevationMeters": 11.5
     },
     "poi_gefahrstoff_lager": {
       "center": [
@@ -68,7 +68,7 @@
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.75
+      "padElevationMeters": 10.95
     },
     "poi_tank_pumpstation": {
       "center": [
@@ -80,7 +80,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.8
+      "padElevationMeters": 11.5
     },
     "poi_werkstor_sued": {
       "center": [
@@ -116,7 +116,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.1
+      "padElevationMeters": 10.35
     },
     "poi_lkw_waage": {
       "center": [
@@ -167,7 +167,7 @@
         546.0,
         242.0
       ],
-      "elevationMeters": 9.25
+      "elevationMeters": 9.2744
     },
     "ex_quiet_nord_werk": {
       "position": [
@@ -202,7 +202,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.65
+      "padElevationMeters": 11.7
     },
     "ch_trafo_1": {
       "center": [
@@ -214,7 +214,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.85
+      "padElevationMeters": 11.3
     },
     "ch_wartung_1": {
       "center": [
@@ -226,7 +226,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.75
+      "padElevationMeters": 10.95
     },
     "ch_fw_garage": {
       "center": [
@@ -238,7 +238,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.15
+      "padElevationMeters": 11.5
     },
     "ch_cont_1": {
       "center": [
@@ -250,7 +250,7 @@
         6.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 12.15
+      "padElevationMeters": 11.5
     },
     "ch_trafo_2": {
       "center": [
@@ -262,7 +262,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.8
+      "padElevationMeters": 11.5
     },
     "ch_mod_w": {
       "center": [
@@ -274,7 +274,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.1
+      "padElevationMeters": 12.5
     },
     "ch_cont_2": {
       "center": [
@@ -286,7 +286,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.1
+      "padElevationMeters": 10.35
     },
     "ch_p01": {
       "center": [
@@ -370,7 +370,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.65
+      "padElevationMeters": 11.7
     },
     "ch_d_2": {
       "center": [
@@ -382,7 +382,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.65
+      "padElevationMeters": 11.7
     },
     "ch_d_3": {
       "center": [
@@ -394,7 +394,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.1
+      "padElevationMeters": 12.5
     },
     "ch_d_4": {
       "center": [
@@ -406,7 +406,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.1
+      "padElevationMeters": 12.5
     },
     "ch_d_5": {
       "center": [
@@ -418,7 +418,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.85
+      "padElevationMeters": 11.3
     },
     "ch_d_6": {
       "center": [
@@ -430,7 +430,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.85
+      "padElevationMeters": 11.3
     },
     "ch_d_7": {
       "center": [
@@ -442,7 +442,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.85
+      "padElevationMeters": 11.3
     },
     "ch_d_8": {
       "center": [
@@ -454,7 +454,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.85
+      "padElevationMeters": 11.3
     },
     "ch_d_9": {
       "center": [
@@ -466,7 +466,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.75
+      "padElevationMeters": 10.95
     },
     "ch_d_10": {
       "center": [
@@ -478,7 +478,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.75
+      "padElevationMeters": 10.95
     },
     "ch_d_12": {
       "center": [
@@ -490,7 +490,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.8
+      "padElevationMeters": 11.5
     },
     "ch_d_13": {
       "center": [
@@ -502,7 +502,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.8
+      "padElevationMeters": 11.5
     },
     "ch_d_14": {
       "center": [
@@ -514,7 +514,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.15
+      "padElevationMeters": 11.5
     },
     "ch_d_18": {
       "center": [
@@ -526,7 +526,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.1
+      "padElevationMeters": 10.35
     },
     "ch_dp_1": {
       "center": [
@@ -625,7 +625,7 @@
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 11.8,
+      "elevationMeters": 11.5,
       "polygon": [
         [
           131.75,
@@ -656,7 +656,7 @@
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 10.85,
+      "elevationMeters": 11.3,
       "polygon": [
         [
           276.75,
@@ -687,7 +687,7 @@
       ],
       "rotationY": 0.0,
       "surface": "asphalt",
-      "elevationMeters": 10.75,
+      "elevationMeters": 10.95,
       "polygon": [
         [
           276.75,
@@ -709,19 +709,19 @@
     },
     "pz_labor_nord": {
       "center": [
-        231.62,
+        233.38,
         434.0
       ],
       "sizeMeters": [
-        71.25,
+        67.75,
         100.0
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 11.65,
+      "elevationMeters": 11.7,
       "polygon": [
         [
-          196,
+          199.5,
           384
         ],
         [
@@ -733,34 +733,34 @@
           484
         ],
         [
-          196,
+          199.5,
           484
         ]
       ]
     },
     "pz_leitstand_hof": {
       "center": [
-        171.88,
+        164.88,
         358.38
       ],
       "sizeMeters": [
-        80.25,
+        66.25,
         107.25
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 12.1,
+      "elevationMeters": 12.5,
       "polygon": [
         [
           131.75,
           304.75
         ],
         [
-          212,
+          198,
           304.75
         ],
         [
-          212,
+          198,
           412
         ],
         [
@@ -780,7 +780,7 @@
       ],
       "rotationY": 0.0,
       "surface": "asphalt",
-      "elevationMeters": 12.15,
+      "elevationMeters": 11.5,
       "polygon": [
         [
           392,
@@ -800,6 +800,72 @@
         ]
       ]
     },
+    "pz_tanklager_ost": {
+      "center": [
+        440.05,
+        325.0
+      ],
+      "sizeMeters": [
+        95.9,
+        46.0
+      ],
+      "rotationY": 0.0,
+      "surface": "concrete",
+      "elevationMeters": 10.85,
+      "polygon": [
+        [
+          392.1,
+          302
+        ],
+        [
+          488,
+          302
+        ],
+        [
+          488,
+          348
+        ],
+        [
+          392.1,
+          348
+        ]
+      ]
+    },
+    "pz_werkstor_sued_apron": {
+      "center": [
+        332.0,
+        162.0
+      ],
+      "sizeMeters": [
+        36.0,
+        38.0
+      ],
+      "rotationY": 0.0,
+      "surface": "asphalt",
+      "elevationMeters": 10.2,
+      "polygon": [
+        [
+          312.5,
+          168.0
+        ],
+        [
+          328.0,
+          141.0
+        ],
+        [
+          348.0,
+          152.0
+        ],
+        [
+          348.0,
+          178.0
+        ],
+        [
+          314.0,
+          178.0
+        ]
+      ]
+    },
     "pz_b54_abfahrt_hof": {
       "center": [
         434.0,
@@ -811,7 +877,7 @@
       ],
       "rotationY": 0.0,
       "surface": "asphalt",
-      "elevationMeters": 10.1,
+      "elevationMeters": 10.35,
       "polygon": [
         [
           392,

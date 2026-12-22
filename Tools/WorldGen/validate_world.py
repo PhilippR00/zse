@@ -144,6 +144,79 @@ def _polygon_min_dist_to_roads(poly: list, roads: list) -> float:
     return min(_polygon_min_dist_to_road_edge(poly, r) for r in roads)
 
 
+def _polygons_overlap(p1: list, p2: list, edge_tol: float = 0.05) -> bool:
+    """True when two simple 2D polygons have positive-area overlap (ignoring flush shared edges)."""
+    for x, z in p1:
+        if _point_in_polygon(x, z, p2) and _polygon_edge_dist(x, z, p2) > edge_tol:
+            return True
+    for x, z in p2:
+        if _point_in_polygon(x, z, p1) and _polygon_edge_dist(x, z, p1) > edge_tol:
+            return True
+
+    def _ccw(p, q, r):
+        return (r[1] - p[1]) * (q[0] - p[0]) > (q[1] - p[1]) * (r[0] - p[0])
+
+    n1, n2 = len(p1), len(p2)
+    for i in range(n1):
+        a1, a2 = p1[i], p1[(i + 1) % n1]
+        for j in range(n2):
+            b1, b2 = p2[j], p2[(j + 1) % n2]
+            if (_ccw(a1, b1, b2) != _ccw(a2, b1, b2)) and (_ccw(a1, a2, b1) != _ccw(a1, a2, b2)):
+                if (
+                    _point_to_segment_dist(a1[0], a1[1], b1[0], b1[1], b2[0], b2[1]) > edge_tol
+                    and _point_to_segment_dist(a2[0], a2[1], b1[0], b1[1], b2[0], b2[1]) > edge_tol
+                    and _point_to_segment_dist(b1[0], b1[1], a1[0], a1[1], a2[0], a2[1]) > edge_tol
+                    and _point_to_segment_dist(b2[0], b2[1], a1[0], a1[1], a2[0], a2[1]) > edge_tol
+                ):
+                    return True
+    # Check centroid of each clipped-bbox edge midpoint sample for identical/crossing rects
+    if n1 >= 3 and n2 >= 3:
+        cx1 = sum(p[0] for p in p1) / n1
+        cz1 = sum(p[1] for p in p1) / n1
+        cx2 = sum(p[0] for p in p2) / n2
+        cz2 = sum(p[1] for p in p2) / n2
+        if _point_in_polygon(cx1, cz1, p2) and _polygon_edge_dist(cx1, cz1, p2) > edge_tol:
+            return True
+        if _point_in_polygon(cx2, cz2, p1) and _polygon_edge_dist(cx2, cz2, p1) > edge_tol:
+            return True
+    return False
+
+
+def _obb_signed_dist_to_road(cx: float, cz: float, hw: float, hd: float, rot_deg: float, road: dict) -> float:
+    """Signed 2D clearance from an OBB to a road carriage edge (< 0 means intruding into carriageway)."""
+    _, corners = _obb_axes_and_corners(cx, cz, hw, hd, rot_deg)
+    edges = [(corners[i], corners[(i + 1) % 4]) for i in range(4)]
+    rhw = float(road["widthMeters"]) * 0.5
+    pts = road["points"]
+    best = 1e9
+    for i in range(len(pts) - 1):
+        a = (float(pts[i][0]), float(pts[i][1]))
+        b = (float(pts[i + 1][0]), float(pts[i + 1][1]))
+        if _point_in_obb(a[0], a[1], cx, cz, hw, hd, rot_deg) or _point_in_obb(b[0], b[1], cx, cz, hw, hd, rot_deg):
+            return -rhw
+        for e1, e2 in edges:
+            d = _segments_distance(e1, e2, a, b) - rhw
+            if d < best:
+                best = d
+    return best
+
+
+def _sample_height_bilinear_vw(heights: np.ndarray, world_size: float, x: float, z: float) -> float:
+    res = heights.shape[0]
+    u = float(np.clip(x / world_size, 0.0, 1.0)) * (res - 1)
+    v = float(np.clip(z / world_size, 0.0, 1.0)) * (res - 1)
+    ix0 = int(math.floor(u))
+    iz0 = int(math.floor(v))
+    ix1 = min(ix0 + 1, res - 1)
+    iz1 = min(iz0 + 1, res - 1)
+    tx = u - ix0
+    tz = v - iz0
+    return float(
+        (heights[iz0, ix0] * (1.0 - tx) + heights[iz0, ix1] * tx) * (1.0 - tz)
+        + (heights[iz1, ix0] * (1.0 - tx) + heights[iz1, ix1] * tx) * tz
+    )
+
+
 def _obbs_overlap(a, b) -> bool:
     """Separating Axis Theorem test for two 2D oriented bounding boxes."""
     axes_a, corners_a = _obb_axes_and_corners(*a)
@@ -524,6 +597,23 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
         if edge_dist > 34.0:
             errors.append(f"POI '{pid}' ist {edge_dist:.1f}m von der nächsten Straße/Pfad entfernt (Limit 34m).")
 
+        # Hard clearance check: no POI may intrude into any road carriageway or sidewalk
+        for road in roads:
+            rkind = road["kind"]
+            if rkind == "plaza":
+                continue
+            if rkind in {"main_road", "side_street", "highway"}:
+                req_clr = _sidewalk_width(rkind) + 0.15
+            elif rkind == "alley":
+                req_clr = 0.80
+            else:
+                continue
+            clr = _obb_signed_dist_to_road(cx, cz, fw * 0.5, fd * 0.5, rot, road)
+            if clr < req_clr:
+                errors.append(
+                    f"POI '{pid}' ragt zu nah an/in Straße '{road['id']}' ({rkind}: Abstand {clr:.2f}m < {req_clr:.2f}m)!"
+                )
+
         if poi["tier"] == "main":
             main_pois.append(poi)
         else:
@@ -686,6 +776,65 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
                     f"Gebäude '{cid}' liegt nicht vollständig in pavedZone '{pzid}' (Überstand {worst_sd:.2f}m > 0.25m)!"
                 )
 
+        # Hard check: every accessDriveway must reach a road (min(dist_start, dist_end) <= 2.5m)
+        for drv in pz.get("accessDriveways") or []:
+            ds, de = drv.get("start"), drv.get("end")
+            if ds and de:
+                d_s = _min_dist_to_roads(float(ds[0]), float(ds[1]), roads)
+                d_e = _min_dist_to_roads(float(de[0]), float(de[1]), roads)
+                if min(d_s, d_e) > 2.5:
+                    errors.append(
+                        f"accessDriveway '{drv.get('id')}' in pavedZone '{pzid}' erreicht keine Straße (start={d_s:.2f}m, end={d_e:.2f}m > 2.5m)!"
+                    )
+
+    # Hard check: zero overlap between any two pavedZones
+    pz_polys = [(pz["id"], _paved_zone_polygon(pz)) for pz in paved_zones]
+    for i in range(len(pz_polys)):
+        for j in range(i + 1, len(pz_polys)):
+            if _polygons_overlap(pz_polys[i][1], pz_polys[j][1]):
+                errors.append(f"pavedZone-Überlappung zwischen '{pz_polys[i][0]}' und '{pz_polys[j][0]}'!")
+
+    # Hard check: all silos must stand inside a pavedZone (0 silos on bare grass)
+    sf_data = data.get("sectorFeatures") or {}
+    for silo in sf_data.get("silos") or []:
+        sx_, sz_ = float(silo["center"][0]), float(silo["center"][1])
+        if not any(_point_in_polygon(sx_, sz_, poly) for _, poly in pz_polys):
+            errors.append(f"Silo '{silo['id']}' bei ({sx_:.1f}, {sz_:.1f}) steht auf nackter Wiese außerhalb jeder pavedZone!")
+
+    # Hard check: no pipeBridge segment may run parallel on top of a road (> 8.0m overlap)
+    for pb in sf_data.get("pipeBridges") or []:
+        pb_pts = pb.get("points") or []
+        for i in range(len(pb_pts) - 1):
+            a = (float(pb_pts[i][0]), float(pb_pts[i][1]))
+            b = (float(pb_pts[i + 1][0]), float(pb_pts[i + 1][1]))
+            dxp, dzp = b[0] - a[0], b[1] - a[1]
+            lp = math.hypot(dxp, dzp)
+            if lp < 1e-4:
+                continue
+            for road in roads:
+                if road["kind"] not in {"main_road", "side_street", "highway", "alley"}:
+                    continue
+                rhw = float(road["widthMeters"]) * 0.5
+                rpts = road["points"]
+                for j in range(len(rpts) - 1):
+                    c = (float(rpts[j][0]), float(rpts[j][1]))
+                    d_ = (float(rpts[j + 1][0]), float(rpts[j + 1][1]))
+                    dxr, dzr = d_[0] - c[0], d_[1] - c[1]
+                    lr = math.hypot(dxr, dzr)
+                    if lr < 1e-4:
+                        continue
+                    dot = abs((dxp * dxr + dzp * dzr) / (lp * lr))
+                    if dot > 0.85 and _segments_distance(a, b, c, d_) < rhw + 2.0:
+                        # Compute projected parallel overlap length onto road direction
+                        ux, uz = dxr / lr, dzr / lr
+                        pa0 = (a[0] - c[0]) * ux + (a[1] - c[1]) * uz
+                        pa1 = (b[0] - c[0]) * ux + (b[1] - c[1]) * uz
+                        ovl = max(0.0, min(lr, max(pa0, pa1)) - max(0.0, min(pa0, pa1)))
+                        if ovl > 8.0:
+                            errors.append(
+                                f"pipeBridge '{pb['id']}' Segment {i} läuft {ovl:.1f}m parallel über Straße '{road['id']}' (dot={dot:.2f})!"
+                            )
+
     arch_pad_buf = 1.6
     arch_ids = set()
     arch_obbs = []
@@ -718,6 +867,23 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
             errors.append(f"Archetype '{aid}' liegt zu nah an einer Straße (Clearance {road_clearance:.2f}m < 2.2m).")
         if road_clearance > 30.0:
             errors.append(f"Archetype '{aid}' ist {road_clearance:.1f}m von der nächsten Straße entfernt (Limit 30m).")
+
+        # Hard clearance check: no archetypeBuilding may intrude into any road carriageway or sidewalk
+        for road in roads:
+            rkind = road["kind"]
+            if rkind == "plaza":
+                continue
+            if rkind in {"main_road", "side_street", "highway"}:
+                req_clr = _sidewalk_width(rkind) + 0.15
+            elif rkind == "alley":
+                req_clr = 0.80
+            else:
+                continue
+            clr = _obb_signed_dist_to_road(cx, cz, fw * 0.5, fd * 0.5, rot, road)
+            if clr < req_clr:
+                errors.append(
+                    f"Archetype '{aid}' ragt zu nah an/in Straße '{road['id']}' ({rkind}: Abstand {clr:.2f}m < {req_clr:.2f}m)!"
+                )
 
         for m in spawns + exfils:
             mx, mz = float(m["position"][0]), float(m["position"][1])
@@ -1014,6 +1180,72 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
             if max_road_slope >= 32.0:
                 errors.append(f"Straßensteigung {max_road_slope:.1f}° überschreitet Limit 32°!")
 
+            # Check cross-slope (<= 3.0 deg) for all main_road, side_street, and highway segments
+            max_road_cross_slope = 0.0
+            for road in roads:
+                if road["kind"] not in {"main_road", "side_street", "highway"}:
+                    continue
+                half_w = float(road["widthMeters"]) * 0.5
+                pts = road["points"]
+                for i in range(len(pts) - 1):
+                    ax, az = float(pts[i][0]), float(pts[i][1])
+                    bx, bz = float(pts[i + 1][0]), float(pts[i + 1][1])
+                    seg_len = math.hypot(bx - ax, bz - az)
+                    if seg_len < 1e-4:
+                        continue
+                    nx_r, nz_r = -(bz - az) / seg_len, (bx - ax) / seg_len
+                    samples = max(2, int(round(seg_len)))
+                    worst_r = (0.0, 0.0, 0.0)
+                    for k in range(samples + 1):
+                        t = k / samples
+                        px = ax + t * (bx - ax)
+                        pz_ = az + t * (bz - az)
+                        if _is_on_bridge_span(px, pz_):
+                            continue
+                        hl = _sample_height_bilinear_vw(heights, world_size, px + nx_r * half_w, pz_ + nz_r * half_w)
+                        hr = _sample_height_bilinear_vw(heights, world_size, px - nx_r * half_w, pz_ - nz_r * half_w)
+                        cd = math.degrees(math.atan2(abs(hl - hr), 2.0 * half_w))
+                        if cd > worst_r[0]:
+                            worst_r = (cd, px, pz_)
+                    max_road_cross_slope = max(max_road_cross_slope, worst_r[0])
+                    if worst_r[0] > 3.0:
+                        errors.append(
+                            f"Querneigung von Straße '{road['id']}' ({road['kind']}) beträgt {worst_r[0]:.2f}° (> 3.0°) bei ({worst_r[1]:.1f}, {worst_r[2]:.1f})!"
+                        )
+
+            # Check maximum terrain slope inside every pavedZone (<= 12.0 deg)
+            max_pz_slope = 0.0
+            for pzid, pz_poly in pz_polys:
+                xs_p = [p[0] for p in pz_poly]
+                zs_p = [p[1] for p in pz_poly]
+                col_c = wx[0, :]
+                row_c = wz[:, 0]
+                ix0 = max(0, int(np.searchsorted(col_c, min(xs_p), side="left")))
+                ix1 = min(res, int(np.searchsorted(col_c, max(xs_p), side="right")))
+                iz0 = max(0, int(np.searchsorted(row_c, min(zs_p), side="left")))
+                iz1 = min(res, int(np.searchsorted(row_c, max(zs_p), side="right")))
+                if ix1 <= ix0 or iz1 <= iz0:
+                    continue
+                sub_x = wx[iz0:iz1, ix0:ix1]
+                sub_z = wz[iz0:iz1, ix0:ix1]
+                inside_p = np.zeros(sub_x.shape, dtype=bool)
+                np_len = len(pz_poly)
+                for pi in range(np_len):
+                    ax_, az_ = pz_poly[pi]
+                    bx_, bz_ = pz_poly[(pi + 1) % np_len]
+                    cond = (az_ > sub_z) != (bz_ > sub_z)
+                    dy_ = bz_ - az_
+                    safe_dy = dy_ if abs(dy_) >= 1e-12 else 1e-12
+                    x_int = ax_ + (sub_z - az_) * (bx_ - ax_) / safe_dy
+                    inside_p ^= cond & (sub_x < x_int)
+                if np.any(inside_p):
+                    p_slope = float(slope_deg[iz0:iz1, ix0:ix1][inside_p].max())
+                    max_pz_slope = max(max_pz_slope, p_slope)
+                    if p_slope > 12.0:
+                        errors.append(
+                            f"pavedZone '{pzid}' hat zu steile Terrain-Böschung ({p_slope:.2f}° > 12.0°)!"
+                        )
+
             # Check spawn & exfil slopes (< 15 deg)
             max_marker_slope = 0.0
             for m in spawns + exfils:
@@ -1039,6 +1271,8 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
                 "reliefSpanMeters": round(relief_span, 2),
                 "maxTerrainSlopeDeg": round(float(slope_deg.max()), 2),
                 "maxRoadSlopeDeg": round(max_road_slope, 2),
+                "maxRoadCrossSlopeDeg": round(max_road_cross_slope, 2),
+                "maxPavedZoneSlopeDeg": round(max_pz_slope, 2),
                 "maxPoiPadDeltaMeters": round(max_poi_delta, 4),
                 "maxArchPadDeltaMeters": round(max_arch_delta, 4),
                 "maxMarkerSlopeDeg": round(max_marker_slope, 2),

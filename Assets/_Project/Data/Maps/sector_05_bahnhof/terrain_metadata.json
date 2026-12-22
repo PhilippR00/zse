@@ -3,10 +3,10 @@
   "worldSizeMeters": 600.0,
   "heightmapResolution": 1025,
   "maxElevationMeters": 38.0,
-  "minHeightMeters": 7.324,
+  "minHeightMeters": 7.3806,
   "maxHeightMeters": 29.0611,
-  "maxTerrainSlopeDegrees": 54.01,
-  "meanTerrainSlopeDegrees": 5.04,
+  "maxTerrainSlopeDegrees": 43.81,
+  "meanTerrainSlopeDegrees": 4.95,
   "heightmapFile": "terrain_heightmap.raw",
   "splatmapFile": "terrain_splatmap.png",
   "pois": {
@@ -20,7 +20,7 @@
         14.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.3
+      "padElevationMeters": 12.0
     },
     "poi_rangierhalle": {
       "center": [
@@ -32,7 +32,7 @@
         16.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.1
+      "padElevationMeters": 9.95
     },
     "poi_stellwerk": {
       "center": [
@@ -44,7 +44,7 @@
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.2
+      "padElevationMeters": 12.1
     },
     "poi_feldlazarett": {
       "center": [
@@ -56,7 +56,7 @@
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 12.1
     },
     "poi_lokschuppen": {
       "center": [
@@ -68,7 +68,7 @@
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 11.5
     },
     "poi_gueterabfertigung": {
       "center": [
@@ -92,7 +92,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.3
+      "padElevationMeters": 12.0
     },
     "poi_sanitaets_station_ost": {
       "center": [
@@ -128,7 +128,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 11.5
     }
   },
   "playerSpawns": {
@@ -137,14 +137,14 @@
         74.0,
         514.0
       ],
-      "elevationMeters": 13.1
+      "elevationMeters": 12.8193
     },
     "sp_sw_b54": {
       "position": [
         78.0,
         102.0
       ],
-      "elevationMeters": 12.45
+      "elevationMeters": 12.4385
     },
     "sp_so_gleis": {
       "position": [
@@ -158,7 +158,7 @@
         524.0,
         514.0
       ],
-      "elevationMeters": 10.2795
+      "elevationMeters": 10.2798
     }
   },
   "exfils": {
@@ -181,7 +181,7 @@
         196.0,
         300.0
       ],
-      "elevationMeters": 12.4616
+      "elevationMeters": 12.417
     },
     "ex_loud_rampe": {
       "position": [
@@ -202,7 +202,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.3
+      "padElevationMeters": 12.0
     },
     "bhf_baracke_w2": {
       "center": [
@@ -214,11 +214,11 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 12.1
     },
     "bhf_cont_w1": {
       "center": [
-        156.0,
+        168.0,
         344.0
       ],
       "footprintMeters": [
@@ -226,7 +226,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.3
+      "padElevationMeters": 12.0
     },
     "bhf_cont_o1": {
       "center": [
@@ -238,7 +238,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.1
+      "padElevationMeters": 9.95
     },
     "bhf_cont_o2": {
       "center": [
@@ -250,7 +250,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 8.55
+      "padElevationMeters": 8.6
     },
     "bhf_schuppen_n1": {
       "center": [
@@ -262,31 +262,31 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.2
+      "padElevationMeters": 12.1
     },
     "bhf_schuppen_s1": {
       "center": [
-        268.0,
-        212.0
+        246.0,
+        154.0
       ],
       "footprintMeters": [
         10.0,
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 11.5
     },
     "bhf_garage_o": {
       "center": [
         464.0,
-        428.0
+        431.0
       ],
       "footprintMeters": [
         10.0,
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.1
+      "padElevationMeters": 9.95
     },
     "bhf_shed_s": {
       "center": [
@@ -298,7 +298,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 11.5
     },
     "bhf_cont_o3": {
       "center": [
@@ -310,7 +310,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 8.15
+      "padElevationMeters": 8.2
     },
     "bhf_p01": {
       "center": [
@@ -322,7 +322,7 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 16.0
+      "padElevationMeters": 14.85
     },
     "bhf_p02": {
       "center": [
@@ -334,7 +334,7 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 15.65
+      "padElevationMeters": 14.15
     },
     "bhf_p03": {
       "center": [
@@ -394,7 +394,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.3
+      "padElevationMeters": 12.0
     },
     "bhf_d_w2": {
       "center": [
@@ -406,7 +406,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.3
+      "padElevationMeters": 12.0
     },
     "bhf_d_w3": {
       "center": [
@@ -418,11 +418,11 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.3
+      "padElevationMeters": 12.0
     },
     "bhf_d_w4": {
       "center": [
-        162.0,
+        172.0,
         268.0
       ],
       "footprintMeters": [
@@ -430,7 +430,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 12.1
     },
     "bhf_d_w5": {
       "center": [
@@ -442,7 +442,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 12.1
     },
     "bhf_d_w6": {
       "center": [
@@ -454,7 +454,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 12.1
     },
     "bhf_d_w7": {
       "center": [
@@ -466,31 +466,31 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 12.1
     },
     "bhf_d_s2": {
       "center": [
-        272.0,
-        188.0
+        236.0,
+        128.0
       ],
       "footprintMeters": [
         10.0,
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 11.5
     },
     "bhf_d_s3": {
       "center": [
-        196.0,
-        198.0
+        282.0,
+        156.0
       ],
       "footprintMeters": [
         10.0,
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 11.5
     },
     "bhf_d_o1": {
       "center": [
@@ -502,19 +502,19 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.1
+      "padElevationMeters": 9.95
     },
     "bhf_d_o2": {
       "center": [
         496.0,
-        424.0
+        432.0
       ],
       "footprintMeters": [
         10.0,
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.1
+      "padElevationMeters": 9.95
     },
     "bhf_d_o3": {
       "center": [
@@ -526,7 +526,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.1
+      "padElevationMeters": 9.95
     },
     "bhf_d_o4": {
       "center": [
@@ -538,7 +538,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 8.55
+      "padElevationMeters": 8.6
     },
     "bhf_d_o5": {
       "center": [
@@ -550,7 +550,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 8.55
+      "padElevationMeters": 8.6
     },
     "bhf_d_o6": {
       "center": [
@@ -562,7 +562,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 8.55
+      "padElevationMeters": 8.6
     },
     "bhf_d_o7": {
       "center": [
@@ -574,7 +574,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 8.15
+      "padElevationMeters": 8.2
     },
     "bhf_dp_1": {
       "center": [
@@ -610,7 +610,7 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 13.5
+      "padElevationMeters": 13.7
     },
     "bhf_dp_4": {
       "center": [
@@ -622,7 +622,7 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 12.25
+      "padElevationMeters": 12.4
     },
     "bhf_dp_6": {
       "center": [
@@ -682,7 +682,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.55
+      "padElevationMeters": 10.6
     }
   },
   "pavedZones": {
@@ -697,7 +697,7 @@
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 12.3,
+      "elevationMeters": 12.0,
       "polygon": [
         [
           142,
@@ -728,7 +728,7 @@
       ],
       "rotationY": 0.0,
       "surface": "asphalt",
-      "elevationMeters": 11.55,
+      "elevationMeters": 12.1,
       "polygon": [
         [
           146,
@@ -759,7 +759,7 @@
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 10.1,
+      "elevationMeters": 9.95,
       "polygon": [
         [
           438.25,
@@ -790,7 +790,7 @@
       ],
       "rotationY": 0.0,
       "surface": "asphalt",
-      "elevationMeters": 8.55,
+      "elevationMeters": 8.6,
       "polygon": [
         [
           438.25,
@@ -821,7 +821,7 @@
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 12.2,
+      "elevationMeters": 12.1,
       "polygon": [
         [
           248,
@@ -844,15 +844,15 @@
     "pz_lokschuppen_hof": {
       "center": [
         232.0,
-        171.0
+        142.05
       ],
       "sizeMeters": [
         124.0,
-        114.0
+        56.1
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 11.55,
+      "elevationMeters": 11.5,
       "polygon": [
         [
           170,
@@ -864,11 +864,11 @@
         ],
         [
           294,
-          228
+          170.1
         ],
         [
           170,
-          228
+          170.1
         ]
       ]
     },
@@ -883,7 +883,7 @@
       ],
       "rotationY": 0.0,
       "surface": "asphalt",
-      "elevationMeters": 8.15,
+      "elevationMeters": 8.2,
       "polygon": [
         [
           436,

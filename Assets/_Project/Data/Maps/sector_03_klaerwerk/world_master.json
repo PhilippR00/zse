@@ -48,8 +48,8 @@
           95,
           470
         ],
-        "radiusMeters": 110.0,
-        "deltaMeters": 6.5
+        "radiusMeters": 115.0,
+        "deltaMeters": 2.4
       },
       {
         "kind": "hill",
@@ -81,7 +81,7 @@
         "points": [
           [
             476,
-            594
+            600
           ],
           [
             472,
@@ -105,7 +105,7 @@
           ],
           [
             504,
-            6
+            0
           ]
         ]
       }
@@ -527,6 +527,23 @@
       ]
     },
     {
+      "id": "r_anglerheim_stegweg",
+      "name": "Anglerheim-Uferweg",
+      "kind": "footpath",
+      "widthMeters": 3.6,
+      "surface": "gravel",
+      "points": [
+        [
+          412,
+          148
+        ],
+        [
+          438,
+          134
+        ]
+      ]
+    },
+    {
       "id": "r_becken_betriebsweg",
       "name": "Klärbecken-Wartungssteg",
       "kind": "footpath",
@@ -668,8 +685,8 @@
       "districtId": "d_flussufer_schleuse",
       "buildingRef": "buildings/building_schleusenhaus.json",
       "center": [
-        392.0,
-        248.0
+        426.0,
+        252.0
       ],
       "footprintMeters": [
         16.0,
@@ -735,7 +752,7 @@
       "buildingRef": "buildings/building_schlammhalle.json",
       "center": [
         276.0,
-        356.0
+        368.0
       ],
       "footprintMeters": [
         18.0,
@@ -833,7 +850,7 @@
       "districtId": "d_flussufer_schleuse",
       "buildingRef": "buildings/building_anglerheim.json",
       "center": [
-        376.0,
+        451.0,
         134.0
       ],
       "footprintMeters": [
@@ -934,11 +951,11 @@
       "surface": "concrete",
       "center": [
         333.5,
-        417.12
+        415.0
       ],
       "sizeMeters": [
         176.0,
-        150.25
+        146.0
       ],
       "rotationY": 0,
       "linkedPoiId": "poi_klaerwerk_labor",
@@ -953,11 +970,11 @@
         ],
         [
           421.5,
-          492.25
+          488.0
         ],
         [
           245.5,
-          492.25
+          488.0
         ]
       ],
       "borderFence": true,
@@ -1009,37 +1026,36 @@
       "kind": "commercial_yard",
       "surface": "asphalt",
       "center": [
-        399.0,
-        227.0
+        423.0,
+        254.18
       ],
       "sizeMeters": [
-        54,
-        78
+        42,
+        47.65
       ],
       "rotationY": 0,
       "linkedPoiId": "poi_schleusenhaus",
       "polygon": [
         [
-          372,
-          188
+          402,
+          230.35
         ],
         [
-          426,
-          188
+          444,
+          230.35
         ],
         [
-          426,
-          266
+          444,
+          278
         ],
         [
-          372,
-          266
+          402,
+          278
         ]
       ],
       "borderFence": true,
       "accessRoadIds": [
-        "r_klaerwerk_ost",
-        "r_sued_uferpfad"
+        "r_klaerwerk_ost"
       ],
       "containedBuildingIds": [
         "poi_schleusenhaus",
@@ -1051,12 +1067,12 @@
           "id": "acc_schleuse_w",
           "roadId": "r_klaerwerk_ost",
           "start": [
-            396,
-            226
+            424,
+            230.35
           ],
           "end": [
-            396,
-            240
+            424,
+            242
           ],
           "widthMeters": 6.5
         }
@@ -1137,7 +1153,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "exposed_concrete",
       "damageLevel": "cracked",
       "clutterSeed": 3001,
       "lotType": "utility_kiosk",
@@ -1160,7 +1176,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "exposed_concrete",
       "damageLevel": "cracked",
       "clutterSeed": 3002,
       "lotType": "utility_kiosk",
@@ -1173,8 +1189,8 @@
       "reuseFromMap01": true,
       "districtId": "d_betriebshof_nord",
       "center": [
-        276.0,
-        456.0
+        282.0,
+        444.0
       ],
       "footprintMeters": [
         10.0,
@@ -1183,7 +1199,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "clinker_dark",
+      "paletteId": "corrugated_steel",
       "damageLevel": "intact",
       "clutterSeed": 3003,
       "lotType": "garage_annex",
@@ -1196,8 +1212,8 @@
       "reuseFromMap01": true,
       "districtId": "d_flussufer_schleuse",
       "center": [
-        404.0,
-        200.0
+        412.0,
+        268.0
       ],
       "footprintMeters": [
         8.0,
@@ -1206,7 +1222,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_dark",
+      "paletteId": "paleochre_brown",
       "damageLevel": "cracked",
       "clutterSeed": 3004,
       "lotType": "garden_shed",
@@ -1229,7 +1245,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "clinker_terracotta",
+      "paletteId": "clinker_dark",
       "damageLevel": "cracked",
       "clutterSeed": 3100,
       "lotType": "suburb_parcel",
@@ -1307,7 +1323,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "plaster_sage",
+      "paletteId": "terracotta_slate",
       "damageLevel": "boarded",
       "clutterSeed": 3101,
       "lotType": "suburb_parcel",
@@ -1389,7 +1405,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "historic_cream",
+      "paletteId": "paleochre_brown",
       "damageLevel": "cracked",
       "clutterSeed": 3102,
       "lotType": "suburb_parcel",
@@ -1471,7 +1487,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "plaster_terracotta",
+      "paletteId": "dustyblue_anthracite",
       "damageLevel": "boarded",
       "clutterSeed": 3103,
       "lotType": "suburb_parcel",
@@ -1553,7 +1569,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "clinker_slate",
+      "paletteId": "corrugated_steel",
       "damageLevel": "cracked",
       "clutterSeed": 3104,
       "lotType": "garage_annex",
@@ -1635,7 +1651,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "timber_shed",
       "damageLevel": "boarded",
       "clutterSeed": 3105,
       "lotType": "garden_shed",
@@ -1702,7 +1718,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "glass_wood",
+      "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 3106,
       "lotType": "garden_shed",
@@ -1773,7 +1789,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "wood_dark",
+      "paletteId": "paleochre_brown",
       "damageLevel": "boarded",
       "clutterSeed": 3107,
       "lotType": "garden_shed",
@@ -1840,7 +1856,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 3108,
       "lotType": "garden_shed",
@@ -1907,7 +1923,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "timber_shed",
       "damageLevel": "boarded",
       "clutterSeed": 3109,
       "lotType": "garden_shed",
@@ -1974,7 +1990,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "glass_wood",
+      "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 3110,
       "lotType": "garden_shed",
@@ -2045,7 +2061,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "wood_dark",
+      "paletteId": "paleochre_brown",
       "damageLevel": "boarded",
       "clutterSeed": 3111,
       "lotType": "garden_shed",
@@ -2112,7 +2128,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 3112,
       "lotType": "garden_shed",
@@ -2179,7 +2195,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "wood_dark",
+      "paletteId": "timber_shed",
       "damageLevel": "boarded",
       "clutterSeed": 3113,
       "lotType": "garden_shed",
@@ -2246,7 +2262,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 3114,
       "lotType": "garden_shed",
@@ -2313,7 +2329,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "glass_wood",
+      "paletteId": "paleochre_brown",
       "damageLevel": "boarded",
       "clutterSeed": 3115,
       "lotType": "garden_shed",
@@ -2380,7 +2396,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_dark",
+      "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 3116,
       "lotType": "garden_shed",
@@ -2447,7 +2463,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "timber_shed",
       "damageLevel": "boarded",
       "clutterSeed": 3117,
       "lotType": "garden_shed",
@@ -2514,7 +2530,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_dark",
+      "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 3118,
       "lotType": "garden_shed",
@@ -2581,7 +2597,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "paleochre_brown",
       "damageLevel": "boarded",
       "clutterSeed": 3119,
       "lotType": "garden_shed",
@@ -2648,7 +2664,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_dark",
+      "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 3120,
       "lotType": "garden_shed",
@@ -2715,7 +2731,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "exposed_concrete",
       "damageLevel": "intact",
       "clutterSeed": 7001,
       "lotType": "utility_kiosk",
@@ -2728,8 +2744,8 @@
       "reuseFromMap01": false,
       "districtId": "d_flussufer_schleuse",
       "center": [
-        384.0,
-        212.0
+        432.0,
+        268.0
       ],
       "footprintMeters": [
         8.0,
@@ -2738,7 +2754,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "corrugated_bluegrey",
       "damageLevel": "intact",
       "clutterSeed": 7003,
       "lotType": "utility_kiosk",
@@ -2761,7 +2777,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "paleochre_brown",
       "damageLevel": "cracked",
       "clutterSeed": 7004,
       "lotType": "garden_shed",
@@ -2784,7 +2800,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "clinker_terracotta",
+      "paletteId": "redbrick_anthracite",
       "damageLevel": "cracked",
       "clutterSeed": 8000,
       "lotType": "suburb_parcel",
@@ -2862,7 +2878,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "plaster_terracotta",
+      "paletteId": "clinker_dark",
       "damageLevel": "intact",
       "clutterSeed": 8001,
       "lotType": "suburb_parcel",
@@ -2944,7 +2960,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "historic_cream",
+      "paletteId": "terracotta_slate",
       "damageLevel": "intact",
       "clutterSeed": 8002,
       "lotType": "suburb_parcel",
@@ -3026,7 +3042,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "plaster_sage",
+      "paletteId": "paleochre_brown",
       "damageLevel": "cracked",
       "clutterSeed": 8003,
       "lotType": "suburb_parcel",
@@ -3104,7 +3120,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "clinker_slate",
+      "paletteId": "corrugated_steel",
       "damageLevel": "intact",
       "clutterSeed": 8004,
       "lotType": "garage_annex",
@@ -3186,7 +3202,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "clinker_terracotta",
+      "paletteId": "redbrick_anthracite",
       "damageLevel": "intact",
       "clutterSeed": 8005,
       "lotType": "suburb_parcel",
@@ -3268,7 +3284,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "exposed_concrete",
       "damageLevel": "cracked",
       "clutterSeed": 8006,
       "lotType": "utility_kiosk",
@@ -3335,7 +3351,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "corrugated_bluegrey",
       "damageLevel": "intact",
       "clutterSeed": 8007,
       "lotType": "utility_kiosk",
@@ -3402,7 +3418,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "exposed_concrete",
       "damageLevel": "intact",
       "clutterSeed": 8008,
       "lotType": "utility_kiosk",
@@ -3469,7 +3485,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 8009,
       "lotType": "garden_shed",
@@ -3536,7 +3552,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "glass_wood",
+      "paletteId": "timber_shed",
       "damageLevel": "intact",
       "clutterSeed": 8010,
       "lotType": "garden_shed",
@@ -3603,7 +3619,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "wood_dark",
+      "paletteId": "paleochre_brown",
       "damageLevel": "intact",
       "clutterSeed": 8011,
       "lotType": "garden_shed",
@@ -3670,7 +3686,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 8012,
       "lotType": "garden_shed",
@@ -3737,7 +3753,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "glass_wood",
+      "paletteId": "timber_shed",
       "damageLevel": "intact",
       "clutterSeed": 8013,
       "lotType": "garden_shed",
@@ -3804,7 +3820,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_dark",
+      "paletteId": "timber_shed",
       "damageLevel": "intact",
       "clutterSeed": 8014,
       "lotType": "garden_shed",
@@ -3871,7 +3887,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "paleochre_brown",
       "damageLevel": "cracked",
       "clutterSeed": 8015,
       "lotType": "garden_shed",
@@ -3938,7 +3954,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_dark",
+      "paletteId": "timber_shed",
       "damageLevel": "intact",
       "clutterSeed": 8016,
       "lotType": "garden_shed",
@@ -4005,7 +4021,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 8018,
       "lotType": "garden_shed",
@@ -4072,7 +4088,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "wood_dark",
+      "paletteId": "timber_shed",
       "damageLevel": "intact",
       "clutterSeed": 8019,
       "lotType": "garden_shed",
@@ -4139,7 +4155,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "paleochre_brown",
       "damageLevel": "intact",
       "clutterSeed": 8020,
       "lotType": "garden_shed",
@@ -4206,7 +4222,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "glass_wood",
+      "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 8021,
       "lotType": "garden_shed",
@@ -4273,7 +4289,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "wood_weathered",
+      "paletteId": "timber_shed",
       "damageLevel": "intact",
       "clutterSeed": 8023,
       "lotType": "garden_shed",
@@ -4330,8 +4346,8 @@
       "reuseFromMap01": true,
       "districtId": "d_flussufer_schleuse",
       "center": [
-        432.0,
-        152.0
+        426.0,
+        166.0
       ],
       "footprintMeters": [
         8.0,
@@ -4340,7 +4356,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "wood_dark",
+      "paletteId": "timber_shed",
       "damageLevel": "intact",
       "clutterSeed": 8026,
       "lotType": "garden_shed",
@@ -4348,43 +4364,43 @@
       "frontRoadId": "r_sued_uferpfad",
       "lotPolygon": [
         [
-          415.27,
-          159.33
+          416.63,
+          172.58
         ],
         [
-          414.13,
-          148.22
+          415.49,
+          161.46
         ],
         [
-          437.19,
-          145.85
+          431.19,
+          159.85
         ],
         [
-          438.33,
-          156.97
+          432.33,
+          170.97
         ]
       ],
       "gardenGate": [
-        437.76,
-        151.41
+        431.76,
+        165.41
       ],
       "walkway": {
         "start": [
-          415.0,
-          156.64
+          416.36,
+          169.89
         ],
         "end": [
-          431.0,
-          155.0
+          425.0,
+          169.0
         ],
         "points": [
           [
-            415.0,
-            156.64
+            416.36,
+            169.89
           ],
           [
-            431.0,
-            155.0
+            425.0,
+            169.0
           ]
         ],
         "widthMeters": 1.5
