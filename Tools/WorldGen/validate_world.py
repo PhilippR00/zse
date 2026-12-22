@@ -272,6 +272,133 @@ def _polygon_min_dist_to_roads(poly: list, roads: list) -> float:
     return min(_polygon_min_dist_to_road_edge(poly, r) for r in roads)
 
 
+_DIR_OFFSETS = {"N": (0, 1), "E": (1, 0), "S": (0, -1), "W": (-1, 0)}
+
+
+def _flip_dir(d: str, mirror_x: bool, mirror_z: bool) -> str:
+    up = d.upper()
+    if mirror_x:
+        up = {"E": "W", "W": "E"}.get(up, up)
+    if mirror_z:
+        up = {"N": "S", "S": "N"}.get(up, up)
+    return up
+
+
+def _rot_local_pt(lx: float, lz: float, rot_deg: float) -> tuple[float, float]:
+    rad = math.radians(rot_deg)
+    c, s = math.cos(rad), math.sin(rad)
+    return lx * c + lz * s, -lx * s + lz * c
+
+
+def _inv_rot_pt(wx: float, wz: float, cx: float, cz: float, rot_deg: float) -> tuple[float, float]:
+    rad = math.radians(rot_deg)
+    c, s = math.cos(rad), math.sin(rad)
+    dx, dz = wx - cx, wz - cz
+    return dx * c - dz * s, dx * s + dz * c
+
+
+def _seg_clip_obb(
+    a: tuple[float, float],
+    b: tuple[float, float],
+    cx: float,
+    cz: float,
+    hw: float,
+    hd: float,
+    rot_deg: float,
+    pad: float = 0.0,
+) -> tuple[bool, float]:
+    """Liang-Barsky clip of segment a-b against an oriented rectangle padded by `pad`."""
+    p0x, p0z = _inv_rot_pt(a[0], a[1], cx, cz, rot_deg)
+    p1x, p1z = _inv_rot_pt(b[0], b[1], cx, cz, rot_deg)
+    dx, dz = p1x - p0x, p1z - p0z
+    t0, t1 = 0.0, 1.0
+    hx, hz = hw + pad, hd + pad
+    for p, q in ((-dx, p0x + hx), (dx, hx - p0x), (-dz, p0z + hz), (dz, hz - p0z)):
+        if abs(p) < 1e-9:
+            if q < 0.0:
+                return False, 0.0
+        else:
+            r = q / p
+            if p < 0.0:
+                if r > t1:
+                    return False, 0.0
+                if r > t0:
+                    t0 = r
+            else:
+                if r < t0:
+                    return False, 0.0
+                if r < t1:
+                    t1 = r
+    if t1 > t0:
+        return True, (t1 - t0) * math.hypot(dx, dz)
+    return False, 0.0
+
+
+def _walkway_polyline(wk: dict) -> list[tuple[float, float]]:
+    pts_raw = wk.get("points")
+    if isinstance(pts_raw, list) and len(pts_raw) >= 2:
+        return [(float(p[0]), float(p[1])) for p in pts_raw]
+    return [
+        (float(wk["start"][0]), float(wk["start"][1])),
+        (float(wk["end"][0]), float(wk["end"][1])),
+    ]
+
+
+def _load_mirrored_building_f0(
+    building_path: Path,
+    obj: dict,
+    cache: dict[str, dict],
+) -> tuple[list[dict], list[tuple[float, float, float, float, float]]] | tuple[None, None]:
+    if not building_path.exists():
+        return None, None
+    key = str(building_path)
+    adata = cache.get(key)
+    if adata is None:
+        adata = json.loads(building_path.read_text(encoding="utf-8"))
+        cache[key] = adata
+    gw = int(adata["gridWidth"])
+    gd = int(adata["gridDepth"])
+    cs = float(adata["gridCellSizeMeters"])
+    ox, oz = -gw * cs * 0.5, -gd * cs * 0.5
+    mx = bool(obj.get("mirrorX", False))
+    mz = bool(obj.get("mirrorZ", False))
+    cx, cz = float(obj["center"][0]), float(obj["center"][1])
+    rot = float(obj.get("rotationY", 0.0))
+
+    fl0 = adata["floors"][0]
+    tiles = fl0["tiles"]
+    tile_rects = []
+    for z in range(gd):
+        sz = gd - 1 - z if mz else z
+        for x in range(gw):
+            sx = gw - 1 - x if mx else x
+            if tiles[sz][sx] == "0":
+                continue
+            lx = ox + (x + 0.5) * cs
+            lz = oz + (z + 0.5) * cs
+            rx, rz = _rot_local_pt(lx, lz, rot)
+            tile_rects.append((cx + rx, cz + rz, cs * 0.5, cs * 0.5, rot))
+
+    doors = []
+    for op in fl0.get("openings") or []:
+        if op.get("kind") != "D_EXT":
+            continue
+        x = gw - 1 - int(op["x"]) if mx else int(op["x"])
+        z = gd - 1 - int(op["z"]) if mz else int(op["z"])
+        dr = _flip_dir(str(op["dir"]), mx, mz)
+        dx, dz = _DIR_OFFSETS[dr]
+        lx = ox + (x + 0.5 + dx * 0.5) * cs
+        lz = oz + (z + 0.5 + dz * 0.5) * cs
+        rx, rz = _rot_local_pt(lx, lz, rot)
+        nx, nz = _rot_local_pt(float(dx), float(dz), rot)
+        doors.append({
+            "pos": (cx + rx, cz + rz),
+            "norm": (nx, nz),
+            "label": str(op.get("label", "")),
+        })
+    return doors, tile_rects
+
+
 def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
     data = json.loads(world_json_path.read_text(encoding="utf-8"))
     errors = []
@@ -675,6 +802,115 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
                     f"Einfahrt von '{oid}' schließt nicht bündig an Fahrbahn '{frid}' an (Abstand {d_drv:.2f}m > 0.40m)!"
                 )
 
+    # 4. Hard walkway & driveway geometry checks for ALL archetypeBuildings (Issues #79 & #83)
+    all_building_fps = [
+        (p["id"], float(p["center"][0]), float(p["center"][1]), float(p["footprintMeters"][0]) * 0.5, float(p["footprintMeters"][1]) * 0.5, float(p.get("rotationY", 0.0)))
+        for p in pois
+    ] + [
+        (a["id"], float(a["center"][0]), float(a["center"][1]), float(a["footprintMeters"][0]) * 0.5, float(a["footprintMeters"][1]) * 0.5, float(a.get("rotationY", 0.0)))
+        for a in arch_buildings
+    ]
+    arch_cache: dict[str, dict] = {}
+    walkway_count = 0
+    walkway_multi_count = 0
+    max_wk_door_dist = 0.0
+    min_wk_door_dot = 1.0
+
+    for ab in arch_buildings:
+        aid = ab["id"]
+        ocx, ocz = float(ab["center"][0]), float(ab["center"][1])
+        ohw, ohd = float(ab["footprintMeters"][0]) * 0.5, float(ab["footprintMeters"][1]) * 0.5
+        orot = float(ab.get("rotationY", 0.0))
+        arch_ref = ab.get("archetypeRef")
+        doors, tile_rects = (None, None)
+        if arch_ref:
+            doors, tile_rects = _load_mirrored_building_f0(world_json_path.parent / arch_ref, ab, arch_cache)
+        own_rects = tile_rects if tile_rects is not None else [(ocx, ocz, ohw, ohd, orot)]
+
+        wk = ab.get("walkway")
+        wk_pts: list[tuple[float, float]] = []
+        if isinstance(wk, dict) and wk.get("start") and wk.get("end"):
+            walkway_count += 1
+            raw_pts = wk.get("points")
+            if raw_pts is not None:
+                if not isinstance(raw_pts, list) or len(raw_pts) < 2:
+                    errors.append(f"Gehweg von '{aid}' hat ungültiges points-Array (< 2 Punkte).")
+                else:
+                    walkway_multi_count += 1 if len(raw_pts) > 2 else 0
+                    p0 = (float(raw_pts[0][0]), float(raw_pts[0][1]))
+                    pn = (float(raw_pts[-1][0]), float(raw_pts[-1][1]))
+                    st = (float(wk["start"][0]), float(wk["start"][1]))
+                    en = (float(wk["end"][0]), float(wk["end"][1]))
+                    if math.hypot(p0[0] - st[0], p0[1] - st[1]) > 0.05:
+                        errors.append(f"Gehweg von '{aid}': points[0] stimmt nicht mit start überein.")
+                    if math.hypot(pn[0] - en[0], pn[1] - en[1]) > 0.05:
+                        errors.append(f"Gehweg von '{aid}': points[-1] stimmt nicht mit end überein.")
+            wk_pts = _walkway_polyline(wk)
+
+            # Segment-vs-footprint checks (own occupied F0 tiles + all other buildings)
+            for si in range(len(wk_pts) - 1):
+                pa, pb = wk_pts[si], wk_pts[si + 1]
+                for tcx, tcz, thw, thd, trot in own_rects:
+                    hit_in, l_in = _seg_clip_obb(pa, pb, tcx, tcz, thw, thd, trot, pad=-0.05)
+                    if hit_in and l_in > 0.05:
+                        errors.append(
+                            f"Gehweg von '{aid}' (Segment {si}) schneidet das eigene Gebäude-Innere ({l_in:.2f}m)!"
+                        )
+                        break
+                    if si < len(wk_pts) - 2:
+                        hit_buf, l_buf = _seg_clip_obb(pa, pb, tcx, tcz, thw, thd, trot, pad=0.10)
+                        if hit_buf and l_buf > 0.05:
+                            errors.append(
+                                f"Gehweg von '{aid}' (Segment {si}) schneidet den eigenen Wandpuffer ({l_buf:.2f}m)!"
+                            )
+                            break
+                for oid, bx, bz, bhw, bhd, brot in all_building_fps:
+                    if oid == aid:
+                        continue
+                    hit_o, l_o = _seg_clip_obb(pa, pb, bx, bz, bhw, bhd, brot, pad=0.0)
+                    if hit_o and l_o > 0.05:
+                        errors.append(
+                            f"Gehweg von '{aid}' (Segment {si}) schneidet Gebäude '{oid}' ({l_o:.2f}m)!"
+                        )
+
+            # Door threshold & outward approach check (when archetype JSON is present)
+            if doors:
+                ex, ez = wk_pts[-1]
+                ax, az = wk_pts[-2]
+                slen = math.hypot(ex - ax, ez - az)
+                best_d = min(doors, key=lambda d: math.hypot(ex - d["pos"][0], ez - d["pos"][1]))
+                d_dist = math.hypot(ex - best_d["pos"][0], ez - best_d["pos"][1])
+                dot = (((ax - ex) * best_d["norm"][0] + (az - ez) * best_d["norm"][1]) / slen) if slen > 1e-6 else 0.0
+                max_wk_door_dist = max(max_wk_door_dist, d_dist)
+                min_wk_door_dot = min(min_wk_door_dot, dot)
+                if d_dist > 0.30:
+                    errors.append(
+                        f"Gehweg von '{aid}' endet {d_dist:.2f}m neben nächster Außentür '{best_d['label']}' (Limit 0.30m)!"
+                    )
+                if dot < 0.45:
+                    errors.append(
+                        f"Gehweg von '{aid}' nähert sich Außentür '{best_d['label']}' nicht von außen (dot={dot:.2f} < 0.45)!"
+                    )
+
+        drv = ab.get("driveway")
+        if isinstance(drv, dict) and drv.get("start") and drv.get("end"):
+            da = (float(drv["start"][0]), float(drv["start"][1]))
+            db = (float(drv["end"][0]), float(drv["end"][1]))
+            dhw = float(drv.get("widthMeters", 3.4)) * 0.5
+            for oid, bx, bz, bhw, bhd, brot in all_building_fps:
+                hit_d, l_d = _seg_clip_obb(da, db, bx, bz, bhw, bhd, brot, pad=0.0)
+                if hit_d and l_d > 0.05:
+                    which = "eigenes Gebäude" if oid == aid else f"Gebäude '{oid}'"
+                    errors.append(f"Einfahrt von '{aid}' schneidet {which} ({l_d:.2f}m)!")
+            if wk_pts and isinstance(wk, dict):
+                whw = float(wk.get("widthMeters", 1.5)) * 0.5
+                for si in range(len(wk_pts) - 1):
+                    d_ovl = _segments_distance(da, db, wk_pts[si], wk_pts[si + 1])
+                    if d_ovl < dhw + whw - 0.05:
+                        errors.append(
+                            f"Einfahrt von '{aid}' überlappt eigenen Gehweg (Abstand {d_ovl:.2f}m < {dhw + whw:.2f}m)!"
+                        )
+
     vignettes = data.get("storytellingVignettes") or []
     vig_ids = set()
     valid_vig_cats = {"evac_traffic_jam", "quarantine_roadblock", "triage_medical", "commercial_yard", "survivor_camp"}
@@ -816,9 +1052,13 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
             "lotCount": lot_count,
             "yardContainedBuildings": len(contained_arch_ids),
             "drivewayCount": driveway_count,
+            "walkwayCount": walkway_count,
+            "walkwayMultiPointCount": walkway_multi_count,
             "maxPavedRoadGapMeters": round(max_paved_road_gap, 4),
             "maxLotSidewalkGapMeters": round(max_lot_sidewalk_gap, 4),
             "maxDrivewayRoadGapMeters": round(max_driveway_road_gap, 4),
+            "maxWalkwayDoorDistMeters": round(max_wk_door_dist, 4),
+            "minWalkwayDoorDot": round(min_wk_door_dot, 4) if walkway_count else 1.0,
         },
         "terrain": terrain_stats,
     }
@@ -832,8 +1072,9 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
         print(f"  Pipeline v4: Archetypes: {len(arch_buildings)} | PavedZones: {len(paved_zones)} | Vignetten: {len(vignettes)}")
         print(
             f"  Kataster: Parzellen: {lot_count} | Hof-Gebäude: {len(contained_arch_ids)} | Einfahrten: {driveway_count} | "
+            f"Gehwege: {walkway_count} ({walkway_multi_count} L/U) | "
             f"Max Hof↔Straße: {max_paved_road_gap:.3f}m | Max Parzelle↔Gehweg: {max_lot_sidewalk_gap:.3f}m | "
-            f"Max Einfahrt↔Straße: {max_driveway_road_gap:.3f}m"
+            f"Max Einfahrt↔Straße: {max_driveway_road_gap:.3f}m | Max Weg↔Tür: {max_wk_door_dist:.3f}m (min dot {min_wk_door_dot:.2f})"
         )
     print(f"  Spawns: {len(spawns)} | Exfils: {len(quiet_exfils)} Ruhig + {len(loud_exfils)} Laut | Min Spawn↔Exfil: {stats['minSpawnToExfilMeters']:.0f}m")
     if terrain_stats:
