@@ -487,15 +487,14 @@ public static class WorldCompilerEditor
         // 10b. Bake URP Rendering Layers onto all compiled lights & PlayerFlashlight (Issues #2, #3, #4, #5)
         ZseRenderingLayers.ConfigureAllWorldLightsInActiveScene(null);
 
-        // 11. Save scene & ensure it's registered in Build Settings
+        // 11. Save scene & ensure it's registered and flushed to ProjectSettings/EditorBuildSettings.asset
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         EditorSceneManager.SaveOpenScenes();
-        AssetDatabase.SaveAssets();
-
         if (addToBuildSettings)
         {
             EnsureSceneInBuildSettings(targetScenePath);
         }
+        AssetDatabase.SaveAssets();
 
         return $"WorldCompilerEditor OK ({sectorId}, {(isPipelineV4 ? "v4" : "v3")}): {worldSize:0}x{worldSize:0}m Terrain + {totalBuildings} POIs + {totalWalkableArchetypes} walkable archetypes ({totalModules} modules, {totalLootCrates} loot crates) + {outdoorCrateAnchors.Count} outdoor cache anchors + {looseItemAnchors.Count} loose item anchors + {dressingCount} set-dressing props + {apocDressingCount} apoc dressing + {decalCount} decals + {probeCount} probes + {exfilCount} exfils + {patrolCount} street patrols + {raiderCount} raiders + NavMesh (0.08m) compiled into {targetScenePath}.";
     }
