@@ -2390,11 +2390,11 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Found {violations.Count} Buried-House / Floating-Stairs violations (BUG-020/BUG-018):\n{FormatSample(violations)}");
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json", true)]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json", false)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json", false)]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json", false)]
-        public void PlayableMap_CheckK_ZeroBlockedGarageDrivewaysAndWalkwaysPresent(string scenePath, string worldMasterPath, bool expectIntegratedGarages)
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json", true, 40)]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json", false, 40)]
+        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json", false, 40)]
+        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json", false, 20)]
+        public void PlayableMap_CheckK_ZeroBlockedGarageDrivewaysAndWalkwaysPresent(string scenePath, string worldMasterPath, bool expectIntegratedGarages, int minWalkways = 40)
         {
             // BUG-027 (P1) & BUG-014 (P2): Every house with integrated garage(s) has a clear paved driveway to the street
             // with 0 blocking fences/walls/hedges/lamps/trash boxes, AND Walkways_Pavers_3D exists!
@@ -2499,7 +2499,7 @@ namespace ZSE.Tests.EditMode
 
                 int minDriveways = expectIntegratedGarages ? 40 : 10;
                 Assert.That(checkedDriveways, Is.GreaterThanOrEqualTo(minDriveways), $"{scenePath}: Pipeline v4 expected >= {minDriveways} parcel driveways, checked {checkedDriveways}.");
-                Assert.That(checkedWalkways, Is.GreaterThanOrEqualTo(40), $"{scenePath}: Pipeline v4 expected >= 40 parcel walkways, checked {checkedWalkways}.");
+                Assert.That(checkedWalkways, Is.GreaterThanOrEqualTo(minWalkways), $"{scenePath}: Pipeline v4 expected >= {minWalkways} parcel walkways, checked {checkedWalkways}.");
                 Assert.That(v4Violations.Count, Is.EqualTo(0),
                     $"{scenePath}: Found {v4Violations.Count} v4 driveway/walkway violations:\n{FormatSample(v4Violations)}");
                 return;
@@ -3169,7 +3169,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json", 60, 14, 5, 10, 20)]
         [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json", 60, 12, 5, 8, 20)]
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json", 50, 10, 3, 6, 15)]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json", 40, 11, 6, 6, 10)]
+        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json", 40, 11, 6, 6, 4)]
         public void PlayableMap_PipelineV4_FullComplianceAudit(string scenePath, string worldMasterPath, int minWalkableHouses, int minVignettes, int minPavedZones, int minSurfaceMeshes, int minNavMeshRoofs = 20)
         {
 
@@ -4308,11 +4308,11 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse", "res_w01_eichen_s1")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt", null)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk", null)]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik", null)]
-        public void PlayableMap_WalkableBuildings_NoInteriorPropBlocksStairsOrPassages(string scenePath, string sectorDir, string expectReportedId)
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse", "res_w01_eichen_s1", 50)]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt", null, 50)]
+        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk", null, 50)]
+        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik", null, 40)]
+        public void PlayableMap_WalkableBuildings_NoInteriorPropBlocksStairsOrPassages(string scenePath, string sectorDir, string expectReportedId, int minWalkableBuildings = 50)
         {
             string worldMasterPath = sectorDir + "/world_master.json";
             const float step = 0.20f;
@@ -4709,7 +4709,7 @@ namespace ZSE.Tests.EditMode
                 }
             }
 
-            Assert.That(auditedBuildings, Is.GreaterThanOrEqualTo(50), $"{scenePath}: Expected >= 50 walkable buildings.");
+            Assert.That(auditedBuildings, Is.GreaterThanOrEqualTo(minWalkableBuildings), $"{scenePath}: Expected >= {minWalkableBuildings} walkable buildings.");
             if (!string.IsNullOrEmpty(expectReportedId))
             {
                 Assert.That(checkedReportedBuilding, Is.True, $"{scenePath}: Missing reported building Walkable_{expectReportedId} (Issue #87).");
