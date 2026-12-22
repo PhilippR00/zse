@@ -62,7 +62,7 @@ MAT_COLORS = {
     "Mat_QuarantineYellow": (0.88, 0.70, 0.12, 1.0),
     "Mat_SignQuarantine": (0.84, 0.66, 0.14, 1.0),
     "Mat_LampEmissive": (0.96, 0.97, 0.90, 1.0),
-    "Mat_CarBodyPoliceBlue": (0.10, 0.30, 0.72, 1.0),
+    "Mat_Hub20_LockerBlue": (0.10, 0.30, 0.72, 1.0),
 }
 
 
@@ -900,7 +900,7 @@ def build_rtw_garage_doors(out_dir):
         objs.append(make_ubox(f"RTW_BayHood_{idx}", (2.40, 0.12, 1.15), uloc=(bx, 3.16, -6.58), mat="Mat_MetalDark", bevel=0.01))
         # Blue & Amber warning strobe beacons mounted between/above RTW bays
         objs.append(make_ubox(f"RTW_LightBar_{idx}", (0.92, 0.18, 0.22), uloc=(bx, 3.30, -6.96), mat="Mat_MetalDark", bevel=0.008))
-        objs.append(make_ubox(f"RTW_BlueLens_{idx}", (0.28, 0.14, 0.14), uloc=(bx - 0.26, 3.30, -7.06), mat="Mat_CarBodyPoliceBlue"))
+        objs.append(make_ubox(f"RTW_BlueLens_{idx}", (0.28, 0.14, 0.14), uloc=(bx - 0.26, 3.30, -7.06), mat="Mat_Hub20_LockerBlue"))
         objs.append(make_ubox(f"RTW_AmberLens_{idx}", (0.28, 0.14, 0.14), uloc=(bx + 0.26, 3.30, -7.06), mat="Mat_AmberEmissive"))
 
     # Rooftop dispatch radio antenna mast & ventilation box at Y=3.5m (avoid NE notch!)

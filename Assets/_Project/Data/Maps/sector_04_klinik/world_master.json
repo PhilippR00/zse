@@ -374,12 +374,20 @@
           344
         ],
         [
-          362,
+          308,
           344
         ],
         [
+          316,
+          346
+        ],
+        [
+          362,
+          346
+        ],
+        [
           434,
-          344
+          346
         ]
       ]
     },
@@ -662,7 +670,7 @@
       "buildingRef": "buildings/building_energiezentrale.json",
       "center": [
         332.0,
-        434.0
+        422.0
       ],
       "footprintMeters": [
         16.0,
@@ -761,31 +769,47 @@
       "kind": "commercial_yard",
       "surface": "concrete",
       "center": [
-        290.75,
-        350.5
+        290.0,
+        355.0
       ],
       "sizeMeters": [
         277.5,
-        211
+        210.0
       ],
       "rotationY": 0,
       "linkedPoiId": "poi_klinik_hauptbau",
       "polygon": [
         [
-          152,
-          245
+          152.2,
+          245.1
         ],
         [
-          429.5,
-          245
+          247.5,
+          245.1
         ],
         [
-          429.5,
-          456
+          343.2,
+          279.1
         ],
         [
-          152,
-          456
+          429.4,
+          279.1
+        ],
+        [
+          429.4,
+          440.5
+        ],
+        [
+          286.0,
+          461.8
+        ],
+        [
+          179.2,
+          452.0
+        ],
+        [
+          152.2,
+          365.5
         ]
       ],
       "borderFence": true,
@@ -806,18 +830,19 @@
         "kl_d_c1",
         "kl_d_c2",
         "kl_d_c3",
-        "kl_d_c4"
+        "kl_d_c4",
+        "kl_d_c5"
       ],
       "accessDriveways": [
         {
           "id": "acc_kl_s",
           "roadId": "r_klinikallee_ew",
           "start": [
-            248,
-            245
+            247.5,
+            245.1
           ],
           "end": [
-            248,
+            247.5,
             266
           ],
           "widthMeters": 8.0
@@ -826,7 +851,7 @@
           "id": "acc_kl_w",
           "roadId": "r_klinik_ring_n",
           "start": [
-            152,
+            152.2,
             314
           ],
           "end": [
@@ -840,7 +865,7 @@
           "roadId": "r_klinik_ring_n",
           "start": [
             286,
-            462
+            461.8
           ],
           "end": [
             286,
@@ -914,30 +939,34 @@
       "surface": "concrete",
       "center": [
         377.75,
-        223.38
+        223.3
       ],
       "sizeMeters": [
         103.5,
-        91.25
+        91.0
       ],
       "rotationY": 0,
       "linkedPoiId": null,
       "polygon": [
         [
-          326,
-          177.75
+          326.0,
+          177.85
         ],
         [
-          429.5,
-          177.75
+          429.4,
+          177.85
         ],
         [
-          429.5,
-          269
+          429.4,
+          268.85
         ],
         [
-          326,
-          269
+          344.8,
+          268.85
+        ],
+        [
+          326.0,
+          262.0
         ]
       ],
       "borderFence": true,
@@ -956,7 +985,7 @@
           "roadId": "r_helipad_zufahrt",
           "start": [
             364,
-            178
+            177.85
           ],
           "end": [
             364,
@@ -968,7 +997,7 @@
           "id": "acc_heli_e",
           "roadId": "r_gewerbering_ns",
           "start": [
-            429.5,
+            429.4,
             224
           ],
           "end": [
@@ -1166,7 +1195,7 @@
       "districtId": "d_triage_vorplatz",
       "center": [
         214.0,
-        260.0
+        268.0
       ],
       "footprintMeters": [
         8.0,
@@ -1175,7 +1204,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "hospital_modern",
+      "paletteId": "clinic_panels",
       "damageLevel": "cracked",
       "clutterSeed": 4001,
       "lotType": "utility_kiosk",
@@ -1198,7 +1227,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "hospital_modern",
+      "paletteId": "clinic_panels_warm",
       "damageLevel": "boarded",
       "clutterSeed": 4002,
       "lotType": "clinic_annex",
@@ -1221,7 +1250,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "clinic_panels",
       "damageLevel": "cracked",
       "clutterSeed": 4003,
       "lotType": "utility_kiosk",
@@ -1244,7 +1273,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_bluegrey",
       "damageLevel": "cracked",
       "clutterSeed": 4004,
       "lotType": "industrial_yard",
@@ -1267,7 +1296,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_steel",
       "damageLevel": "intact",
       "clutterSeed": 4005,
       "lotType": "industrial_yard",
@@ -1281,7 +1310,7 @@
       "districtId": "d_gewerbe_nord",
       "center": [
         376.0,
-        434.0
+        420.0
       ],
       "footprintMeters": [
         10.0,
@@ -1290,7 +1319,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "clinker_slate",
+      "paletteId": "exposed_concrete",
       "damageLevel": "intact",
       "clutterSeed": 4006,
       "lotType": "garage_annex",
@@ -1313,7 +1342,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "clinker_slate",
+      "paletteId": "exposed_concrete",
       "damageLevel": "cracked",
       "clutterSeed": 4007,
       "lotType": "garage_annex",
@@ -1336,7 +1365,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "hospital_modern",
+      "paletteId": "clinic_panels_warm",
       "damageLevel": "cracked",
       "clutterSeed": 4008,
       "lotType": "clinic_annex",
@@ -1359,7 +1388,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "plaster_sage",
+      "paletteId": "redbrick_anthracite",
       "damageLevel": "cracked",
       "clutterSeed": 4100,
       "lotType": "main_street",
@@ -1430,7 +1459,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "historic_cream",
+      "paletteId": "clinic_panels_warm",
       "damageLevel": "intact",
       "clutterSeed": 4101,
       "lotType": "main_street",
@@ -1501,7 +1530,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "plaster_terracotta",
+      "paletteId": "terracotta_slate",
       "damageLevel": "cracked",
       "clutterSeed": 4102,
       "lotType": "suburb_parcel",
@@ -1583,7 +1612,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "clinker_terracotta",
+      "paletteId": "dustyblue_anthracite",
       "damageLevel": "intact",
       "clutterSeed": 4103,
       "lotType": "suburb_parcel",
@@ -1665,7 +1694,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "hospital_modern",
+      "paletteId": "clinic_panels",
       "damageLevel": "cracked",
       "clutterSeed": 4104,
       "lotType": "suburb_parcel",
@@ -1747,7 +1776,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "hospital_modern",
+      "paletteId": "clinic_panels_warm",
       "damageLevel": "intact",
       "clutterSeed": 4105,
       "lotType": "suburb_parcel",
@@ -1829,7 +1858,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_steel",
       "damageLevel": "cracked",
       "clutterSeed": 4106,
       "lotType": "suburb_parcel",
@@ -1911,7 +1940,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "plaster_sage",
+      "paletteId": "terracotta_slate",
       "damageLevel": "intact",
       "clutterSeed": 4107,
       "lotType": "suburb_parcel",
@@ -1993,7 +2022,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "clinker_terracotta",
+      "paletteId": "dustyblue_anthracite",
       "damageLevel": "cracked",
       "clutterSeed": 4108,
       "lotType": "suburb_parcel",
@@ -2075,7 +2104,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "clinker_slate",
+      "paletteId": "exposed_concrete",
       "damageLevel": "intact",
       "clutterSeed": 4109,
       "lotType": "garage_annex",
@@ -2157,7 +2186,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "hospital_modern",
+      "paletteId": "clinic_panels",
       "damageLevel": "cracked",
       "clutterSeed": 7000,
       "lotType": "clinic_annex",
@@ -2180,7 +2209,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "hospital_modern",
+      "paletteId": "clinic_panels_warm",
       "damageLevel": "intact",
       "clutterSeed": 7001,
       "lotType": "clinic_annex",
@@ -2203,7 +2232,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "hospital_modern",
+      "paletteId": "clinic_panels",
       "damageLevel": "cracked",
       "clutterSeed": 7002,
       "lotType": "clinic_annex",
@@ -2226,12 +2255,35 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "hospital_modern",
+      "paletteId": "clinic_panels_warm",
       "damageLevel": "intact",
       "clutterSeed": 7003,
       "lotType": "utility_kiosk",
       "pavedZoneId": "pz_klinik_campus",
       "archetypeRef": "buildings/archetypes/building_archetype_pfoertner_kiosk.json"
+    },
+    {
+      "id": "kl_d_c5",
+      "archetypeId": "arch_klinik_nebenbau",
+      "reuseFromMap01": false,
+      "districtId": "d_klinik_komplex",
+      "center": [
+        312.0,
+        288.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinic_panels",
+      "damageLevel": "cracked",
+      "clutterSeed": 7004,
+      "lotType": "clinic_annex",
+      "pavedZoneId": "pz_klinik_campus",
+      "archetypeRef": "buildings/archetypes/building_archetype_klinik_nebenbau.json"
     },
     {
       "id": "kl_d_c7",
@@ -2249,7 +2301,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "clinic_panels_warm",
       "damageLevel": "cracked",
       "clutterSeed": 7006,
       "lotType": "utility_kiosk",
@@ -2272,7 +2324,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "clinic_panels_warm",
       "damageLevel": "intact",
       "clutterSeed": 7007,
       "lotType": "industrial_yard",
@@ -2295,7 +2347,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "terracotta_slate",
       "damageLevel": "cracked",
       "clutterSeed": 7008,
       "lotType": "industrial_yard",
@@ -2318,7 +2370,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "concrete_panel",
+      "paletteId": "clinic_panels",
       "damageLevel": "intact",
       "clutterSeed": 7009,
       "lotType": "utility_kiosk",
@@ -2341,7 +2393,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_bluegrey",
       "damageLevel": "cracked",
       "clutterSeed": 7010,
       "lotType": "industrial_yard",
@@ -2364,7 +2416,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "clinker_slate",
+      "paletteId": "exposed_concrete",
       "damageLevel": "intact",
       "clutterSeed": 7011,
       "lotType": "garage_annex",
@@ -2387,7 +2439,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "clinker_terracotta",
+      "paletteId": "clinic_panels_warm",
       "damageLevel": "cracked",
       "clutterSeed": 8000,
       "lotType": "suburb_parcel",
@@ -2465,7 +2517,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "plaster_sage",
+      "paletteId": "terracotta_slate",
       "damageLevel": "intact",
       "clutterSeed": 8001,
       "lotType": "suburb_parcel",
@@ -2543,7 +2595,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "historic_cream",
+      "paletteId": "dustyblue_anthracite",
       "damageLevel": "intact",
       "clutterSeed": 8002,
       "lotType": "suburb_parcel",
@@ -2573,7 +2625,7 @@
       ],
       "walkway": {
         "start": [
-          140.55,
+          142.2,
           361.56
         ],
         "end": [
@@ -2582,7 +2634,7 @@
         ],
         "points": [
           [
-            140.55,
+            142.2,
             361.56
           ],
           [
@@ -2625,7 +2677,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "plaster_terracotta",
+      "paletteId": "paleochre_brown",
       "damageLevel": "cracked",
       "clutterSeed": 8003,
       "lotType": "suburb_parcel",
@@ -2707,7 +2759,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "clinker_terracotta",
+      "paletteId": "redbrick_anthracite",
       "damageLevel": "intact",
       "clutterSeed": 8004,
       "lotType": "suburb_parcel",
@@ -2785,7 +2837,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "plaster_sage",
+      "paletteId": "clinic_panels_warm",
       "damageLevel": "intact",
       "clutterSeed": 8005,
       "lotType": "suburb_parcel",
@@ -2852,7 +2904,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "historic_cream",
+      "paletteId": "terracotta_slate",
       "damageLevel": "cracked",
       "clutterSeed": 8006,
       "lotType": "suburb_parcel",
@@ -2930,7 +2982,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "dustyblue_anthracite",
       "damageLevel": "intact",
       "clutterSeed": 8007,
       "lotType": "industrial_yard",
@@ -3008,7 +3060,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "paleochre_brown",
       "damageLevel": "intact",
       "clutterSeed": 8008,
       "lotType": "industrial_yard",
@@ -3086,7 +3138,7 @@
       "rotationY": 90,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_steel",
       "damageLevel": "cracked",
       "clutterSeed": 8009,
       "lotType": "industrial_yard",
@@ -3164,7 +3216,7 @@
       "rotationY": 0,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "plaster_terracotta",
+      "paletteId": "clinic_panels_warm",
       "damageLevel": "intact",
       "clutterSeed": 8011,
       "lotType": "suburb_parcel",
@@ -3235,7 +3287,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "historic_cream",
+      "paletteId": "terracotta_slate",
       "damageLevel": "cracked",
       "clutterSeed": 8012,
       "lotType": "suburb_parcel",
@@ -3317,7 +3369,7 @@
       "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "corrugated_bluegrey",
       "damageLevel": "intact",
       "clutterSeed": 8013,
       "lotType": "industrial_yard",
@@ -3395,7 +3447,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "corrugated_industrial",
+      "paletteId": "paleochre_brown",
       "damageLevel": "intact",
       "clutterSeed": 8014,
       "lotType": "industrial_yard",
@@ -3473,7 +3525,7 @@
       "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": false,
-      "paletteId": "clinker_slate",
+      "paletteId": "exposed_concrete",
       "damageLevel": "cracked",
       "clutterSeed": 8015,
       "lotType": "garage_annex",

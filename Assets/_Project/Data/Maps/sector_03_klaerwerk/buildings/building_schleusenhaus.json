@@ -8,9 +8,9 @@
   "gridWidth": 8,
   "gridDepth": 6,
   "worldPlacement": {
-    "centerX": 392.0,
+    "centerX": 426.0,
     "baseY": 11.6,
-    "centerZ": 248.0,
+    "centerZ": 252.0,
     "rotationY": 0.0,
     "frontSide": "S",
     "frontStreetLabel": "Schleusenstraße / Brücke (Süden)"

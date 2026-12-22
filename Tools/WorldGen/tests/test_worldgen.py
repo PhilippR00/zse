@@ -201,6 +201,8 @@ class TestWorldGenPipeline(unittest.TestCase):
             self.assertEqual(res["warnings"], [], f"{sector_id} unexpected warnings: {res['warnings']}")
             self.assertLessEqual(res["stats"]["terrain"]["maxPoiPadDeltaMeters"], 0.01)
             self.assertLess(res["stats"]["terrain"]["maxRoadSlopeDeg"], 32.0)
+            self.assertLessEqual(res["stats"]["terrain"]["maxRoadCrossSlopeDeg"], 3.0)
+            self.assertLessEqual(res["stats"]["terrain"]["maxPavedZoneSlopeDeg"], 12.0)
             self.assertGreaterEqual(res["stats"]["terrain"]["reliefSpanMeters"], 14.0, f"{sector_id} terrain must have real v2 hill relief")
 
     def test_v2_perimeter_hills_and_min_relief_validator(self):
@@ -1128,6 +1130,8 @@ class TestWorldGenPipeline(unittest.TestCase):
             cad = res["stats"]["cadastre"]
             self.assertLessEqual(cad["maxWalkwayDoorDistMeters"], 0.30, f"{code}: walkway door dist > 0.30m")
             self.assertGreaterEqual(cad["minWalkwayDoorDot"], 0.45, f"{code}: walkway approach dot < 0.45")
+            self.assertLessEqual(res["stats"]["terrain"]["maxRoadCrossSlopeDeg"], 3.0, f"{code}: road cross-slope > 3.0°")
+            self.assertLessEqual(res["stats"]["terrain"]["maxPavedZoneSlopeDeg"], 12.0, f"{code}: pavedZone slope > 12.0°")
 
             world = json.loads(world_path.read_text(encoding="utf-8"))
             wdet = world.get("worldDetails") or {}
@@ -1190,8 +1194,92 @@ class TestWorldGenPipeline(unittest.TestCase):
 
         self.assertEqual(total_pois, 50)
         self.assertEqual(total_new_archs, 19)
-        self.assertEqual(total_instances, 240)
+        self.assertEqual(total_instances, 241)
         self.assertEqual(found_3g, expected_3g_pois)
+
+    def test_validator_catches_polish_regressions(self):
+        """Hard regression checks added in v4 polish: road intrusion, pz overlap, silo on grass, driveway gap, parallel pipeBridge."""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "world_master.json"
+
+            # 1) POI intruding into road/sidewalk must FAIL
+            w = self._sample_cadastre_world()
+            w["pois"][0]["center"] = [260.0, 310.0]  # r_main y=300 hw=5 sw=2.4 => edge 307.4; poi south wall at 303.0
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("p_med1" in e and "Straße" in e for e in res["errors"]), res["errors"])
+
+            # 2) Two overlapping pavedZones must FAIL
+            w = self._sample_cadastre_world()
+            w["pavedZones"].append({
+                "id": "pz_overlap_test",
+                "name": "Overlap",
+                "kind": "parking_lot",
+                "surface": "asphalt",
+                "center": [266.0, 323.0],
+                "sizeMeters": [16.0, 20.0],
+                "rotationY": 0,
+                "linkedPoiId": None,
+                "borderFence": False,
+                "accessRoadIds": ["r_main"],
+                "containedBuildingIds": [],
+                "polygon": [[260.0, 304.85], [280.0, 304.85], [280.0, 330.0], [260.0, 330.0]],
+            })
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("Überlappung" in e for e in res["errors"]), res["errors"])
+
+            # 3) Silo outside any pavedZone must FAIL
+            w = self._sample_cadastre_world()
+            w["sectorFeatures"] = {"silos": [{"id": "silo_grass", "center": [100.0, 100.0], "radiusMeters": 7.0, "kind": "silo"}]}
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("silo_grass" in e and "Wiese" in e for e in res["errors"]), res["errors"])
+
+            # 4) Detached accessDriveway (> 2.5m from any road) must FAIL
+            w = self._sample_cadastre_world()
+            w["pavedZones"][0]["accessDriveways"] = [{"id": "acc_bad", "roadId": "r_main", "start": [260.0, 320.0], "end": [260.0, 330.0], "widthMeters": 6.0}]
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("acc_bad" in e for e in res["errors"]), res["errors"])
+
+            # 5) pipeBridge running parallel along a road (> 8.0m) must FAIL
+            w = self._sample_cadastre_world()
+            w["sectorFeatures"] = {"pipeBridges": [{"id": "pb_bad", "widthMeters": 3.5, "points": [[120.0, 300.0], [200.0, 300.0]]}]}
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("pb_bad" in e and "parallel" in e for e in res["errors"]), res["errors"])
+
+    def test_highway_terrain_level_and_asphalt_splat(self):
+        """Regression test for Map05 r_b54_zubringer bug: highway must have <= 3.0° cross-slope & asphalt splat."""
+        with tempfile.TemporaryDirectory() as tmp:
+            w = _sample_world()
+            w["terrain"]["slopeDirection"] = [1.0, 0.0]
+            w["terrain"]["slopeDeltaMeters"] = 8.0
+            w["roads"].append({
+                "id": "r_hw", "name": "B54", "kind": "highway",
+                "widthMeters": 13.0, "surface": "asphalt",
+                "points": [[80.0, 40.0], [80.0, 300.0], [80.0, 560.0]],
+            })
+            w["roads"][0]["points"] = [[40.0, 300.0], [80.0, 300.0], [300.0, 300.0], [560.0, 300.0]]
+            p = Path(tmp) / "world_master.json"
+            p.write_text(json.dumps(w), encoding="utf-8")
+            gt.generate_terrain(p)
+            res = vw.validate_world(p, check_terrain=True)
+            self.assertTrue(res["passed"], f"Highway validation failed: {res['errors']}")
+            self.assertLessEqual(res["stats"]["terrain"]["maxRoadCrossSlopeDeg"], 3.0)
+            arr = np.asarray(Image.open(Path(tmp) / "terrain_splatmap.png").convert("RGBA"), dtype=np.uint8)
+            # Sample midpoint of highway at (80, 160) => PNG row inverted (y=0 at bottom)
+            res_n = arr.shape[0]
+            ix = int(round((80.0 / 600.0) * (res_n - 1)))
+            iy = res_n - 1 - int(round((160.0 / 600.0) * (res_n - 1)))
+            r_val, g_val, b_val, a_val = [int(v) for v in arr[iy, ix]]
+            self.assertGreater(r_val, 200, f"Highway centerline must be asphalt (R), got RGBA=({r_val},{g_val},{b_val},{a_val})")
 
 
 if __name__ == "__main__":

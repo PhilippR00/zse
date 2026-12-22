@@ -55,7 +55,7 @@ MAT_COLORS = {
     "Mat_Furn_SteelGrey": (0.36, 0.44, 0.48, 1.0),
     "Mat_Furn_MutedFabric": (0.42, 0.47, 0.39, 1.0),
     "Mat_CarBodyOlive": (0.27, 0.32, 0.22, 1.0),
-    "Mat_CarBodyPoliceBlue": (0.10, 0.30, 0.72, 1.0),
+    "Mat_Hub20_LockerBlue": (0.10, 0.30, 0.72, 1.0),
     "Mat_ParkingLineWhite": (0.86, 0.86, 0.82, 1.0),
     "Mat_RubberDark": (0.10, 0.10, 0.11, 1.0),
     "Mat_Sandbag": (0.58, 0.52, 0.40, 1.0),
@@ -895,7 +895,7 @@ def build_overpass_b54(out_dir):
         objs.append(make_box_between(f"OP_GanDiagA_{kx:.0f}", u2b(kx - 0.9, g_top - 1.15, 0.0), u2b(kx + 0.9, g_top - 0.12, 0.0), 0.09, 0.09, mat="Mat_MetalDark"))
     # Blue highway direction panels + bright yellow B54 shield facing BOTH traffic directions!
     for fz, faxis in ((-0.26, '+Y'), (0.26, '-Y')):
-        objs.append(make_ubox(f"OP_SignBack_{fz:.2f}", (6.40, 1.55, 0.12), uloc=(0.0, g_top - 0.65, fz), mat="Mat_CarBodyPoliceBlue", bevel=0.012))
+        objs.append(make_ubox(f"OP_SignBack_{fz:.2f}", (6.40, 1.55, 0.12), uloc=(0.0, g_top - 0.65, fz), mat="Mat_Hub20_LockerBlue", bevel=0.012))
         objs.append(make_ubox(f"OP_SignBorder_{fz:.2f}", (6.52, 0.10, 0.15), uloc=(0.0, g_top - 1.40, fz), mat="Mat_ParkingLineWhite"))
         objs.append(make_ubox(f"OP_SignB54_{fz:.2f}", (1.35, 0.62, 0.15), uloc=(-2.05, g_top - 0.60, fz + (0.04 if fz > 0 else -0.04)), mat="Mat_QuarantineYellow", bevel=0.01))
         objs.append(make_sign_box(f"OP_SignWarn_{fz:.2f}", (1.80, 0.06, 0.62), loc=u2b(1.85, g_top - 0.60, fz + (0.06 if fz > 0 else -0.06)), face_axis=faxis, mat="Mat_SignQuarantine"))
