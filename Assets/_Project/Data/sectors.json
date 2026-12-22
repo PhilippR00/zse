@@ -22,7 +22,8 @@
       "mapY": 0.54,
       "xpMultiplier": 1.00,
       "requiredFuelCanisters": 0,
-      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser"]
+      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser"],
+      "loadingKeyArtResource": "UI/T_UI_LoadingKeyArt"
     },
     {
       "sectorId": "sector_02_altstadt",
@@ -43,7 +44,8 @@
       "mapY": 0.31,
       "xpMultiplier": 1.20,
       "requiredFuelCanisters": 0,
-      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser"]
+      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser"],
+      "loadingKeyArtResource": "UI/T_UI_LoadingKeyArt_Sector02"
     },
     {
       "sectorId": "sector_03_klaerwerk",
@@ -64,7 +66,8 @@
       "mapY": 0.81,
       "xpMultiplier": 1.35,
       "requiredFuelCanisters": 0,
-      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser"]
+      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser"],
+      "loadingKeyArtResource": "UI/T_UI_LoadingKeyArt_Sector03"
     },
     {
       "sectorId": "sector_04_klinik",
@@ -85,7 +88,8 @@
       "mapY": 0.27,
       "xpMultiplier": 1.50,
       "requiredFuelCanisters": 1,
-      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot"]
+      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot"],
+      "loadingKeyArtResource": "UI/T_UI_LoadingKeyArt_Sector04"
     },
     {
       "sectorId": "sector_05_bahnhof",
@@ -106,7 +110,8 @@
       "mapY": 0.51,
       "xpMultiplier": 1.65,
       "requiredFuelCanisters": 1,
-      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot"]
+      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot"],
+      "loadingKeyArtResource": "UI/T_UI_LoadingKeyArt_Sector05"
     },
     {
       "sectorId": "sector_06_chemiepark",
@@ -127,7 +132,8 @@
       "mapY": 0.71,
       "xpMultiplier": 1.85,
       "requiredFuelCanisters": 1,
-      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot"]
+      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot"],
+      "loadingKeyArtResource": "UI/T_UI_LoadingKeyArt_Sector06"
     }
   ]
 }

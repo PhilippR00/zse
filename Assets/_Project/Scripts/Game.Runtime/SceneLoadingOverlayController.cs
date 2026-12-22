@@ -24,6 +24,7 @@ namespace ZSE.Game.Runtime
         public bool IsReturnToHub { get; }
         public string StatusText { get; }
         public bool IsIndeterminate { get; }
+        public string KeyArtResourcePath { get; }
 
         public SceneLoadingContext(
             string eyebrow,
@@ -33,7 +34,8 @@ namespace ZSE.Game.Runtime
             bool isNight,
             bool isReturnToHub,
             string statusText,
-            bool isIndeterminate)
+            bool isIndeterminate,
+            string keyArtResourcePath = null)
         {
             Eyebrow = eyebrow ?? string.Empty;
             SectorCode = sectorCode ?? string.Empty;
@@ -43,6 +45,9 @@ namespace ZSE.Game.Runtime
             IsReturnToHub = isReturnToHub;
             StatusText = statusText ?? string.Empty;
             IsIndeterminate = isIndeterminate;
+            KeyArtResourcePath = string.IsNullOrWhiteSpace(keyArtResourcePath)
+                ? SceneLoadingOverlayController.KeyArtResourcePath
+                : keyArtResourcePath.Trim();
         }
 
         public static SceneLoadingContext CreateForSectorDeploy(
@@ -70,7 +75,10 @@ namespace ZSE.Game.Runtime
                 isNight: isNight,
                 isReturnToHub: false,
                 statusText: status,
-                isIndeterminate: isCoop);
+                isIndeterminate: isCoop,
+                keyArtResourcePath: sector != null && !string.IsNullOrWhiteSpace(sector.LoadingKeyArtResource)
+                    ? sector.LoadingKeyArtResource
+                    : SceneLoadingOverlayController.KeyArtResourcePath);
         }
 
         public static SceneLoadingContext CreateForReturnToHub(bool isCoop)
@@ -83,7 +91,8 @@ namespace ZSE.Game.Runtime
                 isNight: false,
                 isReturnToHub: true,
                 statusText: isCoop ? "TRUPP KEHRT ZURÜCK..." : "BUNKER WIRD GELADEN...",
-                isIndeterminate: isCoop);
+                isIndeterminate: isCoop,
+                keyArtResourcePath: SceneLoadingOverlayController.KeyArtResourcePath);
         }
     }
 
@@ -126,9 +135,9 @@ namespace ZSE.Game.Runtime
         private VisualElement _barFill;
         private Label _tipLabel;
 
-        private Texture2D _keyArtTexture;
+        private readonly Dictionary<string, Texture2D> _keyArtTextures = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
         private Texture2D _emblemTexture;
-        private bool _texturesLoaded;
+        private bool _emblemLoaded;
         private string[] _tips;
         private int _tipCursor;
 
@@ -146,6 +155,8 @@ namespace ZSE.Game.Runtime
 
         public bool IsVisible => _isVisible;
         public bool IsTransitionRunning => _isTransitionRunning;
+        public string ActiveKeyArtResourcePath { get; private set; } = string.Empty;
+        public Texture2D ActiveKeyArtTexture { get; private set; }
 
         public static SceneLoadingOverlayController EnsureInstance()
         {
@@ -606,34 +617,81 @@ namespace ZSE.Game.Runtime
             _barFill = rootElement.Q("loading-bar-fill");
             _tipLabel = rootElement.Q<Label>("loading-tip-label");
 
-            LoadTexturesIfNeeded();
+            LoadEmblemIfNeeded();
             ApplyFullView();
         }
 
-        private void LoadTexturesIfNeeded()
+        private void LoadEmblemIfNeeded()
         {
-            if (_texturesLoaded)
+            if (_emblemLoaded)
             {
                 return;
             }
 
-            _texturesLoaded = true;
-            _keyArtTexture = Resources.Load<Texture2D>(KeyArtResourcePath);
+            _emblemLoaded = true;
             _emblemTexture = Resources.Load<Texture2D>(EmblemResourcePath);
+        }
+
+        private Texture2D ResolveKeyArtTexture(string requestedResourcePath, out string resolvedResourcePath)
+        {
+            string candidate = string.IsNullOrWhiteSpace(requestedResourcePath)
+                ? KeyArtResourcePath
+                : requestedResourcePath.Trim();
+
+            Texture2D tex = LoadCachedKeyArtTexture(candidate);
+            if (tex != null)
+            {
+                resolvedResourcePath = candidate;
+                return tex;
+            }
+
+            if (!string.Equals(candidate, KeyArtResourcePath, StringComparison.Ordinal))
+            {
+                Texture2D fallback = LoadCachedKeyArtTexture(KeyArtResourcePath);
+                if (fallback != null)
+                {
+                    resolvedResourcePath = KeyArtResourcePath;
+                    return fallback;
+                }
+            }
+
+            resolvedResourcePath = string.Empty;
+            return null;
+        }
+
+        private Texture2D LoadCachedKeyArtTexture(string resourcePath)
+        {
+            if (_keyArtTextures.TryGetValue(resourcePath, out Texture2D cached) && cached != null)
+            {
+                return cached;
+            }
+
+            Texture2D loaded = Resources.Load<Texture2D>(resourcePath);
+            if (loaded != null)
+            {
+                _keyArtTextures[resourcePath] = loaded;
+            }
+
+            return loaded;
         }
 
         private void ApplyFullView()
         {
+            string resolvedKeyArtPath;
+            Texture2D resolvedKeyArt = ResolveKeyArtTexture(_currentContext.KeyArtResourcePath, out resolvedKeyArtPath);
+            ActiveKeyArtResourcePath = resolvedKeyArtPath;
+            ActiveKeyArtTexture = resolvedKeyArt;
+
             ApplyVisibility();
             if (_rootElement == null)
             {
                 return;
             }
 
-            LoadTexturesIfNeeded();
-            if (_backdropArt != null && _keyArtTexture != null)
+            LoadEmblemIfNeeded();
+            if (_backdropArt != null && resolvedKeyArt != null)
             {
-                _backdropArt.style.backgroundImage = new StyleBackground(_keyArtTexture);
+                _backdropArt.style.backgroundImage = new StyleBackground(resolvedKeyArt);
             }
 
             if (_emblem != null && _emblemTexture != null)
