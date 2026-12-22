@@ -59,7 +59,6 @@ MAT_COLORS = {
     "Mat_SignQuarantine": (0.86, 0.68, 0.12, 1.0),
     "Mat_MedicalRed": (0.76, 0.12, 0.12, 1.0),
     "Mat_CarBodyRescueRed": (0.80, 0.11, 0.10, 1.0),
-    "Mat_CarBodyPoliceBlue": (0.09, 0.30, 0.72, 1.0),
     "Mat_ParkingLineWhite": (0.90, 0.90, 0.86, 1.0),
     "Mat_RubberDark": (0.09, 0.09, 0.10, 1.0),
     "Mat_WindowDark": (0.06, 0.08, 0.11, 1.0),
@@ -1158,8 +1157,8 @@ def build_b54_gantry_sign(out_dir):
     # Large dual-sided Autobahn/Bundesstraße signboards (Y = 6.20..8.60m!)
     for fdir, fz in (('S', -0.58), ('N', 0.58)):
         out = -1.0 if fdir == 'S' else 1.0
-        # Main Blue "CHEMIEPARK" overhead destination panel (9.2 × 2.25m)
-        objs.append(make_ubox(f"B54_BlueBack_{fdir}", (9.20, 2.25, 0.12), uloc=(-0.90, 7.42, fz), mat="Mat_CarBodyPoliceBlue", bevel=0.015))
+        # Main Blue "CHEMIEPARK" overhead destination panel (9.2 × 2.25m) — solid industrial blue without vehicle livery
+        objs.append(make_ubox(f"B54_BlueBack_{fdir}", (9.20, 2.25, 0.12), uloc=(-0.90, 7.42, fz), mat="Mat_Hub20_LockerBlue", bevel=0.015))
         # Crisp white border frame
         for by_off in (-1.07, 1.07):
             objs.append(make_ubox(f"B54_BorderH_{fdir}_{by_off:.2f}", (9.26, 0.10, 0.14), uloc=(-0.90, 7.42 + by_off, fz), mat="Mat_ParkingLineWhite"))
@@ -1534,7 +1533,7 @@ def build_feuerwehr_red_truck_bays(out_dir):
     for ang_d in (0, 180):
         a = math.radians(ang_d)
         objs.append(make_cyl(f"FW_Horn_{ang_d}", 0.12, 0.34, 0.48, 14, loc=u2b(sx + math.cos(a) * 0.32, roof_y + 3.72, sz + math.sin(a) * 0.32), rot=(0.0, math.pi * 0.5, a), mat="Mat_QuarantineYellow"))
-    make_beacon_u(objs, "FW_BlueBeacon", (sx, roof_y + 4.10, sz), mat="Mat_CarBodyPoliceBlue", pole_h=0.08)
+    make_beacon_u(objs, "FW_BlueBeacon", (sx, roof_y + 4.10, sz), mat="Mat_Hub20_LockerBlue", pole_h=0.08)
     make_hvac_unit_u(objs, "FW_Hvac", (-1.0, roof_y, 2.6), size=(2.8, 1.25, 1.9))
 
     # Column-free cantilevered hoods over S, E, N D_EXT doors
