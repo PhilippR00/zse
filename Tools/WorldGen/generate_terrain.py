@@ -280,8 +280,34 @@ def generate_terrain(world_json_path: Path) -> dict:
             ar = max(float(ab["footprintMeters"][0]), float(ab["footprintMeters"][1])) * 0.5
             d = np.hypot(wx - ax, wz - az)
             corridor_clear = np.minimum(corridor_clear, _smoothstep(ar + 10.0, ar + 30.0, d))
+        sf_cfg = data.get("sectorFeatures") or {}
+        for ww in sf_cfg.get("waterways", []):
+            wpts = ww["points"]
+            whw = float(ww.get("widthMeters", 32.0)) * 0.5
+            for i in range(len(wpts) - 1):
+                d = _dist_to_segment(wx, wz, float(wpts[i][0]), float(wpts[i][1]), float(wpts[i + 1][0]), float(wpts[i + 1][1]))
+                corridor_clear = np.minimum(corridor_clear, _smoothstep(whw + 14.0, whw + 38.0, d))
+        for rt in sf_cfg.get("railTracks", []):
+            rpts = rt["points"]
+            rhw = float(rt.get("widthMeters", 4.5)) * 0.5
+            for i in range(len(rpts) - 1):
+                d = _dist_to_segment(wx, wz, float(rpts[i][0]), float(rpts[i][1]), float(rpts[i + 1][0]), float(rpts[i + 1][1]))
+                corridor_clear = np.minimum(corridor_clear, _smoothstep(rhw + 10.0, rhw + 32.0, d))
 
         heights += rim_h * rim_w * rim_profile * corridor_clear
+
+    # Optional sectorFeatures waterway carving (riverbed channel below banks, before roads/bridges/pads)
+    sf_cfg = data.get("sectorFeatures") or {}
+    for ww in sf_cfg.get("waterways", []):
+        wpts = ww["points"]
+        whw = float(ww.get("widthMeters", 32.0)) * 0.5
+        wdepth = float(ww.get("depthMeters", 3.6))
+        min_d = np.full((res, res), 1e9, dtype=np.float64)
+        for i in range(len(wpts) - 1):
+            d = _dist_to_segment(wx, wz, float(wpts[i][0]), float(wpts[i][1]), float(wpts[i + 1][0]), float(wpts[i + 1][1]))
+            min_d = np.minimum(min_d, d)
+        carve_w = 1.0 - _smoothstep(whw * 0.72, whw + 11.0, min_d)
+        heights -= wdepth * carve_w
 
     heights = np.clip(heights, 0.5, max_elev - 0.5)
 
@@ -336,10 +362,10 @@ def generate_terrain(world_json_path: Path) -> dict:
 
         v_heights = [_sample_height_bilinear(heights, world_size, p[0], p[1]) for p in pts]
         sidewalk_w = _sidewalk_width(kind)
-        if kind in {"main_road", "side_street"}:
+        if kind in {"main_road", "side_street", "highway"}:
             core_hw = half_w + sidewalk_w
             grade_hw = core_hw + 6.5
-            priority = 2.0
+            priority = 2.2 if kind == "highway" else 2.0
         elif kind == "alley":
             core_hw = half_w + 0.4
             grade_hw = core_hw + 5.5

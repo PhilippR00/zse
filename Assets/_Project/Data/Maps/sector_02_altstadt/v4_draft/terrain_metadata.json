@@ -1,0 +1,1193 @@
+{
+  "sectorId": "sector_02_altstadt",
+  "worldSizeMeters": 600.0,
+  "heightmapResolution": 1025,
+  "maxElevationMeters": 40.0,
+  "minHeightMeters": 3.1089,
+  "maxHeightMeters": 29.5815,
+  "maxTerrainSlopeDegrees": 76.5,
+  "meanTerrainSlopeDegrees": 6.46,
+  "heightmapFile": "terrain_heightmap.raw",
+  "splatmapFile": "terrain_splatmap.png",
+  "pois": {
+    "poi_altstadt_rathaus": {
+      "center": [
+        306.0,
+        360.0
+      ],
+      "footprintMeters": [
+        20.0,
+        14.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.55
+    },
+    "poi_grundschule": {
+      "center": [
+        190.0,
+        424.0
+      ],
+      "footprintMeters": [
+        24.0,
+        14.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.05
+    },
+    "poi_turnhalle_lazarett": {
+      "center": [
+        100.0,
+        356.0
+      ],
+      "footprintMeters": [
+        22.0,
+        14.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 10.7
+    },
+    "poi_markt_apotheke": {
+      "center": [
+        262.0,
+        250.0
+      ],
+      "footprintMeters": [
+        16.0,
+        12.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 9.1
+    },
+    "poi_kirche_pfarrheim": {
+      "center": [
+        496.0,
+        344.0
+      ],
+      "footprintMeters": [
+        20.0,
+        14.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 21.65
+    },
+    "poi_postamt_ost": {
+      "center": [
+        428.0,
+        260.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 10.5
+    },
+    "poi_eisenwaren_sued": {
+      "center": [
+        352.0,
+        192.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 10.35
+    },
+    "poi_baeckerei_sw": {
+      "center": [
+        184.0,
+        192.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 3.95
+    },
+    "poi_nordtor_wache": {
+      "center": [
+        346.0,
+        502.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 14.35
+    },
+    "poi_buergerhaus_no": {
+      "center": [
+        428.0,
+        424.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 13.2
+    }
+  },
+  "playerSpawns": {
+    "sp_suedtor": {
+      "position": [
+        306.0,
+        56.0
+      ],
+      "elevationMeters": 9.71
+    },
+    "sp_sw_gasse": {
+      "position": [
+        134.0,
+        112.0
+      ],
+      "elevationMeters": 6.1334
+    },
+    "sp_ost_hang": {
+      "position": [
+        548.0,
+        296.0
+      ],
+      "elevationMeters": 15.6449
+    },
+    "sp_so_mauer": {
+      "position": [
+        468.0,
+        112.0
+      ],
+      "elevationMeters": 11.1373
+    }
+  },
+  "exfils": {
+    "ex_quiet_west": {
+      "position": [
+        48.0,
+        300.0
+      ],
+      "elevationMeters": 8.2952
+    },
+    "ex_quiet_nordwall": {
+      "position": [
+        306.0,
+        558.0
+      ],
+      "elevationMeters": 16.2374
+    },
+    "ex_loud_marktbrunnen": {
+      "position": [
+        306.0,
+        300.0
+      ],
+      "elevationMeters": 10.3086
+    },
+    "ex_loud_kirchplatz": {
+      "position": [
+        468.0,
+        388.0
+      ],
+      "elevationMeters": 18.6417
+    }
+  },
+  "archetypeBuildings": {
+    "alt_markt_kiosk_w": {
+      "center": [
+        262.0,
+        336.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.55
+    },
+    "alt_markt_wache_o": {
+      "center": [
+        352.0,
+        336.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.55
+    },
+    "alt_markt_laden_so": {
+      "center": [
+        352.0,
+        250.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.55
+    },
+    "alt_schule_hausmeister": {
+      "center": [
+        162.0,
+        356.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.05
+    },
+    "alt_schlosser_schuppen": {
+      "center": [
+        376.0,
+        192.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 10.35
+    },
+    "alt_w01": {
+      "center": [
+        108.0,
+        214.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 6.05
+    },
+    "alt_w02": {
+      "center": [
+        108.0,
+        254.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 6.7
+    },
+    "alt_w03": {
+      "center": [
+        174.0,
+        272.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 7.95
+    },
+    "alt_w04": {
+      "center": [
+        202.0,
+        272.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 8.75
+    },
+    "alt_w05": {
+      "center": [
+        174.0,
+        326.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 10.3
+    },
+    "alt_w06": {
+      "center": [
+        202.0,
+        326.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.1
+    },
+    "alt_s01": {
+      "center": [
+        184.0,
+        126.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 6.3
+    },
+    "alt_s02": {
+      "center": [
+        222.0,
+        126.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 8.1
+    },
+    "alt_s03": {
+      "center": [
+        262.0,
+        126.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 9.15
+    },
+    "alt_s04": {
+      "center": [
+        262.0,
+        184.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 8.65
+    },
+    "alt_s05": {
+      "center": [
+        352.0,
+        126.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 10.8
+    },
+    "alt_s06": {
+      "center": [
+        392.0,
+        126.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 10.65
+    },
+    "alt_s07": {
+      "center": [
+        432.0,
+        126.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.25
+    },
+    "alt_s08": {
+      "center": [
+        432.0,
+        184.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 10.55
+    },
+    "alt_st01": {
+      "center": [
+        278.0,
+        92.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 9.25
+    },
+    "alt_st02": {
+      "center": [
+        334.0,
+        92.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 10.15
+    },
+    "alt_o01": {
+      "center": [
+        496.0,
+        214.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 11.95
+    },
+    "alt_o02": {
+      "center": [
+        496.0,
+        254.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 13.05
+    },
+    "alt_o03": {
+      "center": [
+        424.0,
+        330.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 14.5
+    },
+    "alt_o04": {
+      "center": [
+        424.0,
+        366.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 13.7
+    },
+    "alt_o05": {
+      "center": [
+        496.0,
+        174.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 12.05
+    },
+    "alt_n01": {
+      "center": [
+        276.0,
+        412.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 11.9
+    },
+    "alt_n02": {
+      "center": [
+        276.0,
+        446.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 12.2
+    },
+    "alt_n03": {
+      "center": [
+        336.0,
+        412.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 11.45
+    },
+    "alt_n04": {
+      "center": [
+        336.0,
+        446.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 12.65
+    },
+    "alt_n05": {
+      "center": [
+        264.0,
+        502.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 15.1
+    },
+    "alt_n06": {
+      "center": [
+        166.0,
+        496.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.8
+    },
+    "alt_n07": {
+      "center": [
+        446.0,
+        496.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 15.2
+    },
+    "alt_n08": {
+      "center": [
+        94.0,
+        272.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 7.75
+    },
+    "alt_n09": {
+      "center": [
+        94.0,
+        326.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 9.6
+    },
+    "alt_m_stand_nw": {
+      "center": [
+        264.0,
+        316.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.55
+    },
+    "alt_m_stand_ne": {
+      "center": [
+        348.0,
+        316.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.55
+    },
+    "alt_m_stand_sw": {
+      "center": [
+        284.0,
+        266.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.55
+    },
+    "alt_m_stand_se": {
+      "center": [
+        328.0,
+        266.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.55
+    },
+    "alt_post_garage": {
+      "center": [
+        452.0,
+        260.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 10.5
+    },
+    "alt_d_w1": {
+      "center": [
+        108.0,
+        174.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 6.75
+    },
+    "alt_d_w2": {
+      "center": [
+        108.0,
+        134.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 6.2
+    },
+    "alt_d_w3": {
+      "center": [
+        160.0,
+        214.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 3.3
+    },
+    "alt_d_w4": {
+      "center": [
+        160.0,
+        246.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 4.5
+    },
+    "alt_d_w5": {
+      "center": [
+        158.0,
+        126.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 5.85
+    },
+    "alt_d_w6": {
+      "center": [
+        196.0,
+        224.0
+      ],
+      "footprintMeters": [
+        10.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 5.05
+    },
+    "alt_d_w7": {
+      "center": [
+        244.0,
+        214.0
+      ],
+      "footprintMeters": [
+        10.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 8.75
+    },
+    "alt_d_w8": {
+      "center": [
+        244.0,
+        184.0
+      ],
+      "footprintMeters": [
+        10.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 8.2
+    },
+    "alt_d_w9": {
+      "center": [
+        202.0,
+        362.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 11.2
+    },
+    "alt_d_w10": {
+      "center": [
+        248.0,
+        366.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 12.2
+    },
+    "alt_d_m1": {
+      "center": [
+        278.0,
+        186.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 9.5
+    },
+    "alt_d_m2": {
+      "center": [
+        278.0,
+        218.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 9.6
+    },
+    "alt_d_m3": {
+      "center": [
+        334.0,
+        218.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 9.85
+    },
+    "alt_d_m4": {
+      "center": [
+        278.0,
+        124.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 9.55
+    },
+    "alt_d_m5": {
+      "center": [
+        334.0,
+        124.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 10.75
+    },
+    "alt_d_m6": {
+      "center": [
+        276.0,
+        382.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 12.25
+    },
+    "alt_d_m7": {
+      "center": [
+        336.0,
+        382.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 10.95
+    },
+    "alt_d_m8": {
+      "center": [
+        278.0,
+        524.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 16.85
+    },
+    "alt_d_m9": {
+      "center": [
+        334.0,
+        524.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 15.65
+    },
+    "alt_d_m10": {
+      "center": [
+        278.0,
+        66.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 9.3
+    },
+    "alt_d_m11": {
+      "center": [
+        334.0,
+        66.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 9.8
+    },
+    "alt_d_o1": {
+      "center": [
+        368.0,
+        224.0
+      ],
+      "footprintMeters": [
+        10.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 8.9
+    },
+    "alt_d_o2": {
+      "center": [
+        370.0,
+        366.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 10.25
+    },
+    "alt_d_o3": {
+      "center": [
+        418.0,
+        214.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 9.8
+    },
+    "alt_d_o4": {
+      "center": [
+        444.0,
+        214.0
+      ],
+      "footprintMeters": [
+        10.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 11.55
+    },
+    "alt_d_o5": {
+      "center": [
+        496.0,
+        134.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 11.2
+    },
+    "alt_d_o6": {
+      "center": [
+        496.0,
+        276.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 15.4
+    },
+    "alt_d_o7": {
+      "center": [
+        444.0,
+        366.0
+      ],
+      "footprintMeters": [
+        10.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 17.0
+    },
+    "alt_d_o8": {
+      "center": [
+        232.0,
+        496.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 12.3
+    },
+    "alt_d_o9": {
+      "center": [
+        386.0,
+        496.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 13.25
+    }
+  },
+  "pavedZones": {
+    "pz_altstadt_marktplatz": {
+      "center": [
+        306.0,
+        305.0
+      ],
+      "sizeMeters": [
+        120.0,
+        138.0
+      ],
+      "rotationY": 0.0,
+      "surface": "concrete",
+      "elevationMeters": 11.55,
+      "polygon": [
+        [
+          246,
+          236
+        ],
+        [
+          366,
+          236
+        ],
+        [
+          366,
+          374
+        ],
+        [
+          246,
+          374
+        ]
+      ]
+    },
+    "pz_schulcampus_hof": {
+      "center": [
+        148.0,
+        391.0
+      ],
+      "sizeMeters": [
+        132.0,
+        106.0
+      ],
+      "rotationY": 0.0,
+      "surface": "asphalt",
+      "elevationMeters": 11.05,
+      "polygon": [
+        [
+          82,
+          338
+        ],
+        [
+          214,
+          338
+        ],
+        [
+          214,
+          444
+        ],
+        [
+          82,
+          444
+        ]
+      ]
+    },
+    "pz_kirchplatz_ost": {
+      "center": [
+        497.62,
+        347.0
+      ],
+      "sizeMeters": [
+        51.75,
+        62.0
+      ],
+      "rotationY": 0.0,
+      "surface": "concrete",
+      "elevationMeters": 18.2,
+      "polygon": [
+        [
+          471.75,
+          316
+        ],
+        [
+          523.5,
+          316
+        ],
+        [
+          523.5,
+          378
+        ],
+        [
+          471.75,
+          378
+        ]
+      ]
+    },
+    "pz_eisenwaren_hof": {
+      "center": [
+        362.8,
+        185.88
+      ],
+      "sizeMeters": [
+        53.6,
+        56.25
+      ],
+      "rotationY": 0.0,
+      "surface": "asphalt",
+      "elevationMeters": 10.35,
+      "polygon": [
+        [
+          336,
+          157.75
+        ],
+        [
+          389.6,
+          157.75
+        ],
+        [
+          389.6,
+          214
+        ],
+        [
+          336,
+          214
+        ]
+      ]
+    },
+    "pz_post_hof": {
+      "center": [
+        436.12,
+        269.75
+      ],
+      "sizeMeters": [
+        56.25,
+        51.5
+      ],
+      "rotationY": 0.0,
+      "surface": "asphalt",
+      "elevationMeters": 10.5,
+      "polygon": [
+        [
+          408,
+          244
+        ],
+        [
+          464.25,
+          244
+        ],
+        [
+          464.25,
+          295.5
+        ],
+        [
+          408,
+          295.5
+        ]
+      ]
+    }
+  }
+}

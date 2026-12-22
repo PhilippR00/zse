@@ -1,0 +1,4129 @@
+{
+  "schemaVersion": "1.0",
+  "sectorId": "sector_03_klaerwerk",
+  "sceneName": "Map03_Klaerwerk",
+  "displayName": "Sektor 03: Klärwerk & Kleingärten",
+  "subtitle": "600×600 m Flussufer & Becken-Anlage · 4 Runde Klärbecken, Pumpwerk, verwucherte Kleingärten & Quarantäne-Schleuse",
+  "tier": "mid_river_industry",
+  "worldSizeMeters": 600.0,
+  "seed": 20260304,
+  "balancing": {
+    "raidDurationSeconds": 1800,
+    "infectionTimerSeconds": 420.0,
+    "noiseScaleMultiplier": 1.3,
+    "poiActiveRadiusMeters": 140.0,
+    "hordeSpawnConfig": {
+      "enabled": true,
+      "minIntervalSeconds": 200.0,
+      "maxIntervalSeconds": 330.0,
+      "minSize": 5,
+      "maxSize": 8,
+      "walkerRatio": 0.58
+    }
+  },
+  "terrain": {
+    "heightmapResolution": 1025,
+    "layerPreset": "industrial_decay",
+    "maxElevationMeters": 38.0,
+    "baseElevationMeters": 11.5,
+    "hillAmplitudeMeters": 3.6,
+    "noiseScaleMeters": 135.0,
+    "flatPadBufferMeters": 2.5,
+    "flatPadBlendMeters": 14.0,
+    "slopeDirection": [
+      -0.85,
+      0.35
+    ],
+    "slopeDeltaMeters": 6.0,
+    "perimeterHills": {
+      "enabled": true,
+      "bandWidthMeters": 68.0,
+      "heightMeters": 14.5,
+      "roughness": 0.5
+    },
+    "elevationFeatures": [
+      {
+        "kind": "hill",
+        "center": [
+          95,
+          470
+        ],
+        "radiusMeters": 110.0,
+        "deltaMeters": 6.5
+      },
+      {
+        "kind": "hill",
+        "center": [
+          540,
+          390
+        ],
+        "radiusMeters": 90.0,
+        "deltaMeters": 5.5
+      },
+      {
+        "kind": "basin",
+        "center": [
+          350,
+          120
+        ],
+        "radiusMeters": 95.0,
+        "deltaMeters": -3.2
+      }
+    ]
+  },
+  "sectorFeatures": {
+    "waterways": [
+      {
+        "id": "ww_quarantaene_fluss",
+        "name": "Quarantäne-Fluss",
+        "widthMeters": 36.0,
+        "depthMeters": 3.8,
+        "points": [
+          [
+            476,
+            594
+          ],
+          [
+            472,
+            504
+          ],
+          [
+            462,
+            390
+          ],
+          [
+            464,
+            290
+          ],
+          [
+            468,
+            226
+          ],
+          [
+            482,
+            130
+          ],
+          [
+            504,
+            6
+          ]
+        ]
+      }
+    ],
+    "bridges": [
+      {
+        "id": "br_schleusenbruecke",
+        "roadId": "r_klaerwerk_ost",
+        "start": [
+          442,
+          226
+        ],
+        "end": [
+          496,
+          226
+        ],
+        "widthMeters": 9.5
+      },
+      {
+        "id": "br_nord_rohrsteg",
+        "roadId": "r_nordsteg_weg",
+        "start": [
+          446,
+          501
+        ],
+        "end": [
+          500,
+          509
+        ],
+        "widthMeters": 4.8
+      }
+    ],
+    "clarifierBasins": [
+      {
+        "id": "cb_round_nw",
+        "kind": "circular",
+        "center": [
+          326,
+          412
+        ],
+        "radiusMeters": 14.5,
+        "bridgeAngleDeg": 30
+      },
+      {
+        "id": "cb_round_ne",
+        "kind": "circular",
+        "center": [
+          364,
+          412
+        ],
+        "radiusMeters": 14.5,
+        "bridgeAngleDeg": 120
+      },
+      {
+        "id": "cb_round_sw",
+        "kind": "circular",
+        "center": [
+          326,
+          368
+        ],
+        "radiusMeters": 14.5,
+        "bridgeAngleDeg": 65
+      },
+      {
+        "id": "cb_round_se",
+        "kind": "circular",
+        "center": [
+          364,
+          368
+        ],
+        "radiusMeters": 14.5,
+        "bridgeAngleDeg": 150
+      },
+      {
+        "id": "cb_rect_w",
+        "kind": "rectangular",
+        "center": [
+          328,
+          468
+        ],
+        "sizeMeters": [
+          26.0,
+          13.0
+        ],
+        "rotationY": 0
+      },
+      {
+        "id": "cb_rect_e",
+        "kind": "rectangular",
+        "center": [
+          370,
+          468
+        ],
+        "sizeMeters": [
+          26.0,
+          13.0
+        ],
+        "rotationY": 0
+      }
+    ]
+  },
+  "districts": [
+    {
+      "id": "d_klaerwerk_becken",
+      "name": "Klärwerk & Becken-Anlage",
+      "theme": "water_plant",
+      "center": [
+        344,
+        412
+      ],
+      "radiusMeters": 92.0,
+      "labelPos": [
+        346,
+        520
+      ],
+      "colorHint": "#3BA3B8"
+    },
+    {
+      "id": "d_betriebshof_nord",
+      "name": "Pumpwerk & Werkhof Nord",
+      "theme": "industrial_yard",
+      "center": [
+        248,
+        424
+      ],
+      "radiusMeters": 86.0,
+      "labelPos": [
+        162,
+        526
+      ],
+      "colorHint": "#D9A426"
+    },
+    {
+      "id": "d_kleingaerten_sw",
+      "name": "Kleingärten & Parzellen",
+      "theme": "allotments",
+      "center": [
+        182,
+        188
+      ],
+      "radiusMeters": 108.0,
+      "labelPos": [
+        92,
+        118
+      ],
+      "colorHint": "#5EA352"
+    },
+    {
+      "id": "d_vorstadt_rand",
+      "name": "Uferstraße & Vorstadtrand",
+      "theme": "suburb_edge",
+      "center": [
+        134,
+        354
+      ],
+      "radiusMeters": 84.0,
+      "labelPos": [
+        92,
+        434
+      ],
+      "colorHint": "#B87A50"
+    },
+    {
+      "id": "d_flussufer_schleuse",
+      "name": "Flussufer & Schleusenlinie",
+      "theme": "river_checkpoint",
+      "center": [
+        454,
+        214
+      ],
+      "radiusMeters": 96.0,
+      "labelPos": [
+        518,
+        138
+      ],
+      "colorHint": "#C74C3C"
+    }
+  ],
+  "roads": [
+    {
+      "id": "r_uferstrasse_ns",
+      "name": "Uferstraße (Nord-Süd)",
+      "kind": "main_road",
+      "widthMeters": 9.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          248,
+          560
+        ],
+        [
+          242,
+          456
+        ],
+        [
+          238,
+          356
+        ],
+        [
+          256,
+          266
+        ],
+        [
+          286,
+          178
+        ],
+        [
+          334,
+          118
+        ],
+        [
+          406,
+          52
+        ]
+      ]
+    },
+    {
+      "id": "r_klaerwerk_ost",
+      "name": "Klärwerks-Zufahrt & Schleusenstraße",
+      "kind": "main_road",
+      "widthMeters": 8.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          56,
+          356
+        ],
+        [
+          148,
+          356
+        ],
+        [
+          238,
+          356
+        ],
+        [
+          300,
+          326
+        ],
+        [
+          374,
+          296
+        ],
+        [
+          420,
+          226
+        ],
+        [
+          510,
+          226
+        ],
+        [
+          546,
+          226
+        ]
+      ]
+    },
+    {
+      "id": "r_klaerwerk_ring",
+      "name": "Klärwerk-Betriebsring",
+      "kind": "side_street",
+      "widthMeters": 7.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          242,
+          456
+        ],
+        [
+          312,
+          496
+        ],
+        [
+          414,
+          496
+        ],
+        [
+          426,
+          412
+        ],
+        [
+          418,
+          336
+        ],
+        [
+          374,
+          296
+        ]
+      ]
+    },
+    {
+      "id": "r_nordsteg_weg",
+      "name": "Nord-Rohrsteg (Flussbrücke)",
+      "kind": "footpath",
+      "widthMeters": 4.2,
+      "surface": "concrete",
+      "points": [
+        [
+          414,
+          496
+        ],
+        [
+          472,
+          504
+        ],
+        [
+          534,
+          514
+        ]
+      ]
+    },
+    {
+      "id": "r_kleingarten_haupt",
+      "name": "Kleingarten-Hauptweg",
+      "kind": "side_street",
+      "widthMeters": 6.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          58,
+          186
+        ],
+        [
+          146,
+          186
+        ],
+        [
+          224,
+          186
+        ],
+        [
+          286,
+          178
+        ]
+      ]
+    },
+    {
+      "id": "r_kleingarten_nord",
+      "name": "Laubenweg Nord",
+      "kind": "alley",
+      "widthMeters": 4.5,
+      "surface": "gravel",
+      "points": [
+        [
+          146,
+          186
+        ],
+        [
+          146,
+          266
+        ],
+        [
+          256,
+          266
+        ]
+      ]
+    },
+    {
+      "id": "r_kleingarten_sued",
+      "name": "Laubenweg Süd & Feldweg",
+      "kind": "footpath",
+      "widthMeters": 4.2,
+      "surface": "gravel",
+      "points": [
+        [
+          160,
+          62
+        ],
+        [
+          160,
+          128
+        ],
+        [
+          224,
+          128
+        ],
+        [
+          224,
+          186
+        ]
+      ]
+    },
+    {
+      "id": "r_kleingarten_mitte",
+      "name": "Parzellen-Quergang",
+      "kind": "footpath",
+      "widthMeters": 3.8,
+      "surface": "gravel",
+      "points": [
+        [
+          146,
+          266
+        ],
+        [
+          146,
+          356
+        ]
+      ]
+    },
+    {
+      "id": "r_sued_uferpfad",
+      "name": "Uferpfad Süd (Anglerweg)",
+      "kind": "footpath",
+      "widthMeters": 4.2,
+      "surface": "gravel",
+      "points": [
+        [
+          420,
+          226
+        ],
+        [
+          412,
+          148
+        ],
+        [
+          406,
+          52
+        ]
+      ]
+    },
+    {
+      "id": "r_becken_betriebsweg",
+      "name": "Klärbecken-Wartungssteg",
+      "kind": "footpath",
+      "widthMeters": 3.6,
+      "surface": "concrete",
+      "points": [
+        [
+          242,
+          434
+        ],
+        [
+          308,
+          434
+        ],
+        [
+          345,
+          390
+        ],
+        [
+          374,
+          390
+        ]
+      ]
+    },
+    {
+      "id": "r_kleingarten_west",
+      "name": "Laubenweg West",
+      "kind": "footpath",
+      "widthMeters": 3.6,
+      "surface": "gravel",
+      "points": [
+        [
+          94,
+          128
+        ],
+        [
+          94,
+          186
+        ],
+        [
+          94,
+          266
+        ],
+        [
+          146,
+          266
+        ]
+      ]
+    },
+    {
+      "id": "r_kleingarten_sued_quer",
+      "name": "Garten-Querweg Süd",
+      "kind": "footpath",
+      "widthMeters": 3.6,
+      "surface": "gravel",
+      "points": [
+        [
+          94,
+          128
+        ],
+        [
+          160,
+          128
+        ]
+      ]
+    }
+  ],
+  "pois": [
+    {
+      "id": "poi_klaerwerk_labor",
+      "name": "Klärwerk Betriebsgebäude & Labor",
+      "tier": "main",
+      "districtId": "d_klaerwerk_becken",
+      "buildingRef": "buildings/building_klaerwerk_labor.json",
+      "center": [
+        278.0,
+        412.0
+      ],
+      "footprintMeters": [
+        20.0,
+        14.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Chemikalien, Labor-Medizin, Elektronik",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Klaerwerk_ControlFacade",
+      "facadeStyle": "industrial_concrete",
+      "enemyBudget": {
+        "min": 3,
+        "max": 6,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        -16.0,
+        14.0
+      ],
+      "newStructureSpec": "Neues 2G-Klärwerks-Betriebsgebäude mit Wasser-Labor, Leitwarte & Chemikalienlager"
+    },
+    {
+      "id": "poi_pumpwerk_rechen",
+      "name": "Pumpwerk & Rechenhalle",
+      "tier": "main",
+      "districtId": "d_klaerwerk_becken",
+      "buildingRef": "buildings/building_pumpwerk_rechen.json",
+      "center": [
+        400.0,
+        390.0
+      ],
+      "footprintMeters": [
+        18.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Ersatzteile, Werkbank-Material, Generatoren",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Pumpwerk_PipeManifold",
+      "facadeStyle": "corrugated_industrial",
+      "enemyBudget": {
+        "min": 3,
+        "max": 6,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        14.0,
+        14.0
+      ],
+      "newStructureSpec": "Neue 2G-Maschinenhalle mit Großpumpen, Laufkatze & Rohrkeller"
+    },
+    {
+      "id": "poi_schleusenhaus",
+      "name": "Schleusen-Kontrollhaus & Posten",
+      "tier": "main",
+      "districtId": "d_flussufer_schleuse",
+      "buildingRef": "buildings/building_schleusenhaus.json",
+      "center": [
+        392.0,
+        248.0
+      ],
+      "footprintMeters": [
+        16.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Taktik-Loot, Werkzeug, Munition",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Schleuse_ControlBridge",
+      "facadeStyle": "concrete_panel",
+      "enemyBudget": {
+        "min": 3,
+        "max": 5,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        -14.0,
+        12.0
+      ],
+      "newStructureSpec": "Neues 2G-Schleusen-Wachhaus direkt vor der Quarantäne-Flussbrücke"
+    },
+    {
+      "id": "poi_vereinsheim_triage",
+      "name": "Kleingarten-Vereinsheim & Sanitätszelt",
+      "tier": "main",
+      "districtId": "d_kleingaerten_sw",
+      "buildingRef": "buildings/building_vereinsheim_triage.json",
+      "center": [
+        204.0,
+        232.0
+      ],
+      "footprintMeters": [
+        16.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Gegenmittel-Depot, Vorräte, Gartengeräte",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Vereinsheim_PorchSign",
+      "facadeStyle": "plaster_wood",
+      "enemyBudget": {
+        "min": 2,
+        "max": 5,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      },
+      "labelOffset": [
+        -12.0,
+        -13.0
+      ],
+      "newStructureSpec": "Neues 1G-Vereinsheim mit Schankraum, Vorratskeller & Sanitäts-Vorplatz"
+    },
+    {
+      "id": "poi_schlammhalle",
+      "name": "Schlamm-Trockenhalle & Werkhof",
+      "tier": "secondary",
+      "districtId": "d_betriebshof_nord",
+      "buildingRef": "buildings/building_schlammhalle.json",
+      "center": [
+        276.0,
+        356.0
+      ],
+      "footprintMeters": [
+        18.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Chemikalien, Ersatzteile",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "corrugated_industrial",
+      "enemyBudget": {
+        "min": 2,
+        "max": 4,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      },
+      "labelOffset": [
+        0.0,
+        -11.0
+      ],
+      "newStructureSpec": "Neue 1G-Industriehalle mit offenen Werkbänken & IBC-Tanks"
+    },
+    {
+      "id": "poi_trafo_nord",
+      "name": "Trafo- & Notstromhaus Nord",
+      "tier": "secondary",
+      "districtId": "d_betriebshof_nord",
+      "buildingRef": "buildings/building_trafo_nord.json",
+      "center": [
+        212.0,
+        488.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Elektronik, Werkbank-Material",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "concrete_panel",
+      "enemyBudget": {
+        "min": 1,
+        "max": 3,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      },
+      "labelOffset": [
+        -12.0,
+        11.0
+      ],
+      "newStructureSpec": "Neues 1G-Schaltwerk & Diesel-Generator-Raum"
+    },
+    {
+      "id": "poi_gaertnerei",
+      "name": "Gärtnerei & Gewächshaus-Lager",
+      "tier": "secondary",
+      "districtId": "d_vorstadt_rand",
+      "buildingRef": "buildings/building_gaertnerei.json",
+      "center": [
+        112.0,
+        316.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Vorräte, Chemikalien, Werkzeuge",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Gaertnerei_GlassRoof",
+      "facadeStyle": "glass_wood",
+      "enemyBudget": {
+        "min": 1,
+        "max": 3,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      },
+      "labelOffset": [
+        -6.0,
+        -11.0
+      ],
+      "newStructureSpec": "Neues begehbares Glas-Gewächshaus + Verkaufs-Schuppen"
+    },
+    {
+      "id": "poi_anglerheim",
+      "name": "Anglerheim & Bootshaus Süd",
+      "tier": "secondary",
+      "districtId": "d_flussufer_schleuse",
+      "buildingRef": "buildings/building_anglerheim.json",
+      "center": [
+        376.0,
+        134.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Vorräte, Ersatzteile, Erste-Hilfe",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Bootshaus_Pier",
+      "facadeStyle": "wood_weathered",
+      "enemyBudget": {
+        "min": 1,
+        "max": 3,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      },
+      "labelOffset": [
+        -14.0,
+        -11.0
+      ],
+      "newStructureSpec": "Neues 1G-Holz-Bootshaus am Flussufer"
+    },
+    {
+      "id": "poi_duengerlager",
+      "name": "Geräte- & Düngerlager West",
+      "tier": "secondary",
+      "districtId": "d_kleingaerten_sw",
+      "buildingRef": "buildings/building_duengerlager.json",
+      "center": [
+        104.0,
+        154.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Chemikalien, Werkzeuge",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "corrugated_industrial",
+      "enemyBudget": {
+        "min": 1,
+        "max": 3,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      },
+      "labelOffset": [
+        0.0,
+        -10.0
+      ],
+      "newStructureSpec": "Begehbare Metall-Lagerhalle am Kleingarten-Westrand"
+    },
+    {
+      "id": "poi_ostufer_bunker",
+      "name": "Ostufer-Wachbunker (Sperrlinie)",
+      "tier": "secondary",
+      "districtId": "d_flussufer_schleuse",
+      "buildingRef": "buildings/building_ostufer_bunker.json",
+      "center": [
+        530.0,
+        254.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Munition, Militär-Vorräte, Schutzwesten",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Sperrlinie_Watchtower",
+      "facadeStyle": "concrete_bunker",
+      "enemyBudget": {
+        "min": 2,
+        "max": 4,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      },
+      "labelOffset": [
+        0.0,
+        12.0
+      ],
+      "newStructureSpec": "Neuer befestigter 1G-Brückenkopf-Wachbunker jenseits des Flusses"
+    }
+  ],
+  "pavedZones": [
+    {
+      "id": "pz_klaerwerk_gelaende",
+      "name": "Klärwerk-Betriebsgelände & Becken-Umfeld",
+      "kind": "commercial_yard",
+      "surface": "concrete",
+      "center": [
+        333.5,
+        417.12
+      ],
+      "sizeMeters": [
+        176.0,
+        150.25
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_klaerwerk_labor",
+      "polygon": [
+        [
+          245.5,
+          342
+        ],
+        [
+          421.5,
+          342
+        ],
+        [
+          421.5,
+          492.25
+        ],
+        [
+          245.5,
+          492.25
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_uferstrasse_ns",
+        "r_klaerwerk_ring"
+      ],
+      "containedBuildingIds": [
+        "poi_klaerwerk_labor",
+        "poi_pumpwerk_rechen",
+        "poi_schlammhalle",
+        "kw_pump_kiosk_1",
+        "kw_pump_kiosk_2",
+        "kw_werk_garage",
+        "kw_d_kiosk4"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_kw_w",
+          "roadId": "r_uferstrasse_ns",
+          "start": [
+            244,
+            412
+          ],
+          "end": [
+            260,
+            412
+          ],
+          "widthMeters": 6.5
+        },
+        {
+          "id": "acc_kw_n",
+          "roadId": "r_klaerwerk_ring",
+          "start": [
+            316,
+            492
+          ],
+          "end": [
+            316,
+            476
+          ],
+          "widthMeters": 6.5
+        }
+      ]
+    },
+    {
+      "id": "pz_schleusen_hof",
+      "name": "Schleusen-Vorplatz & Brücken-Checkpoint",
+      "kind": "commercial_yard",
+      "surface": "asphalt",
+      "center": [
+        399.0,
+        227.0
+      ],
+      "sizeMeters": [
+        54,
+        78
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_schleusenhaus",
+      "polygon": [
+        [
+          372,
+          188
+        ],
+        [
+          426,
+          188
+        ],
+        [
+          426,
+          266
+        ],
+        [
+          372,
+          266
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_klaerwerk_ost",
+        "r_sued_uferpfad"
+      ],
+      "containedBuildingIds": [
+        "poi_schleusenhaus",
+        "kw_schleuse_hut",
+        "kw_d_schleuse2"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_schleuse_w",
+          "roadId": "r_klaerwerk_ost",
+          "start": [
+            396,
+            226
+          ],
+          "end": [
+            396,
+            240
+          ],
+          "widthMeters": 6.5
+        }
+      ]
+    },
+    {
+      "id": "pz_vereins_parkplatz",
+      "name": "Kleingarten-Vereinsplatz & Sanitäts-Parkplatz",
+      "kind": "parking_lot",
+      "surface": "asphalt",
+      "center": [
+        209.0,
+        222.62
+      ],
+      "sizeMeters": [
+        54,
+        66.75
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_vereinsheim_triage",
+      "polygon": [
+        [
+          182,
+          189.25
+        ],
+        [
+          236,
+          189.25
+        ],
+        [
+          236,
+          256
+        ],
+        [
+          182,
+          256
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_kleingarten_haupt"
+      ],
+      "containedBuildingIds": [
+        "poi_vereinsheim_triage",
+        "kw_d_verein2"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_verein_s",
+          "roadId": "r_kleingarten_haupt",
+          "start": [
+            204,
+            189.25
+          ],
+          "end": [
+            204,
+            206
+          ],
+          "widthMeters": 6.0
+        }
+      ]
+    }
+  ],
+  "archetypeBuildings": [
+    {
+      "id": "kw_pump_kiosk_1",
+      "archetypeId": "arch_pump_kiosk",
+      "reuseFromMap01": false,
+      "districtId": "d_klaerwerk_becken",
+      "center": [
+        302.0,
+        448.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "cracked",
+      "clutterSeed": 3001,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_klaerwerk_gelaende"
+    },
+    {
+      "id": "kw_pump_kiosk_2",
+      "archetypeId": "arch_pump_kiosk",
+      "reuseFromMap01": false,
+      "districtId": "d_klaerwerk_becken",
+      "center": [
+        392.0,
+        444.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "cracked",
+      "clutterSeed": 3002,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_klaerwerk_gelaende"
+    },
+    {
+      "id": "kw_werk_garage",
+      "archetypeId": "arch_garage_doppel",
+      "reuseFromMap01": true,
+      "districtId": "d_betriebshof_nord",
+      "center": [
+        276.0,
+        456.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_dark",
+      "damageLevel": "intact",
+      "clutterSeed": 3003,
+      "lotType": "garage_annex",
+      "pavedZoneId": "pz_klaerwerk_gelaende"
+    },
+    {
+      "id": "kw_schleuse_hut",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_flussufer_schleuse",
+      "center": [
+        404.0,
+        200.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "cracked",
+      "clutterSeed": 3004,
+      "lotType": "garden_shed",
+      "pavedZoneId": "pz_schleusen_hof"
+    },
+    {
+      "id": "kw_res_nw1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_vorstadt_rand",
+      "center": [
+        102.0,
+        384.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "cracked",
+      "clutterSeed": 3100,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klaerwerk_ost",
+      "lotPolygon": [
+        [
+          94.2,
+          362.65
+        ],
+        [
+          109.8,
+          362.65
+        ],
+        [
+          109.8,
+          391.8
+        ],
+        [
+          94.2,
+          391.8
+        ]
+      ],
+      "gardenGate": [
+        102.0,
+        391.8
+      ],
+      "walkway": {
+        "start": [
+          96.4,
+          362.65
+        ],
+        "end": [
+          96.4,
+          379.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          107.6,
+          360.25
+        ],
+        "end": [
+          107.6,
+          378.85
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kw_res_nw2",
+      "archetypeId": "arch_efh_bungalow",
+      "reuseFromMap01": true,
+      "districtId": "d_vorstadt_rand",
+      "center": [
+        142.0,
+        384.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "plaster_sage",
+      "damageLevel": "boarded",
+      "clutterSeed": 3101,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klaerwerk_ost",
+      "lotPolygon": [
+        [
+          134.2,
+          362.65
+        ],
+        [
+          149.8,
+          362.65
+        ],
+        [
+          149.8,
+          391.8
+        ],
+        [
+          134.2,
+          391.8
+        ]
+      ],
+      "gardenGate": [
+        142.0,
+        391.8
+      ],
+      "walkway": {
+        "start": [
+          136.4,
+          362.65
+        ],
+        "end": [
+          136.4,
+          379.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          147.6,
+          360.25
+        ],
+        "end": [
+          147.6,
+          378.85
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kw_res_nw3",
+      "archetypeId": "arch_doppelhaus",
+      "reuseFromMap01": true,
+      "districtId": "d_vorstadt_rand",
+      "center": [
+        184.0,
+        384.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "historic_cream",
+      "damageLevel": "cracked",
+      "clutterSeed": 3102,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klaerwerk_ost",
+      "lotPolygon": [
+        [
+          174.2,
+          362.65
+        ],
+        [
+          193.8,
+          362.65
+        ],
+        [
+          193.8,
+          391.8
+        ],
+        [
+          174.2,
+          391.8
+        ]
+      ],
+      "gardenGate": [
+        184.0,
+        391.8
+      ],
+      "walkway": {
+        "start": [
+          176.4,
+          362.65
+        ],
+        "end": [
+          176.4,
+          379.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          191.6,
+          360.25
+        ],
+        "end": [
+          191.6,
+          378.85
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kw_res_nw4",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_vorstadt_rand",
+      "center": [
+        206.0,
+        428.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "plaster_terracotta",
+      "damageLevel": "boarded",
+      "clutterSeed": 3103,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_uferstrasse_ns",
+      "lotPolygon": [
+        [
+          234.25,
+          434.87
+        ],
+        [
+          233.61,
+          418.89
+        ],
+        [
+          197.65,
+          420.33
+        ],
+        [
+          198.29,
+          436.31
+        ]
+      ],
+      "gardenGate": [
+        197.97,
+        428.32
+      ],
+      "walkway": {
+        "start": [
+          234.16,
+          432.67
+        ],
+        "end": [
+          211.46,
+          433.58
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          236.1,
+          421.0
+        ],
+        "end": [
+          211.15,
+          421.99
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kw_res_nw5",
+      "archetypeId": "arch_garage_doppel",
+      "reuseFromMap01": true,
+      "districtId": "d_vorstadt_rand",
+      "center": [
+        184.0,
+        326.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 3104,
+      "lotType": "garage_annex",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klaerwerk_ost",
+      "lotPolygon": [
+        [
+          177.2,
+          349.35
+        ],
+        [
+          190.8,
+          349.35
+        ],
+        [
+          190.8,
+          319.2
+        ],
+        [
+          177.2,
+          319.2
+        ]
+      ],
+      "gardenGate": [
+        184.0,
+        319.2
+      ],
+      "walkway": {
+        "start": [
+          179.4,
+          349.35
+        ],
+        "end": [
+          179.4,
+          330.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          188.6,
+          351.75
+        ],
+        "end": [
+          188.6,
+          330.15
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kg_01",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        112.0,
+        214.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "boarded",
+      "clutterSeed": 3105,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_haupt",
+      "lotPolygon": [
+        [
+          106.2,
+          191.05
+        ],
+        [
+          117.8,
+          191.05
+        ],
+        [
+          117.8,
+          219.8
+        ],
+        [
+          106.2,
+          219.8
+        ]
+      ],
+      "gardenGate": [
+        112.0,
+        219.8
+      ],
+      "walkway": {
+        "start": [
+          112.0,
+          191.05
+        ],
+        "end": [
+          112.0,
+          211.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_02",
+      "archetypeId": "arch_gewaechshaus_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        166.0,
+        214.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "glass_wood",
+      "damageLevel": "cracked",
+      "clutterSeed": 3106,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_haupt",
+      "lotPolygon": [
+        [
+          160.2,
+          191.05
+        ],
+        [
+          171.8,
+          191.05
+        ],
+        [
+          171.8,
+          219.8
+        ],
+        [
+          160.2,
+          219.8
+        ]
+      ],
+      "gardenGate": [
+        166.0,
+        219.8
+      ],
+      "walkway": {
+        "start": [
+          166.0,
+          191.05
+        ],
+        "end": [
+          166.0,
+          211.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_03",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        122.0,
+        236.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "boarded",
+      "clutterSeed": 3107,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_nord",
+      "lotPolygon": [
+        [
+          143.75,
+          230.2
+        ],
+        [
+          143.75,
+          241.8
+        ],
+        [
+          116.2,
+          241.8
+        ],
+        [
+          116.2,
+          230.2
+        ]
+      ],
+      "gardenGate": [
+        116.2,
+        236.0
+      ],
+      "walkway": {
+        "start": [
+          143.75,
+          236.0
+        ],
+        "end": [
+          125.0,
+          236.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_04",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        122.0,
+        254.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "cracked",
+      "clutterSeed": 3108,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_nord",
+      "lotPolygon": [
+        [
+          143.75,
+          248.2
+        ],
+        [
+          143.75,
+          259.8
+        ],
+        [
+          116.2,
+          259.8
+        ],
+        [
+          116.2,
+          248.2
+        ]
+      ],
+      "gardenGate": [
+        116.2,
+        254.0
+      ],
+      "walkway": {
+        "start": [
+          143.75,
+          254.0
+        ],
+        "end": [
+          125.0,
+          254.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_05",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        174.0,
+        294.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "boarded",
+      "clutterSeed": 3109,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_nord",
+      "lotPolygon": [
+        [
+          168.2,
+          268.25
+        ],
+        [
+          179.8,
+          268.25
+        ],
+        [
+          179.8,
+          299.8
+        ],
+        [
+          168.2,
+          299.8
+        ]
+      ],
+      "gardenGate": [
+        174.0,
+        299.8
+      ],
+      "walkway": {
+        "start": [
+          174.0,
+          268.25
+        ],
+        "end": [
+          174.0,
+          291.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_06",
+      "archetypeId": "arch_gewaechshaus_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        214.0,
+        294.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "glass_wood",
+      "damageLevel": "cracked",
+      "clutterSeed": 3110,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_nord",
+      "lotPolygon": [
+        [
+          208.2,
+          268.25
+        ],
+        [
+          219.8,
+          268.25
+        ],
+        [
+          219.8,
+          299.8
+        ],
+        [
+          208.2,
+          299.8
+        ]
+      ],
+      "gardenGate": [
+        214.0,
+        299.8
+      ],
+      "walkway": {
+        "start": [
+          214.0,
+          268.25
+        ],
+        "end": [
+          214.0,
+          291.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_07",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        134.0,
+        158.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "boarded",
+      "clutterSeed": 3111,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_haupt",
+      "lotPolygon": [
+        [
+          128.2,
+          180.95
+        ],
+        [
+          139.8,
+          180.95
+        ],
+        [
+          139.8,
+          152.2
+        ],
+        [
+          128.2,
+          152.2
+        ]
+      ],
+      "gardenGate": [
+        134.0,
+        152.2
+      ],
+      "walkway": {
+        "start": [
+          134.0,
+          180.95
+        ],
+        "end": [
+          134.0,
+          161.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_08",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        166.0,
+        158.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "cracked",
+      "clutterSeed": 3112,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_haupt",
+      "lotPolygon": [
+        [
+          160.2,
+          180.95
+        ],
+        [
+          171.8,
+          180.95
+        ],
+        [
+          171.8,
+          152.2
+        ],
+        [
+          160.2,
+          152.2
+        ]
+      ],
+      "gardenGate": [
+        166.0,
+        152.2
+      ],
+      "walkway": {
+        "start": [
+          166.0,
+          180.95
+        ],
+        "end": [
+          166.0,
+          161.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_09",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        196.0,
+        158.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "boarded",
+      "clutterSeed": 3113,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_haupt",
+      "lotPolygon": [
+        [
+          190.2,
+          180.95
+        ],
+        [
+          201.8,
+          180.95
+        ],
+        [
+          201.8,
+          152.2
+        ],
+        [
+          190.2,
+          152.2
+        ]
+      ],
+      "gardenGate": [
+        196.0,
+        152.2
+      ],
+      "walkway": {
+        "start": [
+          196.0,
+          180.95
+        ],
+        "end": [
+          196.0,
+          161.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_10",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        134.0,
+        102.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "cracked",
+      "clutterSeed": 3114,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_sued",
+      "lotPolygon": [
+        [
+          157.9,
+          96.2
+        ],
+        [
+          157.9,
+          107.8
+        ],
+        [
+          128.2,
+          107.8
+        ],
+        [
+          128.2,
+          96.2
+        ]
+      ],
+      "gardenGate": [
+        128.2,
+        102.0
+      ],
+      "walkway": {
+        "start": [
+          157.9,
+          102.0
+        ],
+        "end": [
+          137.0,
+          102.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_11",
+      "archetypeId": "arch_gewaechshaus_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        190.0,
+        102.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "glass_wood",
+      "damageLevel": "boarded",
+      "clutterSeed": 3115,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_sued",
+      "lotPolygon": [
+        [
+          184.2,
+          125.9
+        ],
+        [
+          195.8,
+          125.9
+        ],
+        [
+          195.8,
+          96.2
+        ],
+        [
+          184.2,
+          96.2
+        ]
+      ],
+      "gardenGate": [
+        190.0,
+        96.2
+      ],
+      "walkway": {
+        "start": [
+          190.0,
+          125.9
+        ],
+        "end": [
+          190.0,
+          105.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_12",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        254.0,
+        146.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "cracked",
+      "clutterSeed": 3116,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_sued",
+      "lotPolygon": [
+        [
+          226.1,
+          140.2
+        ],
+        [
+          226.1,
+          151.8
+        ],
+        [
+          259.8,
+          151.8
+        ],
+        [
+          259.8,
+          140.2
+        ]
+      ],
+      "gardenGate": [
+        259.8,
+        146.0
+      ],
+      "walkway": {
+        "start": [
+          226.1,
+          146.0
+        ],
+        "end": [
+          251.0,
+          146.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_13",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        254.0,
+        212.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "boarded",
+      "clutterSeed": 3117,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_uferstrasse_ns",
+      "lotPolygon": [
+        [
+          263.64,
+          222.21
+        ],
+        [
+          267.87,
+          209.8
+        ],
+        [
+          249.56,
+          203.56
+        ],
+        [
+          245.33,
+          215.97
+        ]
+      ],
+      "gardenGate": [
+        247.44,
+        209.76
+      ],
+      "walkway": {
+        "start": [
+          265.75,
+          216.01
+        ],
+        "end": [
+          257.91,
+          213.33
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_14",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        312.0,
+        218.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "cracked",
+      "clutterSeed": 3118,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_uferstrasse_ns",
+      "lotPolygon": [
+        [
+          280.91,
+          214.32
+        ],
+        [
+          285.14,
+          201.92
+        ],
+        [
+          320.67,
+          214.03
+        ],
+        [
+          316.44,
+          226.44
+        ]
+      ],
+      "gardenGate": [
+        318.56,
+        220.24
+      ],
+      "walkway": {
+        "start": [
+          283.02,
+          208.12
+        ],
+        "end": [
+          308.09,
+          216.67
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_15",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        286.0,
+        134.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "boarded",
+      "clutterSeed": 3119,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_uferstrasse_ns",
+      "lotPolygon": [
+        [
+          297.93,
+          152.05
+        ],
+        [
+          306.22,
+          141.67
+        ],
+        [
+          284.06,
+          123.94
+        ],
+        [
+          275.76,
+          134.31
+        ]
+      ],
+      "gardenGate": [
+        279.91,
+        129.13
+      ],
+      "walkway": {
+        "start": [
+          302.08,
+          146.86
+        ],
+        "end": [
+          289.9,
+          137.12
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_16",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        342.0,
+        86.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "cracked",
+      "clutterSeed": 3120,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_uferstrasse_ns",
+      "lotPolygon": [
+        [
+          344.63,
+          98.9
+        ],
+        [
+          354.62,
+          89.74
+        ],
+        [
+          341.78,
+          75.73
+        ],
+        [
+          331.79,
+          84.89
+        ]
+      ],
+      "gardenGate": [
+        336.79,
+        80.31
+      ],
+      "walkway": {
+        "start": [
+          349.62,
+          94.32
+        ],
+        "end": [
+          345.32,
+          89.62
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kw_d_kiosk4",
+      "archetypeId": "arch_pump_kiosk",
+      "reuseFromMap01": false,
+      "districtId": "d_klaerwerk_becken",
+      "center": [
+        400.0,
+        356.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "intact",
+      "clutterSeed": 7001,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_klaerwerk_gelaende"
+    },
+    {
+      "id": "kw_d_schleuse2",
+      "archetypeId": "arch_pump_kiosk",
+      "reuseFromMap01": false,
+      "districtId": "d_flussufer_schleuse",
+      "center": [
+        384.0,
+        212.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "intact",
+      "clutterSeed": 7003,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_schleusen_hof"
+    },
+    {
+      "id": "kw_d_verein2",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        192.0,
+        204.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "cracked",
+      "clutterSeed": 7004,
+      "lotType": "garden_shed",
+      "pavedZoneId": "pz_vereins_parkplatz"
+    },
+    {
+      "id": "kw_d_nw1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_vorstadt_rand",
+      "center": [
+        74.0,
+        384.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "cracked",
+      "clutterSeed": 8000,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klaerwerk_ost",
+      "lotPolygon": [
+        [
+          66.7,
+          362.65
+        ],
+        [
+          81.3,
+          362.65
+        ],
+        [
+          81.3,
+          391.4
+        ],
+        [
+          66.7,
+          391.4
+        ]
+      ],
+      "gardenGate": [
+        74.0,
+        391.4
+      ],
+      "walkway": {
+        "start": [
+          68.9,
+          362.65
+        ],
+        "end": [
+          68.9,
+          379.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          79.1,
+          360.25
+        ],
+        "end": [
+          79.1,
+          378.85
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kw_d_nw2",
+      "archetypeId": "arch_efh_bungalow",
+      "reuseFromMap01": true,
+      "districtId": "d_vorstadt_rand",
+      "center": [
+        158.0,
+        326.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "plaster_terracotta",
+      "damageLevel": "intact",
+      "clutterSeed": 8001,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klaerwerk_ost",
+      "lotPolygon": [
+        [
+          150.7,
+          349.35
+        ],
+        [
+          165.3,
+          349.35
+        ],
+        [
+          165.3,
+          318.6
+        ],
+        [
+          150.7,
+          318.6
+        ]
+      ],
+      "gardenGate": [
+        158.0,
+        318.6
+      ],
+      "walkway": {
+        "start": [
+          152.9,
+          349.35
+        ],
+        "end": [
+          152.9,
+          331.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          163.1,
+          351.75
+        ],
+        "end": [
+          163.1,
+          331.15
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kw_d_nw3",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_vorstadt_rand",
+      "center": [
+        212.0,
+        326.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "historic_cream",
+      "damageLevel": "intact",
+      "clutterSeed": 8002,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klaerwerk_ost",
+      "lotPolygon": [
+        [
+          204.7,
+          349.35
+        ],
+        [
+          219.3,
+          349.35
+        ],
+        [
+          219.3,
+          318.6
+        ],
+        [
+          204.7,
+          318.6
+        ]
+      ],
+      "gardenGate": [
+        212.0,
+        318.6
+      ],
+      "walkway": {
+        "start": [
+          206.9,
+          349.35
+        ],
+        "end": [
+          206.9,
+          331.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          217.1,
+          351.75
+        ],
+        "end": [
+          217.1,
+          331.15
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kw_d_nw4",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_vorstadt_rand",
+      "center": [
+        214.0,
+        384.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "plaster_sage",
+      "damageLevel": "cracked",
+      "clutterSeed": 8003,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klaerwerk_ost",
+      "lotPolygon": [
+        [
+          206.7,
+          362.65
+        ],
+        [
+          221.3,
+          362.65
+        ],
+        [
+          221.3,
+          391.4
+        ],
+        [
+          206.7,
+          391.4
+        ]
+      ],
+      "gardenGate": [
+        214.0,
+        391.4
+      ],
+      "walkway": {
+        "start": [
+          208.9,
+          362.65
+        ],
+        "end": [
+          208.9,
+          379.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          219.1,
+          360.25
+        ],
+        "end": [
+          219.1,
+          378.85
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kw_d_nw5",
+      "archetypeId": "arch_garage_doppel",
+      "reuseFromMap01": true,
+      "districtId": "d_betriebshof_nord",
+      "center": [
+        212.0,
+        456.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_slate",
+      "damageLevel": "intact",
+      "clutterSeed": 8004,
+      "lotType": "garage_annex",
+      "pavedZoneId": null,
+      "frontRoadId": "r_uferstrasse_ns",
+      "lotPolygon": [
+        [
+          235.32,
+          461.53
+        ],
+        [
+          234.8,
+          448.63
+        ],
+        [
+          205.15,
+          449.81
+        ],
+        [
+          205.67,
+          462.71
+        ]
+      ],
+      "gardenGate": [
+        205.41,
+        456.26
+      ],
+      "walkway": {
+        "start": [
+          235.23,
+          459.33
+        ],
+        "end": [
+          216.36,
+          460.08
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          237.29,
+          450.73
+        ],
+        "end": [
+          216.17,
+          451.57
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kw_d_nw6",
+      "archetypeId": "arch_efh_bungalow",
+      "reuseFromMap01": true,
+      "districtId": "d_betriebshof_nord",
+      "center": [
+        212.0,
+        522.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "intact",
+      "clutterSeed": 8005,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_uferstrasse_ns",
+      "lotPolygon": [
+        [
+          239.24,
+          528.02
+        ],
+        [
+          238.37,
+          512.89
+        ],
+        [
+          203.84,
+          514.88
+        ],
+        [
+          204.71,
+          530.01
+        ]
+      ],
+      "gardenGate": [
+        204.28,
+        522.45
+      ],
+      "walkway": {
+        "start": [
+          239.12,
+          525.82
+        ],
+        "end": [
+          217.64,
+          527.06
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          240.89,
+          514.95
+        ],
+        "end": [
+          217.17,
+          516.31
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kw_d_nw7",
+      "archetypeId": "arch_pump_kiosk",
+      "reuseFromMap01": false,
+      "districtId": "d_betriebshof_nord",
+      "center": [
+        276.0,
+        518.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "cracked",
+      "clutterSeed": 8006,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": null,
+      "frontRoadId": "r_uferstrasse_ns",
+      "lotPolygon": [
+        [
+          252.88,
+          524.81
+        ],
+        [
+          252.25,
+          513.89
+        ],
+        [
+          281.3,
+          512.22
+        ],
+        [
+          281.93,
+          523.13
+        ]
+      ],
+      "gardenGate": [
+        281.62,
+        517.68
+      ],
+      "walkway": {
+        "start": [
+          252.57,
+          519.35
+        ],
+        "end": [
+          272.78,
+          518.19
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kw_d_nw8",
+      "archetypeId": "arch_pump_kiosk",
+      "reuseFromMap01": false,
+      "districtId": "d_klaerwerk_becken",
+      "center": [
+        346.0,
+        514.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "intact",
+      "clutterSeed": 8007,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klaerwerk_ring",
+      "lotPolygon": [
+        [
+          340.7,
+          501.55
+        ],
+        [
+          351.3,
+          501.55
+        ],
+        [
+          351.3,
+          519.4
+        ],
+        [
+          340.7,
+          519.4
+        ]
+      ],
+      "gardenGate": [
+        346.0,
+        519.4
+      ],
+      "walkway": {
+        "start": [
+          346.0,
+          501.55
+        ],
+        "end": [
+          346.0,
+          511.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kw_d_nw9",
+      "archetypeId": "arch_pump_kiosk",
+      "reuseFromMap01": false,
+      "districtId": "d_klaerwerk_becken",
+      "center": [
+        394.0,
+        514.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "intact",
+      "clutterSeed": 8008,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klaerwerk_ring",
+      "lotPolygon": [
+        [
+          388.7,
+          501.55
+        ],
+        [
+          399.3,
+          501.55
+        ],
+        [
+          399.3,
+          519.4
+        ],
+        [
+          388.7,
+          519.4
+        ]
+      ],
+      "gardenGate": [
+        394.0,
+        519.4
+      ],
+      "walkway": {
+        "start": [
+          394.0,
+          501.55
+        ],
+        "end": [
+          394.0,
+          511.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_01",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        74.0,
+        214.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "cracked",
+      "clutterSeed": 8009,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_west",
+      "lotPolygon": [
+        [
+          92.2,
+          208.7
+        ],
+        [
+          92.2,
+          219.3
+        ],
+        [
+          68.6,
+          219.3
+        ],
+        [
+          68.6,
+          208.7
+        ]
+      ],
+      "gardenGate": [
+        68.6,
+        214.0
+      ],
+      "walkway": {
+        "start": [
+          92.2,
+          214.0
+        ],
+        "end": [
+          77.0,
+          214.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_02",
+      "archetypeId": "arch_gewaechshaus_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        74.0,
+        238.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "glass_wood",
+      "damageLevel": "intact",
+      "clutterSeed": 8010,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_west",
+      "lotPolygon": [
+        [
+          92.2,
+          232.7
+        ],
+        [
+          92.2,
+          243.3
+        ],
+        [
+          68.6,
+          243.3
+        ],
+        [
+          68.6,
+          232.7
+        ]
+      ],
+      "gardenGate": [
+        68.6,
+        238.0
+      ],
+      "walkway": {
+        "start": [
+          92.2,
+          238.0
+        ],
+        "end": [
+          77.0,
+          238.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_03",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        74.0,
+        262.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "intact",
+      "clutterSeed": 8011,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_west",
+      "lotPolygon": [
+        [
+          92.2,
+          256.7
+        ],
+        [
+          92.2,
+          267.3
+        ],
+        [
+          68.6,
+          267.3
+        ],
+        [
+          68.6,
+          256.7
+        ]
+      ],
+      "gardenGate": [
+        68.6,
+        262.0
+      ],
+      "walkway": {
+        "start": [
+          92.2,
+          262.0
+        ],
+        "end": [
+          77.0,
+          262.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_04",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        114.0,
+        286.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "cracked",
+      "clutterSeed": 8012,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_west",
+      "lotPolygon": [
+        [
+          108.7,
+          267.8
+        ],
+        [
+          119.3,
+          267.8
+        ],
+        [
+          119.3,
+          291.4
+        ],
+        [
+          108.7,
+          291.4
+        ]
+      ],
+      "gardenGate": [
+        114.0,
+        291.4
+      ],
+      "walkway": {
+        "start": [
+          114.0,
+          267.8
+        ],
+        "end": [
+          114.0,
+          283.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_05",
+      "archetypeId": "arch_gewaechshaus_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        174.0,
+        244.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "glass_wood",
+      "damageLevel": "intact",
+      "clutterSeed": 8013,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_nord",
+      "lotPolygon": [
+        [
+          168.7,
+          263.75
+        ],
+        [
+          179.3,
+          263.75
+        ],
+        [
+          179.3,
+          238.6
+        ],
+        [
+          168.7,
+          238.6
+        ]
+      ],
+      "gardenGate": [
+        174.0,
+        238.6
+      ],
+      "walkway": {
+        "start": [
+          174.0,
+          263.75
+        ],
+        "end": [
+          174.0,
+          247.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_06",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        166.0,
+        278.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "intact",
+      "clutterSeed": 8014,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_nord",
+      "lotPolygon": [
+        [
+          160.7,
+          268.25
+        ],
+        [
+          171.3,
+          268.25
+        ],
+        [
+          171.3,
+          283.4
+        ],
+        [
+          160.7,
+          283.4
+        ]
+      ],
+      "gardenGate": [
+        166.0,
+        283.4
+      ],
+      "walkway": {
+        "start": [
+          166.0,
+          268.25
+        ],
+        "end": [
+          166.0,
+          275.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_07",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        236.0,
+        294.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "cracked",
+      "clutterSeed": 8015,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_nord",
+      "lotPolygon": [
+        [
+          230.7,
+          268.25
+        ],
+        [
+          241.3,
+          268.25
+        ],
+        [
+          241.3,
+          299.4
+        ],
+        [
+          230.7,
+          299.4
+        ]
+      ],
+      "gardenGate": [
+        236.0,
+        299.4
+      ],
+      "walkway": {
+        "start": [
+          236.0,
+          268.25
+        ],
+        "end": [
+          236.0,
+          291.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_08",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        74.0,
+        152.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "intact",
+      "clutterSeed": 8016,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_west",
+      "lotPolygon": [
+        [
+          92.2,
+          146.7
+        ],
+        [
+          92.2,
+          157.3
+        ],
+        [
+          68.6,
+          157.3
+        ],
+        [
+          68.6,
+          146.7
+        ]
+      ],
+      "gardenGate": [
+        68.6,
+        152.0
+      ],
+      "walkway": {
+        "start": [
+          92.2,
+          152.0
+        ],
+        "end": [
+          77.0,
+          152.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_10",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        112.0,
+        108.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "cracked",
+      "clutterSeed": 8018,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_sued_quer",
+      "lotPolygon": [
+        [
+          106.7,
+          126.2
+        ],
+        [
+          117.3,
+          126.2
+        ],
+        [
+          117.3,
+          102.6
+        ],
+        [
+          106.7,
+          102.6
+        ]
+      ],
+      "gardenGate": [
+        112.0,
+        102.6
+      ],
+      "walkway": {
+        "start": [
+          112.0,
+          126.2
+        ],
+        "end": [
+          112.0,
+          111.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_11",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        134.0,
+        144.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "intact",
+      "clutterSeed": 8019,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_sued_quer",
+      "lotPolygon": [
+        [
+          128.7,
+          129.8
+        ],
+        [
+          139.3,
+          129.8
+        ],
+        [
+          139.3,
+          149.4
+        ],
+        [
+          128.7,
+          149.4
+        ]
+      ],
+      "gardenGate": [
+        134.0,
+        149.4
+      ],
+      "walkway": {
+        "start": [
+          134.0,
+          129.8
+        ],
+        "end": [
+          134.0,
+          141.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_12",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        184.0,
+        144.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "intact",
+      "clutterSeed": 8020,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_sued",
+      "lotPolygon": [
+        [
+          178.7,
+          130.1
+        ],
+        [
+          189.3,
+          130.1
+        ],
+        [
+          189.3,
+          149.4
+        ],
+        [
+          178.7,
+          149.4
+        ]
+      ],
+      "gardenGate": [
+        184.0,
+        149.4
+      ],
+      "walkway": {
+        "start": [
+          184.0,
+          130.1
+        ],
+        "end": [
+          184.0,
+          141.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_13",
+      "archetypeId": "arch_gewaechshaus_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        222.0,
+        102.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "glass_wood",
+      "damageLevel": "cracked",
+      "clutterSeed": 8021,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kleingarten_sued",
+      "lotPolygon": [
+        [
+          216.7,
+          125.9
+        ],
+        [
+          227.3,
+          125.9
+        ],
+        [
+          227.3,
+          96.6
+        ],
+        [
+          216.7,
+          96.6
+        ]
+      ],
+      "gardenGate": [
+        222.0,
+        96.6
+      ],
+      "walkway": {
+        "start": [
+          222.0,
+          125.9
+        ],
+        "end": [
+          222.0,
+          105.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_15",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_kleingaerten_sw",
+      "center": [
+        298.0,
+        252.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_weathered",
+      "damageLevel": "intact",
+      "clutterSeed": 8023,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_uferstrasse_ns",
+      "lotPolygon": [
+        [
+          269.23,
+          248.59
+        ],
+        [
+          273.13,
+          237.13
+        ],
+        [
+          306.13,
+          248.38
+        ],
+        [
+          302.23,
+          259.84
+        ]
+      ],
+      "gardenGate": [
+        304.18,
+        254.11
+      ],
+      "walkway": {
+        "start": [
+          271.18,
+          242.86
+        ],
+        "end": [
+          294.09,
+          250.67
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kg_d_18",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_flussufer_schleuse",
+      "center": [
+        432.0,
+        152.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "intact",
+      "clutterSeed": 8026,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_sued_uferpfad",
+      "lotPolygon": [
+        [
+          415.27,
+          159.33
+        ],
+        [
+          414.13,
+          148.22
+        ],
+        [
+          437.19,
+          145.85
+        ],
+        [
+          438.33,
+          156.97
+        ]
+      ],
+      "gardenGate": [
+        437.76,
+        151.41
+      ],
+      "walkway": {
+        "start": [
+          414.7,
+          153.77
+        ],
+        "end": [
+          428.63,
+          152.35
+        ],
+        "widthMeters": 1.5
+      }
+    }
+  ],
+  "playerSpawns": [
+    {
+      "id": "sp_nw_vorstadt",
+      "name": "Vorstadt-Zufahrt NW",
+      "position": [
+        68,
+        356
+      ],
+      "facingDegrees": 90,
+      "districtId": "d_vorstadt_rand"
+    },
+    {
+      "id": "sp_west_garten",
+      "name": "Kleingarten-Pfad West",
+      "position": [
+        66,
+        186
+      ],
+      "facingDegrees": 90,
+      "districtId": "d_kleingaerten_sw"
+    },
+    {
+      "id": "sp_nord_damm",
+      "name": "Norddamm-Zufahrt",
+      "position": [
+        248,
+        548
+      ],
+      "facingDegrees": 180,
+      "districtId": "d_betriebshof_nord"
+    },
+    {
+      "id": "sp_sw_feldweg",
+      "name": "Südwest-Feldweg",
+      "position": [
+        160,
+        68
+      ],
+      "facingDegrees": 0,
+      "districtId": "d_kleingaerten_sw"
+    }
+  ],
+  "exfils": [
+    {
+      "id": "ex_quiet_ufer_sued",
+      "name": "Uferpfad Süd (Ruhig)",
+      "kind": "quiet_edge",
+      "position": [
+        406,
+        56
+      ],
+      "radiusMeters": 4.2,
+      "countdownSeconds": 8.0,
+      "alarmNoiseRadiusMeters": 0.0,
+      "labelOffset": [
+        0,
+        16
+      ]
+    },
+    {
+      "id": "ex_quiet_nord_steg",
+      "name": "Ostufer-Steg Nord (Ruhig)",
+      "kind": "quiet_edge",
+      "position": [
+        534,
+        514
+      ],
+      "radiusMeters": 4.2,
+      "countdownSeconds": 8.0,
+      "alarmNoiseRadiusMeters": 0.0,
+      "labelOffset": [
+        -10,
+        -16
+      ]
+    },
+    {
+      "id": "ex_loud_schleuse",
+      "name": "Schleusenbrücke (Laut)",
+      "kind": "loud_early",
+      "position": [
+        468,
+        226
+      ],
+      "radiusMeters": 4.2,
+      "countdownSeconds": 10.0,
+      "alarmNoiseRadiusMeters": 60.0,
+      "labelOffset": [
+        12,
+        -18
+      ]
+    },
+    {
+      "id": "ex_loud_becken",
+      "name": "Klärbecken-Sirene (Laut)",
+      "kind": "loud_early",
+      "position": [
+        345,
+        390
+      ],
+      "radiusMeters": 4.0,
+      "countdownSeconds": 10.0,
+      "alarmNoiseRadiusMeters": 56.0,
+      "labelOffset": [
+        0,
+        -16
+      ]
+    }
+  ],
+  "storytellingVignettes": [
+    {
+      "id": "vig_schleuse_sperre",
+      "category": "quarantine_roadblock",
+      "name": "Sperrlinie & Sandsack-Schleuse vor Brücke",
+      "center": [
+        432,
+        226
+      ],
+      "radiusMeters": 18.0
+    },
+    {
+      "id": "vig_bruecke_stau",
+      "category": "evac_traffic_jam",
+      "name": "Blockierte Flucht-Autos vor der Schleusenbrücke",
+      "center": [
+        356,
+        296
+      ],
+      "radiusMeters": 18.0
+    },
+    {
+      "id": "vig_verein_triage",
+      "category": "triage_medical",
+      "name": "Improvisiertes Sanitätszelt am Vereinsheim",
+      "center": [
+        224,
+        212
+      ],
+      "radiusMeters": 14.0
+    },
+    {
+      "id": "vig_kw_hof",
+      "category": "commercial_yard",
+      "name": "Chemikalien-Fässer & Wartungs-LKW",
+      "center": [
+        286,
+        386
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_pump_hof",
+      "category": "commercial_yard",
+      "name": "Rohr-Lager & Notstrom-Anhänger",
+      "center": [
+        406,
+        352
+      ],
+      "radiusMeters": 14.0
+    },
+    {
+      "id": "vig_ufer_camp",
+      "category": "survivor_camp",
+      "name": "Verlassenes Angler-Camp am Fluss",
+      "center": [
+        424,
+        152
+      ],
+      "radiusMeters": 15.0
+    },
+    {
+      "id": "vig_garten_camp",
+      "category": "survivor_camp",
+      "name": "Plünderer-Lager zwischen Lauben",
+      "center": [
+        146,
+        232
+      ],
+      "radiusMeters": 14.0
+    },
+    {
+      "id": "vig_ost_sperre",
+      "category": "quarantine_roadblock",
+      "name": "Stacheldraht-Sperre Ostufer",
+      "center": [
+        512,
+        226
+      ],
+      "radiusMeters": 14.0
+    },
+    {
+      "id": "vig_west_stau",
+      "category": "evac_traffic_jam",
+      "name": "Abgestellte PKW am Vorstadtrand",
+      "center": [
+        146,
+        356
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_nord_sperre",
+      "category": "quarantine_roadblock",
+      "name": "Tor-Barrikade Klärwerk Nord",
+      "center": [
+        244,
+        488
+      ],
+      "radiusMeters": 14.0
+    }
+  ],
+  "dressingZones": [
+    {
+      "id": "dz_forest_nw",
+      "kind": "forest_edge",
+      "center": [
+        64,
+        520
+      ],
+      "radiusMeters": 82.0,
+      "density": 0.9
+    },
+    {
+      "id": "dz_forest_sw",
+      "kind": "forest_edge",
+      "center": [
+        62,
+        72
+      ],
+      "radiusMeters": 72.0,
+      "density": 0.9
+    },
+    {
+      "id": "dz_forest_ost_n",
+      "kind": "forest_edge",
+      "center": [
+        548,
+        420
+      ],
+      "radiusMeters": 64.0,
+      "density": 0.85
+    },
+    {
+      "id": "dz_forest_ost_s",
+      "kind": "forest_edge",
+      "center": [
+        552,
+        108
+      ],
+      "radiusMeters": 72.0,
+      "density": 0.9
+    },
+    {
+      "id": "dz_ufer_baeume",
+      "kind": "park_trees",
+      "center": [
+        356,
+        206
+      ],
+      "radiusMeters": 52.0,
+      "density": 0.7
+    }
+  ],
+  "worldDetails": {
+    "minReliefMeters": 14.0
+  }
+}

@@ -1,0 +1,3281 @@
+{
+  "schemaVersion": "1.0",
+  "sectorId": "sector_05_bahnhof",
+  "sceneName": "Map05_Bahnhof",
+  "displayName": "Sektor 05: Güterbahnhof & Sperr-Checkpoint",
+  "subtitle": "600×600 m Gleisfeld & Militär-Posten · 6 Gleise, 22 Güterwaggons, Stellwerk, Rangierhalle & B54-Checkpoint",
+  "tier": "endgame_complex",
+  "worldSizeMeters": 600.0,
+  "seed": 20260504,
+  "balancing": {
+    "raidDurationSeconds": 2100,
+    "infectionTimerSeconds": 450.0,
+    "noiseScaleMultiplier": 1.4,
+    "poiActiveRadiusMeters": 145.0,
+    "hordeSpawnConfig": {
+      "enabled": true,
+      "minIntervalSeconds": 165.0,
+      "maxIntervalSeconds": 280.0,
+      "minSize": 6,
+      "maxSize": 10,
+      "walkerRatio": 0.48
+    }
+  },
+  "terrain": {
+    "heightmapResolution": 1025,
+    "layerPreset": "industrial_decay",
+    "maxElevationMeters": 38.0,
+    "baseElevationMeters": 10.5,
+    "hillAmplitudeMeters": 2.8,
+    "noiseScaleMeters": 145.0,
+    "flatPadBufferMeters": 2.5,
+    "flatPadBlendMeters": 14.0,
+    "slopeDirection": [
+      -0.7,
+      0.3
+    ],
+    "slopeDeltaMeters": 4.2,
+    "perimeterHills": {
+      "enabled": true,
+      "bandWidthMeters": 66.0,
+      "heightMeters": 15.0,
+      "roughness": 0.5
+    },
+    "elevationFeatures": [
+      {
+        "kind": "hill",
+        "center": [
+          82,
+          300
+        ],
+        "radiusMeters": 95.0,
+        "deltaMeters": 5.5
+      },
+      {
+        "kind": "ridge",
+        "center": [
+          548,
+          415
+        ],
+        "radiusMeters": 90.0,
+        "deltaMeters": 5.8
+      },
+      {
+        "kind": "basin",
+        "center": [
+          350,
+          92
+        ],
+        "radiusMeters": 85.0,
+        "deltaMeters": -2.8
+      }
+    ]
+  },
+  "sectorFeatures": {
+    "railTracks": [
+      {
+        "id": "rt_gleis_1",
+        "name": "Rangiergleis 1",
+        "widthMeters": 4.4,
+        "points": [
+          [
+            304,
+            12
+          ],
+          [
+            308,
+            150
+          ],
+          [
+            312,
+            300
+          ],
+          [
+            310,
+            450
+          ],
+          [
+            302,
+            588
+          ]
+        ]
+      },
+      {
+        "id": "rt_gleis_2",
+        "name": "Rangiergleis 2",
+        "widthMeters": 4.4,
+        "points": [
+          [
+            320,
+            12
+          ],
+          [
+            324,
+            150
+          ],
+          [
+            328,
+            300
+          ],
+          [
+            326,
+            450
+          ],
+          [
+            318,
+            588
+          ]
+        ]
+      },
+      {
+        "id": "rt_gleis_3",
+        "name": "Rangiergleis 3",
+        "widthMeters": 4.4,
+        "points": [
+          [
+            336,
+            12
+          ],
+          [
+            340,
+            150
+          ],
+          [
+            344,
+            300
+          ],
+          [
+            342,
+            450
+          ],
+          [
+            334,
+            588
+          ]
+        ]
+      },
+      {
+        "id": "rt_gleis_4",
+        "name": "Rangiergleis 4",
+        "widthMeters": 4.4,
+        "points": [
+          [
+            352,
+            12
+          ],
+          [
+            356,
+            150
+          ],
+          [
+            360,
+            300
+          ],
+          [
+            358,
+            450
+          ],
+          [
+            350,
+            588
+          ]
+        ]
+      },
+      {
+        "id": "rt_gleis_5",
+        "name": "Rangiergleis 5",
+        "widthMeters": 4.4,
+        "points": [
+          [
+            370,
+            12
+          ],
+          [
+            374,
+            150
+          ],
+          [
+            378,
+            300
+          ],
+          [
+            376,
+            450
+          ],
+          [
+            368,
+            588
+          ]
+        ]
+      },
+      {
+        "id": "rt_gleis_6",
+        "name": "Rangiergleis 6",
+        "widthMeters": 4.4,
+        "points": [
+          [
+            388,
+            12
+          ],
+          [
+            392,
+            150
+          ],
+          [
+            396,
+            300
+          ],
+          [
+            394,
+            450
+          ],
+          [
+            386,
+            588
+          ]
+        ]
+      }
+    ],
+    "railCars": [
+      {
+        "center": [
+          312,
+          232
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": 1,
+        "kind": "boxcar"
+      },
+      {
+        "center": [
+          312,
+          252
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": 1,
+        "kind": "boxcar"
+      },
+      {
+        "center": [
+          312,
+          364
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": -1,
+        "kind": "tanker"
+      },
+      {
+        "center": [
+          312,
+          384
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": -1,
+        "kind": "tanker"
+      },
+      {
+        "center": [
+          328,
+          118
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": 2,
+        "kind": "flatbed"
+      },
+      {
+        "center": [
+          328,
+          214
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": 1,
+        "kind": "boxcar"
+      },
+      {
+        "center": [
+          328,
+          342
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": -1,
+        "kind": "boxcar"
+      },
+      {
+        "center": [
+          328,
+          496
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": -2,
+        "kind": "tanker"
+      },
+      {
+        "center": [
+          344,
+          246
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": 1,
+        "kind": "flatbed"
+      },
+      {
+        "center": [
+          344,
+          386
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": -1,
+        "kind": "boxcar"
+      },
+      {
+        "center": [
+          344,
+          406
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": -1,
+        "kind": "boxcar"
+      },
+      {
+        "center": [
+          360,
+          128
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": 2,
+        "kind": "tanker"
+      },
+      {
+        "center": [
+          360,
+          226
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": 1,
+        "kind": "boxcar"
+      },
+      {
+        "center": [
+          360,
+          356
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": -1,
+        "kind": "flatbed"
+      },
+      {
+        "center": [
+          360,
+          488
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": -2,
+        "kind": "boxcar"
+      },
+      {
+        "center": [
+          378,
+          252
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": 1,
+        "kind": "tanker"
+      },
+      {
+        "center": [
+          378,
+          336
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": -1,
+        "kind": "boxcar"
+      },
+      {
+        "center": [
+          378,
+          396
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": -1,
+        "kind": "boxcar"
+      },
+      {
+        "center": [
+          396,
+          134
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": 2,
+        "kind": "boxcar"
+      },
+      {
+        "center": [
+          396,
+          222
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": 1,
+        "kind": "flatbed"
+      },
+      {
+        "center": [
+          396,
+          368
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": -1,
+        "kind": "boxcar"
+      },
+      {
+        "center": [
+          396,
+          482
+        ],
+        "lengthMeters": 16,
+        "widthMeters": 3.4,
+        "rotationY": -2,
+        "kind": "tanker"
+      }
+    ],
+    "bridges": [
+      {
+        "id": "br_gleis_ueberfuehrung",
+        "roadId": "r_checkpoint_ew",
+        "start": [
+          298,
+          300
+        ],
+        "end": [
+          412,
+          300
+        ],
+        "widthMeters": 10.5
+      }
+    ]
+  },
+  "districts": [
+    {
+      "id": "d_checkpoint_west",
+      "name": "Militär-Checkpoint & B54-Stau",
+      "theme": "military_checkpoint",
+      "center": [
+        156,
+        306
+      ],
+      "radiusMeters": 102.0,
+      "labelPos": [
+        116,
+        486
+      ],
+      "colorHint": "#C7382B"
+    },
+    {
+      "id": "d_gleisfeld_mitte",
+      "name": "Gleisfeld & Waggon-Labyrinth",
+      "theme": "railyard_tracks",
+      "center": [
+        352,
+        300
+      ],
+      "radiusMeters": 94.0,
+      "labelPos": [
+        352,
+        266
+      ],
+      "colorHint": "#D9A426"
+    },
+    {
+      "id": "d_rangier_nord",
+      "name": "Stellwerk & Rangier-Nord",
+      "theme": "rail_north",
+      "center": [
+        346,
+        474
+      ],
+      "radiusMeters": 94.0,
+      "labelPos": [
+        348,
+        542
+      ],
+      "colorHint": "#5B9BD5"
+    },
+    {
+      "id": "d_gueter_ost",
+      "name": "Güterabfertigung & Container",
+      "theme": "freight_east",
+      "center": [
+        482,
+        294
+      ],
+      "radiusMeters": 96.0,
+      "labelPos": [
+        518,
+        424
+      ],
+      "colorHint": "#7B8FA1"
+    },
+    {
+      "id": "d_lokschuppen_sued",
+      "name": "Lokschuppen & Depot Süd",
+      "theme": "rail_depot",
+      "center": [
+        264,
+        134
+      ],
+      "radiusMeters": 92.0,
+      "labelPos": [
+        234,
+        72
+      ],
+      "colorHint": "#B86B4B"
+    }
+  ],
+  "roads": [
+    {
+      "id": "r_b54_zubringer",
+      "name": "B54-Sperrlinie & Überführung",
+      "kind": "highway",
+      "widthMeters": 13.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          62,
+          540
+        ],
+        [
+          116,
+          444
+        ],
+        [
+          148,
+          300
+        ],
+        [
+          122,
+          174
+        ],
+        [
+          68,
+          78
+        ]
+      ]
+    },
+    {
+      "id": "r_checkpoint_ew",
+      "name": "Checkpoint-Achse & Bahnüberführung",
+      "kind": "main_road",
+      "widthMeters": 9.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          148,
+          300
+        ],
+        [
+          224,
+          300
+        ],
+        [
+          348,
+          300
+        ],
+        [
+          434,
+          300
+        ],
+        [
+          556,
+          304
+        ]
+      ]
+    },
+    {
+      "id": "r_west_ladestrasse",
+      "name": "Depot- & Stellwerkstraße West",
+      "kind": "side_street",
+      "widthMeters": 8.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          212,
+          102
+        ],
+        [
+          234,
+          200
+        ],
+        [
+          244,
+          300
+        ],
+        [
+          244,
+          428
+        ],
+        [
+          268,
+          558
+        ]
+      ]
+    },
+    {
+      "id": "r_ost_ladestrasse",
+      "name": "Güter-Ladestraße Ost",
+      "kind": "side_street",
+      "widthMeters": 8.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          488,
+          62
+        ],
+        [
+          434,
+          152
+        ],
+        [
+          434,
+          300
+        ],
+        [
+          434,
+          444
+        ],
+        [
+          528,
+          518
+        ]
+      ]
+    },
+    {
+      "id": "r_sued_querung",
+      "name": "Bahnübergang Süd (Lokschuppen)",
+      "kind": "side_street",
+      "widthMeters": 7.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          122,
+          174
+        ],
+        [
+          234,
+          174
+        ],
+        [
+          348,
+          174
+        ],
+        [
+          434,
+          174
+        ]
+      ]
+    },
+    {
+      "id": "r_nord_querung",
+      "name": "Rangier-Übergang Nord",
+      "kind": "alley",
+      "widthMeters": 6.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          244,
+          444
+        ],
+        [
+          348,
+          444
+        ],
+        [
+          434,
+          444
+        ]
+      ]
+    },
+    {
+      "id": "r_munitions_stich",
+      "name": "Militär-Depot-Zufahrt NW",
+      "kind": "alley",
+      "widthMeters": 6.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          116,
+          444
+        ],
+        [
+          186,
+          444
+        ],
+        [
+          244,
+          428
+        ]
+      ]
+    },
+    {
+      "id": "r_container_ring",
+      "name": "Container-Terminal Ost",
+      "kind": "alley",
+      "widthMeters": 6.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          434,
+          174
+        ],
+        [
+          516,
+          174
+        ],
+        [
+          516,
+          304
+        ]
+      ]
+    },
+    {
+      "id": "r_checkpoint_service",
+      "name": "Checkpoint-Barackenweg",
+      "kind": "alley",
+      "widthMeters": 5.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          136,
+          368
+        ],
+        [
+          244,
+          368
+        ]
+      ]
+    },
+    {
+      "id": "r_gueter_nord_stich",
+      "name": "Rangierhalle-Zufahrt Ost",
+      "kind": "alley",
+      "widthMeters": 5.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          434,
+          412
+        ],
+        [
+          504,
+          412
+        ]
+      ]
+    }
+  ],
+  "pois": [
+    {
+      "id": "poi_checkpoint_kommando",
+      "name": "Militär-Checkpoint Kommando & Waffenlager",
+      "tier": "main",
+      "districtId": "d_checkpoint_west",
+      "buildingRef": "buildings/building_checkpoint_kommando.json",
+      "center": [
+        196.0,
+        344.0
+      ],
+      "footprintMeters": [
+        20.0,
+        14.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Schusswaffen, 9mm-/7.62-Munition, Schutzwesten",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Checkpoint_WatchtowerGate",
+      "facadeStyle": "concrete_bunker",
+      "enemyBudget": {
+        "min": 4,
+        "max": 7,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      },
+      "labelOffset": [
+        0.0,
+        14.0
+      ],
+      "newStructureSpec": "Neue 2G-Militär-Kommandobaracke mit Waffenkammer, Sandsack-Deck & Schleusentor"
+    },
+    {
+      "id": "poi_rangierhalle",
+      "name": "Große Rangier- & Verladehalle",
+      "tier": "main",
+      "districtId": "d_gueter_ost",
+      "buildingRef": "buildings/building_rangierhalle.json",
+      "center": [
+        474.0,
+        376.0
+      ],
+      "footprintMeters": [
+        26.0,
+        16.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Schusswaffen, Werkzeuge, Elektronik",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Bahnhof_CranesAndBay",
+      "facadeStyle": "corrugated_industrial",
+      "enemyBudget": {
+        "min": 4,
+        "max": 7,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      },
+      "labelOffset": [
+        0.0,
+        15.0
+      ],
+      "newStructureSpec": "Neue 2G-Bahnhalle mit Gleisrampe, Brückenkran & Aufsichts-Galerie"
+    },
+    {
+      "id": "poi_stellwerk",
+      "name": "Stellwerk-Turm & Funkzentrale",
+      "tier": "main",
+      "districtId": "d_rangier_nord",
+      "buildingRef": "buildings/building_stellwerk.json",
+      "center": [
+        272.0,
+        474.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Optik/Mods, Elektronik, Taktik-Loot",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 3,
+      "heroLandmark": "Stellwerk_GlassTower",
+      "facadeStyle": "clinker_industrial",
+      "enemyBudget": {
+        "min": 3,
+        "max": 6,
+        "walkerWeight": 0.48,
+        "runnerWeight": 0.52
+      },
+      "labelOffset": [
+        0.0,
+        14.0
+      ],
+      "newStructureSpec": "Neuer 3G-Stellwerk-Turm mit Rundumblick über alle 6 Gleise"
+    },
+    {
+      "id": "poi_feldlazarett",
+      "name": "Feld-Lazarett & Evakuierungs-Triage",
+      "tier": "main",
+      "districtId": "d_checkpoint_west",
+      "buildingRef": "buildings/building_feldlazarett.json",
+      "center": [
+        184.0,
+        232.0
+      ],
+      "footprintMeters": [
+        18.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Gegenmittel, Medizin, Feldverbände",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Lazarett_MilitaryTent",
+      "facadeStyle": "military_modular",
+      "enemyBudget": {
+        "min": 3,
+        "max": 6,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        0.0,
+        -13.0
+      ],
+      "newStructureSpec": "Neuer 1G-Militär-Sanitätscontainer-Komplex mit Triage-Schleuse"
+    },
+    {
+      "id": "poi_lokschuppen",
+      "name": "Lokschuppen & Wartungsgrube Süd",
+      "tier": "secondary",
+      "districtId": "d_lokschuppen_sued",
+      "buildingRef": "buildings/building_lokschuppen.json",
+      "center": [
+        268.0,
+        134.0
+      ],
+      "footprintMeters": [
+        20.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Werkzeug, Fahrzeugteile, Munition",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Lokschuppen_ArchDoors",
+      "facadeStyle": "clinker_industrial",
+      "enemyBudget": {
+        "min": 2,
+        "max": 5,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        0.0,
+        -13.0
+      ],
+      "newStructureSpec": "Neuer 1G-Backstein-Lokschuppen mit 2 Gleis-Toren & Wartungsgrube"
+    },
+    {
+      "id": "poi_gueterabfertigung",
+      "name": "Güterabfertigung & Zoll-Büro",
+      "tier": "secondary",
+      "districtId": "d_gueter_ost",
+      "buildingRef": "buildings/building_gueterabfertigung.json",
+      "center": [
+        474.0,
+        246.0
+      ],
+      "footprintMeters": [
+        18.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Vorräte, Waffen-Teile, Schlüssel",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": null,
+      "facadeStyle": "clinker_industrial",
+      "enemyBudget": {
+        "min": 2,
+        "max": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        0.0,
+        -13.0
+      ],
+      "newStructureSpec": "Neues 2G-Bahnhofs-Verwaltungs- & Zollgebäude"
+    },
+    {
+      "id": "poi_munitionsdepot",
+      "name": "Militär-Munitionsdepot West",
+      "tier": "secondary",
+      "districtId": "d_checkpoint_west",
+      "buildingRef": "buildings/building_munitionsdepot.json",
+      "center": [
+        156.0,
+        412.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Munition, Schutzwesten, Taktik",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "concrete_bunker",
+      "enemyBudget": {
+        "min": 2,
+        "max": 5,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      },
+      "labelOffset": [
+        -14.0,
+        -11.0
+      ],
+      "newStructureSpec": "Neuer befestigter 1G-Munitions-Bunker mit Blast-Wänden"
+    },
+    {
+      "id": "poi_sanitaets_station_ost",
+      "name": "Sanitäts-Waggon-Station Ost",
+      "tier": "secondary",
+      "districtId": "d_rangier_nord",
+      "buildingRef": "buildings/building_sanitaets_station_ost.json",
+      "center": [
+        468.0,
+        466.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Not-Medizin, Gegenmittel-Chance",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "military_modular",
+      "enemyBudget": {
+        "min": 2,
+        "max": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        14.0,
+        -12.0
+      ],
+      "newStructureSpec": "Begehbare Hilfsstation am Nordost-Bahnsteig"
+    },
+    {
+      "id": "poi_container_kranwache",
+      "name": "Container-Umschlag & Kranwache",
+      "tier": "secondary",
+      "districtId": "d_gueter_ost",
+      "buildingRef": "buildings/building_container_kranwache.json",
+      "center": [
+        482.0,
+        134.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Elektronik, Vorräte, Schutzwesten",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Container_Gantry",
+      "facadeStyle": "corrugated_industrial",
+      "enemyBudget": {
+        "min": 2,
+        "max": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        0.0,
+        -12.0
+      ],
+      "newStructureSpec": "Neuer 1G-Terminal-Leitstand zwischen Seecontainern"
+    },
+    {
+      "id": "poi_bahnuebergang_wache",
+      "name": "Bahnübergang-Wachposten Süd",
+      "tier": "secondary",
+      "districtId": "d_lokschuppen_sued",
+      "buildingRef": "buildings/building_bahnuebergang_wache.json",
+      "center": [
+        184.0,
+        134.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Munition, Proviant",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "concrete_bunker",
+      "enemyBudget": {
+        "min": 1,
+        "max": 3,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        0.0,
+        -11.0
+      ],
+      "newStructureSpec": "Kleines 1G-Schrankenwärter- & Militär-Wachhaus"
+    }
+  ],
+  "pavedZones": [
+    {
+      "id": "pz_checkpoint_nord",
+      "name": "Militär-Checkpoint Nord (Waffen- & Fahrzeug-Schleuse)",
+      "kind": "commercial_yard",
+      "surface": "concrete",
+      "center": [
+        191.0,
+        372.88
+      ],
+      "sizeMeters": [
+        98,
+        136.25
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_checkpoint_kommando",
+      "polygon": [
+        [
+          142,
+          304.75
+        ],
+        [
+          240,
+          304.75
+        ],
+        [
+          240,
+          441
+        ],
+        [
+          142,
+          441
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_checkpoint_ew",
+        "r_west_ladestrasse",
+        "r_munitions_stich"
+      ],
+      "containedBuildingIds": [
+        "poi_checkpoint_kommando",
+        "poi_munitionsdepot",
+        "bhf_baracke_w1",
+        "bhf_cont_w1",
+        "bhf_d_w1",
+        "bhf_d_w2",
+        "bhf_d_w3"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_chk_s",
+          "roadId": "r_checkpoint_ew",
+          "start": [
+            196,
+            304.75
+          ],
+          "end": [
+            196,
+            322
+          ],
+          "widthMeters": 8.0
+        },
+        {
+          "id": "acc_chk_e",
+          "roadId": "r_west_ladestrasse",
+          "start": [
+            240,
+            356
+          ],
+          "end": [
+            224,
+            356
+          ],
+          "widthMeters": 7.0
+        }
+      ]
+    },
+    {
+      "id": "pz_checkpoint_sued",
+      "name": "Evakuierungs- & Feldlazarett-Platz Süd",
+      "kind": "parking_lot",
+      "surface": "asphalt",
+      "center": [
+        189.0,
+        236.5
+      ],
+      "sizeMeters": [
+        86,
+        117.5
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_feldlazarett",
+      "polygon": [
+        [
+          146,
+          177.75
+        ],
+        [
+          232,
+          177.75
+        ],
+        [
+          232,
+          295.25
+        ],
+        [
+          146,
+          295.25
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_checkpoint_ew",
+        "r_sued_querung"
+      ],
+      "containedBuildingIds": [
+        "poi_feldlazarett",
+        "bhf_baracke_w2",
+        "bhf_d_w4",
+        "bhf_d_w5",
+        "bhf_d_w6",
+        "bhf_d_w7"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_laz_n",
+          "roadId": "r_checkpoint_ew",
+          "start": [
+            188,
+            295.25
+          ],
+          "end": [
+            188,
+            276
+          ],
+          "widthMeters": 7.5
+        }
+      ]
+    },
+    {
+      "id": "pz_gueter_nord",
+      "name": "Rangierhalle & Verlade-Terminal Nordost",
+      "kind": "commercial_yard",
+      "surface": "concrete",
+      "center": [
+        474.12,
+        372.38
+      ],
+      "sizeMeters": [
+        71.75,
+        135.25
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_rangierhalle",
+      "polygon": [
+        [
+          438.25,
+          304.75
+        ],
+        [
+          510,
+          304.75
+        ],
+        [
+          510,
+          440
+        ],
+        [
+          438.25,
+          440
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_ost_ladestrasse",
+        "r_checkpoint_ew"
+      ],
+      "containedBuildingIds": [
+        "poi_rangierhalle",
+        "bhf_cont_o1",
+        "bhf_garage_o",
+        "bhf_d_o1",
+        "bhf_d_o2",
+        "bhf_d_o3"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_rng_w",
+          "roadId": "r_ost_ladestrasse",
+          "start": [
+            438.25,
+            376
+          ],
+          "end": [
+            452,
+            376
+          ],
+          "widthMeters": 8.0
+        }
+      ]
+    },
+    {
+      "id": "pz_gueter_sued",
+      "name": "Güterabfertigung & Zoll-Ladehof",
+      "kind": "commercial_yard",
+      "surface": "asphalt",
+      "center": [
+        474.12,
+        236.25
+      ],
+      "sizeMeters": [
+        71.75,
+        118.0
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_gueterabfertigung",
+      "polygon": [
+        [
+          438.25,
+          177.25
+        ],
+        [
+          510,
+          177.25
+        ],
+        [
+          510,
+          295.25
+        ],
+        [
+          438.25,
+          295.25
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_ost_ladestrasse",
+        "r_checkpoint_ew",
+        "r_container_ring"
+      ],
+      "containedBuildingIds": [
+        "poi_gueterabfertigung",
+        "bhf_cont_o2",
+        "bhf_d_o4",
+        "bhf_d_o5",
+        "bhf_d_o6"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_zoll_w",
+          "roadId": "r_ost_ladestrasse",
+          "start": [
+            438.25,
+            246
+          ],
+          "end": [
+            452,
+            246
+          ],
+          "widthMeters": 7.5
+        }
+      ]
+    },
+    {
+      "id": "pz_stellwerk_hof",
+      "name": "Stellwerk-Betriebshof Nord",
+      "kind": "commercial_yard",
+      "surface": "concrete",
+      "center": [
+        271.0,
+        446.0
+      ],
+      "sizeMeters": [
+        46,
+        100
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_stellwerk",
+      "polygon": [
+        [
+          248,
+          396
+        ],
+        [
+          294,
+          396
+        ],
+        [
+          294,
+          496
+        ],
+        [
+          248,
+          496
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_west_ladestrasse",
+        "r_nord_querung"
+      ],
+      "containedBuildingIds": [
+        "poi_stellwerk",
+        "bhf_schuppen_n1"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_stw_w",
+          "roadId": "r_west_ladestrasse",
+          "start": [
+            248,
+            444
+          ],
+          "end": [
+            262,
+            444
+          ],
+          "widthMeters": 6.5
+        }
+      ]
+    },
+    {
+      "id": "pz_lokschuppen_hof",
+      "name": "Lokschuppen & Wartungs-Hof Süd",
+      "kind": "commercial_yard",
+      "surface": "concrete",
+      "center": [
+        232.0,
+        171.0
+      ],
+      "sizeMeters": [
+        124,
+        114
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_lokschuppen",
+      "polygon": [
+        [
+          170,
+          114
+        ],
+        [
+          294,
+          114
+        ],
+        [
+          294,
+          228
+        ],
+        [
+          170,
+          228
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_sued_querung",
+        "r_west_ladestrasse"
+      ],
+      "containedBuildingIds": [
+        "poi_lokschuppen",
+        "poi_bahnuebergang_wache",
+        "bhf_schuppen_s1",
+        "bhf_shed_s",
+        "bhf_d_s2",
+        "bhf_d_s3"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_lok_n",
+          "roadId": "r_sued_querung",
+          "start": [
+            256,
+            174
+          ],
+          "end": [
+            256,
+            158
+          ],
+          "widthMeters": 7.5
+        }
+      ]
+    },
+    {
+      "id": "pz_container_terminal",
+      "name": "Container-Umschlagplatz Südost",
+      "kind": "commercial_yard",
+      "surface": "asphalt",
+      "center": [
+        474.0,
+        142.38
+      ],
+      "sizeMeters": [
+        76,
+        56.75
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_container_kranwache",
+      "polygon": [
+        [
+          436,
+          114
+        ],
+        [
+          512,
+          114
+        ],
+        [
+          512,
+          170.75
+        ],
+        [
+          436,
+          170.75
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_ost_ladestrasse",
+        "r_container_ring"
+      ],
+      "containedBuildingIds": [
+        "poi_container_kranwache",
+        "bhf_cont_o3",
+        "bhf_d_o7"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_cnt_n",
+          "roadId": "r_container_ring",
+          "start": [
+            474,
+            170.75
+          ],
+          "end": [
+            474,
+            156
+          ],
+          "widthMeters": 7.5
+        }
+      ]
+    }
+  ],
+  "archetypeBuildings": [
+    {
+      "id": "bhf_baracke_w1",
+      "archetypeId": "arch_militaer_baracke",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        196.0,
+        392.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "cracked",
+      "clutterSeed": 5001,
+      "lotType": "military_yard",
+      "pavedZoneId": "pz_checkpoint_nord"
+    },
+    {
+      "id": "bhf_baracke_w2",
+      "archetypeId": "arch_militaer_baracke",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        196.0,
+        268.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "boarded",
+      "clutterSeed": 5002,
+      "lotType": "military_yard",
+      "pavedZoneId": "pz_checkpoint_sued"
+    },
+    {
+      "id": "bhf_cont_w1",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        156.0,
+        344.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "cracked",
+      "clutterSeed": 5003,
+      "lotType": "military_yard",
+      "pavedZoneId": "pz_checkpoint_nord"
+    },
+    {
+      "id": "bhf_cont_o1",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_gueter_ost",
+      "center": [
+        474.0,
+        336.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "cracked",
+      "clutterSeed": 5004,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_gueter_nord"
+    },
+    {
+      "id": "bhf_cont_o2",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_gueter_ost",
+      "center": [
+        474.0,
+        206.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "industrial_blue",
+      "damageLevel": "intact",
+      "clutterSeed": 5005,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_gueter_sued"
+    },
+    {
+      "id": "bhf_schuppen_n1",
+      "archetypeId": "arch_bahn_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_rangier_nord",
+      "center": [
+        272.0,
+        412.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_dark",
+      "damageLevel": "cracked",
+      "clutterSeed": 5006,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_stellwerk_hof"
+    },
+    {
+      "id": "bhf_schuppen_s1",
+      "archetypeId": "arch_bahn_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_lokschuppen_sued",
+      "center": [
+        268.0,
+        212.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_dark",
+      "damageLevel": "cracked",
+      "clutterSeed": 5007,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_lokschuppen_hof"
+    },
+    {
+      "id": "bhf_garage_o",
+      "archetypeId": "arch_garage_doppel",
+      "reuseFromMap01": true,
+      "districtId": "d_gueter_ost",
+      "center": [
+        464.0,
+        428.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_slate",
+      "damageLevel": "intact",
+      "clutterSeed": 5008,
+      "lotType": "garage_annex",
+      "pavedZoneId": "pz_gueter_nord"
+    },
+    {
+      "id": "bhf_shed_s",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_lokschuppen_sued",
+      "center": [
+        202.0,
+        152.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "boarded",
+      "clutterSeed": 5009,
+      "lotType": "garden_shed",
+      "pavedZoneId": "pz_lokschuppen_hof"
+    },
+    {
+      "id": "bhf_cont_o3",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_gueter_ost",
+      "center": [
+        462.0,
+        154.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "cracked",
+      "clutterSeed": 5010,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_container_terminal"
+    },
+    {
+      "id": "bhf_p01",
+      "archetypeId": "arch_militaer_baracke",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        102.0,
+        342.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "cracked",
+      "clutterSeed": 5100,
+      "lotType": "military_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_b54_zubringer",
+      "lotPolygon": [
+        [
+          128.75,
+          356.68
+        ],
+        [
+          132.45,
+          340.03
+        ],
+        [
+          96.03,
+          331.94
+        ],
+        [
+          92.34,
+          348.59
+        ]
+      ],
+      "gardenGate": [
+        94.18,
+        340.26
+      ],
+      "walkway": {
+        "start": [
+          130.6,
+          348.35
+        ],
+        "end": [
+          107.08,
+          343.13
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "bhf_p02",
+      "archetypeId": "arch_militaer_baracke",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        102.0,
+        264.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "cracked",
+      "clutterSeed": 5101,
+      "lotType": "military_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_b54_zubringer",
+      "lotPolygon": [
+        [
+          134.34,
+          265.99
+        ],
+        [
+          130.92,
+          249.37
+        ],
+        [
+          92.52,
+          257.29
+        ],
+        [
+          95.95,
+          273.91
+        ]
+      ],
+      "gardenGate": [
+        94.23,
+        265.6
+      ],
+      "walkway": {
+        "start": [
+          132.63,
+          257.68
+        ],
+        "end": [
+          107.02,
+          262.96
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "bhf_p03",
+      "archetypeId": "arch_bahn_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_rangier_nord",
+      "center": [
+        222.0,
+        496.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_dark",
+      "damageLevel": "cracked",
+      "clutterSeed": 5102,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_west_ladestrasse",
+      "lotPolygon": [
+        [
+          248.36,
+          483.56
+        ],
+        [
+          251.06,
+          498.2
+        ],
+        [
+          215.84,
+          504.71
+        ],
+        [
+          213.13,
+          490.07
+        ]
+      ],
+      "gardenGate": [
+        214.49,
+        497.39
+      ],
+      "walkway": {
+        "start": [
+          249.71,
+          490.88
+        ],
+        "end": [
+          226.76,
+          495.12
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "bhf_p04",
+      "archetypeId": "arch_bahn_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_rangier_nord",
+      "center": [
+        464.0,
+        502.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_dark",
+      "damageLevel": "cracked",
+      "clutterSeed": 5103,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_ost_ladestrasse",
+      "lotPolygon": [
+        [
+          470.52,
+          480.45
+        ],
+        [
+          483.41,
+          490.6
+        ],
+        [
+          464.86,
+          514.17
+        ],
+        [
+          451.97,
+          504.03
+        ]
+      ],
+      "gardenGate": [
+        458.41,
+        509.1
+      ],
+      "walkway": {
+        "start": [
+          476.97,
+          485.53
+        ],
+        "end": [
+          467.86,
+          497.1
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "bhf_p05",
+      "archetypeId": "arch_garage_doppel",
+      "reuseFromMap01": true,
+      "districtId": "d_gueter_ost",
+      "center": [
+        536.0,
+        246.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 5104,
+      "lotType": "garage_annex",
+      "pavedZoneId": null,
+      "frontRoadId": "r_container_ring",
+      "lotPolygon": [
+        [
+          519.25,
+          239.2
+        ],
+        [
+          519.25,
+          252.8
+        ],
+        [
+          542.8,
+          252.8
+        ],
+        [
+          542.8,
+          239.2
+        ]
+      ],
+      "gardenGate": [
+        542.8,
+        246.0
+      ],
+      "walkway": {
+        "start": [
+          519.25,
+          241.4
+        ],
+        "end": [
+          532.0,
+          241.4
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          519.25,
+          250.6
+        ],
+        "end": [
+          531.85,
+          250.6
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "bhf_p06",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "reuseFromMap01": true,
+      "districtId": "d_lokschuppen_sued",
+      "center": [
+        448.0,
+        86.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "wood_dark",
+      "damageLevel": "cracked",
+      "clutterSeed": 5105,
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_ost_ladestrasse",
+      "lotPolygon": [
+        [
+          464.94,
+          88.67
+        ],
+        [
+          458.33,
+          99.7
+        ],
+        [
+          438.03,
+          87.51
+        ],
+        [
+          444.64,
+          76.49
+        ]
+      ],
+      "gardenGate": [
+        441.33,
+        82.0
+      ],
+      "walkway": {
+        "start": [
+          461.64,
+          94.18
+        ],
+        "end": [
+          452.26,
+          88.56
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "bhf_d_w1",
+      "archetypeId": "arch_militaer_baracke",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        222.0,
+        392.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "cracked",
+      "clutterSeed": 7000,
+      "lotType": "military_yard",
+      "pavedZoneId": "pz_checkpoint_nord"
+    },
+    {
+      "id": "bhf_d_w2",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        196.0,
+        424.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "intact",
+      "clutterSeed": 7001,
+      "lotType": "military_yard",
+      "pavedZoneId": "pz_checkpoint_nord"
+    },
+    {
+      "id": "bhf_d_w3",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        222.0,
+        326.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "cracked",
+      "clutterSeed": 7002,
+      "lotType": "military_yard",
+      "pavedZoneId": "pz_checkpoint_nord"
+    },
+    {
+      "id": "bhf_d_w4",
+      "archetypeId": "arch_militaer_baracke",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        162.0,
+        268.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "intact",
+      "clutterSeed": 7003,
+      "lotType": "military_yard",
+      "pavedZoneId": "pz_checkpoint_sued"
+    },
+    {
+      "id": "bhf_d_w5",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        162.0,
+        198.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "cracked",
+      "clutterSeed": 7004,
+      "lotType": "military_yard",
+      "pavedZoneId": "pz_checkpoint_sued"
+    },
+    {
+      "id": "bhf_d_w6",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        214.0,
+        200.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "intact",
+      "clutterSeed": 7005,
+      "lotType": "military_yard",
+      "pavedZoneId": "pz_checkpoint_sued"
+    },
+    {
+      "id": "bhf_d_w7",
+      "archetypeId": "arch_militaer_baracke",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        216.0,
+        232.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "cracked",
+      "clutterSeed": 7006,
+      "lotType": "military_yard",
+      "pavedZoneId": "pz_checkpoint_sued"
+    },
+    {
+      "id": "bhf_d_s2",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_lokschuppen_sued",
+      "center": [
+        272.0,
+        188.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "cracked",
+      "clutterSeed": 7008,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_lokschuppen_hof"
+    },
+    {
+      "id": "bhf_d_s3",
+      "archetypeId": "arch_bahn_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_lokschuppen_sued",
+      "center": [
+        196.0,
+        198.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_dark",
+      "damageLevel": "intact",
+      "clutterSeed": 7009,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_lokschuppen_hof"
+    },
+    {
+      "id": "bhf_d_o1",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_gueter_ost",
+      "center": [
+        496.0,
+        336.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "industrial_blue",
+      "damageLevel": "cracked",
+      "clutterSeed": 7010,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_gueter_nord"
+    },
+    {
+      "id": "bhf_d_o2",
+      "archetypeId": "arch_bahn_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_gueter_ost",
+      "center": [
+        496.0,
+        424.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_dark",
+      "damageLevel": "intact",
+      "clutterSeed": 7011,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_gueter_nord"
+    },
+    {
+      "id": "bhf_d_o3",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_gueter_ost",
+      "center": [
+        452.0,
+        336.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "cracked",
+      "clutterSeed": 7012,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_gueter_nord"
+    },
+    {
+      "id": "bhf_d_o4",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_gueter_ost",
+      "center": [
+        452.0,
+        206.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "intact",
+      "clutterSeed": 7013,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_gueter_sued"
+    },
+    {
+      "id": "bhf_d_o5",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_gueter_ost",
+      "center": [
+        496.0,
+        206.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "industrial_blue",
+      "damageLevel": "cracked",
+      "clutterSeed": 7014,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_gueter_sued"
+    },
+    {
+      "id": "bhf_d_o6",
+      "archetypeId": "arch_bahn_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_gueter_ost",
+      "center": [
+        496.0,
+        276.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_dark",
+      "damageLevel": "intact",
+      "clutterSeed": 7015,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_gueter_sued"
+    },
+    {
+      "id": "bhf_d_o7",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_gueter_ost",
+      "center": [
+        496.0,
+        154.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "industrial_blue",
+      "damageLevel": "cracked",
+      "clutterSeed": 7016,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_container_terminal"
+    },
+    {
+      "id": "bhf_dp_1",
+      "archetypeId": "arch_militaer_baracke",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        166.0,
+        466.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "cracked",
+      "clutterSeed": 8000,
+      "lotType": "military_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_munitions_stich",
+      "lotPolygon": [
+        [
+          158.7,
+          447.0
+        ],
+        [
+          173.3,
+          447.0
+        ],
+        [
+          173.3,
+          472.4
+        ],
+        [
+          158.7,
+          472.4
+        ]
+      ],
+      "gardenGate": [
+        166.0,
+        472.4
+      ],
+      "walkway": {
+        "start": [
+          166.0,
+          447.0
+        ],
+        "end": [
+          166.0,
+          462.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "bhf_dp_2",
+      "archetypeId": "arch_militaer_baracke",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        204.0,
+        466.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "intact",
+      "clutterSeed": 8001,
+      "lotType": "military_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_munitions_stich",
+      "lotPolygon": [
+        [
+          190.03,
+          446.0
+        ],
+        [
+          205.74,
+          441.67
+        ],
+        [
+          213.94,
+          471.4
+        ],
+        [
+          198.23,
+          475.74
+        ]
+      ],
+      "gardenGate": [
+        206.09,
+        473.57
+      ],
+      "walkway": {
+        "start": [
+          197.89,
+          443.83
+        ],
+        "end": [
+          202.55,
+          460.74
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "bhf_dp_3",
+      "archetypeId": "arch_militaer_baracke",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        92.0,
+        386.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "intact",
+      "clutterSeed": 8002,
+      "lotType": "military_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_b54_zubringer",
+      "lotPolygon": [
+        [
+          119.07,
+          400.24
+        ],
+        [
+          122.55,
+          384.57
+        ],
+        [
+          86.32,
+          376.52
+        ],
+        [
+          82.83,
+          392.18
+        ]
+      ],
+      "gardenGate": [
+        84.57,
+        384.35
+      ],
+      "walkway": {
+        "start": [
+          120.81,
+          392.4
+        ],
+        "end": [
+          97.08,
+          387.13
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "bhf_dp_4",
+      "archetypeId": "arch_militaer_baracke",
+      "reuseFromMap01": false,
+      "districtId": "d_checkpoint_west",
+      "center": [
+        92.0,
+        218.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "cracked",
+      "clutterSeed": 8003,
+      "lotType": "military_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_b54_zubringer",
+      "lotPolygon": [
+        [
+          124.73,
+          219.4
+        ],
+        [
+          121.5,
+          203.76
+        ],
+        [
+          83.01,
+          211.7
+        ],
+        [
+          86.24,
+          227.34
+        ]
+      ],
+      "gardenGate": [
+        84.63,
+        219.52
+      ],
+      "walkway": {
+        "start": [
+          123.12,
+          211.58
+        ],
+        "end": [
+          97.02,
+          216.96
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "bhf_dp_6",
+      "archetypeId": "arch_bahn_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_lokschuppen_sued",
+      "center": [
+        272.0,
+        266.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_dark",
+      "damageLevel": "intact",
+      "clutterSeed": 8005,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_west_ladestrasse",
+      "lotPolygon": [
+        [
+          246.02,
+          261.89
+        ],
+        [
+          247.35,
+          275.17
+        ],
+        [
+          279.51,
+          271.96
+        ],
+        [
+          278.18,
+          258.68
+        ]
+      ],
+      "gardenGate": [
+        278.84,
+        265.32
+      ],
+      "walkway": {
+        "start": [
+          246.68,
+          268.53
+        ],
+        "end": [
+          267.54,
+          266.45
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "bhf_dp_7",
+      "archetypeId": "arch_bahn_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_rangier_nord",
+      "center": [
+        272.0,
+        344.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_dark",
+      "damageLevel": "cracked",
+      "clutterSeed": 8006,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_west_ladestrasse",
+      "lotPolygon": [
+        [
+          249.8,
+          337.7
+        ],
+        [
+          249.8,
+          350.3
+        ],
+        [
+          278.4,
+          350.3
+        ],
+        [
+          278.4,
+          337.7
+        ]
+      ],
+      "gardenGate": [
+        278.4,
+        344.0
+      ],
+      "walkway": {
+        "start": [
+          249.8,
+          344.0
+        ],
+        "end": [
+          268.0,
+          344.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "bhf_dp_8",
+      "archetypeId": "arch_garage_doppel",
+      "reuseFromMap01": true,
+      "districtId": "d_gueter_ost",
+      "center": [
+        536.0,
+        206.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_slate",
+      "damageLevel": "intact",
+      "clutterSeed": 8007,
+      "lotType": "garage_annex",
+      "pavedZoneId": null,
+      "frontRoadId": "r_container_ring",
+      "lotPolygon": [
+        [
+          519.25,
+          199.7
+        ],
+        [
+          519.25,
+          212.3
+        ],
+        [
+          542.4,
+          212.3
+        ],
+        [
+          542.4,
+          199.7
+        ]
+      ],
+      "gardenGate": [
+        542.4,
+        206.0
+      ],
+      "walkway": {
+        "start": [
+          519.25,
+          201.9
+        ],
+        "end": [
+          532.0,
+          201.9
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          519.25,
+          210.1
+        ],
+        "end": [
+          531.85,
+          210.1
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "bhf_dp_9",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_gueter_ost",
+      "center": [
+        536.0,
+        276.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "intact",
+      "clutterSeed": 8008,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_container_ring",
+      "lotPolygon": [
+        [
+          519.25,
+          269.7
+        ],
+        [
+          519.25,
+          282.3
+        ],
+        [
+          541.4,
+          282.3
+        ],
+        [
+          541.4,
+          269.7
+        ]
+      ],
+      "gardenGate": [
+        541.4,
+        276.0
+      ],
+      "walkway": {
+        "start": [
+          519.25,
+          276.0
+        ],
+        "end": [
+          533.0,
+          276.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "bhf_dp_10",
+      "archetypeId": "arch_bahn_schuppen",
+      "reuseFromMap01": false,
+      "districtId": "d_rangier_nord",
+      "center": [
+        496.0,
+        466.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_dark",
+      "damageLevel": "cracked",
+      "clutterSeed": 8009,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_ost_ladestrasse",
+      "lotPolygon": [
+        [
+          480.66,
+          473.03
+        ],
+        [
+          492.77,
+          482.56
+        ],
+        [
+          507.39,
+          463.98
+        ],
+        [
+          495.29,
+          454.45
+        ]
+      ],
+      "gardenGate": [
+        501.34,
+        459.21
+      ],
+      "walkway": {
+        "start": [
+          486.71,
+          477.8
+        ],
+        "end": [
+          492.14,
+          470.9
+        ],
+        "widthMeters": 1.5
+      }
+    }
+  ],
+  "playerSpawns": [
+    {
+      "id": "sp_nw_b54",
+      "name": "B54-Zufahrt Nordwest",
+      "position": [
+        74,
+        514
+      ],
+      "facingDegrees": 145,
+      "districtId": "d_checkpoint_west"
+    },
+    {
+      "id": "sp_sw_b54",
+      "name": "B54-Damm Südwest",
+      "position": [
+        78,
+        102
+      ],
+      "facingDegrees": 45,
+      "districtId": "d_checkpoint_west"
+    },
+    {
+      "id": "sp_so_gleis",
+      "name": "Südost-Ladestraße",
+      "position": [
+        486,
+        68
+      ],
+      "facingDegrees": 340,
+      "districtId": "d_gueter_ost"
+    },
+    {
+      "id": "sp_no_rampe",
+      "name": "Nordost-Ladestraße",
+      "position": [
+        524,
+        514
+      ],
+      "facingDegrees": 225,
+      "districtId": "d_rangier_nord"
+    }
+  ],
+  "exfils": [
+    {
+      "id": "ex_quiet_rangier_ost",
+      "name": "Rangiergleis Ost (Fahrzeug)",
+      "kind": "quiet_edge",
+      "position": [
+        552,
+        304
+      ],
+      "radiusMeters": 4.5,
+      "countdownSeconds": 10.0,
+      "alarmNoiseRadiusMeters": 0.0,
+      "labelOffset": [
+        -24,
+        16
+      ]
+    },
+    {
+      "id": "ex_quiet_nord_ausfahrt",
+      "name": "Nord-Depot Ausfahrt (Fahrzeug)",
+      "kind": "quiet_edge",
+      "position": [
+        268,
+        554
+      ],
+      "radiusMeters": 4.5,
+      "countdownSeconds": 10.0,
+      "alarmNoiseRadiusMeters": 0.0,
+      "labelOffset": [
+        0,
+        -16
+      ]
+    },
+    {
+      "id": "ex_loud_checkpoint",
+      "name": "Checkpoint-Tor (Laut)",
+      "kind": "loud_early",
+      "position": [
+        196,
+        300
+      ],
+      "radiusMeters": 4.5,
+      "countdownSeconds": 12.0,
+      "alarmNoiseRadiusMeters": 65.0,
+      "labelOffset": [
+        0,
+        -18
+      ]
+    },
+    {
+      "id": "ex_loud_rampe",
+      "name": "Verladerampe-Sirene (Laut)",
+      "kind": "loud_early",
+      "position": [
+        434,
+        322
+      ],
+      "radiusMeters": 4.2,
+      "countdownSeconds": 12.0,
+      "alarmNoiseRadiusMeters": 62.0,
+      "labelOffset": [
+        20,
+        -16
+      ]
+    }
+  ],
+  "storytellingVignettes": [
+    {
+      "id": "vig_b54_stau_n",
+      "category": "evac_traffic_jam",
+      "name": "Massiver B54-Fluchtstau vor Checkpoint Nord",
+      "center": [
+        134,
+        386
+      ],
+      "radiusMeters": 22.0
+    },
+    {
+      "id": "vig_b54_stau_s",
+      "category": "evac_traffic_jam",
+      "name": "Verkeilte PKW-Kolonne B54 Süd",
+      "center": [
+        134,
+        220
+      ],
+      "radiusMeters": 22.0
+    },
+    {
+      "id": "vig_checkpoint_tor",
+      "category": "quarantine_roadblock",
+      "name": "Militär-Schleuse, Sandsäcke & Flutlicht",
+      "center": [
+        172,
+        300
+      ],
+      "radiusMeters": 18.0
+    },
+    {
+      "id": "vig_bruecke_barrikade",
+      "category": "quarantine_roadblock",
+      "name": "Panzer-Sperre auf Gleis-Überführung",
+      "center": [
+        354,
+        300
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_feldlazarett_triage",
+      "category": "triage_medical",
+      "name": "Militär-Triage & Sanitäts-LKW",
+      "center": [
+        168,
+        260
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_ost_sanitaet",
+      "category": "triage_medical",
+      "name": "Sanitäts-Zug-Umschlag Bahnsteig Ost",
+      "center": [
+        448,
+        456
+      ],
+      "radiusMeters": 14.0
+    },
+    {
+      "id": "vig_rangier_hof",
+      "category": "commercial_yard",
+      "name": "Militär-Kisten & Gabelstapler Rangierhalle",
+      "center": [
+        454,
+        362
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_container_hof",
+      "category": "commercial_yard",
+      "name": "Container-Stapel & Portalkran",
+      "center": [
+        474,
+        152
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_lok_hof",
+      "category": "commercial_yard",
+      "name": "Wartungshof & Werkzeug-Wagen",
+      "center": [
+        266,
+        174
+      ],
+      "radiusMeters": 15.0
+    },
+    {
+      "id": "vig_gleis_camp",
+      "category": "survivor_camp",
+      "name": "Plünderer-Unterschlupf zwischen Waggons",
+      "center": [
+        352,
+        424
+      ],
+      "radiusMeters": 14.0
+    },
+    {
+      "id": "vig_sued_sperre",
+      "category": "quarantine_roadblock",
+      "name": "Schranken-Barrikade Bahnübergang Süd",
+      "center": [
+        234,
+        174
+      ],
+      "radiusMeters": 14.0
+    },
+    {
+      "id": "vig_ost_stau",
+      "category": "evac_traffic_jam",
+      "name": "Aufgegebene LKW-Konvois Ost-Ausfahrt",
+      "center": [
+        504,
+        302
+      ],
+      "radiusMeters": 16.0
+    }
+  ],
+  "dressingZones": [
+    {
+      "id": "dz_forest_nw",
+      "kind": "forest_edge",
+      "center": [
+        56,
+        540
+      ],
+      "radiusMeters": 68.0,
+      "density": 0.88
+    },
+    {
+      "id": "dz_forest_sw",
+      "kind": "forest_edge",
+      "center": [
+        58,
+        58
+      ],
+      "radiusMeters": 68.0,
+      "density": 0.88
+    },
+    {
+      "id": "dz_forest_ne",
+      "kind": "forest_edge",
+      "center": [
+        552,
+        546
+      ],
+      "radiusMeters": 66.0,
+      "density": 0.85
+    },
+    {
+      "id": "dz_forest_se",
+      "kind": "forest_edge",
+      "center": [
+        552,
+        62
+      ],
+      "radiusMeters": 66.0,
+      "density": 0.88
+    }
+  ],
+  "worldDetails": {
+    "minReliefMeters": 14.0
+  }
+}

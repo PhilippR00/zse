@@ -1,0 +1,2918 @@
+{
+  "schemaVersion": "1.0",
+  "sectorId": "sector_06_chemiepark",
+  "sceneName": "Map06_Chemiepark",
+  "displayName": "Sektor 06: Chemiepark & B54",
+  "subtitle": "600×600 m Endgame-Industrie · 14 Chemie-Silos, Rohrbrücken, Serum-Labor, Werksfeuerwehr & Fernstraße B54",
+  "tier": "endgame_complex",
+  "worldSizeMeters": 600.0,
+  "seed": 20260604,
+  "balancing": {
+    "raidDurationSeconds": 2400,
+    "infectionTimerSeconds": 480.0,
+    "noiseScaleMultiplier": 1.45,
+    "poiActiveRadiusMeters": 145.0,
+    "hordeSpawnConfig": {
+      "enabled": true,
+      "minIntervalSeconds": 150.0,
+      "maxIntervalSeconds": 250.0,
+      "minSize": 7,
+      "maxSize": 11,
+      "walkerRatio": 0.44
+    }
+  },
+  "terrain": {
+    "heightmapResolution": 1025,
+    "layerPreset": "industrial_decay",
+    "maxElevationMeters": 40.0,
+    "baseElevationMeters": 11.0,
+    "hillAmplitudeMeters": 2.8,
+    "noiseScaleMeters": 145.0,
+    "flatPadBufferMeters": 2.5,
+    "flatPadBlendMeters": 14.0,
+    "slopeDirection": [
+      -0.5,
+      0.7
+    ],
+    "slopeDeltaMeters": 4.8,
+    "perimeterHills": {
+      "enabled": true,
+      "bandWidthMeters": 66.0,
+      "heightMeters": 15.5,
+      "roughness": 0.52
+    },
+    "elevationFeatures": [
+      {
+        "kind": "hill",
+        "center": [
+          85,
+          530
+        ],
+        "radiusMeters": 100.0,
+        "deltaMeters": 6.0
+      },
+      {
+        "kind": "ridge",
+        "center": [
+          535,
+          455
+        ],
+        "radiusMeters": 95.0,
+        "deltaMeters": 5.8
+      },
+      {
+        "kind": "basin",
+        "center": [
+          490,
+          95
+        ],
+        "radiusMeters": 90.0,
+        "deltaMeters": -3.4
+      }
+    ]
+  },
+  "sectorFeatures": {
+    "silos": [
+      {
+        "id": "silo_sw_1",
+        "center": [
+          158,
+          266
+        ],
+        "radiusMeters": 9.5,
+        "kind": "tank"
+      },
+      {
+        "id": "silo_sw_2",
+        "center": [
+          186,
+          266
+        ],
+        "radiusMeters": 9.5,
+        "kind": "tank"
+      },
+      {
+        "id": "silo_sw_3",
+        "center": [
+          214,
+          266
+        ],
+        "radiusMeters": 9.5,
+        "kind": "tank"
+      },
+      {
+        "id": "silo_sw_4",
+        "center": [
+          242,
+          266
+        ],
+        "radiusMeters": 9.5,
+        "kind": "tank"
+      },
+      {
+        "id": "silo_sw_5",
+        "center": [
+          158,
+          232
+        ],
+        "radiusMeters": 9.5,
+        "kind": "tank"
+      },
+      {
+        "id": "silo_sw_6",
+        "center": [
+          186,
+          232
+        ],
+        "radiusMeters": 9.5,
+        "kind": "tank"
+      },
+      {
+        "id": "silo_sw_7",
+        "center": [
+          214,
+          232
+        ],
+        "radiusMeters": 9.5,
+        "kind": "tank"
+      },
+      {
+        "id": "silo_sw_8",
+        "center": [
+          242,
+          232
+        ],
+        "radiusMeters": 9.5,
+        "kind": "tank"
+      },
+      {
+        "id": "silo_e_1",
+        "center": [
+          424,
+          336
+        ],
+        "radiusMeters": 7.0,
+        "kind": "silo"
+      },
+      {
+        "id": "silo_e_2",
+        "center": [
+          448,
+          336
+        ],
+        "radiusMeters": 7.0,
+        "kind": "silo"
+      },
+      {
+        "id": "silo_e_3",
+        "center": [
+          472,
+          336
+        ],
+        "radiusMeters": 7.0,
+        "kind": "silo"
+      },
+      {
+        "id": "silo_e_4",
+        "center": [
+          424,
+          314
+        ],
+        "radiusMeters": 7.0,
+        "kind": "silo"
+      },
+      {
+        "id": "silo_e_5",
+        "center": [
+          448,
+          314
+        ],
+        "radiusMeters": 7.0,
+        "kind": "silo"
+      },
+      {
+        "id": "silo_e_6",
+        "center": [
+          472,
+          314
+        ],
+        "radiusMeters": 7.0,
+        "kind": "silo"
+      }
+    ],
+    "pipeBridges": [
+      {
+        "id": "pb_tank_to_reaktor",
+        "widthMeters": 3.8,
+        "points": [
+          [
+            214,
+            266
+          ],
+          [
+            214,
+            300
+          ],
+          [
+            312,
+            300
+          ],
+          [
+            312,
+            356
+          ]
+        ]
+      },
+      {
+        "id": "pb_reaktor_to_labor",
+        "widthMeters": 3.6,
+        "points": [
+          [
+            312,
+            356
+          ],
+          [
+            272,
+            434
+          ],
+          [
+            222,
+            434
+          ]
+        ]
+      },
+      {
+        "id": "pb_reaktor_to_silo_e",
+        "widthMeters": 3.6,
+        "points": [
+          [
+            348,
+            356
+          ],
+          [
+            388,
+            356
+          ],
+          [
+            424,
+            336
+          ]
+        ]
+      }
+    ]
+  },
+  "districts": [
+    {
+      "id": "d_tanklager_sw",
+      "name": "Tanklager & Silo-Feld SW",
+      "theme": "tank_farm",
+      "center": [
+        186,
+        214
+      ],
+      "radiusMeters": 98.0,
+      "labelPos": [
+        146,
+        178
+      ],
+      "colorHint": "#7B8FA1"
+    },
+    {
+      "id": "d_synthese_kern",
+      "name": "Reaktor- & Synthese-Kern",
+      "theme": "chemical_core",
+      "center": [
+        296,
+        326
+      ],
+      "radiusMeters": 102.0,
+      "labelPos": [
+        330,
+        444
+      ],
+      "colorHint": "#D9A426"
+    },
+    {
+      "id": "d_labor_nord",
+      "name": "Serum-Forschung & Leitstand",
+      "theme": "bio_lab",
+      "center": [
+        210,
+        448
+      ],
+      "radiusMeters": 92.0,
+      "labelPos": [
+        142,
+        548
+      ],
+      "colorHint": "#C7382B"
+    },
+    {
+      "id": "d_feuerwehr_ost",
+      "name": "Werksfeuerwehr & Silos Ost",
+      "theme": "fire_decon",
+      "center": [
+        448,
+        412
+      ],
+      "radiusMeters": 96.0,
+      "labelPos": [
+        512,
+        368
+      ],
+      "colorHint": "#DF5B49"
+    },
+    {
+      "id": "d_b54_werkstor",
+      "name": "Werkstor Süd & Fernstraße B54",
+      "theme": "highway_b54",
+      "center": [
+        442,
+        168
+      ],
+      "radiusMeters": 104.0,
+      "labelPos": [
+        492,
+        92
+      ],
+      "colorHint": "#5B9BD5"
+    }
+  ],
+  "roads": [
+    {
+      "id": "r_b54_fernstrasse",
+      "name": "Fernstraße B54 (4-spurig)",
+      "kind": "highway",
+      "widthMeters": 15.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          330,
+          12
+        ],
+        [
+          412,
+          86
+        ],
+        [
+          486,
+          168
+        ],
+        [
+          546,
+          242
+        ],
+        [
+          588,
+          300
+        ]
+      ]
+    },
+    {
+      "id": "r_werksachse_ns",
+      "name": "Chemiepark Haupt-Werksstraße (N-S)",
+      "kind": "main_road",
+      "widthMeters": 9.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          272,
+          562
+        ],
+        [
+          272,
+          466
+        ],
+        [
+          272,
+          348
+        ],
+        [
+          272,
+          232
+        ],
+        [
+          326,
+          134
+        ],
+        [
+          386,
+          62
+        ]
+      ]
+    },
+    {
+      "id": "r_werksachse_ew",
+      "name": "Prozess- & Abfahrtstraße (W-O)",
+      "kind": "main_road",
+      "widthMeters": 9.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          56,
+          300
+        ],
+        [
+          164,
+          300
+        ],
+        [
+          272,
+          300
+        ],
+        [
+          388,
+          300
+        ],
+        [
+          462,
+          248
+        ],
+        [
+          516,
+          206
+        ]
+      ]
+    },
+    {
+      "id": "r_nordring_werk",
+      "name": "Labor- & Feuerwehr-Ring Nord",
+      "kind": "side_street",
+      "widthMeters": 8.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          72,
+          488
+        ],
+        [
+          164,
+          488
+        ],
+        [
+          272,
+          488
+        ],
+        [
+          388,
+          488
+        ],
+        [
+          526,
+          512
+        ]
+      ]
+    },
+    {
+      "id": "r_ostring_werk",
+      "name": "Feuerwehr- & Silo-Achse Ost",
+      "kind": "side_street",
+      "widthMeters": 8.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          388,
+          488
+        ],
+        [
+          388,
+          388
+        ],
+        [
+          388,
+          300
+        ],
+        [
+          388,
+          174
+        ],
+        [
+          326,
+          134
+        ]
+      ]
+    },
+    {
+      "id": "r_tanklager_ring",
+      "name": "Tanklager-Umfahrung Südwest",
+      "kind": "side_street",
+      "widthMeters": 7.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          72,
+          108
+        ],
+        [
+          164,
+          108
+        ],
+        [
+          272,
+          134
+        ],
+        [
+          326,
+          134
+        ]
+      ]
+    },
+    {
+      "id": "r_west_ring",
+      "name": "Anlieferungs-Straße West",
+      "kind": "side_street",
+      "widthMeters": 7.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          128,
+          108
+        ],
+        [
+          128,
+          300
+        ],
+        [
+          128,
+          488
+        ]
+      ]
+    },
+    {
+      "id": "r_tank_stich",
+      "name": "Tankfeld-Wartungsgasse",
+      "kind": "alley",
+      "widthMeters": 5.5,
+      "surface": "concrete",
+      "points": [
+        [
+          128,
+          204
+        ],
+        [
+          272,
+          204
+        ]
+      ]
+    },
+    {
+      "id": "r_werk_service_mitte",
+      "name": "Werks-Feuerwehrgasse Mitte",
+      "kind": "alley",
+      "widthMeters": 5.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          128,
+          380
+        ],
+        [
+          272,
+          380
+        ],
+        [
+          388,
+          380
+        ],
+        [
+          492,
+          380
+        ]
+      ]
+    },
+    {
+      "id": "r_werk_service_sued",
+      "name": "Gefahrstoff-Ladeweg",
+      "kind": "alley",
+      "widthMeters": 5.2,
+      "surface": "asphalt",
+      "points": [
+        [
+          272,
+          248
+        ],
+        [
+          388,
+          248
+        ]
+      ]
+    }
+  ],
+  "pois": [
+    {
+      "id": "poi_serum_labor",
+      "name": "Synthese- & Serum-Labor",
+      "tier": "main",
+      "districtId": "d_labor_nord",
+      "buildingRef": "buildings/building_serum_labor.json",
+      "center": [
+        222.0,
+        434.0
+      ],
+      "footprintMeters": [
+        24.0,
+        16.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Serum-Reagenzien, Gegenmittel, High-End-Technik",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Labor_BiohazardRoofVents",
+      "facadeStyle": "industrial_lab",
+      "enemyBudget": {
+        "min": 4,
+        "max": 7,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      },
+      "labelOffset": [
+        0.0,
+        15.0
+      ],
+      "newStructureSpec": "Neues 2G-Chemie- & Serum-Labor mit Reinraum-Schleusen, Labortischen & Kühl-Tresor"
+    },
+    {
+      "id": "poi_reaktorhalle",
+      "name": "Reaktorhalle & Prozess-Anlage",
+      "tier": "main",
+      "districtId": "d_synthese_kern",
+      "buildingRef": "buildings/building_reaktorhalle.json",
+      "center": [
+        330.0,
+        356.0
+      ],
+      "footprintMeters": [
+        26.0,
+        16.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "High-End-Technik, Fahrzeug-Upgrades, Elektronik",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Reaktor_PipeStacks",
+      "facadeStyle": "corrugated_industrial",
+      "enemyBudget": {
+        "min": 4,
+        "max": 8,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      },
+      "labelOffset": [
+        0.0,
+        15.0
+      ],
+      "newStructureSpec": "Neue 2G-Industrie-Reaktorhalle mit Stahl-Laufstegen, Kesseln & Rohrbrücken-Anschluss"
+    },
+    {
+      "id": "poi_leitstand",
+      "name": "Werks-Leitstand & Kontrollzentrum",
+      "tier": "main",
+      "districtId": "d_synthese_kern",
+      "buildingRef": "buildings/building_leitstand.json",
+      "center": [
+        186.0,
+        356.0
+      ],
+      "footprintMeters": [
+        18.0,
+        14.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Elektronik, Sicherheits-Karten, Taktik-Loot",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 3,
+      "heroLandmark": "Leitstand_ControlGlass",
+      "facadeStyle": "concrete_panel",
+      "enemyBudget": {
+        "min": 3,
+        "max": 6,
+        "walkerWeight": 0.48,
+        "runnerWeight": 0.52
+      },
+      "labelOffset": [
+        0.0,
+        14.0
+      ],
+      "newStructureSpec": "Neues 3G-Kontrollzentrum mit Monitor-Warte, Serverraum & Not-Abschaltung"
+    },
+    {
+      "id": "poi_werksfeuerwehr",
+      "name": "Werksfeuerwehr & Dekon-Station",
+      "tier": "main",
+      "districtId": "d_feuerwehr_ost",
+      "buildingRef": "buildings/building_werksfeuerwehr.json",
+      "center": [
+        446.0,
+        424.0
+      ],
+      "footprintMeters": [
+        22.0,
+        14.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Schutzrüstung, Gegenmittel, Werkzeuge",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Feuerwehr_RedTruckBays",
+      "facadeStyle": "clinker_civic",
+      "enemyBudget": {
+        "min": 3,
+        "max": 6,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      },
+      "labelOffset": [
+        0.0,
+        14.0
+      ],
+      "newStructureSpec": "Neue 2G-Werksfeuerwache mit 3 Fahrzeughallen, Dekontaminations-Schleuse & Ausrüstung"
+    },
+    {
+      "id": "poi_gefahrstoff_lager",
+      "name": "Gefahrstoff-Lager & Abfüllhalle",
+      "tier": "secondary",
+      "districtId": "d_synthese_kern",
+      "buildingRef": "buildings/building_gefahrstoff_lager.json",
+      "center": [
+        330.0,
+        232.0
+      ],
+      "footprintMeters": [
+        22.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Serum-Reagenzien, Chemikalien",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "corrugated_industrial",
+      "enemyBudget": {
+        "min": 2,
+        "max": 5,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      },
+      "labelOffset": [
+        0.0,
+        -13.0
+      ],
+      "newStructureSpec": "Neue 1G-Gefahrstoff-Halle mit IBC-Regalen & Auffangwanne"
+    },
+    {
+      "id": "poi_tank_pumpstation",
+      "name": "Pump- & Mischstation Tanklager",
+      "tier": "secondary",
+      "districtId": "d_tanklager_sw",
+      "buildingRef": "buildings/building_tank_pumpstation.json",
+      "center": [
+        184.0,
+        146.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Fahrzeug-Upgrades, Ersatzteile",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Tank_ManifoldBay",
+      "facadeStyle": "industrial_concrete",
+      "enemyBudget": {
+        "min": 2,
+        "max": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        0.0,
+        -12.0
+      ],
+      "newStructureSpec": "Neues 1G-Pumpenhaus direkt am 8-Tank-Feld"
+    },
+    {
+      "id": "poi_werkstor_sued",
+      "name": "Werkstor Süd & Sicherheits-Schleuse",
+      "tier": "secondary",
+      "districtId": "d_b54_werkstor",
+      "buildingRef": "buildings/building_werkstor_sued.json",
+      "center": [
+        332.0,
+        168.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Waffen/Munition, Schlüsselkarten",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Werkstor_SecurityCanopy",
+      "facadeStyle": "concrete_bunker",
+      "enemyBudget": {
+        "min": 2,
+        "max": 5,
+        "walkerWeight": 0.48,
+        "runnerWeight": 0.52
+      },
+      "labelOffset": [
+        -20.0,
+        12.0
+      ],
+      "newStructureSpec": "Befestigtes 1G-Werkschutz-Torhaus an der Süd-Ausfahrt"
+    },
+    {
+      "id": "poi_kuehlwerk_no",
+      "name": "Kühlwerk & Umspannstation NO",
+      "tier": "secondary",
+      "districtId": "d_feuerwehr_ost",
+      "buildingRef": "buildings/building_kuehlwerk_no.json",
+      "center": [
+        446.0,
+        514.0
+      ],
+      "footprintMeters": [
+        16.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Elektronik, High-End-Teile",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Kuehlwerk_CoolingFans",
+      "facadeStyle": "industrial_concrete",
+      "enemyBudget": {
+        "min": 2,
+        "max": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        0.0,
+        13.0
+      ],
+      "newStructureSpec": "Neue 1G-Kühl- & Trafo-Anlage"
+    },
+    {
+      "id": "poi_b54_rastposten",
+      "name": "B54-Sperrposten & Abfahrt-Wache",
+      "tier": "secondary",
+      "districtId": "d_b54_werkstor",
+      "buildingRef": "buildings/building_b54_rastposten.json",
+      "center": [
+        446.0,
+        214.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Militär-Vorräte, Munition, Fahrzeugteile",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "concrete_bunker",
+      "enemyBudget": {
+        "min": 2,
+        "max": 5,
+        "walkerWeight": 0.48,
+        "runnerWeight": 0.52
+      },
+      "labelOffset": [
+        -16.0,
+        -12.0
+      ],
+      "newStructureSpec": "Neuer 1G-Militär-Abfahrtposten direkt an der B54"
+    },
+    {
+      "id": "poi_lkw_waage",
+      "name": "LKW-Waage & Versand-Büro West",
+      "tier": "secondary",
+      "districtId": "d_labor_nord",
+      "buildingRef": "buildings/building_lkw_waage.json",
+      "center": [
+        94.0,
+        412.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Vorräte, Werkzeuge, Elektronik",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "concrete_panel",
+      "enemyBudget": {
+        "min": 1,
+        "max": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        0.0,
+        -12.0
+      ],
+      "newStructureSpec": "Neues 1G-Versand- & Wiegehaus am West-Zugang"
+    }
+  ],
+  "pavedZones": [
+    {
+      "id": "pz_tanklager_sw",
+      "name": "Tanklager-Auffangwanne Südwest (8 Großtanks)",
+      "kind": "commercial_yard",
+      "surface": "concrete",
+      "center": [
+        199.5,
+        203.5
+      ],
+      "sizeMeters": [
+        135.5,
+        183.5
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_tank_pumpstation",
+      "polygon": [
+        [
+          131.75,
+          111.75
+        ],
+        [
+          267.25,
+          111.75
+        ],
+        [
+          267.25,
+          295.25
+        ],
+        [
+          131.75,
+          295.25
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_west_ring",
+        "r_werksachse_ns",
+        "r_tanklager_ring"
+      ],
+      "containedBuildingIds": [
+        "poi_tank_pumpstation",
+        "ch_trafo_2",
+        "ch_d_12",
+        "ch_d_13"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_tank_e",
+          "roadId": "r_werksachse_ns",
+          "start": [
+            267.25,
+            250
+          ],
+          "end": [
+            250,
+            250
+          ],
+          "widthMeters": 7.0
+        },
+        {
+          "id": "acc_tank_s",
+          "roadId": "r_tanklager_ring",
+          "start": [
+            184,
+            111.75
+          ],
+          "end": [
+            184,
+            128
+          ],
+          "widthMeters": 7.0
+        }
+      ]
+    },
+    {
+      "id": "pz_reaktor_kern",
+      "name": "Reaktor- & Prozesshof Zentrum",
+      "kind": "commercial_yard",
+      "surface": "concrete",
+      "center": [
+        330.38,
+        364.38
+      ],
+      "sizeMeters": [
+        107.25,
+        119.25
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_reaktorhalle",
+      "polygon": [
+        [
+          276.75,
+          304.75
+        ],
+        [
+          384,
+          304.75
+        ],
+        [
+          384,
+          424
+        ],
+        [
+          276.75,
+          424
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_werksachse_ns",
+        "r_werksachse_ew",
+        "r_ostring_werk"
+      ],
+      "containedBuildingIds": [
+        "poi_reaktorhalle",
+        "ch_trafo_1",
+        "ch_d_5",
+        "ch_d_6",
+        "ch_d_7",
+        "ch_d_8"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_reak_w",
+          "roadId": "r_werksachse_ns",
+          "start": [
+            276.75,
+            356
+          ],
+          "end": [
+            294,
+            356
+          ],
+          "widthMeters": 8.0
+        },
+        {
+          "id": "acc_reak_e",
+          "roadId": "r_ostring_werk",
+          "start": [
+            384,
+            356
+          ],
+          "end": [
+            368,
+            356
+          ],
+          "widthMeters": 7.5
+        }
+      ]
+    },
+    {
+      "id": "pz_gefahrstoff_hof",
+      "name": "Gefahrstoff- & Abfüllhof Süd",
+      "kind": "commercial_yard",
+      "surface": "asphalt",
+      "center": [
+        330.38,
+        246.62
+      ],
+      "sizeMeters": [
+        107.25,
+        97.25
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_gefahrstoff_lager",
+      "polygon": [
+        [
+          276.75,
+          198
+        ],
+        [
+          384,
+          198
+        ],
+        [
+          384,
+          295.25
+        ],
+        [
+          276.75,
+          295.25
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_werksachse_ns",
+        "r_werksachse_ew",
+        "r_ostring_werk"
+      ],
+      "containedBuildingIds": [
+        "poi_gefahrstoff_lager",
+        "ch_wartung_1",
+        "ch_d_9",
+        "ch_d_10"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_gef_n",
+          "roadId": "r_werksachse_ew",
+          "start": [
+            330,
+            295.25
+          ],
+          "end": [
+            330,
+            280
+          ],
+          "widthMeters": 7.5
+        }
+      ]
+    },
+    {
+      "id": "pz_labor_nord",
+      "name": "Serum-Forschungs- & Labor-Komplex",
+      "kind": "commercial_yard",
+      "surface": "concrete",
+      "center": [
+        231.62,
+        434.0
+      ],
+      "sizeMeters": [
+        71.25,
+        100
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_serum_labor",
+      "polygon": [
+        [
+          196,
+          384
+        ],
+        [
+          267.25,
+          384
+        ],
+        [
+          267.25,
+          484
+        ],
+        [
+          196,
+          484
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_werksachse_ns",
+        "r_nordring_werk"
+      ],
+      "containedBuildingIds": [
+        "poi_serum_labor",
+        "ch_lab_mod1",
+        "ch_d_1",
+        "ch_d_2"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_lab_e",
+          "roadId": "r_werksachse_ns",
+          "start": [
+            267.25,
+            434
+          ],
+          "end": [
+            250,
+            434
+          ],
+          "widthMeters": 7.5
+        }
+      ]
+    },
+    {
+      "id": "pz_leitstand_hof",
+      "name": "Leitstand & Kontroll-Vorplatz",
+      "kind": "commercial_yard",
+      "surface": "concrete",
+      "center": [
+        171.88,
+        358.38
+      ],
+      "sizeMeters": [
+        80.25,
+        107.25
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_leitstand",
+      "polygon": [
+        [
+          131.75,
+          304.75
+        ],
+        [
+          212,
+          304.75
+        ],
+        [
+          212,
+          412
+        ],
+        [
+          131.75,
+          412
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_west_ring",
+        "r_werksachse_ew"
+      ],
+      "containedBuildingIds": [
+        "poi_leitstand",
+        "ch_mod_w",
+        "ch_d_3",
+        "ch_d_4"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_leit_s",
+          "roadId": "r_werksachse_ew",
+          "start": [
+            186,
+            304.75
+          ],
+          "end": [
+            186,
+            322
+          ],
+          "widthMeters": 7.0
+        }
+      ]
+    },
+    {
+      "id": "pz_feuerwehr_hof",
+      "name": "Werksfeuerwehr- & Dekon-Hof Ost",
+      "kind": "commercial_yard",
+      "surface": "asphalt",
+      "center": [
+        452.0,
+        416.0
+      ],
+      "sizeMeters": [
+        120,
+        100
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_werksfeuerwehr",
+      "polygon": [
+        [
+          392,
+          366
+        ],
+        [
+          512,
+          366
+        ],
+        [
+          512,
+          466
+        ],
+        [
+          392,
+          466
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_ostring_werk"
+      ],
+      "containedBuildingIds": [
+        "poi_werksfeuerwehr",
+        "ch_fw_garage",
+        "ch_cont_1",
+        "ch_d_14"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_fw_w",
+          "roadId": "r_ostring_werk",
+          "start": [
+            392,
+            424
+          ],
+          "end": [
+            408,
+            424
+          ],
+          "widthMeters": 8.0
+        }
+      ]
+    },
+    {
+      "id": "pz_b54_abfahrt_hof",
+      "name": "B54-Sperrposten & Silo-Hof Ost",
+      "kind": "commercial_yard",
+      "surface": "asphalt",
+      "center": [
+        434.0,
+        246.0
+      ],
+      "sizeMeters": [
+        84,
+        96
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_b54_rastposten",
+      "polygon": [
+        [
+          392,
+          198
+        ],
+        [
+          476,
+          198
+        ],
+        [
+          476,
+          294
+        ],
+        [
+          392,
+          294
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_ostring_werk",
+        "r_werksachse_ew"
+      ],
+      "containedBuildingIds": [
+        "poi_b54_rastposten",
+        "ch_cont_2",
+        "ch_d_18"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_b54_w",
+          "roadId": "r_ostring_werk",
+          "start": [
+            392,
+            234
+          ],
+          "end": [
+            408,
+            234
+          ],
+          "widthMeters": 7.0
+        }
+      ]
+    }
+  ],
+  "archetypeBuildings": [
+    {
+      "id": "ch_lab_mod1",
+      "archetypeId": "arch_chemie_modul",
+      "reuseFromMap01": false,
+      "districtId": "d_labor_nord",
+      "center": [
+        222.0,
+        398.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "industrial_lab",
+      "damageLevel": "cracked",
+      "clutterSeed": 6001,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_labor_nord"
+    },
+    {
+      "id": "ch_trafo_1",
+      "archetypeId": "arch_trafo_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_synthese_kern",
+      "center": [
+        330.0,
+        398.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "cracked",
+      "clutterSeed": 6002,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_reaktor_kern"
+    },
+    {
+      "id": "ch_wartung_1",
+      "archetypeId": "arch_werks_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_synthese_kern",
+      "center": [
+        330.0,
+        268.0
+      ],
+      "footprintMeters": [
+        14.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "cracked",
+      "clutterSeed": 6003,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_gefahrstoff_hof"
+    },
+    {
+      "id": "ch_fw_garage",
+      "archetypeId": "arch_garage_doppel",
+      "reuseFromMap01": true,
+      "districtId": "d_feuerwehr_ost",
+      "center": [
+        446.0,
+        396.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "intact",
+      "clutterSeed": 6004,
+      "lotType": "garage_annex",
+      "pavedZoneId": "pz_feuerwehr_hof"
+    },
+    {
+      "id": "ch_cont_1",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_feuerwehr_ost",
+      "center": [
+        482.0,
+        404.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "cracked",
+      "clutterSeed": 6005,
+      "lotType": "military_yard",
+      "pavedZoneId": "pz_feuerwehr_hof"
+    },
+    {
+      "id": "ch_trafo_2",
+      "archetypeId": "arch_trafo_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_tanklager_sw",
+      "center": [
+        236.0,
+        152.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "boarded",
+      "clutterSeed": 6006,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_tanklager_sw"
+    },
+    {
+      "id": "ch_mod_w",
+      "archetypeId": "arch_chemie_modul",
+      "reuseFromMap01": false,
+      "districtId": "d_synthese_kern",
+      "center": [
+        186.0,
+        398.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "cracked",
+      "clutterSeed": 6007,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_leitstand_hof"
+    },
+    {
+      "id": "ch_cont_2",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_b54_werkstor",
+      "center": [
+        418.0,
+        252.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "cracked",
+      "clutterSeed": 6008,
+      "lotType": "military_yard",
+      "pavedZoneId": "pz_b54_abfahrt_hof"
+    },
+    {
+      "id": "ch_p01",
+      "archetypeId": "arch_werks_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_labor_nord",
+      "center": [
+        94.0,
+        344.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "cracked",
+      "clutterSeed": 6100,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_west_ring",
+      "lotPolygon": [
+        [
+          122.45,
+          335.2
+        ],
+        [
+          122.45,
+          352.8
+        ],
+        [
+          86.2,
+          352.8
+        ],
+        [
+          86.2,
+          335.2
+        ]
+      ],
+      "gardenGate": [
+        86.2,
+        344.0
+      ],
+      "walkway": {
+        "start": [
+          122.45,
+          337.4
+        ],
+        "end": [
+          99.0,
+          337.4
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          124.25,
+          350.6
+        ],
+        "end": [
+          99.15,
+          350.6
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "ch_p02",
+      "archetypeId": "arch_chemie_modul",
+      "reuseFromMap01": false,
+      "districtId": "d_labor_nord",
+      "center": [
+        156.0,
+        520.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "industrial_lab",
+      "damageLevel": "cracked",
+      "clutterSeed": 6101,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_nordring_werk",
+      "lotPolygon": [
+        [
+          148.2,
+          493.8
+        ],
+        [
+          163.8,
+          493.8
+        ],
+        [
+          163.8,
+          526.8
+        ],
+        [
+          148.2,
+          526.8
+        ]
+      ],
+      "gardenGate": [
+        156.0,
+        526.8
+      ],
+      "walkway": {
+        "start": [
+          156.0,
+          493.8
+        ],
+        "end": [
+          156.0,
+          516.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "ch_p03",
+      "archetypeId": "arch_trafo_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_labor_nord",
+      "center": [
+        222.0,
+        520.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "cracked",
+      "clutterSeed": 6102,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": null,
+      "frontRoadId": "r_nordring_werk",
+      "lotPolygon": [
+        [
+          215.2,
+          493.8
+        ],
+        [
+          228.8,
+          493.8
+        ],
+        [
+          228.8,
+          526.8
+        ],
+        [
+          215.2,
+          526.8
+        ]
+      ],
+      "gardenGate": [
+        222.0,
+        526.8
+      ],
+      "walkway": {
+        "start": [
+          222.0,
+          493.8
+        ],
+        "end": [
+          222.0,
+          516.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "ch_p04",
+      "archetypeId": "arch_werks_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_feuerwehr_ost",
+      "center": [
+        330.0,
+        520.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "cracked",
+      "clutterSeed": 6103,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_nordring_werk",
+      "lotPolygon": [
+        [
+          321.2,
+          493.8
+        ],
+        [
+          338.8,
+          493.8
+        ],
+        [
+          338.8,
+          527.8
+        ],
+        [
+          321.2,
+          527.8
+        ]
+      ],
+      "gardenGate": [
+        330.0,
+        527.8
+      ],
+      "walkway": {
+        "start": [
+          323.4,
+          493.8
+        ],
+        "end": [
+          323.4,
+          515.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          336.6,
+          492.0
+        ],
+        "end": [
+          336.6,
+          514.85
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "ch_p05",
+      "archetypeId": "arch_garage_doppel",
+      "reuseFromMap01": true,
+      "districtId": "d_tanklager_sw",
+      "center": [
+        94.0,
+        152.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 6104,
+      "lotType": "garage_annex",
+      "pavedZoneId": null,
+      "frontRoadId": "r_west_ring",
+      "lotPolygon": [
+        [
+          122.45,
+          145.2
+        ],
+        [
+          122.45,
+          158.8
+        ],
+        [
+          87.2,
+          158.8
+        ],
+        [
+          87.2,
+          145.2
+        ]
+      ],
+      "gardenGate": [
+        87.2,
+        152.0
+      ],
+      "walkway": {
+        "start": [
+          122.45,
+          147.4
+        ],
+        "end": [
+          98.0,
+          147.4
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          124.25,
+          156.6
+        ],
+        "end": [
+          98.15,
+          156.6
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "ch_p06",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_tanklager_sw",
+      "center": [
+        94.0,
+        242.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "cracked",
+      "clutterSeed": 6105,
+      "lotType": "military_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_west_ring",
+      "lotPolygon": [
+        [
+          122.45,
+          235.2
+        ],
+        [
+          122.45,
+          248.8
+        ],
+        [
+          88.2,
+          248.8
+        ],
+        [
+          88.2,
+          235.2
+        ]
+      ],
+      "gardenGate": [
+        88.2,
+        242.0
+      ],
+      "walkway": {
+        "start": [
+          122.45,
+          242.0
+        ],
+        "end": [
+          97.0,
+          242.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "ch_d_1",
+      "archetypeId": "arch_chemie_modul",
+      "reuseFromMap01": false,
+      "districtId": "d_labor_nord",
+      "center": [
+        250.0,
+        398.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "industrial_lab",
+      "damageLevel": "cracked",
+      "clutterSeed": 7000,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_labor_nord"
+    },
+    {
+      "id": "ch_d_2",
+      "archetypeId": "arch_trafo_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_labor_nord",
+      "center": [
+        212.0,
+        466.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "intact",
+      "clutterSeed": 7001,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_labor_nord"
+    },
+    {
+      "id": "ch_d_3",
+      "archetypeId": "arch_chemie_modul",
+      "reuseFromMap01": false,
+      "districtId": "d_synthese_kern",
+      "center": [
+        152.0,
+        356.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "cracked",
+      "clutterSeed": 7002,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_leitstand_hof"
+    },
+    {
+      "id": "ch_d_4",
+      "archetypeId": "arch_trafo_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_synthese_kern",
+      "center": [
+        152.0,
+        398.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "intact",
+      "clutterSeed": 7003,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_leitstand_hof"
+    },
+    {
+      "id": "ch_d_5",
+      "archetypeId": "arch_werks_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_synthese_kern",
+      "center": [
+        296.0,
+        398.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "cracked",
+      "clutterSeed": 7004,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_reaktor_kern"
+    },
+    {
+      "id": "ch_d_6",
+      "archetypeId": "arch_trafo_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_synthese_kern",
+      "center": [
+        366.0,
+        398.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "intact",
+      "clutterSeed": 7005,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_reaktor_kern"
+    },
+    {
+      "id": "ch_d_7",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_synthese_kern",
+      "center": [
+        296.0,
+        324.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "cracked",
+      "clutterSeed": 7006,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_reaktor_kern"
+    },
+    {
+      "id": "ch_d_8",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_synthese_kern",
+      "center": [
+        366.0,
+        324.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "intact",
+      "clutterSeed": 7007,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_reaktor_kern"
+    },
+    {
+      "id": "ch_d_9",
+      "archetypeId": "arch_trafo_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_synthese_kern",
+      "center": [
+        296.0,
+        268.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "cracked",
+      "clutterSeed": 7008,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_gefahrstoff_hof"
+    },
+    {
+      "id": "ch_d_10",
+      "archetypeId": "arch_werks_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_synthese_kern",
+      "center": [
+        366.0,
+        268.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "intact",
+      "clutterSeed": 7009,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_gefahrstoff_hof"
+    },
+    {
+      "id": "ch_d_12",
+      "archetypeId": "arch_trafo_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_tanklager_sw",
+      "center": [
+        152.0,
+        182.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "intact",
+      "clutterSeed": 7011,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_tanklager_sw"
+    },
+    {
+      "id": "ch_d_13",
+      "archetypeId": "arch_chemie_modul",
+      "reuseFromMap01": false,
+      "districtId": "d_tanklager_sw",
+      "center": [
+        222.0,
+        182.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "cracked",
+      "clutterSeed": 7012,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_tanklager_sw"
+    },
+    {
+      "id": "ch_d_14",
+      "archetypeId": "arch_werks_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_feuerwehr_ost",
+      "center": [
+        416.0,
+        396.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "intact",
+      "clutterSeed": 7013,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_feuerwehr_hof"
+    },
+    {
+      "id": "ch_d_18",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_b54_werkstor",
+      "center": [
+        412.0,
+        214.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "military_olive",
+      "damageLevel": "intact",
+      "clutterSeed": 7017,
+      "lotType": "military_yard",
+      "pavedZoneId": "pz_b54_abfahrt_hof"
+    },
+    {
+      "id": "ch_dp_1",
+      "archetypeId": "arch_werks_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_tanklager_sw",
+      "center": [
+        94.0,
+        198.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "cracked",
+      "clutterSeed": 8000,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_west_ring",
+      "lotPolygon": [
+        [
+          122.45,
+          189.7
+        ],
+        [
+          122.45,
+          206.3
+        ],
+        [
+          86.6,
+          206.3
+        ],
+        [
+          86.6,
+          189.7
+        ]
+      ],
+      "gardenGate": [
+        86.6,
+        198.0
+      ],
+      "walkway": {
+        "start": [
+          122.45,
+          191.9
+        ],
+        "end": [
+          99.0,
+          191.9
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          124.25,
+          204.1
+        ],
+        "end": [
+          99.15,
+          204.1
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "ch_dp_2",
+      "archetypeId": "arch_trafo_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_tanklager_sw",
+      "center": [
+        94.0,
+        274.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "intact",
+      "clutterSeed": 8001,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": null,
+      "frontRoadId": "r_west_ring",
+      "lotPolygon": [
+        [
+          122.45,
+          267.7
+        ],
+        [
+          122.45,
+          280.3
+        ],
+        [
+          87.6,
+          280.3
+        ],
+        [
+          87.6,
+          267.7
+        ]
+      ],
+      "gardenGate": [
+        87.6,
+        274.0
+      ],
+      "walkway": {
+        "start": [
+          122.45,
+          274.0
+        ],
+        "end": [
+          98.0,
+          274.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "ch_dp_3",
+      "archetypeId": "arch_chemie_modul",
+      "reuseFromMap01": false,
+      "districtId": "d_labor_nord",
+      "center": [
+        94.0,
+        456.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "industrial_lab",
+      "damageLevel": "intact",
+      "clutterSeed": 8002,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_west_ring",
+      "lotPolygon": [
+        [
+          122.45,
+          448.7
+        ],
+        [
+          122.45,
+          463.3
+        ],
+        [
+          87.6,
+          463.3
+        ],
+        [
+          87.6,
+          448.7
+        ]
+      ],
+      "gardenGate": [
+        87.6,
+        456.0
+      ],
+      "walkway": {
+        "start": [
+          122.45,
+          456.0
+        ],
+        "end": [
+          98.0,
+          456.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "ch_dp_4",
+      "archetypeId": "arch_chemie_modul",
+      "reuseFromMap01": false,
+      "districtId": "d_labor_nord",
+      "center": [
+        156.0,
+        456.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "industrial_lab",
+      "damageLevel": "cracked",
+      "clutterSeed": 8003,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_nordring_werk",
+      "lotPolygon": [
+        [
+          148.7,
+          482.2
+        ],
+        [
+          163.3,
+          482.2
+        ],
+        [
+          163.3,
+          449.6
+        ],
+        [
+          148.7,
+          449.6
+        ]
+      ],
+      "gardenGate": [
+        156.0,
+        449.6
+      ],
+      "walkway": {
+        "start": [
+          156.0,
+          482.2
+        ],
+        "end": [
+          156.0,
+          460.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "ch_dp_5",
+      "archetypeId": "arch_trafo_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_labor_nord",
+      "center": [
+        298.0,
+        520.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "intact",
+      "clutterSeed": 8004,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": null,
+      "frontRoadId": "r_nordring_werk",
+      "lotPolygon": [
+        [
+          291.7,
+          493.8
+        ],
+        [
+          304.3,
+          493.8
+        ],
+        [
+          304.3,
+          526.4
+        ],
+        [
+          291.7,
+          526.4
+        ]
+      ],
+      "gardenGate": [
+        298.0,
+        526.4
+      ],
+      "walkway": {
+        "start": [
+          298.0,
+          493.8
+        ],
+        "end": [
+          298.0,
+          516.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "ch_dp_6",
+      "archetypeId": "arch_werks_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_feuerwehr_ost",
+      "center": [
+        396.0,
+        518.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "intact",
+      "clutterSeed": 8005,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_nordring_werk",
+      "lotPolygon": [
+        [
+          392.06,
+          494.59
+        ],
+        [
+          407.62,
+          497.3
+        ],
+        [
+          402.52,
+          526.61
+        ],
+        [
+          386.96,
+          523.91
+        ]
+      ],
+      "gardenGate": [
+        394.74,
+        525.26
+      ],
+      "walkway": {
+        "start": [
+          394.22,
+          494.97
+        ],
+        "end": [
+          391.24,
+          512.13
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          405.76,
+          495.15
+        ],
+        "end": [
+          402.49,
+          513.93
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "ch_dp_7",
+      "archetypeId": "arch_container_bunker",
+      "reuseFromMap01": false,
+      "districtId": "d_feuerwehr_ost",
+      "center": [
+        488.0,
+        536.0
+      ],
+      "footprintMeters": [
+        10.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "industrial_rust",
+      "damageLevel": "cracked",
+      "clutterSeed": 8006,
+      "lotType": "military_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_nordring_werk",
+      "lotPolygon": [
+        [
+          485.53,
+          510.85
+        ],
+        [
+          498.81,
+          513.16
+        ],
+        [
+          493.58,
+          543.28
+        ],
+        [
+          480.3,
+          540.97
+        ]
+      ],
+      "gardenGate": [
+        486.94,
+        542.12
+      ],
+      "walkway": {
+        "start": [
+          492.17,
+          512.0
+        ],
+        "end": [
+          488.65,
+          532.24
+        ],
+        "widthMeters": 1.5
+      }
+    }
+  ],
+  "playerSpawns": [
+    {
+      "id": "sp_nw_zaun",
+      "name": "Nordwest-Werkzaun",
+      "position": [
+        74,
+        488
+      ],
+      "facingDegrees": 90,
+      "districtId": "d_labor_nord"
+    },
+    {
+      "id": "sp_sw_anlieferung",
+      "name": "Südwest-Anlieferung",
+      "position": [
+        74,
+        108
+      ],
+      "facingDegrees": 90,
+      "districtId": "d_tanklager_sw"
+    },
+    {
+      "id": "sp_no_trasse",
+      "name": "Nordost-Rohrtrasse",
+      "position": [
+        524,
+        512
+      ],
+      "facingDegrees": 225,
+      "districtId": "d_feuerwehr_ost"
+    },
+    {
+      "id": "sp_west_schleuse",
+      "name": "West-Schleuse",
+      "position": [
+        62,
+        300
+      ],
+      "facingDegrees": 90,
+      "districtId": "d_tanklager_sw"
+    }
+  ],
+  "exfils": [
+    {
+      "id": "ex_quiet_b54",
+      "name": "Fernstraße B54 (Fahrzeug)",
+      "kind": "quiet_edge",
+      "position": [
+        546,
+        242
+      ],
+      "radiusMeters": 4.8,
+      "countdownSeconds": 11.0,
+      "alarmNoiseRadiusMeters": 0.0,
+      "labelOffset": [
+        -24,
+        18
+      ]
+    },
+    {
+      "id": "ex_quiet_nord_werk",
+      "name": "Nord-Werkseinfahrt (Fahrzeug)",
+      "kind": "quiet_edge",
+      "position": [
+        272,
+        556
+      ],
+      "radiusMeters": 4.5,
+      "countdownSeconds": 11.0,
+      "alarmNoiseRadiusMeters": 0.0,
+      "labelOffset": [
+        0,
+        -16
+      ]
+    },
+    {
+      "id": "ex_loud_werkstor",
+      "name": "Werkstor Süd (Laut)",
+      "kind": "loud_early",
+      "position": [
+        326,
+        134
+      ],
+      "radiusMeters": 4.5,
+      "countdownSeconds": 14.0,
+      "alarmNoiseRadiusMeters": 68.0,
+      "labelOffset": [
+        -18,
+        -18
+      ]
+    },
+    {
+      "id": "ex_loud_reaktor",
+      "name": "Reaktor-Notfall-Sirene (Laut)",
+      "kind": "loud_early",
+      "position": [
+        330,
+        300
+      ],
+      "radiusMeters": 4.2,
+      "countdownSeconds": 14.0,
+      "alarmNoiseRadiusMeters": 65.0,
+      "labelOffset": [
+        22,
+        -16
+      ]
+    }
+  ],
+  "storytellingVignettes": [
+    {
+      "id": "vig_b54_megastau",
+      "category": "evac_traffic_jam",
+      "name": "Endzeit-Autobahnstau auf der B54",
+      "center": [
+        472,
+        152
+      ],
+      "radiusMeters": 24.0
+    },
+    {
+      "id": "vig_b54_abfahrt_stau",
+      "category": "evac_traffic_jam",
+      "name": "Tanklaster-Unfall B54-Abfahrt",
+      "center": [
+        498,
+        224
+      ],
+      "radiusMeters": 18.0
+    },
+    {
+      "id": "vig_werkstor_sperre",
+      "category": "quarantine_roadblock",
+      "name": "Schwere Werkschutz-Sperre Süd",
+      "center": [
+        356,
+        98
+      ],
+      "radiusMeters": 18.0
+    },
+    {
+      "id": "vig_dekon_triage",
+      "category": "triage_medical",
+      "name": "Dekontaminations-Zelte vor Werksfeuerwehr",
+      "center": [
+        416,
+        424
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_labor_triage",
+      "category": "triage_medical",
+      "name": "Biohazard-Schleuse & Not-RTW vor Serum-Labor",
+      "center": [
+        264,
+        434
+      ],
+      "radiusMeters": 15.0
+    },
+    {
+      "id": "vig_reaktor_hof",
+      "category": "commercial_yard",
+      "name": "IBC-Container & Gefahrgut-LKW am Reaktor",
+      "center": [
+        296,
+        356
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_gefahrstoff_hof",
+      "category": "commercial_yard",
+      "name": "Ausgelaufene Fässer & Gabelstapler",
+      "center": [
+        356,
+        252
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_tank_sperre",
+      "category": "quarantine_roadblock",
+      "name": "Gefahrgut-Absperrung Tanklager",
+      "center": [
+        272,
+        204
+      ],
+      "radiusMeters": 14.0
+    },
+    {
+      "id": "vig_nord_sperre",
+      "category": "quarantine_roadblock",
+      "name": "Werkzaun-Barrikade Nord-Einfahrt",
+      "center": [
+        272,
+        512
+      ],
+      "radiusMeters": 15.0
+    },
+    {
+      "id": "vig_west_camp",
+      "category": "survivor_camp",
+      "name": "Plünderer-Lager an der LKW-Waage",
+      "center": [
+        108,
+        456
+      ],
+      "radiusMeters": 14.0
+    },
+    {
+      "id": "vig_b54_camp",
+      "category": "survivor_camp",
+      "name": "Verlassenes Späher-Nest an der B54-Böschung",
+      "center": [
+        536,
+        152
+      ],
+      "radiusMeters": 15.0
+    }
+  ],
+  "dressingZones": [
+    {
+      "id": "dz_forest_nw",
+      "kind": "forest_edge",
+      "center": [
+        56,
+        542
+      ],
+      "radiusMeters": 68.0,
+      "density": 0.9
+    },
+    {
+      "id": "dz_forest_sw",
+      "kind": "forest_edge",
+      "center": [
+        56,
+        56
+      ],
+      "radiusMeters": 68.0,
+      "density": 0.9
+    },
+    {
+      "id": "dz_forest_ne",
+      "kind": "forest_edge",
+      "center": [
+        552,
+        546
+      ],
+      "radiusMeters": 66.0,
+      "density": 0.88
+    },
+    {
+      "id": "dz_forest_se",
+      "kind": "forest_edge",
+      "center": [
+        552,
+        62
+      ],
+      "radiusMeters": 68.0,
+      "density": 0.9
+    }
+  ],
+  "worldDetails": {
+    "minReliefMeters": 14.0
+  }
+}

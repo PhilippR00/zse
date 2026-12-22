@@ -717,6 +717,7 @@ def render_world_map(world_json_path: Path, out_path: Path):
     spawns_list = data.get("playerSpawns", [])
     exfils_list = data.get("exfils", [])
     dressing_zones = data.get("dressingZones", [])
+    sector_features = data.get("sectorFeatures") or {}
 
     def _pt_in_obb_local(px: float, pz: float, cx: float, cz: float, hw: float, hd: float, rot_deg: float) -> bool:
         rad = math.radians(rot_deg)
@@ -806,6 +807,33 @@ def render_world_map(world_json_path: Path, out_path: Path):
                     return False
         for mk in spawns_list + exfils_list:
             if math.hypot(px - float(mk["position"][0]), pz - float(mk["position"][1])) < 8.5:
+                return False
+        for ww in sector_features.get("waterways", []):
+            whw = float(ww.get("widthMeters", 32.0)) * 0.5 + 4.0
+            wpts = ww["points"]
+            for i in range(len(wpts) - 1):
+                if _pt_to_seg_dist(px, pz, float(wpts[i][0]), float(wpts[i][1]), float(wpts[i + 1][0]), float(wpts[i + 1][1])) < whw:
+                    return False
+        for cb in sector_features.get("clarifierBasins", []):
+            bcx, bcz = float(cb["center"][0]), float(cb["center"][1])
+            if cb.get("kind", "circular") == "circular":
+                if math.hypot(px - bcx, pz - bcz) < float(cb.get("radiusMeters", 14.0)) + 4.5:
+                    return False
+            else:
+                sz = cb.get("sizeMeters", [24.0, 14.0])
+                if _pt_in_obb_local(px, pz, bcx, bcz, float(sz[0]) * 0.5 + 4.0, float(sz[1]) * 0.5 + 4.0, float(cb.get("rotationY", 0.0))):
+                    return False
+        for rt in sector_features.get("railTracks", []):
+            rhw = float(rt.get("widthMeters", 4.5)) * 0.5 + 4.5
+            rpts = rt["points"]
+            for i in range(len(rpts) - 1):
+                if _pt_to_seg_dist(px, pz, float(rpts[i][0]), float(rpts[i][1]), float(rpts[i + 1][0]), float(rpts[i + 1][1])) < rhw:
+                    return False
+        for sl in sector_features.get("silos", []):
+            if math.hypot(px - float(sl["center"][0]), pz - float(sl["center"][1])) < float(sl.get("radiusMeters", 9.0)) + 5.0:
+                return False
+        for hp in sector_features.get("helipads", []):
+            if math.hypot(px - float(hp["center"][0]), pz - float(hp["center"][1])) < float(hp.get("radiusMeters", 13.0)) + 6.0:
                 return False
         return True
 
@@ -1081,11 +1109,71 @@ def render_world_map(world_json_path: Path, out_path: Path):
             )
 
     # 3. True-scale roads & footpaths carriageway layer
+    # 2e. Sector-specific macro features (waterways, rail yards, clarifier basins, helipads, silos)
+    for ww in sector_features.get("waterways", []):
+        wpts = ww["points"]
+        whw = float(ww.get("widthMeters", 32.0)) * 0.5
+        _add_polyline_strip(wpts, whw + 3.2, facecolor="#3A453B", alpha=0.88, zorder=3.02)
+        _add_polyline_strip(wpts, whw, facecolor="#1B3C50", alpha=0.96, zorder=3.06)
+        _add_polyline_strip(wpts, whw * 0.62, facecolor="#24506A", alpha=0.65, zorder=3.08)
+        arr_w = np.array(wpts, dtype=np.float64)
+        ax.plot(arr_w[:, 0], arr_w[:, 1], color="#6FA4BE", lw=0.65, ls=(0, (6, 8)), alpha=0.45, zorder=3.10)
+
+    for rt in sector_features.get("railTracks", []):
+        rpts = rt["points"]
+        rhw = float(rt.get("widthMeters", 4.6)) * 0.5
+        _add_polyline_strip(rpts, rhw + 1.4, facecolor="#47443E", alpha=0.92, zorder=3.22)
+        arr_r = np.array(rpts, dtype=np.float64)
+        ax.plot(arr_r[:, 0], arr_r[:, 1], color="#2C2B29", lw=2.2, ls=(0, (1.5, 2.2)), alpha=0.82, zorder=3.26)
+        for side_sign in (-0.85, 0.85):
+            offs = []
+            for ri in range(len(rpts)):
+                p0 = rpts[max(0, ri - 1)]
+                p1 = rpts[min(len(rpts) - 1, ri + 1)]
+                dx_, dz_ = float(p1[0]) - float(p0[0]), float(p1[1]) - float(p0[1])
+                ln = math.hypot(dx_, dz_) or 1.0
+                offs.append((float(rpts[ri][0]) - dz_ / ln * side_sign, float(rpts[ri][1]) + dx_ / ln * side_sign))
+            arr_o = np.array(offs, dtype=np.float64)
+            ax.plot(arr_o[:, 0], arr_o[:, 1], color="#A6B2BD", lw=0.72, alpha=0.88, zorder=3.28)
+
+    for cb in sector_features.get("clarifierBasins", []):
+        bcx, bcz = float(cb["center"][0]), float(cb["center"][1])
+        if cb.get("kind", "circular") == "circular":
+            br = float(cb.get("radiusMeters", 14.0))
+            ax.add_patch(patches.Circle((bcx, bcz), br + 1.4, facecolor="#8E948E", edgecolor="#3A403C", lw=0.9, alpha=0.95, zorder=3.48))
+            ax.add_patch(patches.Circle((bcx, bcz), br, facecolor="#244B52", edgecolor="#5E7B80", lw=0.8, alpha=0.96, zorder=3.50))
+            ax.add_patch(patches.Circle((bcx, bcz), br * 0.62, facecolor="none", edgecolor="#56858D", lw=0.55, ls=":", alpha=0.55, zorder=3.51))
+            ax.add_patch(patches.Circle((bcx, bcz), 2.2, facecolor="#A6ACA6", edgecolor="#2E3538", lw=0.7, zorder=3.53))
+            ang = math.radians(float(cb.get("bridgeAngleDeg", 35.0)))
+            ax.plot([bcx - br * math.cos(ang), bcx + br * math.cos(ang)], [bcz - br * math.sin(ang), bcz + br * math.sin(ang)], color="#C6CDD2", lw=1.6, zorder=3.54)
+        else:
+            bw_c, bd_c = float(cb["sizeMeters"][0]), float(cb["sizeMeters"][1])
+            brot = float(cb.get("rotationY", 0.0))
+            tf_c = Affine2D().rotate_deg(-brot).translate(bcx, bcz) + ax.transData
+            outer_c = patches.Rectangle((-bw_c * 0.5 - 1.0, -bd_c * 0.5 - 1.0), bw_c + 2.0, bd_c + 2.0, facecolor="#8E948E", edgecolor="#3A403C", lw=0.85, zorder=3.48)
+            inner_c = patches.Rectangle((-bw_c * 0.5, -bd_c * 0.5), bw_c, bd_c, facecolor="#274E55", edgecolor="#5E7B80", lw=0.75, zorder=3.50)
+            outer_c.set_transform(tf_c)
+            inner_c.set_transform(tf_c)
+            ax.add_patch(outer_c)
+            ax.add_patch(inner_c)
+
+    for hp in sector_features.get("helipads", []):
+        hcx, hcz = float(hp["center"][0]), float(hp["center"][1])
+        hr = float(hp.get("radiusMeters", 13.0))
+        ax.add_patch(patches.Circle((hcx, hcz), hr, facecolor="#5D646B", edgecolor="#B7C0C8", lw=1.1, alpha=0.96, zorder=3.70))
+        ax.add_patch(patches.Circle((hcx, hcz), hr * 0.72, facecolor="none", edgecolor="#E6B83A", lw=1.4, alpha=0.92, zorder=3.72))
+        ax.text(hcx, hcz, "H", ha="center", va="center", fontsize=11.0, fontweight="bold", color="#F5CF5A", zorder=3.74)
+
     for road in roads_list:
         pts = road["points"]
         hw = float(road["widthMeters"]) * 0.5
         rkind = road["kind"]
-        if rkind == "main_road":
+        if rkind == "highway":
+            _add_polyline_strip(pts, hw + 1.4, facecolor="#4B525A", alpha=0.95, zorder=3.61)
+            _add_polyline_strip(pts, hw, facecolor="#20262D", alpha=1.0, zorder=3.63)
+            arr_pts = np.array(pts, dtype=np.float64)
+            ax.plot(arr_pts[:, 0], arr_pts[:, 1], color="#D9A426", lw=1.15, alpha=0.85, zorder=3.68)
+        elif rkind == "main_road":
             _add_polyline_strip(pts, hw, facecolor="#252B32", alpha=1.0, zorder=3.60)
             arr_pts = np.array(pts, dtype=np.float64)
             ax.plot(arr_pts[:, 0], arr_pts[:, 1], color="#A8B2BC", lw=0.45, ls=(0, (5, 6)), alpha=0.38, zorder=3.65)
@@ -1099,6 +1187,42 @@ def render_world_map(world_json_path: Path, out_path: Path):
             _add_polyline_strip(pts, hw, facecolor="#8A7A5E", alpha=1.0, zorder=3.52)
             arr_pts = np.array(pts, dtype=np.float64)
             ax.plot(arr_pts[:, 0], arr_pts[:, 1], color="#CFC1A6", lw=0.55, ls="--", alpha=0.55, zorder=3.54)
+
+    # Bridges, freight railcars, industrial silos & overhead pipe bridges
+    for br in sector_features.get("bridges", []):
+        st_b, en_b = br["start"], br["end"]
+        bw_b = float(br.get("widthMeters", 9.0))
+        _add_polyline_strip([st_b, en_b], bw_b * 0.5 + 1.0, facecolor="#9AA1A8", edgecolor="#1A2229", lw=0.8, alpha=0.98, zorder=3.80)
+        _add_polyline_strip([st_b, en_b], bw_b * 0.5, facecolor="#384048", alpha=0.98, zorder=3.82)
+
+    car_colors = {"boxcar": ("#8C3F33", "#D8A49B"), "tanker": ("#4A5E6E", "#B2C4D4"), "flatbed": ("#6D5C43", "#C7B89E")}
+    for rc in sector_features.get("railCars", []):
+        rcx, rcz = float(rc["center"][0]), float(rc["center"][1])
+        rcl = float(rc.get("lengthMeters", 14.0))
+        rcw = float(rc.get("widthMeters", 3.2))
+        rrot = float(rc.get("rotationY", 0.0))
+        cfc, cec = car_colors.get(rc.get("kind", "boxcar"), ("#7A4A3E", "#D0B4A8"))
+        tf_rc = Affine2D().rotate_deg(-rrot).translate(rcx, rcz) + ax.transData
+        sh_rc = patches.Rectangle((-rcw * 0.5 + 0.6, -rcl * 0.5 - 0.6), rcw, rcl, facecolor="#0B1014", edgecolor="none", alpha=0.45, zorder=4.35)
+        bx_rc = patches.Rectangle((-rcw * 0.5, -rcl * 0.5), rcw, rcl, facecolor=cfc, edgecolor=cec, lw=0.65, alpha=0.95, zorder=4.42)
+        sh_rc.set_transform(tf_rc)
+        bx_rc.set_transform(tf_rc)
+        ax.add_patch(sh_rc)
+        ax.add_patch(bx_rc)
+
+    for sl in sector_features.get("silos", []):
+        scx, scz = float(sl["center"][0]), float(sl["center"][1])
+        sr = float(sl.get("radiusMeters", 8.5))
+        ax.add_patch(patches.Circle((scx + 1.2, scz - 1.2), sr, facecolor="#0C1116", edgecolor="none", alpha=0.42, zorder=4.48))
+        ax.add_patch(patches.Circle((scx, scz), sr, facecolor="#8C97A1", edgecolor="#DCE4EC", lw=1.0, alpha=0.96, zorder=4.68))
+        ax.add_patch(patches.Circle((scx, scz), sr * 0.45, facecolor="#A8B3BC", edgecolor="#48535C", lw=0.65, alpha=0.90, zorder=4.70))
+
+    for pb in sector_features.get("pipeBridges", []):
+        ppts = pb["points"]
+        pw_b = float(pb.get("widthMeters", 3.6))
+        _add_polyline_strip(ppts, pw_b * 0.5, facecolor="#5D7080", edgecolor="#D9A426", lw=0.75, alpha=0.86, zorder=5.35)
+        arr_pb = np.array(ppts, dtype=np.float64)
+        ax.plot(arr_pb[:, 0], arr_pb[:, 1], color="#E6EEF5", lw=0.8, ls=(0, (3, 2)), alpha=0.85, zorder=5.38)
 
     # 3b. Walkable archetype buildings (Pipeline v4 — exact oriented footprints + crisp ridge lines)
     arch_counts = {"residential": 0, "mfh": 0, "utility": 0}
@@ -1317,6 +1441,16 @@ def render_world_map(world_json_path: Path, out_path: Path):
         legend_items.append(("#466B46", "s", f"Grundstücksgrenze / Parzelle ({lot_count})"))
     if drv_count > 0:
         legend_items.append(("#B8C0C7", "s", f"Einfahrt / Zugangsweg ({drv_count})"))
+    if sector_features.get("waterways"):
+        legend_items.append(("#24506A", "s", "Quarantäne-Fluss & Brücken"))
+    if sector_features.get("clarifierBasins"):
+        legend_items.append(("#244B52", "o", f"Klärbecken / Becken-Anlage ({len(sector_features['clarifierBasins'])})"))
+    if sector_features.get("railTracks"):
+        legend_items.append(("#8C3F33", "s", f"Gleisfeld ({len(sector_features['railTracks'])} Gleise, {len(sector_features.get('railCars', []))} Waggons)"))
+    if sector_features.get("silos"):
+        legend_items.append(("#8C97A1", "o", f"Industrie-Silos ({len(sector_features['silos'])}) & Rohrbrücken"))
+    if sector_features.get("helipads"):
+        legend_items.append(("#E6B83A", "o", "Klinik-Helipad (Not-Exfil)"))
     legend_items.extend([
         ("#38BDF8", "^", "Player-Spawn (mind. 180m zu Ruhig-Exfil)"),
         ("#2EB872", "s", "Ruhige Rand-Extraktion (leise)"),

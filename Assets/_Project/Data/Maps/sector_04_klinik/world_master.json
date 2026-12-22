@@ -1,0 +1,3465 @@
+{
+  "schemaVersion": "1.0",
+  "sectorId": "sector_04_klinik",
+  "sceneName": "Map04_Klinik",
+  "displayName": "Sektor 04: St. Elisabeth Klinik & Gewerbe",
+  "subtitle": "600×600 m Großklinikum & Gewerbepark · Mehrflügeliger Klinik-Komplex, Helipad, Triage-Vorplatz & Spedition Nord",
+  "tier": "mid_river_industry",
+  "worldSizeMeters": 600.0,
+  "seed": 20260404,
+  "balancing": {
+    "raidDurationSeconds": 2100,
+    "infectionTimerSeconds": 450.0,
+    "noiseScaleMultiplier": 1.35,
+    "poiActiveRadiusMeters": 140.0,
+    "hordeSpawnConfig": {
+      "enabled": true,
+      "minIntervalSeconds": 180.0,
+      "maxIntervalSeconds": 300.0,
+      "minSize": 6,
+      "maxSize": 9,
+      "walkerRatio": 0.52
+    }
+  },
+  "terrain": {
+    "heightmapResolution": 1025,
+    "layerPreset": "industrial_decay",
+    "maxElevationMeters": 40.0,
+    "baseElevationMeters": 11.0,
+    "hillAmplitudeMeters": 3.4,
+    "noiseScaleMeters": 140.0,
+    "flatPadBufferMeters": 2.5,
+    "flatPadBlendMeters": 14.0,
+    "slopeDirection": [
+      0.6,
+      0.7
+    ],
+    "slopeDeltaMeters": 5.5,
+    "perimeterHills": {
+      "enabled": true,
+      "bandWidthMeters": 68.0,
+      "heightMeters": 15.0,
+      "roughness": 0.5
+    },
+    "elevationFeatures": [
+      {
+        "kind": "hill",
+        "center": [
+          105,
+          515
+        ],
+        "radiusMeters": 105.0,
+        "deltaMeters": 6.4
+      },
+      {
+        "kind": "ridge",
+        "center": [
+          535,
+          480
+        ],
+        "radiusMeters": 95.0,
+        "deltaMeters": 5.6
+      },
+      {
+        "kind": "basin",
+        "center": [
+          210,
+          105
+        ],
+        "radiusMeters": 90.0,
+        "deltaMeters": -3.6
+      }
+    ]
+  },
+  "sectorFeatures": {
+    "helipads": [
+      {
+        "id": "hp_st_elisabeth",
+        "center": [
+          364,
+          224
+        ],
+        "radiusMeters": 15.5,
+        "label": "HELIPAD"
+      }
+    ]
+  },
+  "districts": [
+    {
+      "id": "d_klinik_komplex",
+      "name": "St. Elisabeth Klinik-Komplex",
+      "theme": "hospital_core",
+      "center": [
+        268,
+        344
+      ],
+      "radiusMeters": 106.0,
+      "labelPos": [
+        254,
+        422
+      ],
+      "colorHint": "#C7382B"
+    },
+    {
+      "id": "d_triage_vorplatz",
+      "name": "Notaufnahme & Triage-Platz",
+      "theme": "triage_plaza",
+      "center": [
+        174,
+        224
+      ],
+      "radiusMeters": 86.0,
+      "labelPos": [
+        92,
+        162
+      ],
+      "colorHint": "#D9A426"
+    },
+    {
+      "id": "d_helipad_park",
+      "name": "Helipad & Klinikpark Süd",
+      "theme": "helipad_zone",
+      "center": [
+        356,
+        202
+      ],
+      "radiusMeters": 86.0,
+      "labelPos": [
+        314,
+        96
+      ],
+      "colorHint": "#E6B83A"
+    },
+    {
+      "id": "d_gewerbe_nord",
+      "name": "Logistik & Laderampe Nord",
+      "theme": "logistics_north",
+      "center": [
+        424,
+        468
+      ],
+      "radiusMeters": 92.0,
+      "labelPos": [
+        346,
+        542
+      ],
+      "colorHint": "#5B9BD5"
+    },
+    {
+      "id": "d_gewerbe_ost",
+      "name": "Gewerbepark Ost",
+      "theme": "commercial_east",
+      "center": [
+        486,
+        294
+      ],
+      "radiusMeters": 92.0,
+      "labelPos": [
+        526,
+        280
+      ],
+      "colorHint": "#7B8FA1"
+    }
+  ],
+  "roads": [
+    {
+      "id": "r_klinikallee_ew",
+      "name": "Klinik-Allee (Hauptzufahrt)",
+      "kind": "main_road",
+      "widthMeters": 10.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          40,
+          240
+        ],
+        [
+          148,
+          240
+        ],
+        [
+          248,
+          240
+        ],
+        [
+          344,
+          274
+        ],
+        [
+          434,
+          274
+        ],
+        [
+          556,
+          334
+        ]
+      ]
+    },
+    {
+      "id": "r_gewerbering_ns",
+      "name": "Gewerbepark-Achse Ost",
+      "kind": "main_road",
+      "widthMeters": 9.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          434,
+          86
+        ],
+        [
+          434,
+          174
+        ],
+        [
+          434,
+          274
+        ],
+        [
+          434,
+          398
+        ],
+        [
+          434,
+          558
+        ]
+      ]
+    },
+    {
+      "id": "r_klinik_ring_n",
+      "name": "Klinik-Nordring",
+      "kind": "side_street",
+      "widthMeters": 8.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          148,
+          240
+        ],
+        [
+          148,
+          366
+        ],
+        [
+          176,
+          456
+        ],
+        [
+          286,
+          466
+        ],
+        [
+          434,
+          444
+        ]
+      ]
+    },
+    {
+      "id": "r_helipad_zufahrt",
+      "name": "Rettungszufahrt Helipad Süd",
+      "kind": "side_street",
+      "widthMeters": 7.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          248,
+          240
+        ],
+        [
+          300,
+          174
+        ],
+        [
+          434,
+          174
+        ]
+      ]
+    },
+    {
+      "id": "r_klinikpark_sued",
+      "name": "Klinikpark-Promenade Süd",
+      "kind": "footpath",
+      "widthMeters": 4.2,
+      "surface": "gravel",
+      "points": [
+        [
+          108,
+          86
+        ],
+        [
+          194,
+          134
+        ],
+        [
+          300,
+          174
+        ]
+      ]
+    },
+    {
+      "id": "r_gewerbe_suedost",
+      "name": "Südost-Umfahrung",
+      "kind": "side_street",
+      "widthMeters": 7.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          434,
+          108
+        ],
+        [
+          526,
+          108
+        ],
+        [
+          534,
+          242
+        ],
+        [
+          434,
+          274
+        ]
+      ]
+    },
+    {
+      "id": "r_parkpfad_nw",
+      "name": "Klinikwald-Pfad NW",
+      "kind": "footpath",
+      "widthMeters": 4.2,
+      "surface": "gravel",
+      "points": [
+        [
+          104,
+          496
+        ],
+        [
+          176,
+          456
+        ]
+      ]
+    },
+    {
+      "id": "r_ost_logistik",
+      "name": "Logistik-Stichstraße Ost",
+      "kind": "alley",
+      "widthMeters": 6.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          434,
+          398
+        ],
+        [
+          516,
+          398
+        ],
+        [
+          516,
+          334
+        ]
+      ]
+    },
+    {
+      "id": "r_klinik_innenweg",
+      "name": "Klinik-Campus Feuerwehrring",
+      "kind": "alley",
+      "widthMeters": 5.2,
+      "surface": "asphalt",
+      "points": [
+        [
+          148,
+          336
+        ],
+        [
+          260,
+          344
+        ],
+        [
+          362,
+          344
+        ],
+        [
+          434,
+          344
+        ]
+      ]
+    },
+    {
+      "id": "r_klinik_nord_stich",
+      "name": "Klinik-Nord-Zufahrt",
+      "kind": "alley",
+      "widthMeters": 5.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          266,
+          344
+        ],
+        [
+          266,
+          466
+        ]
+      ]
+    },
+    {
+      "id": "r_helipad_zufahrt_ost",
+      "name": "Helipad-Rettungsgasse",
+      "kind": "alley",
+      "widthMeters": 5.2,
+      "surface": "asphalt",
+      "points": [
+        [
+          364,
+          174
+        ],
+        [
+          364,
+          224
+        ],
+        [
+          434,
+          224
+        ]
+      ]
+    }
+  ],
+  "pois": [
+    {
+      "id": "poi_klinik_hauptbau",
+      "name": "St. Elisabeth Hauptbau & Notaufnahme",
+      "tier": "main",
+      "districtId": "d_klinik_komplex",
+      "buildingRef": "buildings/building_klinik_hauptbau.json",
+      "center": [
+        254.0,
+        314.0
+      ],
+      "footprintMeters": [
+        30.0,
+        16.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Gegenmittel, Chirurgie-Medkits, Notaufnahme",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 3,
+      "heroLandmark": "Klinik_MainEmergencyCanopy",
+      "facadeStyle": "hospital_modern",
+      "enemyBudget": {
+        "min": 4,
+        "max": 7,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      },
+      "labelOffset": [
+        0.0,
+        -15.0
+      ],
+      "newStructureSpec": "Neuer 3G-Krankenhaus-Hauptflügel mit RTW-Liegendanfahrt, Lobby & Intensivstation"
+    },
+    {
+      "id": "poi_klinik_nordfluegel",
+      "name": "Klinik-Nordflügel (Bettenhaus & OP)",
+      "tier": "main",
+      "districtId": "d_klinik_komplex",
+      "buildingRef": "buildings/building_klinik_nordfluegel.json",
+      "center": [
+        266.0,
+        376.0
+      ],
+      "footprintMeters": [
+        28.0,
+        16.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Chirurgie-Medkits, Stations-Loot",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 3,
+      "heroLandmark": "Klinik_SkybridgeNorth",
+      "facadeStyle": "hospital_modern",
+      "enemyBudget": {
+        "min": 4,
+        "max": 7,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      },
+      "labelOffset": [
+        0.0,
+        15.0
+      ],
+      "newStructureSpec": "Neuer 3G-Bettenhaus- & OP-Flügel mit verglaster Verbindungsbrücke zu M1"
+    },
+    {
+      "id": "poi_pathologie_labor",
+      "name": "Pathologie & Isolations-Labor",
+      "tier": "main",
+      "districtId": "d_klinik_komplex",
+      "buildingRef": "buildings/building_pathologie_labor.json",
+      "center": [
+        332.0,
+        330.0
+      ],
+      "footprintMeters": [
+        20.0,
+        16.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Labor-Proben, Serum-Reagenzien, Gegenmittel",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Klinik_BiohazardWing",
+      "facadeStyle": "hospital_modern",
+      "enemyBudget": {
+        "min": 3,
+        "max": 6,
+        "walkerWeight": 0.48,
+        "runnerWeight": 0.52
+      },
+      "labelOffset": [
+        20.0,
+        14.0
+      ],
+      "newStructureSpec": "Neuer 2G-Labor- & Isolations-Ostflügel mit Schleusen & Kühlkammern"
+    },
+    {
+      "id": "poi_gewerbe_medtech",
+      "name": "Medizintechnik- & Logistik-Halle Ost",
+      "tier": "main",
+      "districtId": "d_gewerbe_ost",
+      "buildingRef": "buildings/building_gewerbe_medtech.json",
+      "center": [
+        482.0,
+        344.0
+      ],
+      "footprintMeters": [
+        24.0,
+        16.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "High-End-Technik, Elektronik, Vorräte",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Gewerbe_LoadingDock",
+      "facadeStyle": "corrugated_industrial",
+      "enemyBudget": {
+        "min": 3,
+        "max": 6,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        0.0,
+        15.0
+      ],
+      "newStructureSpec": "Neue 2G-Gewerbehalle mit Hochregal-Lager, Laderampen & Büro-Empore"
+    },
+    {
+      "id": "poi_klinik_apotheke",
+      "name": "Klinik-Apotheke & Zentrallager",
+      "tier": "secondary",
+      "districtId": "d_klinik_komplex",
+      "buildingRef": "buildings/building_klinik_apotheke.json",
+      "center": [
+        196.0,
+        354.0
+      ],
+      "footprintMeters": [
+        16.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Gegenmittel, Medizin, Konserven",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": null,
+      "facadeStyle": "hospital_modern",
+      "enemyBudget": {
+        "min": 2,
+        "max": 5,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        -16.0,
+        13.0
+      ],
+      "newStructureSpec": "Neuer 2G-Westflügel für Krankenhaus-Zentralapotheke"
+    },
+    {
+      "id": "poi_rettungswache",
+      "name": "Rettungswache & RTW-Depot",
+      "tier": "secondary",
+      "districtId": "d_triage_vorplatz",
+      "buildingRef": "buildings/building_rettungswache.json",
+      "center": [
+        174.0,
+        274.0
+      ],
+      "footprintMeters": [
+        16.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Feldverbände, Fahrzeugteile, Medizin",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "RTW_GarageDoors",
+      "facadeStyle": "purpose_concrete",
+      "enemyBudget": {
+        "min": 2,
+        "max": 4,
+        "walkerWeight": 0.58,
+        "runnerWeight": 0.42
+      },
+      "labelOffset": [
+        -16.0,
+        12.0
+      ],
+      "newStructureSpec": "Neue 1G-Rettungswache mit 3 RTW-Einfahrten & Bereitschaftsraum"
+    },
+    {
+      "id": "poi_sanitaetshaus",
+      "name": "Sanitätshaus & Praxis-Pavillon",
+      "tier": "secondary",
+      "districtId": "d_triage_vorplatz",
+      "buildingRef": "buildings/building_sanitaetshaus.json",
+      "center": [
+        196.0,
+        198.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Medizin, Gegenmittel-Chance, Büro-Elektronik",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": null,
+      "facadeStyle": "plaster_modern",
+      "enemyBudget": {
+        "min": 1,
+        "max": 4,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      },
+      "labelOffset": [
+        -12.0,
+        -13.0
+      ],
+      "newStructureSpec": "Neues 2G-Ärztehaus gegenüber der Notaufnahme"
+    },
+    {
+      "id": "poi_energiezentrale",
+      "name": "Technikzentrale & Notstrom-Kesselhaus",
+      "tier": "secondary",
+      "districtId": "d_gewerbe_nord",
+      "buildingRef": "buildings/building_energiezentrale.json",
+      "center": [
+        332.0,
+        434.0
+      ],
+      "footprintMeters": [
+        16.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Werkbank-Material, Kraftstoff, Ersatzteile",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Klinik_ChimneyStack",
+      "facadeStyle": "industrial_concrete",
+      "enemyBudget": {
+        "min": 2,
+        "max": 4,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      },
+      "labelOffset": [
+        0.0,
+        12.0
+      ],
+      "newStructureSpec": "Neue 1G-Klinik-Energiezentrale mit Großgeneratoren"
+    },
+    {
+      "id": "poi_spedition_nord",
+      "name": "Spedition & Laderampe Nord",
+      "tier": "secondary",
+      "districtId": "d_gewerbe_nord",
+      "buildingRef": "buildings/building_spedition_nord.json",
+      "center": [
+        476.0,
+        474.0
+      ],
+      "footprintMeters": [
+        20.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Groß-Vorräte, Werkzeug, Fahrzeug-Teile",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Spedition_TruckBay",
+      "facadeStyle": "corrugated_industrial",
+      "enemyBudget": {
+        "min": 2,
+        "max": 5,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        0.0,
+        12.0
+      ],
+      "newStructureSpec": "Neue 1G-Speditionshalle direkt am Fahrzeug-Exfil Nord"
+    },
+    {
+      "id": "poi_verwaltung_ost",
+      "name": "Klinik-Verwaltung & Parkhaus-Wache",
+      "tier": "secondary",
+      "districtId": "d_gewerbe_ost",
+      "buildingRef": "buildings/building_verwaltung_ost.json",
+      "center": [
+        482.0,
+        214.0
+      ],
+      "footprintMeters": [
+        16.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "lootFocus": "Schlüsselkarten, Elektronik, Taktik-Loot",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": null,
+      "facadeStyle": "plaster_modern",
+      "enemyBudget": {
+        "min": 2,
+        "max": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      "labelOffset": [
+        0.0,
+        -13.0
+      ],
+      "newStructureSpec": "Neues 2G-Verwaltungsgebäude am Ost-Gewerbering"
+    }
+  ],
+  "pavedZones": [
+    {
+      "id": "pz_klinik_campus",
+      "name": "St. Elisabeth Klinik-Campus & Innenhöfe",
+      "kind": "commercial_yard",
+      "surface": "concrete",
+      "center": [
+        290.75,
+        350.5
+      ],
+      "sizeMeters": [
+        277.5,
+        211
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_klinik_hauptbau",
+      "polygon": [
+        [
+          152,
+          245
+        ],
+        [
+          429.5,
+          245
+        ],
+        [
+          429.5,
+          456
+        ],
+        [
+          152,
+          456
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_klinikallee_ew",
+        "r_klinik_ring_n"
+      ],
+      "containedBuildingIds": [
+        "poi_klinik_hauptbau",
+        "poi_klinik_nordfluegel",
+        "poi_pathologie_labor",
+        "poi_klinik_apotheke",
+        "poi_rettungswache",
+        "poi_energiezentrale",
+        "kl_pfoertner",
+        "kl_garage_n",
+        "kl_nebenbau_nw",
+        "kl_d_c1",
+        "kl_d_c2",
+        "kl_d_c3",
+        "kl_d_c4"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_kl_s",
+          "roadId": "r_klinikallee_ew",
+          "start": [
+            248,
+            245
+          ],
+          "end": [
+            248,
+            266
+          ],
+          "widthMeters": 8.0
+        },
+        {
+          "id": "acc_kl_w",
+          "roadId": "r_klinik_ring_n",
+          "start": [
+            152,
+            314
+          ],
+          "end": [
+            172,
+            314
+          ],
+          "widthMeters": 7.0
+        },
+        {
+          "id": "acc_kl_n",
+          "roadId": "r_klinik_ring_n",
+          "start": [
+            286,
+            462
+          ],
+          "end": [
+            286,
+            444
+          ],
+          "widthMeters": 7.0
+        }
+      ]
+    },
+    {
+      "id": "pz_triage_parkplatz",
+      "name": "Notaufnahme Besucher-Parkplatz & Triage-Zone",
+      "kind": "parking_lot",
+      "surface": "asphalt",
+      "center": [
+        196.0,
+        204.5
+      ],
+      "sizeMeters": [
+        96,
+        61
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_sanitaetshaus",
+      "polygon": [
+        [
+          148,
+          174
+        ],
+        [
+          244,
+          174
+        ],
+        [
+          244,
+          235
+        ],
+        [
+          148,
+          235
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_klinikallee_ew"
+      ],
+      "containedBuildingIds": [
+        "poi_sanitaetshaus",
+        "kl_triage_modul"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_triage_n",
+          "roadId": "r_klinikallee_ew",
+          "start": [
+            206,
+            235
+          ],
+          "end": [
+            206,
+            220
+          ],
+          "widthMeters": 7.5
+        }
+      ]
+    },
+    {
+      "id": "pz_helipad_apron",
+      "name": "Klinik-Helipad & Rettungs-Apron",
+      "kind": "commercial_yard",
+      "surface": "concrete",
+      "center": [
+        377.75,
+        223.38
+      ],
+      "sizeMeters": [
+        103.5,
+        91.25
+      ],
+      "rotationY": 0,
+      "linkedPoiId": null,
+      "polygon": [
+        [
+          326,
+          177.75
+        ],
+        [
+          429.5,
+          177.75
+        ],
+        [
+          429.5,
+          269
+        ],
+        [
+          326,
+          269
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_helipad_zufahrt",
+        "r_klinikallee_ew",
+        "r_gewerbering_ns"
+      ],
+      "containedBuildingIds": [
+        "kl_heliwache",
+        "kl_d_c7"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_heli_s",
+          "roadId": "r_helipad_zufahrt",
+          "start": [
+            364,
+            178
+          ],
+          "end": [
+            364,
+            194
+          ],
+          "widthMeters": 7.0
+        },
+        {
+          "id": "acc_heli_e",
+          "roadId": "r_gewerbering_ns",
+          "start": [
+            429.5,
+            224
+          ],
+          "end": [
+            412,
+            224
+          ],
+          "widthMeters": 6.5
+        }
+      ]
+    },
+    {
+      "id": "pz_gewerbehof_ost",
+      "name": "Gewerbepark Ost (Medizintechnik-Hof)",
+      "kind": "commercial_yard",
+      "surface": "asphalt",
+      "center": [
+        475.25,
+        361.0
+      ],
+      "sizeMeters": [
+        73.5,
+        110
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_gewerbe_medtech",
+      "polygon": [
+        [
+          438.5,
+          306
+        ],
+        [
+          512,
+          306
+        ],
+        [
+          512,
+          416
+        ],
+        [
+          438.5,
+          416
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_gewerbering_ns",
+        "r_ost_logistik"
+      ],
+      "containedBuildingIds": [
+        "poi_gewerbe_medtech",
+        "kl_gew_box1",
+        "kl_d_c8"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_gew_w",
+          "roadId": "r_gewerbering_ns",
+          "start": [
+            438.5,
+            344
+          ],
+          "end": [
+            454,
+            344
+          ],
+          "widthMeters": 7.5
+        }
+      ]
+    },
+    {
+      "id": "pz_spedition_nord",
+      "name": "Speditionshof & Laderampe Nord",
+      "kind": "commercial_yard",
+      "surface": "asphalt",
+      "center": [
+        476.25,
+        461.0
+      ],
+      "sizeMeters": [
+        75.5,
+        82
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_spedition_nord",
+      "polygon": [
+        [
+          438.5,
+          420
+        ],
+        [
+          514,
+          420
+        ],
+        [
+          514,
+          502
+        ],
+        [
+          438.5,
+          502
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_gewerbering_ns"
+      ],
+      "containedBuildingIds": [
+        "poi_spedition_nord",
+        "kl_gew_box2",
+        "kl_d_c9",
+        "kl_d_c10"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_sped_w",
+          "roadId": "r_gewerbering_ns",
+          "start": [
+            438.5,
+            474
+          ],
+          "end": [
+            454,
+            474
+          ],
+          "widthMeters": 8.0
+        }
+      ]
+    },
+    {
+      "id": "pz_verwaltung_hof",
+      "name": "Verwaltungs- & Parkhaus-Hof SO",
+      "kind": "parking_lot",
+      "surface": "asphalt",
+      "center": [
+        478.25,
+        173.88
+      ],
+      "sizeMeters": [
+        79.5,
+        124.25
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_verwaltung_ost",
+      "polygon": [
+        [
+          438.5,
+          111.75
+        ],
+        [
+          518,
+          111.75
+        ],
+        [
+          518,
+          236
+        ],
+        [
+          438.5,
+          236
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_gewerbering_ns",
+        "r_gewerbe_suedost"
+      ],
+      "containedBuildingIds": [
+        "poi_verwaltung_ost",
+        "kl_garage_so",
+        "kl_d_c11",
+        "kl_d_c12"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_verw_w",
+          "roadId": "r_gewerbering_ns",
+          "start": [
+            438.5,
+            196
+          ],
+          "end": [
+            454,
+            196
+          ],
+          "widthMeters": 7.0
+        }
+      ]
+    }
+  ],
+  "archetypeBuildings": [
+    {
+      "id": "kl_pfoertner",
+      "archetypeId": "arch_pfoertner_kiosk",
+      "reuseFromMap01": false,
+      "districtId": "d_triage_vorplatz",
+      "center": [
+        214.0,
+        260.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "hospital_modern",
+      "damageLevel": "cracked",
+      "clutterSeed": 4001,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_klinik_campus"
+    },
+    {
+      "id": "kl_triage_modul",
+      "archetypeId": "arch_klinik_nebenbau",
+      "reuseFromMap01": false,
+      "districtId": "d_triage_vorplatz",
+      "center": [
+        174.0,
+        218.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "hospital_modern",
+      "damageLevel": "boarded",
+      "clutterSeed": 4002,
+      "lotType": "clinic_annex",
+      "pavedZoneId": "pz_triage_parkplatz"
+    },
+    {
+      "id": "kl_heliwache",
+      "archetypeId": "arch_pfoertner_kiosk",
+      "reuseFromMap01": false,
+      "districtId": "d_helipad_park",
+      "center": [
+        392.0,
+        238.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "cracked",
+      "clutterSeed": 4003,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_helipad_apron"
+    },
+    {
+      "id": "kl_gew_box1",
+      "archetypeId": "arch_gewerbe_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_ost",
+      "center": [
+        482.0,
+        378.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "cracked",
+      "clutterSeed": 4004,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_gewerbehof_ost"
+    },
+    {
+      "id": "kl_gew_box2",
+      "archetypeId": "arch_gewerbe_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_nord",
+      "center": [
+        462.0,
+        434.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "intact",
+      "clutterSeed": 4005,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_spedition_nord"
+    },
+    {
+      "id": "kl_garage_n",
+      "archetypeId": "arch_garage_doppel",
+      "reuseFromMap01": true,
+      "districtId": "d_gewerbe_nord",
+      "center": [
+        376.0,
+        434.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_slate",
+      "damageLevel": "intact",
+      "clutterSeed": 4006,
+      "lotType": "garage_annex",
+      "pavedZoneId": "pz_klinik_campus"
+    },
+    {
+      "id": "kl_garage_so",
+      "archetypeId": "arch_garage_doppel",
+      "reuseFromMap01": true,
+      "districtId": "d_gewerbe_ost",
+      "center": [
+        458.0,
+        166.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 4007,
+      "lotType": "garage_annex",
+      "pavedZoneId": "pz_verwaltung_hof"
+    },
+    {
+      "id": "kl_nebenbau_nw",
+      "archetypeId": "arch_klinik_nebenbau",
+      "reuseFromMap01": false,
+      "districtId": "d_klinik_komplex",
+      "center": [
+        234.0,
+        412.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "hospital_modern",
+      "damageLevel": "cracked",
+      "clutterSeed": 4008,
+      "lotType": "clinic_annex",
+      "pavedZoneId": "pz_klinik_campus"
+    },
+    {
+      "id": "kl_wohn_w1",
+      "archetypeId": "arch_mfh_eckhaus_2g",
+      "reuseFromMap01": true,
+      "districtId": "d_triage_vorplatz",
+      "center": [
+        116.0,
+        286.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "plaster_sage",
+      "damageLevel": "cracked",
+      "clutterSeed": 4100,
+      "lotType": "main_street",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinik_ring_n",
+      "lotPolygon": [
+        [
+          142.2,
+          277.0
+        ],
+        [
+          142.2,
+          295.0
+        ],
+        [
+          106.8,
+          295.0
+        ],
+        [
+          106.8,
+          277.0
+        ]
+      ],
+      "gardenGate": [
+        106.8,
+        286.0
+      ],
+      "walkway": {
+        "start": [
+          142.2,
+          286.0
+        ],
+        "end": [
+          122.0,
+          286.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kl_wohn_w2",
+      "archetypeId": "arch_mfh_eckhaus_2g",
+      "reuseFromMap01": true,
+      "districtId": "d_triage_vorplatz",
+      "center": [
+        116.0,
+        336.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "historic_cream",
+      "damageLevel": "intact",
+      "clutterSeed": 4101,
+      "lotType": "main_street",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinik_ring_n",
+      "lotPolygon": [
+        [
+          142.2,
+          327.0
+        ],
+        [
+          142.2,
+          345.0
+        ],
+        [
+          106.8,
+          345.0
+        ],
+        [
+          106.8,
+          327.0
+        ]
+      ],
+      "gardenGate": [
+        106.8,
+        336.0
+      ],
+      "walkway": {
+        "start": [
+          142.2,
+          336.0
+        ],
+        "end": [
+          122.0,
+          336.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kl_wohn_w3",
+      "archetypeId": "arch_efh_bungalow",
+      "reuseFromMap01": true,
+      "districtId": "d_triage_vorplatz",
+      "center": [
+        112.0,
+        206.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "plaster_terracotta",
+      "damageLevel": "cracked",
+      "clutterSeed": 4102,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinikallee_ew",
+      "lotPolygon": [
+        [
+          104.0,
+          232.6
+        ],
+        [
+          120.0,
+          232.6
+        ],
+        [
+          120.0,
+          197.8
+        ],
+        [
+          104.0,
+          197.8
+        ]
+      ],
+      "gardenGate": [
+        112.0,
+        197.8
+      ],
+      "walkway": {
+        "start": [
+          106.2,
+          232.6
+        ],
+        "end": [
+          106.2,
+          211.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          117.8,
+          235.0
+        ],
+        "end": [
+          117.8,
+          211.15
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_wohn_w4",
+      "archetypeId": "arch_efh_bungalow",
+      "reuseFromMap01": true,
+      "districtId": "d_triage_vorplatz",
+      "center": [
+        76.0,
+        206.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "intact",
+      "clutterSeed": 4103,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinikallee_ew",
+      "lotPolygon": [
+        [
+          68.0,
+          232.6
+        ],
+        [
+          84.0,
+          232.6
+        ],
+        [
+          84.0,
+          197.8
+        ],
+        [
+          68.0,
+          197.8
+        ]
+      ],
+      "gardenGate": [
+        76.0,
+        197.8
+      ],
+      "walkway": {
+        "start": [
+          70.2,
+          232.6
+        ],
+        "end": [
+          70.2,
+          211.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          81.8,
+          235.0
+        ],
+        "end": [
+          81.8,
+          211.15
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_wohn_n1",
+      "archetypeId": "arch_klinik_nebenbau",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_nord",
+      "center": [
+        254.0,
+        496.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "hospital_modern",
+      "damageLevel": "cracked",
+      "clutterSeed": 4104,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinik_ring_n",
+      "lotPolygon": [
+        [
+          247.06,
+          468.28
+        ],
+        [
+          265.83,
+          469.99
+        ],
+        [
+          262.59,
+          505.63
+        ],
+        [
+          243.82,
+          503.92
+        ]
+      ],
+      "gardenGate": [
+        253.2,
+        504.78
+      ],
+      "walkway": {
+        "start": [
+          249.25,
+          468.48
+        ],
+        "end": [
+          247.31,
+          489.76
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          263.8,
+          468.0
+        ],
+        "end": [
+          261.72,
+          490.91
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_wohn_n2",
+      "archetypeId": "arch_klinik_nebenbau",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_nord",
+      "center": [
+        312.0,
+        496.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "hospital_modern",
+      "damageLevel": "intact",
+      "clutterSeed": 4105,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinik_ring_n",
+      "lotPolygon": [
+        [
+          298.37,
+          470.02
+        ],
+        [
+          317.48,
+          467.18
+        ],
+        [
+          322.9,
+          503.65
+        ],
+        [
+          303.79,
+          506.5
+        ]
+      ],
+      "gardenGate": [
+        313.35,
+        505.08
+      ],
+      "walkway": {
+        "start": [
+          300.55,
+          469.7
+        ],
+        "end": [
+          303.74,
+          491.19
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          315.04,
+          465.73
+        ],
+        "end": [
+          318.48,
+          488.84
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_wohn_n3",
+      "archetypeId": "arch_gewerbe_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_nord",
+      "center": [
+        404.0,
+        502.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "cracked",
+      "clutterSeed": 4106,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_gewerbering_ns",
+      "lotPolygon": [
+        [
+          427.1,
+          493.0
+        ],
+        [
+          427.1,
+          511.0
+        ],
+        [
+          395.8,
+          511.0
+        ],
+        [
+          395.8,
+          493.0
+        ]
+      ],
+      "gardenGate": [
+        395.8,
+        502.0
+      ],
+      "walkway": {
+        "start": [
+          427.1,
+          495.2
+        ],
+        "end": [
+          409.0,
+          495.2
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          429.5,
+          508.8
+        ],
+        "end": [
+          409.15,
+          508.8
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_wohn_s1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_helipad_park",
+      "center": [
+        326.0,
+        148.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "plaster_sage",
+      "damageLevel": "intact",
+      "clutterSeed": 4107,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_helipad_zufahrt",
+      "lotPolygon": [
+        [
+          318.0,
+          168.45
+        ],
+        [
+          334.0,
+          168.45
+        ],
+        [
+          334.0,
+          139.8
+        ],
+        [
+          318.0,
+          139.8
+        ]
+      ],
+      "gardenGate": [
+        326.0,
+        139.8
+      ],
+      "walkway": {
+        "start": [
+          320.2,
+          168.45
+        ],
+        "end": [
+          320.2,
+          153.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          331.8,
+          170.25
+        ],
+        "end": [
+          331.8,
+          153.15
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_wohn_s2",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_helipad_park",
+      "center": [
+        366.0,
+        148.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "cracked",
+      "clutterSeed": 4108,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_helipad_zufahrt",
+      "lotPolygon": [
+        [
+          358.0,
+          168.45
+        ],
+        [
+          374.0,
+          168.45
+        ],
+        [
+          374.0,
+          139.8
+        ],
+        [
+          358.0,
+          139.8
+        ]
+      ],
+      "gardenGate": [
+        366.0,
+        139.8
+      ],
+      "walkway": {
+        "start": [
+          360.2,
+          168.45
+        ],
+        "end": [
+          360.2,
+          153.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          371.8,
+          170.25
+        ],
+        "end": [
+          371.8,
+          153.15
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_wohn_s3",
+      "archetypeId": "arch_garage_doppel",
+      "reuseFromMap01": true,
+      "districtId": "d_helipad_park",
+      "center": [
+        404.0,
+        148.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_slate",
+      "damageLevel": "intact",
+      "clutterSeed": 4109,
+      "lotType": "garage_annex",
+      "pavedZoneId": null,
+      "frontRoadId": "r_helipad_zufahrt",
+      "lotPolygon": [
+        [
+          397.0,
+          168.45
+        ],
+        [
+          411.0,
+          168.45
+        ],
+        [
+          411.0,
+          140.8
+        ],
+        [
+          397.0,
+          140.8
+        ]
+      ],
+      "gardenGate": [
+        404.0,
+        140.8
+      ],
+      "walkway": {
+        "start": [
+          399.2,
+          168.45
+        ],
+        "end": [
+          399.2,
+          152.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          408.8,
+          170.25
+        ],
+        "end": [
+          408.8,
+          152.15
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_d_c1",
+      "archetypeId": "arch_klinik_nebenbau",
+      "reuseFromMap01": false,
+      "districtId": "d_klinik_komplex",
+      "center": [
+        204.0,
+        314.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "hospital_modern",
+      "damageLevel": "cracked",
+      "clutterSeed": 7000,
+      "lotType": "clinic_annex",
+      "pavedZoneId": "pz_klinik_campus"
+    },
+    {
+      "id": "kl_d_c2",
+      "archetypeId": "arch_klinik_nebenbau",
+      "reuseFromMap01": false,
+      "districtId": "d_klinik_komplex",
+      "center": [
+        332.0,
+        376.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "hospital_modern",
+      "damageLevel": "intact",
+      "clutterSeed": 7001,
+      "lotType": "clinic_annex",
+      "pavedZoneId": "pz_klinik_campus"
+    },
+    {
+      "id": "kl_d_c3",
+      "archetypeId": "arch_klinik_nebenbau",
+      "reuseFromMap01": false,
+      "districtId": "d_klinik_komplex",
+      "center": [
+        386.0,
+        376.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "hospital_modern",
+      "damageLevel": "cracked",
+      "clutterSeed": 7002,
+      "lotType": "clinic_annex",
+      "pavedZoneId": "pz_klinik_campus"
+    },
+    {
+      "id": "kl_d_c4",
+      "archetypeId": "arch_pfoertner_kiosk",
+      "reuseFromMap01": false,
+      "districtId": "d_klinik_komplex",
+      "center": [
+        392.0,
+        326.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "hospital_modern",
+      "damageLevel": "intact",
+      "clutterSeed": 7003,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_klinik_campus"
+    },
+    {
+      "id": "kl_d_c7",
+      "archetypeId": "arch_pfoertner_kiosk",
+      "reuseFromMap01": false,
+      "districtId": "d_helipad_park",
+      "center": [
+        342.0,
+        196.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "cracked",
+      "clutterSeed": 7006,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_helipad_apron"
+    },
+    {
+      "id": "kl_d_c8",
+      "archetypeId": "arch_gewerbe_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_ost",
+      "center": [
+        462.0,
+        318.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "intact",
+      "clutterSeed": 7007,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_gewerbehof_ost"
+    },
+    {
+      "id": "kl_d_c9",
+      "archetypeId": "arch_gewerbe_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_nord",
+      "center": [
+        496.0,
+        434.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "cracked",
+      "clutterSeed": 7008,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_spedition_nord"
+    },
+    {
+      "id": "kl_d_c10",
+      "archetypeId": "arch_pfoertner_kiosk",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_nord",
+      "center": [
+        452.0,
+        492.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "concrete_panel",
+      "damageLevel": "intact",
+      "clutterSeed": 7009,
+      "lotType": "utility_kiosk",
+      "pavedZoneId": "pz_spedition_nord"
+    },
+    {
+      "id": "kl_d_c11",
+      "archetypeId": "arch_gewerbe_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_ost",
+      "center": [
+        496.0,
+        166.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "cracked",
+      "clutterSeed": 7010,
+      "lotType": "industrial_yard",
+      "pavedZoneId": "pz_verwaltung_hof"
+    },
+    {
+      "id": "kl_d_c12",
+      "archetypeId": "arch_garage_doppel",
+      "reuseFromMap01": true,
+      "districtId": "d_gewerbe_ost",
+      "center": [
+        462.0,
+        130.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_slate",
+      "damageLevel": "intact",
+      "clutterSeed": 7011,
+      "lotType": "garage_annex",
+      "pavedZoneId": "pz_verwaltung_hof"
+    },
+    {
+      "id": "kl_d_w1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_triage_vorplatz",
+      "center": [
+        76.0,
+        274.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "cracked",
+      "clutterSeed": 8000,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinikallee_ew",
+      "lotPolygon": [
+        [
+          68.7,
+          247.4
+        ],
+        [
+          83.3,
+          247.4
+        ],
+        [
+          83.3,
+          281.4
+        ],
+        [
+          68.7,
+          281.4
+        ]
+      ],
+      "gardenGate": [
+        76.0,
+        281.4
+      ],
+      "walkway": {
+        "start": [
+          70.9,
+          247.4
+        ],
+        "end": [
+          70.9,
+          269.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          81.1,
+          245.0
+        ],
+        "end": [
+          81.1,
+          268.85
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_d_w2",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_triage_vorplatz",
+      "center": [
+        112.0,
+        268.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "plaster_sage",
+      "damageLevel": "intact",
+      "clutterSeed": 8001,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinikallee_ew",
+      "lotPolygon": [
+        [
+          104.7,
+          247.4
+        ],
+        [
+          119.3,
+          247.4
+        ],
+        [
+          119.3,
+          275.4
+        ],
+        [
+          104.7,
+          275.4
+        ]
+      ],
+      "gardenGate": [
+        112.0,
+        275.4
+      ],
+      "walkway": {
+        "start": [
+          106.9,
+          247.4
+        ],
+        "end": [
+          106.9,
+          263.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          117.1,
+          245.0
+        ],
+        "end": [
+          117.1,
+          262.85
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_d_w3",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_klinik_komplex",
+      "center": [
+        116.0,
+        376.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "historic_cream",
+      "damageLevel": "intact",
+      "clutterSeed": 8002,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinik_ring_n",
+      "lotPolygon": [
+        [
+          139.95,
+          359.63
+        ],
+        [
+          145.0,
+          375.89
+        ],
+        [
+          109.98,
+          386.79
+        ],
+        [
+          104.92,
+          370.53
+        ]
+      ],
+      "gardenGate": [
+        107.45,
+        378.66
+      ],
+      "walkway": {
+        "start": [
+          140.6,
+          361.73
+        ],
+        "end": [
+          120.38,
+          368.02
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          146.07,
+          373.26
+        ],
+        "end": [
+          124.28,
+          380.04
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_d_w4",
+      "archetypeId": "arch_efh_bungalow",
+      "reuseFromMap01": true,
+      "districtId": "d_klinik_komplex",
+      "center": [
+        128.0,
+        418.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "plaster_terracotta",
+      "damageLevel": "cracked",
+      "clutterSeed": 8003,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinik_ring_n",
+      "lotPolygon": [
+        [
+          152.92,
+          401.33
+        ],
+        [
+          157.98,
+          417.59
+        ],
+        [
+          121.98,
+          428.79
+        ],
+        [
+          116.92,
+          412.53
+        ]
+      ],
+      "gardenGate": [
+        119.45,
+        420.66
+      ],
+      "walkway": {
+        "start": [
+          153.57,
+          403.43
+        ],
+        "end": [
+          132.38,
+          410.02
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          159.04,
+          414.96
+        ],
+        "end": [
+          136.28,
+          422.04
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_d_n1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_gewerbe_nord",
+      "center": [
+        214.0,
+        492.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "intact",
+      "clutterSeed": 8004,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinik_ring_n",
+      "lotPolygon": [
+        [
+          208.71,
+          464.8
+        ],
+        [
+          224.11,
+          466.2
+        ],
+        [
+          220.98,
+          500.59
+        ],
+        [
+          205.59,
+          499.19
+        ]
+      ],
+      "gardenGate": [
+        213.28,
+        499.89
+      ],
+      "walkway": {
+        "start": [
+          210.9,
+          465.0
+        ],
+        "end": [
+          208.99,
+          486.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          222.08,
+          464.21
+        ],
+        "end": [
+          220.02,
+          486.85
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_d_n2",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_gewerbe_nord",
+      "center": [
+        284.0,
+        496.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "plaster_sage",
+      "damageLevel": "intact",
+      "clutterSeed": 8005,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinik_ring_n",
+      "lotPolygon": [
+        [
+          278.5,
+          471.14
+        ],
+        [
+          293.89,
+          472.54
+        ],
+        [
+          290.98,
+          504.59
+        ],
+        [
+          275.59,
+          503.19
+        ]
+      ],
+      "gardenGate": [
+        283.28,
+        503.89
+      ],
+      "walkway": {
+        "start": [
+          280.69,
+          471.34
+        ],
+        "end": [
+          278.99,
+          490.0
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kl_d_n3",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_gewerbe_nord",
+      "center": [
+        348.0,
+        492.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "historic_cream",
+      "damageLevel": "cracked",
+      "clutterSeed": 8006,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinik_ring_n",
+      "lotPolygon": [
+        [
+          335.85,
+          464.45
+        ],
+        [
+          351.61,
+          462.11
+        ],
+        [
+          357.09,
+          498.97
+        ],
+        [
+          341.33,
+          501.31
+        ]
+      ],
+      "gardenGate": [
+        349.21,
+        500.14
+      ],
+      "walkway": {
+        "start": [
+          338.02,
+          464.13
+        ],
+        "end": [
+          341.44,
+          487.08
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          349.17,
+          460.65
+        ],
+        "end": [
+          352.83,
+          485.24
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_d_n4",
+      "archetypeId": "arch_gewerbe_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_nord",
+      "center": [
+        404.0,
+        468.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "intact",
+      "clutterSeed": 8007,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_gewerbering_ns",
+      "lotPolygon": [
+        [
+          427.1,
+          460.7
+        ],
+        [
+          427.1,
+          475.3
+        ],
+        [
+          396.6,
+          475.3
+        ],
+        [
+          396.6,
+          460.7
+        ]
+      ],
+      "gardenGate": [
+        396.6,
+        468.0
+      ],
+      "walkway": {
+        "start": [
+          427.1,
+          462.9
+        ],
+        "end": [
+          409.0,
+          462.9
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          429.5,
+          473.1
+        ],
+        "end": [
+          409.15,
+          473.1
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_d_n5",
+      "archetypeId": "arch_gewerbe_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_nord",
+      "center": [
+        404.0,
+        534.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "intact",
+      "clutterSeed": 8008,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_gewerbering_ns",
+      "lotPolygon": [
+        [
+          427.1,
+          526.7
+        ],
+        [
+          427.1,
+          541.3
+        ],
+        [
+          396.6,
+          541.3
+        ],
+        [
+          396.6,
+          526.7
+        ]
+      ],
+      "gardenGate": [
+        396.6,
+        534.0
+      ],
+      "walkway": {
+        "start": [
+          427.1,
+          528.9
+        ],
+        "end": [
+          409.0,
+          528.9
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          429.5,
+          539.1
+        ],
+        "end": [
+          409.15,
+          539.1
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_d_n6",
+      "archetypeId": "arch_gewerbe_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_nord",
+      "center": [
+        470.0,
+        524.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "cracked",
+      "clutterSeed": 8009,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_gewerbering_ns",
+      "lotPolygon": [
+        [
+          440.9,
+          515.7
+        ],
+        [
+          440.9,
+          532.3
+        ],
+        [
+          477.4,
+          532.3
+        ],
+        [
+          477.4,
+          515.7
+        ]
+      ],
+      "gardenGate": [
+        477.4,
+        524.0
+      ],
+      "walkway": {
+        "start": [
+          440.9,
+          517.9
+        ],
+        "end": [
+          465.0,
+          517.9
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          438.5,
+          530.1
+        ],
+        "end": [
+          464.85,
+          530.1
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_d_s2",
+      "archetypeId": "arch_efh_bungalow",
+      "reuseFromMap01": true,
+      "districtId": "d_triage_vorplatz",
+      "center": [
+        234.0,
+        134.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "plaster_terracotta",
+      "damageLevel": "intact",
+      "clutterSeed": 8011,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinikpark_sued",
+      "lotPolygon": [
+        [
+          221.64,
+          142.18
+        ],
+        [
+          237.88,
+          148.31
+        ],
+        [
+          245.37,
+          128.46
+        ],
+        [
+          229.13,
+          122.33
+        ]
+      ],
+      "gardenGate": [
+        237.25,
+        125.4
+      ],
+      "walkway": {
+        "start": [
+          229.76,
+          145.25
+        ],
+        "end": [
+          231.6,
+          140.36
+        ],
+        "widthMeters": 1.5
+      }
+    },
+    {
+      "id": "kl_d_s3",
+      "archetypeId": "arch_efh_satteldach_a",
+      "reuseFromMap01": true,
+      "districtId": "d_helipad_park",
+      "center": [
+        404.0,
+        114.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "historic_cream",
+      "damageLevel": "cracked",
+      "clutterSeed": 8012,
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_gewerbering_ns",
+      "lotPolygon": [
+        [
+          427.1,
+          106.7
+        ],
+        [
+          427.1,
+          121.3
+        ],
+        [
+          396.6,
+          121.3
+        ],
+        [
+          396.6,
+          106.7
+        ]
+      ],
+      "gardenGate": [
+        396.6,
+        114.0
+      ],
+      "walkway": {
+        "start": [
+          427.1,
+          108.9
+        ],
+        "end": [
+          409.0,
+          108.9
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          429.5,
+          119.1
+        ],
+        "end": [
+          409.15,
+          119.1
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_d_o1",
+      "archetypeId": "arch_gewerbe_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_ost",
+      "center": [
+        536.0,
+        368.0
+      ],
+      "footprintMeters": [
+        14.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "intact",
+      "clutterSeed": 8013,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_ost_logistik",
+      "lotPolygon": [
+        [
+          519.25,
+          376.3
+        ],
+        [
+          519.25,
+          359.7
+        ],
+        [
+          543.4,
+          359.7
+        ],
+        [
+          543.4,
+          376.3
+        ]
+      ],
+      "gardenGate": [
+        543.4,
+        368.0
+      ],
+      "walkway": {
+        "start": [
+          519.25,
+          374.1
+        ],
+        "end": [
+          531.0,
+          374.1
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          519.25,
+          361.9
+        ],
+        "end": [
+          530.85,
+          361.9
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_d_o2",
+      "archetypeId": "arch_gewerbe_halle_klein",
+      "reuseFromMap01": false,
+      "districtId": "d_gewerbe_ost",
+      "center": [
+        538.0,
+        286.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "corrugated_industrial",
+      "damageLevel": "intact",
+      "clutterSeed": 8014,
+      "lotType": "industrial_yard",
+      "pavedZoneId": null,
+      "frontRoadId": "r_klinikallee_ew",
+      "lotPolygon": [
+        [
+          517.78,
+          306.96
+        ],
+        [
+          533.74,
+          314.81
+        ],
+        [
+          550.19,
+          281.37
+        ],
+        [
+          534.23,
+          273.52
+        ]
+      ],
+      "gardenGate": [
+        542.21,
+        277.44
+      ],
+      "walkway": {
+        "start": [
+          519.76,
+          307.93
+        ],
+        "end": [
+          528.85,
+          289.45
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          530.71,
+          315.99
+        ],
+        "end": [
+          540.79,
+          295.49
+        ],
+        "widthMeters": 3.2
+      }
+    },
+    {
+      "id": "kl_d_o3",
+      "archetypeId": "arch_garage_doppel",
+      "reuseFromMap01": true,
+      "districtId": "d_gewerbe_ost",
+      "center": [
+        482.0,
+        84.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 8015,
+      "lotType": "garage_annex",
+      "pavedZoneId": null,
+      "frontRoadId": "r_gewerbe_suedost",
+      "lotPolygon": [
+        [
+          475.7,
+          102.45
+        ],
+        [
+          488.3,
+          102.45
+        ],
+        [
+          488.3,
+          77.6
+        ],
+        [
+          475.7,
+          77.6
+        ]
+      ],
+      "gardenGate": [
+        482.0,
+        77.6
+      ],
+      "walkway": {
+        "start": [
+          477.9,
+          102.45
+        ],
+        "end": [
+          477.9,
+          88.0
+        ],
+        "widthMeters": 1.5
+      },
+      "driveway": {
+        "start": [
+          486.1,
+          104.25
+        ],
+        "end": [
+          486.1,
+          88.15
+        ],
+        "widthMeters": 3.2
+      }
+    }
+  ],
+  "playerSpawns": [
+    {
+      "id": "sp_west_allee",
+      "name": "Klinik-Allee West",
+      "position": [
+        56,
+        240
+      ],
+      "facingDegrees": 90,
+      "districtId": "d_triage_vorplatz"
+    },
+    {
+      "id": "sp_sw_park",
+      "name": "Klinikpark Südwest",
+      "position": [
+        112,
+        92
+      ],
+      "facingDegrees": 45,
+      "districtId": "d_triage_vorplatz"
+    },
+    {
+      "id": "sp_so_ring",
+      "name": "Südost-Gewerbering",
+      "position": [
+        518,
+        108
+      ],
+      "facingDegrees": 315,
+      "districtId": "d_gewerbe_ost"
+    },
+    {
+      "id": "sp_nw_wald",
+      "name": "Nordwest-Waldweg",
+      "position": [
+        108,
+        492
+      ],
+      "facingDegrees": 135,
+      "districtId": "d_klinik_komplex"
+    }
+  ],
+  "exfils": [
+    {
+      "id": "ex_quiet_laderampe",
+      "name": "Laderampe Nord (Fahrzeug)",
+      "kind": "quiet_edge",
+      "position": [
+        434,
+        550
+      ],
+      "radiusMeters": 4.5,
+      "countdownSeconds": 9.0,
+      "alarmNoiseRadiusMeters": 0.0,
+      "labelOffset": [
+        0,
+        -16
+      ]
+    },
+    {
+      "id": "ex_quiet_ost_umgehung",
+      "name": "Gewerbe-Ost Ausfahrt (Fahrzeug)",
+      "kind": "quiet_edge",
+      "position": [
+        548,
+        330
+      ],
+      "radiusMeters": 4.5,
+      "countdownSeconds": 9.0,
+      "alarmNoiseRadiusMeters": 0.0,
+      "labelOffset": [
+        -20,
+        16
+      ]
+    },
+    {
+      "id": "ex_loud_helipad",
+      "name": "Klinik-Helipad (Laut)",
+      "kind": "loud_early",
+      "position": [
+        364,
+        224
+      ],
+      "radiusMeters": 4.5,
+      "countdownSeconds": 12.0,
+      "alarmNoiseRadiusMeters": 65.0,
+      "labelOffset": [
+        0,
+        -22
+      ]
+    },
+    {
+      "id": "ex_loud_notaufnahme",
+      "name": "Notaufnahme-Sirene (Laut)",
+      "kind": "loud_early",
+      "position": [
+        248,
+        274
+      ],
+      "radiusMeters": 4.2,
+      "countdownSeconds": 12.0,
+      "alarmNoiseRadiusMeters": 60.0,
+      "labelOffset": [
+        -18,
+        -14
+      ]
+    }
+  ],
+  "storytellingVignettes": [
+    {
+      "id": "vig_notaufnahme_triage",
+      "category": "triage_medical",
+      "name": "Große Triage-Zeltstadt & 4 RTW vor Notaufnahme",
+      "center": [
+        248,
+        286
+      ],
+      "radiusMeters": 22.0
+    },
+    {
+      "id": "vig_klinik_stau",
+      "category": "evac_traffic_jam",
+      "name": "Blockierte Patienten- & Krankenwagen-Kolonne",
+      "center": [
+        168,
+        240
+      ],
+      "radiusMeters": 20.0
+    },
+    {
+      "id": "vig_triage_parkplatz",
+      "category": "triage_medical",
+      "name": "Evakuierungs-Sammelplatz & Feldbetten",
+      "center": [
+        214,
+        214
+      ],
+      "radiusMeters": 18.0
+    },
+    {
+      "id": "vig_helipad_sperre",
+      "category": "quarantine_roadblock",
+      "name": "Abgebrochene Heli-Evakuierung & Absperrung",
+      "center": [
+        356,
+        250
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_innen_hof",
+      "category": "triage_medical",
+      "name": "Klinik-Innenhof Quarantäne-Schleuse",
+      "center": [
+        264,
+        344
+      ],
+      "radiusMeters": 14.0
+    },
+    {
+      "id": "vig_spedition_hof",
+      "category": "commercial_yard",
+      "name": "Med-Paletten & Gabelstapler Laderampe Nord",
+      "center": [
+        456,
+        460
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_medtech_hof",
+      "category": "commercial_yard",
+      "name": "Liefer-LKW & Container Gewerbepark Ost",
+      "center": [
+        464,
+        368
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_west_sperre",
+      "category": "quarantine_roadblock",
+      "name": "Militär-Abriegelung Klinik-Allee West",
+      "center": [
+        108,
+        240
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_ost_sperre",
+      "category": "quarantine_roadblock",
+      "name": "Sperr-Schranke Ost-Ausfahrt",
+      "center": [
+        512,
+        312
+      ],
+      "radiusMeters": 15.0
+    },
+    {
+      "id": "vig_park_camp",
+      "category": "survivor_camp",
+      "name": "Überlebenden-Camp im Klinikpark Süd",
+      "center": [
+        220,
+        144
+      ],
+      "radiusMeters": 16.0
+    },
+    {
+      "id": "vig_nord_camp",
+      "category": "survivor_camp",
+      "name": "Späher-Lager am Klinik-Nordwald",
+      "center": [
+        174,
+        474
+      ],
+      "radiusMeters": 14.0
+    }
+  ],
+  "dressingZones": [
+    {
+      "id": "dz_forest_nw",
+      "kind": "forest_edge",
+      "center": [
+        64,
+        520
+      ],
+      "radiusMeters": 74.0,
+      "density": 0.9
+    },
+    {
+      "id": "dz_forest_ne",
+      "kind": "forest_edge",
+      "center": [
+        544,
+        536
+      ],
+      "radiusMeters": 68.0,
+      "density": 0.88
+    },
+    {
+      "id": "dz_forest_sw",
+      "kind": "forest_edge",
+      "center": [
+        68,
+        76
+      ],
+      "radiusMeters": 76.0,
+      "density": 0.9
+    },
+    {
+      "id": "dz_forest_se",
+      "kind": "forest_edge",
+      "center": [
+        548,
+        72
+      ],
+      "radiusMeters": 68.0,
+      "density": 0.88
+    },
+    {
+      "id": "dz_klinikpark",
+      "kind": "park_trees",
+      "center": [
+        230,
+        128
+      ],
+      "radiusMeters": 62.0,
+      "density": 0.78
+    }
+  ],
+  "worldDetails": {
+    "minReliefMeters": 14.0
+  }
+}
