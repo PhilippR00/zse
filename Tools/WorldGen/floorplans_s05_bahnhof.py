@@ -499,7 +499,6 @@ def build_pois(world: dict, meta: dict) -> dict[str, dict]:
                     {"x": 0, "z": 4, "dir": "W", "kind": "WIN_SHOP"},
                     {"x": 0, "z": 5, "dir": "W", "kind": "WIN_SHOP"},
                     {"x": 4, "z": 5, "dir": "E", "kind": "D_INT"},
-                    {"x": 5, "z": 4, "dir": "S", "kind": "D_INT"},
                 ] + rails_f2,
                 "anchors": [
                     {"x": 6, "z": 5, "kind": "LOOT_TECH", "label": "Zugfunk-Zentrale"},

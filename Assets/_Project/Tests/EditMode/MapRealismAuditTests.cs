@@ -2669,9 +2669,24 @@ namespace ZSE.Tests.EditMode
                 }
             }
 
+            var dressingItems = new List<Transform>();
             foreach (Transform grp in dressing)
             {
-                foreach (Transform item in grp)
+                foreach (Transform child in grp)
+                {
+                    dressingItems.Add(child);
+                    if (grp.name.Equals("StorytellingVignettes", StringComparison.Ordinal))
+                    {
+                        foreach (Transform vigItem in child)
+                        {
+                            dressingItems.Add(vigItem);
+                        }
+                    }
+                }
+            }
+
+            foreach (Transform item in dressingItems)
+            {
                 {
                     string n = item.name;
                     if (n.Contains("Gate_")) openGates++;
