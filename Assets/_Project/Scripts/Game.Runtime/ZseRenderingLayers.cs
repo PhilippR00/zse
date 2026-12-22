@@ -9,16 +9,18 @@ namespace ZSE.Game.Runtime
     /// - Bit 0 (EnvironmentMask): Terrain, buildings, roads, static props — receives World Lights, Flashlight, and Decals.
     /// - Bit 1 (CharacterMask): Zombies, Raiders, Co-op Avatars (alive &amp; corpses) — receives World Lights &amp; Flashlight, EXCLUDES Decals (#5).
     /// - Bit 2 (FirstPersonViewmodelMask): FP Weapons, Mods, Muzzle Flash, FP Arms — receives World Lights, EXCLUDES Decals AND Flashlight (#2, #3).
+    /// - Bit 3 (VehicleMask): Parked &amp; static vehicles — receives World Lights &amp; Flashlight, EXCLUDES Decals (#81).
     /// </summary>
     public static class ZseRenderingLayers
     {
         public const uint EnvironmentMask = 1u << 0;
         public const uint CharacterMask = 1u << 1;
         public const uint FirstPersonViewmodelMask = 1u << 2;
+        public const uint VehicleMask = 1u << 3;
 
         public const uint DecalMask = EnvironmentMask;
-        public const uint FlashlightLightMask = EnvironmentMask | CharacterMask;
-        public const uint WorldLightMask = EnvironmentMask | CharacterMask | FirstPersonViewmodelMask;
+        public const uint FlashlightLightMask = EnvironmentMask | CharacterMask | VehicleMask;
+        public const uint WorldLightMask = EnvironmentMask | CharacterMask | FirstPersonViewmodelMask | VehicleMask;
 
         public static void ApplyRendererLayerMask(Transform root, uint mask)
         {
@@ -74,8 +76,8 @@ namespace ZSE.Game.Runtime
         }
 
         /// <summary>
-        /// Configures the player's tactical SpotLight so it illuminates Environment + Characters (excluding FP viewmodels)
-        /// and casts crisp, full-resolution soft shadows without shadow-atlas downgrades (#2, #3, #4).
+        /// Configures the player's tactical SpotLight so it illuminates Environment + Characters + Vehicles (excluding FP viewmodels)
+        /// and casts crisp, full-resolution soft shadows without shadow-atlas downgrades (#2, #3, #4, #81).
         /// </summary>
         public static void ConfigureFlashlight(Light flashlight)
         {
@@ -103,8 +105,8 @@ namespace ZSE.Game.Runtime
         }
 
         /// <summary>
-        /// Ensures all non-flashlight lights in the active raid scene affect Environment, Characters, and FP Viewmodels
-        /// so weapons and characters stay naturally lit by Moonlight, Sunlight, Streetlamps, and Interior Lights.
+        /// Ensures all non-flashlight lights in the active raid scene affect Environment, Characters, Vehicles, and FP Viewmodels
+        /// so weapons, characters, and parked vehicles stay naturally lit by Moonlight, Sunlight, Streetlamps, and Interior Lights.
         /// </summary>
         public static void ConfigureAllWorldLightsInActiveScene(Light excludedFlashlight)
         {

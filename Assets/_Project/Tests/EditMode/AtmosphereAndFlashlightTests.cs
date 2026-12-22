@@ -1,5 +1,9 @@
 using NUnit.Framework;
 using ZSE.Core.Simulation;
+#if UNITY_EDITOR
+using System;
+using System.Reflection;
+#endif
 
 namespace ZSE.Tests.EditMode
 {
@@ -48,5 +52,44 @@ namespace ZSE.Tests.EditMode
             Assert.That(state.BatteryPercent, Is.EqualTo(100f).Within(0.01f));
             Assert.That(state.ToggleFlashlight(), Is.True);
         }
+
+#if UNITY_EDITOR
+        [Test]
+        public void RenderingLayers_VehicleMask_IsIsolatedFromDecals_AndLitByWorldAndFlashlight()
+        {
+            Type layersType = Type.GetType("ZSE.Game.Runtime.ZseRenderingLayers, ZSE.Game.Runtime");
+            Assert.That(layersType, Is.Not.Null, "Could not locate ZSE.Game.Runtime.ZseRenderingLayers.");
+
+            uint envMask = ReadConstUInt(layersType, "EnvironmentMask");
+            uint charMask = ReadConstUInt(layersType, "CharacterMask");
+            uint fpMask = ReadConstUInt(layersType, "FirstPersonViewmodelMask");
+            uint vehicleMask = ReadConstUInt(layersType, "VehicleMask");
+            uint decalMask = ReadConstUInt(layersType, "DecalMask");
+            uint flashlightMask = ReadConstUInt(layersType, "FlashlightLightMask");
+            uint worldLightMask = ReadConstUInt(layersType, "WorldLightMask");
+
+            Assert.That(vehicleMask, Is.Not.EqualTo(0u), "VehicleMask must be non-zero.");
+            Assert.That(vehicleMask & (vehicleMask - 1u), Is.EqualTo(0u), "VehicleMask must occupy a single dedicated bit.");
+            Assert.That(vehicleMask, Is.EqualTo(1u << 3), "VehicleMask must stay on URP Rendering Layer bit 3.");
+
+            Assert.That(vehicleMask & envMask, Is.EqualTo(0u), "VehicleMask must be disjoint from EnvironmentMask.");
+            Assert.That(vehicleMask & charMask, Is.EqualTo(0u), "VehicleMask must be disjoint from CharacterMask.");
+            Assert.That(vehicleMask & fpMask, Is.EqualTo(0u), "VehicleMask must be disjoint from FirstPersonViewmodelMask.");
+
+            Assert.That(decalMask, Is.EqualTo(envMask), "DecalMask must stay strictly EnvironmentMask.");
+            Assert.That(decalMask & vehicleMask, Is.EqualTo(0u), "Road/environment decals must never project onto vehicles (Issue #81).");
+
+            Assert.That(flashlightMask & vehicleMask, Is.EqualTo(vehicleMask), "FlashlightLightMask must illuminate vehicles.");
+            Assert.That(worldLightMask & vehicleMask, Is.EqualTo(vehicleMask), "WorldLightMask must illuminate vehicles.");
+        }
+
+        private static uint ReadConstUInt(Type type, string fieldName)
+        {
+            FieldInfo field = type.GetField(fieldName, BindingFlags.Public | BindingFlags.Static);
+            Assert.That(field, Is.Not.Null, $"Missing public static const field ZseRenderingLayers.{fieldName}.");
+            Assert.That(field.IsLiteral, Is.True, $"ZseRenderingLayers.{fieldName} must be a const.");
+            return Convert.ToUInt32(field.GetRawConstantValue());
+        }
+#endif
     }
 }
