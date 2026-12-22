@@ -3,10 +3,10 @@
   "worldSizeMeters": 600.0,
   "heightmapResolution": 1025,
   "maxElevationMeters": 38.0,
-  "minHeightMeters": 5.2022,
+  "minHeightMeters": 5.1359,
   "maxHeightMeters": 29.8402,
-  "maxTerrainSlopeDegrees": 66.44,
-  "meanTerrainSlopeDegrees": 6.33,
+  "maxTerrainSlopeDegrees": 63.43,
+  "meanTerrainSlopeDegrees": 6.3,
   "heightmapFile": "terrain_heightmap.raw",
   "splatmapFile": "terrain_splatmap.png",
   "pois": {
@@ -32,7 +32,7 @@
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.35
+      "padElevationMeters": 13.25
     },
     "poi_schleusenhaus": {
       "center": [
@@ -68,7 +68,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 13.25
     },
     "poi_trafo_nord": {
       "center": [
@@ -181,7 +181,7 @@
         468.0,
         226.0
       ],
-      "elevationMeters": 9.9744
+      "elevationMeters": 6.8865
     },
     "ex_loud_becken": {
       "position": [

@@ -437,7 +437,7 @@ namespace ZSE.Core.Simulation
                         subtitle = "Flussufer, Becken-Anlage & Parzellen",
                         sceneName = "Map03_Klaerwerk",
                         travelMode = "Foot",
-                        isPlayableInBuild = false,
+                        isPlayableInBuild = true,
                         riskLevel = 3,
                         riskLabel = "MITTEL–HOCH",
                         raidTempoLabel = "Taktisch (30:00 Min)",

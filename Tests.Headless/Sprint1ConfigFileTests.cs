@@ -402,6 +402,8 @@ namespace ZSE.Tests.Headless
             Assert.That(catalog.FindById("sector_01_lindenstrasse").IsPlayableInBuild, Is.True);
             Assert.That(catalog.FindById("sector_02_altstadt"), Is.Not.Null);
             Assert.That(catalog.FindById("sector_02_altstadt").IsPlayableInBuild, Is.True);
+            Assert.That(catalog.FindById("sector_03_klaerwerk"), Is.Not.Null);
+            Assert.That(catalog.FindById("sector_03_klaerwerk").IsPlayableInBuild, Is.True);
             Assert.That(catalog.FindById("sector_04_klinik").TravelMode, Is.EqualTo(SectorTravelMode.Vehicle));
             var profileWithVehicle = new ProfileSaveRecord { VehicleUnlocked = true };
             SectorDeployCheck lockedCheck = catalog.EvaluateDeployment("sector_04_klinik", profileWithVehicle, isInfectedInHub: false);

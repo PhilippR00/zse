@@ -1,0 +1,21 @@
+﻿{
+  "scene": "Map03_Klaerwerk",
+  "textureCount": 268,
+  "editorTextureMemoryMB": 694.10,
+  "estimatedGpuVramMB": 347.05,
+  "totalRenderers": 16954,
+  "totalTriangles": 7607637,
+  "poiCount": 10,
+  "walkableArchetypeCount": 51,
+  "fakeFillerCount": 0,
+  "pavedZoneCount": 6,
+  "vehicleCount": 48,
+  "distinctVehicleTypes": 10,
+  "vignetteCount": 11,
+  "navMeshTriangles": 26116,
+  "navMeshWalkablePois": 10,
+  "navMeshWalkableHouses": 51,
+  "waterwayCount": 1,
+  "bridgeCount": 2,
+  "clarifierBasinCount": 6
+}
