@@ -1,0 +1,554 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_sanitaetshaus",
+  "displayName": "Sanitätshaus & Praxis-Pavillon",
+  "sectorId": "sector_04_klinik",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 7,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 196.0,
+    "baseY": 10.55,
+    "centerZ": 198.0,
+    "rotationY": 0.0,
+    "frontSide": "N",
+    "frontStreetLabel": "Klinik-Allee (Norden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
+    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true,
+      "beltCornice": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Flur",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "pharmacy_sales": {
+      "label": "Sanitätshaus",
+      "roomType": "pharmacy_sales",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "clinic_exam": {
+      "label": "Praxis-Behandlung",
+      "roomType": "clinic_exam",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "office_archive": {
+      "label": "Praxis-Büro",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "study_room": {
+      "label": "Besprechung / Lager",
+      "roomType": "study_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Schaufenster-Verkauf & Praxis)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_2"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_3"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "SOLID"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "corridor",
+          ""
+        ],
+        [
+          "",
+          "",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "corridor",
+          "corridor"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Haupteingang"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Praxis-West"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Hof Süd"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 0,
+          "kind": "LOOT_MED",
+          "label": "Praxis-Antidot"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "kind": "LOOT_SUPPLY",
+          "label": "Sanitäts-Bedarf"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1. OG (Praxis-Büro & Besprechung)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_TOP"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "corridor",
+          ""
+        ],
+        [
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "corridor",
+          ""
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          ""
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "",
+          "",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          "corridor"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 3,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Praxis-EDV"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 1,
+    "buildingMaxEnemies": 4,
+    "zones": [
+      {
+        "zoneId": "f0_san",
+        "floorIndex": 0,
+        "rooms": [
+          "pharmacy_sales",
+          "clinic_exam",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      },
+      {
+        "zoneId": "f1_san",
+        "floorIndex": 1,
+        "rooms": [
+          "office_archive",
+          "study_room",
+          "corridor"
+        ],
+        "minCount": 0,
+        "maxCount": 2,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          6,
+          1
+        ],
+        [
+          6,
+          2
+        ],
+        [
+          6,
+          3
+        ]
+      ],
+      "bottomEntryCell": [
+        6,
+        0
+      ],
+      "topLandingCell": [
+        6,
+        4
+      ],
+      "direction": "N"
+    }
+  ]
+}

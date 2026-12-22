@@ -1,0 +1,204 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_chemie_modul",
+  "archetypeId": "arch_chemie_modul",
+  "buildingRole": "industrial_archetype",
+  "displayName": "Chemie-Modulbau",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 4,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Werksgelände (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallSage",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "chem_module": {
+      "label": "Chemie-Labor",
+      "roomType": "chem_module",
+      "lootTier": "med",
+      "antidoteEligible": false
+    },
+    "cleanroom_airlock": {
+      "label": "Schleuse",
+      "roomType": "cleanroom_airlock",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "chemical_storage": {
+      "label": "Technik-Kammer",
+      "roomType": "chemical_storage",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Chemie-Labor, Schleuse & Technik)",
+      "tiles": [
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "cleanroom_airlock",
+          "cleanroom_airlock",
+          "cleanroom_airlock",
+          "chemical_storage",
+          "chemical_storage"
+        ],
+        [
+          "",
+          "cleanroom_airlock",
+          "cleanroom_airlock",
+          "cleanroom_airlock",
+          "chemical_storage",
+          "chemical_storage"
+        ],
+        [
+          "chem_module",
+          "chem_module",
+          "chem_module",
+          "chem_module",
+          "chemical_storage",
+          "chemical_storage"
+        ],
+        [
+          "chem_module",
+          "chem_module",
+          "chem_module",
+          "chem_module",
+          "chemical_storage",
+          "chemical_storage"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Schleuse Süd"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Technik Ost"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 3,
+          "kind": "LOOT_MED",
+          "label": "Labor-Schrank",
+          "householdLoot": true
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "kind": "LOOT_TECH",
+          "label": "Mess-Koffer",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 2,
+    "spawnChance": 0.28,
+    "zones": [
+      {
+        "zoneId": "f0_mod",
+        "floorIndex": 0,
+        "rooms": [
+          "chem_module",
+          "chemical_storage"
+        ],
+        "minCount": 0,
+        "maxCount": 2,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      }
+    ]
+  },
+  "stairs": []
+}

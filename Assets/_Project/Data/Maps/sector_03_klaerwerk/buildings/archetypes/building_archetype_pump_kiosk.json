@@ -1,0 +1,163 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_pump_kiosk",
+  "archetypeId": "arch_pump_kiosk",
+  "buildingRole": "utility_archetype",
+  "displayName": "Becken-Pumpenhäuschen (1G)",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 4,
+  "gridDepth": 3,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Becken-Wartungsweg (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "pump_hall": {
+      "label": "Pumpenraum",
+      "roomType": "pump_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "switchgear_room": {
+      "label": "Schaltkammer",
+      "roomType": "switchgear_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Pumpenraum, Schaltkammer & Rohr-Nische)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "pump_hall",
+          "pump_hall",
+          "switchgear_room",
+          "switchgear_room"
+        ],
+        [
+          "pump_hall",
+          "pump_hall",
+          "switchgear_room",
+          "switchgear_room"
+        ],
+        [
+          "pump_hall",
+          "pump_hall",
+          "switchgear_room",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Pumpentür"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Rohr-Nische"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 3,
+          "z": 0,
+          "kind": "LOOT_TECH",
+          "label": "Ventil- & Schaltkasten",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 1,
+    "spawnChance": 0.25,
+    "zones": [
+      {
+        "zoneId": "f0_kiosk",
+        "floorIndex": 0,
+        "rooms": [
+          "pump_hall",
+          "switchgear_room"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.85,
+        "runnerWeight": 0.15
+      }
+    ]
+  },
+  "stairs": []
+}

@@ -1,0 +1,625 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_pumpwerk_rechen",
+  "displayName": "Pumpwerk & Rechenhalle",
+  "sectorId": "sector_03_klaerwerk",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 9,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 400.0,
+    "baseY": 11.35,
+    "centerZ": 390.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Klärbecken-Wartungssteg (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_CorrugatedMetal",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_shed",
+    "roofMaterial": "Mat_CorrugatedMetal",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": "Pumpwerk_PipeManifold"
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "pump_hall": {
+      "label": "Pumpenhalle",
+      "roomType": "pump_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "switchgear_room": {
+      "label": "Schaltanlage",
+      "roomType": "switchgear_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Rohrkeller-Nische",
+      "roomType": "storage_alcove",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "pipe_gallery": {
+      "label": "Wartungs-Galerie",
+      "roomType": "pipe_gallery",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "office_archive": {
+      "label": "Leitstand-Büro",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Rohrbucht, Pumpenhalle, Schaltanlage & Rohrkeller)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "",
+          "",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall"
+        ],
+        [
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall"
+        ],
+        [
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall",
+          "pump_hall"
+        ],
+        [
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "pump_hall",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Rohrbucht-Zugang"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Südtor Pumpenhalle"
+        },
+        {
+          "x": 8,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Osttor Betriebsring"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Schaltanlagen-Tür"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN_BROKEN"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "OPEN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 2,
+          "kind": "LOOT_TECH",
+          "label": "Schaltschrank-Relais"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Ersatzteil-Kiste Rohrkeller"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "OG (Wartungs-Galerie & Leitstand-Büro)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery"
+        ],
+        [
+          "",
+          "",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery"
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery"
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery"
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery",
+          "pipe_gallery"
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "pipe_gallery",
+          "pipe_gallery",
+          "",
+          "",
+          "",
+          "pipe_gallery"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 7,
+          "z": 4,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 5,
+          "kind": "LOOT_TECH",
+          "label": "Leitstand-Konsole"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Wartungs-Werkzeug"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 3,
+    "buildingMaxEnemies": 6,
+    "zones": [
+      {
+        "zoneId": "f0_pumps",
+        "floorIndex": 0,
+        "rooms": [
+          "pump_hall",
+          "switchgear_room",
+          "storage_alcove"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      {
+        "zoneId": "f1_gallery",
+        "floorIndex": 1,
+        "rooms": [
+          "pipe_gallery",
+          "office_archive"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          5,
+          5
+        ],
+        [
+          6,
+          5
+        ],
+        [
+          7,
+          5
+        ]
+      ],
+      "bottomEntryCell": [
+        4,
+        5
+      ],
+      "topLandingCell": [
+        8,
+        5
+      ],
+      "direction": "E"
+    }
+  ]
+}

@@ -1,0 +1,1166 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_leitstand",
+  "displayName": "Werks-Leitstand & Kontrollzentrum",
+  "sectorId": "sector_06_chemiepark",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 9,
+  "gridDepth": 7,
+  "worldPlacement": {
+    "centerX": 186.0,
+    "baseY": 12.1,
+    "centerZ": 356.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Leitstand-Vorplatz (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true,
+      "beltCornice": true
+    },
+    "heroLandmark": "Leitstand_ControlGlass"
+  },
+  "rooms": {
+    "corridor": {
+      "label": "Flur",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "security_airlock": {
+      "label": "Sicherheits-Schleuse",
+      "roomType": "security_airlock",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "guard_room": {
+      "label": "Wachraum",
+      "roomType": "guard_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "office_archive": {
+      "label": "Archiv",
+      "roomType": "office_archive",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "server_room": {
+      "label": "Serverraum",
+      "roomType": "server_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "electrical_room": {
+      "label": "Technik & USV",
+      "roomType": "electrical_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "control_room": {
+      "label": "Kontrollwarte",
+      "roomType": "control_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "safety_control": {
+      "label": "Not-Abschaltung",
+      "roomType": "safety_control",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Schleuse, Wachraum & Technik)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "security_airlock",
+          "security_airlock",
+          "security_airlock",
+          "security_airlock",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
+        ],
+        [
+          "",
+          "",
+          "security_airlock",
+          "security_airlock",
+          "security_airlock",
+          "security_airlock",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "security_airlock",
+          "security_airlock",
+          "security_airlock",
+          "security_airlock",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "corridor",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "",
+          "corridor",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Haupteingang Süd"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Schleuse SW"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Notausgang Ost"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nord-Zugang"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "S",
+          "kind": "OPEN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 3,
+          "kind": "LOOT_SUPPLY",
+          "label": "Wach-Spind"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1.OG (Serverraum, USV & Archiv)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "SOLID",
+          "STAIR_RUN_3",
+          "STAIR_RUN_2",
+          "STAIR_RUN_1",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
+        ],
+        [
+          "",
+          "",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
+        ],
+        [
+          "corridor",
+          "",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "corridor",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor",
+          "corridor",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "S",
+          "kind": "OPEN"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "W",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "W",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 4,
+          "z": 1,
+          "kind": "LOOT_TECH",
+          "label": "Server-Rack"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "kind": "LOOT_TECH",
+          "label": "USV-Schrank"
+        }
+      ]
+    },
+    {
+      "floorIndex": 2,
+      "code": "F2",
+      "label": "2.OG (Panorama-Kontrollwarte & Not-Aus)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "STAIR_TOP",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room"
+        ],
+        [
+          "",
+          "",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room"
+        ],
+        [
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room",
+          "control_room"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "safety_control",
+          "safety_control",
+          "safety_control"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor",
+          "safety_control",
+          "safety_control",
+          "safety_control"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "safety_control",
+          "safety_control",
+          "safety_control"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "W",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 8,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Not-Abschalt-Pult"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 3,
+    "buildingMaxEnemies": 6,
+    "zones": [
+      {
+        "zoneId": "f0_sec",
+        "floorIndex": 0,
+        "rooms": [
+          "security_airlock",
+          "guard_room",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.48,
+        "runnerWeight": 0.52
+      },
+      {
+        "zoneId": "f1_tech",
+        "floorIndex": 1,
+        "rooms": [
+          "server_room",
+          "electrical_room",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.48,
+        "runnerWeight": 0.52
+      },
+      {
+        "zoneId": "f2_ctrl",
+        "floorIndex": 2,
+        "rooms": [
+          "control_room",
+          "safety_control",
+          "corridor"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.48,
+        "runnerWeight": 0.52
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "stair_f0_f1",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          2,
+          5
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          4,
+          5
+        ]
+      ],
+      "bottomEntryCell": [
+        1,
+        5
+      ],
+      "topLandingCell": [
+        5,
+        5
+      ],
+      "direction": "E"
+    },
+    {
+      "id": "stair_f1_f2",
+      "fromFloor": 1,
+      "toFloor": 2,
+      "runCells": [
+        [
+          4,
+          4
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          2,
+          4
+        ]
+      ],
+      "bottomEntryCell": [
+        5,
+        4
+      ],
+      "topLandingCell": [
+        1,
+        4
+      ],
+      "direction": "W"
+    }
+  ]
+}

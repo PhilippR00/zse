@@ -1,0 +1,300 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_energiezentrale",
+  "displayName": "Technikzentrale & Notstrom-Kesselhaus",
+  "sectorId": "sector_04_klinik",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 8,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 332.0,
+    "baseY": 13.1,
+    "centerZ": 434.0,
+    "rotationY": 0.0,
+    "frontSide": "N",
+    "frontStreetLabel": "Klinik-Nordring (Norden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "boiler_hall": {
+      "label": "Kesselhalle",
+      "roomType": "boiler_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "generator_hall": {
+      "label": "Generatoren",
+      "roomType": "generator_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "switchgear_room": {
+      "label": "Schaltanlage",
+      "roomType": "switchgear_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "battery_tools": {
+      "label": "Werkzeug / Akku",
+      "roomType": "battery_tools",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Kesselhalle, Generatoren & Schaltanlage)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "battery_tools",
+          "battery_tools",
+          "",
+          ""
+        ],
+        [
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "battery_tools",
+          "battery_tools",
+          "",
+          ""
+        ],
+        [
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "generator_hall",
+          "generator_hall",
+          "generator_hall",
+          "generator_hall"
+        ],
+        [
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "generator_hall",
+          "generator_hall",
+          "generator_hall",
+          "generator_hall"
+        ],
+        [
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room"
+        ],
+        [
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nord-Tor"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "West-Tür"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Hof-Zugang"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 1,
+          "kind": "LOOT_SUPPLY",
+          "label": "Kraftstoff-Kanister"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "kind": "LOOT_SUPPLY",
+          "label": "Generator-Teile"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "kind": "LOOT_TECH",
+          "label": "Schalt-Elektronik"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 4,
+    "zones": [
+      {
+        "zoneId": "f0_power",
+        "floorIndex": 0,
+        "rooms": [
+          "boiler_hall",
+          "generator_hall",
+          "switchgear_room",
+          "battery_tools"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      }
+    ]
+  },
+  "stairs": []
+}

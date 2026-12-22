@@ -108,6 +108,80 @@ ROOM_COLORS = {
     "apartment_living": "#EAE1D6",
     "apartment_bed": "#E7DFEA",
     "apartment_kitchen": "#DFE8DC",
+    # Sector 02–06 extended v4 architectural room types
+    "arcade_porch": "#DFDCD0",
+    "radio_room": "#D6DCE8",
+    "woodshop": "#E6DACC",
+    "secretariat": "#E3E1EB",
+    "emergency_op": "#EBD4D2",
+    "church_nave": "#E7E1D4",
+    "church_gallery": "#DDD7CA",
+    "sacristy": "#E3D9D4",
+    "apothecary_vault": "#D8E4DF",
+    "apothecary_lab": "#D5E5E0",
+    "craft_workshop": "#E2D9CC",
+    "market_stall": "#EDE1CC",
+    "water_lab": "#D2E4EA",
+    "chemical_storage": "#E8DFC8",
+    "control_room": "#D4DEE8",
+    "pump_hall": "#D6DDE2",
+    "pipe_gallery": "#DCE1E6",
+    "sluice_control": "#D4DFE6",
+    "observation_deck": "#DAE4EC",
+    "tavern_hall": "#EAE0D0",
+    "greenhouse_hall": "#D7E8D8",
+    "boathouse_bay": "#D5E3E6",
+    "bunker_hall": "#D4D7DA",
+    "bunker_armory": "#E4D6D2",
+    "sludge_bay": "#DDD9CF",
+    "fertilizer_bay": "#E2DEC8",
+    "er_foyer": "#DFEAE7",
+    "shock_room": "#EED6D4",
+    "hospital_ward": "#E0E8EE",
+    "icu_ward": "#EBD8DC",
+    "operating_room": "#D4E8E6",
+    "sterilization": "#D6E6EB",
+    "chief_office": "#E5DFEB",
+    "biohazard_airlock": "#EBE4CC",
+    "autopsy_room": "#D5E1E6",
+    "morgue_cold": "#CFE0EC",
+    "research_lab": "#D4E5EA",
+    "logistics_hall": "#DFE0D8",
+    "loading_dock": "#DAD8CE",
+    "ambulance_bay": "#DCE3E6",
+    "boiler_hall": "#DDDAD2",
+    "generator_hall": "#D9DFE4",
+    "command_post": "#D8DFE6",
+    "security_airlock": "#E2DFD4",
+    "rail_loading_hall": "#DDE0E2",
+    "freight_bay": "#E3DDD2",
+    "crane_gallery": "#D6DCE4",
+    "relay_room": "#D4DEE6",
+    "signal_deck": "#D0E2EC",
+    "field_hospital": "#ECDAD8",
+    "med_vault": "#E8D2D0",
+    "loco_pit_bay": "#D6DADF",
+    "customs_office": "#E2DFEA",
+    "ammo_bunker": "#E4D4CE",
+    "barracks_dorm": "#E1E3D8",
+    "container_interior": "#DCD9D0",
+    "cleanroom_airlock": "#D5E8E8",
+    "serum_lab": "#D0E6E4",
+    "serum_vault": "#E8D2D4",
+    "analytics_lab": "#D4E2EC",
+    "reactor_hall": "#D8DCE2",
+    "catwalk_gallery": "#DFE3E8",
+    "safety_control": "#D2DCE8",
+    "server_room": "#D3DCE8",
+    "fire_truck_bay": "#E8D8D4",
+    "decon_airlock": "#E8E4CC",
+    "hazmat_hall": "#E8DFC4",
+    "tank_pump_bay": "#D5DFE4",
+    "gatehouse_security": "#D8DEE4",
+    "cooling_plant": "#D3E2E8",
+    "weighbridge_office": "#E0E2E6",
+    "roadside_post": "#E2DFD4",
+    "chem_module": "#D6E3E6",
 }
 
 FALLBACK_PASTELS = ["#DCE6E2", "#E6DFD6", "#DDE2EA", "#E8DEDE", "#E2E6D9", "#E5DFEA"]
@@ -261,30 +335,31 @@ def _draw_floor_on_axis(ax, data: dict, fl: dict, compact: bool = False):
         mid_x = ((c0[0] + c1[0] + 1) * 0.5) * cs
         mid_z = ((c0[1] + c1[1] + 1) * 0.5) * cs
         if st["fromFloor"] == fl["floorIndex"]:
+            to_fl_lbl = f"{int(st['toFloor'])}.OG"
             if sdir == "E":
                 xy_start = ((c0[0] + 0.12) * cs, (c0[1] + 0.36) * cs)
                 xy_end = ((c1[0] + 0.88) * cs, (c1[1] + 0.36) * cs)
                 txt_pos = (mid_x, (c0[1] + 0.72) * cs)
                 rot = 0
-                lbl_txt = "TREPPE →" if compact else "TREPPE HOCH → 1.OG (30°)"
+                lbl_txt = f"→ {to_fl_lbl}" if compact else f"TREPPE HOCH → {to_fl_lbl} (30°)"
             elif sdir == "W":
                 xy_start = ((c0[0] + 0.88) * cs, (c0[1] + 0.36) * cs)
                 xy_end = ((c1[0] + 0.12) * cs, (c1[1] + 0.36) * cs)
                 txt_pos = (mid_x, (c0[1] + 0.72) * cs)
                 rot = 0
-                lbl_txt = "← TREPPE" if compact else "← TREPPE HOCH 1.OG (30°)"
+                lbl_txt = f"← {to_fl_lbl}" if compact else f"← TREPPE HOCH {to_fl_lbl} (30°)"
             elif sdir == "N":
                 xy_start = ((c0[0] + 0.64) * cs, (c0[1] + 0.12) * cs)
                 xy_end = ((c1[0] + 0.64) * cs, (c1[1] + 0.88) * cs)
                 txt_pos = ((c0[0] + 0.28) * cs, mid_z)
                 rot = 90
-                lbl_txt = "TREPPE" if compact else "TREPPE HOCH 1.OG (30°)"
+                lbl_txt = f"↑ {to_fl_lbl}" if compact else f"TREPPE HOCH {to_fl_lbl} (30°)"
             else:  # "S"
                 xy_start = ((c0[0] + 0.64) * cs, (c0[1] + 0.88) * cs)
                 xy_end = ((c1[0] + 0.64) * cs, (c1[1] + 0.12) * cs)
                 txt_pos = ((c0[0] + 0.28) * cs, mid_z)
                 rot = 90
-                lbl_txt = "TREPPE" if compact else "TREPPE HOCH 1.OG (30°)"
+                lbl_txt = f"↓ {to_fl_lbl}" if compact else f"TREPPE HOCH {to_fl_lbl} (30°)"
 
             ax.annotate(
                 "",
@@ -558,7 +633,15 @@ def render_floorplan_sheet(building_paths: list, title: str, out_path: Path):
     fig, axes = plt.subplots(rows, cols, figsize=(4.8 * cols, 4.6 * rows + 1.25), dpi=150)
     axes_flat = np.atleast_1d(axes).ravel()
     fig.patch.set_facecolor("#12181F")
-    fig.suptitle(title, color="#F0EFEA", fontsize=14, fontweight="bold", y=0.985)
+    disp_title = title
+    title_fs = 14.0
+    if cols <= 2 and len(title) > 54:
+        if " — " in title:
+            disp_title = title.replace(" — ", "\n", 1)
+        title_fs = 11.2
+    elif cols == 3 and len(title) > 78:
+        title_fs = 12.2
+    fig.suptitle(disp_title, color="#F0EFEA", fontsize=title_fs, fontweight="bold", y=0.985)
 
     for idx, ax in enumerate(axes_flat):
         if idx >= n:

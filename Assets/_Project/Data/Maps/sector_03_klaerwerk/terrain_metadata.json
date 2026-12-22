@@ -298,7 +298,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.55
+      "padElevationMeters": 11.5
     },
     "kg_01": {
       "center": [
@@ -322,7 +322,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.1
+      "padElevationMeters": 10.05
     },
     "kg_03": {
       "center": [
@@ -358,7 +358,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.75
+      "padElevationMeters": 10.7
     },
     "kg_06": {
       "center": [
@@ -382,7 +382,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.15
+      "padElevationMeters": 10.2
     },
     "kg_08": {
       "center": [
@@ -562,7 +562,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.3
+      "padElevationMeters": 11.25
     },
     "kw_d_nw4": {
       "center": [
@@ -586,7 +586,7 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 14.65
+      "padElevationMeters": 14.7
     },
     "kw_d_nw6": {
       "center": [
@@ -622,7 +622,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.6
+      "padElevationMeters": 11.55
     },
     "kw_d_nw9": {
       "center": [
@@ -682,7 +682,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.5
+      "padElevationMeters": 11.55
     },
     "kg_d_05": {
       "center": [
@@ -754,7 +754,7 @@
         6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.1
+      "padElevationMeters": 10.05
     },
     "kg_d_12": {
       "center": [

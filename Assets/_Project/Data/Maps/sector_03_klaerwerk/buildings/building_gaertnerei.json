@@ -1,0 +1,287 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_gaertnerei",
+  "displayName": "Gärtnerei & Gewächshaus-Lager",
+  "sectorId": "sector_03_klaerwerk",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 7,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 112.0,
+    "baseY": 11.85,
+    "centerZ": 316.0,
+    "rotationY": 0.0,
+    "frontSide": "N",
+    "frontStreetLabel": "Klärwerks-Zufahrt (Norden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_WoodWeathered",
+    "upperExteriorMaterial": "Mat_WoodWeathered",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "gable_slate",
+    "roofMaterial": "Mat_RoofSlate",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": "Gaertnerei_GlassRoof"
+  },
+  "rooms": {
+    "greenhouse_hall": {
+      "label": "Glas-Gewächshaus",
+      "roomType": "greenhouse_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "corner_shop": {
+      "label": "Verkaufsraum",
+      "roomType": "corner_shop",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Gewächshaus, Verkaufsraum & Lager-Nische)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall"
+        ],
+        [
+          "corner_shop",
+          "corner_shop",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall"
+        ],
+        [
+          "corner_shop",
+          "corner_shop",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall"
+        ],
+        [
+          "corner_shop",
+          "corner_shop",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall"
+        ],
+        [
+          "corner_shop",
+          "corner_shop",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Laden-Eingang"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Gewächshaus-Nordtür"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Lager-Nische"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN_BROKEN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 6,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Dünger- & Saatgut-Regal"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "kind": "LOOT_SUPPLY",
+          "label": "Kassen- & Gartenbedarf"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 1,
+    "buildingMaxEnemies": 3,
+    "zones": [
+      {
+        "zoneId": "f0_garden",
+        "floorIndex": 0,
+        "rooms": [
+          "greenhouse_hall",
+          "corner_shop"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      }
+    ]
+  },
+  "stairs": []
+}

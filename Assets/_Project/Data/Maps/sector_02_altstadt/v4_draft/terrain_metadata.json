@@ -3,10 +3,10 @@
   "worldSizeMeters": 600.0,
   "heightmapResolution": 1025,
   "maxElevationMeters": 40.0,
-  "minHeightMeters": 3.1089,
+  "minHeightMeters": 3.074,
   "maxHeightMeters": 29.5815,
   "maxTerrainSlopeDegrees": 76.5,
-  "meanTerrainSlopeDegrees": 6.46,
+  "meanTerrainSlopeDegrees": 6.47,
   "heightmapFile": "terrain_heightmap.raw",
   "splatmapFile": "terrain_splatmap.png",
   "pois": {
@@ -198,8 +198,8 @@
         336.0
       ],
       "footprintMeters": [
-        10.0,
-        8.0
+        8.0,
+        6.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 11.55
@@ -286,7 +286,7 @@
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 7.95
+      "padElevationMeters": 7.9
     },
     "alt_w04": {
       "center": [
@@ -298,7 +298,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 8.75
+      "padElevationMeters": 8.8
     },
     "alt_w05": {
       "center": [
@@ -322,7 +322,7 @@
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.1
+      "padElevationMeters": 11.15
     },
     "alt_s01": {
       "center": [
@@ -334,7 +334,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 6.3
+      "padElevationMeters": 6.35
     },
     "alt_s02": {
       "center": [
@@ -466,7 +466,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 13.05
+      "padElevationMeters": 13.45
     },
     "alt_o03": {
       "center": [
@@ -478,7 +478,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 14.5
+      "padElevationMeters": 14.95
     },
     "alt_o04": {
       "center": [
@@ -487,10 +487,10 @@
       ],
       "footprintMeters": [
         14.0,
-        10.0
+        12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 13.7
+      "padElevationMeters": 13.95
     },
     "alt_o05": {
       "center": [
@@ -514,7 +514,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 11.9
+      "padElevationMeters": 11.95
     },
     "alt_n02": {
       "center": [
@@ -526,7 +526,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 12.2
+      "padElevationMeters": 12.25
     },
     "alt_n03": {
       "center": [
@@ -550,7 +550,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 12.65
+      "padElevationMeters": 12.6
     },
     "alt_n05": {
       "center": [
@@ -706,7 +706,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 3.3
+      "padElevationMeters": 3.2
     },
     "alt_d_w4": {
       "center": [
@@ -718,7 +718,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 4.5
+      "padElevationMeters": 4.8
     },
     "alt_d_w5": {
       "center": [
@@ -778,7 +778,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 11.2
+      "padElevationMeters": 11.3
     },
     "alt_d_w10": {
       "center": [
@@ -814,7 +814,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 9.6
+      "padElevationMeters": 9.55
     },
     "alt_d_m3": {
       "center": [
@@ -826,7 +826,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 9.85
+      "padElevationMeters": 9.8
     },
     "alt_d_m4": {
       "center": [
@@ -862,7 +862,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 12.25
+      "padElevationMeters": 12.2
     },
     "alt_d_m7": {
       "center": [
@@ -874,7 +874,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 10.95
+      "padElevationMeters": 11.0
     },
     "alt_d_m8": {
       "center": [
@@ -886,7 +886,7 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 16.85
+      "padElevationMeters": 16.95
     },
     "alt_d_m9": {
       "center": [
@@ -898,7 +898,7 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 15.65
+      "padElevationMeters": 15.6
     },
     "alt_d_m10": {
       "center": [
@@ -958,7 +958,7 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 9.8
+      "padElevationMeters": 9.85
     },
     "alt_d_o4": {
       "center": [
@@ -994,7 +994,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 15.4
+      "padElevationMeters": 15.35
     },
     "alt_d_o7": {
       "center": [
@@ -1030,7 +1030,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 13.25
+      "padElevationMeters": 13.15
     }
   },
   "pavedZones": {

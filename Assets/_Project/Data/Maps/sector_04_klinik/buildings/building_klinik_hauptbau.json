@@ -1,0 +1,1753 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_klinik_hauptbau",
+  "displayName": "St. Elisabeth Hauptbau & Notaufnahme",
+  "sectorId": "sector_04_klinik",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 15,
+  "gridDepth": 8,
+  "worldPlacement": {
+    "centerX": 254.0,
+    "baseY": 10.2,
+    "centerZ": 314.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Notaufnahme-Vorplatz (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true,
+      "beltCornice": true,
+      "entranceCanopy": true
+    },
+    "heroLandmark": "Klinik_MainEmergencyCanopy"
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Flur",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "er_foyer": {
+      "label": "Notaufnahme-Foyer",
+      "roomType": "er_foyer",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "shock_room": {
+      "label": "Schockraum",
+      "roomType": "shock_room",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "triage_airlock": {
+      "label": "Triage-Schleuse",
+      "roomType": "triage_airlock",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "reception": {
+      "label": "Anmeldung",
+      "roomType": "reception",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "xray_room": {
+      "label": "Röntgen",
+      "roomType": "xray_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "clinic_waiting": {
+      "label": "Wartebereich",
+      "roomType": "clinic_waiting",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Gerätelager",
+      "roomType": "storage_alcove",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "pharmacy_storage": {
+      "label": "Med-Depot",
+      "roomType": "pharmacy_storage",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "hospital_ward": {
+      "label": "Bettenstation",
+      "roomType": "hospital_ward",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "waiting_lounge": {
+      "label": "Tagesraum",
+      "roomType": "waiting_lounge",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "clinic_exam": {
+      "label": "Behandlung",
+      "roomType": "clinic_exam",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "icu_ward": {
+      "label": "Intensivstation",
+      "roomType": "icu_ward",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "isolation_room": {
+      "label": "Isolation",
+      "roomType": "isolation_room",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "clinic_lab": {
+      "label": "Labor-Depot",
+      "roomType": "clinic_lab",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "office_archive": {
+      "label": "Stationsleitung",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Notaufnahme, RTW-Nische, Schockraum & Röntgen)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "SOLID",
+          "STAIR_RUN_3",
+          "STAIR_RUN_2",
+          "STAIR_RUN_1",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "shock_room",
+          "shock_room",
+          "shock_room",
+          "triage_airlock",
+          "triage_airlock",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "reception",
+          "reception",
+          "xray_room",
+          "xray_room",
+          "xray_room"
+        ],
+        [
+          "shock_room",
+          "shock_room",
+          "shock_room",
+          "triage_airlock",
+          "triage_airlock",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "reception",
+          "reception",
+          "xray_room",
+          "xray_room",
+          "xray_room"
+        ],
+        [
+          "shock_room",
+          "shock_room",
+          "shock_room",
+          "triage_airlock",
+          "triage_airlock",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "reception",
+          "reception",
+          "xray_room",
+          "xray_room",
+          "xray_room"
+        ],
+        [
+          "shock_room",
+          "shock_room",
+          "shock_room",
+          "triage_airlock",
+          "triage_airlock",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "reception",
+          "reception",
+          "xray_room",
+          "xray_room",
+          "xray_room"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell"
+        ],
+        [
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 7,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "RTW-Einfahrt"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "West-Ausgang"
+        },
+        {
+          "x": 14,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Ost-Ausgang"
+        },
+        {
+          "x": 7,
+          "z": 7,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nord-Zugang"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 9,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 13,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 6,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 14,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 14,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 14,
+          "z": 6,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 12,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 8,
+          "z": 3,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 9,
+          "z": 2,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 10,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 11,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 13,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 4,
+          "z": 7,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 10,
+          "z": 7,
+          "dir": "W",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 14,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 1,
+          "kind": "LOOT_MED",
+          "label": "Schockraum-Medkit"
+        },
+        {
+          "x": 13,
+          "z": 1,
+          "kind": "LOOT_TECH",
+          "label": "Röntgen-Konsole"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1. OG (Bettenstation, Behandlung & Stützpunkt)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_TOP",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "F"
+        ],
+        [
+          "SOLID",
+          "STAIR_RUN_3",
+          "STAIR_RUN_2",
+          "STAIR_RUN_1",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "pharmacy_storage",
+          "pharmacy_storage"
+        ],
+        [
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "pharmacy_storage",
+          "pharmacy_storage"
+        ],
+        [
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "pharmacy_storage",
+          "pharmacy_storage"
+        ],
+        [
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "pharmacy_storage",
+          "pharmacy_storage"
+        ],
+        [
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "pharmacy_storage",
+          "pharmacy_storage"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor",
+          "reception",
+          "reception",
+          "reception",
+          "reception",
+          "reception",
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor"
+        ],
+        [
+          "",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "reception",
+          "reception",
+          "reception",
+          "reception",
+          "reception",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 6,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 14,
+          "z": 6,
+          "dir": "W",
+          "kind": "RAILING"
+        },
+        {
+          "x": 13,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 12,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 11,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 13,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 14,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 14,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 10,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 11,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 13,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "N",
+          "kind": "OPEN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 1,
+          "kind": "LOOT_MED",
+          "label": "Stations-Medizin"
+        }
+      ]
+    },
+    {
+      "floorIndex": 2,
+      "code": "F2",
+      "label": "2. OG (Intensivstation, Isolation & Labor-Depot)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "STAIR_TOP",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab",
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 4,
+          "z": 7,
+          "dir": "W",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 10,
+          "z": 7,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 11,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 12,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 13,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 13,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 14,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 14,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 7,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 11,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 13,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 1,
+          "kind": "LOOT_MED",
+          "label": "ICU-Gegenmittel"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 4,
+    "buildingMaxEnemies": 7,
+    "zones": [
+      {
+        "zoneId": "f0_er",
+        "floorIndex": 0,
+        "rooms": [
+          "er_foyer",
+          "shock_room",
+          "triage_airlock",
+          "reception",
+          "xray_room",
+          "clinic_waiting"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      },
+      {
+        "zoneId": "f1_ward",
+        "floorIndex": 1,
+        "rooms": [
+          "hospital_ward",
+          "waiting_lounge",
+          "clinic_exam",
+          "reception",
+          "pharmacy_storage"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      },
+      {
+        "zoneId": "f2_icu",
+        "floorIndex": 2,
+        "rooms": [
+          "icu_ward",
+          "isolation_room",
+          "clinic_lab",
+          "pharmacy_storage",
+          "office_archive"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "stair_west_01",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          3,
+          6
+        ]
+      ],
+      "bottomEntryCell": [
+        0,
+        6
+      ],
+      "topLandingCell": [
+        4,
+        6
+      ],
+      "direction": "E"
+    },
+    {
+      "id": "stair_west_12",
+      "fromFloor": 1,
+      "toFloor": 2,
+      "runCells": [
+        [
+          3,
+          7
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          1,
+          7
+        ]
+      ],
+      "bottomEntryCell": [
+        4,
+        7
+      ],
+      "topLandingCell": [
+        0,
+        7
+      ],
+      "direction": "W"
+    },
+    {
+      "id": "stair_east_01",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          13,
+          6
+        ],
+        [
+          12,
+          6
+        ],
+        [
+          11,
+          6
+        ]
+      ],
+      "bottomEntryCell": [
+        14,
+        6
+      ],
+      "topLandingCell": [
+        10,
+        6
+      ],
+      "direction": "W"
+    },
+    {
+      "id": "stair_east_12",
+      "fromFloor": 1,
+      "toFloor": 2,
+      "runCells": [
+        [
+          11,
+          7
+        ],
+        [
+          12,
+          7
+        ],
+        [
+          13,
+          7
+        ]
+      ],
+      "bottomEntryCell": [
+        10,
+        7
+      ],
+      "topLandingCell": [
+        14,
+        7
+      ],
+      "direction": "E"
+    }
+  ]
+}

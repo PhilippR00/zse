@@ -1,0 +1,917 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_grundschule",
+  "displayName": "Grundschule Am Wall",
+  "sectorId": "sector_02_altstadt",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 12,
+  "gridDepth": 7,
+  "worldPlacement": {
+    "centerX": 190.0,
+    "baseY": 11.05,
+    "centerZ": 424.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Schulhof"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_ClinkerBrick",
+    "upperExteriorMaterial": "Mat_ClinkerBrick",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "hip_slate",
+    "roofMaterial": "Mat_RoofSlate",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "beltCornice": true,
+      "gutters": true,
+      "downspouts": true,
+      "entranceCanopy": true
+    },
+    "heroLandmark": "Grundschule_PortalClock"
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "school_hall": {
+      "label": "Mittelflur",
+      "roomType": "school_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "woodshop": {
+      "label": "Werkraum",
+      "roomType": "woodshop",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "secretariat": {
+      "label": "Sekretariat",
+      "roomType": "secretariat",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "teachers_lounge": {
+      "label": "Lehrerzimmer",
+      "roomType": "teachers_lounge",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "studio_office": {
+      "label": "Rektorat",
+      "roomType": "studio_office",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "office_archive": {
+      "label": "Lehrmittel",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "classroom_1": {
+      "label": "Klasse 1A",
+      "roomType": "classroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "classroom_2": {
+      "label": "Klasse 1B",
+      "roomType": "classroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "classroom_3": {
+      "label": "Klasse 2A",
+      "roomType": "classroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "classroom_4": {
+      "label": "Klasse 2B",
+      "roomType": "classroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "classroom_5": {
+      "label": "Klasse 2C",
+      "roomType": "classroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Flur, Werkraum & Klassen)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_2"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_3"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "SOLID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "woodshop",
+          "woodshop",
+          "woodshop",
+          "woodshop",
+          "",
+          "",
+          "",
+          "",
+          "secretariat",
+          "secretariat",
+          "secretariat",
+          "secretariat"
+        ],
+        [
+          "woodshop",
+          "woodshop",
+          "woodshop",
+          "woodshop",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "secretariat",
+          "secretariat",
+          "secretariat",
+          "stairwell"
+        ],
+        [
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "stairwell"
+        ],
+        [
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "stairwell"
+        ],
+        [
+          "classroom_1",
+          "classroom_1",
+          "classroom_1",
+          "classroom_1",
+          "classroom_2",
+          "classroom_2",
+          "classroom_2",
+          "classroom_2",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "stairwell"
+        ],
+        [
+          "classroom_1",
+          "classroom_1",
+          "classroom_1",
+          "classroom_1",
+          "classroom_2",
+          "classroom_2",
+          "classroom_2",
+          "classroom_2",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          ""
+        ],
+        [
+          "classroom_1",
+          "classroom_1",
+          "classroom_1",
+          "classroom_1",
+          "classroom_2",
+          "classroom_2",
+          "classroom_2",
+          "classroom_2",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Haupteingang"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Werkraum-Tor"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Schulhof West"
+        },
+        {
+          "x": 10,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Hof-Tür Nord"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 6,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 1,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Werkbank"
+        },
+        {
+          "x": 8,
+          "z": 6,
+          "kind": "LOOT_TECH",
+          "label": "Lehrer-PC"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "OG (Klassen & Rektorat)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_TOP"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "classroom_5",
+          "classroom_5",
+          "classroom_5",
+          "classroom_5",
+          "",
+          "",
+          "",
+          "",
+          "studio_office",
+          "studio_office",
+          "studio_office",
+          "studio_office"
+        ],
+        [
+          "classroom_5",
+          "classroom_5",
+          "classroom_5",
+          "classroom_5",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "studio_office",
+          "studio_office",
+          "studio_office",
+          "studio_office"
+        ],
+        [
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          ""
+        ],
+        [
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          ""
+        ],
+        [
+          "classroom_3",
+          "classroom_3",
+          "classroom_3",
+          "classroom_3",
+          "classroom_4",
+          "classroom_4",
+          "classroom_4",
+          "classroom_4",
+          "office_archive",
+          "office_archive",
+          "school_hall",
+          ""
+        ],
+        [
+          "classroom_3",
+          "classroom_3",
+          "classroom_3",
+          "classroom_3",
+          "classroom_4",
+          "classroom_4",
+          "classroom_4",
+          "classroom_4",
+          "office_archive",
+          "office_archive",
+          "school_hall",
+          "school_hall"
+        ],
+        [
+          "classroom_3",
+          "classroom_3",
+          "classroom_3",
+          "classroom_3",
+          "classroom_4",
+          "classroom_4",
+          "classroom_4",
+          "classroom_4",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "school_hall"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 6,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 10,
+          "z": 2,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 10,
+          "z": 3,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 10,
+          "z": 4,
+          "dir": "E",
+          "kind": "RAILING"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 6,
+          "kind": "LOOT_SUPPLY",
+          "label": "Schul-Vorrat"
+        },
+        {
+          "x": 11,
+          "z": 0,
+          "kind": "LOOT_TECH",
+          "label": "Rektor-PC"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 3,
+    "buildingMaxEnemies": 6,
+    "zones": [
+      {
+        "zoneId": "f0_hall",
+        "floorIndex": 0,
+        "rooms": [
+          "school_hall",
+          "woodshop",
+          "secretariat",
+          "classroom_1",
+          "classroom_2",
+          "teachers_lounge"
+        ],
+        "minCount": 2,
+        "maxCount": 3,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      {
+        "zoneId": "f1_classes",
+        "floorIndex": 1,
+        "rooms": [
+          "school_hall",
+          "classroom_3",
+          "classroom_4",
+          "classroom_5",
+          "studio_office"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          11,
+          2
+        ],
+        [
+          11,
+          3
+        ],
+        [
+          11,
+          4
+        ]
+      ],
+      "bottomEntryCell": [
+        11,
+        1
+      ],
+      "topLandingCell": [
+        11,
+        5
+      ],
+      "direction": "N"
+    }
+  ]
+}

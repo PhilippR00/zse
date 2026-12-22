@@ -1,0 +1,247 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_ostufer_bunker",
+  "displayName": "Ostufer-Wachbunker (Sperrlinie)",
+  "sectorId": "sector_03_klaerwerk",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 530.0,
+    "baseY": 11.55,
+    "centerZ": 254.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Quarantäne-Brückenkopf (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Concrete",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Concrete",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": "Sperrlinie_Watchtower"
+  },
+  "rooms": {
+    "bunker_hall": {
+      "label": "Bunker-Wachhalle",
+      "roomType": "bunker_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "bunker_armory": {
+      "label": "Waffenkammer",
+      "roomType": "bunker_armory",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "radio_room": {
+      "label": "Funk-Nische",
+      "roomType": "radio_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Schleuse, Wachhalle, Waffenkammer & Funk-Nische)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "bunker_hall",
+          "bunker_hall",
+          "bunker_armory",
+          "bunker_armory"
+        ],
+        [
+          "bunker_hall",
+          "bunker_hall",
+          "bunker_hall",
+          "bunker_hall",
+          "bunker_armory",
+          "bunker_armory"
+        ],
+        [
+          "bunker_hall",
+          "bunker_hall",
+          "bunker_hall",
+          "bunker_hall",
+          "bunker_armory",
+          "bunker_armory"
+        ],
+        [
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "bunker_armory",
+          "bunker_armory"
+        ],
+        [
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "bunker_armory",
+          "bunker_armory"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Bunkerschleuse"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Brücken-Ausgang"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Flucht-Ausgang Nord"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 5,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Munitions-Depot"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Militär-Vorräte"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Sperrlinien-Funk"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 4,
+    "zones": [
+      {
+        "zoneId": "f0_bunker",
+        "floorIndex": 0,
+        "rooms": [
+          "bunker_hall",
+          "bunker_armory",
+          "radio_room"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      }
+    ]
+  },
+  "stairs": []
+}

@@ -1,0 +1,354 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_lokschuppen",
+  "displayName": "Lokschuppen & Wartungsgrube Süd",
+  "sectorId": "sector_05_bahnhof",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 10,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 268.0,
+    "baseY": 11.55,
+    "centerZ": 134.0,
+    "rotationY": 0.0,
+    "frontSide": "N",
+    "frontStreetLabel": "Bahnübergang Süd (Norden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_ClinkerBrick",
+    "upperExteriorMaterial": "Mat_Clinker_DarkBrown",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "beltCornice": true,
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": "Lokschuppen_ArchDoors"
+  },
+  "rooms": {
+    "loco_pit_bay": {
+      "label": "Lok-Gruben-Halle",
+      "roomType": "loco_pit_bay",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "tool_cage": {
+      "label": "Werkzeugkammer",
+      "roomType": "tool_cage",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "workshop_parts": {
+      "label": "Ersatzteillager",
+      "roomType": "workshop_parts",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (2 Lok-Gruben, Werkzeugkammer & Ersatzteile)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "tool_cage",
+          "tool_cage",
+          "tool_cage"
+        ],
+        [
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "tool_cage",
+          "tool_cage",
+          "tool_cage"
+        ],
+        [
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "",
+          "",
+          "",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "tool_cage",
+          "tool_cage",
+          "tool_cage"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Lok-Tor 1"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Lok-Tor 2"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Rangiertor Süd"
+        },
+        {
+          "x": 9,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Werkstatttor Ost"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 8,
+          "z": 3,
+          "dir": "S",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 9,
+          "z": 5,
+          "kind": "LOOT_TECH",
+          "label": "Spezialwerkzeug"
+        },
+        {
+          "x": 9,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Lok-Ersatzteile"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Öl- & Munitionskiste"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 5,
+    "zones": [
+      {
+        "zoneId": "f0_lok_pits",
+        "floorIndex": 0,
+        "rooms": [
+          "loco_pit_bay"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      {
+        "zoneId": "f0_lok_shop",
+        "floorIndex": 0,
+        "rooms": [
+          "tool_cage",
+          "workshop_parts"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": []
+}

@@ -1,0 +1,259 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_klinik_nebenbau",
+  "archetypeId": "arch_klinik_nebenbau",
+  "buildingRole": "commercial_archetype",
+  "displayName": "Klinik-Nebenbau (Praxis-Pavillon)",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 7,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Campus-Weg (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster_MutedSage",
+    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "interiorWallMaterial": "Mat_Interior_WallSage",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true,
+      "entranceCanopy": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "clinic_waiting": {
+      "label": "Empfang",
+      "roomType": "clinic_waiting",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "clinic_exam": {
+      "label": "Behandlung",
+      "roomType": "clinic_exam",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "break_room": {
+      "label": "Personalraum",
+      "roomType": "break_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Lager",
+      "roomType": "storage_alcove",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Empfang, Behandlung & Personal)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "break_room",
+          "break_room",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "break_room",
+          "break_room",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "break_room",
+          "break_room",
+          "storage_alcove",
+          "storage_alcove"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Eingang"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nord-Tür"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Ost-Tür"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 4,
+          "kind": "LOOT_MED",
+          "label": "Praxis-Bedarf",
+          "householdLoot": true
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Lager-Kisten",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 2,
+    "spawnChance": 0.3,
+    "zones": [
+      {
+        "zoneId": "f0_klinik_nb",
+        "floorIndex": 0,
+        "rooms": [
+          "clinic_waiting",
+          "clinic_exam",
+          "break_room",
+          "storage_alcove"
+        ],
+        "minCount": 0,
+        "maxCount": 2,
+        "walkerWeight": 0.7,
+        "runnerWeight": 0.3
+      }
+    ]
+  },
+  "stairs": []
+}

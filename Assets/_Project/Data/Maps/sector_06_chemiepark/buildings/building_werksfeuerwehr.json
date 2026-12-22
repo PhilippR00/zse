@@ -1,0 +1,805 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_werksfeuerwehr",
+  "displayName": "Werksfeuerwehr & Dekon-Station",
+  "sectorId": "sector_06_chemiepark",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 11,
+  "gridDepth": 7,
+  "worldPlacement": {
+    "centerX": 446.0,
+    "baseY": 12.15,
+    "centerZ": 424.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Feuerwehr-Zufahrt (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_ClinkerBrick",
+    "upperExteriorMaterial": "Mat_ClinkerBrick",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true,
+      "beltCornice": true
+    },
+    "heroLandmark": "Feuerwehr_RedTruckBays"
+  },
+  "rooms": {
+    "corridor": {
+      "label": "Flur",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "fire_truck_bay": {
+      "label": "Löschfahrzeug-Halle",
+      "roomType": "fire_truck_bay",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "decon_airlock": {
+      "label": "Dekon-Schleuse",
+      "roomType": "decon_airlock",
+      "lootTier": "med",
+      "antidoteEligible": true
+    },
+    "triage_supply": {
+      "label": "Ausrüstung",
+      "roomType": "triage_supply",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "locker_washroom": {
+      "label": "Umkleide & Dusche",
+      "roomType": "locker_washroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "break_room": {
+      "label": "Bereitschaftsraum",
+      "roomType": "break_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "office_archive": {
+      "label": "Einsatzplanung",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (3 Lösch-Hallen, Dekon & Ausrüstung)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "decon_airlock",
+          "decon_airlock",
+          "decon_airlock",
+          "",
+          ""
+        ],
+        [
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "decon_airlock",
+          "decon_airlock",
+          "decon_airlock",
+          "",
+          ""
+        ],
+        [
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "decon_airlock",
+          "decon_airlock",
+          "decon_airlock",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "corridor",
+          "corridor",
+          "corridor",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "fire_truck_bay",
+          "corridor",
+          "corridor",
+          "corridor",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "locker_washroom",
+          "locker_washroom",
+          "locker_washroom",
+          "locker_washroom",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "locker_washroom",
+          "locker_washroom",
+          "locker_washroom",
+          "locker_washroom",
+          "corridor",
+          "corridor",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Löschtor West"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Dekon-Schleuse"
+        },
+        {
+          "x": 10,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Hof-Ausgang Ost"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nord-Tor"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
+          "z": 3,
+          "dir": "W",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 8,
+          "z": 1,
+          "kind": "LOOT_MED",
+          "label": "Dekon-Medikoffer"
+        },
+        {
+          "x": 10,
+          "z": 2,
+          "kind": "LOOT_SUPPLY",
+          "label": "Schutzausrüstung"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1.OG (Bereitschaft, Planung & Reserve)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "",
+          ""
+        ],
+        [
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "",
+          ""
+        ],
+        [
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "locker_washroom",
+          "locker_washroom",
+          "locker_washroom",
+          "locker_washroom",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "locker_washroom",
+          "locker_washroom",
+          "locker_washroom",
+          "locker_washroom",
+          "corridor",
+          "corridor",
+          "corridor",
+          "",
+          "",
+          "",
+          "corridor"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 6,
+          "z": 6,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 9,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 6,
+          "z": 1,
+          "kind": "LOOT_TECH",
+          "label": "Einsatz-Funk"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "kind": "LOOT_SUPPLY",
+          "label": "Mannschafts-Spind"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 3,
+    "buildingMaxEnemies": 6,
+    "zones": [
+      {
+        "zoneId": "f0_bays",
+        "floorIndex": 0,
+        "rooms": [
+          "fire_truck_bay",
+          "decon_airlock",
+          "triage_supply"
+        ],
+        "minCount": 2,
+        "maxCount": 3,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      },
+      {
+        "zoneId": "f1_crew",
+        "floorIndex": 1,
+        "rooms": [
+          "break_room",
+          "office_archive",
+          "corridor",
+          "locker_washroom"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          7,
+          6
+        ],
+        [
+          8,
+          6
+        ],
+        [
+          9,
+          6
+        ]
+      ],
+      "bottomEntryCell": [
+        6,
+        6
+      ],
+      "topLandingCell": [
+        10,
+        6
+      ],
+      "direction": "E"
+    }
+  ]
+}

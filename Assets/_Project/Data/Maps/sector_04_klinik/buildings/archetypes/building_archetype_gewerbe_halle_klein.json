@@ -1,0 +1,245 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_gewerbe_halle_klein",
+  "archetypeId": "arch_gewerbe_halle_klein",
+  "buildingRole": "industrial_archetype",
+  "displayName": "Kleingewerbe-Lagerhalle",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 7,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Gewerbehof (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_CorrugatedMetal",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Concrete",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "logistics_hall": {
+      "label": "Rolltor-Halle",
+      "roomType": "logistics_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "workshop_parts": {
+      "label": "Werkstatt",
+      "roomType": "workshop_parts",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "workshop_office": {
+      "label": "Büro",
+      "roomType": "workshop_office",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Rolltor-Halle, Werkstatt & Büro)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "workshop_office",
+          "workshop_office",
+          "workshop_office"
+        ],
+        [
+          "",
+          "",
+          "logistics_hall",
+          "logistics_hall",
+          "workshop_office",
+          "workshop_office",
+          "workshop_office"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Rolltor Süd"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Rampe NW"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Büro Ost"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 1,
+          "kind": "LOOT_SUPPLY",
+          "label": "Paletten-Loot",
+          "householdLoot": true
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Büro-Kiste",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 2,
+    "spawnChance": 0.3,
+    "zones": [
+      {
+        "zoneId": "f0_gew_klein",
+        "floorIndex": 0,
+        "rooms": [
+          "logistics_hall",
+          "workshop_parts",
+          "workshop_office"
+        ],
+        "minCount": 0,
+        "maxCount": 2,
+        "walkerWeight": 0.7,
+        "runnerWeight": 0.3
+      }
+    ]
+  },
+  "stairs": []
+}

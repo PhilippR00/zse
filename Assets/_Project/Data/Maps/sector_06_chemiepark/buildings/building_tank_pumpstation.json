@@ -1,0 +1,261 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_tank_pumpstation",
+  "displayName": "Pump- & Mischstation Tanklager",
+  "sectorId": "sector_06_chemiepark",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 8,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 184.0,
+    "baseY": 11.8,
+    "centerZ": 146.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Tanklager-Umfahrung (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": "Tank_ManifoldBay"
+  },
+  "rooms": {
+    "tank_pump_bay": {
+      "label": "Tank-Pumpenhalle",
+      "roomType": "tank_pump_bay",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "switchgear_room": {
+      "label": "Schaltanlage",
+      "roomType": "switchgear_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "workshop_parts": {
+      "label": "Werkstatt-Nische",
+      "roomType": "workshop_parts",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Pumpenhalle, Schaltanlage & Werkstatt)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room"
+        ],
+        [
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room"
+        ],
+        [
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "switchgear_room",
+          "",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Haupteingang Süd"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Tankfeld-Zugang"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Service Ost"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Pumpen-Teile"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "kind": "LOOT_TECH",
+          "label": "Steuer-Modul"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 4,
+    "zones": [
+      {
+        "zoneId": "f0_pump",
+        "floorIndex": 0,
+        "rooms": [
+          "tank_pump_bay",
+          "switchgear_room",
+          "workshop_parts"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": []
+}

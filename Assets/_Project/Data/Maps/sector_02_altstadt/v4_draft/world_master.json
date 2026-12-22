@@ -1130,8 +1130,8 @@
         336.0
       ],
       "footprintMeters": [
-        10.0,
-        8.0
+        8.0,
+        6.0
       ],
       "rotationY": 0,
       "mirrorX": true,
@@ -1140,7 +1140,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 2001,
       "lotType": "market_stall_hub",
-      "pavedZoneId": "pz_altstadt_marktplatz"
+      "pavedZoneId": "pz_altstadt_marktplatz",
+      "archetypeRef": "buildings/archetypes/building_archetype_markt_pavillon.json"
     },
     {
       "id": "alt_markt_wache_o",
@@ -1162,7 +1163,8 @@
       "damageLevel": "boarded",
       "clutterSeed": 2002,
       "lotType": "main_street_altstadt",
-      "pavedZoneId": "pz_altstadt_marktplatz"
+      "pavedZoneId": "pz_altstadt_marktplatz",
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_markt_laden_so",
@@ -1184,7 +1186,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 2003,
       "lotType": "main_street_altstadt",
-      "pavedZoneId": "pz_altstadt_marktplatz"
+      "pavedZoneId": "pz_altstadt_marktplatz",
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_eckhaus.json"
     },
     {
       "id": "alt_schule_hausmeister",
@@ -1206,7 +1209,8 @@
       "damageLevel": "intact",
       "clutterSeed": 2004,
       "lotType": "garage_annex",
-      "pavedZoneId": "pz_schulcampus_hof"
+      "pavedZoneId": "pz_schulcampus_hof",
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "alt_schlosser_schuppen",
@@ -1228,7 +1232,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 2005,
       "lotType": "garden_shed",
-      "pavedZoneId": "pz_eisenwaren_hof"
+      "pavedZoneId": "pz_eisenwaren_hof",
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "alt_w01",
@@ -1277,14 +1282,25 @@
       "walkway": {
         "start": [
           128.45,
-          214.0
+          217.0
         ],
         "end": [
           113.0,
-          214.0
+          217.0
+        ],
+        "points": [
+          [
+            128.45,
+            217.0
+          ],
+          [
+            113.0,
+            217.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_w02",
@@ -1333,14 +1349,25 @@
       "walkway": {
         "start": [
           128.45,
-          254.0
+          251.0
         ],
         "end": [
           113.0,
-          254.0
+          251.0
+        ],
+        "points": [
+          [
+            128.45,
+            251.0
+          ],
+          [
+            113.0,
+            251.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_w03",
@@ -1388,15 +1415,26 @@
       ],
       "walkway": {
         "start": [
-          174.0,
+          172.0,
           293.1
         ],
         "end": [
-          174.0,
+          172.0,
           278.0
         ],
+        "points": [
+          [
+            172.0,
+            293.1
+          ],
+          [
+            172.0,
+            278.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_eckhaus.json"
     },
     {
       "id": "alt_w04",
@@ -1444,15 +1482,26 @@
       ],
       "walkway": {
         "start": [
-          202.0,
+          205.0,
           293.1
         ],
         "end": [
-          202.0,
+          205.0,
           277.0
         ],
+        "points": [
+          [
+            205.0,
+            293.1
+          ],
+          [
+            205.0,
+            277.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_w05",
@@ -1500,15 +1549,30 @@
       ],
       "walkway": {
         "start": [
-          174.0,
+          180.8,
           306.9
         ],
         "end": [
-          174.0,
-          321.0
+          180.0,
+          324.0
+        ],
+        "points": [
+          [
+            180.8,
+            306.9
+          ],
+          [
+            180.8,
+            324.0
+          ],
+          [
+            180.0,
+            324.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_w06",
@@ -1556,15 +1620,26 @@
       ],
       "walkway": {
         "start": [
-          202.0,
+          208.0,
           306.9
         ],
         "end": [
-          202.0,
-          320.0
+          208.0,
+          322.0
+        ],
+        "points": [
+          [
+            208.0,
+            306.9
+          ],
+          [
+            208.0,
+            322.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_eckhaus.json"
     },
     {
       "id": "alt_s01",
@@ -1612,12 +1687,26 @@
       ],
       "walkway": {
         "start": [
-          178.4,
+          192.0,
           148.45
         ],
         "end": [
-          178.4,
-          131.0
+          190.0,
+          128.0
+        ],
+        "points": [
+          [
+            192.0,
+            148.45
+          ],
+          [
+            192.0,
+            128.0
+          ],
+          [
+            190.0,
+            128.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1631,7 +1720,8 @@
           131.15
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_handwerker.json"
     },
     {
       "id": "alt_s02",
@@ -1679,15 +1769,26 @@
       ],
       "walkway": {
         "start": [
-          222.0,
+          225.0,
           148.45
         ],
         "end": [
-          222.0,
+          225.0,
           131.0
         ],
+        "points": [
+          [
+            225.0,
+            148.45
+          ],
+          [
+            225.0,
+            131.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_s03",
@@ -1735,15 +1836,26 @@
       ],
       "walkway": {
         "start": [
-          262.0,
+          259.0,
           148.45
         ],
         "end": [
-          262.0,
+          259.0,
           131.0
         ],
+        "points": [
+          [
+            259.0,
+            148.45
+          ],
+          [
+            259.0,
+            131.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_s04",
@@ -1791,15 +1903,30 @@
       ],
       "walkway": {
         "start": [
-          262.0,
+          255.2,
           159.55
         ],
         "end": [
-          262.0,
-          179.0
+          256.0,
+          182.0
+        ],
+        "points": [
+          [
+            255.2,
+            159.55
+          ],
+          [
+            255.2,
+            182.0
+          ],
+          [
+            256.0,
+            182.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_s05",
@@ -1847,12 +1974,26 @@
       ],
       "walkway": {
         "start": [
-          346.4,
+          360.0,
           148.45
         ],
         "end": [
-          346.4,
-          131.0
+          358.0,
+          128.0
+        ],
+        "points": [
+          [
+            360.0,
+            148.45
+          ],
+          [
+            360.0,
+            128.0
+          ],
+          [
+            358.0,
+            128.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -1866,7 +2007,8 @@
           131.15
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_handwerker.json"
     },
     {
       "id": "alt_s06",
@@ -1914,15 +2056,26 @@
       ],
       "walkway": {
         "start": [
-          392.0,
+          395.0,
           148.45
         ],
         "end": [
-          392.0,
+          395.0,
           131.0
         ],
+        "points": [
+          [
+            395.0,
+            148.45
+          ],
+          [
+            395.0,
+            131.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_s07",
@@ -1970,15 +2123,26 @@
       ],
       "walkway": {
         "start": [
-          432.0,
+          429.0,
           148.45
         ],
         "end": [
-          432.0,
+          429.0,
           131.0
         ],
+        "points": [
+          [
+            429.0,
+            148.45
+          ],
+          [
+            429.0,
+            131.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_s08",
@@ -2026,12 +2190,22 @@
       ],
       "walkway": {
         "start": [
-          426.4,
+          427.0,
           159.55
         ],
         "end": [
-          426.4,
-          179.0
+          427.0,
+          181.0
+        ],
+        "points": [
+          [
+            427.0,
+            159.55
+          ],
+          [
+            427.0,
+            181.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2045,7 +2219,8 @@
           178.85
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_handwerker.json"
     },
     {
       "id": "alt_st01",
@@ -2094,11 +2269,25 @@
       "walkway": {
         "start": [
           299.1,
-          86.4
+          100.0
         ],
         "end": [
-          282.0,
-          86.4
+          279.0,
+          98.0
+        ],
+        "points": [
+          [
+            299.1,
+            100.0
+          ],
+          [
+            279.0,
+            100.0
+          ],
+          [
+            279.0,
+            98.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2112,7 +2301,8 @@
           97.6
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_reihenhaus_2g.json"
     },
     {
       "id": "alt_st02",
@@ -2161,11 +2351,25 @@
       "walkway": {
         "start": [
           312.9,
-          86.4
+          85.2
         ],
         "end": [
-          330.0,
-          86.4
+          335.0,
+          86.0
+        ],
+        "points": [
+          [
+            312.9,
+            85.2
+          ],
+          [
+            335.0,
+            85.2
+          ],
+          [
+            335.0,
+            86.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2179,7 +2383,8 @@
           97.6
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_reihenhaus_2g.json"
     },
     {
       "id": "alt_o01",
@@ -2228,14 +2433,29 @@
       "walkway": {
         "start": [
           473.55,
-          214.0
+          207.2
         ],
         "end": [
-          491.0,
-          214.0
+          494.0,
+          208.0
+        ],
+        "points": [
+          [
+            473.55,
+            207.2
+          ],
+          [
+            494.0,
+            207.2
+          ],
+          [
+            494.0,
+            208.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_o02",
@@ -2284,14 +2504,29 @@
       "walkway": {
         "start": [
           473.55,
-          254.0
+          260.8
         ],
         "end": [
-          491.0,
-          254.0
+          494.0,
+          260.0
+        ],
+        "points": [
+          [
+            473.55,
+            260.8
+          ],
+          [
+            494.0,
+            260.8
+          ],
+          [
+            494.0,
+            260.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_o03",
@@ -2339,15 +2574,30 @@
       ],
       "walkway": {
         "start": [
-          424.0,
+          430.8,
           306.9
         ],
         "end": [
-          424.0,
-          325.0
+          430.0,
+          328.0
+        ],
+        "points": [
+          [
+            430.8,
+            306.9
+          ],
+          [
+            430.8,
+            328.0
+          ],
+          [
+            430.0,
+            328.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_o04",
@@ -2360,7 +2610,7 @@
       ],
       "footprintMeters": [
         14.0,
-        10.0
+        12.0
       ],
       "rotationY": 0,
       "mirrorX": true,
@@ -2382,28 +2632,39 @@
         ],
         [
           432.8,
-          357.8
+          356.8
         ],
         [
           415.2,
-          357.8
+          356.8
         ]
       ],
       "gardenGate": [
         424.0,
-        357.8
+        356.8
       ],
       "walkway": {
         "start": [
-          424.0,
+          426.0,
           385.6
         ],
         "end": [
-          424.0,
-          371.0
+          426.0,
+          372.0
+        ],
+        "points": [
+          [
+            426.0,
+            385.6
+          ],
+          [
+            426.0,
+            372.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_eckhaus.json"
     },
     {
       "id": "alt_o05",
@@ -2452,11 +2713,21 @@
       "walkway": {
         "start": [
           473.55,
-          168.4
+          173.0
         ],
         "end": [
           491.0,
-          168.4
+          173.0
+        ],
+        "points": [
+          [
+            473.55,
+            173.0
+          ],
+          [
+            491.0,
+            173.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2470,7 +2741,8 @@
           179.6
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "alt_n01",
@@ -2519,14 +2791,25 @@
       "walkway": {
         "start": [
           299.1,
-          412.0
+          409.0
         ],
         "end": [
           281.0,
-          412.0
+          409.0
+        ],
+        "points": [
+          [
+            299.1,
+            409.0
+          ],
+          [
+            281.0,
+            409.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_n02",
@@ -2575,14 +2858,25 @@
       "walkway": {
         "start": [
           299.1,
-          446.0
+          449.0
         ],
         "end": [
           281.0,
-          446.0
+          449.0
+        ],
+        "points": [
+          [
+            299.1,
+            449.0
+          ],
+          [
+            281.0,
+            449.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_n03",
@@ -2631,14 +2925,29 @@
       "walkway": {
         "start": [
           312.9,
-          412.0
+          418.8
         ],
         "end": [
-          331.0,
-          412.0
+          334.0,
+          418.0
+        ],
+        "points": [
+          [
+            312.9,
+            418.8
+          ],
+          [
+            334.0,
+            418.8
+          ],
+          [
+            334.0,
+            418.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_n04",
@@ -2687,14 +2996,29 @@
       "walkway": {
         "start": [
           312.9,
-          446.0
+          439.2
         ],
         "end": [
-          331.0,
-          446.0
+          334.0,
+          440.0
+        ],
+        "points": [
+          [
+            312.9,
+            439.2
+          ],
+          [
+            334.0,
+            439.2
+          ],
+          [
+            334.0,
+            440.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_n05",
@@ -2742,15 +3066,26 @@
       ],
       "walkway": {
         "start": [
-          264.0,
+          266.0,
           477.55
         ],
         "end": [
-          264.0,
+          266.0,
           496.0
         ],
+        "points": [
+          [
+            266.0,
+            477.55
+          ],
+          [
+            266.0,
+            496.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_mfh_eckhaus_2g.json"
     },
     {
       "id": "alt_n06",
@@ -2766,7 +3101,7 @@
         10.0
       ],
       "rotationY": 0,
-      "mirrorX": false,
+      "mirrorX": true,
       "mirrorZ": false,
       "paletteId": "plaster_terracotta",
       "damageLevel": "intact",
@@ -2798,15 +3133,26 @@
       ],
       "walkway": {
         "start": [
-          179.64,
-          488.01
+          181.17,
+          490.62
         ],
         "end": [
-          172.65,
-          492.1
+          172.0,
+          496.0
+        ],
+        "points": [
+          [
+            181.17,
+            490.62
+          ],
+          [
+            172.0,
+            496.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "alt_n07",
@@ -2822,7 +3168,7 @@
         10.0
       ],
       "rotationY": 0,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "plaster_sage",
       "damageLevel": "cracked",
@@ -2854,15 +3200,26 @@
       ],
       "walkway": {
         "start": [
-          431.88,
-          488.94
+          430.68,
+          491.34
         ],
         "end": [
-          439.2,
-          492.6
+          440.0,
+          496.0
+        ],
+        "points": [
+          [
+            430.68,
+            491.34
+          ],
+          [
+            440.0,
+            496.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_bungalow.json"
     },
     {
       "id": "alt_n08",
@@ -2910,12 +3267,26 @@
       ],
       "walkway": {
         "start": [
-          88.4,
+          87.2,
           293.1
         ],
         "end": [
-          88.4,
-          277.0
+          88.0,
+          272.0
+        ],
+        "points": [
+          [
+            87.2,
+            293.1
+          ],
+          [
+            87.2,
+            272.0
+          ],
+          [
+            88.0,
+            272.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2929,7 +3300,8 @@
           277.15
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "alt_n09",
@@ -2977,12 +3349,22 @@
       ],
       "walkway": {
         "start": [
-          88.4,
+          93.0,
           306.9
         ],
         "end": [
-          88.4,
+          93.0,
           321.0
+        ],
+        "points": [
+          [
+            93.0,
+            306.9
+          ],
+          [
+            93.0,
+            321.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2996,7 +3378,8 @@
           320.85
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "alt_m_stand_nw",
@@ -3018,7 +3401,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7000,
       "lotType": "market_stall_hub",
-      "pavedZoneId": "pz_altstadt_marktplatz"
+      "pavedZoneId": "pz_altstadt_marktplatz",
+      "archetypeRef": "buildings/archetypes/building_archetype_markt_pavillon.json"
     },
     {
       "id": "alt_m_stand_ne",
@@ -3040,7 +3424,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7001,
       "lotType": "market_stall_hub",
-      "pavedZoneId": "pz_altstadt_marktplatz"
+      "pavedZoneId": "pz_altstadt_marktplatz",
+      "archetypeRef": "buildings/archetypes/building_archetype_markt_pavillon.json"
     },
     {
       "id": "alt_m_stand_sw",
@@ -3062,7 +3447,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7002,
       "lotType": "market_stall_hub",
-      "pavedZoneId": "pz_altstadt_marktplatz"
+      "pavedZoneId": "pz_altstadt_marktplatz",
+      "archetypeRef": "buildings/archetypes/building_archetype_markt_pavillon.json"
     },
     {
       "id": "alt_m_stand_se",
@@ -3084,7 +3470,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7003,
       "lotType": "market_stall_hub",
-      "pavedZoneId": "pz_altstadt_marktplatz"
+      "pavedZoneId": "pz_altstadt_marktplatz",
+      "archetypeRef": "buildings/archetypes/building_archetype_markt_pavillon.json"
     },
     {
       "id": "alt_post_garage",
@@ -3106,7 +3493,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7005,
       "lotType": "garage_annex",
-      "pavedZoneId": "pz_post_hof"
+      "pavedZoneId": "pz_post_hof",
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "alt_d_w1",
@@ -3155,14 +3543,25 @@
       "walkway": {
         "start": [
           128.45,
-          174.0
+          177.0
         ],
         "end": [
           113.0,
-          174.0
+          177.0
+        ],
+        "points": [
+          [
+            128.45,
+            177.0
+          ],
+          [
+            113.0,
+            177.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_w2",
@@ -3211,14 +3610,25 @@
       "walkway": {
         "start": [
           128.45,
-          134.0
+          131.0
         ],
         "end": [
           113.0,
-          134.0
+          131.0
+        ],
+        "points": [
+          [
+            128.45,
+            131.0
+          ],
+          [
+            113.0,
+            131.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_w3",
@@ -3267,14 +3677,29 @@
       "walkway": {
         "start": [
           139.55,
-          214.0
+          207.2
         ],
         "end": [
-          155.0,
-          214.0
+          158.0,
+          208.0
+        ],
+        "points": [
+          [
+            139.55,
+            207.2
+          ],
+          [
+            158.0,
+            207.2
+          ],
+          [
+            158.0,
+            208.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_w4",
@@ -3323,14 +3748,29 @@
       "walkway": {
         "start": [
           139.55,
-          246.0
+          252.8
         ],
         "end": [
-          155.0,
-          246.0
+          158.0,
+          252.0
+        ],
+        "points": [
+          [
+            139.55,
+            252.8
+          ],
+          [
+            158.0,
+            252.8
+          ],
+          [
+            158.0,
+            252.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_w5",
@@ -3378,19 +3818,34 @@
       ],
       "walkway": {
         "start": [
-          158.0,
+          164.8,
           148.45
         ],
         "end": [
-          158.0,
-          131.0
+          164.0,
+          128.0
+        ],
+        "points": [
+          [
+            164.8,
+            148.45
+          ],
+          [
+            164.8,
+            128.0
+          ],
+          [
+            164.0,
+            128.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_handwerker.json"
     },
     {
       "id": "alt_d_w6",
-      "archetypeId": "arch_altstadt_buergerhaus",
+      "archetypeId": "arch_altstadt_buergerhaus_schmal",
       "reuseFromMap01": false,
       "districtId": "d_marktplatz",
       "center": [
@@ -3441,12 +3896,23 @@
           201.0,
           224.0
         ],
+        "points": [
+          [
+            217.6,
+            224.0
+          ],
+          [
+            201.0,
+            224.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus_schmal.json"
     },
     {
       "id": "alt_d_w7",
-      "archetypeId": "arch_altstadt_buergerhaus",
+      "archetypeId": "arch_altstadt_buergerhaus_schmal",
       "reuseFromMap01": false,
       "districtId": "d_marktplatz",
       "center": [
@@ -3491,18 +3957,33 @@
       "walkway": {
         "start": [
           222.4,
-          214.0
+          208.2
         ],
         "end": [
-          239.0,
-          214.0
+          242.0,
+          209.0
+        ],
+        "points": [
+          [
+            222.4,
+            208.2
+          ],
+          [
+            242.0,
+            208.2
+          ],
+          [
+            242.0,
+            209.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus_schmal.json"
     },
     {
       "id": "alt_d_w8",
-      "archetypeId": "arch_altstadt_buergerhaus",
+      "archetypeId": "arch_altstadt_buergerhaus_schmal",
       "reuseFromMap01": false,
       "districtId": "d_handwerker_gassen",
       "center": [
@@ -3547,14 +4028,29 @@
       "walkway": {
         "start": [
           222.4,
-          184.0
+          189.8
         ],
         "end": [
-          239.0,
-          184.0
+          242.0,
+          189.0
+        ],
+        "points": [
+          [
+            222.4,
+            189.8
+          ],
+          [
+            242.0,
+            189.8
+          ],
+          [
+            242.0,
+            189.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus_schmal.json"
     },
     {
       "id": "alt_d_w9",
@@ -3602,15 +4098,30 @@
       ],
       "walkway": {
         "start": [
-          202.0,
+          207.8,
           383.6
         ],
         "end": [
-          202.0,
-          368.0
+          207.0,
+          365.0
+        ],
+        "points": [
+          [
+            207.8,
+            383.6
+          ],
+          [
+            207.8,
+            365.0
+          ],
+          [
+            207.0,
+            365.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_w10",
@@ -3658,15 +4169,30 @@
       ],
       "walkway": {
         "start": [
-          231.88,
-          364.88
+          231.4,
+          371.78
         ],
         "end": [
-          242.61,
-          365.62
+          246.0,
+          372.0
+        ],
+        "points": [
+          [
+            231.4,
+            371.78
+          ],
+          [
+            246.0,
+            372.8
+          ],
+          [
+            246.0,
+            372.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_m1",
@@ -3715,14 +4241,25 @@
       "walkway": {
         "start": [
           299.1,
-          186.0
+          183.0
         ],
         "end": [
           283.0,
-          186.0
+          183.0
+        ],
+        "points": [
+          [
+            299.1,
+            183.0
+          ],
+          [
+            283.0,
+            183.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_m2",
@@ -3771,14 +4308,25 @@
       "walkway": {
         "start": [
           299.1,
-          218.0
+          221.0
         ],
         "end": [
           283.0,
-          218.0
+          221.0
+        ],
+        "points": [
+          [
+            299.1,
+            221.0
+          ],
+          [
+            283.0,
+            221.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_m3",
@@ -3827,14 +4375,29 @@
       "walkway": {
         "start": [
           312.9,
-          218.0
+          224.8
         ],
         "end": [
-          329.0,
-          218.0
+          332.0,
+          224.0
+        ],
+        "points": [
+          [
+            312.9,
+            224.8
+          ],
+          [
+            332.0,
+            224.8
+          ],
+          [
+            332.0,
+            224.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_m4",
@@ -3883,14 +4446,25 @@
       "walkway": {
         "start": [
           299.1,
-          124.0
+          127.0
         ],
         "end": [
           283.0,
-          124.0
+          127.0
+        ],
+        "points": [
+          [
+            299.1,
+            127.0
+          ],
+          [
+            283.0,
+            127.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_m5",
@@ -3939,14 +4513,29 @@
       "walkway": {
         "start": [
           312.9,
-          124.0
+          130.8
         ],
         "end": [
-          329.0,
-          124.0
+          332.0,
+          130.0
+        ],
+        "points": [
+          [
+            312.9,
+            130.8
+          ],
+          [
+            332.0,
+            130.8
+          ],
+          [
+            332.0,
+            130.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_m6",
@@ -3995,14 +4584,25 @@
       "walkway": {
         "start": [
           299.1,
-          382.0
+          385.0
         ],
         "end": [
           281.0,
-          382.0
+          385.0
+        ],
+        "points": [
+          [
+            299.1,
+            385.0
+          ],
+          [
+            281.0,
+            385.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_m7",
@@ -4051,14 +4651,29 @@
       "walkway": {
         "start": [
           312.9,
-          382.0
+          388.8
         ],
         "end": [
-          331.0,
-          382.0
+          334.0,
+          388.0
+        ],
+        "points": [
+          [
+            312.9,
+            388.8
+          ],
+          [
+            334.0,
+            388.8
+          ],
+          [
+            334.0,
+            388.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_m8",
@@ -4107,11 +4722,25 @@
       "walkway": {
         "start": [
           299.1,
-          518.9
+          531.5
         ],
         "end": [
-          282.0,
-          518.9
+          279.0,
+          530.0
+        ],
+        "points": [
+          [
+            299.1,
+            531.5
+          ],
+          [
+            279.0,
+            531.5
+          ],
+          [
+            279.0,
+            530.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -4125,7 +4754,8 @@
           529.1
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_reihenhaus_2g.json"
     },
     {
       "id": "alt_d_m9",
@@ -4174,11 +4804,25 @@
       "walkway": {
         "start": [
           312.9,
-          518.9
+          517.2
         ],
         "end": [
-          330.0,
-          518.9
+          335.0,
+          518.0
+        ],
+        "points": [
+          [
+            312.9,
+            517.2
+          ],
+          [
+            335.0,
+            517.2
+          ],
+          [
+            335.0,
+            518.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -4192,7 +4836,8 @@
           529.1
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_reihenhaus_2g.json"
     },
     {
       "id": "alt_d_m10",
@@ -4241,11 +4886,25 @@
       "walkway": {
         "start": [
           299.1,
-          60.9
+          73.5
         ],
         "end": [
-          282.0,
-          60.9
+          279.0,
+          72.0
+        ],
+        "points": [
+          [
+            299.1,
+            73.5
+          ],
+          [
+            279.0,
+            73.5
+          ],
+          [
+            279.0,
+            72.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -4259,7 +4918,8 @@
           71.1
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_reihenhaus_2g.json"
     },
     {
       "id": "alt_d_m11",
@@ -4308,11 +4968,25 @@
       "walkway": {
         "start": [
           312.9,
-          60.9
+          59.2
         ],
         "end": [
-          330.0,
-          60.9
+          335.0,
+          60.0
+        ],
+        "points": [
+          [
+            312.9,
+            59.2
+          ],
+          [
+            335.0,
+            59.2
+          ],
+          [
+            335.0,
+            60.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -4326,11 +5000,12 @@
           71.1
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_reihenhaus_2g.json"
     },
     {
       "id": "alt_d_o1",
-      "archetypeId": "arch_altstadt_buergerhaus",
+      "archetypeId": "arch_altstadt_buergerhaus_schmal",
       "reuseFromMap01": false,
       "districtId": "d_handwerker_gassen",
       "center": [
@@ -4381,8 +5056,19 @@
           373.0,
           224.0
         ],
+        "points": [
+          [
+            389.6,
+            224.0
+          ],
+          [
+            373.0,
+            224.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus_schmal.json"
     },
     {
       "id": "alt_d_o2",
@@ -4430,15 +5116,26 @@
       ],
       "walkway": {
         "start": [
-          385.06,
-          363.26
+          384.69,
+          361.24
         ],
         "end": [
-          375.9,
-          364.93
+          375.0,
+          363.0
+        ],
+        "points": [
+          [
+            384.69,
+            361.24
+          ],
+          [
+            375.0,
+            363.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_o3",
@@ -4487,18 +5184,33 @@
       "walkway": {
         "start": [
           394.4,
-          214.0
+          207.2
         ],
         "end": [
-          413.0,
-          214.0
+          416.0,
+          208.0
+        ],
+        "points": [
+          [
+            394.4,
+            207.2
+          ],
+          [
+            416.0,
+            207.2
+          ],
+          [
+            416.0,
+            208.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_o4",
-      "archetypeId": "arch_altstadt_buergerhaus",
+      "archetypeId": "arch_altstadt_buergerhaus_schmal",
       "reuseFromMap01": false,
       "districtId": "d_kirchviertel",
       "center": [
@@ -4549,8 +5261,19 @@
           449.0,
           214.0
         ],
+        "points": [
+          [
+            462.45,
+            214.0
+          ],
+          [
+            449.0,
+            214.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus_schmal.json"
     },
     {
       "id": "alt_d_o5",
@@ -4599,14 +5322,29 @@
       "walkway": {
         "start": [
           473.55,
-          134.0
+          127.2
         ],
         "end": [
-          491.0,
-          134.0
+          494.0,
+          128.0
+        ],
+        "points": [
+          [
+            473.55,
+            127.2
+          ],
+          [
+            494.0,
+            127.2
+          ],
+          [
+            494.0,
+            128.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_o6",
@@ -4654,19 +5392,30 @@
       ],
       "walkway": {
         "start": [
-          496.66,
-          291.9
+          499.45,
+          291.78
         ],
         "end": [
-          496.22,
-          281.24
+          499.0,
+          281.0
+        ],
+        "points": [
+          [
+            499.45,
+            291.78
+          ],
+          [
+            499.0,
+            281.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus.json"
     },
     {
       "id": "alt_d_o7",
-      "archetypeId": "arch_altstadt_buergerhaus",
+      "archetypeId": "arch_altstadt_buergerhaus_schmal",
       "reuseFromMap01": false,
       "districtId": "d_kirchviertel",
       "center": [
@@ -4717,8 +5466,19 @@
           449.0,
           366.0
         ],
+        "points": [
+          [
+            462.45,
+            366.0
+          ],
+          [
+            449.0,
+            366.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_altstadt_buergerhaus_schmal.json"
     },
     {
       "id": "alt_d_o8",
@@ -4766,12 +5526,22 @@
       ],
       "walkway": {
         "start": [
-          226.9,
+          231.0,
           477.55
         ],
         "end": [
-          226.9,
+          231.0,
           491.0
+        ],
+        "points": [
+          [
+            231.0,
+            477.55
+          ],
+          [
+            231.0,
+            491.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -4785,7 +5555,8 @@
           490.85
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     },
     {
       "id": "alt_d_o9",
@@ -4833,12 +5604,22 @@
       ],
       "walkway": {
         "start": [
-          391.1,
+          387.0,
           477.55
         ],
         "end": [
-          391.1,
+          387.0,
           491.0
+        ],
+        "points": [
+          [
+            387.0,
+            477.55
+          ],
+          [
+            387.0,
+            491.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -4852,7 +5633,8 @@
           490.85
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../../sector_01_lindenstrasse/buildings/archetypes/building_archetype_efh_satteldach_a.json"
     }
   ],
   "playerSpawns": [
@@ -5148,6 +5930,8 @@
     }
   ],
   "worldDetails": {
-    "minReliefMeters": 14.0
+    "minReliefMeters": 14.0,
+    "pipelineVersion": 4,
+    "zeroFakeFillers": true
   }
 }

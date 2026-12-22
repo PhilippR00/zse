@@ -1,0 +1,213 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_klinik_nebenbau_kompakt",
+  "archetypeId": "arch_klinik_nebenbau_kompakt",
+  "buildingRole": "commercial_archetype",
+  "displayName": "Triage-Modulbau (Kompakt)",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 4,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Triage-Platz (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster_MutedSage",
+    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "interiorWallMaterial": "Mat_Interior_WallSage",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true,
+      "entranceCanopy": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "triage_airlock": {
+      "label": "Triage-Warte",
+      "roomType": "triage_airlock",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "clinic_exam": {
+      "label": "Behandlung",
+      "roomType": "clinic_exam",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Lager",
+      "roomType": "storage_alcove",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Triage, Behandlung & Lager)",
+      "tiles": [
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "triage_airlock",
+          "triage_airlock",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "triage_airlock",
+          "triage_airlock",
+          "triage_airlock",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Eingang"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nord-Tür"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 3,
+          "kind": "LOOT_MED",
+          "label": "Triage-Set",
+          "householdLoot": true
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Modul-Lager",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 1,
+    "spawnChance": 0.25,
+    "zones": [
+      {
+        "zoneId": "f0_klinik_nbk",
+        "floorIndex": 0,
+        "rooms": [
+          "triage_airlock",
+          "clinic_exam",
+          "storage_alcove"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.75,
+        "runnerWeight": 0.25
+      }
+    ]
+  },
+  "stairs": []
+}

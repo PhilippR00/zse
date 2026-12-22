@@ -1,0 +1,353 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_gefahrstoff_lager",
+  "displayName": "Gefahrstoff-Lager & Abfüllhalle",
+  "sectorId": "sector_06_chemiepark",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 11,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 330.0,
+    "baseY": 10.75,
+    "centerZ": 232.0,
+    "rotationY": 0.0,
+    "frontSide": "N",
+    "frontStreetLabel": "Prozess- & Abfahrtstraße (Norden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "hazmat_hall": {
+      "label": "Gefahrstoff-Halle",
+      "roomType": "hazmat_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "chemical_storage": {
+      "label": "Chemikalien-Kammer",
+      "roomType": "chemical_storage",
+      "lootTier": "med",
+      "antidoteEligible": false
+    },
+    "loading_dock": {
+      "label": "Versand",
+      "roomType": "loading_dock",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Gefahrstoff-Halle, Chemikalien & Versand)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "loading_dock"
+        ],
+        [
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "loading_dock"
+        ],
+        [
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage"
+        ],
+        [
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage"
+        ],
+        [
+          "",
+          "",
+          "",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage"
+        ],
+        [
+          "",
+          "",
+          "",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Haupttor Nord"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Laderampe NW"
+        },
+        {
+          "x": 10,
+          "z": 0,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Versand Ost"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 10,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 1,
+          "kind": "LOOT_SUPPLY",
+          "label": "IBC-Paletten"
+        },
+        {
+          "x": 9,
+          "z": 4,
+          "kind": "LOOT_MED",
+          "label": "Reagenzien-Fass"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "kind": "LOOT_TECH",
+          "label": "Versand-Scanner"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 5,
+    "zones": [
+      {
+        "zoneId": "f0_hazmat",
+        "floorIndex": 0,
+        "rooms": [
+          "hazmat_hall",
+          "chemical_storage",
+          "loading_dock"
+        ],
+        "minCount": 2,
+        "maxCount": 5,
+        "walkerWeight": 0.5,
+        "runnerWeight": 0.5
+      }
+    ]
+  },
+  "stairs": []
+}

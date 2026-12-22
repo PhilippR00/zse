@@ -1588,7 +1588,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 5001,
       "lotType": "military_yard",
-      "pavedZoneId": "pz_checkpoint_nord"
+      "pavedZoneId": "pz_checkpoint_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_militaer_baracke.json"
     },
     {
       "id": "bhf_baracke_w2",
@@ -1610,7 +1611,8 @@
       "damageLevel": "boarded",
       "clutterSeed": 5002,
       "lotType": "military_yard",
-      "pavedZoneId": "pz_checkpoint_sued"
+      "pavedZoneId": "pz_checkpoint_sued",
+      "archetypeRef": "buildings/archetypes/building_archetype_militaer_baracke.json"
     },
     {
       "id": "bhf_cont_w1",
@@ -1632,7 +1634,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 5003,
       "lotType": "military_yard",
-      "pavedZoneId": "pz_checkpoint_nord"
+      "pavedZoneId": "pz_checkpoint_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_cont_o1",
@@ -1654,7 +1657,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 5004,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_gueter_nord"
+      "pavedZoneId": "pz_gueter_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_cont_o2",
@@ -1676,7 +1680,8 @@
       "damageLevel": "intact",
       "clutterSeed": 5005,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_gueter_sued"
+      "pavedZoneId": "pz_gueter_sued",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_schuppen_n1",
@@ -1698,7 +1703,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 5006,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_stellwerk_hof"
+      "pavedZoneId": "pz_stellwerk_hof",
+      "archetypeRef": "buildings/archetypes/building_archetype_bahn_schuppen.json"
     },
     {
       "id": "bhf_schuppen_s1",
@@ -1720,7 +1726,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 5007,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_lokschuppen_hof"
+      "pavedZoneId": "pz_lokschuppen_hof",
+      "archetypeRef": "buildings/archetypes/building_archetype_bahn_schuppen.json"
     },
     {
       "id": "bhf_garage_o",
@@ -1742,7 +1749,8 @@
       "damageLevel": "intact",
       "clutterSeed": 5008,
       "lotType": "garage_annex",
-      "pavedZoneId": "pz_gueter_nord"
+      "pavedZoneId": "pz_gueter_nord",
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "bhf_shed_s",
@@ -1764,7 +1772,8 @@
       "damageLevel": "boarded",
       "clutterSeed": 5009,
       "lotType": "garden_shed",
-      "pavedZoneId": "pz_lokschuppen_hof"
+      "pavedZoneId": "pz_lokschuppen_hof",
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "bhf_cont_o3",
@@ -1786,7 +1795,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 5010,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_container_terminal"
+      "pavedZoneId": "pz_container_terminal",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_p01",
@@ -1834,15 +1844,30 @@
       ],
       "walkway": {
         "start": [
-          130.6,
-          348.35
+          132.18,
+          341.24
         ],
         "end": [
-          107.08,
-          343.13
+          105.0,
+          336.0
+        ],
+        "points": [
+          [
+            132.18,
+            341.24
+          ],
+          [
+            105.0,
+            335.2
+          ],
+          [
+            105.0,
+            336.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_militaer_baracke.json"
     },
     {
       "id": "bhf_p02",
@@ -1890,15 +1915,30 @@
       ],
       "walkway": {
         "start": [
-          132.63,
-          257.68
+          134.1,
+          264.8
         ],
         "end": [
-          107.02,
-          262.96
+          105.0,
+          270.0
+        ],
+        "points": [
+          [
+            134.1,
+            264.8
+          ],
+          [
+            105.0,
+            270.8
+          ],
+          [
+            105.0,
+            270.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_militaer_baracke.json"
     },
     {
       "id": "bhf_p03",
@@ -1946,15 +1986,30 @@
       ],
       "walkway": {
         "start": [
-          249.71,
-          490.88
+          249.13,
+          487.74
         ],
         "end": [
-          226.76,
-          495.12
+          225.0,
+          493.0
+        ],
+        "points": [
+          [
+            249.13,
+            487.74
+          ],
+          [
+            225.0,
+            492.2
+          ],
+          [
+            225.0,
+            493.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_bahn_schuppen.json"
     },
     {
       "id": "bhf_p04",
@@ -2002,15 +2057,26 @@
       ],
       "walkway": {
         "start": [
-          476.97,
-          485.53
+          479.57,
+          487.57
         ],
         "end": [
-          467.86,
-          497.1
+          469.0,
+          501.0
+        ],
+        "points": [
+          [
+            479.57,
+            487.57
+          ],
+          [
+            469.0,
+            501.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_bahn_schuppen.json"
     },
     {
       "id": "bhf_p05",
@@ -2059,11 +2125,21 @@
       "walkway": {
         "start": [
           519.25,
-          241.4
+          248.0
         ],
         "end": [
           532.0,
-          241.4
+          248.0
+        ],
+        "points": [
+          [
+            519.25,
+            248.0
+          ],
+          [
+            532.0,
+            248.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2077,7 +2153,8 @@
           250.6
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "bhf_p06",
@@ -2125,15 +2202,30 @@
       ],
       "walkway": {
         "start": [
-          461.64,
-          94.18
+          459.69,
+          97.42
         ],
         "end": [
-          452.26,
-          88.56
+          447.0,
+          89.0
+        ],
+        "points": [
+          [
+            459.69,
+            97.42
+          ],
+          [
+            447.0,
+            89.8
+          ],
+          [
+            447.0,
+            89.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_gartenhaus_schuppen.json"
     },
     {
       "id": "bhf_d_w1",
@@ -2155,7 +2247,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7000,
       "lotType": "military_yard",
-      "pavedZoneId": "pz_checkpoint_nord"
+      "pavedZoneId": "pz_checkpoint_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_militaer_baracke.json"
     },
     {
       "id": "bhf_d_w2",
@@ -2177,7 +2270,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7001,
       "lotType": "military_yard",
-      "pavedZoneId": "pz_checkpoint_nord"
+      "pavedZoneId": "pz_checkpoint_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_d_w3",
@@ -2199,7 +2293,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7002,
       "lotType": "military_yard",
-      "pavedZoneId": "pz_checkpoint_nord"
+      "pavedZoneId": "pz_checkpoint_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_d_w4",
@@ -2221,7 +2316,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7003,
       "lotType": "military_yard",
-      "pavedZoneId": "pz_checkpoint_sued"
+      "pavedZoneId": "pz_checkpoint_sued",
+      "archetypeRef": "buildings/archetypes/building_archetype_militaer_baracke.json"
     },
     {
       "id": "bhf_d_w5",
@@ -2243,7 +2339,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7004,
       "lotType": "military_yard",
-      "pavedZoneId": "pz_checkpoint_sued"
+      "pavedZoneId": "pz_checkpoint_sued",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_d_w6",
@@ -2265,7 +2362,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7005,
       "lotType": "military_yard",
-      "pavedZoneId": "pz_checkpoint_sued"
+      "pavedZoneId": "pz_checkpoint_sued",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_d_w7",
@@ -2277,7 +2375,7 @@
         232.0
       ],
       "footprintMeters": [
-        10.0,
+        12.0,
         8.0
       ],
       "rotationY": 90,
@@ -2287,7 +2385,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7006,
       "lotType": "military_yard",
-      "pavedZoneId": "pz_checkpoint_sued"
+      "pavedZoneId": "pz_checkpoint_sued",
+      "archetypeRef": "buildings/archetypes/building_archetype_militaer_baracke.json"
     },
     {
       "id": "bhf_d_s2",
@@ -2309,7 +2408,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7008,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_lokschuppen_hof"
+      "pavedZoneId": "pz_lokschuppen_hof",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_d_s3",
@@ -2331,7 +2431,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7009,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_lokschuppen_hof"
+      "pavedZoneId": "pz_lokschuppen_hof",
+      "archetypeRef": "buildings/archetypes/building_archetype_bahn_schuppen.json"
     },
     {
       "id": "bhf_d_o1",
@@ -2353,7 +2454,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7010,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_gueter_nord"
+      "pavedZoneId": "pz_gueter_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_d_o2",
@@ -2375,7 +2477,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7011,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_gueter_nord"
+      "pavedZoneId": "pz_gueter_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_bahn_schuppen.json"
     },
     {
       "id": "bhf_d_o3",
@@ -2397,7 +2500,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7012,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_gueter_nord"
+      "pavedZoneId": "pz_gueter_nord",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_d_o4",
@@ -2419,7 +2523,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7013,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_gueter_sued"
+      "pavedZoneId": "pz_gueter_sued",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_d_o5",
@@ -2441,7 +2546,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7014,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_gueter_sued"
+      "pavedZoneId": "pz_gueter_sued",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_d_o6",
@@ -2463,7 +2569,8 @@
       "damageLevel": "intact",
       "clutterSeed": 7015,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_gueter_sued"
+      "pavedZoneId": "pz_gueter_sued",
+      "archetypeRef": "buildings/archetypes/building_archetype_bahn_schuppen.json"
     },
     {
       "id": "bhf_d_o7",
@@ -2485,7 +2592,8 @@
       "damageLevel": "cracked",
       "clutterSeed": 7016,
       "lotType": "industrial_yard",
-      "pavedZoneId": "pz_container_terminal"
+      "pavedZoneId": "pz_container_terminal",
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_dp_1",
@@ -2533,15 +2641,26 @@
       ],
       "walkway": {
         "start": [
-          166.0,
+          169.0,
           447.0
         ],
         "end": [
-          166.0,
+          169.0,
           462.0
         ],
+        "points": [
+          [
+            169.0,
+            447.0
+          ],
+          [
+            169.0,
+            462.0
+          ]
+        ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_militaer_baracke.json"
     },
     {
       "id": "bhf_dp_2",
@@ -2589,15 +2708,26 @@
       ],
       "walkway": {
         "start": [
-          197.89,
-          443.83
+          196.12,
+          444.32
         ],
         "end": [
-          202.55,
-          460.74
+          201.0,
+          462.0
+        ],
+        "points": [
+          [
+            196.12,
+            444.32
+          ],
+          [
+            201.0,
+            462.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_militaer_baracke.json"
     },
     {
       "id": "bhf_dp_3",
@@ -2645,15 +2775,30 @@
       ],
       "walkway": {
         "start": [
-          120.81,
-          392.4
+          122.39,
+          385.29
         ],
         "end": [
-          97.08,
-          387.13
+          95.0,
+          380.0
+        ],
+        "points": [
+          [
+            122.39,
+            385.29
+          ],
+          [
+            95.0,
+            379.2
+          ],
+          [
+            95.0,
+            380.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_militaer_baracke.json"
     },
     {
       "id": "bhf_dp_4",
@@ -2701,15 +2846,30 @@
       ],
       "walkway": {
         "start": [
-          123.12,
-          211.58
+          124.59,
+          218.69
         ],
         "end": [
-          97.02,
-          216.96
+          95.0,
+          224.0
+        ],
+        "points": [
+          [
+            124.59,
+            218.69
+          ],
+          [
+            95.0,
+            224.8
+          ],
+          [
+            95.0,
+            224.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_militaer_baracke.json"
     },
     {
       "id": "bhf_dp_6",
@@ -2757,15 +2917,26 @@
       ],
       "walkway": {
         "start": [
-          246.68,
-          268.53
+          246.84,
+          270.12
         ],
         "end": [
-          267.54,
-          266.45
+          268.0,
+          268.0
+        ],
+        "points": [
+          [
+            246.84,
+            270.12
+          ],
+          [
+            268.0,
+            268.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_bahn_schuppen.json"
     },
     {
       "id": "bhf_dp_7",
@@ -2814,14 +2985,25 @@
       "walkway": {
         "start": [
           249.8,
-          344.0
+          342.0
         ],
         "end": [
           268.0,
-          344.0
+          342.0
+        ],
+        "points": [
+          [
+            249.8,
+            342.0
+          ],
+          [
+            268.0,
+            342.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_bahn_schuppen.json"
     },
     {
       "id": "bhf_dp_8",
@@ -2870,11 +3052,21 @@
       "walkway": {
         "start": [
           519.25,
-          201.9
+          204.0
         ],
         "end": [
           532.0,
-          201.9
+          204.0
+        ],
+        "points": [
+          [
+            519.25,
+            204.0
+          ],
+          [
+            532.0,
+            204.0
+          ]
         ],
         "widthMeters": 1.5
       },
@@ -2888,7 +3080,8 @@
           210.1
         ],
         "widthMeters": 3.2
-      }
+      },
+      "archetypeRef": "../sector_01_lindenstrasse/buildings/archetypes/building_archetype_garage_doppel.json"
     },
     {
       "id": "bhf_dp_9",
@@ -2937,14 +3130,29 @@
       "walkway": {
         "start": [
           519.25,
-          276.0
+          279.8
         ],
         "end": [
-          533.0,
-          276.0
+          534.0,
+          279.0
+        ],
+        "points": [
+          [
+            519.25,
+            279.8
+          ],
+          [
+            534.0,
+            279.8
+          ],
+          [
+            534.0,
+            279.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_container_bunker.json"
     },
     {
       "id": "bhf_dp_10",
@@ -2992,15 +3200,26 @@
       ],
       "walkway": {
         "start": [
-          486.71,
-          477.8
+          486.32,
+          477.49
         ],
         "end": [
-          492.14,
-          470.9
+          493.0,
+          469.0
+        ],
+        "points": [
+          [
+            486.32,
+            477.49
+          ],
+          [
+            493.0,
+            469.0
+          ]
         ],
         "widthMeters": 1.5
-      }
+      },
+      "archetypeRef": "buildings/archetypes/building_archetype_bahn_schuppen.json"
     }
   ],
   "playerSpawns": [
@@ -3276,6 +3495,8 @@
     }
   ],
   "worldDetails": {
-    "minReliefMeters": 14.0
+    "minReliefMeters": 14.0,
+    "pipelineVersion": 4,
+    "zeroFakeFillers": true
   }
 }

@@ -1,0 +1,177 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_trafo_bunker",
+  "archetypeId": "arch_trafo_bunker",
+  "buildingRole": "utility_archetype",
+  "displayName": "Trafo-Bunker",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 5,
+  "gridDepth": 4,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Werksgelände (Süden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "hv_transformer": {
+      "label": "Traforaum",
+      "roomType": "hv_transformer",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "switchgear_room": {
+      "label": "Schaltanlage",
+      "roomType": "switchgear_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Traforaum & Schaltanlage)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "0"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer",
+          "switchgear_room",
+          "switchgear_room"
+        ],
+        [
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer",
+          "switchgear_room",
+          "switchgear_room"
+        ],
+        [
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer",
+          "switchgear_room",
+          "switchgear_room"
+        ],
+        [
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer",
+          "switchgear_room",
+          ""
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Trafo-Tor"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Schaltraum Ost"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 4,
+          "z": 0,
+          "kind": "LOOT_TECH",
+          "label": "Schalt-Ersatzteile",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 1,
+    "spawnChance": 0.2,
+    "zones": [
+      {
+        "zoneId": "f0_trafo",
+        "floorIndex": 0,
+        "rooms": [
+          "hv_transformer",
+          "switchgear_room"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      }
+    ]
+  },
+  "stairs": []
+}

@@ -1,0 +1,277 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_anglerheim",
+  "displayName": "Anglerheim & Bootshaus Süd",
+  "sectorId": "sector_03_klaerwerk",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 7,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 376.0,
+    "baseY": 8.65,
+    "centerZ": 134.0,
+    "rotationY": 0.0,
+    "frontSide": "E",
+    "frontStreetLabel": "Uferpfad Süd / Fluss (Osten)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_WoodWeathered",
+    "upperExteriorMaterial": "Mat_WoodWeathered",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_WoodFloor",
+    "roofStyle": "gable_brown",
+    "roofMaterial": "Mat_RoofTiles_WeatheredBrown",
+    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "facadeAccents": {
+      "chimney": true,
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": "Bootshaus_Pier"
+  },
+  "rooms": {
+    "tavern_hall": {
+      "label": "Vereinsstube",
+      "roomType": "tavern_hall",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "boathouse_bay": {
+      "label": "Bootshaus-Bucht",
+      "roomType": "boathouse_bay",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "garden_shed": {
+      "label": "Geräteraum",
+      "roomType": "garden_shed",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Fluss-Veranda, Vereinsstube, Bootshaus & Geräteraum)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          ""
+        ],
+        [
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          ""
+        ],
+        [
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          ""
+        ],
+        [
+          "garden_shed",
+          "garden_shed",
+          "garden_shed",
+          "boathouse_bay",
+          "boathouse_bay",
+          "boathouse_bay",
+          "boathouse_bay"
+        ],
+        [
+          "garden_shed",
+          "garden_shed",
+          "garden_shed",
+          "boathouse_bay",
+          "boathouse_bay",
+          "boathouse_bay",
+          "boathouse_bay"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Veranda-Tür"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Bootshaus-Tor"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Seiten-Eingang Süd"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_BROKEN"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Vereinsstuben-Vorräte"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Angel- & Boot-Werkzeug"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "kind": "LOOT_MED",
+          "label": "Bootshaus-Verbandskasten"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 1,
+    "buildingMaxEnemies": 3,
+    "zones": [
+      {
+        "zoneId": "f0_angler",
+        "floorIndex": 0,
+        "rooms": [
+          "tavern_hall",
+          "boathouse_bay",
+          "garden_shed"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      }
+    ]
+  },
+  "stairs": []
+}

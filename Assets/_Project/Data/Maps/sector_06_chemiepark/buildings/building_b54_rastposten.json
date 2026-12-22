@@ -1,0 +1,257 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_b54_rastposten",
+  "displayName": "B54-Sperrposten & Abfahrt-Wache",
+  "sectorId": "sector_06_chemiepark",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 7,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 446.0,
+    "baseY": 10.1,
+    "centerZ": 214.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "B54-Sperrposten-Hof (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "roadside_post": {
+      "label": "Militär-Posten",
+      "roomType": "roadside_post",
+      "lootTier": "med",
+      "antidoteEligible": false
+    },
+    "armory": {
+      "label": "Waffenkammer",
+      "roomType": "armory",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "radio_room": {
+      "label": "Funkraum",
+      "roomType": "radio_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Militär-Posten, Waffenkammer & Funk)",
+      "tiles": [
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "",
+          "roadside_post",
+          "roadside_post",
+          "armory",
+          "armory",
+          "armory"
+        ],
+        [
+          "",
+          "",
+          "roadside_post",
+          "roadside_post",
+          "armory",
+          "armory",
+          "armory"
+        ],
+        [
+          "roadside_post",
+          "roadside_post",
+          "roadside_post",
+          "roadside_post",
+          "armory",
+          "armory",
+          "armory"
+        ],
+        [
+          "roadside_post",
+          "roadside_post",
+          "roadside_post",
+          "roadside_post",
+          "radio_room",
+          "radio_room",
+          "radio_room"
+        ],
+        [
+          "roadside_post",
+          "roadside_post",
+          "roadside_post",
+          "roadside_post",
+          "radio_room",
+          "radio_room",
+          "radio_room"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Abfahrt Süd"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Hof-Zugang"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "B54-Posten Ost"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BROKEN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 6,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Militär-Munition"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "B54-Funkgerät"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "kind": "LOOT_MED",
+          "label": "Feldsanitäts-Set"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 5,
+    "zones": [
+      {
+        "zoneId": "f0_post",
+        "floorIndex": 0,
+        "rooms": [
+          "roadside_post",
+          "armory",
+          "radio_room"
+        ],
+        "minCount": 2,
+        "maxCount": 5,
+        "walkerWeight": 0.48,
+        "runnerWeight": 0.52
+      }
+    ]
+  },
+  "stairs": []
+}

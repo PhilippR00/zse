@@ -1,0 +1,207 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_duengerlager",
+  "displayName": "Geräte- & Düngerlager West",
+  "sectorId": "sector_03_klaerwerk",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 4,
+  "worldPlacement": {
+    "centerX": 104.0,
+    "baseY": 12.2,
+    "centerZ": 154.0,
+    "rotationY": 0.0,
+    "frontSide": "N",
+    "frontStreetLabel": "Kleingarten-Hauptweg (Norden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_CorrugatedMetal",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_shed",
+    "roofMaterial": "Mat_CorrugatedMetal",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "fertilizer_bay": {
+      "label": "Düngerlager",
+      "roomType": "fertilizer_bay",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "tool_cage": {
+      "label": "Werkzeug-Kammer",
+      "roomType": "tool_cage",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Laderampe, Düngerlager & Werkzeug-Kammer)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "fertilizer_bay",
+          "fertilizer_bay",
+          "fertilizer_bay",
+          "fertilizer_bay",
+          "tool_cage",
+          "tool_cage"
+        ],
+        [
+          "fertilizer_bay",
+          "fertilizer_bay",
+          "fertilizer_bay",
+          "fertilizer_bay",
+          "tool_cage",
+          "tool_cage"
+        ],
+        [
+          "fertilizer_bay",
+          "fertilizer_bay",
+          "fertilizer_bay",
+          "fertilizer_bay",
+          "tool_cage",
+          "tool_cage"
+        ],
+        [
+          "",
+          "",
+          "fertilizer_bay",
+          "fertilizer_bay",
+          "tool_cage",
+          "tool_cage"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Laderampe Nord"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Werkzeug-Tür Ost"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Hoftor Süd"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Dünger-Palette"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "kind": "LOOT_TECH",
+          "label": "Gartengeräte & Werkzeug"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 1,
+    "buildingMaxEnemies": 3,
+    "zones": [
+      {
+        "zoneId": "f0_fert",
+        "floorIndex": 0,
+        "rooms": [
+          "fertilizer_bay",
+          "tool_cage"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      }
+    ]
+  },
+  "stairs": []
+}

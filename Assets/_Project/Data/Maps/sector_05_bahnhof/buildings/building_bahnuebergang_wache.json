@@ -1,0 +1,219 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_bahnuebergang_wache",
+  "displayName": "Bahnübergang-Wachposten Süd",
+  "sectorId": "sector_05_bahnhof",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 4,
+  "worldPlacement": {
+    "centerX": 184.0,
+    "baseY": 11.8,
+    "centerZ": 134.0,
+    "rotationY": 0.0,
+    "frontSide": "N",
+    "frontStreetLabel": "Bahnübergang Süd (Norden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true,
+      "beltCornice": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "guard_room": {
+      "label": "Schrankenwärter",
+      "roomType": "guard_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "guard_airlock": {
+      "label": "Wach-Schleuse",
+      "roomType": "guard_airlock",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Munition / Proviant",
+      "roomType": "storage_alcove",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Schrankenwärter, Schleuse & Kammer)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_airlock",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "",
+          "guard_airlock",
+          "guard_airlock",
+          "guard_airlock",
+          "storage_alcove",
+          "storage_alcove"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Schranken-Tür Nord"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Posten-Tür Ost"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 0,
+          "kind": "LOOT_TECH",
+          "label": "Schranken-Pult"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "kind": "LOOT_SUPPLY",
+          "label": "Munition & Proviant"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 1,
+    "buildingMaxEnemies": 3,
+    "zones": [
+      {
+        "zoneId": "f0_wache_sued",
+        "floorIndex": 0,
+        "rooms": [
+          "guard_room",
+          "guard_airlock",
+          "storage_alcove"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": []
+}

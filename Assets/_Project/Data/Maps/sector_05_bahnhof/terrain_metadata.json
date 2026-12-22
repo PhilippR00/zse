@@ -322,7 +322,7 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 15.8
+      "padElevationMeters": 16.0
     },
     "bhf_p02": {
       "center": [
@@ -334,7 +334,7 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 15.3
+      "padElevationMeters": 15.65
     },
     "bhf_p03": {
       "center": [
@@ -358,7 +358,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.6
+      "padElevationMeters": 10.5
     },
     "bhf_p05": {
       "center": [
@@ -370,7 +370,7 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 7.85
+      "padElevationMeters": 7.9
     },
     "bhf_p06": {
       "center": [
@@ -462,7 +462,7 @@
         232.0
       ],
       "footprintMeters": [
-        10.0,
+        12.0,
         8.0
       ],
       "rotationY": 90.0,
@@ -610,7 +610,7 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 13.45
+      "padElevationMeters": 13.5
     },
     "bhf_dp_4": {
       "center": [
@@ -622,7 +622,7 @@
         8.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 12.2
+      "padElevationMeters": 12.25
     },
     "bhf_dp_6": {
       "center": [

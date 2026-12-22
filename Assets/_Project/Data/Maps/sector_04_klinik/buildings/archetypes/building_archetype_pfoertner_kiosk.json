@@ -1,0 +1,163 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_pfoertner_kiosk",
+  "archetypeId": "arch_pfoertner_kiosk",
+  "buildingRole": "utility_archetype",
+  "displayName": "Pförtner- & Wachhaus",
+  "sectorId": "shared_v4",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 4,
+  "gridDepth": 3,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Zufahrtsschranke (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "guard_room": {
+      "label": "Pförtner-Loge",
+      "roomType": "guard_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "electrical_room": {
+      "label": "Technik / Lager",
+      "roomType": "electrical_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Pförtner-Loge & Technik)",
+      "tiles": [
+        [
+          "0",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "guard_room",
+          "guard_room",
+          "electrical_room"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "electrical_room"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "electrical_room"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Schranke"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Hof-Tür"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 2,
+          "kind": "LOOT_TECH",
+          "label": "Wach-Funk",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 1,
+    "spawnChance": 0.2,
+    "zones": [
+      {
+        "zoneId": "f0_pfoertner",
+        "floorIndex": 0,
+        "rooms": [
+          "guard_room",
+          "electrical_room"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.8,
+        "runnerWeight": 0.2
+      }
+    ]
+  },
+  "stairs": []
+}
