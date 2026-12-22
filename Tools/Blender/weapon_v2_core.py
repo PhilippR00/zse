@@ -1970,7 +1970,7 @@ def build_smg_9mm(weapon_entry):
     parts.append(make_hs_box("MP5_UpperRec", (0.036, 0.250, 0.044), (0.0, -0.040, 0.094), bevel=0.0038, segments=2, mat="Zone_DarkSteel"))
     # Side stamping ribs & stock guide rails along receiver flanks
     for sx in (-1.0, 1.0):
-        parts.append(make_hs_box(f"MP5_StockChannel_{sx:+.0f}", (0.0055, 0.235, 0.011), (sx * 0.019, -0.032, 0.088), bevel=0.0012, segments=1, mat="Zone_GunmetalSteel"))
+        parts.append(make_hs_box(f"MP5_StockChannel_{sx:+.0f}", (0.0046, 0.235, 0.0080), (sx * 0.0185, -0.032, 0.078), bevel=0.0010, segments=1, mat="Zone_DarkSteel"))
     # Right-side recessed ejection port + gleaming bolt face (-X in Blender = +X Unity right)
     parts.append(make_hs_box("MP5_EjectPort", (0.004, 0.048, 0.016), (-0.0178, -0.064, 0.096), bevel=0.0010, segments=1, mat="Zone_HonedSteel"))
 
@@ -1984,42 +1984,34 @@ def build_smg_9mm(weapon_entry):
     # 3. Full-length Top Picatinny Rail (Y=+0.045 to Y=-0.255)
     parts.extend(_make_picatinny_rail_strip("MP5_TopRail", 0.038, -0.242, rec_top_z + 0.006, width_x=0.021, tooth_count=14, mat="Zone_AnodizedAlu"))
 
-    # 4. Rear Diopter Drum Sight (low profile behind optic mount) & Hooded MP5 Front Sight
-    parts.append(make_hs_box("MP5_RearSightBase", (0.022, 0.022, 0.012), (0.0, 0.056, rec_top_z + 0.004), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
-    parts.append(make_hs_cylinder("MP5_DiopterDrum", 0.0092, 0.0092, 0.011, 14, (0.0, 0.058, rec_top_z + 0.014), (0.35, 0.0, 0.0), bevel=0.0010, mat="Zone_GunmetalSteel"))
-    # Hooded Front Sight Ring + Tower + Center Post (tower extends cleanly into hood ring base!)
+    # 4. Rear Hollow HK Diopter Sight (unobstructed aperture, clears Scope6x outer eyepiece!) & Hooded MP5 Front Sight
+    rs_y = 0.058
     fs_y = -0.296
-    fs_z = rec_top_z + 0.020
-    parts.append(make_hs_box("MP5_FrontTower", (0.016, 0.020, 0.056), (0.0, fs_y, bore_z + 0.032), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
-    # Open circular front sight hood ring
-    ring_segs = 14
-    r_in, r_out = 0.0085, 0.0112
-    bm_hood = bmesh.new()
-    v_rf, v_rr = [], []
-    v_if, v_ir = [], []
-    for i in range(ring_segs):
-        a = 2.0 * math.pi * i / ring_segs
-        cx, cz = math.cos(a), math.sin(a)
-        v_rf.append(bm_hood.verts.new((cx * r_out, fs_y - 0.007, fs_z + cz * r_out)))
-        v_rr.append(bm_hood.verts.new((cx * r_out, fs_y + 0.007, fs_z + cz * r_out)))
-        v_if.append(bm_hood.verts.new((cx * r_in, fs_y - 0.007, fs_z + cz * r_in)))
-        v_ir.append(bm_hood.verts.new((cx * r_in, fs_y + 0.007, fs_z + cz * r_in)))
-    for i in range(ring_segs):
-        j = (i + 1) % ring_segs
-        bm_hood.faces.new((v_rr[i], v_rr[j], v_rf[j], v_rf[i]))
-        bm_hood.faces.new((v_if[i], v_if[j], v_ir[j], v_ir[i]))
-        bm_hood.faces.new((v_rf[i], v_rf[j], v_if[j], v_if[i]))
-        bm_hood.faces.new((v_ir[i], v_ir[j], v_rr[j], v_rr[i]))
-    bmesh.ops.recalc_face_normals(bm_hood, faces=bm_hood.faces)
-    hood_mesh = bpy.data.meshes.new("MP5_FrontHood_Mesh")
-    bm_hood.to_mesh(hood_mesh)
-    bm_hood.free()
-    hood_obj = bpy.data.objects.new("MP5_FrontHood", hood_mesh)
-    bpy.context.collection.objects.link(hood_obj)
-    set_smooth_weighted(hood_obj, 38.0)
-    assign_material(hood_obj, "Zone_DarkSteel")
-    parts.append(hood_obj)
-    parts.append(make_hs_box("MP5_FrontPost", (0.0018, 0.0024, 0.009), (0.0, fs_y, fs_z - 0.004), bevel=0.0, segments=1, mat="Zone_DarkSteel"))
+    fs_z = rec_top_z + 0.016  # 0.144m: keeps rear top (0.1534) below Scope6x outer (0.1544) & front hood top (0.1520) below optics!
+    parts.append(make_hs_box("MP5_RearSightBase", (0.020, 0.016, 0.010), (0.0, rs_y, 0.1310), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
+    # Open hollow rear diopter ring (r_in=0.0076, r_out=0.0094, depth=0.006m, strictly clear bore along -Y)
+    parts.append(_make_hollow_tube_section(
+        "MP5_DiopterDrum",
+        [(rs_y + 0.003, 0.0076, 0.0094, fs_z), (rs_y - 0.003, 0.0076, 0.0094, fs_z)],
+        mat="Zone_DarkSteel",
+        n_seg=24,
+        bevel=0.0004,
+    ))
+    # Subtle outer rotary drum flank ears strictly outside aperture bore (|x_in| = 0.0086 > r_in 0.0076)
+    for sx in (-1.0, 1.0):
+        parts.append(make_hs_box(f"MP5_DiopterEar_{sx:+.0f}", (0.0032, 0.0075, 0.0090), (sx * 0.0102, rs_y, fs_z - 0.0040), bevel=0.0008, segments=1, mat="Zone_GunmetalSteel"))
+    # Hooded Front Sight Ring + Tower (stops inside hood bottom wall, NEVER enters bore!) + Center Post
+    parts.append(make_hs_box("MP5_FrontTower", (0.014, 0.018, 0.042), (0.0, fs_y, 0.1155), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
+    parts.append(_make_hollow_tube_section(
+        "MP5_FrontHood",
+        [(fs_y + 0.006, 0.0064, 0.0080, fs_z), (fs_y - 0.006, 0.0064, 0.0080, fs_z)],
+        mat="Zone_DarkSteel",
+        n_seg=24,
+        bevel=0.0004,
+    ))
+    # Front post rises from bottom hood wall (0.1365) to exactly fs_z - 0.0005 (0.1435) for crisp flat-top sight picture
+    parts.append(make_hs_box("MP5_FrontPost", (0.0016, 0.0024, 0.0070), (0.0, fs_y, 0.1400), bevel=0.0, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("MP5_FrontPostDot", (0.0015, 0.0006, 0.0015), (0.0, fs_y + 0.0011, 0.1426), bevel=0.0, segments=1, mat="Zone_TritiumGreen"))
 
     # 5. Barrel + 3-Lug Mount + Ported Flash Hider
     parts.append(make_hs_cylinder("MP5_Barrel", 0.0095, 0.0095, 0.092, 16, (0.0, -0.305, bore_z), (rx, 0.0, 0.0), bevel=0.0008, mat="Zone_GunmetalSteel"))
@@ -2084,11 +2076,11 @@ def build_smg_9mm(weapon_entry):
     parts.append(make_lofted_profile("MP5_CurvedMag", mag_rings, closed_ends=True, mat="Zone_GunmetalSteel", end_bevel=0.0014))
     parts.append(make_hs_box("MP5_MagBaseplate", (0.024, 0.039, 0.008), (0.0, -0.163, -0.120), (0.34, 0.0, 0.0), bevel=0.0012, segments=1, mat="Zone_TacticalPolymer"))
 
-    # 8. Telescoping A3 Collapsible Stock (endcap + twin steel rails + rubber buttpad)
-    parts.append(make_hs_box("MP5_StockEndcap", (0.042, 0.032, 0.052), (0.0, 0.092, 0.088), bevel=0.0032, segments=2, mat="Zone_DarkSteel"))
+    # 8. Telescoping A3 Collapsible Stock (chamfered endcap + slim dark-steel twin rails + rubber buttpad)
+    parts.append(make_hs_box("MP5_StockEndcap", (0.040, 0.030, 0.048), (0.0, 0.092, 0.086), bevel=0.0038, segments=2, mat="Zone_DarkSteel"))
     for sx in (-1.0, 1.0):
-        parts.append(make_hs_box(f"MP5_StockBar_{sx:+.0f}", (0.0055, 0.145, 0.011), (sx * 0.019, 0.165, 0.088), bevel=0.0010, segments=1, mat="Zone_GunmetalSteel"))
-    parts.append(make_hs_box("MP5_Buttplate", (0.036, 0.022, 0.096), (0.0, 0.236, 0.064), (0.06, 0.0, 0.0), bevel=0.0045, segments=2, mat="Zone_GripRubber"))
+        parts.append(make_hs_box(f"MP5_StockBar_{sx:+.0f}", (0.0042, 0.145, 0.0074), (sx * 0.0175, 0.165, 0.076), bevel=0.0008, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("MP5_Buttplate", (0.040, 0.022, 0.086), (0.0, 0.236, 0.052), (0.06, 0.0, 0.0), bevel=0.0045, segments=2, mat="Zone_GripRubber"))
 
     weapon_obj = join_mesh_objects(parts, weapon_entry["fbxName"])
     bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
@@ -2100,7 +2092,7 @@ def build_smg_9mm(weapon_entry):
         "Anchor_Grip_L": ((0.004, -0.225, 0.052), (0.0, 0.0, 0.0)),
         "Anchor_Muzzle": ((0.0, -0.375, bore_z), (0.0, 0.0, 0.0)),
         "Anchor_Optic": ((0.0, -0.055, rec_top_z + 0.006), (0.0, 0.0, 0.0)),
-        "Anchor_IronSight": ((0.0, 0.055, fs_z), (0.0, 0.0, 0.0)),
+        "Anchor_IronSight": ((0.0, rs_y, fs_z), (0.0, 0.0, 0.0)),
         "Anchor_Mag": ((0.0, -0.132, 0.024), (0.0, 0.0, 0.0)),
         "Anchor_Rail": ((-0.027, -0.235, 0.084), (0.0, math.pi * 0.5, 0.0)),
         "Anchor_Underbarrel": ((0.0, -0.222, 0.056), (0.0, 0.0, 0.0)),
