@@ -1,0 +1,22 @@
+﻿{
+  "scene": "Map05_Bahnhof",
+  "textureCount": 260,
+  "editorTextureMemoryMB": 683.84,
+  "estimatedGpuVramMB": 341.92,
+  "totalRenderers": 15261,
+  "totalTriangles": 8109139,
+  "poiCount": 10,
+  "walkableArchetypeCount": 41,
+  "fakeFillerCount": 0,
+  "pavedZoneCount": 9,
+  "vehicleCount": 47,
+  "distinctVehicleTypes": 10,
+  "vignetteCount": 15,
+  "navMeshTriangles": 24603,
+  "navMeshWalkablePois": 10,
+  "navMeshWalkableHouses": 41,
+  "railTrackCount": 6,
+  "railCarCount": 22,
+  "overpassCount": 1,
+  "threeStoryPoiCount": 1
+}
