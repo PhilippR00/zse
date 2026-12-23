@@ -613,6 +613,7 @@ namespace ZSE.Core.Simulation
         public bool ShowCrosshair { get; set; } = true;
         public bool ShowControlsHint { get; set; } = false;
         public bool ShowCompassStrip { get; set; } = true;
+        public bool ShowContractTracker { get; set; } = true;
         public float CameraBobIntensity { get; set; } = DefaultCameraBobIntensity;
         public float HudScale { get; set; } = HudScaleStandard;
 
@@ -624,6 +625,7 @@ namespace ZSE.Core.Simulation
                 ShowCrosshair = true,
                 ShowControlsHint = false,
                 ShowCompassStrip = true,
+                ShowContractTracker = true,
                 CameraBobIntensity = DefaultCameraBobIntensity,
                 HudScale = HudScaleStandard
             };
@@ -643,6 +645,7 @@ namespace ZSE.Core.Simulation
                 ShowCrosshair = ShowCrosshair,
                 ShowControlsHint = ShowControlsHint,
                 ShowCompassStrip = ShowCompassStrip,
+                ShowContractTracker = ShowContractTracker,
                 CameraBobIntensity = CameraBobIntensity,
                 HudScale = HudScale
             };
@@ -661,6 +664,7 @@ namespace ZSE.Core.Simulation
                    && ShowCrosshair == other.ShowCrosshair
                    && ShowControlsHint == other.ShowControlsHint
                    && ShowCompassStrip == other.ShowCompassStrip
+                   && ShowContractTracker == other.ShowContractTracker
                    && Math.Abs(CameraBobIntensity - other.CameraBobIntensity) < 0.005f
                    && Math.Abs(HudScale - other.HudScale) < 0.005f;
         }

@@ -462,6 +462,35 @@ namespace ZSE.Game.Runtime
         }
     }
 
+    public struct CoopSquadContractEventNetData : INetworkSerializable
+    {
+        public const byte KindZombieKill = 0;
+        public const byte KindRaiderKill = 1;
+        public const byte KindOutpostChestOpened = 2;
+        public const byte KindVisitPoi = 3;
+
+        public byte EventKind;
+        public byte SubType; // (byte)EnemyArchetype or (byte)RaiderRole
+        public string SectorId;
+        public int SectorRiskLevel;
+        public string PoiId;
+        public bool IsNight;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref EventKind);
+            serializer.SerializeValue(ref SubType);
+            string sectorId = SectorId ?? string.Empty;
+            serializer.SerializeValue(ref sectorId);
+            SectorId = sectorId;
+            serializer.SerializeValue(ref SectorRiskLevel);
+            string poiId = PoiId ?? string.Empty;
+            serializer.SerializeValue(ref poiId);
+            PoiId = poiId;
+            serializer.SerializeValue(ref IsNight);
+        }
+    }
+
     public struct CoopOutpostLootNetEntry : INetworkSerializable
     {
         public string ItemId;
@@ -2537,6 +2566,32 @@ namespace ZSE.Game.Runtime
             }
 
             NotifyClientOutpostChestResultClientRpc(result, RpcTarget.Single(senderId, RpcTargetUse.Temp));
+        }
+
+        public void BroadcastSquadContractEvent(CoopSquadContractEventNetData evt)
+        {
+            if (!IsSpawned || !IsServer)
+            {
+                return;
+            }
+
+            ReceiveSquadContractEventClientRpc(evt);
+        }
+
+        [Rpc(SendTo.NotServer)]
+        public void ReceiveSquadContractEventClientRpc(CoopSquadContractEventNetData evt)
+        {
+            if (IsServer)
+            {
+                return;
+            }
+
+            if (_coordinator == null)
+            {
+                _coordinator = FindAnyObjectByType<RaidGameCoordinator>();
+            }
+
+            _coordinator?.ApplyRemoteSquadContractEvent(evt);
         }
 
         [Rpc(SendTo.SpecifiedInParams)]

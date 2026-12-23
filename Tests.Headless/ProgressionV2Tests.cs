@@ -766,12 +766,12 @@ namespace ZSE.Tests.Headless
             string v6A = ProfileSaveSerializer.SerializeProfile(catalog.FindById("veteran_v5"));
             string v6B = ProfileSaveSerializer.SerializeProfile(catalog.FindById("veteran_v5"));
             Assert.That(v6A, Is.EqualTo(v6B));
-            Assert.That(v6A, Does.Contain("\"schemaVersion\": 6"));
+            Assert.That(v6A, Does.Contain("\"schemaVersion\": 7"));
             Assert.That(v6A, Does.Contain("\"skillTreeVersion\": 2"));
             Assert.That(v6A, Does.Contain("\"pendingSkillTreeMigrationNotice\": false"));
 
             ProfileSaveRecord reloaded = ProfileSaveSerializer.DeserializeProfile(v6A);
-            Assert.That(reloaded.SchemaVersion, Is.EqualTo(6));
+            Assert.That(reloaded.SchemaVersion, Is.EqualTo(7));
             Assert.That(reloaded.SkillTreeVersion, Is.EqualTo(2));
             Assert.That(reloaded.PendingSkillTreeMigrationNotice, Is.False);
             Assert.That(reloaded.SkillRanks.Count, Is.EqualTo(1));

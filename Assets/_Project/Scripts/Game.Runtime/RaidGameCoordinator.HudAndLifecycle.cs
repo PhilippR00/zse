@@ -47,7 +47,12 @@ namespace ZSE.Game.Runtime
 
             ExitSpectatorModeIfActive();
             EnsureRunKillStatsMatchActiveRaid();
+            if (_session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
+            {
+                return false;
+            }
             bool isNightRaid = _atmosphere != null && _atmosphere.IsNight;
+            List<RaidContractProgressSummaryEntry> contractSummaries = CommitContractsForRaidEnd(survived: true, isNightRaid: isNightRaid);
             if (!_session.CompleteExtraction(
                 isInfected,
                 _currentRaidElapsedSeconds,
@@ -56,7 +61,8 @@ namespace ZSE.Game.Runtime
                 _currentRaidRaiderKills,
                 _currentRaidHeadshotKills,
                 ResolveActiveSectorXpMultiplier(),
-                isNightRaid))
+                isNightRaid,
+                contractSummaries))
             {
                 return false;
             }
@@ -93,6 +99,12 @@ namespace ZSE.Game.Runtime
 
             ExitSpectatorModeIfActive();
             EnsureRunKillStatsMatchActiveRaid();
+            if (_session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
+            {
+                return false;
+            }
+            bool isNightRaid = _atmosphere != null && _atmosphere.IsNight;
+            List<RaidContractProgressSummaryEntry> contractSummaries = CommitContractsForRaidEnd(survived: false, isNightRaid: isNightRaid);
             if (!_session.CompleteDeath(
                 deathOutcome,
                 _currentRaidElapsedSeconds,
@@ -100,7 +112,8 @@ namespace ZSE.Game.Runtime
                 _currentRaidZombieKills,
                 _currentRaidRaiderKills,
                 _currentRaidHeadshotKills,
-                ResolveActiveSectorXpMultiplier()))
+                ResolveActiveSectorXpMultiplier(),
+                contractSummaries))
             {
                 return false;
             }
@@ -326,14 +339,20 @@ namespace ZSE.Game.Runtime
             RecordKill();
             if (_combatBridge != null)
             {
-                bool isRaider = _combatBridge.LastKilledTarget is RaiderEnemyController;
-                if (isRaider)
+                if (_combatBridge.LastKilledTarget is RaiderEnemyController raider)
                 {
                     _currentRaidRaiderKills++;
+                    RecordSquadRaiderKill(raider.ActiveRole);
+                }
+                else if (_combatBridge.LastKilledTarget is ZombieEnemyController zombie)
+                {
+                    _currentRaidZombieKills++;
+                    RecordSquadZombieKill(zombie.Archetype);
                 }
                 else
                 {
                     _currentRaidZombieKills++;
+                    RecordSquadZombieKill(EnemyArchetype.Walker);
                 }
 
                 if (_combatBridge.LastKillWasHeadshot)
@@ -614,6 +633,9 @@ namespace ZSE.Game.Runtime
             }
 
             SyncTacticalLightToAtmosphere();
+            _largeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
+            _largeMapRuntime?.RefreshFixedPoiAnchors();
+            InitializeContractTrackerForRaid();
             HasAppliedClientRaidInit = true;
 
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
@@ -663,13 +685,14 @@ namespace ZSE.Game.Runtime
                 {
                     float sectorXpMul = ResolveActiveSectorXpMultiplier();
                     bool isNightRaid = isNightRaidOverride ?? (_atmosphere != null && _atmosphere.IsNight);
+                    List<RaidContractProgressSummaryEntry> contractSummaries = CommitContractsForRaidEnd(survived: extracted, isNightRaid: isNightRaid);
                     if (extracted)
                     {
-                        _session.CompleteExtraction(isInfected, elapsedSeconds, kills, 0, 0, 0, sectorXpMul, isNightRaid);
+                        _session.CompleteExtraction(isInfected, elapsedSeconds, kills, 0, 0, 0, sectorXpMul, isNightRaid, contractSummaries);
                     }
                     else
                     {
-                        _session.CompleteDeath(deathOutcome, elapsedSeconds, kills, 0, 0, 0, sectorXpMul);
+                        _session.CompleteDeath(deathOutcome, elapsedSeconds, kills, 0, 0, 0, sectorXpMul, contractSummaries);
                     }
                 }
             }
@@ -853,9 +876,12 @@ namespace ZSE.Game.Runtime
                 {
                     _raidHud.SetAdsCrosshairBlend(0f);
                     _raidHud.SetScopeZoomState(default, 0f);
+                    _compassPoiMarkersBuffer.Clear();
+                    _raidHud.SetCompassPoiMarkers(_compassPoiMarkersBuffer);
                 }
                 if (inRaid)
                 {
+                    _contractTrackerDirty = true;
                     RefreshRaidHud();
                 }
             }
@@ -911,6 +937,7 @@ namespace ZSE.Game.Runtime
             }
             PushSectorAndSummaryContext(force: false);
             PushCompassHeadingToHud();
+            PushContractTrackerToHudIfDirty();
             _raidHud.ApplyCombatState(
                 _combatBridge != null ? _combatBridge.CombatState : null,
                 antidotes,
@@ -1100,9 +1127,11 @@ namespace ZSE.Game.Runtime
 
             bool showControlsHint = settings.Gameplay.ShowControlsHint;
             bool showCompassStrip = settings.Gameplay.ShowCompassStrip;
+            bool showContractTracker = settings.Gameplay.ShowContractTracker;
             if (_hasPushedHudPrefs &&
                 _lastPushedControlsHint == showControlsHint &&
-                _lastPushedCompassStrip == showCompassStrip)
+                _lastPushedCompassStrip == showCompassStrip &&
+                _lastPushedShowContractTracker == showContractTracker)
             {
                 return;
             }
@@ -1110,7 +1139,9 @@ namespace ZSE.Game.Runtime
             _hasPushedHudPrefs = true;
             _lastPushedControlsHint = showControlsHint;
             _lastPushedCompassStrip = showCompassStrip;
+            _lastPushedShowContractTracker = showContractTracker;
             _raidHud.SetHudPreferences(showControlsHint, showCompassStrip);
+            _raidHud.SetContractTrackerVisible(showContractTracker);
         }
 
         private void PushSectorAndSummaryContext(bool force)
@@ -1206,6 +1237,7 @@ namespace ZSE.Game.Runtime
             }
 
             _raidHud.SetCompassHeading(playerYaw, quietBearing, loudBearing);
+            PushCompassPoiMarkersToHud(_playerController.transform.position);
         }
 
         private void ApplyCoopParticipantAndSquadToHud()
@@ -1303,6 +1335,7 @@ namespace ZSE.Game.Runtime
             if (showHud)
             {
                 PushCompassHeadingToHud();
+                PushContractTrackerToHudIfDirty();
             }
             _raidHud.SetHudVisible(showHud);
             _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen);
@@ -1696,6 +1729,7 @@ namespace ZSE.Game.Runtime
             EnsureRunKillStatsMatchActiveRaid();
             float sectorXpMul = ResolveActiveSectorXpMultiplier();
             bool isNightRaid = _atmosphere != null && _atmosphere.IsNight;
+            List<RaidContractProgressSummaryEntry> contractSummaries = CommitContractsForRaidEnd(survived: _hostPendingFinishWasExtraction, isNightRaid: isNightRaid);
             if (_hostPendingFinishWasExtraction)
             {
                 _session.CompleteExtraction(
@@ -1706,7 +1740,8 @@ namespace ZSE.Game.Runtime
                     _currentRaidRaiderKills,
                     _currentRaidHeadshotKills,
                     sectorXpMul,
-                    isNightRaid);
+                    isNightRaid,
+                    contractSummaries);
             }
             else
             {
@@ -1717,7 +1752,8 @@ namespace ZSE.Game.Runtime
                     _currentRaidZombieKills,
                     _currentRaidRaiderKills,
                     _currentRaidHeadshotKills,
-                    sectorXpMul);
+                    sectorXpMul,
+                    contractSummaries);
             }
 
             if (_usingPersistentGameApp && ZseGameApp.Instance != null)
@@ -1787,13 +1823,14 @@ namespace ZSE.Game.Runtime
                 {
                     float sectorXpMul = ResolveActiveSectorXpMultiplier();
                     bool isNightRaid = _atmosphere != null && _atmosphere.IsNight;
+                    List<RaidContractProgressSummaryEntry> contractSummaries = CommitContractsForRaidEnd(survived: extracted, isNightRaid: isNightRaid);
                     if (extracted)
                     {
-                        _session.CompleteExtraction(infected, _currentRaidElapsedSeconds, _currentRaidKills, 0, 0, 0, sectorXpMul, isNightRaid);
+                        _session.CompleteExtraction(infected, _currentRaidElapsedSeconds, _currentRaidKills, 0, 0, 0, sectorXpMul, isNightRaid, contractSummaries);
                     }
                     else
                     {
-                        _session.CompleteDeath(RaidOutcome.Died, _currentRaidElapsedSeconds, _currentRaidKills, 0, 0, 0, sectorXpMul);
+                        _session.CompleteDeath(RaidOutcome.Died, _currentRaidElapsedSeconds, _currentRaidKills, 0, 0, 0, sectorXpMul, contractSummaries);
                     }
                 }
 
@@ -1836,6 +1873,8 @@ namespace ZSE.Game.Runtime
                 {
                     ExitSpectatorModeIfActive();
                     EnsureRunKillStatsMatchActiveRaid();
+                    bool isNightRaid = _atmosphere != null && _atmosphere.IsNight;
+                    List<RaidContractProgressSummaryEntry> contractSummaries = CommitContractsForRaidEnd(survived: false, isNightRaid: isNightRaid);
                     _session?.CompleteDeath(
                         RaidOutcome.Died,
                         _currentRaidElapsedSeconds,
@@ -1843,7 +1882,8 @@ namespace ZSE.Game.Runtime
                         _currentRaidZombieKills,
                         _currentRaidRaiderKills,
                         _currentRaidHeadshotKills,
-                        ResolveActiveSectorXpMultiplier());
+                        ResolveActiveSectorXpMultiplier(),
+                        contractSummaries);
                     if (_usingPersistentGameApp && ZseGameApp.Instance != null)
                     {
                         ZseGameApp.Instance.RecordRaidCompletedAndSave();
@@ -1859,6 +1899,452 @@ namespace ZSE.Game.Runtime
             }
 
             return step;
+        }
+
+        private SectorCatalogConfig ResolveActiveSectorCatalog()
+        {
+            return ZseGameApp.Instance != null && ZseGameApp.Instance.SectorCatalog != null
+                ? ZseGameApp.Instance.SectorCatalog
+                : SectorCatalogConfig.Default();
+        }
+
+        private string ResolveActiveSectorId()
+        {
+            if (_activeSector != null && !string.IsNullOrWhiteSpace(_activeSector.SectorId))
+            {
+                return _activeSector.SectorId;
+            }
+
+            if (_largeMapRuntime != null && !string.IsNullOrWhiteSpace(_largeMapRuntime.SectorId))
+            {
+                return _largeMapRuntime.SectorId;
+            }
+
+            return ProfileSaveRecord.DefaultSectorId;
+        }
+
+        private int ResolveActiveSectorRiskLevel()
+        {
+            if (_activeSector != null && _activeSector.RiskLevel > 0)
+            {
+                return _activeSector.RiskLevel;
+            }
+
+            SectorDefinition def = ResolveActiveSectorCatalog().FindById(ResolveActiveSectorId());
+            return def != null && def.RiskLevel > 0 ? def.RiskLevel : 1;
+        }
+
+        private void InitializeContractTrackerForRaid()
+        {
+            _visitedPoiIdsThisRaid.Clear();
+            _cachedCompassPoiTargets.Clear();
+            _contractTrackerDirty = true;
+            _poiVisitCheckCooldown = 0f;
+
+            if (_session != null && _session.Profile != null)
+            {
+                ContractCatalogConfig catalog = ContractCatalog;
+                ContractService.EnsureRepeatableOffersInitialized(_session.Profile, catalog, ResolveActiveSectorCatalog());
+                _contractTracker = RaidContractTracker.CreateForRaid(_session.Profile, catalog);
+            }
+            else
+            {
+                _contractTracker = null;
+            }
+
+            PushContractTrackerToHudIfDirty();
+        }
+
+        public void RecordSquadZombieKill(EnemyArchetype archetype)
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return;
+            }
+
+            string sectorId = ResolveActiveSectorId();
+            int riskLevel = ResolveActiveSectorRiskLevel();
+            bool isNight = _atmosphere != null && _atmosphere.IsNight;
+            if (_contractTracker != null && _contractTracker.RecordZombieKill(archetype, sectorId, riskLevel, isNight) > 0)
+            {
+                _contractTrackerDirty = true;
+            }
+
+            BroadcastOrSkipSquadContractEvent(
+                CoopSquadContractEventNetData.KindZombieKill,
+                (byte)archetype,
+                sectorId,
+                riskLevel,
+                string.Empty,
+                isNight);
+        }
+
+        public void RecordSquadRaiderKill(RaiderRole role)
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return;
+            }
+
+            string sectorId = ResolveActiveSectorId();
+            int riskLevel = ResolveActiveSectorRiskLevel();
+            bool isNight = _atmosphere != null && _atmosphere.IsNight;
+            if (_contractTracker != null && _contractTracker.RecordRaiderKill(role, sectorId, riskLevel, isNight) > 0)
+            {
+                _contractTrackerDirty = true;
+            }
+
+            BroadcastOrSkipSquadContractEvent(
+                CoopSquadContractEventNetData.KindRaiderKill,
+                (byte)role,
+                sectorId,
+                riskLevel,
+                string.Empty,
+                isNight);
+        }
+
+        public bool NotifyPoiVisitedForTesting(string poiId)
+        {
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return false;
+            }
+
+            return NotifyFixedPoiVisitedInternal(poiId, string.Empty, broadcast: IsAuthority);
+        }
+
+        public void ApplyRemoteSquadContractEvent(CoopSquadContractEventNetData evt)
+        {
+            if (IsAuthority || _contractTracker == null || _contractTracker.IsCommitted)
+            {
+                return;
+            }
+
+            string sectorId = !string.IsNullOrWhiteSpace(evt.SectorId) ? evt.SectorId : ResolveActiveSectorId();
+            int riskLevel = evt.SectorRiskLevel > 0 ? evt.SectorRiskLevel : ResolveActiveSectorRiskLevel();
+            int updated = 0;
+
+            switch (evt.EventKind)
+            {
+                case CoopSquadContractEventNetData.KindZombieKill:
+                    updated = _contractTracker.RecordZombieKill((EnemyArchetype)evt.SubType, sectorId, riskLevel, evt.IsNight);
+                    break;
+                case CoopSquadContractEventNetData.KindRaiderKill:
+                    updated = _contractTracker.RecordRaiderKill((RaiderRole)evt.SubType, sectorId, riskLevel, evt.IsNight);
+                    break;
+                case CoopSquadContractEventNetData.KindOutpostChestOpened:
+                    updated = _contractTracker.RecordOutpostChestOpened(sectorId, riskLevel, evt.IsNight);
+                    break;
+                case CoopSquadContractEventNetData.KindVisitPoi:
+                {
+                    string normalized = ContractService.NormalizePoiId(evt.PoiId);
+                    if (!string.IsNullOrEmpty(normalized) && _visitedPoiIdsThisRaid.Add(normalized))
+                    {
+                        updated = _contractTracker.RecordPoiVisited(normalized, sectorId, riskLevel, evt.IsNight);
+                        if (updated > 0)
+                        {
+                            string displayName = ResolvePoiDisplayName(normalized, normalized);
+                            ShowToast($"Auftragsziel erreicht: {displayName}", 3.5f);
+                        }
+                    }
+                    break;
+                }
+            }
+
+            if (updated > 0)
+            {
+                _contractTrackerDirty = true;
+                PushContractTrackerToHudIfDirty();
+            }
+        }
+
+        private void TickFixedPoiVisitDetection(float deltaTime)
+        {
+            if (!IsAuthority || _largeMapRuntime == null)
+            {
+                return;
+            }
+
+            _poiVisitCheckCooldown -= deltaTime;
+            if (_poiVisitCheckCooldown > 0f)
+            {
+                return;
+            }
+
+            _poiVisitCheckCooldown = PoiVisitCheckIntervalSeconds;
+            IReadOnlyList<FixedPoiWorldAnchor> anchors = _largeMapRuntime.FixedPoiAnchors;
+            if (anchors == null || anchors.Count == 0)
+            {
+                return;
+            }
+
+            _poiSquadPositionsBuffer.Clear();
+            if (!_spectatorState.IsSpectating && _playerController != null)
+            {
+                _poiSquadPositionsBuffer.Add(_playerController.transform.position);
+            }
+
+            if (_participantSystem != null && !_participantSystem.IsSoloSession)
+            {
+                IReadOnlyList<CoopRaidParticipantState> participants = _participantSystem.Participants;
+                for (int i = 0; i < participants.Count; i++)
+                {
+                    CoopRaidParticipantState p = participants[i];
+                    if (p != null && p.ClientId != LocalClientId && p.LifeState == PlayerLifeState.Alive)
+                    {
+                        _poiSquadPositionsBuffer.Add(new Vector3(p.PosX, p.PosY, p.PosZ));
+                    }
+                }
+            }
+
+            if (_poiSquadPositionsBuffer.Count == 0)
+            {
+                return;
+            }
+
+            for (int a = 0; a < anchors.Count; a++)
+            {
+                FixedPoiWorldAnchor anchor = anchors[a];
+                if (_visitedPoiIdsThisRaid.Contains(anchor.PoiId))
+                {
+                    continue;
+                }
+
+                float radiusSq = anchor.TriggerRadiusMeters * anchor.TriggerRadiusMeters;
+                for (int p = 0; p < _poiSquadPositionsBuffer.Count; p++)
+                {
+                    Vector3 pos = _poiSquadPositionsBuffer[p];
+                    if (Mathf.Abs(pos.y - anchor.WorldPosition.y) > 12f)
+                    {
+                        continue;
+                    }
+
+                    float dx = pos.x - anchor.WorldPosition.x;
+                    float dz = pos.z - anchor.WorldPosition.z;
+                    if ((dx * dx) + (dz * dz) <= radiusSq)
+                    {
+                        NotifyFixedPoiVisitedInternal(anchor.PoiId, anchor.DisplayNameDe, broadcast: true);
+                        break;
+                    }
+                }
+            }
+        }
+
+        private bool NotifyFixedPoiVisitedInternal(string rawPoiId, string displayNameFallback, bool broadcast)
+        {
+            string normalized = ContractService.NormalizePoiId(rawPoiId);
+            if (string.IsNullOrEmpty(normalized) || !_visitedPoiIdsThisRaid.Add(normalized))
+            {
+                return false;
+            }
+
+            string sectorId = ResolveActiveSectorId();
+            int riskLevel = ResolveActiveSectorRiskLevel();
+            bool isNight = _atmosphere != null && _atmosphere.IsNight;
+            int updated = _contractTracker != null
+                ? _contractTracker.RecordPoiVisited(normalized, sectorId, riskLevel, isNight)
+                : 0;
+
+            if (updated > 0)
+            {
+                _contractTrackerDirty = true;
+                string displayName = ResolvePoiDisplayName(normalized, displayNameFallback);
+                ShowToast($"Auftragsziel erreicht: {displayName}", 3.5f);
+            }
+
+            if (broadcast)
+            {
+                BroadcastOrSkipSquadContractEvent(
+                    CoopSquadContractEventNetData.KindVisitPoi,
+                    0,
+                    sectorId,
+                    riskLevel,
+                    normalized,
+                    isNight);
+            }
+
+            return updated > 0;
+        }
+
+        private string ResolvePoiDisplayName(string normalizedPoiId, string fallback)
+        {
+            for (int i = 0; i < _cachedCompassPoiTargets.Count; i++)
+            {
+                ContractCompassPoiTarget t = _cachedCompassPoiTargets[i];
+                if (string.Equals(t.PoiId, normalizedPoiId, StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(t.TargetDisplayName))
+                {
+                    return t.TargetDisplayName;
+                }
+            }
+
+            if (_largeMapRuntime != null &&
+                _largeMapRuntime.TryGetFixedPoiAnchor(normalizedPoiId, out FixedPoiWorldAnchor anchor) &&
+                !string.IsNullOrWhiteSpace(anchor.DisplayNameDe))
+            {
+                return anchor.DisplayNameDe;
+            }
+
+            return !string.IsNullOrWhiteSpace(fallback) ? fallback : normalizedPoiId;
+        }
+
+        private static string FormatCompassPoiShortLabel(string displayName)
+        {
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                return "POI";
+            }
+
+            string s = displayName.Trim();
+            int parenIdx = s.IndexOf('(');
+            if (parenIdx > 0)
+            {
+                s = s.Substring(0, parenIdx).Trim();
+            }
+
+            int ampIdx = s.IndexOf('&');
+            if (ampIdx > 0)
+            {
+                s = s.Substring(0, ampIdx).Trim();
+            }
+
+            if (s.Length > 16)
+            {
+                s = s.Substring(0, 15).TrimEnd() + ".";
+            }
+
+            return s;
+        }
+
+        private void BroadcastOrSkipSquadContractEvent(
+            byte eventKind,
+            byte subType,
+            string sectorId,
+            int riskLevel,
+            string poiId,
+            bool isNight)
+        {
+            if (_cachedNetAuth == null)
+            {
+                _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            }
+
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned && _cachedNetAuth.IsServer)
+            {
+                _cachedNetAuth.BroadcastSquadContractEvent(new CoopSquadContractEventNetData
+                {
+                    EventKind = eventKind,
+                    SubType = subType,
+                    SectorId = sectorId ?? string.Empty,
+                    SectorRiskLevel = riskLevel,
+                    PoiId = poiId ?? string.Empty,
+                    IsNight = isNight
+                });
+            }
+        }
+
+        private void HandleContractTrackerToggled(bool visible)
+        {
+            _lastPushedShowContractTracker = visible;
+            ZseGameApp.Instance?.SetGameplayShowContractTracker(visible);
+        }
+
+        private void PushContractTrackerToHudIfDirty()
+        {
+            if (_raidHud == null || !_contractTrackerDirty)
+            {
+                return;
+            }
+
+            _contractTrackerDirty = false;
+            _cachedCompassPoiTargets.Clear();
+
+            if (_contractTracker == null)
+            {
+                _raidHud.SetContractTrackerEntries(Array.Empty<RaidContractTrackerEntry>());
+                return;
+            }
+
+            string sectorId = ResolveActiveSectorId();
+            int riskLevel = ResolveActiveSectorRiskLevel();
+            List<RaidContractTrackerEntry> entries = _contractTracker.GetRelevantTrackerEntries(sectorId, riskLevel, 3);
+            _raidHud.SetContractTrackerEntries(entries);
+
+            List<ContractCompassPoiTarget> targets = _contractTracker.GetCompassPoiTargets(sectorId);
+            for (int i = 0; i < targets.Count; i++)
+            {
+                _cachedCompassPoiTargets.Add(targets[i]);
+            }
+        }
+
+        private void PushCompassPoiMarkersToHud(Vector3 playerPos)
+        {
+            if (_raidHud == null)
+            {
+                return;
+            }
+
+            _compassPoiMarkersBuffer.Clear();
+            if (_contractTracker == null || _largeMapRuntime == null || _cachedCompassPoiTargets.Count == 0)
+            {
+                _raidHud.SetCompassPoiMarkers(_compassPoiMarkersBuffer);
+                return;
+            }
+
+            for (int i = 0; i < _cachedCompassPoiTargets.Count; i++)
+            {
+                ContractCompassPoiTarget target = _cachedCompassPoiTargets[i];
+                if (string.IsNullOrWhiteSpace(target.PoiId))
+                {
+                    continue;
+                }
+
+                // Skip duplicate markers for the same POI
+                bool duplicate = false;
+                for (int j = 0; j < _compassPoiMarkersBuffer.Count; j++)
+                {
+                    if (string.Equals(_compassPoiMarkersBuffer[j].PoiId, target.PoiId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (duplicate)
+                {
+                    continue;
+                }
+
+                // Strictly known fixed POIs only — NEVER Raider outposts!
+                if (!_largeMapRuntime.TryGetFixedPoiAnchor(target.PoiId, out FixedPoiWorldAnchor anchor))
+                {
+                    continue;
+                }
+
+                float dx = anchor.WorldPosition.x - playerPos.x;
+                float dz = anchor.WorldPosition.z - playerPos.z;
+                float bearing = Mathf.Repeat(Mathf.Atan2(dx, dz) * Mathf.Rad2Deg, 360f);
+                float distance = Mathf.Sqrt((dx * dx) + (dz * dz));
+                string label = FormatCompassPoiShortLabel(!string.IsNullOrWhiteSpace(target.TargetDisplayName) ? target.TargetDisplayName : anchor.DisplayNameDe);
+                _compassPoiMarkersBuffer.Add(new HudCompassPoiMarker(target.PoiId, label, bearing, distance));
+            }
+
+            _raidHud.SetCompassPoiMarkers(_compassPoiMarkersBuffer);
+        }
+
+        private List<RaidContractProgressSummaryEntry> CommitContractsForRaidEnd(bool survived, bool isNightRaid)
+        {
+            if (_session == null || _session.Profile == null)
+            {
+                return null;
+            }
+
+            string sectorId = ResolveActiveSectorId();
+            int riskLevel = ResolveActiveSectorRiskLevel();
+            List<RaidContractProgressSummaryEntry> summaries = _contractTracker != null && !_contractTracker.IsCommitted
+                ? _contractTracker.CommitRaidEnd(survived, sectorId, riskLevel, isNightRaid)
+                : null;
+            ContractService.RotateRepeatableOffersAfterRaid(_session.Profile, ContractCatalog, ResolveActiveSectorCatalog());
+            return summaries;
         }
     }
 }

@@ -116,6 +116,7 @@ namespace ZSE.Game.Runtime
         private Toggle _showCrosshairToggle;
         private Toggle _showControlsHintToggle;
         private Toggle _showCompassStripToggle;
+        private Toggle _showContractTrackerToggle;
         private Slider _headbobSlider;
         private Label _headbobValueLabel;
         private Button _hudScaleCompactBtn;
@@ -396,6 +397,7 @@ namespace ZSE.Game.Runtime
             _showCrosshairToggle = Root.Q<Toggle>("options-gameplay-crosshair-toggle");
             _showControlsHintToggle = Root.Q<Toggle>("options-gameplay-controls-hint-toggle");
             _showCompassStripToggle = Root.Q<Toggle>("options-gameplay-compass-toggle");
+            _showContractTrackerToggle = Root.Q<Toggle>("options-gameplay-show-contracts-toggle");
             _headbobSlider = Root.Q<Slider>("options-gameplay-headbob-slider");
             _headbobValueLabel = Root.Q<Label>("options-gameplay-headbob-value");
             _hudScaleCompactBtn = Root.Q<Button>("options-gameplay-hudscale-compact-btn");
@@ -507,6 +509,7 @@ namespace ZSE.Game.Runtime
             if (_showCrosshairToggle != null) _showCrosshairToggle.RegisterValueChangedCallback(HandleShowCrosshairChanged);
             if (_showControlsHintToggle != null) _showControlsHintToggle.RegisterValueChangedCallback(HandleShowControlsHintChanged);
             if (_showCompassStripToggle != null) _showCompassStripToggle.RegisterValueChangedCallback(HandleShowCompassStripChanged);
+            if (_showContractTrackerToggle != null) _showContractTrackerToggle.RegisterValueChangedCallback(HandleShowContractTrackerChanged);
             if (_headbobSlider != null) _headbobSlider.RegisterValueChangedCallback(HandleHeadbobChanged);
             if (_hudScaleCompactBtn != null) _hudScaleCompactBtn.clicked += HandleHudScaleCompact;
             if (_hudScaleStandardBtn != null) _hudScaleStandardBtn.clicked += HandleHudScaleStandard;
@@ -576,6 +579,7 @@ namespace ZSE.Game.Runtime
             if (_showCrosshairToggle != null) _showCrosshairToggle.UnregisterValueChangedCallback(HandleShowCrosshairChanged);
             if (_showControlsHintToggle != null) _showControlsHintToggle.UnregisterValueChangedCallback(HandleShowControlsHintChanged);
             if (_showCompassStripToggle != null) _showCompassStripToggle.UnregisterValueChangedCallback(HandleShowCompassStripChanged);
+            if (_showContractTrackerToggle != null) _showContractTrackerToggle.UnregisterValueChangedCallback(HandleShowContractTrackerChanged);
             if (_headbobSlider != null) _headbobSlider.UnregisterValueChangedCallback(HandleHeadbobChanged);
             if (_hudScaleCompactBtn != null) _hudScaleCompactBtn.clicked -= HandleHudScaleCompact;
             if (_hudScaleStandardBtn != null) _hudScaleStandardBtn.clicked -= HandleHudScaleStandard;
@@ -1019,6 +1023,15 @@ namespace ZSE.Game.Runtime
             SettingsChanged?.Invoke(_currentSettings.Clone(), _statusMessage);
         }
 
+        private void HandleShowContractTrackerChanged(ChangeEvent<bool> evt)
+        {
+            EnsureSettingsNormalized();
+            _currentSettings.Gameplay.ShowContractTracker = evt.newValue;
+            _statusMessage = evt.newValue ? "Auftrags-Tracker im Raid [J] eingeblendet." : "Auftrags-Tracker im Raid [J] ausgeblendet.";
+            Render();
+            SettingsChanged?.Invoke(_currentSettings.Clone(), _statusMessage);
+        }
+
         private void HandleHeadbobChanged(ChangeEvent<float> evt)
         {
             EnsureSettingsNormalized();
@@ -1368,6 +1381,12 @@ namespace ZSE.Game.Runtime
             {
                 _showCompassStripToggle.SetValueWithoutNotify(gameplay.ShowCompassStrip);
                 _showCompassStripToggle.text = gameplay.ShowCompassStrip ? "AN" : "AUS";
+            }
+
+            if (_showContractTrackerToggle != null)
+            {
+                _showContractTrackerToggle.SetValueWithoutNotify(gameplay.ShowContractTracker);
+                _showContractTrackerToggle.text = gameplay.ShowContractTracker ? "AN" : "AUS";
             }
 
             int bobPct = Mathf.Clamp(Mathf.RoundToInt(gameplay.CameraBobIntensity * 100f), 0, 100);

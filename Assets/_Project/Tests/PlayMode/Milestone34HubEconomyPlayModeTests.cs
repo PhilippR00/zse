@@ -126,12 +126,22 @@ namespace ZSE.Tests.PlayMode
             simulate.FrameUpdate();
             Assert.That(session.Profile.Credits, Is.EqualTo(creditsBefore - 45));
 
-            // Sell all 6 med_supplies to Dr. Mara Lindner -> pushes volume past 350 CR -> Rep Level 2!
+            // Sell all 6 med_supplies to Dr. Mara Lindner -> pushes volume past 350 CR,
+            // Dual-Gate Light still requires >= 1 completed contract before Rep Level 2 unlocks!
             Button sellAllMedSup = rootVisualElement.Q<Button>("trader-sell-all-loot_med_supplies");
             Assert.That(sellAllMedSup, Is.Not.Null);
             ClickButton(sellAllMedSup);
             simulate.FrameUpdate();
-            Assert.That(tradersCfg.FindById("trader_medic").GetReputationLevel(session.Profile.GetTraderVolume("trader_medic")), Is.GreaterThanOrEqualTo(2));
+            TraderDefinition medicTrader = tradersCfg.FindById("trader_medic");
+            Assert.That(session.Profile.GetTraderVolume("trader_medic"), Is.GreaterThanOrEqualTo(medicTrader.RepLevel2VolumeCredits));
+            Assert.That(medicTrader.GetReputationLevel(session.Profile), Is.EqualTo(1), "Dual-Gate Light must keep Rep Level 1 until at least 1 contract is completed.");
+            Assert.That(rootVisualElement.Q<Button>("trader-buy-medic_medkit").enabledSelf, Is.False, "Tier-2 medkit must stay locked without a completed contract.");
+
+            // Complete 1 contract for Dr. Mara Lindner -> Dual-Gate Light satisfied -> Rep Level 2 unlocked!
+            session.Profile.AddTraderContractCompletion("trader_medic", 25);
+            RefreshUi();
+            simulate.FrameUpdate();
+            Assert.That(medicTrader.GetReputationLevel(session.Profile), Is.GreaterThanOrEqualTo(2));
 
             // Tier-2 medkit button is now enabled and purchasable!
             Button medicMedkitUnlocked = rootVisualElement.Q<Button>("trader-buy-medic_medkit");

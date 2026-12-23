@@ -8,20 +8,39 @@ namespace ZSE.Core.Simulation
     {
         public string TraderId { get; }
         public int TradeVolumeCredits { get; }
+        public int ReputationPoints { get; }
+        public int CompletedContractsCount { get; }
+        public int LegacyReputationFloor { get; }
 
         public TraderProgressSaveData(string traderId, int tradeVolumeCredits)
+            : this(traderId, tradeVolumeCredits, 0, 0, 0)
+        {
+        }
+
+        public TraderProgressSaveData(
+            string traderId,
+            int tradeVolumeCredits,
+            int reputationPoints,
+            int completedContractsCount,
+            int legacyReputationFloor = 0)
         {
             TraderId = string.IsNullOrWhiteSpace(traderId) ? string.Empty : traderId.Trim();
             TradeVolumeCredits = Math.Max(0, tradeVolumeCredits);
+            ReputationPoints = Math.Max(0, reputationPoints);
+            CompletedContractsCount = Math.Max(0, completedContractsCount);
+            LegacyReputationFloor = Math.Clamp(legacyReputationFloor, 0, 3);
         }
 
         public bool Equals(TraderProgressSaveData other) =>
             string.Equals(TraderId, other.TraderId, StringComparison.Ordinal) &&
-            TradeVolumeCredits == other.TradeVolumeCredits;
+            TradeVolumeCredits == other.TradeVolumeCredits &&
+            ReputationPoints == other.ReputationPoints &&
+            CompletedContractsCount == other.CompletedContractsCount &&
+            LegacyReputationFloor == other.LegacyReputationFloor;
 
         public override bool Equals(object obj) => obj is TraderProgressSaveData other && Equals(other);
 
-        public override int GetHashCode() => HashCode.Combine(TraderId, TradeVolumeCredits);
+        public override int GetHashCode() => HashCode.Combine(TraderId, TradeVolumeCredits, ReputationPoints, CompletedContractsCount, LegacyReputationFloor);
     }
 
     [Serializable]
@@ -32,6 +51,7 @@ namespace ZSE.Core.Simulation
         public int bundleQuantity = 1;
         public int priceCredits = 50;
         public int requiredRepLevel = 1;
+        public string requiredCompletedContractId = "";
     }
 
     [Serializable]
@@ -44,6 +64,8 @@ namespace ZSE.Core.Simulation
         public string portraitKey = "";
         public int repLevel2VolumeCredits = 400;
         public int repLevel3VolumeCredits = 1100;
+        public int repLevel2RequiredContracts = 1;
+        public int repLevel3RequiredContracts = 3;
         public float baseSellMultiplier = 0.55f;
         public float preferredSellMultiplier = 0.72f;
         public float repLevelSellBonus = 0.05f;
@@ -65,13 +87,15 @@ namespace ZSE.Core.Simulation
         public int BundleQuantity { get; }
         public int PriceCredits { get; }
         public int RequiredRepLevel { get; }
+        public string RequiredCompletedContractId { get; }
 
         public TraderOfferDefinition(
             string offerId,
             string itemId,
             int bundleQuantity,
             int priceCredits,
-            int requiredRepLevel)
+            int requiredRepLevel,
+            string requiredCompletedContractId = null)
         {
             if (string.IsNullOrWhiteSpace(offerId))
             {
@@ -98,6 +122,9 @@ namespace ZSE.Core.Simulation
             BundleQuantity = bundleQuantity;
             PriceCredits = priceCredits;
             RequiredRepLevel = Math.Clamp(requiredRepLevel, 1, 3);
+            RequiredCompletedContractId = string.IsNullOrWhiteSpace(requiredCompletedContractId)
+                ? string.Empty
+                : requiredCompletedContractId.Trim();
         }
     }
 
@@ -113,6 +140,8 @@ namespace ZSE.Core.Simulation
         public string PortraitKey { get; }
         public int RepLevel2VolumeCredits { get; }
         public int RepLevel3VolumeCredits { get; }
+        public int RepLevel2RequiredContracts { get; }
+        public int RepLevel3RequiredContracts { get; }
         public float BaseSellMultiplier { get; }
         public float PreferredSellMultiplier { get; }
         public float RepLevelSellBonus { get; }
@@ -131,7 +160,9 @@ namespace ZSE.Core.Simulation
             float repLevelSellBonus,
             IReadOnlyList<ItemCategory> preferredCategories,
             IReadOnlyList<string> preferredItemIds,
-            IReadOnlyList<TraderOfferDefinition> offers)
+            IReadOnlyList<TraderOfferDefinition> offers,
+            int repLevel2RequiredContracts = 1,
+            int repLevel3RequiredContracts = 3)
         {
             if (string.IsNullOrWhiteSpace(traderId))
             {
@@ -155,6 +186,8 @@ namespace ZSE.Core.Simulation
             PortraitKey = string.IsNullOrWhiteSpace(portraitKey) ? TraderId : portraitKey.Trim();
             RepLevel2VolumeCredits = Math.Max(50, repLevel2VolumeCredits);
             RepLevel3VolumeCredits = Math.Max(RepLevel2VolumeCredits + 100, repLevel3VolumeCredits);
+            RepLevel2RequiredContracts = Math.Max(0, repLevel2RequiredContracts);
+            RepLevel3RequiredContracts = Math.Max(RepLevel2RequiredContracts, repLevel3RequiredContracts);
             BaseSellMultiplier = Math.Clamp(baseSellMultiplier, 0.10f, 1.0f);
             PreferredSellMultiplier = Math.Clamp(preferredSellMultiplier, BaseSellMultiplier, 1.25f);
             RepLevelSellBonus = Math.Clamp(repLevelSellBonus, 0f, 0.25f);
@@ -203,6 +236,68 @@ namespace ZSE.Core.Simulation
             if (vol >= RepLevel3VolumeCredits) return 3;
             if (vol >= RepLevel2VolumeCredits) return 2;
             return 1;
+        }
+
+        public int GetReputationLevel(TraderProgressSaveData progress)
+        {
+            int vol = Math.Max(0, progress.TradeVolumeCredits);
+            int contracts = Math.Max(0, progress.CompletedContractsCount);
+            int legacyFloor = Math.Clamp(progress.LegacyReputationFloor, 0, 3);
+            if ((vol >= RepLevel3VolumeCredits && contracts >= RepLevel3RequiredContracts) || legacyFloor >= 3) return 3;
+            if ((vol >= RepLevel2VolumeCredits && contracts >= RepLevel2RequiredContracts) || legacyFloor >= 2) return 2;
+            return 1;
+        }
+
+        public int GetReputationLevel(PlayerProfileState profile)
+        {
+            if (profile == null)
+            {
+                return 1;
+            }
+
+            return GetReputationLevel(profile.GetTraderProgress(TraderId));
+        }
+
+        public int GetNextThresholdContracts(TraderProgressSaveData progress)
+        {
+            int level = GetReputationLevel(progress);
+            if (level == 1) return RepLevel2RequiredContracts;
+            return RepLevel3RequiredContracts;
+        }
+
+        public int GetNextThresholdCredits(TraderProgressSaveData progress)
+        {
+            int level = GetReputationLevel(progress);
+            if (level == 1) return RepLevel2VolumeCredits;
+            return RepLevel3VolumeCredits;
+        }
+
+        public float GetProgressToNextLevel01(TraderProgressSaveData progress)
+        {
+            int vol = Math.Max(0, progress.TradeVolumeCredits);
+            int contracts = Math.Max(0, progress.CompletedContractsCount);
+            int level = GetReputationLevel(progress);
+            if (level >= 3)
+            {
+                return 1f;
+            }
+
+            if (level == 1)
+            {
+                float volP = Math.Clamp(vol / (float)Math.Max(1, RepLevel2VolumeCredits), 0f, 1f);
+                float conP = RepLevel2RequiredContracts <= 0
+                    ? 1f
+                    : Math.Clamp(contracts / (float)RepLevel2RequiredContracts, 0f, 1f);
+                return Math.Clamp((volP + conP) * 0.5f, 0f, 1f);
+            }
+
+            int volSpan = Math.Max(1, RepLevel3VolumeCredits - RepLevel2VolumeCredits);
+            float v2 = Math.Clamp((vol - RepLevel2VolumeCredits) / (float)volSpan, 0f, 1f);
+            int conSpan = Math.Max(1, RepLevel3RequiredContracts - RepLevel2RequiredContracts);
+            float c2 = RepLevel3RequiredContracts <= RepLevel2RequiredContracts
+                ? 1f
+                : Math.Clamp((contracts - RepLevel2RequiredContracts) / (float)conSpan, 0f, 1f);
+            return Math.Clamp((v2 + c2) * 0.5f, 0f, 1f);
         }
 
         public string GetReputationTierLabelDe(int repLevel)
@@ -366,7 +461,8 @@ namespace ZSE.Core.Simulation
                                 rawOffer.itemId,
                                 rawOffer.bundleQuantity,
                                 rawOffer.priceCredits,
-                                rawOffer.requiredRepLevel));
+                                rawOffer.requiredRepLevel,
+                                rawOffer.requiredCompletedContractId));
                         }
                     }
 
@@ -383,7 +479,9 @@ namespace ZSE.Core.Simulation
                         raw.repLevelSellBonus,
                         prefCats,
                         raw.preferredItemIds,
-                        offers));
+                        offers,
+                        raw.repLevel2RequiredContracts,
+                        raw.repLevel3RequiredContracts));
                 }
             }
 
@@ -405,6 +503,8 @@ namespace ZSE.Core.Simulation
                         portraitKey = "medic",
                         repLevel2VolumeCredits = 350,
                         repLevel3VolumeCredits = 950,
+                        repLevel2RequiredContracts = 1,
+                        repLevel3RequiredContracts = 3,
                         baseSellMultiplier = 0.55f,
                         preferredSellMultiplier = 0.72f,
                         repLevelSellBonus = 0.05f,
@@ -417,7 +517,8 @@ namespace ZSE.Core.Simulation
                             new TraderOfferData { offerId = "medic_food", itemId = "loot_canned_food", bundleQuantity = 1, priceCredits = 65, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "medic_medkit", itemId = "loot_med_kit", bundleQuantity = 1, priceCredits = 115, requiredRepLevel = 2 },
                             new TraderOfferData { offerId = "medic_supplies", itemId = "loot_med_supplies", bundleQuantity = 1, priceCredits = 95, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "medic_antidote", itemId = "med_antidote", bundleQuantity = 1, priceCredits = 290, requiredRepLevel = 3 }
+                            new TraderOfferData { offerId = "medic_antidote", itemId = "med_antidote", bundleQuantity = 1, priceCredits = 290, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "medic_serum_bundle", itemId = "med_antidote", bundleQuantity = 2, priceCredits = 420, requiredRepLevel = 3, requiredCompletedContractId = "contract_medic_06" }
                         }
                     },
                     new TraderDefinitionData
@@ -429,6 +530,8 @@ namespace ZSE.Core.Simulation
                         portraitKey = "tech",
                         repLevel2VolumeCredits = 400,
                         repLevel3VolumeCredits = 1050,
+                        repLevel2RequiredContracts = 1,
+                        repLevel3RequiredContracts = 3,
                         baseSellMultiplier = 0.55f,
                         preferredSellMultiplier = 0.74f,
                         repLevelSellBonus = 0.05f,
@@ -461,7 +564,8 @@ namespace ZSE.Core.Simulation
                             new TraderOfferData { offerId = "tech_fuel_canister", itemId = "loot_fuel_canister", bundleQuantity = 1, priceCredits = 320, requiredRepLevel = 2 },
                             new TraderOfferData { offerId = "tech_mod_suppressor", itemId = "mod_suppressor", bundleQuantity = 1, priceCredits = 360, requiredRepLevel = 3 },
                             new TraderOfferData { offerId = "tech_sledgehammer", itemId = "melee_sledgehammer", bundleQuantity = 1, priceCredits = 390, requiredRepLevel = 3 },
-                            new TraderOfferData { offerId = "tech_vehicle_parts", itemId = "loot_vehicle_parts", bundleQuantity = 1, priceCredits = 420, requiredRepLevel = 3 }
+                            new TraderOfferData { offerId = "tech_vehicle_parts", itemId = "loot_vehicle_parts", bundleQuantity = 1, priceCredits = 420, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "tech_fuel_bundle", itemId = "loot_fuel_canister", bundleQuantity = 2, priceCredits = 480, requiredRepLevel = 3, requiredCompletedContractId = "contract_tech_06" }
                         }
                     },
                     new TraderDefinitionData
@@ -473,6 +577,8 @@ namespace ZSE.Core.Simulation
                         portraitKey = "quartermaster",
                         repLevel2VolumeCredits = 400,
                         repLevel3VolumeCredits = 1100,
+                        repLevel2RequiredContracts = 1,
+                        repLevel3RequiredContracts = 3,
                         baseSellMultiplier = 0.55f,
                         preferredSellMultiplier = 0.70f,
                         repLevelSellBonus = 0.05f,
@@ -507,7 +613,8 @@ namespace ZSE.Core.Simulation
                             new TraderOfferData { offerId = "qm_ammo_308_10", itemId = "ammo_308", bundleQuantity = 10, priceCredits = 340, requiredRepLevel = 3 },
                             new TraderOfferData { offerId = "qm_mod_scope_6x", itemId = "mod_scope_6x", bundleQuantity = 1, priceCredits = 660, requiredRepLevel = 3 },
                             new TraderOfferData { offerId = "qm_medkit", itemId = "loot_med_kit", bundleQuantity = 1, priceCredits = 110, requiredRepLevel = 3 },
-                            new TraderOfferData { offerId = "qm_antidote", itemId = "med_antidote", bundleQuantity = 1, priceCredits = 300, requiredRepLevel = 3 }
+                            new TraderOfferData { offerId = "qm_antidote", itemId = "med_antidote", bundleQuantity = 1, priceCredits = 300, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "qm_sniper_ammo_pack", itemId = "ammo_308", bundleQuantity = 20, priceCredits = 520, requiredRepLevel = 3, requiredCompletedContractId = "contract_qm_06" }
                         }
                     }
                 }
@@ -528,7 +635,8 @@ namespace ZSE.Core.Simulation
         InsufficientCredits = 6,
         InsufficientStashSpace = 7,
         InsufficientItemQuantity = 8,
-        InvalidQuantity = 9
+        InvalidQuantity = 9,
+        ContractPrerequisiteNotMet = 10
     }
 
     public sealed class TradeTransactionResult
@@ -634,14 +742,60 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            int repLevel = trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId));
+            TraderProgressSaveData progress = profile.GetTraderProgress(trader.TraderId);
+            int repLevel = trader.GetReputationLevel(progress);
             if (repLevel < offer.RequiredRepLevel)
             {
+                int reqVol = offer.RequiredRepLevel >= 3 ? trader.RepLevel3VolumeCredits : trader.RepLevel2VolumeCredits;
+                int reqCon = offer.RequiredRepLevel >= 3 ? trader.RepLevel3RequiredContracts : trader.RepLevel2RequiredContracts;
+                int missingCon = Math.Max(0, reqCon - progress.CompletedContractsCount);
+                bool hasVol = progress.TradeVolumeCredits >= reqVol;
+                bool hasCon = progress.CompletedContractsCount >= reqCon;
+
                 failureReason = TradeFailureReason.ReputationTooLow;
+                if (hasVol && !hasCon)
+                {
+                    reasonDe = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "Gesperrt: Benötigt Ruf-Stufe {0} bei {1} (noch {2} Kontrakt(e) abschließen).",
+                        offer.RequiredRepLevel,
+                        trader.DisplayName,
+                        missingCon);
+                }
+                else if (!hasVol && hasCon)
+                {
+                    reasonDe = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "Gesperrt: Benötigt Ruf-Stufe {0} bei {1} ({2}/{3} CR Handelsvolumen).",
+                        offer.RequiredRepLevel,
+                        trader.DisplayName,
+                        progress.TradeVolumeCredits,
+                        reqVol);
+                }
+                else
+                {
+                    reasonDe = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "Gesperrt: Benötigt Ruf-Stufe {0} bei {1} ({2}/{3} CR · {4}/{5} Kontrakte).",
+                        offer.RequiredRepLevel,
+                        trader.DisplayName,
+                        progress.TradeVolumeCredits,
+                        reqVol,
+                        progress.CompletedContractsCount,
+                        reqCon);
+                }
+
+                return false;
+            }
+
+            if (!string.IsNullOrWhiteSpace(offer.RequiredCompletedContractId) &&
+                !profile.HasCompletedStoryContract(offer.RequiredCompletedContractId))
+            {
+                failureReason = TradeFailureReason.ContractPrerequisiteNotMet;
                 reasonDe = string.Format(
                     CultureInfo.InvariantCulture,
-                    "Gesperrt: Benötigt Ruf-Stufe {0} bei {1}.",
-                    offer.RequiredRepLevel,
+                    "Gesperrt: Benötigt Abschluss von Kontrakt '{0}' bei {1}.",
+                    offer.RequiredCompletedContractId,
                     trader.DisplayName);
                 return false;
             }
@@ -687,7 +841,7 @@ namespace ZSE.Core.Simulation
             TraderDefinition trader = tCfg.FindById(traderId);
             TraderOfferDefinition offer = trader != null ? trader.FindOffer(offerId) : null;
             int repBefore = (profile != null && trader != null)
-                ? trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId))
+                ? trader.GetReputationLevel(profile)
                 : 1;
 
             if (!CanBuyOffer(profile, traderId, offerId, tCfg, iCfg, out TradeFailureReason fail, out string reasonDe, progressionModifiers))
@@ -723,7 +877,7 @@ namespace ZSE.Core.Simulation
             }
 
             profile.AddTraderVolume(trader.TraderId, effectivePrice);
-            int repAfter = trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId));
+            int repAfter = trader.GetReputationLevel(profile);
             string itemName = iCfg.GetDisplayName(offer.ItemId);
 
             string msg = repAfter > repBefore
@@ -777,7 +931,7 @@ namespace ZSE.Core.Simulation
                 return 0;
             }
 
-            int repLevel = profile != null ? trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId)) : 1;
+            int repLevel = profile != null ? trader.GetReputationLevel(profile) : 1;
             int unitPrice = trader.ComputeUnitSellPriceCredits(itemDef, repLevel);
             if (progressionModifiers != null)
             {
@@ -822,7 +976,7 @@ namespace ZSE.Core.Simulation
                     traderId, itemId, 0, 0, 1, 1, "Unbekannter Händler.");
             }
 
-            int repBefore = trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId));
+            int repBefore = trader.GetReputationLevel(profile);
             if (!iCfg.TryGetItem(itemId, out ItemDefinition itemDef))
             {
                 return new TradeTransactionResult(false, false, TradeFailureReason.ItemNotFound,
@@ -863,7 +1017,7 @@ namespace ZSE.Core.Simulation
 
             profile.AddCredits(totalPayout);
             profile.AddTraderVolume(trader.TraderId, totalPayout);
-            int repAfter = trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId));
+            int repAfter = trader.GetReputationLevel(profile);
 
             string msg = repAfter > repBefore
                 ? string.Format(
