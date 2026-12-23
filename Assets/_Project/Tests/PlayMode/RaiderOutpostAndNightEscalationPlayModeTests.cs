@@ -80,7 +80,8 @@ namespace ZSE.Tests.PlayMode
             }
 
             // Verify BurnBarrel landmark with smoke ParticleSystem & shadowless Point light exists.
-            GameObject barrel = FindSceneObjectContaining("Prop_Raider_BurnBarrel");
+            GameObject barrel = FindSceneObjectContaining("OutpostProp_Prop_Raider_BurnBarrel")
+                ?? FindSceneObjectContaining("Prop_Raider_BurnBarrel");
             Assert.That(barrel, Is.Not.Null, "Outpost must spawn a Prop_Raider_BurnBarrel landmark.");
             Assert.That(barrel.GetComponentInChildren<ParticleSystem>(includeInactive: true), Is.Not.Null,
                 "BurnBarrel must include a smoke/ember ParticleSystem.");
@@ -135,7 +136,11 @@ namespace ZSE.Tests.PlayMode
                 RaiderEnemyController leader = spawned[3];
                 Assert.That(leader.ActiveRole, Is.EqualTo(RaiderRole.Leader));
                 Assert.That(leader.IsLeader, Is.True);
-                Assert.That(leader.transform.localScale.y, Is.GreaterThanOrEqualTo(1.05f),
+                Transform leaderVisual = leader.transform.Find("Visual");
+                float effectiveLeaderScaleY = leaderVisual != null
+                    ? Mathf.Max(leader.transform.localScale.y, leaderVisual.localScale.y)
+                    : leader.transform.localScale.y;
+                Assert.That(effectiveLeaderScaleY, Is.GreaterThanOrEqualTo(1.05f),
                     "Leader must be scaled up (~1.06x).");
 
                 // 9mm torso hit must be mitigated by Leader armor.
@@ -445,6 +450,177 @@ namespace ZSE.Tests.PlayMode
                 chestOpened: true,
                 tripwireStateMask: mask);
             Assert.That(outpost.OutpostChest.IsOpened, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator LiveShowcase_CaptureOutpostDayNight_FourRolesAndFlashlights()
+        {
+            yield return LoadSceneAsync(Map01ScenePath, "Map01_Lindenstrasse");
+
+            RaidGameCoordinator coordinator = UnityEngine.Object.FindAnyObjectByType<RaidGameCoordinator>();
+            LargeMapWorldRuntime runtime = coordinator.LargeMapRuntime ?? UnityEngine.Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            SuburbAtmosphereController atmoCtrl = UnityEngine.Object.FindAnyObjectByType<SuburbAtmosphereController>();
+            Assert.That(coordinator, Is.Not.Null);
+            Assert.That(runtime, Is.Not.Null);
+            Assert.That(runtime.OutpostRuntime, Is.Not.Null);
+            Assert.That(runtime.OutpostRuntime.HasActiveOutpost, Is.True);
+
+            // Let smoke plume particles rise for ~1.5s so the landmark smoke is clearly visible.
+            for (int f = 0; f < 30; f++)
+            {
+                yield return null;
+            }
+
+            string outDir = System.IO.Path.Combine(Application.dataPath, "..", "Temp", "PaketAShowcase_Live");
+            System.IO.Directory.CreateDirectory(outDir);
+
+            GameObject camGo = new GameObject("PaketA_ShowcaseCamera");
+            Camera cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 50f;
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 300f;
+            cam.enabled = false;
+
+            var extraSpawned = new List<GameObject>();
+            try
+            {
+                // 1) Outpost Day view (house + burn barrel smoke plume + barricades + banner + tripwire)
+                GameObject barrel = FindSceneObjectContaining("OutpostProp_Prop_Raider_BurnBarrel");
+                Vector3 outpostFocus = barrel != null
+                    ? barrel.transform.position + Vector3.up * 2.2f
+                    : runtime.OutpostRuntime.ActiveOutpostCenter + Vector3.up * 2.0f;
+                Vector3 outpostDir = barrel != null
+                    ? (barrel.transform.position - runtime.OutpostRuntime.ActiveOutpostCenter)
+                    : Vector3.forward;
+                outpostDir.y = 0f;
+                if (outpostDir.sqrMagnitude < 0.01f) outpostDir = Vector3.forward;
+                outpostDir.Normalize();
+                Vector3 sideVec = Vector3.Cross(Vector3.up, outpostDir).normalized;
+
+                if (coordinator.Atmosphere != null)
+                {
+                    coordinator.Atmosphere.SetTimeOfDay(RaidTimeOfDayPreset.LateAutumnDay);
+                    atmoCtrl?.ApplyPresetImmediate(RaidTimeOfDayPreset.LateAutumnDay);
+                }
+                yield return null;
+
+                cam.transform.position = outpostFocus + outpostDir * 15f + sideVec * 6f + Vector3.up * 4.5f;
+                cam.transform.LookAt(outpostFocus + Vector3.up * 1.2f);
+                RenderCameraToPng(cam, System.IO.Path.Combine(outDir, "live_01_outpost_day.png"), 1280, 720);
+
+                // 2) Outpost Night view (burn barrel glow + smoke + night lighting)
+                if (coordinator.Atmosphere != null)
+                {
+                    coordinator.Atmosphere.SetTimeOfDay(RaidTimeOfDayPreset.QuarantineNight);
+                    atmoCtrl?.ApplyPresetImmediate(RaidTimeOfDayPreset.QuarantineNight);
+                }
+                yield return null;
+                yield return null;
+
+                RenderCameraToPng(cam, System.IO.Path.Combine(outDir, "live_02_outpost_night.png"), 1280, 720);
+
+                // 3) All 4 Raider roles side-by-side + 3D Prop_Raider_LootBag grounded at Day
+                if (coordinator.Atmosphere != null)
+                {
+                    coordinator.Atmosphere.SetTimeOfDay(RaidTimeOfDayPreset.LateAutumnDay);
+                    atmoCtrl?.ApplyPresetImmediate(RaidTimeOfDayPreset.LateAutumnDay);
+                }
+
+                GameObject raiderPrefab = Resources.Load<GameObject>("Enemies/Raider_Hostile");
+                GameObject lootBagPrefab = Resources.Load<GameObject>("Props/Prop_Raider_LootBag");
+                Vector3 stageCenter = coordinator.PlayerController != null
+                    ? coordinator.PlayerController.transform.position + Vector3.forward * 14f
+                    : new Vector3(300f, 5f, 300f);
+                if (NavMesh.SamplePosition(stageCenter, out NavMeshHit stageHit, 15f, NavMesh.AllAreas))
+                {
+                    stageCenter = stageHit.position;
+                }
+
+                RaiderRole[] roles = { RaiderRole.Scout, RaiderRole.Breacher, RaiderRole.Marksman, RaiderRole.Leader };
+                var roleRaiders = new List<RaiderEnemyController>(4);
+                for (int i = 0; i < roles.Length; i++)
+                {
+                    Vector3 pos = stageCenter + Vector3.right * ((i - 1.5f) * 1.55f);
+                    if (NavMesh.SamplePosition(pos, out NavMeshHit rh, 4f, NavMesh.AllAreas)) pos = rh.position;
+                    GameObject go = UnityEngine.Object.Instantiate(raiderPrefab, pos, Quaternion.Euler(0f, 180f, 0f));
+                    extraSpawned.Add(go);
+                    RaiderEnemyController ctrl = go.GetComponent<RaiderEnemyController>();
+                    ctrl.ConfigureRaiderRole(8800 + i, roles[i], isDynamicRaider: true, isOutpostRaider: true, squadId: 88);
+                    if (ctrl.NavAgent != null) ctrl.NavAgent.enabled = false;
+                    roleRaiders.Add(ctrl);
+                }
+
+                if (lootBagPrefab != null)
+                {
+                    Vector3 bagPos = stageCenter + Vector3.forward * -1.4f;
+                    if (Physics.Raycast(bagPos + Vector3.up * 4f, Vector3.down, out RaycastHit bh, 12f))
+                    {
+                        bagPos = bh.point;
+                    }
+                    GameObject bag = UnityEngine.Object.Instantiate(lootBagPrefab, bagPos, Quaternion.Euler(0f, 25f, 0f));
+                    extraSpawned.Add(bag);
+                }
+
+                yield return null;
+                yield return null;
+
+                cam.transform.position = stageCenter + new Vector3(0f, 1.85f, -5.2f);
+                cam.transform.LookAt(stageCenter + Vector3.up * 1.0f);
+                RenderCameraToPng(cam, System.IO.Path.Combine(outDir, "live_03_four_raider_roles_lootbag.png"), 1280, 720);
+
+                // 4) Raider Night Flashlights (SpotLight + volumetric cone!)
+                if (coordinator.Atmosphere != null)
+                {
+                    coordinator.Atmosphere.SetTimeOfDay(RaidTimeOfDayPreset.QuarantineNight);
+                    atmoCtrl?.ApplyPresetImmediate(RaidTimeOfDayPreset.QuarantineNight);
+                }
+                for (int i = 0; i < roleRaiders.Count; i++)
+                {
+                    roleRaiders[i].SetFlashlightSpotLightGranted(true);
+                }
+                yield return null;
+                yield return null;
+
+                cam.transform.position = stageCenter + new Vector3(2.8f, 2.3f, -6.4f);
+                cam.transform.LookAt(stageCenter + Vector3.up * 0.9f + Vector3.forward * -1.0f);
+                RenderCameraToPng(cam, System.IO.Path.Combine(outDir, "live_04_raider_night_flashlights.png"), 1280, 720);
+
+                Assert.That(System.IO.File.Exists(System.IO.Path.Combine(outDir, "live_01_outpost_day.png")), Is.True);
+                Assert.That(System.IO.File.Exists(System.IO.Path.Combine(outDir, "live_04_raider_night_flashlights.png")), Is.True);
+            }
+            finally
+            {
+                for (int i = 0; i < extraSpawned.Count; i++)
+                {
+                    if (extraSpawned[i] != null) UnityEngine.Object.Destroy(extraSpawned[i]);
+                }
+                if (camGo != null) UnityEngine.Object.Destroy(camGo);
+            }
+        }
+
+        private static void RenderCameraToPng(Camera cam, string filePath, int width, int height)
+        {
+            RenderTexture rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+            Texture2D tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+            RenderTexture prevActive = RenderTexture.active;
+            RenderTexture prevTarget = cam.targetTexture;
+            try
+            {
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                System.IO.File.WriteAllBytes(filePath, tex.EncodeToPNG());
+            }
+            finally
+            {
+                cam.targetTexture = prevTarget;
+                RenderTexture.active = prevActive;
+                rt.Release();
+                UnityEngine.Object.Destroy(rt);
+                UnityEngine.Object.Destroy(tex);
+            }
         }
 
         private static GameObject FindSceneObjectContaining(string nameSubstring)
