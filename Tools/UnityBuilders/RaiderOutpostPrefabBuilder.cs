@@ -88,6 +88,7 @@ public static class RaiderOutpostPrefabBuilder
         }
 
         SyncAndVerifyAllRaiderPrefabsToResources();
+        EnsureFlashlightConeMaterial();
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
@@ -192,9 +193,14 @@ public static class RaiderOutpostPrefabBuilder
                 }
             }
 
-            cam.transform.position = new Vector3(2.4f, 1.75f, 6.1f);
-            cam.transform.LookAt(new Vector3(0.0f, 1.0f, 0.5f));
+            cam.transform.position = new Vector3(-5.2f, 2.35f, 5.4f);
+            cam.transform.LookAt(new Vector3(0.0f, 1.0f, 1.85f));
             RenderToPng(cam, 1280, 720, Path.Combine(LookDevOutputDir, "02_raiders_night_flashlights.png"));
+
+            // 02b: Night near-front check proving zero black aperture ring even head-on down Leader's beam
+            cam.transform.position = new Vector3(2.15f, 1.80f, 4.4f);
+            cam.transform.LookAt(new Vector3(0.6f, 1.25f, 0.0f));
+            RenderToPng(cam, 1280, 720, Path.Combine(LookDevOutputDir, "02b_raiders_night_front.png"));
 
             for (int i = 0; i < flashlightObjs.Count; i++)
             {
@@ -251,7 +257,7 @@ public static class RaiderOutpostPrefabBuilder
             }
 
             SpawnProp(previewScene, chestGroup.transform, $"{ResourcesPropsRoot}/Prop_Raider_LootBag.prefab", new Vector3(0.32f, 0f, 0.92f), 28f);
-            GameObject keyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Resources/Items/Item_Key_RaiderOutpost.prefab")
+            GameObject keyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Resources/Items/World/Item_Key_RaiderOutpost.prefab")
                 ?? AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Art/Models/Items/Item_Key_RaiderOutpost.fbx");
             if (keyPrefab != null)
             {
@@ -281,7 +287,7 @@ public static class RaiderOutpostPrefabBuilder
             cam.transform.LookAt(new Vector3(0.0f, 0.65f, 0.2f));
             RenderToPng(cam, 1280, 720, Path.Combine(LookDevOutputDir, "07_outpost_props_group.png"));
 
-            return $"RaiderOutpostPrefabBuilder LookDev DONE: 7 PNGs written to {LookDevOutputDir}";
+            return $"RaiderOutpostPrefabBuilder LookDev DONE: 8 PNGs written to {LookDevOutputDir}";
         }
         finally
         {
@@ -602,22 +608,34 @@ public static class RaiderOutpostPrefabBuilder
         spot.spotAngle = 42f;
         spot.intensity = 18f;
 
-        Shader coneShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
-        if (coneShader != null)
+        Material coneMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Resources/VFX/Mat_Raider_FlashlightCone.mat");
+        if (coneMat == null)
         {
-            Mesh coneMesh = BuildPreviewConeMesh(length: 6.5f, startRadius: 0.04f, endRadius: 0.78f, segments: 14);
-            var coneMat = new Material(coneShader);
-            coneMat.SetColor("_BaseColor", new Color(1.0f, 0.93f, 0.78f, 1.0f));
-            if (coneMat.HasProperty("_Surface")) coneMat.SetFloat("_Surface", 1f);
-            if (coneMat.HasProperty("_Blend")) coneMat.SetFloat("_Blend", 2f);
-            if (coneMat.HasProperty("_SrcBlend")) coneMat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            if (coneMat.HasProperty("_DstBlend")) coneMat.SetInt("_DstBlend", (int)BlendMode.One);
-            if (coneMat.HasProperty("_ZWrite")) coneMat.SetInt("_ZWrite", 0);
-            if (coneMat.HasProperty("_Cull")) coneMat.SetInt("_Cull", 0);
-            coneMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            coneMat.renderQueue = 3000;
+            Shader coneShader = Shader.Find("ZSE/FlashlightCone") ?? Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
+            if (coneShader != null)
+            {
+                coneMat = new Material(coneShader);
+                if (coneShader.name == "Universal Render Pipeline/Particles/Unlit")
+                {
+                    coneMat.SetColor("_BaseColor", new Color(1.0f, 0.92f, 0.76f, 1.0f));
+                    if (coneMat.HasProperty("_Surface")) coneMat.SetFloat("_Surface", 1f);
+                    if (coneMat.HasProperty("_Blend")) coneMat.SetFloat("_Blend", 2f);
+                    if (coneMat.HasProperty("_SrcBlend")) coneMat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+                    if (coneMat.HasProperty("_DstBlend")) coneMat.SetInt("_DstBlend", (int)BlendMode.One);
+                    if (coneMat.HasProperty("_ZWrite")) coneMat.SetInt("_ZWrite", 0);
+                    if (coneMat.HasProperty("_Cull")) coneMat.SetInt("_Cull", 0);
+                    coneMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    coneMat.renderQueue = 3000;
+                }
+
+                tempObjects.Add(coneMat);
+            }
+        }
+
+        if (coneMat != null)
+        {
+            Mesh coneMesh = RaiderEnemyController.BuildFlashlightConeMesh(length: 6.2f, startRadius: 0.014f, endRadius: 0.85f, segments: 28, rings: 8);
             tempObjects.Add(coneMesh);
-            tempObjects.Add(coneMat);
 
             var coneGo = new GameObject("Cone");
             coneGo.transform.SetParent(rig.transform, false);
@@ -631,40 +649,36 @@ public static class RaiderOutpostPrefabBuilder
         return rig;
     }
 
-    private static Mesh BuildPreviewConeMesh(float length, float startRadius, float endRadius, int segments)
+    private static void EnsureFlashlightConeMaterial()
     {
-        var mesh = new Mesh { name = "LookDevFlashlightCone" };
-        int ringVerts = segments + 1;
-        var verts = new Vector3[ringVerts * 2];
-        var colors = new Color[ringVerts * 2];
-        var tris = new int[segments * 6];
-        for (int s = 0; s <= segments; s++)
+        const string folder = "Assets/_Project/Resources/VFX";
+        const string matPath = folder + "/Mat_Raider_FlashlightCone.mat";
+        EnsureFolder(folder);
+        Shader shader = Shader.Find("ZSE/FlashlightCone");
+        if (shader == null)
         {
-            float ang = ((float)s / segments) * Mathf.PI * 2f;
-            float cx = Mathf.Cos(ang);
-            float sy = Mathf.Sin(ang);
-            verts[s] = new Vector3(cx * startRadius, sy * startRadius, 0f);
-            verts[ringVerts + s] = new Vector3(cx * endRadius, sy * endRadius, length);
-            colors[s] = new Color(1.0f, 0.93f, 0.78f, 0.16f);
-            colors[ringVerts + s] = new Color(1.0f, 0.93f, 0.78f, 0.0f);
+            throw new Exception("RaiderOutpostPrefabBuilder: Shader 'ZSE/FlashlightCone' not found!");
         }
 
-        int ti = 0;
-        for (int s = 0; s < segments; s++)
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        if (mat == null)
         {
-            int a = s;
-            int b = s + 1;
-            int c = ringVerts + s;
-            int d = ringVerts + s + 1;
-            tris[ti++] = a; tris[ti++] = c; tris[ti++] = b;
-            tris[ti++] = b; tris[ti++] = c; tris[ti++] = d;
+            mat = new Material(shader);
+            AssetDatabase.CreateAsset(mat, matPath);
+        }
+        else if (mat.shader != shader)
+        {
+            mat.shader = shader;
         }
 
-        mesh.vertices = verts;
-        mesh.colors = colors;
-        mesh.triangles = tris;
-        mesh.RecalculateBounds();
-        return mesh;
+        mat.SetColor("_BaseColor", new Color(1.0f, 0.92f, 0.76f, 1.0f));
+        mat.SetFloat("_Intensity", 0.14f);
+        mat.SetFloat("_EdgeSoftness", 2.0f);
+        mat.SetFloat("_FarFalloff", 2.2f);
+        mat.SetFloat("_NearFade", 0.045f);
+        mat.SetFloat("_CameraFadeNear", 0.35f);
+        mat.SetFloat("_CameraFadeFar", 1.6f);
+        EditorUtility.SetDirty(mat);
     }
 
     private static Transform FindChildIgnoreCase(Transform root, string exactName)

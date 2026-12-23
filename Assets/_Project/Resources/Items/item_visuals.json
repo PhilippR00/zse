@@ -117,6 +117,15 @@
       "worldScale": 1.0,
       "worldDropEuler": [0.0, 0.0, 0.0],
       "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "key_raider_outpost",
+      "fbxName": "Item_Key_RaiderOutpost",
+      "prefabName": "Item_Key_RaiderOutpost",
+      "materialName": "Mat_Item_Key_RaiderOutpost",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
     }
   ]
 }

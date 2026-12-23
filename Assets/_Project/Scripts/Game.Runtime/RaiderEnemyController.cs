@@ -135,6 +135,7 @@ namespace ZSE.Game.Runtime
         private GameObject _flashlightConeGo;
         private Mesh _flashlightConeMesh;
         private Material _flashlightConeMat;
+        private bool _ownsFlashlightConeMat;
         private bool _warnedMissingFlashlightAnchor;
         private RaiderOutpostRuntime _cachedOutpostRuntime;
         private int _shotSequenceCounter;
@@ -3013,27 +3014,45 @@ namespace ZSE.Game.Runtime
             _flashlightSpotLight.enabled = false;
             ZseRenderingLayers.ConfigureLightRenderingLayers(_flashlightSpotLight, ZseRenderingLayers.FlashlightLightMask);
 
-            Shader coneShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (coneShader == null)
+            Material sharedConeMat = Resources.Load<Material>("VFX/Mat_Raider_FlashlightCone");
+            if (sharedConeMat != null)
             {
-                coneShader = Shader.Find("Sprites/Default");
+                _flashlightConeMat = sharedConeMat;
+                _ownsFlashlightConeMat = false;
+            }
+            else
+            {
+                Shader coneShader = Shader.Find("ZSE/FlashlightCone");
+                if (coneShader != null)
+                {
+                    _flashlightConeMat = new Material(coneShader);
+                    _ownsFlashlightConeMat = true;
+                }
+                else
+                {
+                    Shader fallbackShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
+                    if (fallbackShader != null)
+                    {
+                        _flashlightConeMat = new Material(fallbackShader);
+                        _flashlightConeMat.SetColor("_BaseColor", new Color(1.0f, 0.92f, 0.76f, 1.0f));
+                        if (_flashlightConeMat.HasProperty("_Surface")) _flashlightConeMat.SetFloat("_Surface", 1f);
+                        if (_flashlightConeMat.HasProperty("_Blend")) _flashlightConeMat.SetFloat("_Blend", 2f);
+                        if (_flashlightConeMat.HasProperty("_SrcBlend")) _flashlightConeMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                        if (_flashlightConeMat.HasProperty("_DstBlend")) _flashlightConeMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+                        if (_flashlightConeMat.HasProperty("_ZWrite")) _flashlightConeMat.SetInt("_ZWrite", 0);
+                        if (_flashlightConeMat.HasProperty("_Cull")) _flashlightConeMat.SetInt("_Cull", 0);
+                        _flashlightConeMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                        _flashlightConeMat.DisableKeyword("_ALPHATEST_ON");
+                        _flashlightConeMat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+                        _flashlightConeMat.renderQueue = 3000;
+                        _ownsFlashlightConeMat = true;
+                    }
+                }
             }
 
-            if (coneShader != null)
+            if (_flashlightConeMat != null)
             {
-                _flashlightConeMesh = BuildFlashlightConeMesh(length: 7.0f, startRadius: 0.045f, endRadius: 0.85f, segments: 14, rings: 4);
-                _flashlightConeMat = new Material(coneShader);
-                _flashlightConeMat.SetColor("_BaseColor", new Color(1.0f, 0.93f, 0.78f, 1.0f));
-                if (_flashlightConeMat.HasProperty("_Surface")) _flashlightConeMat.SetFloat("_Surface", 1f);
-                if (_flashlightConeMat.HasProperty("_Blend")) _flashlightConeMat.SetFloat("_Blend", 2f);
-                if (_flashlightConeMat.HasProperty("_SrcBlend")) _flashlightConeMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                if (_flashlightConeMat.HasProperty("_DstBlend")) _flashlightConeMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
-                if (_flashlightConeMat.HasProperty("_ZWrite")) _flashlightConeMat.SetInt("_ZWrite", 0);
-                if (_flashlightConeMat.HasProperty("_Cull")) _flashlightConeMat.SetInt("_Cull", 0);
-                _flashlightConeMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                _flashlightConeMat.DisableKeyword("_ALPHATEST_ON");
-                _flashlightConeMat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-                _flashlightConeMat.renderQueue = 3000;
+                _flashlightConeMesh = BuildFlashlightConeMesh(length: 6.2f, startRadius: 0.014f, endRadius: 0.85f, segments: 28, rings: 8);
 
                 _flashlightConeGo = new GameObject("RaiderFlashlightCone");
                 _flashlightConeGo.transform.SetParent(_flashlightRig, false);
@@ -3050,36 +3069,43 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private static Mesh BuildFlashlightConeMesh(float length, float startRadius, float endRadius, int segments, int rings)
+        public static Mesh BuildFlashlightConeMesh(float length, float startRadius, float endRadius, int segments, int rings)
         {
             var mesh = new Mesh { name = "RaiderFlashlightConeMesh" };
             int ringVerts = segments + 1;
             int totalRings = rings + 1;
             var verts = new Vector3[totalRings * ringVerts];
+            var normals = new Vector3[totalRings * ringVerts];
             var uvs = new Vector2[totalRings * ringVerts];
             var colors = new Color[totalRings * ringVerts];
             var tris = new int[rings * segments * 6];
+
+            // Cone wall slope outward normal components for smooth Fresnel edge falloff.
+            float dr = endRadius - startRadius;
+            float invSlopeLen = 1f / Mathf.Sqrt((length * length) + (dr * dr));
+            float nRad = length * invSlopeLen;
+            float nZ = -dr * invSlopeLen;
 
             for (int r = 0; r <= rings; r++)
             {
                 float t = (float)r / rings;
                 float z = t * length;
                 float radius = Mathf.Lerp(startRadius, endRadius, t);
-                // Smooth quadratic attenuation: 0.16 at emitter -> ~0.04-0.05 at mid -> 0.0 at tip
+                // Vertex color alpha used only if the fallback Particles/Unlit shader is active;
+                // ZSE/FlashlightCone drives smooth near/far + Fresnel fading analytically from UV & normals.
                 float inv = 1f - t;
-                float alpha = r == rings ? 0.0f : (0.16f * inv * inv);
-                if (r == rings / 2)
-                {
-                    alpha = 0.05f;
-                }
+                float alpha = r == rings ? 0.0f : (0.10f * inv * inv);
 
-                Color c = new Color(1.0f, 0.93f, 0.78f, alpha);
+                Color c = new Color(1.0f, 0.92f, 0.76f, alpha);
                 for (int s = 0; s <= segments; s++)
                 {
                     float u = (float)s / segments;
                     float ang = u * Mathf.PI * 2f;
+                    float cx = Mathf.Cos(ang);
+                    float sy = Mathf.Sin(ang);
                     int idx = (r * ringVerts) + s;
-                    verts[idx] = new Vector3(Mathf.Cos(ang) * radius, Mathf.Sin(ang) * radius, z);
+                    verts[idx] = new Vector3(cx * radius, sy * radius, z);
+                    normals[idx] = new Vector3(cx * nRad, sy * nRad, nZ).normalized;
                     uvs[idx] = new Vector2(u, t);
                     colors[idx] = c;
                 }
@@ -3106,6 +3132,7 @@ namespace ZSE.Game.Runtime
             }
 
             mesh.vertices = verts;
+            mesh.normals = normals;
             mesh.uv = uvs;
             mesh.colors = colors;
             mesh.triangles = tris;
@@ -3251,7 +3278,9 @@ namespace ZSE.Game.Runtime
             if (_runtimeBagMat != null) { Destroy(_runtimeBagMat); _runtimeBagMat = null; }
             if (_runtimeBagStrapMat != null) { Destroy(_runtimeBagStrapMat); _runtimeBagStrapMat = null; }
             if (_runtimeBagAccentMat != null) { Destroy(_runtimeBagAccentMat); _runtimeBagAccentMat = null; }
-            if (_flashlightConeMat != null) { Destroy(_flashlightConeMat); _flashlightConeMat = null; }
+            if (_ownsFlashlightConeMat && _flashlightConeMat != null) { Destroy(_flashlightConeMat); }
+            _flashlightConeMat = null;
+            _ownsFlashlightConeMat = false;
             if (_flashlightConeMesh != null) { Destroy(_flashlightConeMesh); _flashlightConeMesh = null; }
         }
     }

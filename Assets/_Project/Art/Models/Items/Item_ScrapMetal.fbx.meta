@@ -37,6 +37,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_Item_Key_RaiderOutpost
+    second: {fileID: 2100000, guid: 9bb9d04613b109f41a19aed23714c18a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_Item_MedKit
     second: {fileID: 2100000, guid: 7c94580323e8e8a47a62fb48325b21af, type: 2}
   - first:
