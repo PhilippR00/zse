@@ -5076,24 +5076,6 @@ namespace ZSE.Tests.EditMode
                     Vector3 probe = t.position + outDir * 0.35f;
                     Vector2 p2 = new Vector2(probe.x, probe.z);
 
-                    // Skip interior recessed L-cutout walls whose outer probe stays inside the parent building's rectangular OBB.
-                    Transform bldRoot = t.parent.parent != null ? t.parent.parent.parent : null;
-                    if (bldRoot != null && sectorData.BuildingEntries != null && sectorData.BuildingEntries.Count > 0)
-                    {
-                        bool insideParentRect = false;
-                        for (int bi = 0; bi < sectorData.BuildingEntries.Count; bi++)
-                        {
-                            PolishBuildingEntry b = sectorData.BuildingEntries[bi];
-                            if (bldRoot.name.IndexOf(b.Id, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                            if (b.Obb.ContainsPoint(probe.x, probe.z, margin: -0.15f))
-                            {
-                                insideParentRect = true;
-                            }
-                            break;
-                        }
-                        if (insideParentRect) continue;
-                    }
-
                     bool insideAnyPz = false;
                     for (int zi = 0; zi < sectorData.PavedZones.Count; zi++)
                     {

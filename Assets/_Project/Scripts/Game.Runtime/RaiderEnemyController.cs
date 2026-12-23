@@ -1437,7 +1437,7 @@ namespace ZSE.Game.Runtime
 
         public bool EnsureAgentBoundToNavMesh()
         {
-            if (_agent == null || !IsAuthority || _isClientReplicaOnly || (_state != null && _state.IsDead))
+            if (_agent == null || !IsAuthority || (_state != null && _state.IsDead))
             {
                 return false;
             }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using ZSE.Core.Simulation;
 using ZSE.Game.Runtime;
@@ -12,6 +13,38 @@ namespace ZSE.Tests.PlayMode
     public sealed class RaiderOutpostAndSpawnPlayModeTests
     {
         private readonly List<GameObject> _created = new List<GameObject>();
+        private Scene _isolatedScene;
+        private int _sceneCounter;
+
+        [UnitySetUp]
+        public IEnumerator SetUpIsolatedScene()
+        {
+            _sceneCounter++;
+            _isolatedScene = SceneManager.CreateScene($"RaiderOutpostAndSpawn_Isolated_{_sceneCounter}");
+            SceneManager.SetActiveScene(_isolatedScene);
+
+            var toUnload = new List<Scene>();
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                Scene s = SceneManager.GetSceneAt(i);
+                if (s.IsValid() && s.isLoaded && s != _isolatedScene)
+                {
+                    toUnload.Add(s);
+                }
+            }
+
+            for (int i = 0; i < toUnload.Count; i++)
+            {
+                AsyncOperation op = SceneManager.UnloadSceneAsync(toUnload[i]);
+                if (op != null)
+                {
+                    yield return op;
+                }
+            }
+
+            NavMesh.RemoveAllNavMeshData();
+            Physics.SyncTransforms();
+        }
 
         [TearDown]
         public void TearDown()

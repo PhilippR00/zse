@@ -377,6 +377,7 @@ public static class WorldCompilerEditor
         var v4TerraceCandidates = isPipelineV4 ? new List<V4TerraceCandidate>() : null;
         var exteriorDoorPositions = new List<Vector2>();
         var verifiedFacadeAnchors = isPipelineV4 ? new List<(Vector3 pos, float yawDeg, bool isCorner)>() : null;
+        var v4PavedFootprintObbs = isPipelineV4 ? new List<WorldObb2D>(512) : null;
 
         for (int i = 0; i < poisList.Count; i++)
         {
@@ -406,7 +407,8 @@ public static class WorldCompilerEditor
                 isPipelineV4: isPipelineV4, roadPolylines: roadPolylines,
                 outTerraceCandidates: collectPoiTerrace ? v4TerraceCandidates : null,
                 outExteriorDoors: exteriorDoorPositions,
-                outFacadeAnchors: verifiedFacadeAnchors);
+                outFacadeAnchors: verifiedFacadeAnchors,
+                outFootprintObbs: v4PavedFootprintObbs);
             totalModules += mods;
             totalLootCrates += crates;
             totalBuildings++;
@@ -494,7 +496,8 @@ public static class WorldCompilerEditor
             outV4AccessDriveways: v4AccessDriveways, outV4TerracePolygons: v4TerracePolygons,
             v4TerraceCandidates: v4TerraceCandidates,
             exteriorDoors: exteriorDoorPositions,
-            sectorFeatures: sectorFeatures);
+            sectorFeatures: sectorFeatures,
+            v4PavedFootprintObbs: v4PavedFootprintObbs);
 
         // 5b. Paint residential driveways onto Terrain alphamap & populate strict Grass-Only batched 3D Ground-Cover (0 Terrain Detail white glitches!)
         ApplyDrivewaySplatAndTerrainDetails(
@@ -4089,7 +4092,8 @@ public static class WorldCompilerEditor
         int overrideMaxEnemies = -1,
         List<V4TerraceCandidate> outTerraceCandidates = null,
         List<Vector2> outExteriorDoors = null,
-        List<(Vector3 pos, float yawDeg, bool isCorner)> outFacadeAnchors = null)
+        List<(Vector3 pos, float yawDeg, bool isCorner)> outFacadeAnchors = null,
+        List<WorldObb2D> outFootprintObbs = null)
     {
         string buildingId = Str(data["buildingId"]);
         var placement = (Dictionary<string, object>)data["worldPlacement"];
@@ -4224,6 +4228,47 @@ public static class WorldCompilerEditor
             {
                 MarkStaticModule(plinthGo);
                 MarkNotWalkableNavMeshModifier(plinthGo);
+            }
+
+            // Issue #130 (L-/U-shape alcoves): Record exact occupied Floor-0 cell strips (merged per row by identical S/N exposure)
+            // instead of the coarse outer bounding box so PavedZones fill every walkable L-/U-cutout flush to every exterior wall!
+            if (outFootprintObbs != null)
+            {
+                const float fpInset = 0.10f;
+                const float seamOverlap = 0.02f;
+                Vector3 rightW = buildingRoot.transform.right;
+                for (int rz = 0; rz < gd; rz++)
+                {
+                    int rx = 0;
+                    while (rx < gw)
+                    {
+                        if (f0Tiles[rz][rx] == "0") { rx++; continue; }
+                        bool outS = rz == 0 || f0Tiles[rz - 1][rx] == "0";
+                        bool outN = rz == gd - 1 || f0Tiles[rz + 1][rx] == "0";
+                        bool outW = rx == 0 || f0Tiles[rz][rx - 1] == "0";
+                        int startX = rx;
+                        while (rx + 1 < gw && f0Tiles[rz][rx + 1] != "0")
+                        {
+                            bool nextOutS = rz == 0 || f0Tiles[rz - 1][rx + 1] == "0";
+                            bool nextOutN = rz == gd - 1 || f0Tiles[rz + 1][rx + 1] == "0";
+                            if (nextOutS != outS || nextOutN != outN) break;
+                            rx++;
+                        }
+                        int endX = rx;
+                        bool outE = endX == gw - 1 || f0Tiles[rz][endX + 1] == "0";
+
+                        float lx0 = ox + startX * cs + (outW ? fpInset : -seamOverlap);
+                        float lx1 = ox + (endX + 1) * cs - (outE ? fpInset : -seamOverlap);
+                        float lz0 = oz + rz * cs + (outS ? fpInset : -seamOverlap);
+                        float lz1 = oz + (rz + 1) * cs - (outN ? fpInset : -seamOverlap);
+                        if (lx1 > lx0 + 0.02f && lz1 > lz0 + 0.02f)
+                        {
+                            Vector3 cw = buildingRoot.transform.TransformPoint(new Vector3(0.5f * (lx0 + lx1), 0f, 0.5f * (lz0 + lz1)));
+                            outFootprintObbs.Add(new WorldObb2D(cw.x, cw.z, 0.5f * (lx1 - lx0), 0.5f * (lz1 - lz0), rightW.x, rightW.z));
+                        }
+                        rx++;
+                    }
+                }
             }
         }
 
@@ -5229,7 +5274,8 @@ public static class WorldCompilerEditor
         ref int supplyCrateOrdinal,
         List<V4TerraceCandidate> outTerraceCandidates = null,
         List<Vector2> outExteriorDoors = null,
-        List<(Vector3 pos, float yawDeg, bool isCorner)> outFacadeAnchors = null)
+        List<(Vector3 pos, float yawDeg, bool isCorner)> outFacadeAnchors = null,
+        List<WorldObb2D> outFootprintObbs = null)
     {
         string instId = Str(inst["id"]);
         var centerArr = (List<object>)inst["center"];
@@ -5289,7 +5335,8 @@ public static class WorldCompilerEditor
             overrideMaxEnemies: maxE,
             outTerraceCandidates: outTerraceCandidates,
             outExteriorDoors: outExteriorDoors,
-            outFacadeAnchors: outFacadeAnchors);
+            outFacadeAnchors: outFacadeAnchors,
+            outFootprintObbs: outFootprintObbs);
 
         if (root != null)
         {
@@ -7890,7 +7937,8 @@ public static class WorldCompilerEditor
         List<Vector2[]> outV4TerracePolygons = null,
         List<V4TerraceCandidate> v4TerraceCandidates = null,
         List<Vector2> exteriorDoors = null,
-        SectorFeaturesData sectorFeatures = null)
+        SectorFeaturesData sectorFeatures = null,
+        List<WorldObb2D> v4PavedFootprintObbs = null)
     {
         var rng = new System.Random(seed ^ 0x5E7D2E55);
         float worldSize = Num(world["worldSizeMeters"]);
@@ -9146,7 +9194,7 @@ public static class WorldCompilerEditor
         {
             count += BuildCurbsMeshForRoads(streetNode, roads, terrain, poiRects, drivewayCutouts, outDrivewayPaints, blockedSpecialZones, curbHeight, curbWidth, mats["Mat_CurbGranite"], isPipelineV4 ? v4AccessDriveways : null, v4BuildingObbs, sectorFeatures);
         }
-        count += BuildSharpSurfaceMeshes(streetNode, roads, terrain, poiRects, outDrivewayPaints, outWalkwayPaints, curbWidth, mats, isPipelineV4, v4PavedZonesJson, isPipelineV4 ? v4AccessDriveways : null, outWalkwayPolylines, world, v4BuildingObbs, sectorFeatures);
+        count += BuildSharpSurfaceMeshes(streetNode, roads, terrain, poiRects, outDrivewayPaints, outWalkwayPaints, curbWidth, mats, isPipelineV4, v4PavedZonesJson, isPipelineV4 ? v4AccessDriveways : null, outWalkwayPolylines, world, v4BuildingObbs, sectorFeatures, isPipelineV4 ? v4PavedFootprintObbs : null);
 
         if (isPipelineV4 && v4TerraceCandidates != null && v4TerraceCandidates.Count > 0)
         {
@@ -14595,7 +14643,8 @@ public static class WorldCompilerEditor
         Material curbMat,
         List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)> v4AccessDriveways = null,
         List<WorldObb2D> v4BuildingObbs = null,
-        SectorFeaturesData sectorFeatures = null)
+        SectorFeaturesData sectorFeatures = null,
+        List<WorldObb2D> v4PavedFootprintObbs = null)
     {
         var verts = new List<Vector3>(8192);
         var uvs = new List<Vector2>(8192);
@@ -15006,7 +15055,8 @@ public static class WorldCompilerEditor
         List<(List<Vector2> pts, float halfWidth)> walkwayPolylines = null,
         Dictionary<string, object> world = null,
         List<WorldObb2D> v4BuildingObbs = null,
-        SectorFeaturesData sectorFeatures = null)
+        SectorFeaturesData sectorFeatures = null,
+        List<WorldObb2D> v4PavedFootprintObbs = null)
     {
         string sceneName = EditorSceneManager.GetActiveScene().name;
         int createdMeshes = 0;
@@ -16242,8 +16292,10 @@ public static class WorldCompilerEditor
                 return asphaltMat;
             }
 
-            // Pre-collect exact building footprint OBBs shrunk inward by 0.25m for extra PavedZone interior margin (all meshes are also clipped at 0.10m in SaveAndAttachMesh)
-            var shrunkBuildingObbs = surfaceClipObbs ?? CollectShrunkV4BuildingObbs(world, 0.25f);
+            // Pre-collect exact occupied Floor-0 cell-strip OBBs (inset 0.10m on exposed walls only) so PavedZones fill L-/U-alcoves cleanly!
+            var shrunkBuildingObbs = (v4PavedFootprintObbs != null && v4PavedFootprintObbs.Count > 0)
+                ? v4PavedFootprintObbs
+                : (surfaceClipObbs ?? CollectShrunkV4BuildingObbs(world, 0.25f));
 
             for (int zi = 0; zi < v4PavedZonesJson.Count; zi++)
             {

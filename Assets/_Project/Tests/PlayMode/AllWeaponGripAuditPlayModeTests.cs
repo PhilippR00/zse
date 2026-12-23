@@ -19,8 +19,8 @@ namespace ZSE.Tests.PlayMode
     ///      elbow-below-wrist ordering, Pass12 root Z &amp; Issue #57 shoulder frustum safety across
     ///      ALL 14 weapons x {NoVG, VerticalGrip} x {Hip, ADS} x VFOV {68, 90, 110} x {16:9, 21:9}.
     ///   3. Verifies stateless bind-pose recovery after corrupting shoulder positions &amp; arm rotations.
-    ///   4. Provides an [Explicit] 1080p visual proof renderer dumping Temp/BugTriage/verify/weapons/*.png
-    ///      for all 14 weapons + key close-ups, ADS &amp; VerticalGrip combinations.
+    ///   4. Provides a 1080p visual proof renderer (gated by ZSE_CAPTURE_WEAPON_SHOTS=1) dumping
+    ///      Temp/BugTriage/verify/weapons/*.png for all 14 weapons + key close-ups, ADS &amp; VerticalGrip combinations.
     ///   Note: never accesses sharedMesh.vertices (WP_*.fbx keep isReadable: 0).
     /// </summary>
     [TestFixture]
@@ -36,6 +36,7 @@ namespace ZSE.Tests.PlayMode
         private const float MinTorsoLocalZ = -0.35f;
         private const float MaxTorsoLocalZ = 0.035f;
         private const float MaxTorsoLocalY = -0.335f;
+        private const float MinArmsBoundsCenterZ = -0.14f;
 
         [UnityTearDown]
         public IEnumerator TearDown()
@@ -235,12 +236,27 @@ namespace ZSE.Tests.PlayMode
                                     }
                                 }
 
-                                // 4. Root Z/Y bounds & shoulder frustum safety (#57 & Pass12)
+                                // 4. Root Z/Y bounds, Pass12 SkinnedMeshRenderer bounds.center.z & shoulder frustum safety (#57 & Pass12)
                                 Vector3 torsoLocal = camSpace.InverseTransformPoint(arms.ArmsInstance.transform.position);
                                 Assert.That(torsoLocal.z, Is.InRange(MinTorsoLocalZ, MaxTorsoLocalZ),
                                     $"{ctx}: FP torso root z={torsoLocal.z:F3}m outside Pass12/#57 range.");
                                 Assert.That(torsoLocal.y, Is.LessThanOrEqualTo(MaxTorsoLocalY),
                                     $"{ctx}: FP torso root y={torsoLocal.y:F3}m rose too close to bottom frustum edge.");
+
+                                if (!ads)
+                                {
+                                    SkinnedMeshRenderer[] armSkinned = arms.ArmsInstance.GetComponentsInChildren<SkinnedMeshRenderer>(includeInactive: false);
+                                    for (int ri = 0; ri < armSkinned.Length; ri++)
+                                    {
+                                        SkinnedMeshRenderer smr = armSkinned[ri];
+                                        if (smr != null && smr.enabled)
+                                        {
+                                            Vector3 boundsCtrLocal = camSpace.InverseTransformPoint(smr.bounds.center);
+                                            Assert.That(boundsCtrLocal.z, Is.GreaterThanOrEqualTo(MinArmsBoundsCenterZ),
+                                                $"{ctx}: ArmsRenderer '{smr.name}' bounds.center.z={boundsCtrLocal.z:F3}m must be >= {MinArmsBoundsCenterZ:F2}m (Pass12 buffer; full local={boundsCtrLocal}).");
+                                        }
+                                    }
+                                }
 
                                 for (int asi = 0; asi < testAspects.Length; asi++)
                                 {
@@ -312,9 +328,12 @@ namespace ZSE.Tests.PlayMode
         }
 
         [UnityTest]
-        [Explicit("Renders 1080p Issue #120 grip verification PNGs for ALL 14 weapons into Temp/BugTriage/verify/weapons/.")]
         public IEnumerator Capture_All14Weapons_GripAudit_1080p()
         {
+            if (!string.Equals(Environment.GetEnvironmentVariable("ZSE_CAPTURE_WEAPON_SHOTS"), "1", StringComparison.Ordinal))
+            {
+                yield break;
+            }
 #if UNITY_EDITOR
             const string outDir = "Temp/BugTriage/verify/weapons";
             Directory.CreateDirectory(outDir);

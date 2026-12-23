@@ -254,7 +254,7 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                lWristWorld = camSpace.TransformPoint(new Vector3(-0.36f, -0.82f, -0.10f));
+                lWristWorld = camSpace.TransformPoint(new Vector3(-0.36f, -0.82f, 0.44f));
                 lFwd = camSpace.forward;
                 lPalm = camSpace.right;
                 _lastLeftPalmFwdOffset = 0.082f;
@@ -302,9 +302,9 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                // Keep inactive left arm tucked completely off-screen below/behind the camera (within Pass12 z >= -0.25m).
-                shLCam = new Vector3(-0.30f, Mathf.Min(-0.92f, rootSafeY - 0.28f), shRCam.z);
-                leftPoleCam = new Vector3(-0.48f, -0.98f, -0.18f) + lPoleOffset;
+                // Keep inactive left arm tucked completely off-screen below/behind the camera (within Pass12 z >= -0.25m & bounds.center.z >= -0.14m).
+                shLCam = new Vector3(-0.30f, Mathf.Min(-0.92f, rootSafeY - 0.28f), Mathf.Max(shRCam.z, -0.12f));
+                leftPoleCam = new Vector3(-0.48f, -0.98f, 0.08f) + lPoleOffset;
             }
 
             if (_rightArm.Shoulder != null)
@@ -344,9 +344,10 @@ namespace ZSE.Game.Runtime
             Vector3 elbowDes = wristCam + (idealElbowDir * foreLen);
             elbowDes.y = Mathf.Min(elbowDes.y, wristCam.y - 0.09f);
 
-            // Place shoulder socket naturally behind & slightly below the ideal elbow along UpperArm length,
-            // strictly behind the camera lens plane (z <= -0.02m) and strictly below live VFOV bottom edge.
-            Vector3 uaBackDir = new Vector3(sx * 0.10f, -0.34f, -0.935f).normalized;
+            // Place shoulder socket steeply below & behind the ideal elbow along UpperArm length so
+            // bounds.center.z stays well forward of Pass12's -0.15m floor while shoulders stay strictly
+            // behind the camera lens plane (z <= -0.02m) and below the live VFOV bottom edge.
+            Vector3 uaBackDir = new Vector3(sx * 0.14f, -0.78f, -0.61f).normalized;
             Vector3 sh = elbowDes + (uaBackDir * upperLen);
             sh.z = Mathf.Min(sh.z, -0.02f);
             sh.x = isRight ? Mathf.Clamp(sh.x, 0.14f, 0.44f) : Mathf.Clamp(sh.x, -0.44f, -0.14f);
@@ -354,26 +355,52 @@ namespace ZSE.Game.Runtime
             float maxSafeY = Mathf.Min(-0.34f, -(maxFront * tanHalfV + 0.16f));
             sh.y = Mathf.Min(sh.y, maxSafeY);
 
-            // Ensure wrist remains cleanly inside comfortable 96% arm reach (slide X inward gently for long shotguns/rifles).
+            // Ensure wrist remains cleanly inside comfortable 96% arm reach: slide X inward and raise Y
+            // (never above maxSafeY) first so steep downward shoulder placement never overreaches on long guns.
             float maxComfortReach = (upperLen + foreLen) * 0.96f;
             float dist = Vector3.Distance(wristCam, sh);
             if (dist > maxComfortReach)
             {
                 float targetX = isRight ? Mathf.Clamp(wristCam.x + 0.08f, 0.10f, 0.44f) : Mathf.Clamp(wristCam.x - 0.08f, -0.44f, -0.10f);
                 sh.x = Mathf.Lerp(sh.x, targetX, 0.70f);
+                float dxR = wristCam.x - sh.x;
+                float dzR = wristCam.z - sh.z;
+                float rem2 = (maxComfortReach * maxComfortReach) - (dxR * dxR) - (dzR * dzR);
+                if (rem2 > 0f)
+                {
+                    float yLift = wristCam.y - Mathf.Sqrt(rem2);
+                    if (yLift > sh.y)
+                    {
+                        sh.y = Mathf.Min(yLift, maxSafeY);
+                    }
+                }
+
                 dist = Vector3.Distance(wristCam, sh);
                 if (dist > maxComfortReach)
                 {
-                    Vector3 toSh = (sh - wristCam) / Mathf.Max(0.0001f, dist);
-                    Vector3 pulled = wristCam + (toSh * (maxComfortReach - 0.01f));
-                    pulled.z = Mathf.Min(pulled.z, -0.02f);
-                    float front2 = Mathf.Max(0f, pulled.z + 0.12f);
-                    float safeY2 = Mathf.Min(-0.34f, -(front2 * tanHalfV + 0.16f));
-                    pulled.y = Mathf.Min(pulled.y, safeY2);
-                    sh = pulled;
-                    if (Vector3.Distance(wristCam, sh) > maxComfortReach)
+                    sh.x = targetX;
+                    dxR = wristCam.x - sh.x;
+                    dzR = wristCam.z - sh.z;
+                    rem2 = (maxComfortReach * maxComfortReach) - (dxR * dxR) - (dzR * dzR);
+                    if (rem2 > 0f)
                     {
-                        sh.x = targetX;
+                        float yLift2 = wristCam.y - Mathf.Sqrt(rem2);
+                        if (yLift2 > sh.y)
+                        {
+                            sh.y = Mathf.Min(yLift2, maxSafeY);
+                        }
+                    }
+
+                    dist = Vector3.Distance(wristCam, sh);
+                    if (dist > maxComfortReach)
+                    {
+                        Vector3 toSh = (sh - wristCam) / Mathf.Max(0.0001f, dist);
+                        Vector3 pulled = wristCam + (toSh * (maxComfortReach - 0.01f));
+                        pulled.z = Mathf.Min(pulled.z, -0.02f);
+                        float front2 = Mathf.Max(0f, pulled.z + 0.12f);
+                        float safeY2 = Mathf.Min(-0.34f, -(front2 * tanHalfV + 0.16f));
+                        pulled.y = Mathf.Min(pulled.y, safeY2);
+                        sh = pulled;
                     }
                 }
             }
