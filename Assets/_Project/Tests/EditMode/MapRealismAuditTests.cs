@@ -136,6 +136,18 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void Map01_ParcelGates_MatchFenceArchetypeAndHaveWalkableMeshCollider() =>
                 RunMap01_ParcelGates_MatchFenceArchetypeAndHaveWalkableMeshCollider();
+
+            [Test]
+            public void OutpostChests_DoNotBlockDoorwaysOrWalkways_Issue122() =>
+                RunOutpostChests_DoNotBlockDoorwaysOrWalkways_Issue122(Spec.ScenePath);
+
+            [Test]
+            public void FacadeIvyAndDownspouts_AttachedToActualWalls_Issue128() =>
+                RunFacadeIvyAndDownspouts_AttachedToActualWalls_Issue128(Spec.ScenePath);
+
+            [Test]
+            public void PavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130() =>
+                RunPavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130(Spec.ScenePath, Spec.WorldMasterPath);
         }
 
         [TestFixture]
@@ -165,6 +177,18 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void PlayableMap_PassesPass9WorldGenAndLandmarkAudit() =>
                 RunPass9WorldGenAndLandmarkAudit(Spec.ScenePath, isMap01: false);
+
+            [Test]
+            public void OutpostChests_DoNotBlockDoorwaysOrWalkways_Issue122() =>
+                RunOutpostChests_DoNotBlockDoorwaysOrWalkways_Issue122(Spec.ScenePath);
+
+            [Test]
+            public void FacadeIvyAndDownspouts_AttachedToActualWalls_Issue128() =>
+                RunFacadeIvyAndDownspouts_AttachedToActualWalls_Issue128(Spec.ScenePath);
+
+            [Test]
+            public void PavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130() =>
+                RunPavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130(Spec.ScenePath, Spec.WorldMasterPath);
         }
 
         [TestFixture]
@@ -4762,35 +4786,357 @@ namespace ZSE.Tests.EditMode
             Assert.That(navIdx, Is.LessThan(raiderIdx),
                 $"{scenePath}: NavMeshSurface root index ({navIdx}) must precede RaiderPatrolEnemies ({raiderIdx}) (Issue #73).");
 
+            Assert.That(roots[raiderIdx].transform.childCount, Is.EqualTo(0),
+                $"{scenePath}: RaiderPatrolEnemies must stay empty (Issue #124: Raiders only spawn inside Outposts at runtime), found {roots[raiderIdx].transform.childCount}.");
+
             var offNavViolations = new List<string>();
             int checkedEnemies = 0;
-            foreach (int groupIdx in new[] { streetIdx, raiderIdx })
+            Transform streetGroupTf = roots[streetIdx].transform;
+            foreach (Transform enemy in streetGroupTf)
             {
-                Transform groupTf = roots[groupIdx].transform;
-                foreach (Transform enemy in groupTf)
+                checkedEnemies++;
+                if (!NavMesh.SamplePosition(enemy.position, out NavMeshHit hit, 0.5f, NavMesh.AllAreas))
                 {
-                    checkedEnemies++;
-                    if (!NavMesh.SamplePosition(enemy.position, out NavMeshHit hit, 0.5f, NavMesh.AllAreas))
-                    {
-                        offNavViolations.Add(
-                            $"{groupTf.name}/{enemy.name} at {enemy.position} has no valid NavMesh within 0.50m.");
-                    }
-                    else if (Mathf.Abs(hit.position.y - enemy.position.y) > 0.5f)
-                    {
-                        offNavViolations.Add(
-                            $"{groupTf.name}/{enemy.name} vertical offset from NavMesh too large (enemyY={enemy.position.y:F2}, navY={hit.position.y:F2}).");
-                    }
+                    offNavViolations.Add(
+                        $"{streetGroupTf.name}/{enemy.name} at {enemy.position} has no valid NavMesh within 0.50m.");
+                }
+                else if (Mathf.Abs(hit.position.y - enemy.position.y) > 0.5f)
+                {
+                    offNavViolations.Add(
+                        $"{streetGroupTf.name}/{enemy.name} vertical offset from NavMesh too large (enemyY={enemy.position.y:F2}, navY={hit.position.y:F2}).");
                 }
             }
 
             Assert.That(checkedEnemies, Is.GreaterThanOrEqualTo(10),
-                $"{scenePath}: Expected >= 10 static scene patrol enemies (Street + Raider), found {checkedEnemies}.");
+                $"{scenePath}: Expected >= 10 static scene street patrol enemies, found {checkedEnemies}.");
             Assert.That(offNavViolations.Count, Is.EqualTo(0),
                 $"{scenePath}: Found {offNavViolations.Count} scene patrol enemy/enemies off NavMesh (Issue #73):\n{FormatSample(offNavViolations)}");
 
-            string msg = $"[NAVMESH ORDER AUDIT #73] {scenePath}: NavMeshSurface root={navIdx} < Street={streetIdx}, Raider={raiderIdx}; {checkedEnemies}/{checkedEnemies} enemies on NavMesh.";
+            string msg = $"[NAVMESH ORDER AUDIT #73/#124] {scenePath}: NavMeshSurface root={navIdx} < Street={streetIdx}, Raider={raiderIdx} (0 baked raiders); {checkedEnemies}/{checkedEnemies} street patrols on NavMesh.";
             TestContext.Out.WriteLine(msg);
             Debug.Log(msg);
+        }
+
+        protected void RunOutpostChests_DoNotBlockDoorwaysOrWalkways_Issue122(string scenePath)
+        {
+            EnsureSceneOpen(scenePath);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            const float minChestDoorClearance = 1.25f;
+            var violations = new List<string>();
+            int checkedBuildings = 0;
+
+            Transform walkableRoot = env.transform.Find("WalkableNeighborhood");
+            if (walkableRoot != null)
+            {
+                foreach (Transform bld in walkableRoot)
+                {
+                    if (bld == null) continue;
+                    var doorPoints = new List<Vector2>();
+                    var f0Floors = new List<Bounds>();
+                    float maxFloorY = bld.position.y + 1.8f;
+
+                    foreach (Transform t in bld.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (t.name.StartsWith("DoorLeaf_F0_", StringComparison.Ordinal))
+                        {
+                            doorPoints.Add(new Vector2(t.position.x, t.position.z));
+                            Renderer r = t.GetComponentInChildren<Renderer>(true);
+                            if (r != null) doorPoints.Add(new Vector2(r.bounds.center.x, r.bounds.center.z));
+                        }
+                        else if (t.name.StartsWith("Floor_", StringComparison.Ordinal))
+                        {
+                            Collider c = t.GetComponent<Collider>();
+                            if (c != null && !c.isTrigger && c.bounds.max.y <= maxFloorY)
+                            {
+                                f0Floors.Add(c.bounds);
+                            }
+                        }
+                    }
+
+                    if (f0Floors.Count < 8 || doorPoints.Count == 0) continue; // Skip tiny sheds or buildings without F0 doors
+                    checkedBuildings++;
+
+                    bool hasSafeChestSpot = false;
+                    for (int fi = 0; fi < f0Floors.Count; fi++)
+                    {
+                        Bounds fb = f0Floors[fi];
+                        Vector3 probe = new Vector3(fb.center.x, fb.max.y + 0.08f, fb.center.z);
+                        if (!NavMesh.SamplePosition(probe, out NavMeshHit hit, 1.0f, NavMesh.AllAreas) ||
+                            Mathf.Abs(hit.position.y - fb.max.y) > 0.45f)
+                        {
+                            continue;
+                        }
+
+                        Vector2 p2 = new Vector2(hit.position.x, hit.position.z);
+                        bool clear = true;
+                        for (int di = 0; di < doorPoints.Count; di++)
+                        {
+                            if (Vector2.Distance(p2, doorPoints[di]) < minChestDoorClearance)
+                            {
+                                clear = false;
+                                break;
+                            }
+                        }
+                        if (clear)
+                        {
+                            hasSafeChestSpot = true;
+                            break;
+                        }
+                    }
+
+                    if (!hasSafeChestSpot)
+                    {
+                        violations.Add($"{bld.name}: no ground-floor NavMesh tile with >= {minChestDoorClearance:F2}m clearance from all F0 doors ({doorPoints.Count} door probes).");
+                    }
+                }
+            }
+
+            // Also validate any RaiderOutpostChest_* instance if present in the compiled scene.
+            var allDoorPoints = new List<Vector2>();
+            foreach (Transform t in env.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.StartsWith("DoorLeaf_F0_", StringComparison.Ordinal))
+                {
+                    allDoorPoints.Add(new Vector2(t.position.x, t.position.z));
+                }
+            }
+            foreach (GameObject go in UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include))
+            {
+                if (!go.name.StartsWith("RaiderOutpostChest_", StringComparison.Ordinal)) continue;
+                Vector2 cp = new Vector2(go.transform.position.x, go.transform.position.z);
+                for (int di = 0; di < allDoorPoints.Count; di++)
+                {
+                    float d = Vector2.Distance(cp, allDoorPoints[di]);
+                    if (d < minChestDoorClearance)
+                    {
+                        violations.Add($"{go.name} at {go.transform.position} sits only {d:F2}m (< {minChestDoorClearance:F2}m) from an F0 doorway.");
+                        break;
+                    }
+                }
+            }
+
+            Assert.That(checkedBuildings, Is.GreaterThanOrEqualTo(10),
+                $"{scenePath}: Expected >= 10 walkable outpost-eligible buildings audited for Issue #122, found {checkedBuildings}.");
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} Issue #122 outpost chest doorway clearance violation(s):\n{FormatSample(violations)}");
+        }
+
+        protected void RunFacadeIvyAndDownspouts_AttachedToActualWalls_Issue128(string scenePath)
+        {
+            EnsureSceneOpen(scenePath);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            var wallBounds = new List<Bounds>(4096);
+            var cornerPositions = new List<Vector2>(1024);
+            var downspouts = new List<Transform>(256);
+
+            foreach (Transform t in env.GetComponentsInChildren<Transform>(true))
+            {
+                string n = t.name;
+                if (n.StartsWith("ExtWall_", StringComparison.Ordinal))
+                {
+                    Renderer r = t.GetComponentInChildren<Renderer>(true);
+                    if (r != null) wallBounds.Add(r.bounds);
+                }
+                else if (n.StartsWith("Corner_", StringComparison.Ordinal))
+                {
+                    cornerPositions.Add(new Vector2(t.position.x, t.position.z));
+                    Renderer r = t.GetComponentInChildren<Renderer>(true);
+                    if (r != null) wallBounds.Add(r.bounds);
+                }
+                else if (n.StartsWith("Downspout_", StringComparison.Ordinal))
+                {
+                    downspouts.Add(t);
+                }
+            }
+
+            var violations = new List<string>();
+            int checkedIvy = 0;
+            Transform apocRoot = env.transform.Find("SetDressing/ApocalypseDressing");
+            if (apocRoot != null)
+            {
+                foreach (Transform ch in apocRoot)
+                {
+                    if (!ch.name.StartsWith("ApocIvy_", StringComparison.Ordinal)) continue;
+                    checkedIvy++;
+                    Vector3 p = ch.position;
+                    float bestDistSq = float.MaxValue;
+                    for (int wi = 0; wi < wallBounds.Count; wi++)
+                    {
+                        Bounds b = wallBounds[wi];
+                        if (p.y < b.min.y - 1.2f || p.y > b.max.y + 0.5f) continue;
+                        float dx = p.x < b.min.x ? b.min.x - p.x : (p.x > b.max.x ? p.x - b.max.x : 0f);
+                        float dz = p.z < b.min.z ? b.min.z - p.z : (p.z > b.max.z ? p.z - b.max.z : 0f);
+                        float dSq = dx * dx + dz * dz;
+                        if (dSq < bestDistSq) bestDistSq = dSq;
+                    }
+                    float bestDist = Mathf.Sqrt(bestDistSq);
+                    if (bestDist > 0.45f)
+                    {
+                        violations.Add($"{ch.name} at ({p.x:F2},{p.y:F2},{p.z:F2}) is {bestDist:F2}m (>0.45m) away from nearest exterior wall/corner.");
+                    }
+                }
+            }
+
+            for (int di = 0; di < downspouts.Count; di++)
+            {
+                Transform ds = downspouts[di];
+                Vector2 dp = new Vector2(ds.position.x, ds.position.z);
+                float bestCornerDistSq = float.MaxValue;
+                for (int ci = 0; ci < cornerPositions.Count; ci++)
+                {
+                    float dSq = (dp - cornerPositions[ci]).sqrMagnitude;
+                    if (dSq < bestCornerDistSq) bestCornerDistSq = dSq;
+                }
+                float bestCornerDist = Mathf.Sqrt(bestCornerDistSq);
+                if (bestCornerDist > 0.35f)
+                {
+                    violations.Add($"{ds.parent?.parent?.parent?.name}/{ds.name} at ({ds.position.x:F2},{ds.position.y:F2},{ds.position.z:F2}) is {bestCornerDist:F2}m (>0.35m) from nearest Corner pillar.");
+                }
+            }
+
+            Assert.That(checkedIvy, Is.GreaterThanOrEqualTo(10),
+                $"{scenePath}: Expected >= 10 ApocIvy_* instances audited (Issue #128), found {checkedIvy}.");
+            Assert.That(downspouts.Count, Is.GreaterThanOrEqualTo(1),
+                $"{scenePath}: Expected >= 1 Downspout_* audited (Issue #128), found {downspouts.Count}.");
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} floating ivy/downspout violation(s) (Issue #128):\n{FormatSample(violations)}");
+        }
+
+        protected void RunPavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130(string scenePath, string worldMasterPath)
+        {
+            EnsureSceneOpen(scenePath);
+            Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+            Assert.That(terrain, Is.Not.Null, $"{scenePath}: Missing Terrain.");
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            var pokeViolations = new List<string>();
+            int checkedZones = 0;
+            foreach (MeshFilter mf in env.GetComponentsInChildren<MeshFilter>(true))
+            {
+                string n = mf.gameObject.name;
+                bool isMainPaved = n == "ParkingLot_Asphalt_3D" ||
+                    (n.StartsWith("PavedZone_", StringComparison.Ordinal) &&
+                     n.EndsWith("_3D", StringComparison.Ordinal) &&
+                     !n.StartsWith("PavedZone_Access_", StringComparison.Ordinal));
+                if (!isMainPaved || mf.sharedMesh == null) continue;
+
+                checkedZones++;
+                Mesh m = mf.sharedMesh;
+                Vector3[] verts = m.vertices;
+                int[] tris = m.triangles;
+                Transform tf = mf.transform;
+                for (int ti = 0; ti + 2 < tris.Length; ti += 3)
+                {
+                    Vector3 a = tf.TransformPoint(verts[tris[ti]]);
+                    Vector3 b = tf.TransformPoint(verts[tris[ti + 1]]);
+                    Vector3 c = tf.TransformPoint(verts[tris[ti + 2]]);
+                    Vector3[] probes =
+                    {
+                        (a + b + c) * (1f / 3f),
+                        (a + b) * 0.5f,
+                        (b + c) * 0.5f,
+                        (c + a) * 0.5f
+                    };
+                    for (int pi = 0; pi < probes.Length; pi++)
+                    {
+                        Vector3 p = probes[pi];
+                        float terrY = terrain.SampleHeight(p) + terrain.transform.position.y;
+                        float poke = terrY - p.y;
+                        if (poke > 0.002f)
+                        {
+                            pokeViolations.Add($"{n} tri#{ti / 3} at ({p.x:F2},{p.z:F2}): terrain pokes {poke:F4}m above paved mesh.");
+                            break;
+                        }
+                    }
+                    if (pokeViolations.Count >= 40) break;
+                }
+            }
+
+            // Issue #130: Probe 0.35m in front of ground-floor exterior walls inside pavedZones to guarantee zero sawtooth holes.
+            var gapViolations = new List<string>();
+            int checkedWallProbes = 0;
+            PolishWorldData sectorData = LoadPolishWorldData(worldMasterPath);
+            if (sectorData != null && sectorData.PavedZones.Count > 0)
+            {
+                Physics.SyncTransforms();
+                foreach (Transform t in env.GetComponentsInChildren<Transform>(true))
+                {
+                    if (!t.name.StartsWith("ExtWall_", StringComparison.Ordinal)) continue;
+                    if (t.parent == null || !t.parent.name.StartsWith("Floor_0_", StringComparison.Ordinal)) continue;
+
+                    Vector3 outDir = -t.forward;
+                    outDir.y = 0f;
+                    if (outDir.sqrMagnitude < 0.01f) continue;
+                    outDir.Normalize();
+                    Vector3 probe = t.position + outDir * 0.35f;
+                    Vector2 p2 = new Vector2(probe.x, probe.z);
+
+                    // Skip interior recessed L-cutout walls whose outer probe stays inside the parent building's rectangular OBB.
+                    Transform bldRoot = t.parent.parent != null ? t.parent.parent.parent : null;
+                    if (bldRoot != null && sectorData.BuildingEntries != null && sectorData.BuildingEntries.Count > 0)
+                    {
+                        bool insideParentRect = false;
+                        for (int bi = 0; bi < sectorData.BuildingEntries.Count; bi++)
+                        {
+                            PolishBuildingEntry b = sectorData.BuildingEntries[bi];
+                            if (bldRoot.name.IndexOf(b.Id, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                            if (b.Obb.ContainsPoint(probe.x, probe.z, margin: -0.15f))
+                            {
+                                insideParentRect = true;
+                            }
+                            break;
+                        }
+                        if (insideParentRect) continue;
+                    }
+
+                    bool insideAnyPz = false;
+                    for (int zi = 0; zi < sectorData.PavedZones.Count; zi++)
+                    {
+                        if (IsPointInPolygon2D(p2, sectorData.PavedZones[zi].Polygon))
+                        {
+                            insideAnyPz = true;
+                            break;
+                        }
+                    }
+                    if (!insideAnyPz) continue;
+
+                    checkedWallProbes++;
+                    RaycastHit[] hits = Physics.RaycastAll(new Vector3(probe.x, probe.y + 0.50f, probe.z), Vector3.down, 2.0f, ~0, QueryTriggerInteraction.Ignore);
+                    bool hitPavedSurface = false;
+                    for (int hi = 0; hi < hits.Length; hi++)
+                    {
+                        string hn = hits[hi].collider != null ? hits[hi].collider.gameObject.name : string.Empty;
+                        if (IsPavedZoneSurfaceObject(hits[hi].collider != null ? hits[hi].collider.transform : null, env.transform) ||
+                            hn == "ParkingLot_Asphalt_3D" ||
+                            hn.StartsWith("Roads_", StringComparison.Ordinal) ||
+                            hn.StartsWith("Sidewalks_", StringComparison.Ordinal) ||
+                            hn.StartsWith("Driveways_", StringComparison.Ordinal) ||
+                            hn.StartsWith("Walkways_", StringComparison.Ordinal) ||
+                            hn.StartsWith("EntranceSteps_", StringComparison.Ordinal) ||
+                            hn.StartsWith("Terrace_", StringComparison.Ordinal))
+                        {
+                            hitPavedSurface = true;
+                            break;
+                        }
+                    }
+                    if (!hitPavedSurface)
+                    {
+                        gapViolations.Add($"{t.parent.parent?.parent?.name}/{t.name} outer probe ({probe.x:F2},{probe.z:F2}) missed PavedZone collider (sawtooth hole, Issue #130).");
+                    }
+                }
+            }
+
+            Assert.That(checkedZones, Is.GreaterThanOrEqualTo(5),
+                $"{scenePath}: Expected >= 5 PavedZone meshes audited (Issue #127), found {checkedZones}.");
+            Assert.That(pokeViolations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {pokeViolations.Count} PavedZone terrain poke-through violation(s) (Issue #127):\n{FormatSample(pokeViolations)}");
+            Assert.That(gapViolations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {gapViolations.Count} wall-base PavedZone gap violation(s) out of {checkedWallProbes} probes (Issue #130):\n{FormatSample(gapViolations)}");
         }
 
         protected void RunMap01_RoadsHaveLevelCrossSlope_AndNoBuildingSinksInPit()
