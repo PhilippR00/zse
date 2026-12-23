@@ -212,50 +212,50 @@
         0.0
       ],
       "fpRightPalmOffset": [
-        -0.004,
         0.0,
-        -0.008
+        0.0,
+        0.0
       ],
       "fpRightHandEulerOffset": [
-        -29.23,
-        -30.63,
-        95.03
+        0.0,
+        0.0,
+        0.0
       ],
       "fpRightFingerCurls": [
-        34.0,
+        32.0,
+        58.0,
         60.0,
-        64.0,
-        66.0,
-        68.0
+        62.0,
+        64.0
       ],
       "fpRightThumbAdduction": 0.0,
       "fpLeftPalmOffset": [
-        0.004,
         0.0,
-        -0.006
+        0.0,
+        0.0
       ],
       "fpLeftHandEulerOffset": [
-        -64.09,
-        27.3,
-        0.76
+        0.0,
+        0.0,
+        0.0
       ],
       "fpLeftFingerCurls": [
         32.0,
+        58.0,
+        60.0,
         62.0,
-        64.0,
-        66.0,
-        68.0
+        64.0
       ],
       "fpLeftThumbAdduction": 0.0,
       "fpRightElbowPoleOffset": [
-        0.14,
-        -0.22,
-        -0.45
+        0.0,
+        0.0,
+        0.0
       ],
       "fpLeftElbowPoleOffset": [
-        -0.18,
-        -0.22,
-        -0.45
+        0.0,
+        0.0,
+        0.0
       ]
     },
     {
@@ -478,14 +478,14 @@
       "iconResourcePath": "Art/UI/T_UI_Icon_BaseballBat",
       "gripType": "TwoHandMeleePaired",
       "fpChildPos": [
-        -0.04,
-        0.04,
-        0.04
+        -0.08,
+        0.08,
+        0.14
       ],
       "fpChildEuler": [
-        22.0,
-        -24.0,
-        26.0
+        12.0,
+        -22.0,
+        -26.0
       ],
       "fpChildScale": 0.9,
       "adsFovDropDelta": 0.0,
@@ -548,14 +548,14 @@
       "iconResourcePath": "Art/UI/T_UI_Icon_Sledgehammer",
       "gripType": "TwoHandMelee",
       "fpChildPos": [
-        -0.04,
-        0.05,
-        0.05
+        -0.1,
+        0.22,
+        0.24
       ],
       "fpChildEuler": [
-        24.0,
-        -26.0,
-        24.0
+        10.0,
+        -22.0,
+        -30.0
       ],
       "fpChildScale": 0.88,
       "adsFovDropDelta": 0.0,
@@ -679,13 +679,13 @@
       ],
       "fpRightPalmOffset": [
         0.0,
-        -0.012,
-        0.004
+        -0.006,
+        0.0
       ],
       "fpLeftPalmOffset": [
-        0.004,
-        -0.016,
-        0.01
+        -0.002,
+        -0.008,
+        0.004
       ]
     },
     {
@@ -756,6 +756,11 @@
         -90.0,
         90.0,
         0.0
+      ],
+      "fpRightPalmOffset": [
+        0.0,
+        0.0,
+        -0.01
       ]
     },
     {
@@ -896,6 +901,11 @@
         -90.0,
         90.0,
         0.0
+      ],
+      "fpRightPalmOffset": [
+        0.0,
+        0.0,
+        -0.018
       ]
     },
     {
