@@ -362,6 +362,104 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     font-size: var(--zse-font-base);
 }
 
+/* Contract Progress Summary Panel */
+.summary-contracts-panel {
+    background-color: var(--zse-surface-card);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-border-subtle);
+    border-right-color: var(--zse-border-subtle);
+    border-bottom-color: var(--zse-border-subtle);
+    border-left-color: var(--zse-amber);
+    border-radius: var(--zse-radius-sm);
+    padding: 10px 14px;
+    margin-bottom: var(--zse-space-3);
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.summary-contracts-list {
+    flex-direction: column;
+}
+
+.summary-contract-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 8px;
+    margin-bottom: 4px;
+    background-color: var(--zse-surface-card-alt);
+    border-width: 1px 1px 1px 2px;
+    border-top-color: var(--zse-border-subtle);
+    border-right-color: var(--zse-border-subtle);
+    border-bottom-color: var(--zse-border-subtle);
+    border-left-color: var(--zse-moss-bright);
+    border-radius: var(--zse-radius-sm);
+}
+
+.summary-contract-row-last {
+    margin-bottom: 0;
+}
+
+.summary-contract-row-ready {
+    border-left-color: var(--zse-tritium);
+    background-color: var(--zse-moss-wash);
+}
+
+.summary-contract-row-lost {
+    border-left-color: var(--zse-red);
+    background-color: var(--zse-red-wash);
+}
+
+.summary-contract-copy {
+    flex-direction: column;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: var(--zse-space-3);
+}
+
+.summary-contract-title {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-base);
+    -unity-font-style: bold;
+    white-space: normal;
+}
+
+.summary-contract-obj {
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-sm);
+    white-space: normal;
+}
+
+.summary-contract-pill {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    border-radius: var(--zse-radius-sm);
+    border-width: 1px;
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 0.7px;
+    -unity-text-align: middle-center;
+}
+
+.summary-contract-pill-progress {
+    background-color: var(--zse-surface-track);
+    border-color: var(--zse-border-moss-soft);
+    color: var(--zse-moss-pale);
+}
+
+.summary-contract-pill-ready {
+    background-color: var(--zse-moss-wash-strong);
+    border-color: var(--zse-tritium);
+    color: var(--zse-tritium);
+}
+
+.summary-contract-pill-lost {
+    background-color: var(--zse-red-wash-strong);
+    border-color: var(--zse-red-soft);
+    color: var(--zse-red-pale);
+}
+
 /* Crew Upkeep Note */
 .crew-upkeep-bar {
     color: var(--zse-text-secondary);

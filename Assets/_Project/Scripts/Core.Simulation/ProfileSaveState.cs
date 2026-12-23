@@ -11,7 +11,7 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class ProfileSaveRecord
     {
-        public const int CurrentSchemaVersion = 6;
+        public const int CurrentSchemaVersion = 7;
         public const int CurrentSkillTreeVersion = 2;
         public const string DefaultSectorId = "sector_01_lindenstrasse";
 
@@ -63,6 +63,11 @@ namespace ZSE.Core.Simulation
         public int SkillTreeVersion { get; set; } = CurrentSkillTreeVersion;
         public bool PendingSkillTreeMigrationNotice { get; set; }
         public List<SkillRankSaveData> SkillRanks { get; set; } = new List<SkillRankSaveData>();
+        public List<ActiveContractState> ActiveContracts { get; set; } = new List<ActiveContractState>();
+        public List<string> CompletedStoryContractIds { get; set; } = new List<string>();
+        public uint ContractRotationSeed { get; set; }
+        public int ContractRotationCounter { get; set; }
+        public List<ContractDefinitionData> OfferedRepeatableContracts { get; set; } = new List<ContractDefinitionData>();
 
         public int GetStashItemCount(string itemId)
         {
@@ -177,6 +182,42 @@ namespace ZSE.Core.Simulation
                 }
             }
 
+            var activeContractsCopy = new List<ActiveContractState>(ActiveContracts != null ? ActiveContracts.Count : 0);
+            if (ActiveContracts != null)
+            {
+                for (int i = 0; i < ActiveContracts.Count; i++)
+                {
+                    if (ActiveContracts[i] != null && !string.IsNullOrWhiteSpace(ActiveContracts[i].ContractId))
+                    {
+                        activeContractsCopy.Add(ActiveContracts[i].Clone());
+                    }
+                }
+            }
+
+            var completedContractsCopy = new List<string>(CompletedStoryContractIds != null ? CompletedStoryContractIds.Count : 0);
+            if (CompletedStoryContractIds != null)
+            {
+                for (int i = 0; i < CompletedStoryContractIds.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(CompletedStoryContractIds[i]))
+                    {
+                        completedContractsCopy.Add(CompletedStoryContractIds[i].Trim());
+                    }
+                }
+            }
+
+            var offeredRepeatablesCopy = new List<ContractDefinitionData>(OfferedRepeatableContracts != null ? OfferedRepeatableContracts.Count : 0);
+            if (OfferedRepeatableContracts != null)
+            {
+                for (int i = 0; i < OfferedRepeatableContracts.Count; i++)
+                {
+                    if (OfferedRepeatableContracts[i] != null && !string.IsNullOrWhiteSpace(OfferedRepeatableContracts[i].contractId))
+                    {
+                        offeredRepeatablesCopy.Add(ContractDefinition.CloneData(OfferedRepeatableContracts[i]));
+                    }
+                }
+            }
+
             return new ProfileSaveRecord
             {
                 ProfileId = ProfileId ?? string.Empty,
@@ -214,7 +255,12 @@ namespace ZSE.Core.Simulation
                 IsCrewUndersupplied = IsCrewUndersupplied,
                 SkillTreeVersion = SkillTreeVersion > 0 ? SkillTreeVersion : CurrentSkillTreeVersion,
                 PendingSkillTreeMigrationNotice = PendingSkillTreeMigrationNotice,
-                SkillRanks = skillsCopy
+                SkillRanks = skillsCopy,
+                ActiveContracts = activeContractsCopy,
+                CompletedStoryContractIds = completedContractsCopy,
+                ContractRotationSeed = ContractRotationSeed,
+                ContractRotationCounter = Math.Max(0, ContractRotationCounter),
+                OfferedRepeatableContracts = offeredRepeatablesCopy
             };
         }
     }
@@ -308,7 +354,9 @@ namespace ZSE.Core.Simulation
                 BunkerGarageLevel = 0,
                 CrewCount = 1,
                 SkillTreeVersion = ProfileSaveRecord.CurrentSkillTreeVersion,
-                PendingSkillTreeMigrationNotice = false
+                PendingSkillTreeMigrationNotice = false,
+                ContractRotationSeed = ContractService.DeriveRotationSeed(uniqueId),
+                ContractRotationCounter = 0
             };
 
             _profiles.Add(record);
@@ -489,6 +537,13 @@ namespace ZSE.Core.Simulation
                 : ProfileSaveRecord.CurrentSkillTreeVersion;
             target.PendingSkillTreeMigrationNotice = session.Profile.HasPendingSkillTreeMigrationNotice;
             target.SkillRanks = session.Profile.ExportSkillRanks();
+            target.ActiveContracts = session.Profile.ExportActiveContracts();
+            target.CompletedStoryContractIds = session.Profile.ExportCompletedStoryContractIds();
+            target.ContractRotationSeed = session.Profile.ContractRotationSeed != 0u
+                ? session.Profile.ContractRotationSeed
+                : ContractService.DeriveRotationSeed(target.ProfileId);
+            target.ContractRotationCounter = Math.Max(0, session.Profile.ContractRotationCounter);
+            target.OfferedRepeatableContracts = session.Profile.ExportOfferedRepeatableContracts();
             target.LastPlayedUtc = FormatUtcTimestamp(utcNow);
             return true;
         }

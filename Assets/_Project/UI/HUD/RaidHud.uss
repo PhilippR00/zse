@@ -47,6 +47,12 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     flex-shrink: 0;
 }
 
+.top-left-col {
+    flex-direction: column;
+    align-items: flex-start;
+    flex-shrink: 0;
+}
+
 .top-center-stack {
     flex-direction: column;
     align-items: center;
@@ -164,6 +170,121 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 }
 
 /* ============================================================================
+   TOP LEFT: COMPACT CONTRACT TRACKER [J]
+   ============================================================================ */
+
+.contract-tracker-card {
+    margin-top: 10px;
+    width: 256px;
+    background-color: var(--zse-overlay-75);
+    border-top-color: var(--zse-border-amber-soft);
+    padding: 7px 10px;
+}
+
+.contract-tracker-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 4px;
+    margin-bottom: 5px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--zse-line-16);
+}
+
+.contract-tracker-eyebrow {
+    color: var(--zse-amber);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+}
+
+.contract-tracker-key-badge {
+    padding: 0 5px;
+    background-color: var(--zse-slate-mid);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-xs);
+    color: var(--zse-text-secondary);
+    font-size: 9px;
+    -unity-font-style: bold;
+}
+
+.contract-tracker-list {
+    flex-direction: column;
+}
+
+.contract-tracker-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 3px 0 3px 6px;
+    margin-bottom: 4px;
+    border-left-width: 2px;
+    border-left-color: var(--zse-amber);
+}
+
+.contract-tracker-row-last {
+    margin-bottom: 0;
+}
+
+.contract-tracker-row-done {
+    border-left-color: var(--zse-tritium);
+}
+
+.contract-tracker-row-exfil {
+    border-left-color: var(--zse-amber-highlight);
+}
+
+.contract-tracker-copy {
+    flex-direction: column;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 8px;
+}
+
+.contract-tracker-title {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-sm);
+    -unity-font-style: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.contract-tracker-obj {
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-xs);
+    white-space: normal;
+}
+
+.contract-tracker-status {
+    flex-shrink: 0;
+    padding: 1px 5px;
+    border-radius: var(--zse-radius-xs);
+    background-color: var(--zse-surface-track);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    color: var(--zse-text-primary);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.4px;
+    -unity-text-align: middle-center;
+}
+
+.contract-tracker-status-done {
+    background-color: var(--zse-moss-wash-strong);
+    border-color: var(--zse-tritium);
+    color: var(--zse-tritium);
+}
+
+.contract-tracker-status-exfil {
+    background-color: var(--zse-amber-wash-strong);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber-highlight);
+}
+
+/* ============================================================================
    TOP CENTER: COMPASS STRIP
    ============================================================================ */
 
@@ -176,7 +297,7 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 .compass-viewport {
     position: relative;
     width: 320px;
-    height: 28px;
+    height: 40px;
     background-color: var(--zse-overlay-75);
     border-top-width: 1px;
     border-bottom-width: 1px;
@@ -235,6 +356,22 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     width: 2px;
     height: 9px;
     background-color: var(--zse-amber);
+}
+
+.compass-poi-marker {
+    position: absolute;
+    top: 14px;
+    padding: 0 3px;
+    border-radius: var(--zse-radius-xs);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.3px;
+    background-color: var(--zse-overlay-95);
+    color: var(--zse-amber-hover);
+    border-width: 1px;
+    border-color: var(--zse-border-amber);
+    -unity-text-align: middle-center;
+    white-space: nowrap;
 }
 
 .compass-exfil-marker {

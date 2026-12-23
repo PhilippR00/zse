@@ -1975,6 +1975,78 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     margin-top: 2px;
 }
 
+.sector-pin-contract-dot {
+    margin-left: 4px;
+    padding: 1px 4px;
+    background-color: var(--zse-amber-wash-strong);
+    border-width: 1px;
+    border-color: var(--zse-amber);
+    border-radius: 2px;
+    color: var(--zse-amber-highlight);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.4px;
+}
+
+.dossier-contracts-box {
+    background-color: var(--zse-amber-08);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-border-amber-soft);
+    border-right-color: var(--zse-border-amber-soft);
+    border-bottom-color: var(--zse-border-amber-soft);
+    border-left-color: var(--zse-amber);
+    border-radius: var(--zse-radius-sm);
+    padding: 7px 10px;
+    margin-bottom: 8px;
+}
+
+.deploy-contracts-list {
+    flex-direction: column;
+    margin-top: 4px;
+}
+
+.deploy-contract-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 3px 0;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--zse-line-16);
+}
+
+.deploy-contract-row-last {
+    border-bottom-width: 0;
+    padding-bottom: 0;
+}
+
+.deploy-contract-title {
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 8px;
+    white-space: normal;
+}
+
+.deploy-contract-status {
+    flex-shrink: 0;
+    padding: 1px 5px;
+    border-radius: var(--zse-radius-xs);
+    background-color: var(--zse-surface-track);
+    border-width: 1px;
+    border-color: var(--zse-border-amber-soft);
+    color: var(--zse-amber-highlight);
+    font-size: 9px;
+    -unity-font-style: bold;
+}
+
+.deploy-contract-status-ready {
+    background-color: var(--zse-moss-wash-strong);
+    border-color: var(--zse-tritium);
+    color: var(--zse-tritium);
+}
+
 .map-bottom-strip {
     flex-direction: row;
     justify-content: space-between;
@@ -3667,7 +3739,560 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .trader-identity {
     flex-direction: column;
+    flex-grow: 1;
     flex-shrink: 1;
+    min-width: 0;
+}
+
+.trader-faction-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    min-width: 0;
+}
+
+.trader-ready-badge {
+    flex-shrink: 0;
+    margin-left: 6px;
+    padding: 1px 5px;
+    background-color: var(--zse-moss-wash-strong);
+    border-width: 1px;
+    border-color: var(--zse-tritium);
+    border-radius: var(--zse-radius-xs);
+    color: var(--zse-tritium);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+}
+
+.trader-rep-meta {
+    color: var(--zse-text-muted);
+    font-size: 9.5px;
+    margin-top: 3px;
+    letter-spacing: 0.4px;
+}
+
+.trader-mode-bar {
+    flex-direction: row;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+    background-color: var(--zse-overlay-60);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+    padding: 3px;
+}
+
+.trader-mode-btn {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 32px;
+    margin: 0 4px 0 0;
+    background-color: transparent;
+    border-width: 1px;
+    border-color: transparent;
+    border-radius: var(--zse-radius-xs);
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 1.1px;
+}
+
+.trader-mode-btn-last {
+    margin-right: 0;
+}
+
+.trader-mode-btn:hover {
+    background-color: var(--zse-surface-hover);
+    color: var(--zse-text-primary);
+}
+
+.trader-mode-btn-active {
+    background-color: var(--zse-amber-wash-strong);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber-highlight);
+}
+
+.trader-contracts-workspace {
+    flex-direction: column;
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+.trader-active-contracts-strip {
+    flex-direction: row;
+    align-items: center;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    background-color: var(--zse-surface-card-alt);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+    flex-shrink: 0;
+}
+
+.trader-active-strip-heading {
+    flex-shrink: 0;
+    margin-right: 10px;
+    color: var(--zse-amber);
+}
+
+.trader-active-chips-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.active-contract-chip {
+    flex-direction: row;
+    align-items: center;
+    height: 26px;
+    padding: 0 8px;
+    margin-right: 6px;
+    margin-bottom: 2px;
+    background-color: var(--zse-card-bg);
+    border-width: 1px;
+    border-color: var(--zse-border-amber-soft);
+    border-radius: var(--zse-radius-xs);
+    color: var(--zse-text-primary);
+    font-size: 10px;
+    -unity-font-style: bold;
+}
+
+.active-contract-chip:hover {
+    background-color: var(--zse-card-hover);
+    border-color: var(--zse-amber);
+}
+
+.active-contract-chip-ready {
+    border-color: var(--zse-tritium);
+    background-color: var(--zse-moss-wash);
+}
+
+.active-contract-chip-selected {
+    border-width: 1px;
+    border-color: var(--zse-amber-highlight);
+    background-color: var(--zse-surface-active);
+}
+
+.active-contract-chip-title {
+    color: var(--zse-text-primary);
+    font-size: 10px;
+    -unity-font-style: bold;
+    margin-right: 6px;
+    max-width: 170px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.active-contract-chip-pill {
+    padding: 0 4px;
+    border-radius: var(--zse-radius-xs);
+    font-size: 9px;
+    -unity-font-style: bold;
+    background-color: var(--zse-amber-wash-strong);
+    color: var(--zse-amber-highlight);
+}
+
+.active-contract-chip-pill-ready {
+    background-color: var(--zse-moss-wash-strong);
+    color: var(--zse-tritium);
+}
+
+.contracts-split-row {
+    flex-direction: row;
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+.contracts-col-list {
+    width: 46%;
+    margin-right: 10px;
+    background-color: var(--zse-surface-card-alt);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+    padding: 8px 10px;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.contracts-col-dossier {
+    flex-grow: 1;
+    flex-basis: 0;
+    background-color: var(--zse-surface-card-alt);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+    padding: 10px 12px;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.contracts-list {
+    flex-direction: column;
+    padding-right: 4px;
+}
+
+.contracts-section-heading {
+    color: var(--zse-amber);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+    padding-bottom: 4px;
+    margin-top: 2px;
+    margin-bottom: 6px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--zse-hairline);
+}
+
+.contracts-section-heading-spacer {
+    margin-top: 10px;
+}
+
+.contract-list-row {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0 0 6px 0;
+    padding: 7px 9px;
+    background-color: var(--zse-card-bg);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-plaster);
+    border-radius: var(--zse-radius-sm);
+    -unity-text-align: upper-left;
+}
+
+.contract-list-row:hover {
+    background-color: var(--zse-card-hover);
+    border-color: var(--zse-border-amber);
+}
+
+.contract-list-row-selected {
+    background-color: var(--zse-surface-active);
+    border-top-color: var(--zse-amber);
+    border-right-color: var(--zse-amber);
+    border-bottom-color: var(--zse-amber);
+}
+
+.contract-list-row-available { border-left-color: var(--zse-amber); }
+.contract-list-row-active { border-left-color: var(--zse-info); }
+.contract-list-row-ready { border-left-color: var(--zse-tritium); }
+.contract-list-row-completed { border-left-color: var(--zse-moss-bright); opacity: 0.72; }
+.contract-list-row-locked { border-left-color: var(--zse-text-muted); opacity: 0.62; }
+
+.contract-row-top {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 3px;
+}
+
+.contract-row-title {
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    -unity-font-style: bold;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 6px;
+    white-space: normal;
+}
+
+.contract-row-badges {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.contract-micro-badge {
+    padding: 1px 5px;
+    margin-right: 5px;
+    margin-top: 2px;
+    border-radius: var(--zse-radius-xs);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    background-color: var(--zse-overlay-75);
+    color: var(--zse-text-secondary);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.5px;
+}
+
+.contract-micro-badge-sector {
+    border-color: var(--zse-border-default);
+    color: var(--zse-text-primary);
+}
+
+.contract-micro-badge-night {
+    border-color: var(--zse-amber);
+    background-color: var(--zse-amber-wash);
+    color: var(--zse-amber-highlight);
+}
+
+.contract-micro-badge-vehicle {
+    border-color: var(--zse-red-soft);
+    background-color: var(--zse-red-20);
+    color: var(--zse-red-pale);
+}
+
+.contract-status-pill {
+    flex-shrink: 0;
+    padding: 1px 6px;
+    border-radius: var(--zse-radius-xs);
+    border-width: 1px;
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+}
+
+.contract-pill-available {
+    background-color: var(--zse-amber-wash);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber-highlight);
+}
+
+.contract-pill-active {
+    background-color: var(--zse-info-wash);
+    border-color: var(--zse-info-border);
+    color: var(--zse-info-text);
+}
+
+.contract-pill-ready {
+    background-color: var(--zse-moss-wash-strong);
+    border-color: var(--zse-tritium);
+    color: var(--zse-tritium);
+}
+
+.contract-pill-completed {
+    background-color: var(--zse-moss-wash);
+    border-color: var(--zse-moss-bright);
+    color: var(--zse-moss-pale);
+}
+
+.contract-pill-locked {
+    background-color: var(--zse-surface-track);
+    border-color: var(--zse-hairline-strong);
+    color: var(--zse-text-muted);
+}
+
+.contract-dossier-content {
+    flex-direction: column;
+    padding-right: 4px;
+}
+
+.contract-dossier-badges {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.contract-dossier-title {
+    color: var(--zse-text-primary);
+    font-size: 16px;
+    -unity-font-style: bold;
+    margin-bottom: 6px;
+    white-space: normal;
+}
+
+.contract-dossier-briefing {
+    color: var(--zse-text-secondary);
+    font-size: 12px;
+    white-space: normal;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--zse-hairline);
+}
+
+.contract-objective-card {
+    background-color: var(--zse-card-bg);
+    border-width: 1px 1px 1px 2px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-amber);
+    border-radius: var(--zse-radius-sm);
+    padding: 7px 9px;
+    margin-bottom: 6px;
+}
+
+.contract-objective-card-done {
+    border-left-color: var(--zse-tritium);
+    background-color: var(--zse-moss-wash);
+}
+
+.contract-objective-card-exfil {
+    border-left-color: var(--zse-amber-highlight);
+}
+
+.contract-objective-top {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.contract-objective-desc {
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 8px;
+    white-space: normal;
+}
+
+.contract-objective-progress-label {
+    color: var(--zse-text-secondary);
+    font-size: 10px;
+    -unity-font-style: bold;
+    flex-shrink: 0;
+}
+
+.contract-objective-done-label {
+    color: var(--zse-tritium);
+}
+
+.contract-objective-exfil-label {
+    color: var(--zse-amber-highlight);
+}
+
+.contract-rewards-summary {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.contract-reward-chip {
+    padding: 3px 8px;
+    margin-right: 6px;
+    margin-bottom: 4px;
+    background-color: var(--zse-card-bg);
+    border-width: 1px;
+    border-color: var(--zse-hairline-strong);
+    border-radius: var(--zse-radius-xs);
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+}
+
+.contract-reward-chip-amber {
+    border-color: var(--zse-amber);
+    color: var(--zse-amber-highlight);
+}
+
+.contract-reward-chip-moss {
+    border-color: var(--zse-moss-bright);
+    color: var(--zse-moss-pale);
+}
+
+.contract-milestone-callout {
+    padding: 6px 9px;
+    margin-bottom: 8px;
+    background-color: var(--zse-amber-wash);
+    border-width: 1px;
+    border-color: var(--zse-amber);
+    border-radius: var(--zse-radius-xs);
+    color: var(--zse-amber-highlight);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+    white-space: normal;
+}
+
+.contract-reward-items-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.contract-reward-item-chip {
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 8px;
+    margin-right: 6px;
+    margin-bottom: 6px;
+    background-color: var(--zse-overlay-75);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-xs);
+}
+
+.contract-reward-item-icon {
+    width: 24px;
+    height: 24px;
+    margin-right: 6px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    flex-shrink: 0;
+}
+
+.contract-reward-item-name {
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+}
+
+.contract-actions-bar {
+    flex-direction: column;
+    padding-top: 8px;
+    margin-top: 6px;
+    border-top-width: 1px;
+    border-top-color: var(--zse-hairline);
+    flex-shrink: 0;
+}
+
+.contract-action-hint {
+    color: var(--zse-amber-highlight);
+    font-size: 10.5px;
+    margin-bottom: 6px;
+    white-space: normal;
+}
+
+.contract-action-hint-done {
+    color: var(--zse-tritium);
+}
+
+.contract-action-buttons-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.contract-action-btn {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 36px;
+    font-size: 12px;
+    margin-right: 8px;
+}
+
+.contract-action-btn-last {
+    margin-right: 0;
+}
+
+.contract-claim-btn {
+    background-color: var(--zse-moss-bright);
+    border-top-color: var(--zse-tritium);
+    border-right-color: var(--zse-moss-bright);
+    border-bottom-color: var(--zse-moss);
+    border-left-color: var(--zse-moss-bright);
+    color: var(--zse-text-dark);
+}
+
+.contract-claim-btn:hover {
+    background-color: var(--zse-tritium);
+}
+
+.contract-claim-btn:disabled {
+    background-color: var(--zse-surface-disabled);
+    border-color: var(--zse-hairline);
+    color: var(--zse-ink-40);
 }
 
 .trader-faction {
@@ -3825,6 +4450,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .trade-item-title-row {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
 }
 
@@ -3907,6 +4533,14 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .traders-right-drawer .trader-name-compact { font-size: 13px; }
 
 .traders-right-drawer .trader-spec { font-size: 9.5px; }
+
+.traders-right-drawer .rep-row {
+    flex-wrap: wrap;
+}
+
+.traders-right-drawer .rep-value {
+    font-size: 9.5px;
+}
 
 .trader-portrait-fallback-hidden { display: none; }
 

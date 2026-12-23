@@ -819,6 +819,7 @@ namespace ZSE.Core.Simulation
         public bool IsNightRaid { get; }
         public float NightXpMultiplier { get; }
         public int NightBonusXp { get; }
+        public IReadOnlyList<RaidContractProgressSummaryEntry> ContractProgressSummaries { get; }
 
         public RaidSummarySnapshot(
             RaidOutcome outcome,
@@ -878,7 +879,8 @@ namespace ZSE.Core.Simulation
             PlayerLevelCurve levelCurve = null,
             bool isNightRaid = false,
             float nightXpMultiplier = 1.0f,
-            int nightBonusXp = 0)
+            int nightBonusXp = 0,
+            IReadOnlyList<RaidContractProgressSummaryEntry> contractProgressSummaries = null)
         {
             Outcome = outcome;
             Survived = survived;
@@ -924,6 +926,7 @@ namespace ZSE.Core.Simulation
             IsNightRaid = isNightRaid;
             NightXpMultiplier = SimMath.ClampFinite(nightXpMultiplier, 1.0f, 3.0f, 1.0f);
             NightBonusXp = Math.Max(0, nightBonusXp);
+            ContractProgressSummaries = contractProgressSummaries ?? Array.Empty<RaidContractProgressSummaryEntry>();
         }
     }
 
@@ -1365,7 +1368,8 @@ namespace ZSE.Core.Simulation
             int raiderKills = 0,
             int headshotKills = 0,
             float sectorXpMultiplier = 1.0f,
-            bool isNightRaid = false)
+            bool isNightRaid = false,
+            IReadOnlyList<RaidContractProgressSummaryEntry> contractSummaries = null)
         {
             if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
             {
@@ -1473,7 +1477,8 @@ namespace ZSE.Core.Simulation
                 levelCurve,
                 isNightRaid,
                 nightXpMul,
-                nightBonusXp);
+                nightBonusXp,
+                contractSummaries);
 
             CurrentRaid = null;
             Phase = GameLoopPhase.RaidSummary;
@@ -1487,7 +1492,8 @@ namespace ZSE.Core.Simulation
             int zombieKills = 0,
             int raiderKills = 0,
             int headshotKills = 0,
-            float sectorXpMultiplier = 1.0f)
+            float sectorXpMultiplier = 1.0f,
+            IReadOnlyList<RaidContractProgressSummaryEntry> contractSummaries = null)
         {
             if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
             {
@@ -1566,7 +1572,8 @@ namespace ZSE.Core.Simulation
                 lootedItems,
                 levelCurve.BaseXp,
                 xpBefore,
-                levelCurve);
+                levelCurve,
+                contractProgressSummaries: contractSummaries);
 
             CurrentRaid = null;
             Phase = GameLoopPhase.RaidSummary;

@@ -12,6 +12,8 @@ namespace ZSE.Game.Runtime
         private void RenderTradersView()
         {
             TraderCatalogConfig tCfg = _traderCatalog ?? TraderCatalogConfig.Default();
+            ContractCatalogConfig cCfg = _contractCatalog ?? ContractCatalogConfig.Default();
+            SectorCatalogConfig sCfg = _sectorCatalog ?? SectorCatalogConfig.Default();
             ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
             PlayerProfileState profile = _session != null ? _session.Profile : null;
             int credits = profile != null ? profile.Credits : 0;
@@ -33,14 +35,31 @@ namespace ZSE.Game.Runtime
             TraderDefinition activeTrader = tCfg.FindById(_selectedTraderId) ?? tCfg.Traders[0];
             _selectedTraderId = activeTrader.TraderId;
 
-            // Update all 3 Trader Selector Cards (live reputation & selection border)
+            int activeContractsTotal = profile != null ? profile.ActiveContracts.Count : 0;
+            int readyContractsTotal = profile != null ? ContractService.CountReadyToClaimContracts(profile, null, cCfg, iCfg) : 0;
+
+            if (_tabAlertTraders != null)
+            {
+                SetVisible(_tabAlertTraders, readyContractsTotal > 0);
+            }
+
+            // Update all 3 Trader Selector Cards (Dual-Gate Light: Volume + Contracts + RP + Ready badge)
             for (int i = 0; i < tCfg.Traders.Count; i++)
             {
                 TraderDefinition trader = tCfg.Traders[i];
-                int volume = profile != null ? profile.GetTraderVolume(trader.TraderId) : 0;
-                int repLevel = trader.GetReputationLevel(volume);
-                int nextThreshold = trader.GetNextThresholdCredits(volume);
-                float progress01 = trader.GetProgressToNextLevel01(volume);
+                TraderProgressSaveData progress = profile != null
+                    ? profile.GetTraderProgress(trader.TraderId)
+                    : new TraderProgressSaveData(trader.TraderId, 0);
+                int volume = progress.TradeVolumeCredits;
+                int repPoints = progress.ReputationPoints;
+                int completedContracts = progress.CompletedContractsCount;
+                int repLevel = trader.GetReputationLevel(progress);
+                int nextThresholdVol = trader.GetNextThresholdCredits(progress);
+                int nextThresholdCon = trader.GetNextThresholdContracts(progress);
+                float progress01 = trader.GetProgressToNextLevel01(progress);
+                int readyForTrader = profile != null
+                    ? ContractService.CountReadyToClaimContracts(profile, trader.TraderId, cCfg, iCfg)
+                    : 0;
                 bool isSelected = string.Equals(trader.TraderId, activeTrader.TraderId, StringComparison.Ordinal);
 
                 if (_traderSelectButtons.TryGetValue(trader.TraderId, out Button selBtn) && selBtn != null)
@@ -59,12 +78,21 @@ namespace ZSE.Game.Runtime
                 Label specLbl = Root.Q<Label>("trader-spec-" + trader.TraderId);
                 if (specLbl != null) specLbl.text = trader.Specialty;
 
+                Label readyBadge = Root.Q<Label>("trader-contract-ready-" + trader.TraderId);
+                if (readyBadge != null)
+                {
+                    SetVisible(readyBadge, readyForTrader > 0);
+                    readyBadge.text = readyForTrader > 1
+                        ? string.Format(CultureInfo.InvariantCulture, "BEREIT ({0})", readyForTrader)
+                        : "BEREIT";
+                }
+
                 Label repLbl = Root.Q<Label>("trader-rep-label-" + trader.TraderId);
                 if (repLbl != null)
                 {
                     repLbl.text = string.Format(
                         CultureInfo.InvariantCulture,
-                        "RUF STUFE {0} ({1})",
+                        "RUF ST. {0} ({1})",
                         repLevel,
                         trader.GetReputationTierLabelDe(repLevel));
                 }
@@ -72,10 +100,20 @@ namespace ZSE.Game.Runtime
                 Label repVal = Root.Q<Label>("trader-rep-value-" + trader.TraderId);
                 if (repVal != null)
                 {
-                    int remaining = Math.Max(0, nextThreshold - volume);
+                    int remaining = Math.Max(0, nextThresholdVol - volume);
                     repVal.text = repLevel >= 3
-                        ? string.Format(CultureInfo.InvariantCulture, "MAX ({0} CR)", volume)
-                        : string.Format(CultureInfo.InvariantCulture, "Noch {0} CR → St. {1}", remaining, repLevel + 1);
+                        ? string.Format(CultureInfo.InvariantCulture, "MAX ({0} CR · {1} Auftr.)", volume, completedContracts)
+                        : string.Format(CultureInfo.InvariantCulture, "Noch {0} CR · {1}/{2} Auftr. → St. {3}", remaining, completedContracts, nextThresholdCon, repLevel + 1);
+                }
+
+                Label repMeta = Root.Q<Label>("trader-rep-meta-" + trader.TraderId);
+                if (repMeta != null)
+                {
+                    repMeta.text = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0} RP · {1} Auftr. erledigt",
+                        repPoints,
+                        completedContracts);
                 }
 
                 VisualElement repFill = Root.Q("trader-rep-fill-" + trader.TraderId);
@@ -85,8 +123,35 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            int activeVol = profile != null ? profile.GetTraderVolume(activeTrader.TraderId) : 0;
-            int activeRep = activeTrader.GetReputationLevel(activeVol);
+            // Update Mode Switcher & toggle workspace visibility
+            if (_traderModeTradeBtn != null)
+            {
+                _traderModeTradeBtn.EnableInClassList("trader-mode-btn-active", !_traderContractsMode);
+            }
+
+            if (_traderModeContractsBtn != null)
+            {
+                _traderModeContractsBtn.EnableInClassList("trader-mode-btn-active", _traderContractsMode);
+                _traderModeContractsBtn.text = readyContractsTotal > 0
+                    ? string.Format(CultureInfo.InvariantCulture, "AUFTRÄGE ({0} aktiv / {1} bereit)", activeContractsTotal, readyContractsTotal)
+                    : string.Format(CultureInfo.InvariantCulture, "AUFTRÄGE ({0} aktiv)", activeContractsTotal);
+            }
+
+            SetVisible(_traderTradeWorkspace, !_traderContractsMode);
+            SetVisible(_traderContractsWorkspace, _traderContractsMode);
+
+            if (_traderContractsMode)
+            {
+                RenderTraderContractsWorkspace(profile, activeTrader, tCfg, cCfg, sCfg, iCfg);
+                return;
+            }
+
+            TraderProgressSaveData activeProg = profile != null
+                ? profile.GetTraderProgress(activeTrader.TraderId)
+                : new TraderProgressSaveData(activeTrader.TraderId, 0);
+            int activeVol = activeProg.TradeVolumeCredits;
+            int activeCon = activeProg.CompletedContractsCount;
+            int activeRep = activeTrader.GetReputationLevel(activeProg);
 
             if (_traderOffersHeading != null)
             {
@@ -99,10 +164,26 @@ namespace ZSE.Game.Runtime
 
             if (_traderOffersRepHint != null)
             {
-                int remainingActive = Math.Max(0, activeTrader.GetNextThresholdCredits(activeVol) - activeVol);
-                _traderOffersRepHint.text = activeRep >= 3
-                    ? "ALLE STUFEN FREIGESCHALTET"
-                    : string.Format(CultureInfo.InvariantCulture, "NOCH {0} CR BIS RUF ST. {1}", remainingActive, activeRep + 1);
+                int nextVol = activeTrader.GetNextThresholdCredits(activeProg);
+                int nextCon = activeTrader.GetNextThresholdContracts(activeProg);
+                int remainingActive = Math.Max(0, nextVol - activeVol);
+                int missingCon = Math.Max(0, nextCon - activeCon);
+                if (activeRep >= 3)
+                {
+                    _traderOffersRepHint.text = "ALLE STUFEN FREIGESCHALTET";
+                }
+                else if (remainingActive == 0 && missingCon > 0)
+                {
+                    _traderOffersRepHint.text = string.Format(CultureInfo.InvariantCulture, "NOCH {0} AUFTR. BIS RUF ST. {1}", missingCon, activeRep + 1);
+                }
+                else if (remainingActive > 0 && missingCon == 0)
+                {
+                    _traderOffersRepHint.text = string.Format(CultureInfo.InvariantCulture, "NOCH {0} CR BIS RUF ST. {1}", remainingActive, activeRep + 1);
+                }
+                else
+                {
+                    _traderOffersRepHint.text = string.Format(CultureInfo.InvariantCulture, "NOCH {0} CR · {1}/{2} AUFTR. → ST. {3}", remainingActive, activeCon, nextCon, activeRep + 1);
+                }
             }
 
             if (_traderSellBonusHint != null)
@@ -139,12 +220,15 @@ namespace ZSE.Game.Runtime
                     }
                     visibleOffers++;
                     bool repMet = activeRep >= offer.RequiredRepLevel;
+                    bool hasContractReq = !string.IsNullOrWhiteSpace(offer.RequiredCompletedContractId);
+                    bool contractMet = !hasContractReq || (profile != null && profile.HasCompletedStoryContract(offer.RequiredCompletedContractId));
+                    ContractDefinition reqContractDef = hasContractReq ? cCfg.FindStoryById(offer.RequiredCompletedContractId) : null;
                     int effectiveBuyPrice = TraderService.ComputeBuyOfferPriceCredits(offer, tradeMods);
                     bool canBuy = TraderService.CanBuyOffer(profile, activeTrader.TraderId, offer.OfferId, tCfg, iCfg, out TradeFailureReason failReason, out _, tradeMods);
 
                     var row = new VisualElement();
                     row.AddToClassList("trade-item-row");
-                    if (!repMet)
+                    if (!repMet || !contractMet)
                     {
                         row.AddToClassList("trade-item-row-locked");
                     }
@@ -167,10 +251,31 @@ namespace ZSE.Game.Runtime
                     nameLabel.AddToClassList("trade-item-name");
                     titleRow.Add(nameLabel);
 
-                    var repPill = new Label(string.Format(CultureInfo.InvariantCulture, "RUF ST. {0}", offer.RequiredRepLevel));
-                    repPill.AddToClassList("status-pill");
-                    repPill.AddToClassList(repMet ? "pill-ready" : "pill-vehicle");
-                    titleRow.Add(repPill);
+                    if (hasContractReq && !contractMet)
+                    {
+                        string reqOrderText = reqContractDef != null && reqContractDef.ChainOrder > 0
+                            ? string.Format(CultureInfo.InvariantCulture, "AUFTRAG #{0} NÖTIG", reqContractDef.ChainOrder)
+                            : "AUFTRAG NÖTIG";
+                        var contractPill = new Label(reqOrderText);
+                        contractPill.AddToClassList("status-pill");
+                        contractPill.AddToClassList("pill-vehicle");
+                        titleRow.Add(contractPill);
+                    }
+                    else
+                    {
+                        var repPill = new Label(string.Format(CultureInfo.InvariantCulture, "RUF ST. {0}", offer.RequiredRepLevel));
+                        repPill.AddToClassList("status-pill");
+                        repPill.AddToClassList(repMet ? "pill-ready" : "pill-vehicle");
+                        titleRow.Add(repPill);
+                    }
+
+                    if (hasContractReq && contractMet)
+                    {
+                        var exclPill = new Label("EXKLUSIV");
+                        exclPill.AddToClassList("status-pill");
+                        exclPill.AddToClassList("pill-foot");
+                        titleRow.Add(exclPill);
+                    }
 
                     if (upgradeNeededIds.Contains(offer.ItemId))
                     {
@@ -200,7 +305,15 @@ namespace ZSE.Game.Runtime
                     buyBtn.name = "trader-buy-" + offer.OfferId;
                     buyBtn.AddToClassList("secondary-button");
                     buyBtn.AddToClassList("trade-buy-btn");
-                    if (!repMet)
+                    if (!contractMet || failReason == TradeFailureReason.ContractPrerequisiteNotMet)
+                    {
+                        buyBtn.text = "AUFTRAG GESPERRT";
+                        if (reqContractDef != null)
+                        {
+                            buyBtn.tooltip = string.Format(CultureInfo.InvariantCulture, "Schließe zuerst Auftrag #{0} '{1}' ab.", reqContractDef.ChainOrder, reqContractDef.TitleDe);
+                        }
+                    }
+                    else if (!repMet)
                     {
                         buyBtn.text = string.Format(CultureInfo.InvariantCulture, "GESPERRT ST.{0}", offer.RequiredRepLevel);
                     }
@@ -356,6 +469,650 @@ namespace ZSE.Game.Runtime
                     }
                 }
             }
+        }
+
+        private void RenderTraderContractsWorkspace(
+            PlayerProfileState profile,
+            TraderDefinition activeTrader,
+            TraderCatalogConfig tCfg,
+            ContractCatalogConfig cCfg,
+            SectorCatalogConfig sCfg,
+            ItemsAndLoadoutsConfig iCfg)
+        {
+            // 1) Active Contracts Quick-Jump Strip (up to 3 slots across all traders)
+            int activeCount = profile != null ? profile.ActiveContracts.Count : 0;
+            if (_traderActiveContractsLabel != null)
+            {
+                _traderActiveContractsLabel.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "AKTIVE AUFTRÄGE ({0} / {1})",
+                    activeCount,
+                    ContractService.MaxActiveContracts);
+            }
+
+            if (_traderActiveContractsChips != null)
+            {
+                _traderActiveContractsChips.Clear();
+                if (activeCount == 0)
+                {
+                    var noneLbl = new Label("Keine aktiven Aufträge — wähle links einen Vertrag.");
+                    noneLbl.AddToClassList("empty-hint");
+                    noneLbl.style.paddingTop = 0;
+                    _traderActiveContractsChips.Add(noneLbl);
+                }
+                else
+                {
+                    for (int i = 0; i < profile.ActiveContracts.Count; i++)
+                    {
+                        ActiveContractState active = profile.ActiveContracts[i];
+                        ContractDefinition def = ContractService.ResolveContract(profile, active.ContractId, cCfg);
+                        bool ready = ContractService.CanClaimContract(profile, active.ContractId, cCfg, iCfg, out _, out _);
+                        string capturedTraderId = active.TraderId;
+                        string capturedContractId = active.ContractId;
+
+                        var chip = new Button(() =>
+                        {
+                            EmitClickFeedback();
+                            bool traderChanged = !string.Equals(_selectedTraderId, capturedTraderId, StringComparison.Ordinal);
+                            _selectedTraderId = capturedTraderId;
+                            _selectedContractId = capturedContractId;
+                            _traderContractsMode = true;
+                            RenderTradersView();
+                            if (traderChanged)
+                            {
+                                TraderSelected?.Invoke(_selectedTraderId);
+                            }
+                        });
+                        chip.name = "active-contract-chip-" + active.ContractId;
+                        chip.AddToClassList("active-contract-chip");
+                        if (ready) chip.AddToClassList("active-contract-chip-ready");
+                        if (string.Equals(_selectedContractId, active.ContractId, StringComparison.Ordinal))
+                        {
+                            chip.AddToClassList("active-contract-chip-selected");
+                        }
+
+                        var titleLbl = new Label(def != null ? def.TitleDe : active.ContractId);
+                        titleLbl.AddToClassList("active-contract-chip-title");
+                        titleLbl.pickingMode = PickingMode.Ignore;
+
+                        var pillLbl = new Label(ready ? "BEREIT" : "AKTIV");
+                        pillLbl.AddToClassList("active-contract-chip-pill");
+                        if (ready) pillLbl.AddToClassList("active-contract-chip-pill-ready");
+                        pillLbl.pickingMode = PickingMode.Ignore;
+
+                        chip.Add(titleLbl);
+                        chip.Add(pillLbl);
+                        _traderActiveContractsChips.Add(chip);
+                    }
+                }
+            }
+
+            // 2) Gather story + repeatable contracts for selected trader (plus rotated-out active repeatables!)
+            List<ContractDefinition> storyList = ContractService.GetStoryContractsForTrader(profile, activeTrader.TraderId, cCfg);
+            List<ContractDefinition> repeatableList = ContractService.GetOfferedRepeatablesForTrader(profile, activeTrader.TraderId, cCfg, sCfg);
+
+            var includedRepeatableIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < repeatableList.Count; i++)
+            {
+                includedRepeatableIds.Add(repeatableList[i].ContractId);
+            }
+
+            if (profile != null)
+            {
+                for (int i = 0; i < profile.ActiveContracts.Count; i++)
+                {
+                    ActiveContractState ac = profile.ActiveContracts[i];
+                    if (ac.IsRepeatable &&
+                        string.Equals(ac.TraderId, activeTrader.TraderId, StringComparison.Ordinal) &&
+                        !includedRepeatableIds.Contains(ac.ContractId))
+                    {
+                        ContractDefinition resolved = ContractService.ResolveContract(profile, ac.ContractId, cCfg);
+                        if (resolved != null)
+                        {
+                            repeatableList.Insert(0, resolved);
+                            includedRepeatableIds.Add(resolved.ContractId);
+                        }
+                    }
+                }
+            }
+
+            // Ensure _selectedContractId points to a contract belonging to this trader
+            ContractDefinition selectedContract = FindContractInLists(_selectedContractId, storyList, repeatableList);
+            if (selectedContract == null)
+            {
+                selectedContract = PickDefaultContract(profile, storyList, repeatableList, cCfg, tCfg, iCfg);
+                _selectedContractId = selectedContract != null ? selectedContract.ContractId : string.Empty;
+            }
+
+            // Count completed story contracts for this trader
+            int storyCompletedCount = 0;
+            if (profile != null)
+            {
+                for (int i = 0; i < storyList.Count; i++)
+                {
+                    if (profile.HasCompletedStoryContract(storyList[i].ContractId))
+                    {
+                        storyCompletedCount++;
+                    }
+                }
+            }
+
+            // 3) Render left scrollable contracts list
+            if (_traderContractsList != null)
+            {
+                _traderContractsList.Clear();
+
+                var storyHeader = new Label(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "STORY-KETTE ({0} / {1})",
+                    storyCompletedCount,
+                    storyList.Count));
+                storyHeader.AddToClassList("contracts-section-heading");
+                _traderContractsList.Add(storyHeader);
+
+                for (int i = 0; i < storyList.Count; i++)
+                {
+                    AddContractListRow(_traderContractsList, storyList[i], profile, cCfg, tCfg, sCfg, iCfg);
+                }
+
+                var repHeader = new Label("WIEDERHOLBARE AUFTRÄGE");
+                repHeader.AddToClassList("contracts-section-heading");
+                repHeader.AddToClassList("contracts-section-heading-spacer");
+                _traderContractsList.Add(repHeader);
+
+                if (repeatableList.Count == 0)
+                {
+                    var emptyRep = new Label("Aktuell keine wiederholbaren Aufträge verfügbar.");
+                    emptyRep.AddToClassList("empty-hint");
+                    _traderContractsList.Add(emptyRep);
+                }
+                else
+                {
+                    for (int i = 0; i < repeatableList.Count; i++)
+                    {
+                        AddContractListRow(_traderContractsList, repeatableList[i], profile, cCfg, tCfg, sCfg, iCfg);
+                    }
+                }
+            }
+
+            // 4) Render right detail dossier & action buttons
+            RenderContractDossier(selectedContract, profile, activeTrader, tCfg, cCfg, sCfg, iCfg);
+        }
+
+        private void AddContractListRow(
+            VisualElement parent,
+            ContractDefinition def,
+            PlayerProfileState profile,
+            ContractCatalogConfig cCfg,
+            TraderCatalogConfig tCfg,
+            SectorCatalogConfig sCfg,
+            ItemsAndLoadoutsConfig iCfg)
+        {
+            ContractEvaluation eval = ContractService.EvaluateContract(profile, def.ContractId, cCfg, tCfg, iCfg);
+            bool isSelected = string.Equals(_selectedContractId, def.ContractId, StringComparison.Ordinal);
+
+            string capturedId = def.ContractId;
+            var btn = new Button(() =>
+            {
+                EmitClickFeedback();
+                _selectedContractId = capturedId;
+                RenderTradersView();
+            });
+            btn.name = "contract-select-" + def.ContractId;
+            btn.AddToClassList("contract-list-row");
+            btn.AddToClassList(GetContractRowStatusClass(eval.Status));
+            if (isSelected)
+            {
+                btn.AddToClassList("contract-list-row-selected");
+            }
+
+            var topRow = new VisualElement();
+            topRow.AddToClassList("contract-row-top");
+            topRow.pickingMode = PickingMode.Ignore;
+
+            string titleText = !def.IsRepeatable && def.ChainOrder > 0
+                ? string.Format(CultureInfo.InvariantCulture, "#{0} {1}", def.ChainOrder, def.TitleDe)
+                : def.TitleDe;
+            var titleLbl = new Label(titleText);
+            titleLbl.AddToClassList("contract-row-title");
+            titleLbl.pickingMode = PickingMode.Ignore;
+
+            var statusPill = new Label(GetContractStatusLabelDe(eval.Status));
+            statusPill.AddToClassList("contract-status-pill");
+            statusPill.AddToClassList(GetContractPillClass(eval.Status));
+            statusPill.pickingMode = PickingMode.Ignore;
+
+            topRow.Add(titleLbl);
+            topRow.Add(statusPill);
+
+            var badgesRow = new VisualElement();
+            badgesRow.AddToClassList("contract-row-badges");
+            badgesRow.pickingMode = PickingMode.Ignore;
+
+            var sectorBadge = new Label(FormatContractSectorBadge(def.PrimarySectorId, sCfg));
+            sectorBadge.AddToClassList("contract-micro-badge");
+            sectorBadge.AddToClassList("contract-micro-badge-sector");
+            sectorBadge.pickingMode = PickingMode.Ignore;
+            badgesRow.Add(sectorBadge);
+
+            if (def.IsNightContract)
+            {
+                var nightBadge = new Label("NACHT +35%");
+                nightBadge.AddToClassList("contract-micro-badge");
+                nightBadge.AddToClassList("contract-micro-badge-night");
+                nightBadge.pickingMode = PickingMode.Ignore;
+                badgesRow.Add(nightBadge);
+            }
+
+            if (def.RequiresVehicle)
+            {
+                var vehBadge = new Label("KFZ");
+                vehBadge.AddToClassList("contract-micro-badge");
+                vehBadge.AddToClassList("contract-micro-badge-vehicle");
+                vehBadge.pickingMode = PickingMode.Ignore;
+                badgesRow.Add(vehBadge);
+            }
+
+            btn.Add(topRow);
+            btn.Add(badgesRow);
+            parent.Add(btn);
+        }
+
+        private void RenderContractDossier(
+            ContractDefinition def,
+            PlayerProfileState profile,
+            TraderDefinition activeTrader,
+            TraderCatalogConfig tCfg,
+            ContractCatalogConfig cCfg,
+            SectorCatalogConfig sCfg,
+            ItemsAndLoadoutsConfig iCfg)
+        {
+            if (_traderContractDossierContent == null)
+            {
+                return;
+            }
+
+            _traderContractDossierContent.Clear();
+            if (def == null)
+            {
+                var empty = new Label("Wähle links einen Auftrag aus.");
+                empty.AddToClassList("empty-hint");
+                _traderContractDossierContent.Add(empty);
+                SetVisible(_contractAcceptBtn, false);
+                SetVisible(_contractClaimBtn, false);
+                SetVisible(_contractAbandonBtn, false);
+                SetVisible(_traderContractActionHint, false);
+                return;
+            }
+
+            ContractEvaluation eval = ContractService.EvaluateContract(profile, def.ContractId, cCfg, tCfg, iCfg);
+            ActiveContractState active = profile != null ? profile.FindActiveContract(def.ContractId) : null;
+
+            // Header badges
+            var badgesRow = new VisualElement();
+            badgesRow.AddToClassList("contract-dossier-badges");
+
+            string typeText = def.IsRepeatable
+                ? "WIEDERHOLBAR"
+                : string.Format(CultureInfo.InvariantCulture, "STORY #{0}", def.ChainOrder);
+            var typeBadge = new Label(typeText);
+            typeBadge.AddToClassList("contract-micro-badge");
+            typeBadge.AddToClassList("contract-micro-badge-sector");
+            badgesRow.Add(typeBadge);
+
+            var sectorBadge = new Label(FormatContractSectorBadge(def.PrimarySectorId, sCfg));
+            sectorBadge.AddToClassList("contract-micro-badge");
+            sectorBadge.AddToClassList("contract-micro-badge-sector");
+            badgesRow.Add(sectorBadge);
+
+            if (def.IsNightContract)
+            {
+                var nightBadge = new Label("NACHT-EINSATZ (+35 %)");
+                nightBadge.AddToClassList("contract-micro-badge");
+                nightBadge.AddToClassList("contract-micro-badge-night");
+                badgesRow.Add(nightBadge);
+            }
+
+            if (def.RequiresVehicle)
+            {
+                var vehBadge = new Label("FAHRZEUG NÖTIG");
+                vehBadge.AddToClassList("contract-micro-badge");
+                vehBadge.AddToClassList("contract-micro-badge-vehicle");
+                badgesRow.Add(vehBadge);
+            }
+
+            var statusPill = new Label(GetContractStatusLabelDe(eval.Status));
+            statusPill.AddToClassList("contract-status-pill");
+            statusPill.AddToClassList(GetContractPillClass(eval.Status));
+            badgesRow.Add(statusPill);
+            _traderContractDossierContent.Add(badgesRow);
+
+            // Title & briefing
+            var titleLbl = new Label(def.TitleDe);
+            titleLbl.AddToClassList("contract-dossier-title");
+            _traderContractDossierContent.Add(titleLbl);
+
+            var briefingLbl = new Label(def.DescriptionDe);
+            briefingLbl.AddToClassList("contract-dossier-briefing");
+            _traderContractDossierContent.Add(briefingLbl);
+
+            // Objective checklist
+            var objHeading = new Label("AUFTRAGSZIELE");
+            objHeading.AddToClassList("contracts-section-heading");
+            _traderContractDossierContent.Add(objHeading);
+
+            for (int i = 0; i < def.Objectives.Count; i++)
+            {
+                ContractObjectiveDefinition obj = def.Objectives[i];
+                int current;
+                int pending = 0;
+                string progressText;
+                if (obj.IsDeliverObjective)
+                {
+                    current = profile != null ? profile.Stash.GetCount(obj.TargetId) : 0;
+                    progressText = current >= obj.RequiredCount
+                        ? string.Format(CultureInfo.InvariantCulture, "✓ {0} / {1} im Lager", Math.Min(current, obj.RequiredCount), obj.RequiredCount)
+                        : string.Format(CultureInfo.InvariantCulture, "{0} / {1} im Lager", current, obj.RequiredCount);
+                }
+                else
+                {
+                    ActiveContractObjectiveState objState = active != null ? active.FindObjective(obj.ObjectiveId) : null;
+                    current = objState != null ? objState.CurrentCount : 0;
+                    pending = objState != null ? objState.PendingExtractCount : 0;
+                    if (eval.Status == ContractAvailabilityStatus.Completed)
+                    {
+                        current = obj.RequiredCount;
+                    }
+
+                    if (current >= obj.RequiredCount)
+                    {
+                        progressText = string.Format(CultureInfo.InvariantCulture, "✓ {0} / {1}", obj.RequiredCount, obj.RequiredCount);
+                    }
+                    else if (pending > 0)
+                    {
+                        progressText = "EXTRAKTION NÖTIG";
+                    }
+                    else
+                    {
+                        progressText = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", current, obj.RequiredCount);
+                    }
+                }
+
+                bool isDone = current >= obj.RequiredCount;
+                bool isPendingExfil = !isDone && pending > 0;
+                float pct = Math.Clamp((current / (float)Math.Max(1, obj.RequiredCount)) * 100f, 0f, 100f);
+
+                var objCard = new VisualElement();
+                objCard.AddToClassList("contract-objective-card");
+                if (isDone) objCard.AddToClassList("contract-objective-card-done");
+                else if (isPendingExfil) objCard.AddToClassList("contract-objective-card-exfil");
+
+                var objTop = new VisualElement();
+                objTop.AddToClassList("contract-objective-top");
+
+                var descLbl = new Label(obj.DescriptionDe);
+                descLbl.AddToClassList("contract-objective-desc");
+
+                var progLbl = new Label(progressText);
+                progLbl.AddToClassList("contract-objective-progress-label");
+                if (isDone) progLbl.AddToClassList("contract-objective-done-label");
+                else if (isPendingExfil) progLbl.AddToClassList("contract-objective-exfil-label");
+
+                objTop.Add(descLbl);
+                objTop.Add(progLbl);
+
+                var track = new VisualElement();
+                track.AddToClassList("progress-track");
+                var fill = new VisualElement();
+                fill.AddToClassList("progress-fill");
+                fill.AddToClassList(isDone ? "progress-fill-moss" : "progress-fill-amber");
+                fill.style.width = Length.Percent(pct);
+                track.Add(fill);
+
+                objCard.Add(objTop);
+                objCard.Add(track);
+                _traderContractDossierContent.Add(objCard);
+            }
+
+            // Rewards
+            var rewardHeading = new Label("BELOHNUNGEN");
+            rewardHeading.AddToClassList("contracts-section-heading");
+            rewardHeading.AddToClassList("contracts-section-heading-spacer");
+            _traderContractDossierContent.Add(rewardHeading);
+
+            var rewardChips = new VisualElement();
+            rewardChips.AddToClassList("contract-rewards-summary");
+
+            var crChip = new Label(string.Format(CultureInfo.InvariantCulture, "+{0} CR", def.RewardCredits));
+            crChip.AddToClassList("contract-reward-chip");
+            crChip.AddToClassList("contract-reward-chip-amber");
+            rewardChips.Add(crChip);
+
+            var xpChip = new Label(string.Format(CultureInfo.InvariantCulture, "+{0} XP", def.RewardXp));
+            xpChip.AddToClassList("contract-reward-chip");
+            xpChip.AddToClassList("contract-reward-chip-moss");
+            rewardChips.Add(xpChip);
+
+            var repChip = new Label(string.Format(CultureInfo.InvariantCulture, "+{0} RP · +1 Auftrag", def.RewardReputationPoints));
+            repChip.AddToClassList("contract-reward-chip");
+            rewardChips.Add(repChip);
+            _traderContractDossierContent.Add(rewardChips);
+
+            if (!string.IsNullOrWhiteSpace(def.UnlocksTraderOfferId))
+            {
+                string unlockedLabel = def.UnlocksTraderOfferId;
+                TraderOfferDefinition offer = activeTrader != null ? activeTrader.FindOffer(def.UnlocksTraderOfferId) : null;
+                if (offer != null)
+                {
+                    unlockedLabel = offer.BundleQuantity > 1
+                        ? string.Format(CultureInfo.InvariantCulture, "{0}× {1}", offer.BundleQuantity, iCfg.GetDisplayName(offer.ItemId))
+                        : iCfg.GetDisplayName(offer.ItemId);
+                }
+
+                var callout = new Label(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "SCHALTET EXKLUSIV-ANGEBOT FREI: {0}",
+                    unlockedLabel));
+                callout.AddToClassList("contract-milestone-callout");
+                _traderContractDossierContent.Add(callout);
+            }
+
+            if (def.RewardItems.Count > 0)
+            {
+                var itemsRow = new VisualElement();
+                itemsRow.AddToClassList("contract-reward-items-row");
+                for (int i = 0; i < def.RewardItems.Count; i++)
+                {
+                    ItemStack reward = def.RewardItems[i];
+                    bool hasDef = iCfg.TryGetItem(reward.ItemId, out ItemDefinition itemDef);
+                    ItemCategory cat = hasDef ? itemDef.Category : ItemCategory.Loot;
+
+                    var itemChip = new VisualElement();
+                    itemChip.AddToClassList("contract-reward-item-chip");
+
+                    var icon = new VisualElement();
+                    icon.AddToClassList("contract-reward-item-icon");
+                    Texture2D tex = ResolveItemIcon(reward.ItemId, cat);
+                    if (tex != null) icon.style.backgroundImage = new StyleBackground(tex);
+
+                    var itemName = new Label(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0}× {1}",
+                        reward.Quantity,
+                        hasDef ? itemDef.DisplayName : reward.ItemId));
+                    itemName.AddToClassList("contract-reward-item-name");
+
+                    itemChip.Add(icon);
+                    itemChip.Add(itemName);
+                    itemsRow.Add(itemChip);
+                }
+
+                _traderContractDossierContent.Add(itemsRow);
+            }
+
+            // Action buttons state
+            bool showAccept = eval.Status == ContractAvailabilityStatus.Available;
+            bool showActiveActions = eval.Status == ContractAvailabilityStatus.Active || eval.Status == ContractAvailabilityStatus.ReadyToClaim;
+
+            SetVisible(_contractAcceptBtn, showAccept);
+            SetVisible(_contractClaimBtn, showActiveActions);
+            SetVisible(_contractAbandonBtn, showActiveActions);
+
+            if (_contractAcceptBtn != null && showAccept)
+            {
+                _contractAcceptBtn.text = "ANNEHMEN";
+                _contractAcceptBtn.SetEnabled(eval.CanAccept);
+                _contractAcceptBtn.tooltip = eval.CanAccept ? string.Empty : eval.ReasonMessageDe;
+            }
+
+            if (_contractClaimBtn != null && showActiveActions)
+            {
+                _contractClaimBtn.text = "ABSCHLIESSEN";
+                _contractClaimBtn.SetEnabled(eval.CanClaim);
+                _contractClaimBtn.tooltip = eval.CanClaim ? string.Empty : eval.ReasonMessageDe;
+            }
+
+            if (_contractAbandonBtn != null && showActiveActions)
+            {
+                _contractAbandonBtn.text = "ABBRECHEN";
+                _contractAbandonBtn.SetEnabled(true);
+            }
+
+            if (_traderContractActionHint != null)
+            {
+                _traderContractActionHint.RemoveFromClassList("contract-action-hint-done");
+                string hint = string.Empty;
+                if (eval.Status == ContractAvailabilityStatus.Completed)
+                {
+                    hint = "✓ Dieser Story-Auftrag ist abgeschlossen.";
+                    _traderContractActionHint.AddToClassList("contract-action-hint-done");
+                }
+                else if (eval.Status == ContractAvailabilityStatus.Locked)
+                {
+                    hint = eval.ReasonMessageDe;
+                }
+                else if (showAccept && !eval.CanAccept)
+                {
+                    hint = eval.ReasonMessageDe;
+                }
+                else if (showActiveActions && !eval.CanClaim)
+                {
+                    hint = eval.ReasonMessageDe;
+                }
+
+                SetVisible(_traderContractActionHint, !string.IsNullOrWhiteSpace(hint));
+                _traderContractActionHint.text = hint;
+            }
+        }
+
+        private static ContractDefinition FindContractInLists(
+            string contractId,
+            List<ContractDefinition> storyList,
+            List<ContractDefinition> repeatableList)
+        {
+            if (string.IsNullOrWhiteSpace(contractId))
+            {
+                return null;
+            }
+
+            for (int i = 0; i < storyList.Count; i++)
+            {
+                if (string.Equals(storyList[i].ContractId, contractId, StringComparison.Ordinal))
+                {
+                    return storyList[i];
+                }
+            }
+
+            for (int i = 0; i < repeatableList.Count; i++)
+            {
+                if (string.Equals(repeatableList[i].ContractId, contractId, StringComparison.Ordinal))
+                {
+                    return repeatableList[i];
+                }
+            }
+
+            return null;
+        }
+
+        private static ContractDefinition PickDefaultContract(
+            PlayerProfileState profile,
+            List<ContractDefinition> storyList,
+            List<ContractDefinition> repeatableList,
+            ContractCatalogConfig cCfg,
+            TraderCatalogConfig tCfg,
+            ItemsAndLoadoutsConfig iCfg)
+        {
+            ContractDefinition firstActive = null;
+            ContractDefinition firstAvailableStory = null;
+
+            for (int i = 0; i < storyList.Count; i++)
+            {
+                ContractEvaluation eval = ContractService.EvaluateContract(profile, storyList[i].ContractId, cCfg, tCfg, iCfg);
+                if (eval.Status == ContractAvailabilityStatus.ReadyToClaim) return storyList[i];
+                if (eval.Status == ContractAvailabilityStatus.Active && firstActive == null) firstActive = storyList[i];
+                if (eval.Status == ContractAvailabilityStatus.Available && firstAvailableStory == null) firstAvailableStory = storyList[i];
+            }
+
+            for (int i = 0; i < repeatableList.Count; i++)
+            {
+                ContractEvaluation eval = ContractService.EvaluateContract(profile, repeatableList[i].ContractId, cCfg, tCfg, iCfg);
+                if (eval.Status == ContractAvailabilityStatus.ReadyToClaim) return repeatableList[i];
+                if (eval.Status == ContractAvailabilityStatus.Active && firstActive == null) firstActive = repeatableList[i];
+            }
+
+            if (firstActive != null) return firstActive;
+            if (firstAvailableStory != null) return firstAvailableStory;
+            if (repeatableList.Count > 0) return repeatableList[0];
+            return storyList.Count > 0 ? storyList[0] : null;
+        }
+
+        private static string FormatContractSectorBadge(string primarySectorId, SectorCatalogConfig sCfg)
+        {
+            if (string.IsNullOrWhiteSpace(primarySectorId))
+            {
+                return "BELIEBIG";
+            }
+
+            SectorDefinition sec = sCfg != null ? sCfg.FindById(primarySectorId) : null;
+            return sec != null && !string.IsNullOrWhiteSpace(sec.Code)
+                ? sec.Code
+                : primarySectorId.ToUpperInvariant();
+        }
+
+        private static string GetContractStatusLabelDe(ContractAvailabilityStatus status)
+        {
+            return status switch
+            {
+                ContractAvailabilityStatus.ReadyToClaim => "ABGABEREIT",
+                ContractAvailabilityStatus.Active => "AKTIV",
+                ContractAvailabilityStatus.Available => "VERFÜGBAR",
+                ContractAvailabilityStatus.Completed => "ERLEDIGT",
+                _ => "GESPERRT"
+            };
+        }
+
+        private static string GetContractPillClass(ContractAvailabilityStatus status)
+        {
+            return status switch
+            {
+                ContractAvailabilityStatus.ReadyToClaim => "contract-pill-ready",
+                ContractAvailabilityStatus.Active => "contract-pill-active",
+                ContractAvailabilityStatus.Available => "contract-pill-available",
+                ContractAvailabilityStatus.Completed => "contract-pill-completed",
+                _ => "contract-pill-locked"
+            };
+        }
+
+        private static string GetContractRowStatusClass(ContractAvailabilityStatus status)
+        {
+            return status switch
+            {
+                ContractAvailabilityStatus.ReadyToClaim => "contract-list-row-ready",
+                ContractAvailabilityStatus.Active => "contract-list-row-active",
+                ContractAvailabilityStatus.Available => "contract-list-row-available",
+                ContractAvailabilityStatus.Completed => "contract-list-row-completed",
+                _ => "contract-list-row-locked"
+            };
         }
 
         private void RenderCraftingView()

@@ -1,0 +1,1515 @@
+{
+  "storyContracts": [
+    {
+      "contractId": "contract_medic_01",
+      "traderId": "trader_medic",
+      "titleDe": "Inventur in der Linden-Apotheke",
+      "descriptionDe": "Prüfe den Zustand der Linden-Apotheke in Sektor 01 und kehre lebend mit den Aufzeichnungen zurück.",
+      "isRepeatable": false,
+      "chainOrder": 1,
+      "prerequisiteContractId": "",
+      "primarySectorId": "sector_01_lindenstrasse",
+      "requiresVehicle": false,
+      "isNightContract": false,
+      "rewardCredits": 160,
+      "rewardXp": 120,
+      "rewardReputationPoints": 25,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "med_bandage", "quantity": 2 },
+        { "itemId": "loot_med_kit", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_visit_apotheke",
+          "type": "VisitPoi",
+          "descriptionDe": "Linden-Apotheke in Sektor 01 aufsuchen und lebend extrahieren",
+          "targetId": "poi_linden_apotheke",
+          "targetDisplayName": "Linden-Apotheke",
+          "sectorId": "sector_01_lindenstrasse",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "contractId": "contract_medic_02",
+      "traderId": "trader_medic",
+      "titleDe": "Grundversorgung für den Sanitätsraum",
+      "descriptionDe": "Die Vorräte schwinden. Liefere steriles Material und Verbandszeug direkt aus deinem Stash ab.",
+      "isRepeatable": false,
+      "chainOrder": 2,
+      "prerequisiteContractId": "contract_medic_01",
+      "primarySectorId": "sector_01_lindenstrasse",
+      "requiresVehicle": false,
+      "isNightContract": false,
+      "rewardCredits": 220,
+      "rewardXp": 160,
+      "rewardReputationPoints": 35,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "loot_med_kit", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_deliver_med_supplies",
+          "type": "DeliverItems",
+          "descriptionDe": "2× Medizin-Chemikalien abgeben",
+          "targetId": "loot_med_supplies",
+          "targetDisplayName": "Medizin-Chemikalien",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 2
+        },
+        {
+          "objectiveId": "obj_deliver_bandages",
+          "type": "DeliverItems",
+          "descriptionDe": "2× Verband abgeben",
+          "targetId": "med_bandage",
+          "targetDisplayName": "Verband",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 2
+        }
+      ]
+    },
+    {
+      "contractId": "contract_medic_03",
+      "traderId": "trader_medic",
+      "titleDe": "Das Not-Lazarett in der Turnhalle",
+      "descriptionDe": "In der Altstadt gab es ein Feldlazarett. Sichere den Weg und schau in der Turnhalle nach intakten Seren.",
+      "isRepeatable": false,
+      "chainOrder": 3,
+      "prerequisiteContractId": "contract_medic_02",
+      "primarySectorId": "sector_02_altstadt",
+      "requiresVehicle": false,
+      "isNightContract": false,
+      "rewardCredits": 310,
+      "rewardXp": 240,
+      "rewardReputationPoints": 45,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "loot_med_kit", "quantity": 1 },
+        { "itemId": "loot_med_supplies", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_visit_lazarett",
+          "type": "VisitPoi",
+          "descriptionDe": "Turnhalle (Not-Lazarett) in Sektor 02 erreichen und extrahieren",
+          "targetId": "poi_turnhalle_lazarett",
+          "targetDisplayName": "Turnhalle (Not-Lazarett)",
+          "sectorId": "sector_02_altstadt",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "obj_kill_zombies_s02",
+          "type": "KillZombies",
+          "descriptionDe": "8 Infizierte in Sektor 02 ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_02_altstadt",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 8
+        }
+      ]
+    },
+    {
+      "contractId": "contract_medic_04",
+      "traderId": "trader_medic",
+      "titleDe": "Proben aus dem Klärwerk-Labor",
+      "descriptionDe": "Wir brauchen Wasser- und Gewebeproben vom Klärwerk. Achte auf schwere Bruiser vor dem Betriebsgebäude.",
+      "isRepeatable": false,
+      "chainOrder": 4,
+      "prerequisiteContractId": "contract_medic_03",
+      "primarySectorId": "sector_03_klaerwerk",
+      "requiresVehicle": false,
+      "isNightContract": false,
+      "rewardCredits": 420,
+      "rewardXp": 320,
+      "rewardReputationPoints": 55,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "med_antidote", "quantity": 1 },
+        { "itemId": "loot_med_kit", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_visit_klaerwerk_labor",
+          "type": "VisitPoi",
+          "descriptionDe": "Klärwerk Betriebsgebäude & Labor aufsuchen und extrahieren",
+          "targetId": "poi_klaerwerk_labor",
+          "targetDisplayName": "Klärwerk Betriebsgebäude & Labor",
+          "sectorId": "sector_03_klaerwerk",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "obj_kill_bruisers_s03",
+          "type": "KillZombies",
+          "descriptionDe": "2 Bruiser in Sektor 03 ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_03_klaerwerk",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "Bruiser",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 2
+        }
+      ]
+    },
+    {
+      "contractId": "contract_medic_05",
+      "traderId": "trader_medic",
+      "titleDe": "St. Elisabeth: Hochrisiko-Daten",
+      "descriptionDe": "Fahre mit dem Einsatzfahrzeug zur Klinik. Im Hauptbau liegen Patientenakten über die neuen Mutationen.",
+      "isRepeatable": false,
+      "chainOrder": 5,
+      "prerequisiteContractId": "contract_medic_04",
+      "primarySectorId": "sector_04_klinik",
+      "requiresVehicle": true,
+      "isNightContract": false,
+      "rewardCredits": 580,
+      "rewardXp": 440,
+      "rewardReputationPoints": 70,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "med_antidote", "quantity": 1 },
+        { "itemId": "loot_med_supplies", "quantity": 2 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_visit_klinik_hauptbau",
+          "type": "VisitPoi",
+          "descriptionDe": "St. Elisabeth Hauptbau in Sektor 04 aufsuchen und extrahieren",
+          "targetId": "poi_klinik_hauptbau",
+          "targetDisplayName": "St. Elisabeth Hauptbau",
+          "sectorId": "sector_04_klinik",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "obj_kill_howlers_s04",
+          "type": "KillZombies",
+          "descriptionDe": "2 Howler in Sektor 04 ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_04_klinik",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "Howler",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 2
+        },
+        {
+          "objectiveId": "obj_kill_crawlers_s04",
+          "type": "KillZombies",
+          "descriptionDe": "3 Crawler in Sektor 04 ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_04_klinik",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "Crawler",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 3
+        }
+      ]
+    },
+    {
+      "contractId": "contract_medic_06",
+      "traderId": "trader_medic",
+      "titleDe": "Serum-Synthese im Chemiepark",
+      "descriptionDe": "Der letzte Schritt für eine stabile Gegenmittel-Charge: Dringe ins Synthese-Labor vor und entkomme aus Sektor 06.",
+      "isRepeatable": false,
+      "chainOrder": 6,
+      "prerequisiteContractId": "contract_medic_05",
+      "primarySectorId": "sector_06_chemiepark",
+      "requiresVehicle": true,
+      "isNightContract": false,
+      "rewardCredits": 850,
+      "rewardXp": 650,
+      "rewardReputationPoints": 100,
+      "unlocksTraderOfferId": "medic_serum_bundle",
+      "rewardItems": [
+        { "itemId": "med_antidote", "quantity": 2 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_visit_serum_labor",
+          "type": "VisitPoi",
+          "descriptionDe": "Synthese- & Serum-Labor in Sektor 06 erreichen und extrahieren",
+          "targetId": "poi_serum_labor",
+          "targetDisplayName": "Synthese- & Serum-Labor",
+          "sectorId": "sector_06_chemiepark",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "obj_extract_s06_medic",
+          "type": "ExtractFromSector",
+          "descriptionDe": "Lebend aus Sektor 06 (Chemiepark) extrahieren",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_06_chemiepark",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "contractId": "contract_tech_01",
+      "traderId": "trader_tech",
+      "titleDe": "Werkzeug-Inspektion an der Lindenstraße",
+      "descriptionDe": "Sieh in der KFZ-Werkstatt nach der Hebebühne und bring mir brauchbaren Metallschrott für den Bunker.",
+      "isRepeatable": false,
+      "chainOrder": 1,
+      "prerequisiteContractId": "",
+      "primarySectorId": "sector_01_lindenstrasse",
+      "requiresVehicle": false,
+      "isNightContract": false,
+      "rewardCredits": 180,
+      "rewardXp": 130,
+      "rewardReputationPoints": 25,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "ammo_9mm", "quantity": 12 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_visit_kfz",
+          "type": "VisitPoi",
+          "descriptionDe": "KFZ-Werkstatt & Gewerbehof in Sektor 01 aufsuchen und extrahieren",
+          "targetId": "poi_kfz_werkstatt",
+          "targetDisplayName": "KFZ-Werkstatt & Gewerbehof",
+          "sectorId": "sector_01_lindenstrasse",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "obj_deliver_scrap",
+          "type": "DeliverItems",
+          "descriptionDe": "3× Metallschrott abgeben",
+          "targetId": "loot_scrap_metal",
+          "targetDisplayName": "Metallschrott",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 3
+        }
+      ]
+    },
+    {
+      "contractId": "contract_tech_02",
+      "traderId": "trader_tech",
+      "titleDe": "Schaltkreise vom Schlosser-Hof",
+      "descriptionDe": "Prüfe das Eisenwarengeschäft im Süden der Altstadt und liefere Elektronik-Teile für unsere Messgeräte.",
+      "isRepeatable": false,
+      "chainOrder": 2,
+      "prerequisiteContractId": "contract_tech_01",
+      "primarySectorId": "sector_02_altstadt",
+      "requiresVehicle": false,
+      "isNightContract": false,
+      "rewardCredits": 290,
+      "rewardXp": 220,
+      "rewardReputationPoints": 35,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "mod_red_dot", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_visit_eisenwaren",
+          "type": "VisitPoi",
+          "descriptionDe": "Eisenwaren & Schlosser-Hof in Sektor 02 erreichen und extrahieren",
+          "targetId": "poi_eisenwaren_sued",
+          "targetDisplayName": "Eisenwaren & Schlosser-Hof",
+          "sectorId": "sector_02_altstadt",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "obj_deliver_electronics_02",
+          "type": "DeliverItems",
+          "descriptionDe": "2× Elektronik-Teile abgeben",
+          "targetId": "loot_electronics",
+          "targetDisplayName": "Elektronik-Teile",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 2
+        }
+      ]
+    },
+    {
+      "contractId": "contract_tech_03",
+      "traderId": "trader_tech",
+      "titleDe": "Notstrom-Brücke im Klärwerk",
+      "descriptionDe": "Kartiere Pumpwerk und Trafohaus im Klärwerk. Danach besorge ich dir Kraftstoff und Fahrzeugteile für die Außen-Sektoren.",
+      "isRepeatable": false,
+      "chainOrder": 3,
+      "prerequisiteContractId": "contract_tech_02",
+      "primarySectorId": "sector_03_klaerwerk",
+      "requiresVehicle": false,
+      "isNightContract": false,
+      "rewardCredits": 380,
+      "rewardXp": 290,
+      "rewardReputationPoints": 50,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "loot_fuel_canister", "quantity": 1 },
+        { "itemId": "loot_vehicle_parts", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_visit_pumpwerk",
+          "type": "VisitPoi",
+          "descriptionDe": "Pumpwerk & Rechenhalle in Sektor 03 aufsuchen und extrahieren",
+          "targetId": "poi_pumpwerk_rechen",
+          "targetDisplayName": "Pumpwerk & Rechenhalle",
+          "sectorId": "sector_03_klaerwerk",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "obj_visit_trafo_nord",
+          "type": "VisitPoi",
+          "descriptionDe": "Trafo- & Notstromhaus Nord in Sektor 03 aufsuchen und extrahieren",
+          "targetId": "poi_trafo_nord",
+          "targetDisplayName": "Trafo- & Notstromhaus Nord",
+          "sectorId": "sector_03_klaerwerk",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "contractId": "contract_tech_04",
+      "traderId": "trader_tech",
+      "titleDe": "Die Plünderer horten unsere Ersatzteile",
+      "descriptionDe": "Irgendwo in den Sperrzonen haben Raider unsere Technik in einer verschlossenen Truhe versteckt. Knack ihren Außenposten.",
+      "isRepeatable": false,
+      "chainOrder": 4,
+      "prerequisiteContractId": "contract_tech_03",
+      "primarySectorId": "",
+      "requiresVehicle": false,
+      "isNightContract": false,
+      "rewardCredits": 460,
+      "rewardXp": 340,
+      "rewardReputationPoints": 60,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "loot_electronics", "quantity": 1 },
+        { "itemId": "loot_scrap_metal", "quantity": 3 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_open_chest_any",
+          "type": "OpenOutpostChest",
+          "descriptionDe": "1 verschlossene Raider-Truhe in einem beliebigen Sektor öffnen",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "contractId": "contract_tech_05",
+      "traderId": "trader_tech",
+      "titleDe": "Funkrelais am Güterbahnhof",
+      "descriptionDe": "Erreiche den Stellwerk-Turm in Sektor 05 und liefere Elektronik sowie Fahrzeugteile für das Langstrecken-Relais.",
+      "isRepeatable": false,
+      "chainOrder": 5,
+      "prerequisiteContractId": "contract_tech_04",
+      "primarySectorId": "sector_05_bahnhof",
+      "requiresVehicle": true,
+      "isNightContract": false,
+      "rewardCredits": 640,
+      "rewardXp": 480,
+      "rewardReputationPoints": 75,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "loot_fuel_canister", "quantity": 1 },
+        { "itemId": "mod_suppressor", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_visit_stellwerk",
+          "type": "VisitPoi",
+          "descriptionDe": "Stellwerk-Turm & Funkzentrale in Sektor 05 aufsuchen und extrahieren",
+          "targetId": "poi_stellwerk",
+          "targetDisplayName": "Stellwerk-Turm & Funkzentrale",
+          "sectorId": "sector_05_bahnhof",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "obj_deliver_electronics_05",
+          "type": "DeliverItems",
+          "descriptionDe": "2× Elektronik-Teile abgeben",
+          "targetId": "loot_electronics",
+          "targetDisplayName": "Elektronik-Teile",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 2
+        },
+        {
+          "objectiveId": "obj_deliver_veh_parts_05",
+          "type": "DeliverItems",
+          "descriptionDe": "1× Fahrzeugteile abgeben",
+          "targetId": "loot_vehicle_parts",
+          "targetDisplayName": "Fahrzeugteile",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "contractId": "contract_tech_06",
+      "traderId": "trader_tech",
+      "titleDe": "Reaktor-Telemetrie im Chemiepark",
+      "descriptionDe": "Kundschafte Reaktorhalle und Leitstand in Sektor 06 aus, um unsere Treibstoff-Reserven dauerhaft zu sichern.",
+      "isRepeatable": false,
+      "chainOrder": 6,
+      "prerequisiteContractId": "contract_tech_05",
+      "primarySectorId": "sector_06_chemiepark",
+      "requiresVehicle": true,
+      "isNightContract": false,
+      "rewardCredits": 900,
+      "rewardXp": 700,
+      "rewardReputationPoints": 100,
+      "unlocksTraderOfferId": "tech_fuel_bundle",
+      "rewardItems": [
+        { "itemId": "loot_fuel_canister", "quantity": 1 },
+        { "itemId": "loot_vehicle_parts", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_visit_reaktorhalle",
+          "type": "VisitPoi",
+          "descriptionDe": "Reaktorhalle & Prozess-Anlage in Sektor 06 aufsuchen und extrahieren",
+          "targetId": "poi_reaktorhalle",
+          "targetDisplayName": "Reaktorhalle & Prozess-Anlage",
+          "sectorId": "sector_06_chemiepark",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "obj_visit_leitstand",
+          "type": "VisitPoi",
+          "descriptionDe": "Werks-Leitstand & Kontrollzentrum in Sektor 06 aufsuchen und extrahieren",
+          "targetId": "poi_leitstand",
+          "targetDisplayName": "Werks-Leitstand & Kontrollzentrum",
+          "sectorId": "sector_06_chemiepark",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "contractId": "contract_qm_01",
+      "traderId": "trader_quartermaster",
+      "titleDe": "Säuberung an der Lindenstraße",
+      "descriptionDe": "Beweise, dass du einen Korridor offen halten kannst: Dezimiere die Infizierten in Sektor 01 und melde dich zurück.",
+      "isRepeatable": false,
+      "chainOrder": 1,
+      "prerequisiteContractId": "",
+      "primarySectorId": "sector_01_lindenstrasse",
+      "requiresVehicle": false,
+      "isNightContract": false,
+      "rewardCredits": 190,
+      "rewardXp": 140,
+      "rewardReputationPoints": 25,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "ammo_9mm", "quantity": 24 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_kill_zombies_s01",
+          "type": "KillZombies",
+          "descriptionDe": "8 Infizierte in Sektor 01 ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_01_lindenstrasse",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 8
+        },
+        {
+          "objectiveId": "obj_extract_s01_qm",
+          "type": "ExtractFromSector",
+          "descriptionDe": "Lebend aus Sektor 01 extrahieren",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_01_lindenstrasse",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "contractId": "contract_qm_02",
+      "traderId": "trader_quartermaster",
+      "titleDe": "Schnelle Ziele in der Altstadt",
+      "descriptionDe": "Runner machen den Spähern die Hölle heiß, und Raider bedrängen unsere Routen. Räum auf.",
+      "isRepeatable": false,
+      "chainOrder": 2,
+      "prerequisiteContractId": "contract_qm_01",
+      "primarySectorId": "sector_02_altstadt",
+      "requiresVehicle": false,
+      "isNightContract": false,
+      "rewardCredits": 320,
+      "rewardXp": 250,
+      "rewardReputationPoints": 40,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "ammo_12g", "quantity": 12 },
+        { "itemId": "ammo_9mm", "quantity": 24 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_kill_runners_s02",
+          "type": "KillZombies",
+          "descriptionDe": "5 Runner in Sektor 02 ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_02_altstadt",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "Runner",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 5
+        },
+        {
+          "objectiveId": "obj_kill_raiders_02",
+          "type": "KillRaiders",
+          "descriptionDe": "2 Raider (beliebiger Sektor) ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 2
+        }
+      ]
+    },
+    {
+      "contractId": "contract_qm_03",
+      "traderId": "trader_quartermaster",
+      "titleDe": "Enthauptungsschlag gegen Plünderer",
+      "descriptionDe": "Ohne ihre Anführer bricht die Koordination der Raider zusammen. Schalte einen Leader und seinen Trupp aus.",
+      "isRepeatable": false,
+      "chainOrder": 3,
+      "prerequisiteContractId": "contract_qm_02",
+      "primarySectorId": "sector_01_lindenstrasse",
+      "requiresVehicle": false,
+      "isNightContract": false,
+      "rewardCredits": 450,
+      "rewardXp": 340,
+      "rewardReputationPoints": 55,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "ammo_556", "quantity": 24 },
+        { "itemId": "mod_muzzle_brake", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_kill_leader_03",
+          "type": "KillRaiders",
+          "descriptionDe": "1 Raider-Anführer (Leader) ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "Leader",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "obj_kill_raiders_03",
+          "type": "KillRaiders",
+          "descriptionDe": "4 Raider (beliebiger Sektor) ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 4
+        }
+      ]
+    },
+    {
+      "contractId": "contract_qm_04",
+      "traderId": "trader_quartermaster",
+      "titleDe": "Gepanzerte Bedrohung am Checkpoint",
+      "descriptionDe": "Am Güterbahnhof patrouillieren gepanzerte Riot-Infizierte. Brich sie und erkunde das Militär-Kommando.",
+      "isRepeatable": false,
+      "chainOrder": 4,
+      "prerequisiteContractId": "contract_qm_03",
+      "primarySectorId": "sector_05_bahnhof",
+      "requiresVehicle": true,
+      "isNightContract": false,
+      "rewardCredits": 620,
+      "rewardXp": 460,
+      "rewardReputationPoints": 70,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "ammo_762", "quantity": 20 },
+        { "itemId": "mod_scope_3x", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_kill_riot_r4",
+          "type": "KillZombies",
+          "descriptionDe": "3 Riot-Infizierte in Hochrisiko-Sektoren (Risiko 4+) ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "",
+          "minSectorRiskLevel": 4,
+          "enemyArchetype": "Riot",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 3
+        },
+        {
+          "objectiveId": "obj_visit_checkpoint_cmd",
+          "type": "VisitPoi",
+          "descriptionDe": "Militär-Checkpoint Kommando in Sektor 05 aufsuchen und extrahieren",
+          "targetId": "poi_checkpoint_kommando",
+          "targetDisplayName": "Militär-Checkpoint Kommando",
+          "sectorId": "sector_05_bahnhof",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "contractId": "contract_qm_05",
+      "traderId": "trader_quartermaster",
+      "titleDe": "[NACHT] Schwarze Operation",
+      "descriptionDe": "Die Infizierten sind nachts aggressiver, doch wir brauchen Kampferfahrung im Dunkeln. Überlebe einen Nacht-Einsatz in Sektor 04–06.",
+      "isRepeatable": false,
+      "chainOrder": 5,
+      "prerequisiteContractId": "contract_qm_04",
+      "primarySectorId": "sector_04_klinik",
+      "requiresVehicle": true,
+      "isNightContract": true,
+      "rewardCredits": 780,
+      "rewardXp": 600,
+      "rewardReputationPoints": 85,
+      "unlocksTraderOfferId": "",
+      "rewardItems": [
+        { "itemId": "ammo_556", "quantity": 30 },
+        { "itemId": "med_antidote", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_extract_night_r4",
+          "type": "ExtractFromSector",
+          "descriptionDe": "Nachts aus einem Hochrisiko-Sektor (Risiko 4+) extrahieren",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "",
+          "minSectorRiskLevel": 4,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": true,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "obj_kill_zombies_night_r4",
+          "type": "KillZombies",
+          "descriptionDe": "10 Infizierte nachts in Hochrisiko-Sektoren (Risiko 4+) ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "",
+          "minSectorRiskLevel": 4,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": true,
+          "requiredCount": 10
+        }
+      ]
+    },
+    {
+      "contractId": "contract_qm_06",
+      "traderId": "trader_quartermaster",
+      "titleDe": "Endgültige Bereinigung der Außenlinie",
+      "descriptionDe": "Stelle einen Raider-Anführer in den äußeren Sektoren und sichere seine Beutetruhe. Das schaltet meine .308-Reservepakete frei.",
+      "isRepeatable": false,
+      "chainOrder": 6,
+      "prerequisiteContractId": "contract_qm_05",
+      "primarySectorId": "sector_06_chemiepark",
+      "requiresVehicle": true,
+      "isNightContract": false,
+      "rewardCredits": 980,
+      "rewardXp": 760,
+      "rewardReputationPoints": 100,
+      "unlocksTraderOfferId": "qm_sniper_ammo_pack",
+      "rewardItems": [
+        { "itemId": "ammo_308", "quantity": 15 },
+        { "itemId": "mod_scope_6x", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "obj_kill_leader_r4",
+          "type": "KillRaiders",
+          "descriptionDe": "1 Raider-Anführer (Leader) in Sektor Risiko 4+ ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "",
+          "minSectorRiskLevel": 4,
+          "enemyArchetype": "",
+          "raiderRole": "Leader",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "obj_open_chest_r4",
+          "type": "OpenOutpostChest",
+          "descriptionDe": "1 Raider-Truhe in einem Sektor Risiko 4+ öffnen",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "",
+          "minSectorRiskLevel": 4,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    }
+  ],
+  "repeatableTemplates": [
+    {
+      "templateId": "tpl_medic_s01_chem_delivery",
+      "traderId": "trader_medic",
+      "titleDe": "Sterile Reagenzien gesucht",
+      "descriptionDe": "Liefere 2× Medizin-Chemikalien aus dem Stash für laufende Serum-Tests.",
+      "primarySectorId": "sector_01_lindenstrasse",
+      "requiresVehicle": false,
+      "allowNightVariant": false,
+      "baseRewardCredits": 165,
+      "baseRewardXp": 115,
+      "rewardReputationPoints": 18,
+      "rewardItems": [
+        { "itemId": "med_bandage", "quantity": 2 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_del_chem",
+          "type": "DeliverItems",
+          "descriptionDe": "2× Medizin-Chemikalien abgeben",
+          "targetId": "loot_med_supplies",
+          "targetDisplayName": "Medizin-Chemikalien",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 2
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_medic_s02_markt_apotheke",
+      "traderId": "trader_medic",
+      "titleDe": "Apotheken-Kontrolle Altstadt",
+      "descriptionDe": "Sieh in der Markt-Apotheke nach frischen Vorräten und extrahiere lebend.",
+      "primarySectorId": "sector_02_altstadt",
+      "requiresVehicle": false,
+      "allowNightVariant": true,
+      "baseRewardCredits": 220,
+      "baseRewardXp": 165,
+      "rewardReputationPoints": 22,
+      "rewardItems": [
+        { "itemId": "loot_med_kit", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_visit_markt_apo",
+          "type": "VisitPoi",
+          "descriptionDe": "Markt-Apotheke & Drogerie aufsuchen und extrahieren",
+          "targetId": "poi_markt_apotheke",
+          "targetDisplayName": "Markt-Apotheke & Drogerie",
+          "sectorId": "sector_02_altstadt",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_medic_s03_triage_clear",
+      "traderId": "trader_medic",
+      "titleDe": "Triage-Route sichern",
+      "descriptionDe": "Erreiche das Kleingarten-Vereinsheim in Sektor 03 und dezimiere die Infizierten.",
+      "primarySectorId": "sector_03_klaerwerk",
+      "requiresVehicle": false,
+      "allowNightVariant": true,
+      "baseRewardCredits": 260,
+      "baseRewardXp": 195,
+      "rewardReputationPoints": 25,
+      "rewardItems": [
+        { "itemId": "loot_water_bottle", "quantity": 2 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_visit_triage",
+          "type": "VisitPoi",
+          "descriptionDe": "Kleingarten-Vereinsheim & Sanitätszelt aufsuchen und extrahieren",
+          "targetId": "poi_vereinsheim_triage",
+          "targetDisplayName": "Kleingarten-Vereinsheim & Sanitätszelt",
+          "sectorId": "sector_03_klaerwerk",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "rep_kill_s03",
+          "type": "KillZombies",
+          "descriptionDe": "5 Infizierte in Sektor 03 ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_03_klaerwerk",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 5
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_medic_s04_pathologie",
+      "traderId": "trader_medic",
+      "titleDe": "Isolations-Abstrich Klinik",
+      "descriptionDe": "Sammle Diagnosedaten in der Pathologie von Sektor 04 und kehre lebend zurück.",
+      "primarySectorId": "sector_04_klinik",
+      "requiresVehicle": true,
+      "allowNightVariant": true,
+      "baseRewardCredits": 360,
+      "baseRewardXp": 270,
+      "rewardReputationPoints": 30,
+      "rewardItems": [
+        { "itemId": "loot_med_kit", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_visit_patho",
+          "type": "VisitPoi",
+          "descriptionDe": "Pathologie & Isolations-Labor aufsuchen und extrahieren",
+          "targetId": "poi_pathologie_labor",
+          "targetDisplayName": "Pathologie & Isolations-Labor",
+          "sectorId": "sector_04_klinik",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_medic_s05_feldlazarett",
+      "traderId": "trader_medic",
+      "titleDe": "Feld-Lazarett Güterbahnhof",
+      "descriptionDe": "Überprüfe die Triage am Güterbahnhof und entkomme sicher aus Sektor 05.",
+      "primarySectorId": "sector_05_bahnhof",
+      "requiresVehicle": true,
+      "allowNightVariant": true,
+      "baseRewardCredits": 390,
+      "baseRewardXp": 290,
+      "rewardReputationPoints": 32,
+      "rewardItems": [
+        { "itemId": "med_bandage", "quantity": 3 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_visit_feldlaz",
+          "type": "VisitPoi",
+          "descriptionDe": "Feld-Lazarett & Evakuierungs-Triage aufsuchen und extrahieren",
+          "targetId": "poi_feldlazarett",
+          "targetDisplayName": "Feld-Lazarett & Evakuierungs-Triage",
+          "sectorId": "sector_05_bahnhof",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "rep_ext_s05",
+          "type": "ExtractFromSector",
+          "descriptionDe": "Lebend aus Sektor 05 extrahieren",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_05_bahnhof",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_medic_s06_dekon",
+      "traderId": "trader_medic",
+      "titleDe": "Dekon-Station im Chemiepark",
+      "descriptionDe": "Prüfe die Werksfeuerwehr in Sektor 06 auf versiegelte Schutz-Bestände.",
+      "primarySectorId": "sector_06_chemiepark",
+      "requiresVehicle": true,
+      "allowNightVariant": true,
+      "baseRewardCredits": 450,
+      "baseRewardXp": 340,
+      "rewardReputationPoints": 38,
+      "rewardItems": [
+        { "itemId": "med_antidote", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_visit_dekon",
+          "type": "VisitPoi",
+          "descriptionDe": "Werksfeuerwehr & Dekon-Station aufsuchen und extrahieren",
+          "targetId": "poi_werksfeuerwehr",
+          "targetDisplayName": "Werksfeuerwehr & Dekon-Station",
+          "sectorId": "sector_06_chemiepark",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_tech_s01_scrap_delivery",
+      "traderId": "trader_tech",
+      "titleDe": "Schrott für die Werkbank",
+      "descriptionDe": "Liefere 4× Metallschrott für Reparaturen an Generatoren und Toren.",
+      "primarySectorId": "sector_01_lindenstrasse",
+      "requiresVehicle": false,
+      "allowNightVariant": false,
+      "baseRewardCredits": 175,
+      "baseRewardXp": 110,
+      "rewardReputationPoints": 18,
+      "rewardItems": [
+        { "itemId": "ammo_9mm", "quantity": 12 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_del_scrap",
+          "type": "DeliverItems",
+          "descriptionDe": "4× Metallschrott abgeben",
+          "targetId": "loot_scrap_metal",
+          "targetDisplayName": "Metallschrott",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 4
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_tech_s01_sanitaets_check",
+      "traderId": "trader_tech",
+      "titleDe": "Kabelprüfung am Süd-Checkpoint",
+      "descriptionDe": "Erkunde die Sanitätsstation am Checkpoint in Sektor 01 und extrahiere sicher.",
+      "primarySectorId": "sector_01_lindenstrasse",
+      "requiresVehicle": false,
+      "allowNightVariant": true,
+      "baseRewardCredits": 195,
+      "baseRewardXp": 150,
+      "rewardReputationPoints": 20,
+      "rewardItems": [
+        { "itemId": "loot_canned_food", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_visit_sani_sued",
+          "type": "VisitPoi",
+          "descriptionDe": "Sanitätsstation Checkpoint in Sektor 01 aufsuchen und extrahieren",
+          "targetId": "poi_sanitaetszelt_sued",
+          "targetDisplayName": "Sanitätsstation Checkpoint",
+          "sectorId": "sector_01_lindenstrasse",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_tech_any_outpost_salvage",
+      "traderId": "trader_tech",
+      "titleDe": "Bergung aus Raider-Truhe",
+      "descriptionDe": "Öffne eine verschlossene Außenposten-Truhe der Plünderer für wertvolle Bauteile.",
+      "primarySectorId": "",
+      "requiresVehicle": false,
+      "allowNightVariant": true,
+      "baseRewardCredits": 285,
+      "baseRewardXp": 215,
+      "rewardReputationPoints": 28,
+      "rewardItems": [
+        { "itemId": "loot_electronics", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_chest_any",
+          "type": "OpenOutpostChest",
+          "descriptionDe": "1 Raider-Außenposten-Truhe öffnen",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_tech_s04_energiezentrale",
+      "traderId": "trader_tech",
+      "titleDe": "Notstrom-Check in der Klinik",
+      "descriptionDe": "Untersuche die Technikzentrale in Sektor 04 und kehre lebend zurück.",
+      "primarySectorId": "sector_04_klinik",
+      "requiresVehicle": true,
+      "allowNightVariant": true,
+      "baseRewardCredits": 370,
+      "baseRewardXp": 275,
+      "rewardReputationPoints": 30,
+      "rewardItems": [
+        { "itemId": "loot_scrap_metal", "quantity": 4 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_visit_energie",
+          "type": "VisitPoi",
+          "descriptionDe": "Technikzentrale & Notstrom-Kesselhaus aufsuchen und extrahieren",
+          "targetId": "poi_energiezentrale",
+          "targetDisplayName": "Technikzentrale & Notstrom-Kesselhaus",
+          "sectorId": "sector_04_klinik",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_tech_s05_lokschuppen",
+      "traderId": "trader_tech",
+      "titleDe": "Antriebs-Ersatzteile im Lokschuppen",
+      "descriptionDe": "Sichtprüfung im Lokschuppen Süd (Sektor 05) plus Extraktion.",
+      "primarySectorId": "sector_05_bahnhof",
+      "requiresVehicle": true,
+      "allowNightVariant": true,
+      "baseRewardCredits": 410,
+      "baseRewardXp": 305,
+      "rewardReputationPoints": 34,
+      "rewardItems": [
+        { "itemId": "loot_electronics", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_visit_lokschuppen",
+          "type": "VisitPoi",
+          "descriptionDe": "Lokschuppen & Wartungsgrube Süd aufsuchen und extrahieren",
+          "targetId": "poi_lokschuppen",
+          "targetDisplayName": "Lokschuppen & Wartungsgrube Süd",
+          "sectorId": "sector_05_bahnhof",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_tech_s06_kuehlwerk",
+      "traderId": "trader_tech",
+      "titleDe": "Umspannwerk Chemiepark",
+      "descriptionDe": "Erkunde Kühlwerk & Umspannstation NO in Sektor 06 und entkomme.",
+      "primarySectorId": "sector_06_chemiepark",
+      "requiresVehicle": true,
+      "allowNightVariant": true,
+      "baseRewardCredits": 470,
+      "baseRewardXp": 355,
+      "rewardReputationPoints": 38,
+      "rewardItems": [
+        { "itemId": "loot_fuel_canister", "quantity": 1 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_visit_kuehlwerk",
+          "type": "VisitPoi",
+          "descriptionDe": "Kühlwerk & Umspannstation NO aufsuchen und extrahieren",
+          "targetId": "poi_kuehlwerk_no",
+          "targetDisplayName": "Kühlwerk & Umspannstation NO",
+          "sectorId": "sector_06_chemiepark",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_qm_s01_patrol_kill",
+      "traderId": "trader_quartermaster",
+      "titleDe": "Patrouille Lindenstraße",
+      "descriptionDe": "Schalte Infizierte in Sektor 01 aus, um die Versorgungswege frei zu halten.",
+      "primarySectorId": "sector_01_lindenstrasse",
+      "requiresVehicle": false,
+      "allowNightVariant": true,
+      "baseRewardCredits": 185,
+      "baseRewardXp": 140,
+      "rewardReputationPoints": 20,
+      "rewardItems": [
+        { "itemId": "ammo_9mm", "quantity": 18 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_kill_s01_qm",
+          "type": "KillZombies",
+          "descriptionDe": "6 Infizierte in Sektor 01 ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_01_lindenstrasse",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 6
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_qm_s02_raider_hunt",
+      "traderId": "trader_quartermaster",
+      "titleDe": "Kopfgeld: Plünderer-Trupps",
+      "descriptionDe": "Schalte 2 Raider in einem beliebigen Sektor aus.",
+      "primarySectorId": "",
+      "requiresVehicle": false,
+      "allowNightVariant": true,
+      "baseRewardCredits": 275,
+      "baseRewardXp": 210,
+      "rewardReputationPoints": 26,
+      "rewardItems": [
+        { "itemId": "ammo_12g", "quantity": 8 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_raiders_any",
+          "type": "KillRaiders",
+          "descriptionDe": "2 Raider ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 2
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_qm_s03_extract_sweep",
+      "traderId": "trader_quartermaster",
+      "titleDe": "Aufklärung am Klärwerk",
+      "descriptionDe": "Schalte 6 Infizierte in Sektor 03 aus und extrahiere lebend aus dem Klärwerk.",
+      "primarySectorId": "sector_03_klaerwerk",
+      "requiresVehicle": false,
+      "allowNightVariant": true,
+      "baseRewardCredits": 290,
+      "baseRewardXp": 220,
+      "rewardReputationPoints": 26,
+      "rewardItems": [
+        { "itemId": "ammo_9mm", "quantity": 24 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_extract_s03",
+          "type": "ExtractFromSector",
+          "descriptionDe": "Lebend aus Sektor 03 extrahieren",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_03_klaerwerk",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "rep_kill_s03_qm",
+          "type": "KillZombies",
+          "descriptionDe": "6 Infizierte in Sektor 03 ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_03_klaerwerk",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 6
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_qm_s04_highrisk_sweep",
+      "traderId": "trader_quartermaster",
+      "titleDe": "Gefahrenabwehr Risiko 4+",
+      "descriptionDe": "Beseitige 8 Infizierte in einem Hochrisiko-Sektor (04–06).",
+      "primarySectorId": "sector_04_klinik",
+      "requiresVehicle": true,
+      "allowNightVariant": true,
+      "baseRewardCredits": 385,
+      "baseRewardXp": 295,
+      "rewardReputationPoints": 32,
+      "rewardItems": [
+        { "itemId": "ammo_556", "quantity": 20 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_kill_r4",
+          "type": "KillZombies",
+          "descriptionDe": "8 Infizierte in Sektor Risiko 4+ ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "",
+          "minSectorRiskLevel": 4,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 8
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_qm_s05_raider_leader_r4",
+      "traderId": "trader_quartermaster",
+      "titleDe": "Schwerer Kopfgeld-Auftrag",
+      "descriptionDe": "Schalte einen Raider-Anführer in den äußeren Sperrzonen (Risiko 4+) aus.",
+      "primarySectorId": "sector_05_bahnhof",
+      "requiresVehicle": true,
+      "allowNightVariant": true,
+      "baseRewardCredits": 460,
+      "baseRewardXp": 350,
+      "rewardReputationPoints": 38,
+      "rewardItems": [
+        { "itemId": "ammo_762", "quantity": 15 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_leader_r4",
+          "type": "KillRaiders",
+          "descriptionDe": "1 Raider-Anführer (Leader) in Sektor Risiko 4+ ausschalten",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "",
+          "minSectorRiskLevel": 4,
+          "enemyArchetype": "",
+          "raiderRole": "Leader",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    },
+    {
+      "templateId": "tpl_qm_s06_extract_b54",
+      "traderId": "trader_quartermaster",
+      "titleDe": "Durchbruch im Chemiepark",
+      "descriptionDe": "Übernimm einen Hochrisiko-Einsatz in Sektor 06 und kehre lebend in den Bunker zurück.",
+      "primarySectorId": "sector_06_chemiepark",
+      "requiresVehicle": true,
+      "allowNightVariant": true,
+      "baseRewardCredits": 490,
+      "baseRewardXp": 375,
+      "rewardReputationPoints": 40,
+      "rewardItems": [
+        { "itemId": "ammo_308", "quantity": 10 }
+      ],
+      "objectives": [
+        {
+          "objectiveId": "rep_ext_s06",
+          "type": "ExtractFromSector",
+          "descriptionDe": "Lebend aus Sektor 06 extrahieren",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_06_chemiepark",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": true,
+          "requireNight": false,
+          "requiredCount": 1
+        },
+        {
+          "objectiveId": "rep_chest_s06",
+          "type": "OpenOutpostChest",
+          "descriptionDe": "1 Raider-Truhe in Sektor 06 öffnen",
+          "targetId": "",
+          "targetDisplayName": "",
+          "sectorId": "sector_06_chemiepark",
+          "minSectorRiskLevel": 0,
+          "enemyArchetype": "",
+          "raiderRole": "",
+          "requireExtract": false,
+          "requireNight": false,
+          "requiredCount": 1
+        }
+      ]
+    }
+  ]
+}

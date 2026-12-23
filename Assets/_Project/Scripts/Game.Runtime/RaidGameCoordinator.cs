@@ -81,6 +81,15 @@ namespace ZSE.Game.Runtime
         private ulong _reviveTargetClientId = CoopRaidParticipantState.NoReviverClientId;
         private float _clientReviveSendCooldown;
         private PlayerProgressionModifiers _activeProgressionModifiers = PlayerProgressionModifiers.Identity;
+        private RaidContractTracker _contractTracker;
+        private readonly HashSet<string> _visitedPoiIdsThisRaid = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly List<Vector3> _poiSquadPositionsBuffer = new List<Vector3>(4);
+        private readonly List<HudCompassPoiMarker> _compassPoiMarkersBuffer = new List<HudCompassPoiMarker>(8);
+        private readonly List<ContractCompassPoiTarget> _cachedCompassPoiTargets = new List<ContractCompassPoiTarget>(8);
+        private bool _contractTrackerDirty = true;
+        private float _poiVisitCheckCooldown;
+        private bool _lastPushedShowContractTracker = true;
+        private const float PoiVisitCheckIntervalSeconds = 0.35f;
 
         public HubRaidSession Session => _session;
         public InfectionState Infection => _infection;
@@ -135,6 +144,9 @@ namespace ZSE.Game.Runtime
         public bool HasValidHostSquadSpawn { get; private set; }
         public bool HasAppliedClientRaidInit { get; private set; }
         public bool ClientOutcomeRecorded => _clientOutcomeRecorded;
+        public RaidContractTracker ContractTracker => _contractTracker;
+        public ContractCatalogConfig ContractCatalog =>
+            ZseGameApp.Instance != null ? ZseGameApp.Instance.ContractCatalog : ContractCatalogConfig.Default();
 
         public int AllocateNextDynamicDropId() => _nextDynamicDropId++;
 
@@ -191,6 +203,19 @@ namespace ZSE.Game.Runtime
             }
 
             OnOutpostChestOpened?.Invoke(buildingId ?? string.Empty, Math.Max(0, itemStackCount), isNight);
+            string sectorId = ResolveActiveSectorId();
+            int riskLevel = ResolveActiveSectorRiskLevel();
+            if (_contractTracker != null && _contractTracker.RecordOutpostChestOpened(sectorId, riskLevel, isNight) > 0)
+            {
+                _contractTrackerDirty = true;
+            }
+            BroadcastOrSkipSquadContractEvent(
+                CoopSquadContractEventNetData.KindOutpostChestOpened,
+                0,
+                sectorId,
+                riskLevel,
+                string.Empty,
+                isNight);
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
             {
@@ -252,7 +277,16 @@ namespace ZSE.Game.Runtime
                 _combatBridge = combatBridge;
                 _combatBridge.BindNetworkAuthority(netAuth);
             }
-            if (raidHud != null) _raidHud = raidHud;
+            if (raidHud != null)
+            {
+                if (_raidHud != null && _raidHud != raidHud)
+                {
+                    _raidHud.ContractTrackerToggled -= HandleContractTrackerToggled;
+                }
+                _raidHud = raidHud;
+                _raidHud.ContractTrackerToggled -= HandleContractTrackerToggled;
+                _raidHud.ContractTrackerToggled += HandleContractTrackerToggled;
+            }
             if (raidCameraRig != null) _raidCameraRig = raidCameraRig;
             if (hubOverlay != null)
             {
@@ -353,6 +387,7 @@ namespace ZSE.Game.Runtime
                 _raidHud.SpectatorHostEmergencyAbortRequested += OnSpectatorHostEmergencyAbortEvent;
                 // Issue #39: Clickable prev/next buttons in the spectator card
                 _raidHud.SpectatorCycleTargetRequested += HandleSpectatorCycleTargetRequested;
+                _raidHud.ContractTrackerToggled += HandleContractTrackerToggled;
             }
 
             _spectatorCamera = GetComponent<CoopSpectatorCameraController>();
@@ -513,6 +548,8 @@ namespace ZSE.Game.Runtime
                     _largeMapRuntime.TickHost(Time.deltaTime, _playerController.transform.position, this, squadPos);
                 }
 
+                TickFixedPoiVisitDetection(Time.deltaTime);
+
                 if (!_spectatorState.IsSpectating)
                 {
                     HandleInteractionInput();
@@ -536,6 +573,7 @@ namespace ZSE.Game.Runtime
                 _raidHud.SpectatorLeaveRequested -= HandleSpectatorLeaveRequested;
                 _raidHud.SpectatorHostEmergencyAbortRequested -= OnSpectatorHostEmergencyAbortEvent;
                 _raidHud.SpectatorCycleTargetRequested -= HandleSpectatorCycleTargetRequested;
+                _raidHud.ContractTrackerToggled -= HandleContractTrackerToggled;
             }
 
             if (_spectatorCamera != null)
@@ -680,6 +718,7 @@ namespace ZSE.Game.Runtime
 
             SyncTacticalLightToAtmosphere();
             InitializeCoopParticipantSystemForRaid();
+            InitializeContractTrackerForRaid();
 
             if (_survival != null && _session != null)
             {

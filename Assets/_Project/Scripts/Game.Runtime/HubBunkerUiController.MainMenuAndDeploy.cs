@@ -251,6 +251,14 @@ namespace ZSE.Game.Runtime
                 SetVisible(_tabAlertCrew, undersupplied);
             }
 
+            if (_tabAlertTraders != null)
+            {
+                ContractCatalogConfig cCfg = _contractCatalog ?? ContractCatalogConfig.Default();
+                ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+                int readyContracts = profile != null ? ContractService.CountReadyToClaimContracts(profile, null, cCfg, iCfg) : 0;
+                SetVisible(_tabAlertTraders, readyContracts > 0);
+            }
+
             if (_tabAlertCharacter != null)
             {
                 int availSp = profile != null ? SkillTreeSystem.ComputeSkillPoints(profile, csCfg).AvailablePoints : 0;
@@ -498,6 +506,8 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            RenderDeployContractsBox(selected);
+
             bool isNight = _timeOfDayPreset == RaidTimeOfDayPreset.QuarantineNight;
             if (_deployTimeOfDayButton != null)
             {
@@ -602,6 +612,8 @@ namespace ZSE.Game.Runtime
             _sectorPinsLayer.Clear();
             _sectorPinButtonsById.Clear();
             bool vehicleUnlocked = IsVehicleCurrentlyUnlocked();
+            PlayerProfileState pinProfile = _session != null ? _session.Profile : null;
+            ContractCatalogConfig cCfg = _contractCatalog ?? ContractCatalogConfig.Default();
             for (int i = 0; i < catalog.Sectors.Count; i++)
             {
                 SectorDefinition sector = catalog.Sectors[i];
@@ -662,6 +674,16 @@ namespace ZSE.Game.Runtime
                 topRow.Add(numLabel);
                 topRow.Add(transportBadge);
 
+                int matchingContractCount = CountActiveContractsForSector(pinProfile, cCfg, sector.SectorId, sector.RiskLevel);
+                if (matchingContractCount > 0)
+                {
+                    var contractBadge = new Label(string.Format(CultureInfo.InvariantCulture, "◆ {0}", matchingContractCount));
+                    contractBadge.name = "sector-pin-contract-dot-" + sector.SectorId;
+                    contractBadge.AddToClassList("sector-pin-contract-dot");
+                    contractBadge.pickingMode = PickingMode.Ignore;
+                    topRow.Add(contractBadge);
+                }
+
                 var nameLabel = new Label(GetShortSectorLabel(sector.DisplayName));
                 nameLabel.AddToClassList("sector-pin-name");
                 nameLabel.pickingMode = PickingMode.Ignore;
@@ -711,6 +733,176 @@ namespace ZSE.Game.Runtime
                     }
                 }
             }
+        }
+
+        private void RenderDeployContractsBox(SectorDefinition sector)
+        {
+            PlayerProfileState profile = _session != null ? _session.Profile : null;
+            ContractCatalogConfig cCfg = _contractCatalog ?? ContractCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+
+            if (_deployContractsList != null)
+            {
+                _deployContractsList.Clear();
+            }
+
+            if (profile == null || sector == null || profile.ActiveContracts.Count == 0)
+            {
+                _currentDeploySectorContractsSummary = string.Empty;
+                SetVisible(_deployContractsBox, false);
+                return;
+            }
+
+            var matching = new List<ContractDefinition>(3);
+            for (int i = 0; i < profile.ActiveContracts.Count; i++)
+            {
+                ActiveContractState active = profile.ActiveContracts[i];
+                ContractDefinition def = ContractService.ResolveContract(profile, active.ContractId, cCfg);
+                if (def != null && DoesContractMatchSector(def, sector.SectorId, sector.RiskLevel))
+                {
+                    matching.Add(def);
+                }
+            }
+
+            if (matching.Count == 0)
+            {
+                _currentDeploySectorContractsSummary = string.Empty;
+                SetVisible(_deployContractsBox, false);
+                return;
+            }
+
+            int showCount = Math.Min(3, matching.Count);
+            var summaryParts = new List<string>(showCount);
+            SetVisible(_deployContractsBox, true);
+
+            for (int i = 0; i < showCount; i++)
+            {
+                ContractDefinition def = matching[i];
+                ActiveContractState active = profile.FindActiveContract(def.ContractId);
+                bool ready = ContractService.CanClaimContract(profile, def.ContractId, cCfg, iCfg, out _, out _);
+                string statusText = FormatContractShortProgress(profile, def, active, ready);
+                summaryParts.Add(string.Format(CultureInfo.InvariantCulture, "{0} ({1})", def.TitleDe, statusText));
+
+                if (_deployContractsList != null)
+                {
+                    var row = new VisualElement();
+                    row.AddToClassList("deploy-contract-row");
+                    if (i == showCount - 1) row.AddToClassList("deploy-contract-row-last");
+
+                    var titleLbl = new Label(def.TitleDe);
+                    titleLbl.AddToClassList("deploy-contract-title");
+
+                    var statusLbl = new Label(statusText);
+                    statusLbl.AddToClassList("deploy-contract-status");
+                    if (ready) statusLbl.AddToClassList("deploy-contract-status-ready");
+
+                    row.Add(titleLbl);
+                    row.Add(statusLbl);
+                    _deployContractsList.Add(row);
+                }
+            }
+
+            _currentDeploySectorContractsSummary = string.Join(" | ", summaryParts);
+        }
+
+        private static int CountActiveContractsForSector(
+            PlayerProfileState profile,
+            ContractCatalogConfig catalog,
+            string sectorId,
+            int sectorRiskLevel)
+        {
+            if (profile == null || profile.ActiveContracts.Count == 0)
+            {
+                return 0;
+            }
+
+            int count = 0;
+            for (int i = 0; i < profile.ActiveContracts.Count; i++)
+            {
+                ContractDefinition def = ContractService.ResolveContract(profile, profile.ActiveContracts[i].ContractId, catalog);
+                if (def != null && DoesContractMatchSector(def, sectorId, sectorRiskLevel))
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        private static bool DoesContractMatchSector(ContractDefinition def, string sectorId, int sectorRiskLevel)
+        {
+            if (def == null || string.IsNullOrWhiteSpace(sectorId))
+            {
+                return false;
+            }
+
+            if (!string.IsNullOrEmpty(def.PrimarySectorId) &&
+                string.Equals(def.PrimarySectorId, sectorId, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            for (int i = 0; i < def.Objectives.Count; i++)
+            {
+                ContractObjectiveDefinition obj = def.Objectives[i];
+                if (!obj.IsFieldObjective) continue;
+
+                if (!string.IsNullOrEmpty(obj.SectorId) &&
+                    string.Equals(obj.SectorId, sectorId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                if (string.IsNullOrEmpty(obj.SectorId) &&
+                    (obj.MinSectorRiskLevel == 0 || sectorRiskLevel >= obj.MinSectorRiskLevel))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string FormatContractShortProgress(
+            PlayerProfileState profile,
+            ContractDefinition def,
+            ActiveContractState active,
+            bool readyToClaim)
+        {
+            if (readyToClaim)
+            {
+                return "BEREIT";
+            }
+
+            if (def == null || def.Objectives.Count == 0)
+            {
+                return "AKTIV";
+            }
+
+            for (int i = 0; i < def.Objectives.Count; i++)
+            {
+                ContractObjectiveDefinition obj = def.Objectives[i];
+                int cur;
+                if (obj.IsDeliverObjective)
+                {
+                    cur = profile != null ? Math.Min(obj.RequiredCount, profile.Stash.GetCount(obj.TargetId)) : 0;
+                    if (cur < obj.RequiredCount)
+                    {
+                        return string.Format(CultureInfo.InvariantCulture, "Lager {0}/{1}", cur, obj.RequiredCount);
+                    }
+                }
+                else
+                {
+                    ActiveContractObjectiveState st = active != null ? active.FindObjective(obj.ObjectiveId) : null;
+                    cur = st != null ? st.CurrentCount : 0;
+                    if (cur < obj.RequiredCount)
+                    {
+                        return string.Format(CultureInfo.InvariantCulture, "{0}/{1}", cur, obj.RequiredCount);
+                    }
+                }
+            }
+
+            return "AKTIV";
         }
 
         private static void AddDeployModBadge(VisualElement parent, WeaponAttachmentFlags flag, WeaponAttachmentFlags activeFlags, string label)

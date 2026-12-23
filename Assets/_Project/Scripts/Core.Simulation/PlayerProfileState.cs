@@ -22,9 +22,12 @@ namespace ZSE.Core.Simulation
     public sealed class PlayerProfileState
     {
         private readonly ItemsAndLoadoutsConfig _config;
-        private readonly Dictionary<string, int> _traderVolumes = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, TraderProgressSaveData> _traderProgress = new Dictionary<string, TraderProgressSaveData>(StringComparer.Ordinal);
         private readonly HashSet<string> _recruitedCrewRoles = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _skillRanks = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly List<ActiveContractState> _activeContracts = new List<ActiveContractState>();
+        private readonly HashSet<string> _completedStoryContractIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly List<ContractDefinitionData> _offeredRepeatableContracts = new List<ContractDefinitionData>();
 
         public int Credits { get; private set; }
         public int Xp { get; private set; }
@@ -46,6 +49,11 @@ namespace ZSE.Core.Simulation
         public bool IsCrewUndersupplied { get; private set; }
         public int SkillTreeVersion { get; private set; } = ProfileSaveRecord.CurrentSkillTreeVersion;
         public bool HasPendingSkillTreeMigrationNotice { get; private set; }
+        public IReadOnlyList<ActiveContractState> ActiveContracts => _activeContracts;
+        public IReadOnlyCollection<string> CompletedStoryContractIds => _completedStoryContractIds;
+        public uint ContractRotationSeed { get; private set; }
+        public int ContractRotationCounter { get; private set; }
+        public IReadOnlyList<ContractDefinitionData> OfferedRepeatableContracts => _offeredRepeatableContracts;
         public InventoryContainer Stash { get; }
         public InventoryGrid StashGrid { get; private set; }
         public InventoryGrid LoadoutBackpackGrid { get; private set; }
@@ -780,12 +788,30 @@ namespace ZSE.Core.Simulation
 
         public int GetTraderVolume(string traderId)
         {
+            return GetTraderProgress(traderId).TradeVolumeCredits;
+        }
+
+        public TraderProgressSaveData GetTraderProgress(string traderId)
+        {
             if (string.IsNullOrWhiteSpace(traderId))
             {
-                return 0;
+                return new TraderProgressSaveData(string.Empty, 0);
             }
 
-            return _traderVolumes.TryGetValue(traderId.Trim(), out int volume) ? Math.Max(0, volume) : 0;
+            string key = traderId.Trim();
+            return _traderProgress.TryGetValue(key, out TraderProgressSaveData progress)
+                ? progress
+                : new TraderProgressSaveData(key, 0);
+        }
+
+        public int GetTraderReputationPoints(string traderId)
+        {
+            return GetTraderProgress(traderId).ReputationPoints;
+        }
+
+        public int GetTraderCompletedContractsCount(string traderId)
+        {
+            return GetTraderProgress(traderId).CompletedContractsCount;
         }
 
         public void AddTraderVolume(string traderId, int amount)
@@ -796,9 +822,15 @@ namespace ZSE.Core.Simulation
             }
 
             string key = traderId.Trim();
-            int current = GetTraderVolume(key);
-            long sum = (long)current + amount;
-            _traderVolumes[key] = sum > int.MaxValue ? int.MaxValue : (int)sum;
+            TraderProgressSaveData current = GetTraderProgress(key);
+            long sum = (long)current.TradeVolumeCredits + amount;
+            int nextVolume = sum > int.MaxValue ? int.MaxValue : (int)sum;
+            _traderProgress[key] = new TraderProgressSaveData(
+                key,
+                nextVolume,
+                current.ReputationPoints,
+                current.CompletedContractsCount,
+                current.LegacyReputationFloor);
         }
 
         public void SetTraderVolume(string traderId, int amount)
@@ -808,21 +840,236 @@ namespace ZSE.Core.Simulation
                 return;
             }
 
-            _traderVolumes[traderId.Trim()] = Math.Max(0, amount);
+            string key = traderId.Trim();
+            TraderProgressSaveData current = GetTraderProgress(key);
+            _traderProgress[key] = new TraderProgressSaveData(
+                key,
+                Math.Max(0, amount),
+                current.ReputationPoints,
+                current.CompletedContractsCount,
+                current.LegacyReputationFloor);
+        }
+
+        public void SetTraderProgress(TraderProgressSaveData progress)
+        {
+            if (string.IsNullOrWhiteSpace(progress.TraderId))
+            {
+                return;
+            }
+
+            string key = progress.TraderId.Trim();
+            _traderProgress[key] = new TraderProgressSaveData(
+                key,
+                progress.TradeVolumeCredits,
+                progress.ReputationPoints,
+                progress.CompletedContractsCount,
+                progress.LegacyReputationFloor);
+        }
+
+        public void AddTraderContractCompletion(string traderId, int reputationPoints)
+        {
+            if (string.IsNullOrWhiteSpace(traderId))
+            {
+                return;
+            }
+
+            string key = traderId.Trim();
+            TraderProgressSaveData current = GetTraderProgress(key);
+            long nextRep = (long)current.ReputationPoints + Math.Max(0, reputationPoints);
+            int clampedRep = nextRep > int.MaxValue ? int.MaxValue : (int)nextRep;
+            int nextContracts = current.CompletedContractsCount < int.MaxValue
+                ? current.CompletedContractsCount + 1
+                : int.MaxValue;
+            _traderProgress[key] = new TraderProgressSaveData(
+                key,
+                current.TradeVolumeCredits,
+                clampedRep,
+                nextContracts,
+                current.LegacyReputationFloor);
+        }
+
+        public void SetTraderLegacyReputationFloor(string traderId, int floor)
+        {
+            if (string.IsNullOrWhiteSpace(traderId))
+            {
+                return;
+            }
+
+            string key = traderId.Trim();
+            TraderProgressSaveData current = GetTraderProgress(key);
+            int nextFloor = Math.Clamp(Math.Max(current.LegacyReputationFloor, floor), 0, 3);
+            _traderProgress[key] = new TraderProgressSaveData(
+                key,
+                current.TradeVolumeCredits,
+                current.ReputationPoints,
+                current.CompletedContractsCount,
+                nextFloor);
         }
 
         public List<TraderProgressSaveData> ExportTraderProgress()
         {
-            var list = new List<TraderProgressSaveData>(_traderVolumes.Count);
-            foreach (KeyValuePair<string, int> pair in _traderVolumes)
+            var list = new List<TraderProgressSaveData>(_traderProgress.Count);
+            foreach (KeyValuePair<string, TraderProgressSaveData> pair in _traderProgress)
             {
-                if (!string.IsNullOrWhiteSpace(pair.Key) && pair.Value > 0)
+                TraderProgressSaveData p = pair.Value;
+                if (!string.IsNullOrWhiteSpace(pair.Key) &&
+                    (p.TradeVolumeCredits > 0 || p.ReputationPoints > 0 || p.CompletedContractsCount > 0 || p.LegacyReputationFloor > 0))
                 {
-                    list.Add(new TraderProgressSaveData(pair.Key, pair.Value));
+                    list.Add(p);
                 }
             }
 
             list.Sort((a, b) => string.Compare(a.TraderId, b.TraderId, StringComparison.Ordinal));
+            return list;
+        }
+
+        public ActiveContractState FindActiveContract(string contractId)
+        {
+            if (string.IsNullOrWhiteSpace(contractId))
+            {
+                return null;
+            }
+
+            string trimmed = contractId.Trim();
+            for (int i = 0; i < _activeContracts.Count; i++)
+            {
+                if (string.Equals(_activeContracts[i].ContractId, trimmed, StringComparison.Ordinal))
+                {
+                    return _activeContracts[i];
+                }
+            }
+
+            return null;
+        }
+
+        public void AddActiveContract(ActiveContractState state)
+        {
+            if (state == null || string.IsNullOrWhiteSpace(state.ContractId))
+            {
+                return;
+            }
+
+            string id = state.ContractId.Trim();
+            for (int i = 0; i < _activeContracts.Count; i++)
+            {
+                if (string.Equals(_activeContracts[i].ContractId, id, StringComparison.Ordinal))
+                {
+                    _activeContracts[i] = state.Clone();
+                    return;
+                }
+            }
+
+            _activeContracts.Add(state.Clone());
+        }
+
+        public bool RemoveActiveContract(string contractId)
+        {
+            if (string.IsNullOrWhiteSpace(contractId))
+            {
+                return false;
+            }
+
+            string trimmed = contractId.Trim();
+            for (int i = 0; i < _activeContracts.Count; i++)
+            {
+                if (string.Equals(_activeContracts[i].ContractId, trimmed, StringComparison.Ordinal))
+                {
+                    _activeContracts.RemoveAt(i);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public bool HasCompletedStoryContract(string contractId)
+        {
+            return !string.IsNullOrWhiteSpace(contractId) && _completedStoryContractIds.Contains(contractId.Trim());
+        }
+
+        public void MarkStoryContractCompleted(string contractId)
+        {
+            if (!string.IsNullOrWhiteSpace(contractId))
+            {
+                _completedStoryContractIds.Add(contractId.Trim());
+            }
+        }
+
+        public void SetContractRotationState(uint seed, int counter)
+        {
+            ContractRotationSeed = seed == 0u ? DeterministicRng.DefaultFallbackSeed : seed;
+            ContractRotationCounter = Math.Max(0, counter);
+        }
+
+        public void SetOfferedRepeatableContracts(IReadOnlyList<ContractDefinitionData> offers)
+        {
+            _offeredRepeatableContracts.Clear();
+            if (offers == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < offers.Count; i++)
+            {
+                if (offers[i] != null && !string.IsNullOrWhiteSpace(offers[i].contractId))
+                {
+                    _offeredRepeatableContracts.Add(ContractDefinition.CloneData(offers[i]));
+                }
+            }
+        }
+
+        public ContractDefinition FindOfferedRepeatableContract(string contractId)
+        {
+            if (string.IsNullOrWhiteSpace(contractId))
+            {
+                return null;
+            }
+
+            string trimmed = contractId.Trim();
+            for (int i = 0; i < _offeredRepeatableContracts.Count; i++)
+            {
+                ContractDefinitionData raw = _offeredRepeatableContracts[i];
+                if (raw != null && string.Equals(raw.contractId, trimmed, StringComparison.Ordinal))
+                {
+                    return ContractDefinition.FromData(raw);
+                }
+            }
+
+            return null;
+        }
+
+        public List<ActiveContractState> ExportActiveContracts()
+        {
+            var list = new List<ActiveContractState>(_activeContracts.Count);
+            for (int i = 0; i < _activeContracts.Count; i++)
+            {
+                if (_activeContracts[i] != null && !string.IsNullOrWhiteSpace(_activeContracts[i].ContractId))
+                {
+                    list.Add(_activeContracts[i].Clone());
+                }
+            }
+
+            return list;
+        }
+
+        public List<string> ExportCompletedStoryContractIds()
+        {
+            var list = new List<string>(_completedStoryContractIds);
+            list.Sort(StringComparer.Ordinal);
+            return list;
+        }
+
+        public List<ContractDefinitionData> ExportOfferedRepeatableContracts()
+        {
+            var list = new List<ContractDefinitionData>(_offeredRepeatableContracts.Count);
+            for (int i = 0; i < _offeredRepeatableContracts.Count; i++)
+            {
+                if (_offeredRepeatableContracts[i] != null && !string.IsNullOrWhiteSpace(_offeredRepeatableContracts[i].contractId))
+                {
+                    list.Add(ContractDefinition.CloneData(_offeredRepeatableContracts[i]));
+                }
+            }
+
             return list;
         }
 
@@ -1209,15 +1456,82 @@ namespace ZSE.Core.Simulation
             BunkerGarageLevel = Math.Clamp(record.BunkerGarageLevel, 0, 3);
             CrewCount = Math.Max(1, record.CrewCount);
 
-            _traderVolumes.Clear();
+            _traderProgress.Clear();
             if (record.TraderReputation != null)
             {
+                bool migrateLegacyRep = record.SchemaVersion < 7;
+                TraderCatalogConfig traderDefaults = migrateLegacyRep ? TraderCatalogConfig.Default() : null;
                 for (int i = 0; i < record.TraderReputation.Count; i++)
                 {
                     TraderProgressSaveData entry = record.TraderReputation[i];
-                    if (!string.IsNullOrWhiteSpace(entry.TraderId) && entry.TradeVolumeCredits > 0)
+                    if (string.IsNullOrWhiteSpace(entry.TraderId))
                     {
-                        _traderVolumes[entry.TraderId.Trim()] = entry.TradeVolumeCredits;
+                        continue;
+                    }
+
+                    string traderId = entry.TraderId.Trim();
+                    int floor = Math.Clamp(entry.LegacyReputationFloor, 0, 3);
+                    if (migrateLegacyRep && traderDefaults != null)
+                    {
+                        TraderDefinition def = traderDefaults.FindById(traderId);
+                        if (def != null)
+                        {
+                            if (entry.TradeVolumeCredits >= def.RepLevel3VolumeCredits && floor < 3) floor = 3;
+                            else if (entry.TradeVolumeCredits >= def.RepLevel2VolumeCredits && floor < 2) floor = 2;
+                        }
+                    }
+
+                    if (entry.TradeVolumeCredits > 0 || entry.ReputationPoints > 0 || entry.CompletedContractsCount > 0 || floor > 0)
+                    {
+                        _traderProgress[traderId] = new TraderProgressSaveData(
+                            traderId,
+                            entry.TradeVolumeCredits,
+                            entry.ReputationPoints,
+                            entry.CompletedContractsCount,
+                            floor);
+                    }
+                }
+            }
+
+            _activeContracts.Clear();
+            if (record.ActiveContracts != null)
+            {
+                for (int i = 0; i < record.ActiveContracts.Count; i++)
+                {
+                    ActiveContractState ac = record.ActiveContracts[i];
+                    if (ac != null && !string.IsNullOrWhiteSpace(ac.ContractId))
+                    {
+                        _activeContracts.Add(ac.Clone());
+                    }
+                }
+            }
+
+            _completedStoryContractIds.Clear();
+            if (record.CompletedStoryContractIds != null)
+            {
+                for (int i = 0; i < record.CompletedStoryContractIds.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(record.CompletedStoryContractIds[i]))
+                    {
+                        _completedStoryContractIds.Add(record.CompletedStoryContractIds[i].Trim());
+                    }
+                }
+            }
+
+            ContractRotationSeed = record.ContractRotationSeed != 0u
+                ? record.ContractRotationSeed
+                : ContractService.DeriveRotationSeed(record.ProfileId);
+            ContractRotationCounter = Math.Max(0, record.ContractRotationCounter);
+
+            _offeredRepeatableContracts.Clear();
+            if (record.OfferedRepeatableContracts != null)
+            {
+                for (int i = 0; i < record.OfferedRepeatableContracts.Count; i++)
+                {
+                    ContractDefinitionData raw = record.OfferedRepeatableContracts[i];
+                    if (raw != null && !string.IsNullOrWhiteSpace(raw.contractId))
+                    {
+                        _offeredRepeatableContracts.Add(ContractDefinition.CloneData(raw));
                     }
                 }
             }
