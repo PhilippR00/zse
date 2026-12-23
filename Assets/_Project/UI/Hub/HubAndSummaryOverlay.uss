@@ -86,9 +86,9 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
 
 .modal-title {
     color: var(--zse-text-primary);
-    font-size: var(--zse-font-hero);
+    font-size: 26px;
     -unity-font-style: bold;
-    letter-spacing: 2.2px;
+    letter-spacing: 2.0px;
 }
 
 .modal-subtitle {
@@ -186,14 +186,14 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     border-bottom-color: var(--zse-border-subtle);
     border-left-color: var(--zse-border-default);
     border-radius: var(--zse-radius-sm);
-    padding: 10px 14px;
+    padding: 8px 14px;
     margin-right: var(--zse-space-3);
     flex-direction: column;
     flex-shrink: 1;
 }
 
 .stat-card-lg {
-    padding: 12px 16px;
+    padding: 9px 16px;
 }
 
 .stat-card-last {
@@ -221,13 +221,13 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
 
 .stat-value {
     color: var(--zse-text-primary);
-    font-size: var(--zse-font-2xl);
+    font-size: 20px;
     -unity-font-style: bold;
-    margin-top: 6px;
+    margin-top: 2px;
 }
 
 .stat-value-lg {
-    font-size: var(--zse-font-3xl);
+    font-size: 24px;
 }
 
 .stat-value-moss {
@@ -255,8 +255,8 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     border-width: 1px;
     border-color: var(--zse-border-subtle);
     border-radius: var(--zse-radius-sm);
-    padding: 12px 18px;
-    margin-bottom: 10px;
+    padding: 10px 16px;
+    margin-bottom: 8px;
     flex-direction: column;
     flex-shrink: 0;
 }
@@ -319,7 +319,7 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
 
 .xp-bar-track {
     width: 100%;
-    height: 18px;
+    height: 12px;
     background-color: var(--zse-surface-track);
     border-width: 1px;
     border-color: var(--zse-border-default);
@@ -371,8 +371,8 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     border-bottom-color: var(--zse-border-subtle);
     border-left-color: var(--zse-amber);
     border-radius: var(--zse-radius-sm);
-    padding: 8px 12px;
-    margin-bottom: 10px;
+    padding: 7px 10px;
+    margin-bottom: 8px;
     flex-direction: column;
     flex-shrink: 0;
 }
@@ -385,9 +385,9 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding: 4px 9px;
-    margin-bottom: 4px;
-    min-height: 28px;
+    padding: 3px 8px;
+    margin-bottom: 3px;
+    min-height: 24px;
     flex-shrink: 0;
     background-color: var(--zse-surface-card-alt);
     border-width: 1px 1px 1px 2px;
