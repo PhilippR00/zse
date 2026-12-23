@@ -165,8 +165,20 @@ namespace ZSE.Game.Runtime
         private Transform _worldLootContainer;
         private Transform _livingWorldPoolContainer;
         private RaidGameCoordinator _cachedCoordinator;
+        private RaiderOutpostRuntime _outpostRuntime;
         private Material _secretSmokeMaterial;
+        private bool _lastAppliedIsNight;
+        private float _raiderLightBudgetCooldown;
+        private readonly List<RaiderLightCandidate> _raiderLightCandidates = new List<RaiderLightCandidate>(24);
+
+        private struct RaiderLightCandidate
+        {
+            public RaiderEnemyController Raider;
+            public float DistanceSq;
+        }
+
         private const float StreamEvalIntervalSeconds = 0.5f;
+        private const float RaiderLightBudgetIntervalSeconds = 0.25f;
         private const float WanderingHordeTickIntervalSeconds = 0.25f;
         private const float HordeRallySyncIntervalSeconds = 1.0f;
         private const float ExfilActivateRadiusMeters = 145f;
@@ -195,6 +207,9 @@ namespace ZSE.Game.Runtime
         public int ActiveOutdoorRoamerCount => CountLivingActive(_activeOutdoorRoamers);
         public int ActiveWanderingHordeZombieCount => CountLivingActive(_activeWanderingHordeZombies);
         public int ActiveExfilGuardCount => CountLivingActive(_activeExfilGuardZombies);
+        public RaiderOutpostRuntime OutpostRuntime => EnsureOutpostRuntime();
+        public bool IsCurrentRaidNight { get; private set; }
+        public int ActiveRaiderSpotLightCount { get; private set; }
         public IReadOnlyList<LargeMapSpawnPoint> PlayerSpawns => _playerSpawns;
         public IReadOnlyList<OutdoorLootCrateAnchor> OutdoorCrateAnchors => _outdoorCrateAnchors;
         public IReadOnlyList<LooseWorldItemAnchor> LooseItemAnchors => _looseItemAnchors;
@@ -319,6 +334,12 @@ namespace ZSE.Game.Runtime
             }
 
             ClearHordeZombies();
+            if (_outpostRuntime != null)
+            {
+                _outpostRuntime.ClearAll(coordOrFallback(coordinator));
+            }
+            ActiveRaiderSpotLightCount = 0;
+
             BuildingEnemySpawnZone[] existingZones = FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
             for (int i = 0; i < existingZones.Length; i++)
             {
@@ -327,6 +348,25 @@ namespace ZSE.Game.Runtime
                     existingZones[i].ResetStreamingForNewRaid();
                 }
             }
+        }
+
+        private RaidGameCoordinator coordOrFallback(RaidGameCoordinator coordinator)
+        {
+            return coordinator != null ? coordinator : ResolveCoordinator();
+        }
+
+        private RaiderOutpostRuntime EnsureOutpostRuntime()
+        {
+            if (_outpostRuntime == null)
+            {
+                _outpostRuntime = GetComponent<RaiderOutpostRuntime>();
+                if (_outpostRuntime == null)
+                {
+                    _outpostRuntime = gameObject.AddComponent<RaiderOutpostRuntime>();
+                }
+            }
+
+            return _outpostRuntime;
         }
 
         public void InitializeForNewRaid(Vector3 initialPlayerPos, int? explicitSeed = null)
@@ -365,9 +405,21 @@ namespace ZSE.Game.Runtime
             _livingWorldConfig = LoadLivingWorldConfig();
 
             ClearHordeZombies();
+            RaidGameCoordinator coord = ResolveCoordinator();
+            bool isNight = coord != null && coord.Atmosphere != null && coord.Atmosphere.IsNight;
+            IsCurrentRaidNight = isNight;
+            _lastAppliedIsNight = isNight;
+            _raiderLightBudgetCooldown = 0f;
+
+            RaiderOutpostRuntime outpost = EnsureOutpostRuntime();
+            outpost.ClearAll(coord);
             Physics.SyncTransforms();
 
-            RaidGameCoordinator coord = ResolveCoordinator();
+            if (_livingWorldConfig.Enabled && _livingWorldConfig.RaiderOutpostEnabled)
+            {
+                outpost.PlanHostOutpost(_sectorId, _raidSeed, isNight, _worldSizeMeters, _playerSpawns, _livingWorldConfig);
+            }
+
             DiscoverAndConfigureBuildingZones();
             RefreshPoiObstacleCache();
 
@@ -404,8 +456,19 @@ namespace ZSE.Game.Runtime
                     _livingWorldConfig,
                     _worldSizeMeters,
                     _raidSeed ^ 0x57485244,
-                    baseElevationY: 0f);
+                    baseElevationY: 0f,
+                    isNight: isNight);
                 FillPlayerPosBuffer(initialPlayerPos, null);
+
+                outpost.MaterializeHostOutpostAndRoamingSquads(
+                    coord,
+                    _sectorId,
+                    _raidSeed,
+                    isNight,
+                    _worldSizeMeters,
+                    _playerSpawns,
+                    _livingWorldConfig);
+
                 RefreshRaiderPositionsBuffer(coord);
                 EvaluateExfilStreaming(coord);
                 TickWanderingHordes(0f, coord);
@@ -416,10 +479,12 @@ namespace ZSE.Game.Runtime
                 }
 
                 ApplyLivingWorldRoamingToRaiders(FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Exclude));
+                UpdateRaiderSpotLightBudget(coord);
             }
             else
             {
                 _wanderingHordeDirector = null;
+                ActiveRaiderSpotLightCount = 0;
             }
         }
 
@@ -436,6 +501,22 @@ namespace ZSE.Game.Runtime
             }
 
             FillPlayerPosBuffer(playerPosition, allSquadPositions);
+
+            bool liveIsNight = coordinator != null && coordinator.Atmosphere != null && coordinator.Atmosphere.IsNight;
+            if (liveIsNight != _lastAppliedIsNight)
+            {
+                _lastAppliedIsNight = liveIsNight;
+                IsCurrentRaidNight = liveIsNight;
+                PropagateNightStateToZones(liveIsNight);
+                _raiderLightBudgetCooldown = 0f;
+            }
+
+            _raiderLightBudgetCooldown -= deltaTime;
+            if (_raiderLightBudgetCooldown <= 0f)
+            {
+                _raiderLightBudgetCooldown = RaiderLightBudgetIntervalSeconds;
+                UpdateRaiderSpotLightBudget(coordinator);
+            }
 
             _streamEvalCooldown -= deltaTime;
             if (_streamEvalCooldown <= 0f)
@@ -573,13 +654,17 @@ namespace ZSE.Game.Runtime
                 simForward = new SimVector3(fwd.x, 0f, fwd.z);
             }
 
+            bool isNight = coordinator != null && coordinator.Atmosphere != null
+                ? coordinator.Atmosphere.IsNight
+                : IsCurrentRaidNight;
             List<LivingWorldSpawnSpec> specs = ExfilPopulationPlanner.PlanLoudExfilSurgeWave(
                 new SimVector3(exfilWorldPos.x, exfilWorldPos.y, exfilWorldPos.z),
                 waveIndex,
                 _worldSizeMeters,
                 _raidSeed ^ (waveIndex * 6173 + 97),
                 cfg,
-                simForward);
+                simForward,
+                isNight: isNight);
 
             if (specs.Count == 0)
             {
@@ -771,6 +856,7 @@ namespace ZSE.Game.Runtime
                 EnableOutdoorRandomScatter = !_disableOutdoorLooseScatter
             };
 
+            bool isNightLoot = coordinator.Atmosphere != null ? coordinator.Atmosphere.IsNight : IsCurrentRaidNight;
             WorldLootPlanResult plan = WorldLootSpawnPlanner.Plan(
                 seed,
                 _worldSizeMeters,
@@ -778,7 +864,8 @@ namespace ZSE.Game.Runtime
                 looseSpecs,
                 planConfig,
                 _cachedPoiObstacleObbs,
-                IsLooseCandidateClearAndCacheGround);
+                IsLooseCandidateClearAndCacheGround,
+                isNight: isNightLoot);
             Transform lootRoot = GetOrCreateWorldLootContainer();
             ItemsAndLoadoutsConfig itemsCfg = coordinator.Session != null
                 ? coordinator.Session.Config
@@ -1750,6 +1837,9 @@ namespace ZSE.Game.Runtime
             BuildingEnemySpawnZone[] existingZones = FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
             GameObject walkableRootGo = GameObject.Find("WalkableNeighborhood");
             Transform walkableRoot = walkableRootGo != null ? walkableRootGo.transform : null;
+            string outpostBuildingId = _outpostRuntime != null && _outpostRuntime.HasActiveOutpost
+                ? _outpostRuntime.ActiveBuildingId
+                : string.Empty;
 
             int residentialEvaluatedCount = 0;
             int occupiedResidentialCount = 0;
@@ -1761,8 +1851,16 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
+                if (!string.IsNullOrEmpty(outpostBuildingId) &&
+                    (string.Equals(z.BuildingId, outpostBuildingId, StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(z.gameObject.name, outpostBuildingId, StringComparison.OrdinalIgnoreCase)))
+                {
+                    z.ResetStreamingForNewRaid();
+                    continue;
+                }
+
                 bool isResidential = IsResidentialBuildingTransform(z.transform, z.BuildingId, walkableRoot);
-                z.ApplyLivingWorldConfig(_livingWorldConfig, isResidential, _worldSizeMeters, isBakedResidential: isResidential);
+                z.ApplyLivingWorldConfig(_livingWorldConfig, isResidential, _worldSizeMeters, isBakedResidential: isResidential, isNight: IsCurrentRaidNight);
                 _zoneDiscoveryBuffer.Add(z);
                 if (isResidential)
                 {
@@ -1784,15 +1882,31 @@ namespace ZSE.Game.Runtime
 
                     BuildingEnemySpawnZone existingOnChild = child.GetComponent<BuildingEnemySpawnZone>();
                     bool hasTrackedRuntimeZone = _runtimeResidentialZonesByBuilding.TryGetValue(child, out BuildingEnemySpawnZone trackedZone) && trackedZone != null;
+                    BuildingEnemySpawnZone runtimeZone = hasTrackedRuntimeZone
+                        ? trackedZone
+                        : (existingOnChild != null && _runtimeResidentialZones.Contains(existingOnChild) ? existingOnChild : null);
+
+                    // Suppress normal residential zombies inside the active Raider Outpost house!
+                    if (!string.IsNullOrEmpty(outpostBuildingId) &&
+                        string.Equals(child.name, outpostBuildingId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (runtimeZone != null)
+                        {
+                            RemoveRuntimeResidentialZone(child, runtimeZone);
+                        }
+                        else if (existingOnChild != null)
+                        {
+                            existingOnChild.ResetStreamingForNewRaid();
+                        }
+
+                        continue;
+                    }
+
                     if (existingOnChild != null && existingOnChild.enabled && !_runtimeResidentialZones.Contains(existingOnChild) && !hasTrackedRuntimeZone)
                     {
                         // Baked residential zone already processed in existingZones loop above.
                         continue;
                     }
-
-                    BuildingEnemySpawnZone runtimeZone = hasTrackedRuntimeZone
-                        ? trackedZone
-                        : (existingOnChild != null && _runtimeResidentialZones.Contains(existingOnChild) ? existingOnChild : null);
 
                     residentialEvaluatedCount++;
                     bool occupied = ResidentialOccupancyPlanner.PlanBuildingSpawnCount(
@@ -1800,7 +1914,8 @@ namespace ZSE.Game.Runtime
                         _raidSeed,
                         _livingWorldConfig,
                         out int plannedCount,
-                        out float walkerRatio);
+                        out float walkerRatio,
+                        isNight: IsCurrentRaidNight);
                     if (!occupied || plannedCount <= 0)
                     {
                         if (runtimeZone != null)
@@ -1857,7 +1972,7 @@ namespace ZSE.Game.Runtime
                         riotPrefab: _riotPrefab,
                         crawlerPrefab: _crawlerPrefab,
                         bruiserPrefab: _bruiserPrefab);
-                    runtimeZone.ApplyLivingWorldConfig(_livingWorldConfig, isResidentialArchetype: true, _worldSizeMeters, isBakedResidential: false);
+                    runtimeZone.ApplyLivingWorldConfig(_livingWorldConfig, isResidentialArchetype: true, _worldSizeMeters, isBakedResidential: false, isNight: IsCurrentRaidNight);
                     _runtimeResidentialZones.Add(runtimeZone);
                     _runtimeResidentialZonesByBuilding[child] = runtimeZone;
                     _zoneDiscoveryBuffer.Add(runtimeZone);
@@ -2053,7 +2168,8 @@ namespace ZSE.Game.Runtime
                     isLoud,
                     _worldSizeMeters,
                     _raidSeed ^ (i * 4099 + 31),
-                    _livingWorldConfig);
+                    _livingWorldConfig,
+                    isNight: IsCurrentRaidNight);
 
                 var group = new ExfilGuardGroupState
                 {
@@ -2993,6 +3109,115 @@ namespace ZSE.Game.Runtime
             go.transform.SetParent(transform, false);
             _livingWorldPoolContainer = go.transform;
             return _livingWorldPoolContainer;
+        }
+
+        private void PropagateNightStateToZones(bool isNight)
+        {
+            for (int i = 0; i < _poiZones.Length; i++)
+            {
+                if (_poiZones[i] != null)
+                {
+                    _poiZones[i].SetIsNightRaid(isNight);
+                }
+            }
+        }
+
+        private void Update()
+        {
+            if (IsAuthority)
+            {
+                return;
+            }
+
+            RaidGameCoordinator coord = ResolveCoordinator();
+            if (coord == null)
+            {
+                return;
+            }
+
+            bool liveIsNight = coord.Atmosphere != null && coord.Atmosphere.IsNight;
+            if (liveIsNight != IsCurrentRaidNight)
+            {
+                IsCurrentRaidNight = liveIsNight;
+                _lastAppliedIsNight = liveIsNight;
+                _raiderLightBudgetCooldown = 0f;
+            }
+
+            _raiderLightBudgetCooldown -= Time.deltaTime;
+            if (_raiderLightBudgetCooldown <= 0f)
+            {
+                _raiderLightBudgetCooldown = RaiderLightBudgetIntervalSeconds;
+                Vector3 localPos = coord.PlayerController != null ? coord.PlayerController.transform.position : Vector3.zero;
+                FillPlayerPosBuffer(localPos, null);
+                UpdateRaiderSpotLightBudget(coord);
+            }
+        }
+
+        private void UpdateRaiderSpotLightBudget(RaidGameCoordinator coordinator)
+        {
+            LivingWorldConfig cfg = EnsureLivingWorldConfig();
+            int maxSpotLights = Mathf.Max(0, cfg.RaiderMaxSpotLights);
+            float nearMaxSq = cfg.AiLodNearMaxMeters * cfg.AiLodNearMaxMeters;
+
+            _raiderLightCandidates.Clear();
+            IReadOnlyList<RaiderEnemyController> raiders = coordinator != null && coordinator.ActiveRaiders != null
+                ? coordinator.ActiveRaiders
+                : FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Exclude);
+
+            for (int i = 0; i < raiders.Count; i++)
+            {
+                RaiderEnemyController r = raiders[i];
+                if (r == null)
+                {
+                    continue;
+                }
+
+                if (!IsCurrentRaidNight || !r.isActiveAndEnabled || !r.IsAlive || !r.IsFlashlightLit)
+                {
+                    r.SetFlashlightSpotLightGranted(false);
+                    continue;
+                }
+
+                float distSq = _playerPosBuffer.Count > 0 ? ComputeNearestSquadDistanceSqXZ(r.transform.position) : 0f;
+                if (distSq > nearMaxSq)
+                {
+                    r.SetFlashlightSpotLightGranted(false);
+                    continue;
+                }
+
+                _raiderLightCandidates.Add(new RaiderLightCandidate
+                {
+                    Raider = r,
+                    DistanceSq = distSq
+                });
+            }
+
+            // 0-GC insertion sort by distance so the closest living Near-LOD raiders receive real Forward+ SpotLights.
+            for (int i = 1; i < _raiderLightCandidates.Count; i++)
+            {
+                RaiderLightCandidate key = _raiderLightCandidates[i];
+                int j = i - 1;
+                while (j >= 0 && _raiderLightCandidates[j].DistanceSq > key.DistanceSq)
+                {
+                    _raiderLightCandidates[j + 1] = _raiderLightCandidates[j];
+                    j--;
+                }
+
+                _raiderLightCandidates[j + 1] = key;
+            }
+
+            int granted = 0;
+            for (int i = 0; i < _raiderLightCandidates.Count; i++)
+            {
+                bool grant = granted < maxSpotLights;
+                _raiderLightCandidates[i].Raider.SetFlashlightSpotLightGranted(grant);
+                if (grant)
+                {
+                    granted++;
+                }
+            }
+
+            ActiveRaiderSpotLightCount = granted;
         }
 
         private Transform GetOrCreateHordeContainer()

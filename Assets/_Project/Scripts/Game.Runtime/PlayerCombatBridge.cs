@@ -1842,6 +1842,10 @@ namespace ZSE.Game.Runtime
                             {
                                 pelletKilled = zombieTarget.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone, stats.WeaponId, isMelee: false, out mitigatedByArmor, stats.ArmorPenetrationBonus);
                             }
+                            else if (target is RaiderEnemyController raiderTarget)
+                            {
+                                pelletKilled = raiderTarget.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone, stats.WeaponId, isMelee: false, out mitigatedByArmor, stats.ArmorPenetrationBonus);
+                            }
                             else
                             {
                                 pelletKilled = target.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone);
@@ -2197,6 +2201,14 @@ namespace ZSE.Game.Runtime
                     if (candidate.Target is ZombieEnemyController zombieTarget)
                     {
                         killed = zombieTarget.ApplyHostDamage(finalDmg, hitPoint, direction, profile.KnockbackImpulseMeters, hitZone, meleeId, isMelee: true, out bool mitigatedByArmor, meleeStats.ArmorPenetrationBonus);
+                        if (mitigatedByArmor)
+                        {
+                            impactSurface = CombatSurfaceType.Metal;
+                        }
+                    }
+                    else if (candidate.Target is RaiderEnemyController raiderTarget)
+                    {
+                        killed = raiderTarget.ApplyHostDamage(finalDmg, hitPoint, direction, profile.KnockbackImpulseMeters, hitZone, meleeId, isMelee: true, out bool mitigatedByArmor, meleeStats.ArmorPenetrationBonus);
                         if (mitigatedByArmor)
                         {
                             impactSurface = CombatSurfaceType.Metal;

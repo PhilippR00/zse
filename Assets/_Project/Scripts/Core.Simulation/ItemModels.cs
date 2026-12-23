@@ -34,6 +34,8 @@ namespace ZSE.Core.Simulation
         public float restoreHunger = 0f;
         public float restoreThirst = 0f;
         public bool curesInfection = false;
+        public bool isRaidOnly = false;
+        public bool discardOnRaidEnd = false;
     }
 
     [Serializable]
@@ -92,6 +94,7 @@ namespace ZSE.Core.Simulation
         public int xpPerHeadshotBonus = 6;
         public float deathKillXpMultiplier = 0.50f;
         public int extractBaseCredits = 100;
+        public float nightExtractionXpMultiplier = 1.25f;
     }
 
     [Serializable]
@@ -121,6 +124,9 @@ namespace ZSE.Core.Simulation
         public float RestoreHunger { get; }
         public float RestoreThirst { get; }
         public bool CuresInfection { get; }
+        public bool IsRaidOnly { get; }
+        public bool DiscardOnRaidEnd { get; }
+        public bool IsRaidOnlyItem => IsRaidOnly || DiscardOnRaidEnd;
 
         public ItemDefinition(
             string id,
@@ -138,7 +144,9 @@ namespace ZSE.Core.Simulation
             bool stopsBleeding = false,
             float restoreHunger = 0f,
             float restoreThirst = 0f,
-            bool curesInfection = false)
+            bool curesInfection = false,
+            bool isRaidOnly = false,
+            bool discardOnRaidEnd = false)
         {
             if (string.IsNullOrWhiteSpace(id))
             {
@@ -186,6 +194,8 @@ namespace ZSE.Core.Simulation
             RestoreHunger = Math.Max(0f, restoreHunger);
             RestoreThirst = Math.Max(0f, restoreThirst);
             CuresInfection = curesInfection;
+            IsRaidOnly = isRaidOnly;
+            DiscardOnRaidEnd = discardOnRaidEnd;
         }
     }
 
@@ -206,10 +216,10 @@ namespace ZSE.Core.Simulation
             return definition != null && quantity >= 2 && !IsWeaponCategory(definition.Category);
         }
 
-        /// <summary>Secure container (2x2 grid) only accepts items that physically fit into it.</summary>
+        /// <summary>Secure container (2x2 grid) only accepts items that physically fit into it and are not raid-only.</summary>
         public static bool FitsSecureContainer(ItemDefinition definition)
         {
-            return definition != null && definition.GridWidth <= 2 && definition.GridHeight <= 2;
+            return definition != null && !definition.IsRaidOnlyItem && definition.GridWidth <= 2 && definition.GridHeight <= 2;
         }
 
         public static int HalfQuantity(int quantity)
@@ -315,6 +325,7 @@ namespace ZSE.Core.Simulation
         public int XpPerHeadshotBonus { get; }
         public float DeathKillXpMultiplier { get; }
         public int ExtractBaseCredits { get; }
+        public float NightExtractionXpMultiplier { get; }
 
         public ItemsAndLoadoutsConfig(
             IReadOnlyList<ItemDefinition> items,
@@ -414,7 +425,8 @@ namespace ZSE.Core.Simulation
 
             if (raidRewards.extractBaseXp < 0 || raidRewards.deathBaseXp < 0 || raidRewards.xpPerLootItem < 0 ||
                 raidRewards.xpPerKill < 0 || raidRewards.xpPerRaiderKill < 0 || raidRewards.xpPerHeadshotBonus < 0 ||
-                raidRewards.deathKillXpMultiplier < 0f || raidRewards.extractBaseCredits < 0)
+                raidRewards.deathKillXpMultiplier < 0f || raidRewards.extractBaseCredits < 0 ||
+                raidRewards.nightExtractionXpMultiplier < 0f)
             {
                 throw new ArgumentOutOfRangeException(nameof(raidRewards), "Raid reward values must be >= 0.");
             }
@@ -445,6 +457,9 @@ namespace ZSE.Core.Simulation
             XpPerHeadshotBonus = raidRewards.xpPerHeadshotBonus;
             DeathKillXpMultiplier = SimMath.ClampFinite(raidRewards.deathKillXpMultiplier, 0f, 1.0f, 0.50f);
             ExtractBaseCredits = raidRewards.extractBaseCredits;
+            NightExtractionXpMultiplier = raidRewards.nightExtractionXpMultiplier > 0f
+                ? SimMath.ClampFinite(raidRewards.nightExtractionXpMultiplier, 1.0f, 3.0f, 1.25f)
+                : 1.25f;
         }
 
         private void ValidateRequiredItem(string itemId, string fieldName)
@@ -601,7 +616,9 @@ namespace ZSE.Core.Simulation
                         raw.stopsBleeding,
                         raw.restoreHunger,
                         raw.restoreThirst,
-                        raw.curesInfection));
+                        raw.curesInfection,
+                        raw.isRaidOnly,
+                        raw.discardOnRaidEnd));
                 }
             }
 
@@ -682,7 +699,8 @@ namespace ZSE.Core.Simulation
                     new ItemDefinitionData { id = "loot_scrap_metal", displayName = "Metallschrott", category = "Loot", valueCredits = 40, maxStack = 5, gridWidth = 1, gridHeight = 1, weightKg = 0.65f, description = "Verwertbarer Stahl- und Blechschrott für Werkbank, Munitions-Handladung und Bunker-Ausbau." },
                     new ItemDefinitionData { id = "loot_med_supplies", displayName = "Medizin-Chemikalien", category = "Loot", valueCredits = 75, maxStack = 4, gridWidth = 1, gridHeight = 1, weightKg = 0.35f, description = "Sterile Reagenzien und Wirkstoffe für Sanitätsstation-Ausbau und Gegenmittel-Synthese." },
                     new ItemDefinitionData { id = "loot_vehicle_parts", displayName = "Fahrzeugteile", category = "Loot", valueCredits = 190, maxStack = 2, gridWidth = 2, gridHeight = 2, weightKg = 2.80f, description = "Robuste KFZ-Baugruppen (Anlasser, Batterie, Keilriemen) für Garage und Einsatzfahrzeug-Freischaltung." },
-                    new ItemDefinitionData { id = "loot_fuel_canister", displayName = "Benzinkanister", category = "Loot", valueCredits = 180, maxStack = 2, gridWidth = 2, gridHeight = 2, weightKg = 3.20f, description = "Gefüllter 20-Liter-Kraftstoffkanister für die Erstbetankung des Einsatzfahrzeugs und Fahrten in die äußeren Sperrzonen (Sektoren 04–06)." }
+                    new ItemDefinitionData { id = "loot_fuel_canister", displayName = "Benzinkanister", category = "Loot", valueCredits = 180, maxStack = 2, gridWidth = 2, gridHeight = 2, weightKg = 3.20f, description = "Gefüllter 20-Liter-Kraftstoffkanister für die Erstbetankung des Einsatzfahrzeugs und Fahrten in die äußeren Sperrzonen (Sektoren 04–06)." },
+                    new ItemDefinitionData { id = "key_raider_outpost", displayName = "Raider-Außenposten-Schlüssel", category = "Loot", valueCredits = 0, maxStack = 1, gridWidth = 1, gridHeight = 1, weightKg = 0.15f, isRaidOnly = true, discardOnRaidEnd = true, description = "Schwerer Vorhängeschloss-Schlüssel des Außenposten-Anführers. Öffnet die verschlossene Raider-Beutetruhe. NUR IN-RAID — verfällt bei Raid-Ende." }
                 },
                 startingProfile = new StartingProfileData
                 {

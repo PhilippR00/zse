@@ -93,6 +93,16 @@ namespace ZSE.Core.Simulation
         public float exfilGuardHowlerShare = 0.12f;
         public float loudExfilSurgeSpecialShare = 0.30f;
         public List<string> allowedZombieArchetypes = new List<string>();
+        public bool raiderOutpostEnabled = true;
+        public float raiderOutpostMinPlayerSpawnDistanceMeters = 90.0f;
+        public float raiderOutpostMinExfilDistanceMeters = 75.0f;
+        public float raiderOutpostMinMainPoiDistanceMeters = 35.0f;
+        public int raiderOutpostCandidatePoolMin = 3;
+        public int raiderOutpostCandidatePoolMax = 5;
+        public float raiderTripwireNoiseRadiusMeters = 45.0f;
+        public int raiderRoamingSquadCountMin = 1;
+        public int raiderRoamingSquadCountMax = 2;
+        public int raiderMaxSpotLights = 5;
     }
 
     /// <summary>
@@ -177,6 +187,16 @@ namespace ZSE.Core.Simulation
         public float ExfilGuardHowlerShare { get; }
         public float LoudExfilSurgeSpecialShare { get; }
         public EnemyArchetypeMask AllowedArchetypesMask { get; }
+        public bool RaiderOutpostEnabled { get; }
+        public float RaiderOutpostMinPlayerSpawnDistanceMeters { get; }
+        public float RaiderOutpostMinExfilDistanceMeters { get; }
+        public float RaiderOutpostMinMainPoiDistanceMeters { get; }
+        public int RaiderOutpostCandidatePoolMin { get; }
+        public int RaiderOutpostCandidatePoolMax { get; }
+        public float RaiderTripwireNoiseRadiusMeters { get; }
+        public int RaiderRoamingSquadCountMin { get; }
+        public int RaiderRoamingSquadCountMax { get; }
+        public int RaiderMaxSpotLights { get; }
 
         private LivingWorldConfig(LivingWorldConfigData data)
         {
@@ -263,6 +283,16 @@ namespace ZSE.Core.Simulation
             ExfilGuardHowlerShare = SimMath.ClampFinite(data.exfilGuardHowlerShare, 0f, 0.75f, 0.12f);
             LoudExfilSurgeSpecialShare = SimMath.ClampFinite(data.loudExfilSurgeSpecialShare, 0f, 0.85f, 0.30f);
             AllowedArchetypesMask = EnemyArchetypeMaskHelper.FromNames(data.allowedZombieArchetypes);
+            RaiderOutpostEnabled = data.raiderOutpostEnabled;
+            RaiderOutpostMinPlayerSpawnDistanceMeters = SimMath.ClampFinite(data.raiderOutpostMinPlayerSpawnDistanceMeters, 10f, 300f, 90.0f);
+            RaiderOutpostMinExfilDistanceMeters = SimMath.ClampFinite(data.raiderOutpostMinExfilDistanceMeters, 10f, 300f, 75.0f);
+            RaiderOutpostMinMainPoiDistanceMeters = SimMath.ClampFinite(data.raiderOutpostMinMainPoiDistanceMeters, 5f, 200f, 35.0f);
+            RaiderOutpostCandidatePoolMin = Math.Clamp(data.raiderOutpostCandidatePoolMin, 1, 10);
+            RaiderOutpostCandidatePoolMax = Math.Clamp(data.raiderOutpostCandidatePoolMax, RaiderOutpostCandidatePoolMin, 16);
+            RaiderTripwireNoiseRadiusMeters = SimMath.ClampFinite(data.raiderTripwireNoiseRadiusMeters, 10f, 120f, 45.0f);
+            RaiderRoamingSquadCountMin = Math.Clamp(data.raiderRoamingSquadCountMin, 0, 6);
+            RaiderRoamingSquadCountMax = Math.Clamp(data.raiderRoamingSquadCountMax, RaiderRoamingSquadCountMin, 8);
+            RaiderMaxSpotLights = Math.Clamp(data.raiderMaxSpotLights, 0, 12);
         }
 
         private LivingWorldConfig(LivingWorldConfig source, EnemyArchetypeMask allowedArchetypesMask)
@@ -341,6 +371,16 @@ namespace ZSE.Core.Simulation
             ExfilGuardHowlerShare = source.ExfilGuardHowlerShare;
             LoudExfilSurgeSpecialShare = source.LoudExfilSurgeSpecialShare;
             AllowedArchetypesMask = EnemyArchetypeMaskHelper.Sanitize(allowedArchetypesMask);
+            RaiderOutpostEnabled = source.RaiderOutpostEnabled;
+            RaiderOutpostMinPlayerSpawnDistanceMeters = source.RaiderOutpostMinPlayerSpawnDistanceMeters;
+            RaiderOutpostMinExfilDistanceMeters = source.RaiderOutpostMinExfilDistanceMeters;
+            RaiderOutpostMinMainPoiDistanceMeters = source.RaiderOutpostMinMainPoiDistanceMeters;
+            RaiderOutpostCandidatePoolMin = source.RaiderOutpostCandidatePoolMin;
+            RaiderOutpostCandidatePoolMax = source.RaiderOutpostCandidatePoolMax;
+            RaiderTripwireNoiseRadiusMeters = source.RaiderTripwireNoiseRadiusMeters;
+            RaiderRoamingSquadCountMin = source.RaiderRoamingSquadCountMin;
+            RaiderRoamingSquadCountMax = source.RaiderRoamingSquadCountMax;
+            RaiderMaxSpotLights = source.RaiderMaxSpotLights;
         }
 
         public static LivingWorldConfig FromData(LivingWorldConfigData data) => new LivingWorldConfig(data);
@@ -920,6 +960,7 @@ namespace ZSE.Core.Simulation
 
         public LivingWorldConfig Config { get; }
         public float WorldSizeMeters { get; }
+        public bool IsNight { get; private set; }
         public int PackCount => _packs.Count;
         public IReadOnlyList<WanderingHordePackState> Packs => _packsReadOnly;
 
@@ -927,16 +968,18 @@ namespace ZSE.Core.Simulation
             LivingWorldConfig config,
             float worldSizeMeters = 600f,
             int seed = 20260401,
-            float baseElevationY = 0f)
+            float baseElevationY = 0f,
+            bool isNight = false)
         {
             Config = config ?? LivingWorldConfig.Default();
             WorldSizeMeters = SimMath.IsFinite(worldSizeMeters) && worldSizeMeters > 20f ? worldSizeMeters : 600f;
             _packsReadOnly = _packs.AsReadOnly();
-            Reset(seed, baseElevationY);
+            Reset(seed, baseElevationY, isNight);
         }
 
-        public void Reset(int seed, float baseElevationY = 0f)
+        public void Reset(int seed, float baseElevationY = 0f, bool isNight = false)
         {
+            IsNight = isNight;
             _packs.Clear();
             int count = Config.WanderingHordeCount;
             if (count <= 0)
@@ -989,10 +1032,17 @@ namespace ZSE.Core.Simulation
                     w0.Z + (w1.Z - w0.Z) * startLerp);
                 float startYaw = LivingWorldInternalMath.ComputeYawDegrees(w1.X - w0.X, w1.Z - w0.Z);
 
-                int memberCount = LivingWorldInternalMath.RollInclusive(
+                int baseMemberCount = LivingWorldInternalMath.RollInclusive(
                     ref packRng,
                     Config.WanderingHordeMinSize,
                     Config.WanderingHordeMaxSize);
+                int memberCount = isNight
+                    ? Math.Min(
+                        Config.HardActiveZombieCap,
+                        Math.Min(
+                            Math.Max(Config.WanderingHordeMaxSize, (int)Math.Ceiling(Config.WanderingHordeMaxSize * Config.NightDensityMultiplier)),
+                            Math.Max(baseMemberCount, (int)Math.Round(baseMemberCount * Config.NightDensityMultiplier, MidpointRounding.AwayFromZero))))
+                    : baseMemberCount;
                 var archetypes = new List<EnemyArchetype>(memberCount);
                 var offsets = new List<SimVector3>(memberCount);
 
@@ -1001,7 +1051,7 @@ namespace ZSE.Core.Simulation
                     EnemyArchetype arch = ZombieArchetypeSelector.SelectArchetype(
                         ZombieSpawnContext.WanderingHorde,
                         Config.WanderingHordeWalkerRatio,
-                        isNight: false,
+                        isNight,
                         Config,
                         ref packRng);
                     archetypes.Add(arch);
@@ -1286,10 +1336,11 @@ namespace ZSE.Core.Simulation
             int seed,
             LivingWorldConfig config,
             out int count,
-            out float walkerRatio)
+            out float walkerRatio,
+            bool isNight = false)
         {
             LivingWorldConfig cfg = config ?? LivingWorldConfig.Default();
-            walkerRatio = cfg.ResidentialWalkerRatio;
+            walkerRatio = cfg.GetEffectiveWalkerRatio(cfg.ResidentialWalkerRatio, isNight);
 
             if (!cfg.Enabled || cfg.ResidentialMaxZombies <= 0 || cfg.ResidentialOccupancyRate <= 0f)
             {
@@ -1300,14 +1351,29 @@ namespace ZSE.Core.Simulation
             uint idHash = LivingWorldInternalMath.ComputeStableHash(buildingId);
             uint rng = DeterministicRng.MixSeed(seed, idHash ^ 0x52455349u);
 
+            float effectiveOccupancy = isNight
+                ? Math.Clamp(cfg.ResidentialOccupancyRate * cfg.NightDensityMultiplier, 0f, 0.95f)
+                : cfg.ResidentialOccupancyRate;
             double occRoll = DeterministicRng.NextUnitDouble(ref rng);
-            if (occRoll >= cfg.ResidentialOccupancyRate)
+            if (occRoll >= effectiveOccupancy)
             {
                 count = 0;
                 return false;
             }
 
-            count = LivingWorldInternalMath.RollInclusive(ref rng, cfg.ResidentialMinZombies, cfg.ResidentialMaxZombies);
+            int baseCount = LivingWorldInternalMath.RollInclusive(ref rng, cfg.ResidentialMinZombies, cfg.ResidentialMaxZombies);
+            if (isNight)
+            {
+                int nightCap = Math.Min(
+                    Math.Max(1, cfg.HardActiveZombieCap),
+                    Math.Max(cfg.ResidentialMaxZombies, (int)Math.Ceiling(cfg.ResidentialMaxZombies * cfg.NightDensityMultiplier)));
+                count = Math.Clamp((int)Math.Round(baseCount * cfg.NightDensityMultiplier, MidpointRounding.AwayFromZero), cfg.ResidentialMinZombies, nightCap);
+            }
+            else
+            {
+                count = baseCount;
+            }
+
             return count > 0;
         }
 
@@ -1316,7 +1382,8 @@ namespace ZSE.Core.Simulation
             int baseMax,
             LivingWorldConfig config,
             out int scaledMin,
-            out int scaledMax)
+            out int scaledMax,
+            bool isNight = false)
         {
             LivingWorldConfig cfg = config ?? LivingWorldConfig.Default();
             int cleanMin = Math.Max(0, baseMin);
@@ -1329,9 +1396,10 @@ namespace ZSE.Core.Simulation
                 return;
             }
 
-            int cap = Math.Max(1, cfg.PoiMaxCapPerBuilding);
-            int rawMin = (int)Math.Round(cleanMin * cfg.PoiDensityMultiplier, MidpointRounding.AwayFromZero);
-            int rawMax = (int)Math.Round(cleanMax * cfg.PoiDensityMultiplier, MidpointRounding.AwayFromZero);
+            int cap = Math.Min(Math.Max(1, cfg.PoiMaxCapPerBuilding), Math.Max(1, cfg.HardActiveZombieCap));
+            float mult = cfg.PoiDensityMultiplier * (isNight ? cfg.NightDensityMultiplier : 1.0f);
+            int rawMin = (int)Math.Round(cleanMin * mult, MidpointRounding.AwayFromZero);
+            int rawMax = (int)Math.Round(cleanMax * mult, MidpointRounding.AwayFromZero);
 
             scaledMin = Math.Clamp(rawMin, 0, cap);
             scaledMax = Math.Clamp(Math.Max(scaledMin, rawMax), scaledMin, cap);
@@ -1353,7 +1421,8 @@ namespace ZSE.Core.Simulation
             bool isLoud,
             float worldSizeMeters,
             int seed,
-            LivingWorldConfig config = null)
+            LivingWorldConfig config = null,
+            bool isNight = false)
         {
             LivingWorldConfig cfg = config ?? LivingWorldConfig.Default();
             var result = new List<LivingWorldSpawnSpec>();
@@ -1377,7 +1446,14 @@ namespace ZSE.Core.Simulation
                 string.IsNullOrEmpty(exfilId) ? (isLoud ? "exfil_loud" : "exfil_quiet") : exfilId);
             uint rng = DeterministicRng.MixSeed(seed, idHash ^ (isLoud ? 0xA5A55A5Au : 0x5A5AA5A5u));
 
-            int count = LivingWorldInternalMath.RollInclusive(ref rng, minCount, maxCount);
+            int baseCount = LivingWorldInternalMath.RollInclusive(ref rng, minCount, maxCount);
+            int count = isNight
+                ? Math.Min(
+                    Math.Max(1, cfg.HardActiveZombieCap),
+                    Math.Min(
+                        Math.Max(maxCount, (int)Math.Ceiling(maxCount * cfg.NightDensityMultiplier)),
+                        Math.Max(baseCount, (int)Math.Round(baseCount * cfg.NightDensityMultiplier, MidpointRounding.AwayFromZero))))
+                : baseCount;
             if (count <= 0)
             {
                 return result;
@@ -1403,7 +1479,7 @@ namespace ZSE.Core.Simulation
                 EnemyArchetype arch = ZombieArchetypeSelector.SelectArchetype(
                     ZombieSpawnContext.CheckpointOrExfil,
                     walkerRatio,
-                    isNight: false,
+                    isNight,
                     cfg,
                     ref rng);
                 float yaw = (float)(DeterministicRng.NextUnitDouble(ref rng) * 360.0);
@@ -1420,7 +1496,8 @@ namespace ZSE.Core.Simulation
             float worldSizeMeters,
             int seed,
             LivingWorldConfig config = null,
-            SimVector3? playerForwardXZ = null)
+            SimVector3? playerForwardXZ = null,
+            bool isNight = false)
         {
             LivingWorldConfig cfg = config ?? LivingWorldConfig.Default();
             var result = new List<LivingWorldSpawnSpec>();
@@ -1433,10 +1510,17 @@ namespace ZSE.Core.Simulation
                 seed,
                 unchecked((uint)(waveIndex + 1) * 0x85EBCA6Bu) ^ 0xC2B2AE35u);
 
-            int count = LivingWorldInternalMath.RollInclusive(
+            int baseCount = LivingWorldInternalMath.RollInclusive(
                 ref rng,
                 cfg.LoudExfilSurgeMinSize,
                 cfg.LoudExfilSurgeMaxSize);
+            int count = isNight
+                ? Math.Min(
+                    Math.Max(1, cfg.HardActiveZombieCap),
+                    Math.Min(
+                        Math.Max(cfg.LoudExfilSurgeMaxSize, (int)Math.Ceiling(cfg.LoudExfilSurgeMaxSize * cfg.NightDensityMultiplier)),
+                        Math.Max(baseCount, (int)Math.Round(baseCount * cfg.NightDensityMultiplier, MidpointRounding.AwayFromZero))))
+                : baseCount;
             if (count <= 0)
             {
                 return result;
@@ -1516,7 +1600,7 @@ namespace ZSE.Core.Simulation
                 EnemyArchetype arch = ZombieArchetypeSelector.SelectArchetype(
                     ZombieSpawnContext.LoudExfilSurge,
                     cfg.LoudExfilSurgeWalkerRatio,
-                    isNight: false,
+                    isNight,
                     cfg,
                     ref rng);
                 float yaw = LivingWorldInternalMath.ComputeYawDegrees(

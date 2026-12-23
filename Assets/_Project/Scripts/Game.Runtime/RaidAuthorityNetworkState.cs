@@ -427,6 +427,89 @@ namespace ZSE.Game.Runtime
         }
     }
 
+    public struct CoopRaiderOutpostNetState : INetworkSerializable, IEquatable<CoopRaiderOutpostNetState>
+    {
+        public bool HasOutpost;
+        public int OutpostSeed;
+        public string BuildingId;
+        public Vector3 Center;
+        public float YawDegrees;
+        public bool ChestOpened;
+        public byte TripwireStateMask;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref HasOutpost);
+            serializer.SerializeValue(ref OutpostSeed);
+            string buildingId = BuildingId ?? string.Empty;
+            serializer.SerializeValue(ref buildingId);
+            BuildingId = buildingId;
+            serializer.SerializeValue(ref Center);
+            serializer.SerializeValue(ref YawDegrees);
+            serializer.SerializeValue(ref ChestOpened);
+            serializer.SerializeValue(ref TripwireStateMask);
+        }
+
+        public bool Equals(CoopRaiderOutpostNetState other)
+        {
+            return HasOutpost == other.HasOutpost &&
+                   OutpostSeed == other.OutpostSeed &&
+                   string.Equals(BuildingId ?? string.Empty, other.BuildingId ?? string.Empty, StringComparison.Ordinal) &&
+                   (Center - other.Center).sqrMagnitude < 0.0004f &&
+                   Mathf.Abs(YawDegrees - other.YawDegrees) < 0.25f &&
+                   ChestOpened == other.ChestOpened &&
+                   TripwireStateMask == other.TripwireStateMask;
+        }
+    }
+
+    public struct CoopOutpostLootNetEntry : INetworkSerializable
+    {
+        public string ItemId;
+        public int Quantity;
+        public bool PreferSecure;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            string id = ItemId ?? string.Empty;
+            serializer.SerializeValue(ref id);
+            ItemId = id;
+            serializer.SerializeValue(ref Quantity);
+            serializer.SerializeValue(ref PreferSecure);
+        }
+    }
+
+    public struct CoopOutpostLootResultNetData : INetworkSerializable
+    {
+        public bool Opened;
+        public string FeedbackMessage;
+        public CoopOutpostLootNetEntry[] Items;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref Opened);
+            string msg = FeedbackMessage ?? string.Empty;
+            serializer.SerializeValue(ref msg);
+            FeedbackMessage = msg;
+
+            int count = Items != null ? Items.Length : 0;
+            serializer.SerializeValue(ref count);
+            if (serializer.IsReader)
+            {
+                Items = count > 0 ? new CoopOutpostLootNetEntry[count] : Array.Empty<CoopOutpostLootNetEntry>();
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                CoopOutpostLootNetEntry item = Items[i];
+                item.NetworkSerialize(serializer);
+                if (serializer.IsReader)
+                {
+                    Items[i] = item;
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// Host-authoritative NGO 3.3.0 state replication bridge (One Writer Per Value: Server writes, Clients read).
     /// Mirrors compact gameplay, survival, Sprint-3 world streaming, squad pose, enemy and loot states
@@ -437,7 +520,7 @@ namespace ZSE.Game.Runtime
     public sealed class RaidAuthorityNetworkState : NetworkBehaviour
     {
         private const int MaxReplicatedEnemies = 96;
-        private const int GuaranteedRaiderSlots = 12;
+        private const int GuaranteedRaiderSlots = 16;
         private const int DynamicEnemyIdThreshold = 500;
         private const float EntitySyncIntervalSeconds = 0.08f;
 
@@ -594,6 +677,12 @@ namespace ZSE.Game.Runtime
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
+        // --- Host-Authoritative Raider Outpost State ---
+        public readonly NetworkVariable<CoopRaiderOutpostNetState> RaiderOutpostState = new NetworkVariable<CoopRaiderOutpostNetState>(
+            default,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
         // --- Host-Authoritative Enemy & Loot Snapshot ---
         public readonly NetworkVariable<CoopWorldEntitiesSnapshot> WorldEntitiesSnapshot = new NetworkVariable<CoopWorldEntitiesSnapshot>(
             new CoopWorldEntitiesSnapshot { Revision = 0, Enemies = Array.Empty<CoopEnemyNetEntry>(), LootedContainerIndices = Array.Empty<int>(), LootedWorldSeedSlotIds = Array.Empty<int>(), DynamicDrops = Array.Empty<CoopWorldDropNetEntry>() },
@@ -606,8 +695,11 @@ namespace ZSE.Game.Runtime
         private readonly Dictionary<int, ZombieEnemyController> _sceneZombiesById = new Dictionary<int, ZombieEnemyController>(64);
         private readonly Dictionary<int, RaiderEnemyController> _sceneRaidersById = new Dictionary<int, RaiderEnemyController>(24);
         private readonly Dictionary<int, ZombieEnemyController> _clientDynamicZombiesById = new Dictionary<int, ZombieEnemyController>(96);
+        private readonly Dictionary<int, RaiderEnemyController> _clientDynamicRaidersById = new Dictionary<int, RaiderEnemyController>(24);
         private readonly HashSet<int> _seenClientDynamicZombieIdsScratch = new HashSet<int>();
         private readonly List<int> _removeClientDynamicZombieIdsScratch = new List<int>(32);
+        private readonly HashSet<int> _seenClientDynamicRaiderIdsScratch = new HashSet<int>();
+        private readonly List<int> _removeClientDynamicRaiderIdsScratch = new List<int>(16);
         private readonly List<ScoredZombie> _zombieDistScratch = new List<ScoredZombie>(128);
         private readonly List<ScoredRaider> _raiderDistScratch = new List<ScoredRaider>(32);
         private readonly List<CoopEnemyNetEntry> _enemyPushBuffer = new List<CoopEnemyNetEntry>(MaxReplicatedEnemies);
@@ -622,6 +714,11 @@ namespace ZSE.Game.Runtime
         private readonly List<ulong> _removeRemoteIdsScratch = new List<ulong>(4);
         private bool _sceneEnemyLookupBuilt;
         private Transform _clientDynamicZombiesRoot;
+        private Transform _clientDynamicRaidersRoot;
+        private GameObject _cachedRaiderReplicaPrefab;
+        private bool _raiderResourcesPrefabAttempted;
+        private bool _hasAppliedOutpostState;
+        private CoopRaiderOutpostNetState _lastAppliedOutpostState;
         private readonly GameObject[] _cachedArchetypePrefabs = new GameObject[6];
         private readonly bool[] _resourcesPrefabAttempted = new bool[6];
 
@@ -682,6 +779,7 @@ namespace ZSE.Game.Runtime
         public RuntimeAnimatorController RemoteSurvivorAnimatorController => _remoteSurvivorAnimatorController;
         public IReadOnlyDictionary<ulong, CoopRemotePlayerAvatar> ActiveRemoteAvatars => _remoteAvatars;
         public IReadOnlyDictionary<int, ZombieEnemyController> ClientDynamicZombies => _clientDynamicZombiesById;
+        public IReadOnlyDictionary<int, RaiderEnemyController> ClientDynamicRaiders => _clientDynamicRaidersById;
         public bool ClientHasAppliedSquadSpawn => IsServer || _clientHasAppliedSquadSpawn;
 
         public void SetSquadSpawnAsHost(Vector3 worldPos, float yawDegrees)
@@ -876,6 +974,7 @@ namespace ZSE.Game.Runtime
             UnsubscribeServerDisconnect();
             ClearRemoteAvatars();
             ClearClientDynamicZombies();
+            ClearClientDynamicRaiders();
             base.OnDestroy();
         }
 
@@ -957,6 +1056,9 @@ namespace ZSE.Game.Runtime
             ClearRemoteAvatars();
             ClearClientReplicatedDrops();
             ClearClientDynamicZombies();
+            ClearClientDynamicRaiders();
+            _hasAppliedOutpostState = false;
+            _lastAppliedOutpostState = default;
             _sceneZombiesById.Clear();
             _sceneRaidersById.Clear();
             _sceneEnemyLookupBuilt = false;
@@ -1190,8 +1292,43 @@ namespace ZSE.Game.Runtime
             }
             if (AliveRaidersCount.Value != aliveRaiders) AliveRaidersCount.Value = aliveRaiders;
 
+            PushRaiderOutpostStateAsHost();
             PushSquadPosesAsHost();
             PushParticipantSnapshotsAsHost();
+        }
+
+        public void PushRaiderOutpostStateAsHost()
+        {
+            if (!IsSpawned || !IsServer)
+            {
+                return;
+            }
+
+            if (_cachedLargeMapRuntime == null)
+            {
+                _cachedLargeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
+            }
+
+            RaiderOutpostRuntime outpost = _cachedLargeMapRuntime != null ? _cachedLargeMapRuntime.OutpostRuntime : null;
+            CoopRaiderOutpostNetState next = default;
+            if (outpost != null && outpost.HasActiveOutpost)
+            {
+                next = new CoopRaiderOutpostNetState
+                {
+                    HasOutpost = true,
+                    OutpostSeed = outpost.ActivePlan != null ? outpost.ActivePlan.RaidSeed : _cachedLargeMapRuntime.ActiveWorldLootSeed,
+                    BuildingId = outpost.ActiveBuildingId ?? string.Empty,
+                    Center = outpost.ActiveOutpostCenter,
+                    YawDegrees = outpost.ActiveOutpostYawDegrees,
+                    ChestOpened = outpost.OutpostChest != null && outpost.OutpostChest.IsOpened,
+                    TripwireStateMask = outpost.BuildTripwireStateMask()
+                };
+            }
+
+            if (!RaiderOutpostState.Value.Equals(next))
+            {
+                RaiderOutpostState.Value = next;
+            }
         }
 
         /// <summary>
@@ -1286,7 +1423,7 @@ namespace ZSE.Game.Runtime
                 {
                     EntityId = r.RaiderId,
                     Kind = 1,
-                    StyleOrArchetype = (byte)r.ActiveStyle,
+                    StyleOrArchetype = RaiderEnemyController.PackRaiderStyleRoleByte(r.ActiveRole, r.IsFlashlightLit),
                     Position = r.transform.position,
                     YawDegrees = r.transform.eulerAngles.y,
                     MoveSpeed = r.CurrentMoveSpeed,
@@ -1968,10 +2105,14 @@ namespace ZSE.Game.Runtime
                 if (evt.AttackerClientId != CoopCombatVfxNetEvent.RaiderAttackerId && evt.AttackerClientId <= int.MaxValue)
                 {
                     int raiderId = (int)evt.AttackerClientId;
-                    if (!_sceneRaidersById.TryGetValue(raiderId, out raider) || raider == null)
+                    if ((!_sceneRaidersById.TryGetValue(raiderId, out raider) || raider == null) &&
+                        !_clientDynamicRaidersById.TryGetValue(raiderId, out raider))
                     {
                         RebuildSceneEnemyLookups();
-                        _sceneRaidersById.TryGetValue(raiderId, out raider);
+                        if (!_sceneRaidersById.TryGetValue(raiderId, out raider) || raider == null)
+                        {
+                            _clientDynamicRaidersById.TryGetValue(raiderId, out raider);
+                        }
                     }
                 }
 
@@ -1979,6 +2120,22 @@ namespace ZSE.Game.Runtime
                 {
                     float bestDistSq = 3.5f * 3.5f;
                     foreach (KeyValuePair<int, RaiderEnemyController> kvp in _sceneRaidersById)
+                    {
+                        RaiderEnemyController candidate = kvp.Value;
+                        if (candidate == null || !candidate.isActiveAndEnabled)
+                        {
+                            continue;
+                        }
+
+                        float dSq = (candidate.transform.position - evt.MuzzlePosition).sqrMagnitude;
+                        if (dSq <= bestDistSq)
+                        {
+                            bestDistSq = dSq;
+                            raider = candidate;
+                        }
+                    }
+
+                    foreach (KeyValuePair<int, RaiderEnemyController> kvp in _clientDynamicRaidersById)
                     {
                         RaiderEnemyController candidate = kvp.Value;
                         if (candidate == null || !candidate.isActiveAndEnabled)
@@ -2104,6 +2261,7 @@ namespace ZSE.Game.Runtime
             byte deathOutcome,
             double elapsedSeconds,
             int kills,
+            bool isNightRaid = false,
             RpcParams rpcParams = default)
         {
             if (IsServer || _coordinator == null)
@@ -2116,7 +2274,8 @@ namespace ZSE.Game.Runtime
                 isInfected,
                 (RaidOutcome)deathOutcome,
                 elapsedSeconds,
-                kills);
+                kills,
+                isNightRaid);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -2288,6 +2447,173 @@ namespace ZSE.Game.Runtime
                     preferSecure,
                     RpcTarget.Single(senderId, RpcTargetUse.Temp));
                 PushEnemyAndLootSnapshot();
+            }
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientOpenOutpostChestServerRpc(Vector3 clientPos, RpcParams rpcParams = default)
+        {
+            if (_coordinator == null || _coordinator.CurrentPhase != GameLoopPhase.InRaid)
+            {
+                return;
+            }
+
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (!ValidateClientLootRequestOnServer(senderId, clientPos, out Vector3 authoritativePos))
+            {
+                return;
+            }
+
+            if (_cachedLargeMapRuntime == null)
+            {
+                _cachedLargeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
+            }
+
+            RaiderOutpostRuntime outpost = _cachedLargeMapRuntime != null ? _cachedLargeMapRuntime.OutpostRuntime : null;
+            RaiderOutpostChestInteractable chest = outpost != null ? outpost.OutpostChest : null;
+            if (chest == null || !chest.IsLocked || !chest.IsPlayerInRange(authoritativePos))
+            {
+                return;
+            }
+
+            if (NetworkManager != null && senderId == NetworkManager.LocalClientId)
+            {
+                bool hostOpened = chest.TryOpenOnHost(_coordinator, out string hostMsg);
+                if (!string.IsNullOrEmpty(hostMsg))
+                {
+                    _coordinator.ShowToast(hostMsg, 3.2f);
+                }
+
+                if (hostOpened)
+                {
+                    PushRaiderOutpostStateAsHost();
+                    PushEnemyAndLootSnapshot();
+                }
+
+                return;
+            }
+
+            if (_coordinator.ParticipantSystem == null ||
+                !_coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState participant) ||
+                !participant.CanMoveAndAct)
+            {
+                return;
+            }
+
+            bool opened = chest.TryOpenForRemoteClient(
+                participant,
+                _coordinator,
+                out List<OutpostLootStackSpec> grantedLoot,
+                out string feedbackMessage);
+
+            var result = new CoopOutpostLootResultNetData
+            {
+                Opened = opened,
+                FeedbackMessage = feedbackMessage ?? string.Empty,
+                Items = Array.Empty<CoopOutpostLootNetEntry>()
+            };
+
+            if (opened)
+            {
+                if (grantedLoot != null && grantedLoot.Count > 0)
+                {
+                    var items = new CoopOutpostLootNetEntry[grantedLoot.Count];
+                    for (int i = 0; i < grantedLoot.Count; i++)
+                    {
+                        items[i] = new CoopOutpostLootNetEntry
+                        {
+                            ItemId = grantedLoot[i].ItemId,
+                            Quantity = grantedLoot[i].Quantity,
+                            PreferSecure = grantedLoot[i].PreferSecure
+                        };
+                    }
+
+                    result.Items = items;
+                }
+
+                PushRaiderOutpostStateAsHost();
+                PushAuthoritativeState();
+                PushEnemyAndLootSnapshot();
+            }
+
+            NotifyClientOutpostChestResultClientRpc(result, RpcTarget.Single(senderId, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void NotifyClientOutpostChestResultClientRpc(CoopOutpostLootResultNetData result, RpcParams rpcParams = default)
+        {
+            if (IsServer || _coordinator == null)
+            {
+                return;
+            }
+
+            OutpostLootStackSpec[] specs = Array.Empty<OutpostLootStackSpec>();
+            if (result.Items != null && result.Items.Length > 0)
+            {
+                specs = new OutpostLootStackSpec[result.Items.Length];
+                for (int i = 0; i < result.Items.Length; i++)
+                {
+                    specs[i] = new OutpostLootStackSpec(
+                        result.Items[i].ItemId,
+                        Math.Max(1, result.Items[i].Quantity),
+                        result.Items[i].PreferSecure);
+                }
+            }
+
+            _coordinator.ApplyClientOutpostChestOpened(result.Opened, specs, result.FeedbackMessage);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientDisarmTripwireServerRpc(int tripwireIndex, Vector3 clientPos, RpcParams rpcParams = default)
+        {
+            if (_coordinator == null || _coordinator.CurrentPhase != GameLoopPhase.InRaid)
+            {
+                return;
+            }
+
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (!ValidateClientLootRequestOnServer(senderId, clientPos, out Vector3 authoritativePos))
+            {
+                return;
+            }
+
+            if (_cachedLargeMapRuntime == null)
+            {
+                _cachedLargeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
+            }
+
+            RaiderOutpostRuntime outpost = _cachedLargeMapRuntime != null ? _cachedLargeMapRuntime.OutpostRuntime : null;
+            if (outpost == null || outpost.Tripwires == null)
+            {
+                return;
+            }
+
+            RaiderTripwireInteractable target = null;
+            for (int i = 0; i < outpost.Tripwires.Count; i++)
+            {
+                RaiderTripwireInteractable tw = outpost.Tripwires[i];
+                if (tw != null && tw.TripwireIndex == tripwireIndex)
+                {
+                    target = tw;
+                    break;
+                }
+            }
+
+            if (target == null || !target.IsArmed || !target.IsPlayerInDisarmRange(authoritativePos))
+            {
+                return;
+            }
+
+            if (target.TryDisarmOnHost(_coordinator))
+            {
+                PushRaiderOutpostStateAsHost();
+                if (NetworkManager != null && senderId != NetworkManager.LocalClientId)
+                {
+                    NotifyClientToastClientRpc(
+                        "Stolperdraht leise entschärft.",
+                        2.4f,
+                        RpcTarget.Single(senderId, RpcTargetUse.Temp));
+                }
             }
         }
 
@@ -2908,6 +3234,28 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            CoopRaiderOutpostNetState outpostState = RaiderOutpostState.Value;
+            if (outpostState.HasOutpost && (!_hasAppliedOutpostState || !_lastAppliedOutpostState.Equals(outpostState)))
+            {
+                if (_cachedLargeMapRuntime == null)
+                {
+                    _cachedLargeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
+                }
+
+                if (_cachedLargeMapRuntime != null && _cachedLargeMapRuntime.OutpostRuntime != null)
+                {
+                    _cachedLargeMapRuntime.OutpostRuntime.ApplyClientReplicatedOutpost(
+                        outpostState.OutpostSeed,
+                        outpostState.BuildingId,
+                        outpostState.Center,
+                        outpostState.YawDegrees,
+                        outpostState.ChestOpened,
+                        outpostState.TripwireStateMask);
+                    _hasAppliedOutpostState = true;
+                    _lastAppliedOutpostState = outpostState;
+                }
+            }
+
             CoopWorldEntitiesSnapshot snap = WorldEntitiesSnapshot.Value;
             if (snap.Revision == _lastAppliedEntityRevision && !spawnedSeedLootNow || _coordinator == null)
             {
@@ -2921,6 +3269,7 @@ namespace ZSE.Game.Runtime
                 EnsureSceneEnemyLookups();
                 bool rebuiltLookupsThisSnapshot = false;
                 _seenClientDynamicZombieIdsScratch.Clear();
+                _seenClientDynamicRaiderIdsScratch.Clear();
 
                 for (int i = 0; i < snap.Enemies.Length; i++)
                 {
@@ -2992,8 +3341,10 @@ namespace ZSE.Game.Runtime
                     }
                     else
                     {
-                        // BUG-063: Rebuild lookups if a Raider was missed (e.g., OnNetworkSpawn before Start)
+                        RaiderEnemyController.UnpackRaiderStyleRoleByte(e.StyleOrArchetype, out RaiderRole role, out bool isFlashlightOn);
+                        // BUG-063: Rebuild lookups if a scene Raider was missed (e.g., OnNetworkSpawn before Start)
                         if ((!_sceneRaidersById.TryGetValue(e.EntityId, out RaiderEnemyController raider) || raider == null) &&
+                            !_clientDynamicRaidersById.ContainsKey(e.EntityId) &&
                             !rebuiltLookupsThisSnapshot)
                         {
                             rebuiltLookupsThisSnapshot = true;
@@ -3003,7 +3354,29 @@ namespace ZSE.Game.Runtime
 
                         if (raider != null)
                         {
-                            raider.ApplyClientReplicatedState((RaiderCombatStyle)e.StyleOrArchetype, e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
+                            raider.ApplyClientReplicatedState(role, isFlashlightOn, e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
+                        }
+                        else
+                        {
+                            _seenClientDynamicRaiderIdsScratch.Add(e.EntityId);
+                            if (!_clientDynamicRaidersById.TryGetValue(e.EntityId, out RaiderEnemyController dynRaider) || dynRaider == null)
+                            {
+                                dynRaider = SpawnClientDynamicRaiderReplica(e, role);
+                                if (dynRaider != null)
+                                {
+                                    _clientDynamicRaidersById[e.EntityId] = dynRaider;
+                                }
+                            }
+
+                            if (dynRaider != null)
+                            {
+                                if (!dynRaider.gameObject.activeSelf)
+                                {
+                                    dynRaider.gameObject.SetActive(true);
+                                }
+
+                                dynRaider.ApplyClientReplicatedState(role, isFlashlightOn, e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
+                            }
                         }
                     }
                 }
@@ -3032,10 +3405,43 @@ namespace ZSE.Game.Runtime
                         _clientDynamicZombiesById.Remove(staleId);
                     }
                 }
+
+                // Clean up dynamic client raider replicas that were despawned / streamed out on Host
+                if (_clientDynamicRaidersById.Count > 0)
+                {
+                    _removeClientDynamicRaiderIdsScratch.Clear();
+                    foreach (KeyValuePair<int, RaiderEnemyController> kvp in _clientDynamicRaidersById)
+                    {
+                        if (kvp.Value == null || !_seenClientDynamicRaiderIdsScratch.Contains(kvp.Key))
+                        {
+                            _removeClientDynamicRaiderIdsScratch.Add(kvp.Key);
+                        }
+                    }
+
+                    for (int i = 0; i < _removeClientDynamicRaiderIdsScratch.Count; i++)
+                    {
+                        int staleId = _removeClientDynamicRaiderIdsScratch[i];
+                        if (_clientDynamicRaidersById.TryGetValue(staleId, out RaiderEnemyController stale) && stale != null)
+                        {
+                            stale.gameObject.SetActive(false);
+                            Destroy(stale.gameObject);
+                        }
+
+                        _clientDynamicRaidersById.Remove(staleId);
+                    }
+                }
             }
-            else if (_clientDynamicZombiesById.Count > 0)
+            else
             {
-                ClearClientDynamicZombies();
+                if (_clientDynamicZombiesById.Count > 0)
+                {
+                    ClearClientDynamicZombies();
+                }
+
+                if (_clientDynamicRaidersById.Count > 0)
+                {
+                    ClearClientDynamicRaiders();
+                }
             }
 
             if (snap.LootedContainerIndices != null)
@@ -3177,7 +3583,9 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < raiders.Count; i++)
             {
                 RaiderEnemyController r = raiders[i];
-                if (r != null && r.RaiderId > 0)
+                if (r != null &&
+                    r.RaiderId > 0 &&
+                    !r.name.StartsWith("ClientReplica_Raider_", StringComparison.Ordinal))
                 {
                     _sceneRaidersById[r.RaiderId] = r;
                 }
@@ -3347,6 +3755,66 @@ namespace ZSE.Game.Runtime
             {
                 Destroy(_clientDynamicZombiesRoot.gameObject);
                 _clientDynamicZombiesRoot = null;
+            }
+        }
+
+        private RaiderEnemyController SpawnClientDynamicRaiderReplica(CoopEnemyNetEntry entry, RaiderRole role)
+        {
+            if (_cachedRaiderReplicaPrefab == null && !_raiderResourcesPrefabAttempted)
+            {
+                _raiderResourcesPrefabAttempted = true;
+                _cachedRaiderReplicaPrefab = Resources.Load<GameObject>("Enemies/Raider_Hostile");
+            }
+
+            if (_cachedRaiderReplicaPrefab == null)
+            {
+                return null;
+            }
+
+            if (_clientDynamicRaidersRoot == null)
+            {
+                var rootGo = new GameObject("ClientReplicatedRaiders");
+                _clientDynamicRaidersRoot = rootGo.transform;
+            }
+
+            GameObject inst = Instantiate(
+                _cachedRaiderReplicaPrefab,
+                entry.Position,
+                Quaternion.Euler(0f, entry.YawDegrees, 0f),
+                _clientDynamicRaidersRoot);
+            inst.name = $"ClientReplica_Raider_{role}_{entry.EntityId}";
+            UnityEngine.AI.NavMeshAgent agent = inst.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            if (agent != null)
+            {
+                agent.enabled = false;
+            }
+
+            RaiderEnemyController ctrl = inst.GetComponent<RaiderEnemyController>();
+            if (ctrl == null)
+            {
+                Destroy(inst);
+                return null;
+            }
+
+            ctrl.ConfigureRaiderRole(entry.EntityId, role, isDynamicRaider: true);
+            return ctrl;
+        }
+
+        private void ClearClientDynamicRaiders()
+        {
+            foreach (KeyValuePair<int, RaiderEnemyController> kvp in _clientDynamicRaidersById)
+            {
+                if (kvp.Value != null)
+                {
+                    Destroy(kvp.Value.gameObject);
+                }
+            }
+
+            _clientDynamicRaidersById.Clear();
+            if (_clientDynamicRaidersRoot != null)
+            {
+                Destroy(_clientDynamicRaidersRoot.gameObject);
+                _clientDynamicRaidersRoot = null;
             }
         }
 

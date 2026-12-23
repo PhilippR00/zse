@@ -47,6 +47,7 @@ namespace ZSE.Game.Runtime
 
             ExitSpectatorModeIfActive();
             EnsureRunKillStatsMatchActiveRaid();
+            bool isNightRaid = _atmosphere != null && _atmosphere.IsNight;
             if (!_session.CompleteExtraction(
                 isInfected,
                 _currentRaidElapsedSeconds,
@@ -54,7 +55,8 @@ namespace ZSE.Game.Runtime
                 _currentRaidZombieKills,
                 _currentRaidRaiderKills,
                 _currentRaidHeadshotKills,
-                ResolveActiveSectorXpMultiplier()))
+                ResolveActiveSectorXpMultiplier(),
+                isNightRaid))
             {
                 return false;
             }
@@ -200,7 +202,15 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            _raiders = FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
+            _raiders.Clear();
+            RaiderEnemyController[] foundRaiders = FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
+            for (int i = 0; i < foundRaiders.Length; i++)
+            {
+                if (foundRaiders[i] != null)
+                {
+                    _raiders.Add(foundRaiders[i]);
+                }
+            }
             LootContainerInteractable[] foundLoot = FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include);
             var staticLoot = new List<LootContainerInteractable>(foundLoot.Length);
             for (int i = 0; i < foundLoot.Length; i++)
@@ -262,9 +272,13 @@ namespace ZSE.Game.Runtime
             }
 
             int raidSeedBase = Environment.TickCount;
-            for (int i = 0; i < _raiders.Length; i++)
+            for (int i = _raiders.Count - 1; i >= 0; i--)
             {
-                if (_raiders[i] != null)
+                if (_raiders[i] == null)
+                {
+                    _raiders.RemoveAt(i);
+                }
+                else
                 {
                     _raiders[i].ResetForNewRaid(raidSeedBase ^ (_raiders[i].RaiderId * 7919));
                 }
@@ -363,7 +377,14 @@ namespace ZSE.Game.Runtime
 
             if (!_session.TrySplitRaidItem(inSecureContainer, instanceId, out GridItemPlacement newStack, targetX, targetY, targetRotated, targetInSecureContainer))
             {
-                _inventoryOverlay?.SetFeedback("Kein freier Platz zum Teilen!");
+                bool blockedRaidOnlySplit = targetInSecureContainer == true &&
+                                            !inSecureContainer &&
+                                            sourceItem != null &&
+                                            _session.Config.TryGetItem(sourceItem.ItemId, out ItemDefinition splitDef) &&
+                                            splitDef.IsRaidOnlyItem;
+                _inventoryOverlay?.SetFeedback(blockedRaidOnlySplit
+                    ? "Nur In-Raid — kann nicht im Secure Container verstaut werden!"
+                    : "Kein freier Platz zum Teilen!");
                 if (affectsActiveAmmo)
                 {
                     RefreshInventoryOverlay();
@@ -613,7 +634,8 @@ namespace ZSE.Game.Runtime
             bool isInfected,
             RaidOutcome deathOutcome,
             double elapsedSeconds,
-            int kills)
+            int kills,
+            bool? isNightRaidOverride = null)
         {
             if (IsAuthority || _clientOutcomeRecorded)
             {
@@ -640,9 +662,10 @@ namespace ZSE.Game.Runtime
                 if (_session.Phase == GameLoopPhase.InRaid)
                 {
                     float sectorXpMul = ResolveActiveSectorXpMultiplier();
+                    bool isNightRaid = isNightRaidOverride ?? (_atmosphere != null && _atmosphere.IsNight);
                     if (extracted)
                     {
-                        _session.CompleteExtraction(isInfected, elapsedSeconds, kills, 0, 0, 0, sectorXpMul);
+                        _session.CompleteExtraction(isInfected, elapsedSeconds, kills, 0, 0, 0, sectorXpMul, isNightRaid);
                     }
                     else
                     {
@@ -978,23 +1001,42 @@ namespace ZSE.Game.Runtime
                 }
                 else
                 {
-                    LootContainerInteractable near = FindNearestAvailableLoot(_playerController.transform.position);
-                    if (near != null)
-                    {
-                        if (near != _lastPromptContainer)
-                        {
-                            _lastPromptContainer = near;
-                            _cachedContainerPrompt = near.DestroyOnLoot
-                                ? $"[E] Aufheben: {near.ContainerLabel}"
-                                : $"[E] Durchsuchen: {near.ContainerLabel}";
-                        }
-
-                        prompt = _cachedContainerPrompt;
-                    }
-                    else
+                    RaiderTripwireInteractable nearTripwire = FindNearestDisarmableTripwire(_playerController.transform.position);
+                    RaiderOutpostChestInteractable nearChest = nearTripwire == null
+                        ? FindAvailableOutpostChest(_playerController.transform.position)
+                        : null;
+                    if (nearTripwire != null)
                     {
                         _lastPromptContainer = null;
                         _cachedContainerPrompt = string.Empty;
+                        prompt = nearTripwire.GetDisarmPrompt();
+                    }
+                    else if (nearChest != null)
+                    {
+                        _lastPromptContainer = null;
+                        _cachedContainerPrompt = string.Empty;
+                        prompt = nearChest.GetInteractionPrompt(PlayerHasOutpostKeyLocal());
+                    }
+                    else
+                    {
+                        LootContainerInteractable near = FindNearestAvailableLoot(_playerController.transform.position);
+                        if (near != null)
+                        {
+                            if (near != _lastPromptContainer)
+                            {
+                                _lastPromptContainer = near;
+                                _cachedContainerPrompt = near.DestroyOnLoot
+                                    ? $"[E] Aufheben: {near.ContainerLabel}"
+                                    : $"[E] Durchsuchen: {near.ContainerLabel}";
+                            }
+
+                            prompt = _cachedContainerPrompt;
+                        }
+                        else
+                        {
+                            _lastPromptContainer = null;
+                            _cachedContainerPrompt = string.Empty;
+                        }
                     }
                 }
             }
@@ -1380,12 +1422,27 @@ namespace ZSE.Game.Runtime
             string clientPrompt = _toastMessage;
             if (string.IsNullOrEmpty(clientPrompt) && !_spectatorState.IsSpectating && _playerController != null)
             {
-                LootContainerInteractable nearDrop = FindNearestAvailableLoot(_playerController.transform.position);
-                if (nearDrop != null)
+                RaiderTripwireInteractable nearTripwire = FindNearestDisarmableTripwire(_playerController.transform.position);
+                RaiderOutpostChestInteractable nearChest = nearTripwire == null
+                    ? FindAvailableOutpostChest(_playerController.transform.position)
+                    : null;
+                if (nearTripwire != null)
                 {
-                    clientPrompt = nearDrop.DestroyOnLoot
-                        ? $"[E] Aufheben: {nearDrop.ContainerLabel}"
-                        : $"[E] Durchsuchen: {nearDrop.ContainerLabel}";
+                    clientPrompt = nearTripwire.GetDisarmPrompt();
+                }
+                else if (nearChest != null)
+                {
+                    clientPrompt = nearChest.GetInteractionPrompt(PlayerHasOutpostKeyLocal());
+                }
+                else
+                {
+                    LootContainerInteractable nearDrop = FindNearestAvailableLoot(_playerController.transform.position);
+                    if (nearDrop != null)
+                    {
+                        clientPrompt = nearDrop.DestroyOnLoot
+                            ? $"[E] Aufheben: {nearDrop.ContainerLabel}"
+                            : $"[E] Durchsuchen: {nearDrop.ContainerLabel}";
+                    }
                 }
             }
             _raidHud.SetInteractionPrompt(clientPrompt);
@@ -1638,6 +1695,7 @@ namespace ZSE.Game.Runtime
 
             EnsureRunKillStatsMatchActiveRaid();
             float sectorXpMul = ResolveActiveSectorXpMultiplier();
+            bool isNightRaid = _atmosphere != null && _atmosphere.IsNight;
             if (_hostPendingFinishWasExtraction)
             {
                 _session.CompleteExtraction(
@@ -1647,7 +1705,8 @@ namespace ZSE.Game.Runtime
                     _currentRaidZombieKills,
                     _currentRaidRaiderKills,
                     _currentRaidHeadshotKills,
-                    sectorXpMul);
+                    sectorXpMul,
+                    isNightRaid);
             }
             else
             {
@@ -1727,9 +1786,10 @@ namespace ZSE.Game.Runtime
                 if (_session != null && _session.Phase == GameLoopPhase.InRaid)
                 {
                     float sectorXpMul = ResolveActiveSectorXpMultiplier();
+                    bool isNightRaid = _atmosphere != null && _atmosphere.IsNight;
                     if (extracted)
                     {
-                        _session.CompleteExtraction(infected, _currentRaidElapsedSeconds, _currentRaidKills, 0, 0, 0, sectorXpMul);
+                        _session.CompleteExtraction(infected, _currentRaidElapsedSeconds, _currentRaidKills, 0, 0, 0, sectorXpMul, isNightRaid);
                     }
                     else
                     {

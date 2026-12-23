@@ -97,6 +97,10 @@ namespace ZSE.Game.Runtime
         private AudioClip _clipHowlerScream;
         private AudioClip _clipBruiserRoar;
         private AudioClip _clipDoorKnock;
+        private AudioClip _clipRaiderReload;
+        private AudioClip _clipRaiderCallout;
+        private AudioClip _clipTripwireRattle;
+        private AudioClip _clipChestUnlock;
 
         private float _footstepTimer;
         private int _lastFootstepIndex = -1;
@@ -317,6 +321,10 @@ namespace ZSE.Game.Runtime
             DestroyClip(ref _clipHowlerScream);
             DestroyClip(ref _clipBruiserRoar);
             DestroyClip(ref _clipDoorKnock);
+            DestroyClip(ref _clipRaiderReload);
+            DestroyClip(ref _clipRaiderCallout);
+            DestroyClip(ref _clipTripwireRattle);
+            DestroyClip(ref _clipChestUnlock);
         }
 
         private static void DestroyClip(ref AudioClip clip)
@@ -523,6 +531,42 @@ namespace ZSE.Game.Runtime
             if (atten > 0.02f)
             {
                 PlayOneShotSafe(_clipMeleeSwing, 0.42f * atten, UnityEngine.Random.Range(0.88f, 1.04f));
+            }
+        }
+
+        public void PlayRaiderReload(Vector3 worldPos)
+        {
+            float atten = ComputeWorldAttenuation(worldPos, 28f);
+            if (atten > 0.02f)
+            {
+                PlayOneShotSafe(_clipRaiderReload, 0.56f * atten, UnityEngine.Random.Range(0.95f, 1.05f));
+            }
+        }
+
+        public void PlayRaiderCallout(Vector3 worldPos)
+        {
+            float atten = ComputeWorldAttenuation(worldPos, 45f);
+            if (atten > 0.02f)
+            {
+                PlayOneShotSafe(_clipRaiderCallout, 0.64f * atten, UnityEngine.Random.Range(0.94f, 1.06f));
+            }
+        }
+
+        public void PlayTripwireRattle(Vector3 worldPos)
+        {
+            float atten = ComputeWorldAttenuation(worldPos, 55f);
+            if (atten > 0.02f)
+            {
+                PlayOneShotSafe(_clipTripwireRattle, 0.78f * atten, UnityEngine.Random.Range(0.95f, 1.05f));
+            }
+        }
+
+        public void PlayChestUnlock(Vector3 worldPos)
+        {
+            float atten = ComputeWorldAttenuation(worldPos, 24f);
+            if (atten > 0.02f)
+            {
+                PlayOneShotSafe(_clipChestUnlock, 0.68f * atten, UnityEngine.Random.Range(0.96f, 1.04f));
             }
         }
 
@@ -1318,6 +1362,76 @@ namespace ZSE.Game.Runtime
                           noise * 0.32f) * Mathf.Exp(-dt2 * 36f);
                 }
                 return Mathf.Clamp((k1 + k2) * 0.90f, -1f, 1f);
+            });
+
+            // Raider magazine swap + charging handle rack
+            _clipRaiderReload = SynthClip("ZSE_RaiderReload", 0.55f, (t, rng) =>
+            {
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float magOut = (Mathf.Sin(t * 2f * Mathf.PI * 520f) * 0.45f + noise * 0.25f) * Mathf.Exp(-t * 36f);
+                float magIn = t >= 0.20f
+                    ? (Mathf.Sin((t - 0.20f) * 2f * Mathf.PI * 760f) * 0.55f + noise * 0.30f) * Mathf.Exp(-(t - 0.20f) * 34f)
+                    : 0f;
+                float rackBack = t >= 0.36f
+                    ? (Mathf.Sin((t - 0.36f) * 2f * Mathf.PI * 1240f) * 0.42f + noise * 0.38f) * Mathf.Exp(-(t - 0.36f) * 30f)
+                    : 0f;
+                float rackSnap = t >= 0.46f
+                    ? (Mathf.Sin((t - 0.46f) * 2f * Mathf.PI * 1620f) * 0.48f + noise * 0.32f) * Mathf.Exp(-(t - 0.46f) * 44f)
+                    : 0f;
+                return Mathf.Clamp((magOut + magIn + rackBack + rackSnap) * 0.85f, -1f, 1f);
+            });
+
+            // Sharp tactical radio squelch + urgent bark cadence for Raider squad callouts
+            _clipRaiderCallout = SynthClip("ZSE_RaiderCallout", 0.42f, (t, rng) =>
+            {
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float squelch = t < 0.045f
+                    ? (Mathf.Sin(t * 2f * Mathf.PI * 1880f) * 0.28f + noise * 0.34f) * Mathf.Exp(-t * 50f)
+                    : 0f;
+                float barkEnv = t >= 0.04f && t < 0.34f
+                    ? Mathf.Sin(((t - 0.04f) / 0.30f) * Mathf.PI)
+                    : 0f;
+                float f0 = Mathf.Lerp(210f, 340f, Mathf.Clamp01((t - 0.04f) / 0.14f)) - (Mathf.Max(0f, t - 0.18f) * 420f);
+                float bark = (Mathf.Sin(t * 2f * Mathf.PI * Mathf.Max(140f, f0)) * 0.50f +
+                              Mathf.Sin(t * 2f * Mathf.PI * Mathf.Max(280f, f0 * 2.02f)) * 0.26f +
+                              noise * 0.22f) * barkEnv;
+                float tailSquelch = t >= 0.35f
+                    ? noise * 0.28f * Mathf.Exp(-(t - 0.35f) * 58f)
+                    : 0f;
+                return Mathf.Clamp((squelch + bark + tailSquelch) * 0.88f, -1f, 1f);
+            });
+
+            // Clattering tin-can tripwire alarm (multiple bright metallic rings + wire twang)
+            _clipTripwireRattle = SynthClip("ZSE_TripwireRattle", 0.68f, (t, rng) =>
+            {
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float twang = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(420f, 260f, Mathf.Min(1f, t * 5f))) * 0.32f * Mathf.Exp(-t * 9f);
+                float sum = twang;
+                float t0 = 0.00f;
+                float t1 = 0.07f;
+                float t2 = 0.16f;
+                float t3 = 0.27f;
+                float t4 = 0.41f;
+                if (t >= t0) { float d = t - t0; sum += (Mathf.Sin(d * 2f * Mathf.PI * 1680f) * 0.45f + Mathf.Sin(d * 2f * Mathf.PI * 2940f) * 0.26f + noise * 0.30f) * Mathf.Exp(-d * 18f); }
+                if (t >= t1) { float d = t - t1; sum += (Mathf.Sin(d * 2f * Mathf.PI * 2120f) * 0.48f + Mathf.Sin(d * 2f * Mathf.PI * 3480f) * 0.25f + noise * 0.24f) * Mathf.Exp(-d * 20f); }
+                if (t >= t2) { float d = t - t2; sum += (Mathf.Sin(d * 2f * Mathf.PI * 1490f) * 0.42f + Mathf.Sin(d * 2f * Mathf.PI * 2650f) * 0.24f + noise * 0.22f) * Mathf.Exp(-d * 16f); }
+                if (t >= t3) { float d = t - t3; sum += (Mathf.Sin(d * 2f * Mathf.PI * 2380f) * 0.34f + Mathf.Sin(d * 2f * Mathf.PI * 3810f) * 0.20f) * Mathf.Exp(-d * 17f); }
+                if (t >= t4) { float d = t - t4; sum += (Mathf.Sin(d * 2f * Mathf.PI * 1840f) * 0.28f + Mathf.Sin(d * 2f * Mathf.PI * 3090f) * 0.18f) * Mathf.Exp(-d * 15f); }
+                return Mathf.Clamp(sum * 0.72f, -1f, 1f);
+            });
+
+            // Heavy steel padlock release + chest latch clunk
+            _clipChestUnlock = SynthClip("ZSE_ChestUnlock", 0.48f, (t, rng) =>
+            {
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float keyTurn = (Mathf.Sin(t * 2f * Mathf.PI * 1380f) * 0.34f + noise * 0.22f) * Mathf.Exp(-t * 44f);
+                float shacklePop = t >= 0.11f
+                    ? (Mathf.Sin((t - 0.11f) * 2f * Mathf.PI * 2140f) * 0.50f + Mathf.Sin((t - 0.11f) * 2f * Mathf.PI * 920f) * 0.35f + noise * 0.32f) * Mathf.Exp(-(t - 0.11f) * 28f)
+                    : 0f;
+                float heavyLid = t >= 0.24f
+                    ? (Mathf.Sin((t - 0.24f) * 2f * Mathf.PI * Mathf.Lerp(185f, 74f, Mathf.Min(1f, (t - 0.24f) * 8f))) * 0.62f + noise * 0.28f) * Mathf.Exp(-(t - 0.24f) * 14f)
+                    : 0f;
+                return Mathf.Clamp((keyTurn + shacklePop + heavyLid) * 0.90f, -1f, 1f);
             });
         }
 

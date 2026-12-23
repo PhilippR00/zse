@@ -656,7 +656,15 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Prop_GardenGate_Hedge_Open_4m.fbx",
         ):
             self.assertIn(gate_fbx, script_exports.get("build_garden_and_fences.py", set()))
-        self.assertEqual(len(script_exports.get("build_gameplay_props.py", set())), 8)
+        self.assertEqual(len(script_exports.get("build_gameplay_props.py", set())), 13)
+        for raider_fbx in (
+            "Prop_Raider_LootBag.fbx",
+            "Prop_Raider_OutpostChest.fbx",
+            "Prop_Raider_BurnBarrel.fbx",
+            "Prop_Raider_Banner.fbx",
+            "Prop_Raider_TripwireCan.fbx",
+        ):
+            self.assertIn(raider_fbx, script_exports.get("build_gameplay_props.py", set()))
 
     def test_weapon_pipeline_v2_manifest_and_visuals_parity(self):
         """Verifies weapon_pipeline_manifest.json <-> weapons.json <-> weapon_visuals.json parity."""

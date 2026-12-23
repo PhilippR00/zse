@@ -84,6 +84,7 @@ namespace ZSE.Game.Runtime
                 case "loot_scrap_metal": return "T_UI_Icon_Scrap";
                 case "loot_electronics": return "T_UI_Icon_Electronics";
                 case "loot_fuel_canister": return "T_UI_Icon_FuelCanister";
+                case "key_raider_outpost": return "T_UI_Icon_Key_RaiderOutpost";
             }
 
             return category switch

@@ -68,8 +68,8 @@ namespace ZSE.Tests.EditMode
         public void AllCatalogItems_HaveUniqueIconResourceNames_AndDedicatedResourcesTextures()
         {
             ItemsAndLoadoutsConfig config = LoadItemsConfig();
-            Assert.That(config.ItemsById.Count, Is.EqualTo(41),
-                "Expected 41 catalog items in items_and_loadouts.json (update count if new items were intentionally added).");
+            Assert.That(config.ItemsById.Count, Is.EqualTo(42),
+                "Expected 42 catalog items in items_and_loadouts.json (update count if new items were intentionally added).");
 
             Type lookupType = GetItemIconLookupType();
             MethodInfo getResourceName = GetResourceNameMethod(lookupType);
@@ -149,7 +149,8 @@ namespace ZSE.Tests.EditMode
                 "ammo_762",
                 "ammo_308",
                 "loot_electronics",
-                "loot_fuel_canister"
+                "loot_fuel_canister",
+                "key_raider_outpost"
             };
 
             var dummyFallback = new Texture2D(2, 2);

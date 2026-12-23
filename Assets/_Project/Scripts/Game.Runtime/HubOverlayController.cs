@@ -246,16 +246,33 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            bool showNightXpBonus = summary.IsNightRaid && summary.Survived &&
+                                    (summary.NightBonusXp > 0 || summary.NightXpMultiplier > 1.01f);
+            int nightBonusPct = showNightXpBonus
+                ? (int)Math.Round((summary.NightXpMultiplier - 1.0f) * 100f, MidpointRounding.AwayFromZero)
+                : 0;
+            if (showNightXpBonus && nightBonusPct <= 0)
+            {
+                nightBonusPct = 25;
+            }
+
             if (_summaryContextLabel != null)
             {
-                SetVisible(_summaryContextLabel, _hasRaidContext);
+                SetVisible(_summaryContextLabel, _hasRaidContext || showNightXpBonus);
+                bool effectiveNight = _isNightRaid || summary.IsNightRaid;
+                string tod = showNightXpBonus
+                    ? string.Format(CultureInfo.InvariantCulture, "NACHT (+{0}% XP)", nightBonusPct)
+                    : (effectiveNight ? "NACHT" : "TAG");
                 if (_hasRaidContext)
                 {
-                    string tod = _isNightRaid ? "NACHT" : "TAG";
                     string sectorPart = !string.IsNullOrEmpty(_sectorCode) && !string.IsNullOrEmpty(_sectorName)
                         ? $"{_sectorCode} · {_sectorName}"
                         : (!string.IsNullOrEmpty(_sectorCode) ? _sectorCode : _sectorName);
                     _summaryContextLabel.text = $"{sectorPart} · {tod}";
+                }
+                else if (showNightXpBonus)
+                {
+                    _summaryContextLabel.text = tod;
                 }
             }
 
@@ -317,7 +334,9 @@ namespace ZSE.Game.Runtime
 
             if (_summaryXpGained != null)
             {
-                _summaryXpGained.text = string.Format(CultureInfo.InvariantCulture, "+{0} XP", summary.EarnedXp);
+                _summaryXpGained.text = showNightXpBonus
+                    ? string.Format(CultureInfo.InvariantCulture, "+{0} XP (inkl. +{1}% Nacht-Bonus)", summary.EarnedXp, nightBonusPct)
+                    : string.Format(CultureInfo.InvariantCulture, "+{0} XP", summary.EarnedXp);
             }
 
             if (_summaryCreditsGained != null)
@@ -489,7 +508,11 @@ namespace ZSE.Game.Runtime
 
             if (_summaryRunXpLabel != null)
             {
-                _summaryRunXpLabel.text = string.Format(CultureInfo.InvariantCulture, "+{0} XP in diesem Run", summary.EarnedXp);
+                bool showNightXp = summary.IsNightRaid && summary.Survived &&
+                                   (summary.NightBonusXp > 0 || summary.NightXpMultiplier > 1.01f);
+                _summaryRunXpLabel.text = showNightXp
+                    ? string.Format(CultureInfo.InvariantCulture, "+{0} XP in diesem Run (inkl. +{1} Nacht-Bonus)", summary.EarnedXp, summary.NightBonusXp)
+                    : string.Format(CultureInfo.InvariantCulture, "+{0} XP in diesem Run", summary.EarnedXp);
             }
 
             if (_xpBarFill != null)

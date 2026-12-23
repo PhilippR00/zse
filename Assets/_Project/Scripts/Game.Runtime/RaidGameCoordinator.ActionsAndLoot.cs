@@ -11,6 +11,117 @@ namespace ZSE.Game.Runtime
 {
     public sealed partial class RaidGameCoordinator
     {
+        private RaiderOutpostRuntime ResolveOutpostRuntime()
+        {
+            if (_largeMapRuntime == null)
+            {
+                _largeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
+            }
+
+            return _largeMapRuntime != null ? _largeMapRuntime.OutpostRuntime : null;
+        }
+
+        private bool PlayerHasOutpostKeyLocal()
+        {
+            return _session != null &&
+                   _session.CurrentRaid != null &&
+                   _session.CurrentRaid.GetTotalCount(RaiderLootPlanner.OutpostKeyItemId) > 0;
+        }
+
+        public RaiderTripwireInteractable FindNearestDisarmableTripwire(Vector3 playerPosition)
+        {
+            RaiderOutpostRuntime outpost = ResolveOutpostRuntime();
+            if (outpost == null || outpost.Tripwires == null)
+            {
+                return null;
+            }
+
+            RaiderTripwireInteractable best = null;
+            float bestDistSq = float.MaxValue;
+            for (int i = 0; i < outpost.Tripwires.Count; i++)
+            {
+                RaiderTripwireInteractable tw = outpost.Tripwires[i];
+                if (tw == null || !tw.IsArmed || !tw.IsPlayerInDisarmRange(playerPosition))
+                {
+                    continue;
+                }
+
+                float dSq = (tw.transform.position - playerPosition).sqrMagnitude;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    best = tw;
+                }
+            }
+
+            return best;
+        }
+
+        public RaiderOutpostChestInteractable FindAvailableOutpostChest(Vector3 playerPosition)
+        {
+            RaiderOutpostRuntime outpost = ResolveOutpostRuntime();
+            if (outpost == null)
+            {
+                return null;
+            }
+
+            RaiderOutpostChestInteractable chest = outpost.OutpostChest;
+            if (chest != null && chest.IsLocked && chest.IsPlayerInRange(playerPosition))
+            {
+                return chest;
+            }
+
+            return null;
+        }
+
+        public void ApplyClientOutpostChestOpened(
+            bool opened,
+            IReadOnlyList<OutpostLootStackSpec> grantedLoot,
+            string feedbackMessage)
+        {
+            if (IsAuthority)
+            {
+                return;
+            }
+
+            if (opened)
+            {
+                if (_session != null && _session.CurrentRaid != null)
+                {
+                    _session.TryConsumeRaidItem(RaiderLootPlanner.OutpostKeyItemId, 1);
+                    if (grantedLoot != null)
+                    {
+                        for (int i = 0; i < grantedLoot.Count; i++)
+                        {
+                            OutpostLootStackSpec stack = grantedLoot[i];
+                            if (!string.IsNullOrWhiteSpace(stack.ItemId) && stack.Quantity > 0)
+                            {
+                                _session.TryAddRaidLoot(stack.ItemId, stack.Quantity, stack.PreferSecure);
+                            }
+                        }
+                    }
+                }
+
+                RaiderOutpostRuntime outpost = ResolveOutpostRuntime();
+                if (outpost != null && outpost.OutpostChest != null)
+                {
+                    outpost.OutpostChest.ApplyClientReplicatedOpenedState(true);
+                    _proceduralAudio?.PlayChestUnlock(outpost.OutpostChest.transform.position);
+                }
+                else if (_playerController != null)
+                {
+                    _proceduralAudio?.PlayChestUnlock(_playerController.transform.position);
+                }
+
+                RefreshInventoryOverlay();
+            }
+
+            if (!string.IsNullOrEmpty(feedbackMessage))
+            {
+                ShowToast(feedbackMessage, 3.2f);
+            }
+        }
+
         public bool TryLootNearestContainer()
         {
             if (!IsAuthority)
@@ -18,6 +129,21 @@ namespace ZSE.Game.Runtime
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
                 if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned && _playerController != null)
                 {
+                    Vector3 checkPos = _playerController.transform.position;
+                    RaiderTripwireInteractable nearTripwire = FindNearestDisarmableTripwire(checkPos);
+                    if (nearTripwire != null)
+                    {
+                        _cachedNetAuth.RequestClientDisarmTripwireServerRpc(nearTripwire.TripwireIndex, _playerController.FootWorldPosition);
+                        return true;
+                    }
+
+                    RaiderOutpostChestInteractable nearChest = FindAvailableOutpostChest(checkPos);
+                    if (nearChest != null)
+                    {
+                        _cachedNetAuth.RequestClientOpenOutpostChestServerRpc(_playerController.FootWorldPosition);
+                        return true;
+                    }
+
                     _cachedNetAuth.RequestClientLootNearestServerRpc(_playerController.FootWorldPosition);
                 }
 
@@ -37,6 +163,26 @@ namespace ZSE.Game.Runtime
             if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
             {
                 return false;
+            }
+
+            RaiderTripwireInteractable nearTripwire = FindNearestDisarmableTripwire(worldPosition);
+            if (nearTripwire != null)
+            {
+                return nearTripwire.TryDisarmOnHost(this);
+            }
+
+            RaiderOutpostChestInteractable nearChest = FindAvailableOutpostChest(worldPosition);
+            if (nearChest != null)
+            {
+                bool opened = nearChest.TryOpenOnHost(this, out string feedbackMessage);
+                if (!string.IsNullOrEmpty(feedbackMessage))
+                {
+                    ShowToast(feedbackMessage, 3.2f);
+                }
+
+                RefreshRaidHud();
+                RefreshInventoryOverlay();
+                return opened;
             }
 
             LootContainerInteractable nearest = FindNearestAvailableLoot(worldPosition);
@@ -827,6 +973,16 @@ namespace ZSE.Game.Runtime
             if (affectsActiveAmmo && IsAuthority)
             {
                 _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, activeAmmoId);
+            }
+
+            if (!fromSecureContainer &&
+                movingItem != null &&
+                _session.Config.TryGetItem(movingItem.ItemId, out ItemDefinition moveDef) &&
+                moveDef.IsRaidOnlyItem)
+            {
+                _inventoryOverlay?.SetFeedback("Nur In-Raid — kann nicht im Secure Container verstaut werden!");
+                RefreshInventoryOverlay();
+                return false;
             }
 
             bool moved = _session.TryTransferRaidItem(instanceId, fromSecureContainer, targetX, targetY, targetRotated);
@@ -3221,13 +3377,17 @@ namespace ZSE.Game.Runtime
                             {
                                 CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(raider, hit.collider, hit.point, p0, segDir, isMelee: false);
                                 int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, headshotMult);
-                                bool pelletKilled = raider.ApplyHostDamage(finalDmg, hit.point, pPos, CombatFaction.Player, (int)clientId, pelletKnockback, hitZone);
+                                bool pelletKilled = raider.ApplyHostDamage(finalDmg, hit.point, segDir, pelletKnockback, hitZone, weaponId, isMelee: false, out bool raiderMitigatedByArmor, snap.ArmorPenetrationBonus);
+                                CombatSurfaceType raiderSurface = raiderMitigatedByArmor ? CombatSurfaceType.Metal : CombatSurfaceType.Flesh;
                                 hitAny = true;
-                                lastSurfaceType = CombatSurfaceType.Flesh;
-                                if (hitZone == CombatHitZone.Head || !hasBestAudio || bestAudioSurface != CombatSurfaceType.Flesh)
+                                lastSurfaceType = raiderSurface;
+                                if (hitZone == CombatHitZone.Head ||
+                                    !hasBestAudio ||
+                                    (bestAudioSurface != CombatSurfaceType.Flesh && bestAudioSurface != CombatSurfaceType.Metal) ||
+                                    (bestAudioSurface == CombatSurfaceType.Metal && raiderSurface == CombatSurfaceType.Flesh))
                                 {
                                     lastHitZone = hitZone;
-                                    bestAudioSurface = CombatSurfaceType.Flesh;
+                                    bestAudioSurface = raiderSurface;
                                     bestAudioHitZone = hitZone;
                                     hasBestAudio = true;
                                 }
@@ -3245,7 +3405,7 @@ namespace ZSE.Game.Runtime
                                         HitPoint = hit.point,
                                         HitNormal = hitNormal,
                                         AttackDirection = segDir,
-                                        SurfaceType = CombatSurfaceType.Flesh,
+                                        SurfaceType = raiderSurface,
                                         HitZone = hitZone,
                                         WeaponId = weaponId,
                                         Attachments = p.ActiveAttachments,
@@ -3451,7 +3611,11 @@ namespace ZSE.Game.Runtime
                         hitPt = PlayerCombatBridge.ResolveMeleeContactPointWithCollider(origin, normDir, snap.RangeMeters, c.Raider, null, _clientMeleeLosBuffer, out _, out Collider hitCollider);
                         hitZone = CombatHitZoneResolver.ClassifyTargetHit(c.Raider, hitCollider, hitPt, origin, normDir, isMelee: true);
                         int finalDmg = CombatImpactRules.ApplyHitZoneDamage(snap.Damage, hitZone, headshotMult);
-                        killed = c.Raider.ApplyHostDamage(finalDmg, hitPt, pPos, CombatFaction.Player, (int)clientId, profile.KnockbackImpulseMeters, hitZone);
+                        killed = c.Raider.ApplyHostDamage(finalDmg, hitPt, normDir, profile.KnockbackImpulseMeters, hitZone, weaponId, isMelee: true, out bool raiderMitigatedByArmor, snap.ArmorPenetrationBonus);
+                        if (raiderMitigatedByArmor)
+                        {
+                            hitSurface = CombatSurfaceType.Metal;
+                        }
                         if (killed)
                         {
                             killedAny = true;
@@ -3722,12 +3886,14 @@ namespace ZSE.Game.Runtime
             {
                 CoopRaidParticipantState participant = _participantSystem != null ? _participantSystem.GetParticipant(clientId) : null;
                 int participantKills = participant != null ? participant.Kills : 0;
+                bool isNightRaid = _atmosphere != null && _atmosphere.IsNight;
                 _cachedNetAuth.NotifyClientRaidOutcomeClientRpc(
                     extracted,
                     isInfected,
                     (byte)deathOutcome,
                     _currentRaidElapsedSeconds,
                     participantKills,
+                    isNightRaid,
                     _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             }
         }

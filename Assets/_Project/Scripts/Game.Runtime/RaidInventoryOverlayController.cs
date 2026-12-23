@@ -833,6 +833,15 @@ namespace ZSE.Game.Runtime
                     tile.Add(qty);
                 }
 
+                if (hasDef && def.IsRaidOnlyItem)
+                {
+                    var raidOnlyBadge = new Label("NUR IN-RAID");
+                    raidOnlyBadge.name = "inv-raid-only-badge-" + p.InstanceId;
+                    raidOnlyBadge.AddToClassList("inv-item-raid-only-badge");
+                    raidOnlyBadge.pickingMode = PickingMode.Ignore;
+                    tile.Add(raidOnlyBadge);
+                }
+
                 itemsLayer.Add(tile);
             }
         }
@@ -1011,6 +1020,7 @@ namespace ZSE.Game.Runtime
                 if (_inspectWeight != null) _inspectWeight.text = "—";
                 if (_inspectValue != null) _inspectValue.text = "—";
                 if (_inspectDescription != null) _inspectDescription.text = "Klicke auf einen Gegenstand im Rucksack oder Secure Container, um ihn zu benutzen, zu drehen [R], zu verschieben oder abzulegen.";
+                _inspectEffect?.RemoveFromClassList("inv-inspect-effect-raid-only");
                 SetVisible(_inspectEffect, false);
 
                 if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "BENUTZEN"; _btnUse.RemoveFromClassList("inv-action-equip"); }
@@ -1067,11 +1077,23 @@ namespace ZSE.Game.Runtime
             }
 
             string effectSummary = BuildEffectSummary(selectedDef);
+            if (selectedDef.IsRaidOnlyItem)
+            {
+                const string raidOnlyNotice = "NUR IN-RAID · Verfällt bei Raid-Ende (kein Secure Container)";
+                effectSummary = string.IsNullOrEmpty(effectSummary)
+                    ? raidOnlyNotice
+                    : effectSummary + " · " + raidOnlyNotice;
+            }
+
             bool hasEffect = !string.IsNullOrEmpty(effectSummary);
             SetVisible(_inspectEffect, hasEffect);
-            if (_inspectEffect != null && hasEffect)
+            if (_inspectEffect != null)
             {
-                _inspectEffect.text = effectSummary;
+                _inspectEffect.EnableInClassList("inv-inspect-effect-raid-only", selectedDef.IsRaidOnlyItem);
+                if (hasEffect)
+                {
+                    _inspectEffect.text = effectSummary;
+                }
             }
 
             if (_btnUse != null)
@@ -1102,8 +1124,11 @@ namespace ZSE.Game.Runtime
 
             if (_btnTransfer != null)
             {
-                _btnTransfer.SetEnabled(true);
-                _btnTransfer.text = _selectedInSecure ? "→ RUCKSACK" : "→ SECURE";
+                bool blockedRaidOnly = !_selectedInSecure && selectedDef.IsRaidOnlyItem;
+                _btnTransfer.SetEnabled(!blockedRaidOnly);
+                _btnTransfer.text = _selectedInSecure
+                    ? "→ RUCKSACK"
+                    : (blockedRaidOnly ? "NUR IN-RAID" : "→ SECURE");
             }
 
             if (_btnSplit != null)
@@ -1451,7 +1476,7 @@ namespace ZSE.Game.Runtime
                 draggedDef != null && draggedDef.MaxStack > 1 &&
                 occupant.Quantity < draggedDef.MaxStack)
             {
-                bool secureAllowed = !isTargetSecure || sameGrid || raid.SecureContainer.CanAdd(_dragItemId, _dragQuantity);
+                bool secureAllowed = !isTargetSecure || sameGrid || ((draggedDef == null || !draggedDef.IsRaidOnlyItem) && raid.SecureContainer.CanAdd(_dragItemId, _dragQuantity));
                 _dragHoverTargetX = occupant.X;
                 _dragHoverTargetY = occupant.Y;
                 _dragHoverIsMerge = true;
@@ -1465,7 +1490,7 @@ namespace ZSE.Game.Runtime
             int h = CurrentDragHeight;
 
             bool fitsRect = targetGrid.CanPlaceRect(targetX, targetY, w, h, ignoreInstanceId: sameGrid ? _dragInstanceId : null);
-            bool secureCapOk = !isTargetSecure || sameGrid || raid.SecureContainer.CanAdd(_dragItemId, _dragQuantity);
+            bool secureCapOk = !isTargetSecure || sameGrid || ((draggedDef == null || !draggedDef.IsRaidOnlyItem) && raid.SecureContainer.CanAdd(_dragItemId, _dragQuantity));
 
             _dragHoverTargetX = targetX;
             _dragHoverTargetY = targetY;
@@ -1527,6 +1552,7 @@ namespace ZSE.Game.Runtime
             DragTargetKind target = _dragHoverTarget;
             bool valid = _dragHoverValid;
             string instId = _dragInstanceId;
+            string draggedItemId = _dragItemId;
             bool srcSecure = _dragSourceInSecure;
             int tx = _dragHoverTargetX;
             int ty = _dragHoverTargetY;
@@ -1537,6 +1563,15 @@ namespace ZSE.Game.Runtime
 
             if (!valid || string.IsNullOrEmpty(instId))
             {
+                if (!valid && target == DragTargetKind.SecureGrid && !srcSecure && !string.IsNullOrEmpty(draggedItemId))
+                {
+                    ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+                    if (cfg.TryGetItem(draggedItemId, out ItemDefinition draggedDef) && draggedDef.IsRaidOnlyItem)
+                    {
+                        SetFeedback("Nur In-Raid — kann nicht im Secure Container verstaut werden!");
+                    }
+                }
+
                 return;
             }
 
@@ -1715,6 +1750,7 @@ namespace ZSE.Game.Runtime
                 case "loot_med_supplies": return "Chem.";
                 case "loot_vehicle_parts": return wide ? "KFZ-Teile" : "KFZ";
                 case "loot_fuel_canister": return wide ? "Kanister" : "Sprit";
+                case "key_raider_outpost": return wide ? "Außenposten" : "Schlüssel";
             }
 
             if (string.IsNullOrWhiteSpace(displayName))

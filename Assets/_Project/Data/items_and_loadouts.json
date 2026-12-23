@@ -468,6 +468,19 @@
       "gridHeight": 2,
       "weightKg": 3.20,
       "description": "Gefüllter 20-Liter-Kraftstoffkanister für die Erstbetankung des Einsatzfahrzeugs und Fahrten in die äußeren Sperrzonen (Sektoren 04–06)."
+    },
+    {
+      "id": "key_raider_outpost",
+      "displayName": "Raider-Außenposten-Schlüssel",
+      "category": "Loot",
+      "valueCredits": 0,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.15,
+      "isRaidOnly": true,
+      "discardOnRaidEnd": true,
+      "description": "Schwerer Vorhängeschloss-Schlüssel des Außenposten-Anführers. Öffnet die verschlossene Raider-Beutetruhe. NUR IN-RAID — verfällt bei Raid-Ende."
     }
   ],
   "startingProfile": {
@@ -519,6 +532,7 @@
     "xpPerRaiderKill": 35,
     "xpPerHeadshotBonus": 6,
     "deathKillXpMultiplier": 0.50,
-    "extractBaseCredits": 100
+    "extractBaseCredits": 100,
+    "nightExtractionXpMultiplier": 1.25
   }
 }

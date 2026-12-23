@@ -559,6 +559,24 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     bottom: 2px;
 }
 
+.inv-item-raid-only-badge {
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    bottom: 1px;
+    background-color: var(--zse-red-surface);
+    color: var(--zse-amber-highlight);
+    border-top-width: 1px;
+    border-top-color: var(--zse-amber);
+    border-radius: var(--zse-radius-xs);
+    font-size: 7px;
+    -unity-font-style: bold;
+    padding: 0 2px;
+    -unity-text-align: middle-center;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
 .inv-grid-hint {
     margin-top: 10px;
     color: var(--zse-text-secondary);
@@ -787,6 +805,12 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     border-left-color: var(--zse-moss-bright);
     white-space: normal;
     margin-bottom: 8px;
+}
+
+.inv-inspect-effect-raid-only {
+    background-color: var(--zse-amber-wash-strong);
+    color: var(--zse-amber-highlight);
+    border-left-color: var(--zse-amber);
 }
 
 .inv-flex-spacer {

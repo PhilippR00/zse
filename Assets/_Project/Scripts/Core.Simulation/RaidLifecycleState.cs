@@ -232,9 +232,14 @@ namespace ZSE.Core.Simulation
             return true;
         }
 
+        private bool IsRaidOnlyItem(string itemId)
+        {
+            return _config.TryGetItem(itemId, out ItemDefinition def) && def.IsRaidOnlyItem;
+        }
+
         public bool TryAddInitialSecureItem(string itemId, int quantity)
         {
-            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0 || IsRaidOnlyItem(itemId))
             {
                 return false;
             }
@@ -255,7 +260,8 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            if (preferSecureContainer &&
+            bool allowSecure = preferSecureContainer && !IsRaidOnlyItem(itemId);
+            if (allowSecure &&
                 SecureContainer.CanAdd(itemId, quantity) &&
                 SecureGrid.TryAutoAdd(itemId, quantity, _config))
             {
@@ -366,7 +372,7 @@ namespace ZSE.Core.Simulation
                 ? Math.Clamp(explicitSplitQuantity.Value, 1, source.Quantity - 1)
                 : Math.Max(1, source.Quantity / 2);
 
-            if (destSecure && !SecureContainer.CanAdd(source.ItemId, moveQty))
+            if (destSecure && (IsRaidOnlyItem(source.ItemId) || !SecureContainer.CanAdd(source.ItemId, moveQty)))
             {
                 return false;
             }
@@ -651,7 +657,9 @@ namespace ZSE.Core.Simulation
             if (!fromSecureContainer)
             {
                 GridItemPlacement candidate = source.FindByInstanceId(instanceId);
-                if (candidate == null || !SecureContainer.CanAdd(candidate.ItemId, candidate.Quantity))
+                if (candidate == null ||
+                    IsRaidOnlyItem(candidate.ItemId) ||
+                    !SecureContainer.CanAdd(candidate.ItemId, candidate.Quantity))
                 {
                     return false;
                 }
@@ -808,6 +816,9 @@ namespace ZSE.Core.Simulation
         public IReadOnlyList<ItemStack> RetainedToStash { get; }
         public IReadOnlyList<ItemStack> SavedBySecureContainer { get; }
         public IReadOnlyList<ItemStack> LostOnDeath { get; }
+        public bool IsNightRaid { get; }
+        public float NightXpMultiplier { get; }
+        public int NightBonusXp { get; }
 
         public RaidSummarySnapshot(
             RaidOutcome outcome,
@@ -864,7 +875,10 @@ namespace ZSE.Core.Simulation
             int lootedItemCount,
             int xpPerLevel = DefaultXpPerLevel,
             int? xpBeforeOverride = null,
-            PlayerLevelCurve levelCurve = null)
+            PlayerLevelCurve levelCurve = null,
+            bool isNightRaid = false,
+            float nightXpMultiplier = 1.0f,
+            int nightBonusXp = 0)
         {
             Outcome = outcome;
             Survived = survived;
@@ -907,6 +921,9 @@ namespace ZSE.Core.Simulation
             RetainedToStash = retainedToStash ?? Array.Empty<ItemStack>();
             SavedBySecureContainer = savedBySecureContainer ?? Array.Empty<ItemStack>();
             LostOnDeath = lostOnDeath ?? Array.Empty<ItemStack>();
+            IsNightRaid = isNightRaid;
+            NightXpMultiplier = SimMath.ClampFinite(nightXpMultiplier, 1.0f, 3.0f, 1.0f);
+            NightBonusXp = Math.Max(0, nightBonusXp);
         }
     }
 
@@ -1316,6 +1333,30 @@ namespace ZSE.Core.Simulation
                 allowOverflowPreviousWeaponDrop);
         }
 
+        private bool IsRaidOnlyItem(string itemId)
+        {
+            return Config.TryGetItem(itemId, out ItemDefinition def) && def.IsRaidOnlyItem;
+        }
+
+        private List<ItemStack> FilterOutRaidOnly(List<ItemStack> stacks)
+        {
+            if (stacks == null || stacks.Count == 0)
+            {
+                return stacks ?? new List<ItemStack>();
+            }
+
+            var filtered = new List<ItemStack>(stacks.Count);
+            for (int i = 0; i < stacks.Count; i++)
+            {
+                if (!IsRaidOnlyItem(stacks[i].ItemId))
+                {
+                    filtered.Add(stacks[i]);
+                }
+            }
+
+            return filtered;
+        }
+
         public bool CompleteExtraction(
             bool isInfected,
             double raidDurationSeconds,
@@ -1323,7 +1364,8 @@ namespace ZSE.Core.Simulation
             int zombieKills = 0,
             int raiderKills = 0,
             int headshotKills = 0,
-            float sectorXpMultiplier = 1.0f)
+            float sectorXpMultiplier = 1.0f,
+            bool isNightRaid = false)
         {
             if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
             {
@@ -1351,18 +1393,28 @@ namespace ZSE.Core.Simulation
                 returnedMerged.TryAdd(CurrentRaid.FirearmWeaponId, 1);
             }
 
-            // Issue #18: Return every backpack & secure placement preserving weapon-bound attachments!
+            // Issue #18: Return every non-raid-only backpack & secure placement preserving weapon-bound attachments!
             for (int i = 0; i < CurrentRaid.BackpackGrid.Placements.Count; i++)
             {
                 GridItemPlacement p = CurrentRaid.BackpackGrid.Placements[i];
+                if (IsRaidOnlyItem(p.ItemId))
+                {
+                    continue;
+                }
+
                 Profile.AddToStash(p.ItemId, p.Quantity, p.Attachments);
                 returnedMerged.TryAdd(p.ItemId, p.Quantity);
             }
 
-            List<ItemStack> secureItems = CurrentRaid.SecureGrid.ToSortedAggregatedStacks();
+            List<ItemStack> secureItems = FilterOutRaidOnly(CurrentRaid.SecureGrid.ToSortedAggregatedStacks());
             for (int i = 0; i < CurrentRaid.SecureGrid.Placements.Count; i++)
             {
                 GridItemPlacement p = CurrentRaid.SecureGrid.Placements[i];
+                if (IsRaidOnlyItem(p.ItemId))
+                {
+                    continue;
+                }
+
                 Profile.AddToStash(p.ItemId, p.Quantity, p.Attachments);
                 returnedMerged.TryAdd(p.ItemId, p.Quantity);
             }
@@ -1381,7 +1433,12 @@ namespace ZSE.Core.Simulation
                               (lootedItems * Config.XpPerLootItem) +
                               killXp +
                               headshotBonusXp;
-            int xpGained = Math.Max(0, (int)Math.Round(rawXpGained * safeSectorXpMul * modifiers.RaidXpRewardMultiplier, MidpointRounding.AwayFromZero));
+            int baseExtractionXp = Math.Max(0, (int)Math.Round(rawXpGained * safeSectorXpMul * modifiers.RaidXpRewardMultiplier, MidpointRounding.AwayFromZero));
+            float nightXpMul = isNightRaid ? Config.NightExtractionXpMultiplier : 1.0f;
+            int xpGained = isNightRaid
+                ? Math.Max(0, (int)Math.Round(baseExtractionXp * nightXpMul, MidpointRounding.AwayFromZero))
+                : baseExtractionXp;
+            int nightBonusXp = Math.Max(0, xpGained - baseExtractionXp);
             int creditsGained = modifiers.ApplyExtractionCreditsBonus(Config.ExtractBaseCredits);
 
             int xpBefore = Profile.Xp;
@@ -1413,7 +1470,10 @@ namespace ZSE.Core.Simulation
                 lootedItems,
                 levelCurve.BaseXp,
                 xpBefore,
-                levelCurve);
+                levelCurve,
+                isNightRaid,
+                nightXpMul,
+                nightBonusXp);
 
             CurrentRaid = null;
             Phase = GameLoopPhase.RaidSummary;
@@ -1451,11 +1511,16 @@ namespace ZSE.Core.Simulation
             // Hardcore rule: all equipped gear (including attached weapon mods) and BackpackGrid contents are permanently lost.
             List<ItemStack> lostItems = CurrentRaid.BuildAllCarriedAndEquipmentStacks(includeAttachedMods: true, WeaponCatalog);
 
-            // SecureGrid contents always survive and return to StashGrid & Stash (preserving weapon-bound mods).
-            List<ItemStack> secureItems = CurrentRaid.SecureGrid.ToSortedAggregatedStacks();
+            // SecureGrid contents (excluding raid-only items) always survive and return to StashGrid & Stash (preserving weapon-bound mods).
+            List<ItemStack> secureItems = FilterOutRaidOnly(CurrentRaid.SecureGrid.ToSortedAggregatedStacks());
             for (int i = 0; i < CurrentRaid.SecureGrid.Placements.Count; i++)
             {
                 GridItemPlacement p = CurrentRaid.SecureGrid.Placements[i];
+                if (IsRaidOnlyItem(p.ItemId))
+                {
+                    continue;
+                }
+
                 Profile.AddToStash(p.ItemId, p.Quantity, p.Attachments);
             }
 
@@ -1548,12 +1613,22 @@ namespace ZSE.Core.Simulation
                 for (int i = 0; i < CurrentRaid.BackpackGrid.Placements.Count; i++)
                 {
                     GridItemPlacement p = CurrentRaid.BackpackGrid.Placements[i];
+                    if (IsRaidOnlyItem(p.ItemId))
+                    {
+                        continue;
+                    }
+
                     Profile.AddToStash(p.ItemId, p.Quantity, p.Attachments);
                 }
 
                 for (int i = 0; i < CurrentRaid.SecureGrid.Placements.Count; i++)
                 {
                     GridItemPlacement p = CurrentRaid.SecureGrid.Placements[i];
+                    if (IsRaidOnlyItem(p.ItemId))
+                    {
+                        continue;
+                    }
+
                     Profile.AddToStash(p.ItemId, p.Quantity, p.Attachments);
                 }
             }

@@ -70,6 +70,7 @@ namespace ZSE.Game.Runtime
         private LivingWorldConfig _livingWorldConfig;
         private bool _isResidentialArchetype;
         private bool _isBakedResidential;
+        private bool _isNightRaid;
         private float _worldSizeMeters;
 
         public string BuildingId => _buildingId;
@@ -78,6 +79,7 @@ namespace ZSE.Game.Runtime
         public bool IsStreamingActive => _isStreamingActive;
         public bool IsResidentialArchetype => _isResidentialArchetype;
         public bool IsBakedResidential => _isBakedResidential;
+        public bool IsNightRaid => _isNightRaid;
         public LivingWorldConfig ActiveLivingWorldConfig => _livingWorldConfig;
         public Vector3 ZoneCenterWorld => transform.position;
         public IReadOnlyList<ZombieEnemyController> SpawnedEnemies => _spawned;
@@ -144,12 +146,19 @@ namespace ZSE.Game.Runtime
             LivingWorldConfig config,
             bool isResidentialArchetype,
             float worldSizeMeters,
-            bool isBakedResidential = false)
+            bool isBakedResidential = false,
+            bool isNight = false)
         {
             _livingWorldConfig = config;
             _isResidentialArchetype = isResidentialArchetype;
             _isBakedResidential = isResidentialArchetype && isBakedResidential;
             _worldSizeMeters = worldSizeMeters;
+            _isNightRaid = isNight;
+        }
+
+        public void SetIsNightRaid(bool isNight)
+        {
+            _isNightRaid = isNight;
         }
 
         public bool IsAuthority
@@ -190,7 +199,7 @@ namespace ZSE.Game.Runtime
                         // Baked residential zones (BUG-029) and pre-rolled occupied runtime zones always spawn >= 1 zombie.
                         effectiveBuildingMin = _buildingMinEnemies;
                         effectiveBuildingMax = Math.Max(_buildingMinEnemies, _buildingMaxEnemies);
-                        residentialWalkerRatio = _livingWorldConfig.ResidentialWalkerRatio;
+                        residentialWalkerRatio = _livingWorldConfig.GetEffectiveWalkerRatio(_livingWorldConfig.ResidentialWalkerRatio, _isNightRaid);
                     }
                     else
                     {
@@ -199,7 +208,8 @@ namespace ZSE.Game.Runtime
                             seed,
                             _livingWorldConfig,
                             out int residentialCount,
-                            out float walkerRatio);
+                            out float walkerRatio,
+                            isNight: _isNightRaid);
                         if (!occupied || residentialCount <= 0)
                         {
                             _hasSpawnedOnce = true;
@@ -219,7 +229,8 @@ namespace ZSE.Game.Runtime
                         _buildingMaxEnemies,
                         _livingWorldConfig,
                         out effectiveBuildingMin,
-                        out effectiveBuildingMax);
+                        out effectiveBuildingMax,
+                        isNight: _isNightRaid);
                     poiScaleRatio = _buildingMaxEnemies > 0
                         ? (float)effectiveBuildingMax / _buildingMaxEnemies
                         : _livingWorldConfig.PoiDensityMultiplier;
@@ -322,7 +333,7 @@ namespace ZSE.Game.Runtime
                 ? _livingWorldConfig.AllowedArchetypesMask
                 : EnemyArchetypeMask.All;
             List<PlannedEnemySpawn> planned = useSpecialArchetypes
-                ? DynamicSpawnZonePlanner.PlanSpawnsWithContext(spec, seed, spawnContext, _livingWorldConfig)
+                ? DynamicSpawnZonePlanner.PlanSpawnsWithContext(spec, seed, spawnContext, _livingWorldConfig, isNight: _isNightRaid)
                 : DynamicSpawnZonePlanner.PlanSpawns(spec, seed, allowedMask);
 
             RoamBehaviorConfig indoorRoam = RoamBehaviorConfig.DefaultIndoor;

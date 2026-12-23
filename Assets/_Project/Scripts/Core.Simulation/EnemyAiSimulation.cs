@@ -278,6 +278,10 @@ namespace ZSE.Core.Simulation
         public float raiderFirearmStyleProbability = 0.55f;
         public RaiderStyleConfigData raiderFirearm = RaiderStyleConfig.DefaultFirearmData();
         public RaiderStyleConfigData raiderMelee = RaiderStyleConfig.DefaultMeleeData();
+        public RaiderStyleConfigData raiderScout = RaiderStyleConfig.DefaultScoutData();
+        public RaiderStyleConfigData raiderBreacher = RaiderStyleConfig.DefaultBreacherData();
+        public RaiderStyleConfigData raiderMarksman = RaiderStyleConfig.DefaultMarksmanData();
+        public RaiderStyleConfigData raiderLeader = RaiderStyleConfig.DefaultLeaderData();
     }
 
     public sealed class EnemyArchetypeConfig
@@ -560,6 +564,10 @@ namespace ZSE.Core.Simulation
         public float RaiderFirearmStyleProbability { get; }
         public RaiderStyleConfig RaiderFirearm { get; }
         public RaiderStyleConfig RaiderMelee { get; }
+        public RaiderStyleConfig RaiderScout { get; }
+        public RaiderStyleConfig RaiderBreacher { get; }
+        public RaiderStyleConfig RaiderMarksman { get; }
+        public RaiderStyleConfig RaiderLeader { get; }
 
         public EnemiesConfig(
             EnemyArchetypeConfig walker,
@@ -570,7 +578,11 @@ namespace ZSE.Core.Simulation
             EnemyArchetypeConfig howler = null,
             EnemyArchetypeConfig riot = null,
             EnemyArchetypeConfig crawler = null,
-            EnemyArchetypeConfig bruiser = null)
+            EnemyArchetypeConfig bruiser = null,
+            RaiderStyleConfig raiderScout = null,
+            RaiderStyleConfig raiderBreacher = null,
+            RaiderStyleConfig raiderMarksman = null,
+            RaiderStyleConfig raiderLeader = null)
         {
             Walker = walker ?? throw new ArgumentNullException(nameof(walker));
             Runner = runner ?? throw new ArgumentNullException(nameof(runner));
@@ -578,8 +590,12 @@ namespace ZSE.Core.Simulation
             Riot = riot ?? EnemyArchetypeConfig.FromData(EnemyArchetypeConfig.DefaultRiotData(), EnemyArchetype.Riot);
             Crawler = crawler ?? EnemyArchetypeConfig.FromData(EnemyArchetypeConfig.DefaultCrawlerData(), EnemyArchetype.Crawler);
             Bruiser = bruiser ?? EnemyArchetypeConfig.FromData(EnemyArchetypeConfig.DefaultBruiserData(), EnemyArchetype.Bruiser);
-            RaiderFirearm = raiderFirearm ?? RaiderStyleConfig.FromData(RaiderStyleConfig.DefaultFirearmData(), RaiderCombatStyle.FirearmLoud);
-            RaiderMelee = raiderMelee ?? RaiderStyleConfig.FromData(RaiderStyleConfig.DefaultMeleeData(), RaiderCombatStyle.MeleeStealth);
+            RaiderFirearm = raiderFirearm ?? RaiderStyleConfig.FromData(RaiderStyleConfig.DefaultFirearmData(), RaiderCombatStyle.FirearmLoud, RaiderRole.Scout);
+            RaiderMelee = raiderMelee ?? RaiderStyleConfig.FromData(RaiderStyleConfig.DefaultMeleeData(), RaiderCombatStyle.MeleeStealth, RaiderRole.Breacher);
+            RaiderScout = raiderScout ?? RaiderStyleConfig.FromData(RaiderStyleConfig.DefaultScoutData(), RaiderCombatStyle.FirearmLoud, RaiderRole.Scout);
+            RaiderBreacher = raiderBreacher ?? RaiderStyleConfig.FromData(RaiderStyleConfig.DefaultBreacherData(), RaiderCombatStyle.FirearmLoud, RaiderRole.Breacher);
+            RaiderMarksman = raiderMarksman ?? RaiderStyleConfig.FromData(RaiderStyleConfig.DefaultMarksmanData(), RaiderCombatStyle.FirearmLoud, RaiderRole.Marksman);
+            RaiderLeader = raiderLeader ?? RaiderStyleConfig.FromData(RaiderStyleConfig.DefaultLeaderData(), RaiderCombatStyle.FirearmLoud, RaiderRole.Leader);
             RaiderFirearmStyleProbability = Math.Clamp(raiderFirearmStyleProbability, 0f, 1f);
         }
 
@@ -605,19 +621,38 @@ namespace ZSE.Core.Simulation
         public RaiderStyleConfig GetRaider(RaiderCombatStyle style) =>
             style == RaiderCombatStyle.FirearmLoud ? RaiderFirearm : RaiderMelee;
 
+        public RaiderStyleConfig GetRaiderByRole(RaiderRole role)
+        {
+            switch (role)
+            {
+                case RaiderRole.Breacher:
+                    return RaiderBreacher;
+                case RaiderRole.Marksman:
+                    return RaiderMarksman;
+                case RaiderRole.Leader:
+                    return RaiderLeader;
+                default:
+                    return RaiderScout;
+            }
+        }
+
         public static EnemiesConfig FromData(EnemiesConfigData data)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             return new EnemiesConfig(
                 EnemyArchetypeConfig.FromData(data.walker, EnemyArchetype.Walker),
                 EnemyArchetypeConfig.FromData(data.runner, EnemyArchetype.Runner),
-                RaiderStyleConfig.FromData(data.raiderFirearm ?? RaiderStyleConfig.DefaultFirearmData(), RaiderCombatStyle.FirearmLoud),
-                RaiderStyleConfig.FromData(data.raiderMelee ?? RaiderStyleConfig.DefaultMeleeData(), RaiderCombatStyle.MeleeStealth),
+                RaiderStyleConfig.FromData(data.raiderFirearm ?? RaiderStyleConfig.DefaultFirearmData(), RaiderCombatStyle.FirearmLoud, RaiderRole.Scout),
+                RaiderStyleConfig.FromData(data.raiderMelee ?? RaiderStyleConfig.DefaultMeleeData(), RaiderCombatStyle.MeleeStealth, RaiderRole.Breacher),
                 data.raiderFirearmStyleProbability > 0f ? data.raiderFirearmStyleProbability : 0.55f,
                 EnemyArchetypeConfig.FromData(data.howler ?? EnemyArchetypeConfig.DefaultHowlerData(), EnemyArchetype.Howler),
                 EnemyArchetypeConfig.FromData(data.riot ?? EnemyArchetypeConfig.DefaultRiotData(), EnemyArchetype.Riot),
                 EnemyArchetypeConfig.FromData(data.crawler ?? EnemyArchetypeConfig.DefaultCrawlerData(), EnemyArchetype.Crawler),
-                EnemyArchetypeConfig.FromData(data.bruiser ?? EnemyArchetypeConfig.DefaultBruiserData(), EnemyArchetype.Bruiser));
+                EnemyArchetypeConfig.FromData(data.bruiser ?? EnemyArchetypeConfig.DefaultBruiserData(), EnemyArchetype.Bruiser),
+                RaiderStyleConfig.FromData(data.raiderScout ?? RaiderStyleConfig.DefaultScoutData(), RaiderCombatStyle.FirearmLoud, RaiderRole.Scout),
+                RaiderStyleConfig.FromData(data.raiderBreacher ?? RaiderStyleConfig.DefaultBreacherData(), RaiderCombatStyle.FirearmLoud, RaiderRole.Breacher),
+                RaiderStyleConfig.FromData(data.raiderMarksman ?? RaiderStyleConfig.DefaultMarksmanData(), RaiderCombatStyle.FirearmLoud, RaiderRole.Marksman),
+                RaiderStyleConfig.FromData(data.raiderLeader ?? RaiderStyleConfig.DefaultLeaderData(), RaiderCombatStyle.FirearmLoud, RaiderRole.Leader));
         }
 
         public static EnemiesConfig Default() => FromData(new EnemiesConfigData());
