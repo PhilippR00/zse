@@ -716,6 +716,18 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
         if linked is not None and linked not in poi_ids:
             errors.append(f"pavedZone '{pzid}' referenziert unbekannte linkedPoiId '{linked}'.")
 
+        border_style = pz.get("borderStyle")
+        if border_style is not None:
+            valid_border_styles = ("chainlink", "metal_mesh", "low_wall", "hedge")
+            if border_style not in valid_border_styles:
+                errors.append(
+                    f"pavedZone '{pzid}' hat ungültigen borderStyle '{border_style}' (erlaubt: {', '.join(valid_border_styles)})."
+                )
+            elif pz.get("borderFence") is False:
+                errors.append(
+                    f"pavedZone '{pzid}' setzt borderStyle='{border_style}', aber borderFence ist false."
+                )
+
         raw_poly = pz.get("polygon")
         if raw_poly is not None:
             if len(raw_poly) < 3:

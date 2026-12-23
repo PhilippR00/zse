@@ -282,6 +282,7 @@
             "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
           },
           "borderFence": { "type": "boolean" },
+          "borderStyle": { "type": "string", "enum": ["chainlink", "metal_mesh", "low_wall", "hedge"] },
           "accessRoadIds": { "type": "array", "items": { "type": "string" } },
           "containedBuildingIds": { "type": "array", "items": { "type": "string" } },
           "accessDriveways": {

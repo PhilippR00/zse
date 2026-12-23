@@ -533,7 +533,7 @@ public static class WorldCompilerEditor
         int patrolCount = SpawnAmbientStreetPatrols(streetPatrolsRoot.transform, world, terrain, worldSeed, sectorFeatures);
 
         // 7b. Hostile Human Raider Patrols (3-Faction Sandbox: Player <-> Raiders <-> Zombies)
-        int raiderCount = SpawnRaiderPatrols(raiderPatrolsRoot.transform, world, terrain, worldSeed, sectorFeatures);
+        int raiderCount = SpawnRaiderPatrols(raiderPatrolsRoot.transform, world, terrain, worldSeed, sectorFeatures, placementRegistry);
 
         // 8. Wire LargeMapWorldRuntime (POI distance streaming + Random Hordes + 4 Sector Player Spawns + Seeded Outdoor/Loose World Loot Pools)
         BuildWorldLootAnchorPools(
@@ -4306,6 +4306,7 @@ public static class WorldCompilerEditor
             lootLocalBoundsPerFloor[floorIdx] = new List<Bounds>();
             doorLocalPositionsPerFloor[floorIdx] = new List<Vector3>();
             doorClearancesPerFloor[floorIdx] = new List<DoorClearanceSpec>();
+            var floorDoorRecords = new List<DoorPlacementRecord>();
 
             // Precompute room cell counts on this floor for optimal door-swing scoring (BUG-022)
             var floorRoomCellCounts = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -4451,15 +4452,35 @@ public static class WorldCompilerEditor
                                     x, z, dr, swingIntoCellA: true, isExterior: true,
                                     gw, gd, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells,
                                     out bool rightJamb, out float openSwingDeg);
+                                string extLeafName = $"DoorLeaf_F{floorIdx}_{x}_{z}_{dr}_ExtIn";
                                 DoorClearanceSpec extSpec = SpawnAjarDoorLeaf(
                                     floorNode.transform, edgeLocal, edgeRot, mats,
                                     swingIntoLocalPlusZ: true, hingeOnRightJamb: rightJamb,
                                     openSwingDeg: openSwingDeg,
                                     floorIdx: floorIdx, isExterior: true,
-                                    leafName: $"DoorLeaf_F{floorIdx}_{x}_{z}_{dr}_ExtIn");
+                                    leafName: extLeafName,
+                                    out GameObject extLeafGo);
+                                int extSpecIdx = doorClearancesPerFloor[floorIdx].Count;
                                 doorClearancesPerFloor[floorIdx].Add(extSpec);
                                 doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
+                                int extHingePosIdx = doorLocalPositionsPerFloor[floorIdx].Count;
                                 doorLocalPositionsPerFloor[floorIdx].Add(extSpec.HingeLocal);
+                                floorDoorRecords.Add(new DoorPlacementRecord
+                                {
+                                    Leaf = extLeafGo,
+                                    EdgeLocal = edgeLocal,
+                                    EdgeRot = edgeRot,
+                                    SwingIntoLocalPlusZ = true,
+                                    HingeOnRightJamb = rightJamb,
+                                    OpenSwingDeg = openSwingDeg,
+                                    IsExterior = true,
+                                    SpecIndex = extSpecIdx,
+                                    HingePosLocalIndex = extHingePosIdx,
+                                    Name = extLeafName,
+                                    Ax = x,
+                                    Az = z,
+                                    Dir = dr,
+                                });
                                 if (floorIdx == 0 && outExteriorDoors != null)
                                 {
                                     Vector3 doorWorldPos = buildingRoot.transform.TransformPoint(edgeLocal);
@@ -4573,21 +4594,49 @@ public static class WorldCompilerEditor
                                         gw, gd, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells,
                                         out bool rightJamb, out float openSwingDeg);
                                     string swingTag = swingIntoA ? "IntoA" : "IntoB";
+                                    string intLeafName = $"DoorLeaf_F{floorIdx}_{x}_{z}_{dr}_{swingTag}";
                                     DoorClearanceSpec intSpec = SpawnAjarDoorLeaf(
                                         floorNode.transform, edgeLocal, edgeRot, mats,
                                         swingIntoLocalPlusZ: swingIntoA, hingeOnRightJamb: rightJamb,
                                         openSwingDeg: openSwingDeg,
                                         floorIdx: floorIdx, isExterior: false,
-                                        leafName: $"DoorLeaf_F{floorIdx}_{x}_{z}_{dr}_{swingTag}");
+                                        leafName: intLeafName,
+                                        out GameObject intLeafGo);
+                                    int intSpecIdx = doorClearancesPerFloor[floorIdx].Count;
                                     doorClearancesPerFloor[floorIdx].Add(intSpec);
                                     doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
+                                    int intHingePosIdx = doorLocalPositionsPerFloor[floorIdx].Count;
                                     doorLocalPositionsPerFloor[floorIdx].Add(intSpec.HingeLocal);
+                                    floorDoorRecords.Add(new DoorPlacementRecord
+                                    {
+                                        Leaf = intLeafGo,
+                                        EdgeLocal = edgeLocal,
+                                        EdgeRot = edgeRot,
+                                        SwingIntoLocalPlusZ = swingIntoA,
+                                        HingeOnRightJamb = rightJamb,
+                                        OpenSwingDeg = openSwingDeg,
+                                        IsExterior = false,
+                                        SpecIndex = intSpecIdx,
+                                        HingePosLocalIndex = intHingePosIdx,
+                                        Name = intLeafName,
+                                        Ax = x,
+                                        Az = z,
+                                        Dir = dr,
+                                    });
                                 }
                             }
                         }
                     }
                 }
             }
+
+            // Issue #108: Verify & auto-resolve multi-door geometric clearance (>= 0.95m corridor) per floor during building generation
+            ValidateAndResolveFloorDoorClearances(
+                buildingId, floorIdx, gw, gd, ox, oz, cs, tiles, rgrid, openings,
+                floorStairCells, floorLootAnchorCells,
+                doorClearancesPerFloor[floorIdx],
+                doorLocalPositionsPerFloor[floorIdx],
+                floorDoorRecords);
 
             // Pipeline v4: Collect crisp 3D garden/patio terrace candidates flush at terrace/garden/rear doors
             if (f0ExtDoorMeta != null && f0ExtDoorMeta.Count > 0)
@@ -6042,6 +6091,23 @@ public static class WorldCompilerEditor
         public bool IsExterior;
     }
 
+    private sealed class DoorPlacementRecord
+    {
+        public GameObject Leaf;
+        public Vector3 EdgeLocal;
+        public Quaternion EdgeRot;
+        public bool SwingIntoLocalPlusZ;
+        public bool HingeOnRightJamb;
+        public float OpenSwingDeg;
+        public bool IsExterior;
+        public int SpecIndex;
+        public int HingePosLocalIndex;
+        public string Name;
+        public int Ax;
+        public int Az;
+        public string Dir;
+    }
+
     private static bool IsCorridorOrStairCell(
         int x,
         int z,
@@ -6256,8 +6322,11 @@ public static class WorldCompilerEditor
             if (sideHasPerpWall)
             {
                 float perpSwing = sideIsOut ? 93.0f : 94.0f;
+                // Issue #108: NEVER hinge a door flat across an adjacent perpendicular doorway/opening
+                // (at 93 deg a 1.48m leaf seals an adjacent D_EXT/D_INT down to ~0.10m!).
+                if (sideOp == "D_EXT" || sideOp == "D_INT" || sideOp == "OPEN") return (-120, perpSwing);
+                if (sideOp == "RAILING") return (-90, perpSwing);
                 if (sideIsStair || nearStairOrRail) return (-50, perpSwing);
-                if (sideHasOpening) return (-40, perpSwing);
                 return (20, perpSwing);
             }
 
@@ -8309,6 +8378,8 @@ public static class WorldCompilerEditor
             }
 
             ZseRenderingLayers.ApplyRendererLayerMask(car.transform, ZseRenderingLayers.VehicleMask);
+            // Issue #109: Prevent NavMeshSurface.BuildNavMesh() from baking walkable islands on vehicle roofs
+            MarkNotWalkableNavMeshModifier(car);
             MarkStaticModule(car);
             registry.Register(goName, in obb, PlacementCategory.Vehicle, groupId);
             count++;
@@ -9072,6 +9143,17 @@ public static class WorldCompilerEditor
                 vigNode, streetNode, world, terrain, mats, seed, registry, modelBoundsCache,
                 outStreetLights, lampLightBudget, lampFbxPath, localLampArmDir, localLampArmYawDeg,
                 v4PavedZonesJson, roads, sectorFeatures, placedLampPositions);
+
+            // Issue #94: Data-driven perimeter enclosures (industrial chainlink/metal fences, low walls & hedges)
+            // for pavedZones with borderFence=true and an explicit borderStyle in world_master.json.
+            if (v4PavedZonesJson != null && v4PavedZonesJson.Count > 0)
+            {
+                Transform pzPerimNode = CreateChild(dressingRoot, "PavedZonePerimeters").transform;
+                count += PopulateV4PavedZonePerimeters(
+                    pzPerimNode, v4PavedZonesJson, roads, curbWidth, worldSize,
+                    outDrivewayPaints, v4AccessDriveways, outWalkwayPaints, exteriorDoors,
+                    blockedSpecialZones, sectorFeatures, terrain, mats, registry, modelBoundsCache, count);
+            }
         }
 
         // Deterministic German RTW (Rettungswagen) spawns near medical POIs / checkpoints (guaranteed >= 1 per map!)
@@ -10515,6 +10597,338 @@ public static class WorldCompilerEditor
         return placed;
     }
 
+    private static (string fbxPath, float segPitch) ResolveV4PavedZoneBorderStyle(string borderStyle)
+    {
+        if (string.Equals(borderStyle, "chainlink", StringComparison.OrdinalIgnoreCase))
+            return ($"{V3StreetRoot}/Prop_ChainlinkFence_4m_V4.fbx", 3.85f);
+        if (string.Equals(borderStyle, "metal_mesh", StringComparison.OrdinalIgnoreCase))
+            return ($"{V2ModelRoot}/Prop_Fence_MetalMesh_4m.fbx", 4.00f);
+        if (string.Equals(borderStyle, "low_wall", StringComparison.OrdinalIgnoreCase))
+            return ($"{V2ModelRoot}/Prop_Wall_GardenLow_4m.fbx", 4.00f);
+        if (string.Equals(borderStyle, "hedge", StringComparison.OrdinalIgnoreCase))
+            return ($"{V2ModelRoot}/Prop_Hedge_Trimmed_4m.fbx", 4.00f);
+        return (null, 0f);
+    }
+
+    private static float GetRoadSidewalkOuterLimit(string kind, float width, float curbWidth, float extraPad)
+    {
+        float swW = kind == "main_road" ? 2.4f : (kind == "side_street" ? 1.8f : (kind == "highway" ? 0.8f : 0.0f));
+        return width * 0.5f + curbWidth + swW + extraPad;
+    }
+
+    private static Vector2 PushPointClearOfRoadSidewalks(
+        Vector2 p,
+        Vector2 polyCentroid,
+        List<(string kind, string surface, float width, List<Vector2> pts)> roads,
+        float curbWidth,
+        float extraPad)
+    {
+        Vector2 cur = p;
+        for (int iter = 0; iter < 6; iter++)
+        {
+            float worstPush = 0f;
+            Vector2 bestPt = cur;
+            for (int ri = 0; ri < roads.Count; ri++)
+            {
+                var rd = roads[ri];
+                if (rd.kind != "main_road" && rd.kind != "side_street" && rd.kind != "alley" && rd.kind != "highway")
+                    continue;
+                float lim = GetRoadSidewalkOuterLimit(rd.kind, rd.width, curbWidth, extraPad);
+                for (int si = 0; si < rd.pts.Count - 1; si++)
+                {
+                    Vector2 a = rd.pts[si];
+                    Vector2 b = rd.pts[si + 1];
+                    Vector2 ab = b - a;
+                    float lenSq = ab.sqrMagnitude;
+                    float t = lenSq > 1e-6f ? Mathf.Clamp01(Vector2.Dot(cur - a, ab) / lenSq) : 0f;
+                    Vector2 q = a + ab * t;
+                    Vector2 delta = cur - q;
+                    float dist = delta.magnitude;
+                    if (dist < lim)
+                    {
+                        float push = lim - dist;
+                        if (push > worstPush)
+                        {
+                            Vector2 outDir = dist > 1e-4f ? (delta / dist) : (polyCentroid - q).normalized;
+                            if (outDir.sqrMagnitude < 1e-6f) outDir = Vector2.up;
+                            worstPush = push;
+                            bestPt = q + outDir * lim;
+                        }
+                    }
+                }
+            }
+            if (worstPush <= 0f) break;
+            cur = bestPt;
+        }
+        return cur;
+    }
+
+    private static bool IsPointClearOfRoadSidewalks(
+        Vector2 p,
+        List<(string kind, string surface, float width, List<Vector2> pts)> roads,
+        float curbWidth,
+        float extraPad)
+    {
+        for (int ri = 0; ri < roads.Count; ri++)
+        {
+            var rd = roads[ri];
+            if (rd.kind != "main_road" && rd.kind != "side_street" && rd.kind != "alley" && rd.kind != "highway")
+                continue;
+            float lim = GetRoadSidewalkOuterLimit(rd.kind, rd.width, curbWidth, extraPad);
+            for (int si = 0; si < rd.pts.Count - 1; si++)
+            {
+                if (DistToSegment2D(p, rd.pts[si], rd.pts[si + 1]) < lim)
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    private static int PopulateV4PavedZonePerimeters(
+        Transform perimNode,
+        List<Dictionary<string, object>> pavedZonesJson,
+        List<(string kind, string surface, float width, List<Vector2> pts)> roads,
+        float curbWidth,
+        float worldSize,
+        List<(Vector2 a, Vector2 b, float halfWidth)> drivewayPaints,
+        List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)> v4AccessDriveways,
+        List<(Vector2 a, Vector2 b, float halfWidth)> walkwayPaints,
+        List<Vector2> exteriorDoors,
+        List<(Vector2 pos, float radius)> blockedSpecialZones,
+        SectorFeaturesData sectorFeatures,
+        Terrain terrain,
+        Dictionary<string, Material> mats,
+        WorldPlacementRegistry registry,
+        Dictionary<string, Bounds> modelBoundsCache,
+        int countBase)
+    {
+        int placed = 0;
+        const int yardGroupBase = 9000;
+
+        for (int zi = 0; zi < pavedZonesJson.Count; zi++)
+        {
+            var pz = pavedZonesJson[zi];
+            bool borderFence = pz.TryGetValue("borderFence", out object bfObj) && bfObj != null && Convert.ToBoolean(bfObj, CultureInfo.InvariantCulture);
+            if (!borderFence) continue;
+            if (!pz.TryGetValue("borderStyle", out object bsObj) || bsObj == null) continue;
+            string borderStyle = Str(bsObj);
+            (string fbxPath, float segPitch) = ResolveV4PavedZoneBorderStyle(borderStyle);
+            if (string.IsNullOrEmpty(fbxPath)) continue;
+
+            string pzId = Str(pz["id"]);
+            if (!File.Exists(fbxPath))
+            {
+                Debug.LogError($"[WorldCompiler] Missing perimeter FBX '{fbxPath}' for pavedZone '{pzId}' (borderStyle='{borderStyle}').");
+                continue;
+            }
+            if (!pz.TryGetValue("polygon", out object po) || !(po is List<object> pList) || pList.Count < 3) continue;
+
+            var poly = new Vector2[pList.Count];
+            Vector2 centroid = Vector2.zero;
+            for (int pi = 0; pi < pList.Count; pi++)
+            {
+                var pt = (List<object>)pList[pi];
+                poly[pi] = new Vector2(Num(pt[0]), Num(pt[1]));
+                centroid += poly[pi];
+            }
+            centroid /= poly.Length;
+
+            var ownAccess = new List<(Vector2 a, Vector2 b, float hw)>();
+            if (pz.TryGetValue("accessDriveways", out object ado) && ado is List<object> adList)
+            {
+                foreach (object axo in adList)
+                {
+                    if (!(axo is Dictionary<string, object> ax)) continue;
+                    var s = (List<object>)ax["start"];
+                    var e = (List<object>)ax["end"];
+                    float hw = ax.TryGetValue("widthMeters", out object wO) ? Num(wO) * 0.5f : 3.2f;
+                    ownAccess.Add((new Vector2(Num(s[0]), Num(s[1])), new Vector2(Num(e[0]), Num(e[1])), hw));
+                }
+            }
+
+            // Push perimeter vertices strictly behind public sidewalk outer edges (+0.60m clearance)
+            var pushedPoly = new Vector2[poly.Length];
+            for (int pi = 0; pi < poly.Length; pi++)
+            {
+                pushedPoly[pi] = PushPointClearOfRoadSidewalks(poly[pi], centroid, roads, curbWidth, 0.60f);
+            }
+
+            int groupId = yardGroupBase + zi;
+            float halfCheck = segPitch * 0.5f - 0.05f;
+            Bounds localBounds = GetModelLocalBounds(fbxPath, modelBoundsCache);
+
+            for (int ei = 0; ei < pushedPoly.Length; ei++)
+            {
+                Vector2 ea = pushedPoly[ei];
+                Vector2 eb = pushedPoly[(ei + 1) % pushedPoly.Length];
+                float edgeLen = Vector2.Distance(ea, eb);
+                if (edgeLen < 2.2f) continue;
+
+                int segs = Mathf.Max(1, Mathf.RoundToInt(edgeLen / segPitch));
+                for (int s = 0; s < segs; s++)
+                {
+                    Vector2 pAraw = Vector2.Lerp(ea, eb, s / (float)segs);
+                    Vector2 pBraw = Vector2.Lerp(ea, eb, (s + 1) / (float)segs);
+                    Vector2 pAseg = PushPointClearOfRoadSidewalks(pAraw, centroid, roads, curbWidth, 0.60f);
+                    Vector2 pBseg = PushPointClearOfRoadSidewalks(pBraw, centroid, roads, curbWidth, 0.60f);
+                    float segLen = Vector2.Distance(pAseg, pBseg);
+                    if (segLen < 1.2f) continue;
+
+                    Vector2 edgeDir = (pBseg - pAseg) / segLen;
+                    Vector2 mid = 0.5f * (pAseg + pBseg);
+                    Vector2 endA = mid - edgeDir * halfCheck;
+                    Vector2 endB = mid + edgeDir * halfCheck;
+
+                    if (mid.x < 10f || mid.x > worldSize - 10f || mid.y < 10f || mid.y > worldSize - 10f) continue;
+                    // Allow segments lying right on an unpushed polygon boundary edge despite float rounding
+                    bool insideOrOnPoly = IsPointInPolygon2D(mid, poly);
+                    if (!insideOrOnPoly)
+                    {
+                        for (int pei = 0; pei < poly.Length; pei++)
+                        {
+                            if (DistToSegment2D(mid, poly[pei], poly[(pei + 1) % poly.Length]) <= 0.50f)
+                            {
+                                insideOrOnPoly = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!insideOrOnPoly) continue;
+
+                    // Hard guardrail: zero road carriageway or sidewalk intrusion across midpoint & both ends
+                    if (!IsPointClearOfRoadSidewalks(mid, roads, curbWidth, 0.35f) ||
+                        !IsPointClearOfRoadSidewalks(endA, roads, curbWidth, 0.25f) ||
+                        !IsPointClearOfRoadSidewalks(endB, roads, curbWidth, 0.25f))
+                    {
+                        continue;
+                    }
+
+                    // Keep special zones (spawns/exfils) & sector features clear
+                    bool clearSpecial = true;
+                    if (blockedSpecialZones != null)
+                    {
+                        for (int bi = 0; bi < blockedSpecialZones.Count; bi++)
+                        {
+                            if (Vector2.Distance(mid, blockedSpecialZones[bi].pos) < blockedSpecialZones[bi].radius + 1.2f)
+                            {
+                                clearSpecial = false;
+                                break;
+                            }
+                        }
+                    }
+                    if (!clearSpecial) continue;
+                    if (IsPointInsideWaterway(mid, sectorFeatures, 0.8f) ||
+                        IsPointInsideWaterway(endA, sectorFeatures, 0.8f) ||
+                        IsPointInsideWaterway(endB, sectorFeatures, 0.8f) ||
+                        IsPointOnBridgeCorridor(mid, sectorFeatures, 1.0f, 1.0f) ||
+                        IsPointInsideHelipad(mid, sectorFeatures, 1.5f) ||
+                        IsPointInRailTrack(mid, sectorFeatures, 1.5f) ||
+                        IsPointInSilo(mid, sectorFeatures, 0.8f))
+                    {
+                        continue;
+                    }
+
+                    // Leave clean openings at all accessDriveways, residential driveways, walkways & exterior doors
+                    bool blocksAccess = false;
+                    for (int ai = 0; ai < ownAccess.Count; ai++)
+                    {
+                        var ad = ownAccess[ai];
+                        if (DistToSegment2D(mid, ad.a, ad.b) < ad.hw + 0.90f ||
+                            DistToSegment2D(endA, ad.a, ad.b) < ad.hw + 0.35f ||
+                            DistToSegment2D(endB, ad.a, ad.b) < ad.hw + 0.35f)
+                        {
+                            blocksAccess = true;
+                            break;
+                        }
+                    }
+                    if (!blocksAccess && v4AccessDriveways != null)
+                    {
+                        for (int ai = 0; ai < v4AccessDriveways.Count; ai++)
+                        {
+                            var ad = v4AccessDriveways[ai];
+                            if (DistToSegment2D(mid, ad.a, ad.b) < ad.halfWidth + 0.85f ||
+                                DistToSegment2D(endA, ad.a, ad.b) < ad.halfWidth + 0.30f ||
+                                DistToSegment2D(endB, ad.a, ad.b) < ad.halfWidth + 0.30f)
+                            {
+                                blocksAccess = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!blocksAccess && drivewayPaints != null)
+                    {
+                        for (int di = 0; di < drivewayPaints.Count; di++)
+                        {
+                            var dw = drivewayPaints[di];
+                            if (DistToSegment2D(mid, dw.a, dw.b) < dw.halfWidth + 0.35f ||
+                                DistToSegment2D(endA, dw.a, dw.b) < dw.halfWidth + 0.25f ||
+                                DistToSegment2D(endB, dw.a, dw.b) < dw.halfWidth + 0.25f)
+                            {
+                                blocksAccess = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!blocksAccess && walkwayPaints != null)
+                    {
+                        for (int wi = 0; wi < walkwayPaints.Count; wi++)
+                        {
+                            var wk = walkwayPaints[wi];
+                            if (DistToSegment2D(mid, wk.a, wk.b) < wk.halfWidth + 0.25f ||
+                                DistToSegment2D(endA, wk.a, wk.b) < wk.halfWidth + 0.15f ||
+                                DistToSegment2D(endB, wk.a, wk.b) < wk.halfWidth + 0.15f)
+                            {
+                                blocksAccess = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!blocksAccess && exteriorDoors != null)
+                    {
+                        for (int di = 0; di < exteriorDoors.Count; di++)
+                        {
+                            if (Vector2.Distance(mid, exteriorDoors[di]) < 2.0f ||
+                                Vector2.Distance(endA, exteriorDoors[di]) < 1.4f ||
+                                Vector2.Distance(endB, exteriorDoors[di]) < 1.4f)
+                            {
+                                blocksAccess = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (blocksAccess) continue;
+
+                    // Terrain-slope-aligned orthonormal placement (0 floating ends, solid blocking collider)
+                    float yA = terrain.SampleHeight(new Vector3(endA.x, 0f, endA.y));
+                    float yB = terrain.SampleHeight(new Vector3(endB.x, 0f, endB.y));
+                    float yMid = terrain.SampleHeight(new Vector3(mid.x, 0f, mid.y));
+                    float slopeDeg = Mathf.Abs(Mathf.Atan2(yB - yA, halfCheck * 2.0f) * Mathf.Rad2Deg);
+                    if (slopeDeg > 20f) continue;
+
+                    Vector3 worldA = new Vector3(endA.x, yA, endA.y);
+                    Vector3 worldB = new Vector3(endB.x, yB, endB.y);
+                    Vector3 tangent = (worldB - worldA).normalized;
+                    Vector3 fwd = Vector3.Cross(tangent, Vector3.up);
+                    if (fwd.sqrMagnitude < 1e-6f) fwd = Vector3.forward;
+                    fwd.Normalize();
+                    Vector3 orthoUp = Vector3.Cross(fwd, tangent).normalized;
+                    Quaternion rot = Quaternion.LookRotation(fwd, orthoUp);
+
+                    float groundY = Mathf.Min(yMid, 0.5f * (yA + yB)) - 0.12f;
+                    WorldObb2D obb = ComputeCandidateObb(new Vector3(mid.x, groundY, mid.y), rot, Vector3.one, localBounds);
+                    if (!registry.CanPlace(in obb, PlacementCategory.Fence, groupId)) continue;
+
+                    string goName = $"YardFence_{pzId}_{countBase + placed}";
+                    GameObject seg = SpawnModule(fbxPath, goName, perimNode, new Vector3(mid.x, groundY, mid.y), rot, mats, addCollider: true);
+                    MarkStaticModule(seg);
+                    registry.Register(goName, in obb, PlacementCategory.Fence, groupId);
+                    placed++;
+                }
+            }
+        }
+        return placed;
+    }
+
     private static (string matKey, float uvScale) ResolveV4PavedZoneStyle(string pzId, string surface, string kind = null)
     {
         string id = pzId ?? string.Empty;
@@ -11102,6 +11516,8 @@ public static class WorldCompilerEditor
             if (cat == PlacementCategory.Vehicle || fbxPath.IndexOf("Prop_Veh_", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 ZseRenderingLayers.ApplyRendererLayerMask(go.transform, ZseRenderingLayers.VehicleMask);
+                // Issue #109: Prevent NavMeshSurface.BuildNavMesh() from baking walkable islands on vignette/lot vehicle roofs
+                MarkNotWalkableNavMeshModifier(go);
             }
             MarkStaticModule(go);
             if (checkAndRegisterObb)
@@ -16737,7 +17153,8 @@ public static class WorldCompilerEditor
         Dictionary<string, object> world,
         Terrain terrain,
         int seed,
-        SectorFeaturesData sectorFeatures = null)
+        SectorFeaturesData sectorFeatures = null,
+        WorldPlacementRegistry placementRegistry = null)
     {
         GameObject raiderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Raider_Hostile.prefab");
         if (raiderPrefab == null)
@@ -16780,6 +17197,12 @@ public static class WorldCompilerEditor
         {
             Vector2 c = candidates[i];
             if (IsPointInsideWaterway(c, sectorFeatures, 1.5f) || IsPointInsideClarifierBasin(c, sectorFeatures, 1.5f) || IsPointInSilo(c, sectorFeatures, 1.2f)) continue;
+            // Issue #109: Keep legacy scene raider patrols strictly clear of vehicles, buildings, containers & fences
+            if (placementRegistry != null &&
+                !placementRegistry.CanPlace(WorldObb2D.FromAxisAligned(c.x, c.y, 0.55f, 0.55f), PlacementCategory.StreetProp))
+            {
+                continue;
+            }
             bool tooCloseSpawn = false;
             foreach (Vector2 sp in playerSpawns)
             {
@@ -18221,17 +18644,15 @@ public static class WorldCompilerEditor
         }
     }
 
-    private static DoorClearanceSpec SpawnAjarDoorLeaf(
-        Transform parent,
+    private static void ComputeDoorLeafPose(
         Vector3 edgeLocal,
         Quaternion edgeRot,
-        Dictionary<string, Material> mats,
         bool swingIntoLocalPlusZ,
         bool hingeOnRightJamb,
         float openSwingDeg,
-        int floorIdx,
-        bool isExterior,
-        string leafName = "DoorLeaf_Ajar")
+        out Vector3 hingePos,
+        out Quaternion leafRot,
+        out Vector3 leafTipLocal)
     {
         // Exact Mod_Door_Leaf.fbx geometry: DOOR_W = 1.52m (±0.76m), leaf length = 1.48m along local +X, pivot X = 0.
         // Unity Y-up left-handed: Quaternion.Euler(0, a, 0) * Vector3.right = (cos(a), 0, -sin(a)).
@@ -18247,16 +18668,33 @@ public static class WorldCompilerEditor
             : (swingIntoLocalPlusZ ? -clampedSwing : clampedSwing);
 
         Vector3 hingeOffset = edgeRot * new Vector3(jambX, 0f, 0f);
-        Vector3 hingePos = edgeLocal + hingeOffset;
-        Quaternion leafRot = edgeRot * Quaternion.Euler(0f, openAngleDeg, 0f);
-        GameObject leaf = SpawnModule($"{ModRoot}/Mod_Door_Leaf.fbx", leafName, parent, hingePos, leafRot, mats, addCollider: false);
+        hingePos = edgeLocal + hingeOffset;
+        leafRot = edgeRot * Quaternion.Euler(0f, openAngleDeg, 0f);
+        leafTipLocal = hingePos + (leafRot * new Vector3(doorLeafLength, 0f, 0f));
+    }
+
+    private static DoorClearanceSpec SpawnAjarDoorLeaf(
+        Transform parent,
+        Vector3 edgeLocal,
+        Quaternion edgeRot,
+        Dictionary<string, Material> mats,
+        bool swingIntoLocalPlusZ,
+        bool hingeOnRightJamb,
+        float openSwingDeg,
+        int floorIdx,
+        bool isExterior,
+        string leafName,
+        out GameObject leafGo)
+    {
+        ComputeDoorLeafPose(edgeLocal, edgeRot, swingIntoLocalPlusZ, hingeOnRightJamb, openSwingDeg,
+            out Vector3 hingePos, out Quaternion leafRot, out Vector3 leafTipLocal);
+        leafGo = SpawnModule($"{ModRoot}/Mod_Door_Leaf.fbx", leafName, parent, hingePos, leafRot, mats, addCollider: false);
         if (mats.TryGetValue("Mat_Wood_PaintedDoor", out Material doorMat))
         {
-            ReplaceWallOuterMaterial(leaf, "Mat_WoodWeathered", doorMat);
+            ReplaceWallOuterMaterial(leafGo, "Mat_WoodWeathered", doorMat);
         }
-        MarkStaticModule(leaf);
+        MarkStaticModule(leafGo);
 
-        Vector3 leafTipLocal = hingePos + (leafRot * new Vector3(doorLeafLength, 0f, 0f));
         return new DoorClearanceSpec
         {
             CenterLocal = edgeLocal,
@@ -18267,6 +18705,222 @@ public static class WorldCompilerEditor
             FloorIndex = floorIdx,
             IsExterior = isExterior,
         };
+    }
+
+    private static float ComputeDoorwayClearWidth(
+        int targetIdx,
+        List<DoorClearanceSpec> floorDoors,
+        float halfDepth = 0.95f)
+    {
+        const float halfOpen = 0.76f;
+        const int laneSamples = 31;
+        const float laneStep = (halfOpen * 2f) / (laneSamples - 1);
+        const float leafBlockHalf = 0.055f; // panel half-thickness (~0.039m) + bevel/handle clearance
+
+        DoorClearanceSpec target = floorDoors[targetIdx];
+        Vector2 c = new Vector2(target.CenterLocal.x, target.CenterLocal.z);
+        Vector2 t = new Vector2(target.TangentLocal.x, target.TangentLocal.z);
+        Vector2 n = new Vector2(target.NormalLocal.x, target.NormalLocal.z);
+
+        bool[] blocked = new bool[laneSamples];
+        for (int j = 0; j < floorDoors.Count; j++)
+        {
+            Vector2 h = new Vector2(floorDoors[j].HingeLocal.x, floorDoors[j].HingeLocal.z);
+            Vector2 tip = new Vector2(floorDoors[j].LeafTipLocal.x, floorDoors[j].LeafTipLocal.z);
+            for (int k = 0; k <= 20; k++)
+            {
+                Vector2 p = Vector2.Lerp(h, tip, k / 20f);
+                Vector2 rel = p - c;
+                float pn = Vector2.Dot(rel, n);
+                if (pn < -halfDepth || pn > halfDepth) continue;
+                float pt = Vector2.Dot(rel, t);
+                for (int bi = 0; bi < laneSamples; bi++)
+                {
+                    float bt = -halfOpen + bi * laneStep;
+                    if (Mathf.Abs(pt - bt) < leafBlockHalf) blocked[bi] = true;
+                }
+            }
+        }
+
+        int best = 0;
+        int cur = 0;
+        for (int bi = 0; bi < laneSamples; bi++)
+        {
+            if (!blocked[bi])
+            {
+                cur++;
+                if (cur > best) best = cur;
+            }
+            else
+            {
+                cur = 0;
+            }
+        }
+        return best > 1 ? (best - 1) * laneStep : 0f;
+    }
+
+    private static bool DoesDoorLeafEnterBlockedCell(
+        Vector3 hingeLocal,
+        Vector3 tipLocal,
+        int gw,
+        int gd,
+        float ox,
+        float oz,
+        float cs,
+        string[][] tiles,
+        HashSet<(int x, int z)> floorStairCells)
+    {
+        for (int k = 1; k <= 4; k++)
+        {
+            Vector3 p = Vector3.Lerp(hingeLocal, tipLocal, k / 4f);
+            int cx = Mathf.FloorToInt((p.x - ox) / cs);
+            int cz = Mathf.FloorToInt((p.z - oz) / cs);
+            if (cx < 0 || cx >= gw || cz < 0 || cz >= gd) return true;
+            string t = tiles[cz][cx];
+            if (t == "0" || t.StartsWith("STAIR_", StringComparison.Ordinal)) return true;
+            if (floorStairCells != null && floorStairCells.Contains((cx, cz))) return true;
+        }
+        return false;
+    }
+
+    private static void ValidateAndResolveFloorDoorClearances(
+        string buildingId,
+        int floorIdx,
+        int gw,
+        int gd,
+        float ox,
+        float oz,
+        float cs,
+        string[][] tiles,
+        string[][] rgrid,
+        Dictionary<(int, int, string), string> openings,
+        HashSet<(int x, int z)> floorStairCells,
+        HashSet<(int x, int z)> floorLootAnchorCells,
+        List<DoorClearanceSpec> floorDoors,
+        List<Vector3> floorDoorLocalPositions,
+        List<DoorPlacementRecord> records)
+    {
+        const float minClearMeters = 0.95f;
+        const float halfDepth = 0.95f;
+        if (records == null || records.Count == 0) return;
+
+        float ComputeWorstFloorClear(out float sumClear)
+        {
+            float worst = float.MaxValue;
+            sumClear = 0f;
+            for (int i = 0; i < floorDoors.Count; i++)
+            {
+                float cw = ComputeDoorwayClearWidth(i, floorDoors, halfDepth);
+                sumClear += cw;
+                if (cw < worst) worst = cw;
+            }
+            return worst;
+        }
+
+        for (int pass = 0; pass < records.Count; pass++)
+        {
+            float curWorst = ComputeWorstFloorClear(out float curSum);
+            if (curWorst >= minClearMeters) return;
+
+            bool improved = false;
+            float bestWorst = curWorst;
+            float bestSum = curSum;
+            int bestRecIdx = -1;
+            bool bestRightJamb = false;
+            float bestSwingDeg = 0f;
+
+            for (int ri = 0; ri < records.Count; ri++)
+            {
+                DoorPlacementRecord rec = records[ri];
+                if (rec.Leaf == null) continue;
+
+                // Evaluate opposite jamb & wider swing candidates
+                var candidates = new (bool rightJamb, float swingDeg)[]
+                {
+                    (!rec.HingeOnRightJamb, 94.0f),
+                    (!rec.HingeOnRightJamb, 140.0f),
+                    (!rec.HingeOnRightJamb, 158.0f),
+                    (rec.HingeOnRightJamb, 140.0f),
+                    (rec.HingeOnRightJamb, 158.0f),
+                };
+
+                DoorClearanceSpec origSpec = floorDoors[rec.SpecIndex];
+                for (int ci = 0; ci < candidates.Length; ci++)
+                {
+                    bool candRight = candidates[ci].rightJamb;
+                    float candSwing = candidates[ci].swingDeg;
+                    ComputeDoorLeafPose(rec.EdgeLocal, rec.EdgeRot, rec.SwingIntoLocalPlusZ, candRight, candSwing,
+                        out Vector3 candHinge, out _, out Vector3 candTip);
+
+                    if (DoesDoorLeafEnterBlockedCell(candHinge, candTip, gw, gd, ox, oz, cs, tiles, floorStairCells))
+                        continue;
+
+                    // Reject wide swings (>96°) that swing through a perpendicular wall on the chosen jamb side
+                    if (candSwing > 96.0f)
+                    {
+                        var dInfo = DirInfo[rec.Dir];
+                        int tx = rec.SwingIntoLocalPlusZ ? rec.Ax : (rec.Ax + dInfo.dx);
+                        int tz = rec.SwingIntoLocalPlusZ ? rec.Az : (rec.Az + dInfo.dz);
+                        Vector3 sideVec = rec.EdgeRot * (candRight ? Vector3.right : Vector3.left);
+                        int sdx = Mathf.RoundToInt(sideVec.x);
+                        int sdz = Mathf.RoundToInt(sideVec.z);
+                        string sideDir = GridDirFromDelta(sdx, sdz);
+                        if (HasWallAlongEdge(tx, tz, sideDir, gw, gd, tiles, rgrid, openings))
+                            continue;
+                    }
+
+                    DoorClearanceSpec tmpSpec = origSpec;
+                    tmpSpec.HingeLocal = candHinge;
+                    tmpSpec.LeafTipLocal = candTip;
+                    floorDoors[rec.SpecIndex] = tmpSpec;
+
+                    float w = ComputeWorstFloorClear(out float s);
+                    floorDoors[rec.SpecIndex] = origSpec;
+
+                    if (w > bestWorst + 0.02f || (Mathf.Abs(w - bestWorst) <= 0.02f && w > curWorst + 0.02f && s > bestSum + 0.05f))
+                    {
+                        bestWorst = w;
+                        bestSum = s;
+                        bestRecIdx = ri;
+                        bestRightJamb = candRight;
+                        bestSwingDeg = candSwing;
+                        improved = true;
+                    }
+                }
+            }
+
+            if (!improved || bestRecIdx < 0) break;
+
+            DoorPlacementRecord chosen = records[bestRecIdx];
+            ComputeDoorLeafPose(chosen.EdgeLocal, chosen.EdgeRot, chosen.SwingIntoLocalPlusZ, bestRightJamb, bestSwingDeg,
+                out Vector3 newHinge, out Quaternion newRot, out Vector3 newTip);
+            chosen.Leaf.transform.localPosition = newHinge;
+            chosen.Leaf.transform.localRotation = newRot;
+            chosen.HingeOnRightJamb = bestRightJamb;
+            chosen.OpenSwingDeg = bestSwingDeg;
+
+            DoorClearanceSpec updated = floorDoors[chosen.SpecIndex];
+            updated.HingeLocal = newHinge;
+            updated.LeafTipLocal = newTip;
+            floorDoors[chosen.SpecIndex] = updated;
+            if (chosen.HingePosLocalIndex >= 0 && chosen.HingePosLocalIndex < floorDoorLocalPositions.Count)
+            {
+                floorDoorLocalPositions[chosen.HingePosLocalIndex] = newHinge;
+            }
+        }
+
+        // Hard generation-time assertion: log error for any doorway still below 0.95m clear corridor!
+        for (int ri = 0; ri < records.Count; ri++)
+        {
+            DoorPlacementRecord rec = records[ri];
+            float cw = ComputeDoorwayClearWidth(rec.SpecIndex, floorDoors, halfDepth);
+            if (cw < minClearMeters)
+            {
+                Debug.LogError(
+                    $"[WorldCompiler][Issue #108] Building '{buildingId}' F{floorIdx} doorway '{rec.Name}' " +
+                    $"has obstructed clear width {cw:F2}m < {minClearMeters:F2}m after auto-resolve!");
+            }
+        }
     }
 
     private static void PopulatePharmacyInteriorProps(Transform propsRoot, float ox, float oz, float cs, float fh, Dictionary<string, Material> mats)

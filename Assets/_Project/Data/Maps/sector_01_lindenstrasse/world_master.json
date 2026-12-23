@@ -1203,6 +1203,7 @@
         ]
       ],
       "borderFence": true,
+      "borderStyle": "hedge",
       "accessRoadIds": [
         "r_bunkerstrasse_ew",
         "r_lindenstrasse_ns"
@@ -1276,7 +1277,8 @@
           349.84
         ]
       ],
-      "borderFence": false,
+      "borderFence": true,
+      "borderStyle": "low_wall",
       "accessRoadIds": [
         "r_lindenstrasse_ns",
         "r_bunkerstrasse_ew",
@@ -1347,7 +1349,8 @@
           428.0
         ]
       ],
-      "borderFence": false,
+      "borderFence": true,
+      "borderStyle": "hedge",
       "accessRoadIds": [
         "r_lindenstrasse_ns"
       ],
@@ -1403,6 +1406,7 @@
         ]
       ],
       "borderFence": true,
+      "borderStyle": "chainlink",
       "accessRoadIds": [
         "r_ost_umgehung",
         "r_bunkerstrasse_ew"
@@ -1477,6 +1481,7 @@
         ]
       ],
       "borderFence": true,
+      "borderStyle": "chainlink",
       "accessRoadIds": [
         "r_ost_umgehung",
         "r_bunkerstrasse_ew"
@@ -1551,6 +1556,7 @@
         ]
       ],
       "borderFence": true,
+      "borderStyle": "chainlink",
       "accessRoadIds": [
         "r_lindenstrasse_ns",
         "r_sued_quer"
@@ -1607,6 +1613,7 @@
         ]
       ],
       "borderFence": true,
+      "borderStyle": "metal_mesh",
       "accessRoadIds": [
         "r_siedlungsring_w"
       ],
@@ -1666,6 +1673,7 @@
         ]
       ],
       "borderFence": true,
+      "borderStyle": "chainlink",
       "accessRoadIds": [
         "r_ost_umgehung"
       ],
