@@ -2518,7 +2518,12 @@ namespace ZSE.Game.Runtime
                 bool hostOpened = chest.TryOpenOnHost(_coordinator, out string hostMsg);
                 if (!string.IsNullOrEmpty(hostMsg))
                 {
-                    _coordinator.ShowToast(hostMsg, 3.2f);
+                    if (hostOpened)
+                    {
+                        _coordinator.InventoryOverlay?.SetFeedback(hostMsg);
+                    }
+
+                    _coordinator.ShowToast(hostMsg, hostOpened ? 6.5f : 3.2f);
                 }
 
                 if (hostOpened)

@@ -35,6 +35,7 @@ namespace ZSE.Game.Runtime
         public bool IsNightRaid { get; private set; }
         public int RaidSeed { get; private set; } = 1;
         public float InteractRangeMeters => _interactRangeMeters;
+        public string LastOpenedLootSummary { get; private set; } = string.Empty;
 
         private bool IsAuthority
         {
@@ -58,6 +59,7 @@ namespace ZSE.Game.Runtime
             IsNightRaid = isNightRaid;
             RaidSeed = raidSeed == 0 ? 1 : raidSeed;
             IsOpened = false;
+            LastOpenedLootSummary = string.Empty;
             ResolveVisualReferences();
             ApplyVisualState();
         }
@@ -129,23 +131,32 @@ namespace ZSE.Game.Runtime
                 : FindAnyObjectByType<ZseProceduralAudio>();
             audio?.PlayChestUnlock(transform.position);
 
+            ItemsAndLoadoutsConfig itemsCfg = coordinator.Session.Config;
             List<OutpostLootStackSpec> loot = RaiderOutpostChestLootPlanner.RollChestLoot(SectorRiskTier, IsNightRaid, RaidSeed);
+            var addedStacks = new List<OutpostLootStackSpec>(loot.Count);
+            var overflowStacks = new List<OutpostLootStackSpec>(loot.Count);
             int overflowDropped = 0;
             for (int i = 0; i < loot.Count; i++)
             {
                 OutpostLootStackSpec stack = loot[i];
+                int secBefore = stack.PreferSecure ? loadout.SecureGrid.GetCount(stack.ItemId) : 0;
                 bool added = coordinator.RequestAddRaidLoot(stack.ItemId, stack.Quantity, stack.PreferSecure);
-                if (!added)
+                if (added)
+                {
+                    bool placedInSecure = stack.PreferSecure && loadout.SecureGrid.GetCount(stack.ItemId) > secBefore;
+                    addedStacks.Add(new OutpostLootStackSpec(stack.ItemId, stack.Quantity, placedInSecure));
+                }
+                else
                 {
                     SpawnOverflowLootBag(stack, overflowDropped, coordinator);
+                    overflowStacks.Add(stack);
                     overflowDropped++;
                 }
             }
 
             coordinator.NotifyOutpostChestOpenedOnHost(BuildingId, loot.Count, IsNightRaid);
-            feedbackMessage = overflowDropped > 0
-                ? $"Außenposten-Truhe geöffnet! {overflowDropped} Paket(e) vor der Truhe abgelegt (Rucksack voll)."
-                : "Außenposten-Truhe geöffnet! High-Tier-Beute erhalten.";
+            feedbackMessage = RaiderOutpostChestLootPlanner.FormatLootSummaryDe(addedStacks, overflowStacks, itemsCfg.GetDisplayName);
+            LastOpenedLootSummary = feedbackMessage;
             return true;
         }
 
@@ -199,17 +210,23 @@ namespace ZSE.Game.Runtime
             ZseProceduralAudio audio = coord != null ? coord.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
             audio?.PlayChestUnlock(transform.position);
 
+            ItemsAndLoadoutsConfig itemsCfg = coord != null && coord.Session != null
+                ? coord.Session.Config
+                : ItemsAndLoadoutsConfig.Default();
             List<OutpostLootStackSpec> rolledLoot = RaiderOutpostChestLootPlanner.RollChestLoot(SectorRiskTier, IsNightRaid, RaidSeed);
+            var overflowStacks = new List<OutpostLootStackSpec>(rolledLoot.Count);
             int overflowDropped = 0;
             for (int i = 0; i < rolledLoot.Count; i++)
             {
                 OutpostLootStackSpec stack = rolledLoot[i];
                 bool isActiveAmmo = string.Equals(stack.ItemId, participant.Loadout.AmmoItemId, StringComparison.Ordinal);
                 int bpBefore = isActiveAmmo ? participant.Loadout.BackpackGrid.GetCount(stack.ItemId) : 0;
+                int secBefore = stack.PreferSecure ? participant.Loadout.SecureGrid.GetCount(stack.ItemId) : 0;
 
                 if (participant.Loadout.TryAddFoundLoot(stack.ItemId, stack.Quantity, stack.PreferSecure))
                 {
-                    grantedLoot.Add(stack);
+                    bool placedInSecure = stack.PreferSecure && participant.Loadout.SecureGrid.GetCount(stack.ItemId) > secBefore;
+                    grantedLoot.Add(new OutpostLootStackSpec(stack.ItemId, stack.Quantity, placedInSecure));
                     if (isActiveAmmo)
                     {
                         int addedAmmo = participant.Loadout.BackpackGrid.GetCount(stack.ItemId) - bpBefore;
@@ -227,14 +244,14 @@ namespace ZSE.Game.Runtime
                 else
                 {
                     SpawnOverflowLootBag(stack, overflowDropped, coord);
+                    overflowStacks.Add(stack);
                     overflowDropped++;
                 }
             }
 
             coord?.NotifyOutpostChestOpenedOnHost(BuildingId, rolledLoot.Count, IsNightRaid);
-            feedbackMessage = overflowDropped > 0
-                ? $"Außenposten-Truhe geöffnet! {overflowDropped} Paket(e) vor der Truhe abgelegt (Rucksack voll)."
-                : "Außenposten-Truhe geöffnet! High-Tier-Beute erhalten.";
+            feedbackMessage = RaiderOutpostChestLootPlanner.FormatLootSummaryDe(grantedLoot, overflowStacks, itemsCfg.GetDisplayName);
+            LastOpenedLootSummary = feedbackMessage;
             return true;
         }
 
@@ -419,6 +436,13 @@ namespace ZSE.Game.Runtime
             {
                 RaycastHit h = _groundHits[i];
                 if (h.collider == null || h.transform.IsChildOf(transform) || h.collider.isTrigger)
+                {
+                    continue;
+                }
+
+                if (h.collider.GetComponentInParent<ZombieEnemyController>() != null ||
+                    h.collider.GetComponentInParent<RaiderEnemyController>() != null ||
+                    h.collider.GetComponentInParent<ThirdPersonCapsuleController>() != null)
                 {
                     continue;
                 }

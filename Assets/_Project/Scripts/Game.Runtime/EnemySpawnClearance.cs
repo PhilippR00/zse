@@ -391,7 +391,108 @@ namespace ZSE.Game.Runtime
             return parent != null && IsGroundLikeName(parent.name);
         }
 
-        private static bool IsGroundLikeName(string n)
+        /// <summary>
+        /// Issue #129: Returns the highest walkable ground-like surface (Terrain, PavedZone, Floor_, Asphalt, Sidewalk, etc.)
+        /// directly at (footPos.x, footPos.z) within [footPos.y - maxBelowMeters, footPos.y + maxAboveMeters].
+        /// Strictly 0-GC using caller-owned <paramref name="rayBuffer"/> and ignores characters, vehicles, props, and ceilings.
+        /// </summary>
+        public static bool TryFindSupportSurfaceHeight(
+            Vector3 footPos,
+            Transform ignoreRoot,
+            RaycastHit[] rayBuffer,
+            out float supportSurfaceY,
+            float maxAboveMeters = 1.15f,
+            float maxBelowMeters = 0.50f)
+        {
+            supportSurfaceY = footPos.y;
+            if (rayBuffer == null || !IsFinite(footPos))
+            {
+                return false;
+            }
+
+            float above = Mathf.Clamp(maxAboveMeters, 0.2f, 2.0f);
+            float below = Mathf.Clamp(maxBelowMeters, 0.1f, 3.0f);
+            Vector3 origin = new Vector3(footPos.x, footPos.y + above + 0.25f, footPos.z);
+            float rayLen = above + below + 0.35f;
+            int hitCount = Physics.RaycastNonAlloc(origin, Vector3.down, rayBuffer, rayLen, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+
+            float bestY = float.MinValue;
+            bool found = false;
+            for (int i = 0; i < hitCount; i++)
+            {
+                RaycastHit h = rayBuffer[i];
+                Collider c = h.collider;
+                if (c == null || !c.enabled || c.isTrigger)
+                {
+                    continue;
+                }
+
+                if (ignoreRoot != null && (c.transform == ignoreRoot || c.transform.IsChildOf(ignoreRoot)))
+                {
+                    continue;
+                }
+
+                if (IsCharacterCollider(c) || IsVehicleLikeCollider(c))
+                {
+                    continue;
+                }
+
+                if (!(c is TerrainCollider) && !IsGroundLikeCollider(c))
+                {
+                    continue;
+                }
+
+                if (h.normal.y < 0.72f)
+                {
+                    continue;
+                }
+
+                float hy = h.point.y;
+                if (hy > footPos.y + above || hy < footPos.y - below)
+                {
+                    continue;
+                }
+
+                if (hy > bestY)
+                {
+                    bestY = hy;
+                    found = true;
+                }
+            }
+
+            if (found)
+            {
+                supportSurfaceY = bestY;
+            }
+
+            return found;
+        }
+
+        /// <summary>
+        /// Issue #129: True when a walkable ground-like slab (e.g. PavedZone concrete) lies above <paramref name="footPos"/>
+        /// by at least <paramref name="minSinkMeters"/> (and at most <paramref name="maxSinkMeters"/>), meaning the enemy
+        /// is sunk into the slab and must be raised to <paramref name="correctedSurfaceY"/>.
+        /// </summary>
+        public static bool TryFindSunkenSurfaceCorrection(
+            Vector3 footPos,
+            Transform ignoreRoot,
+            RaycastHit[] rayBuffer,
+            out float correctedSurfaceY,
+            float minSinkMeters = 0.16f,
+            float maxSinkMeters = 1.15f)
+        {
+            correctedSurfaceY = footPos.y;
+            if (TryFindSupportSurfaceHeight(footPos, ignoreRoot, rayBuffer, out float supportY, maxAboveMeters: maxSinkMeters, maxBelowMeters: 0.25f) &&
+                supportY - footPos.y >= minSinkMeters)
+            {
+                correctedSurfaceY = supportY;
+                return true;
+            }
+
+            return false;
+        }
+
+        public static bool IsGroundLikeName(string n)
         {
             if (string.IsNullOrEmpty(n))
             {
@@ -403,6 +504,7 @@ namespace ZSE.Game.Runtime
                    Contains(n, "Terrain") ||
                    Contains(n, "Roads_Asphalt") ||
                    Contains(n, "Asphalt") ||
+                   Contains(n, "PavedZone") ||
                    Contains(n, "Sidewalk") ||
                    Contains(n, "Pavers") ||
                    Contains(n, "Cobble") ||

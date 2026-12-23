@@ -118,7 +118,12 @@ namespace ZSE.Game.Runtime
 
             if (!string.IsNullOrEmpty(feedbackMessage))
             {
-                ShowToast(feedbackMessage, 3.2f);
+                if (opened)
+                {
+                    _inventoryOverlay?.SetFeedback(feedbackMessage);
+                }
+
+                ShowToast(feedbackMessage, opened ? 6.5f : 3.2f);
             }
         }
 
@@ -177,7 +182,12 @@ namespace ZSE.Game.Runtime
                 bool opened = nearChest.TryOpenOnHost(this, out string feedbackMessage);
                 if (!string.IsNullOrEmpty(feedbackMessage))
                 {
-                    ShowToast(feedbackMessage, 3.2f);
+                    if (opened)
+                    {
+                        _inventoryOverlay?.SetFeedback(feedbackMessage);
+                    }
+
+                    ShowToast(feedbackMessage, opened ? 6.5f : 3.2f);
                 }
 
                 RefreshRaidHud();

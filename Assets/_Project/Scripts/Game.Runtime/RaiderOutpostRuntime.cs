@@ -18,6 +18,27 @@ namespace ZSE.Game.Runtime
         private readonly List<RaiderEnemyController> _outpostRaiders = new List<RaiderEnemyController>(8);
         private readonly List<RaiderEnemyController> _roamingSquadRaiders = new List<RaiderEnemyController>(8);
         private readonly List<RaiderEnemyController> _allDynamicRaiders = new List<RaiderEnemyController>(16);
+        public const float OutpostChestHalfWidthMeters = 0.59f;
+        public const float OutpostChestHalfDepthMeters = 0.34f;
+        public const float OutpostChestHalfHeightMeters = 0.28f;
+        public const float OutpostChestMinDoorwayClearanceMeters = 1.25f;
+        public const float OutpostChestMinStairClearanceMeters = 1.15f;
+        private const float OutpostChestWallGapMeters = 0.16f;
+        private const float OutpostDoorSwingRadiusMeters = 1.05f;
+
+        private readonly List<DoorwayKeepOutZone> _doorwayZonesBuffer = new List<DoorwayKeepOutZone>(24);
+        private readonly List<Bounds> _stairBoundsBuffer = new List<Bounds>(8);
+        private readonly List<Transform> _scanTransformsBuffer = new List<Transform>(128);
+        private readonly Collider[] _chestOverlapBuffer = new Collider[24];
+        private readonly RaycastHit[] _chestRayBuffer = new RaycastHit[12];
+
+        private struct DoorwayKeepOutZone
+        {
+            public Vector3 HingePos;
+            public Vector3 LeafCenter;
+            public float LeafHorizontalRadius;
+        }
+
         private readonly List<OutpostBuildingCandidate> _candidateBuffer = new List<OutpostBuildingCandidate>(64);
         private readonly List<SimVector3> _playerSpawnBuffer = new List<SimVector3>(8);
         private readonly List<SimVector3> _exfilPosBuffer = new List<SimVector3>(8);
@@ -188,7 +209,7 @@ namespace ZSE.Game.Runtime
                 SpawnOutpostRaiders(coordinator, raidSeed);
             }
 
-            SpawnRoamingSquads(coordinator, sectorId, raidSeed, worldSizeMeters, playerSpawns);
+            // Issue #124: Raiders spawn exclusively inside Raider Outposts (no random roaming map squads).
         }
 
         public void ApplyClientReplicatedOutpost(
@@ -494,9 +515,10 @@ namespace ZSE.Game.Runtime
 
                 if (spec.IsLootChest)
                 {
-                    if (TryPickInteriorChestSpot(buildingTf, targetPos, out Vector3 interiorChestPos))
+                    if (TryPickInteriorChestSpot(buildingTf, targetPos, out Vector3 interiorChestPos, out Quaternion interiorChestRot))
                     {
                         targetPos = interiorChestPos;
+                        rot = interiorChestRot;
                     }
                     else
                     {
@@ -592,98 +614,6 @@ namespace ZSE.Game.Runtime
                 {
                     _outpostRaiders.Add(raider);
                     _allDynamicRaiders.Add(raider);
-                }
-            }
-        }
-
-        private void SpawnRoamingSquads(
-            RaidGameCoordinator coordinator,
-            string sectorId,
-            int raidSeed,
-            float worldSizeMeters,
-            IReadOnlyList<LargeMapSpawnPoint> playerSpawns)
-        {
-            _playerSpawnBuffer.Clear();
-            if (playerSpawns != null)
-            {
-                for (int i = 0; i < playerSpawns.Count; i++)
-                {
-                    Vector3 sp = playerSpawns[i].Position;
-                    _playerSpawnBuffer.Add(new SimVector3(sp.x, sp.y, sp.z));
-                }
-            }
-
-            List<RoamingRaiderSquadPlan> squads = RaiderRoamingSquadPlanner.PlanRoamingSquads(
-                sectorId,
-                raidSeed,
-                worldSizeMeters,
-                _playerSpawnBuffer,
-                _activeLivingWorldConfig,
-                baseElevationY: 0f);
-
-            if (squads.Count == 0)
-            {
-                return;
-            }
-
-            Transform root = GetOrCreateRaidersContainer();
-            float minBound = worldSizeMeters >= 60f ? 18f : 0f;
-            float maxBound = worldSizeMeters >= 60f ? Mathf.Max(minBound + 2f, worldSizeMeters - 18f) : 0f;
-
-            for (int s = 0; s < squads.Count; s++)
-            {
-                RoamingRaiderSquadPlan squad = squads[s];
-                if (squad == null || squad.Roles.Count == 0 || squad.PatrolLoopWaypoints.Count == 0)
-                {
-                    continue;
-                }
-
-                SimVector3 wp0 = squad.PatrolLoopWaypoints[0];
-                Vector3 anchor = ResolveWalkablePropPosition(new Vector3(wp0.X, wp0.Y, wp0.Z), maxNavSampleRadius: 12.0f);
-                float roamRadius = Mathf.Clamp(squad.TotalLoopLengthMeters * 0.42f, 55f, 125f);
-                var roamCfg = new RoamBehaviorConfig(
-                    enabled: true,
-                    roamRadiusMeters: roamRadius,
-                    minStepMeters: 18f,
-                    maxStepMeters: 42f,
-                    minPauseSeconds: 2.5f,
-                    maxPauseSeconds: 7.0f,
-                    reanchorAfterAlert: true,
-                    worldMinBoundMeters: minBound,
-                    worldMaxBoundMeters: maxBound);
-
-                for (int m = 0; m < squad.Roles.Count; m++)
-                {
-                    RaiderRole role = squad.Roles[m];
-                    GameObject template = ResolveRaiderPrefabForRole(role, out bool templateIsSceneObject);
-                    if (template == null)
-                    {
-                        continue;
-                    }
-
-                    float ang = (m * 2.1f);
-                    Vector3 offset = new Vector3(Mathf.Cos(ang) * 2.2f, 0f, Mathf.Sin(ang) * 2.2f);
-                    Vector3 spawnPos = ResolveWalkablePropPosition(anchor + offset, maxNavSampleRadius: 6.0f);
-                    int raiderId = 4200 + (s * 10) + m;
-
-                    RaiderEnemyController raider = SpawnConfiguredRaider(
-                        template,
-                        templateIsSceneObject,
-                        root,
-                        $"RoamingRaider_S{s}_{role}_{m:D2}",
-                        spawnPos,
-                        Quaternion.Euler(0f, s * 90f + m * 35f, 0f),
-                        raiderId,
-                        role,
-                        isOutpostRaider: false,
-                        squadId: 10 + s,
-                        roamConfig: roamCfg,
-                        coordinator: coordinator);
-                    if (raider != null)
-                    {
-                        _roamingSquadRaiders.Add(raider);
-                        _allDynamicRaiders.Add(raider);
-                    }
                 }
             }
         }
@@ -1165,44 +1095,589 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        /// <summary>
+        /// Issue #122: Validates that an outpost chest footprint (center + rotation) keeps at least
+        /// <paramref name="minDoorwayClearanceMeters"/> distance from every ground-floor doorway opening and
+        /// <c>DoorLeaf_*</c> swing zone, and avoids staircases. Shared by runtime placement and automated tests.
+        /// </summary>
+        public static bool IsInteriorChestSpotClearOfDoorways(
+            Vector3 chestCenterPos,
+            Quaternion chestRot,
+            Transform buildingTf,
+            float minDoorwayClearanceMeters = OutpostChestMinDoorwayClearanceMeters,
+            float minStairClearanceMeters = OutpostChestMinStairClearanceMeters)
+        {
+            if (buildingTf == null)
+            {
+                return true;
+            }
+
+            var zones = new List<DoorwayKeepOutZone>(16);
+            var stairs = new List<Bounds>(4);
+            var transforms = new List<Transform>(128);
+            CollectGroundFloorKeepOutZones(buildingTf, transforms, zones, stairs);
+            float minDoorDist = ComputeMinDoorwayEdgeClearance(chestCenterPos, chestRot, zones);
+            if (minDoorDist < minDoorwayClearanceMeters)
+            {
+                return false;
+            }
+
+            float minStairDist = ComputeMinStairEdgeClearance(chestCenterPos, chestRot, stairs);
+            return minStairDist >= minStairClearanceMeters;
+        }
+
         private bool TryPickInteriorChestSpot(Transform buildingTf, Vector3 fallbackPos, out Vector3 chestPos)
         {
+            return TryPickInteriorChestSpot(buildingTf, fallbackPos, out chestPos, out _);
+        }
+
+        /// <summary>
+        /// Issue #122: Places the Raider Outpost chest flush against a solid ground-floor interior wall/corner
+        /// with >= 1.25m clearance to every doorway opening &amp; DoorLeaf_* swing envelope, clear of stairs,
+        /// non-clipping with furniture/walls, and reachable from its open front side.
+        /// </summary>
+        public bool TryPickInteriorChestSpot(
+            Transform buildingTf,
+            Vector3 fallbackPos,
+            out Vector3 chestPos,
+            out Quaternion chestRot)
+        {
             chestPos = fallbackPos;
+            chestRot = Quaternion.Euler(0f, ActiveOutpostYawDegrees + 180f, 0f);
             if (buildingTf == null)
             {
                 return false;
             }
 
-            CollectGroundFloorSpawnPoints(buildingTf, _groundFloorPtsBuffer, maxPoints: 12);
-            if (_groundFloorPtsBuffer.Count == 0)
-            {
-                return false;
-            }
+            CollectGroundFloorKeepOutZones(buildingTf, _scanTransformsBuffer, _doorwayZonesBuffer, _stairBoundsBuffer);
+            _scanCollidersBuffer.Clear();
+            buildingTf.GetComponentsInChildren(includeInactive: false, _scanCollidersBuffer);
 
-            // Pick the point closest to the building center (typically ground-floor interior, away from doorway threshold).
-            Vector3 center = buildingTf.position;
-            float bestDistSq = float.MaxValue;
-            bool found = false;
-            for (int i = 0; i < _groundFloorPtsBuffer.Count; i++)
+            float maxGroundFloorY = buildingTf.position.y + 1.8f;
+            float baseYaw = buildingTf.eulerAngles.y;
+            Vector3 axisRight = buildingTf.right;
+            axisRight.y = 0f;
+            axisRight = axisRight.sqrMagnitude > 0.001f ? axisRight.normalized : Vector3.right;
+            Vector3 axisFwd = buildingTf.forward;
+            axisFwd.y = 0f;
+            axisFwd = axisFwd.sqrMagnitude > 0.001f ? axisFwd.normalized : Vector3.forward;
+
+            bool hasAnyNavMesh = NavMesh.SamplePosition(buildingTf.position, out _, 18f, NavMesh.AllAreas);
+            bool foundValid = false;
+            float bestScore = float.MinValue;
+            Vector3 bestPos = fallbackPos;
+            Quaternion bestRot = chestRot;
+
+            bool foundFallback = false;
+            float bestFallbackDoorDist = -1f;
+            Vector3 bestFallbackPos = fallbackPos;
+            Quaternion bestFallbackRot = chestRot;
+
+            // Scan ALL ground-floor Floor_* tiles (never stop at 12 so back-room walls/corners are always considered).
+            for (int i = 0; i < _scanCollidersBuffer.Count; i++)
             {
-                Vector3 pt = _groundFloorPtsBuffer[i];
-                if (Mathf.Abs(pt.y - center.y) > 1.8f)
+                Collider floorCol = _scanCollidersBuffer[i];
+                if (floorCol == null || floorCol.isTrigger || !floorCol.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                float dx = pt.x - center.x;
-                float dz = pt.z - center.z;
-                float dSq = (dx * dx) + (dz * dz);
-                if (dSq < bestDistSq)
+                Bounds fb = floorCol.bounds;
+                if (fb.max.y > maxGroundFloorY || fb.size.x < 1.1f || fb.size.z < 1.1f)
                 {
-                    bestDistSq = dSq;
-                    chestPos = pt;
+                    continue;
+                }
+
+                Vector3 tileCenter = new Vector3(fb.center.x, fb.max.y, fb.center.z);
+
+                // Tier 1: Wall-flush candidates along all 4 building-local cardinal directions (plus slight corner shifts).
+                for (int d = 0; d < 4; d++)
+                {
+                    Vector3 outDir = d == 0 ? axisFwd : (d == 1 ? -axisFwd : (d == 2 ? axisRight : -axisRight));
+                    Vector3 tangent = (d < 2) ? axisRight : axisFwd;
+                    if (!TryFindSolidWallHit(tileCenter + Vector3.up * 0.42f, outDir, 1.55f, buildingTf, out RaycastHit wallHit, out bool isExtWall, out bool isWindowWall))
+                    {
+                        continue;
+                    }
+
+                    Vector3 inwardNormal = new Vector3(wallHit.normal.x, 0f, wallHit.normal.z);
+                    if (inwardNormal.sqrMagnitude < 0.01f)
+                    {
+                        inwardNormal = -outDir;
+                    }
+                    else
+                    {
+                        inwardNormal.Normalize();
+                    }
+
+                    if (Vector3.Dot(inwardNormal, -outDir) < 0.5f)
+                    {
+                        inwardNormal = -outDir;
+                    }
+
+                    float wallOffset = OutpostChestHalfDepthMeters + OutpostChestWallGapMeters;
+                    Quaternion candRot = Quaternion.LookRotation(inwardNormal, Vector3.up);
+
+                    for (int s = 0; s < 3; s++)
+                    {
+                        float slide = s == 0 ? 0f : (s == 1 ? 0.35f : -0.35f);
+                        Vector3 rawSpot = wallHit.point + (inwardNormal * wallOffset) + (tangent * slide);
+                        EvaluateInteriorChestCandidate(
+                            rawSpot,
+                            candRot,
+                            fb.max.y,
+                            buildingTf,
+                            isWallFlush: true,
+                            isExtWall: isExtWall,
+                            isWindowWall: isWindowWall,
+                            tangent: tangent,
+                            hasAnyNavMesh: hasAnyNavMesh,
+                            ref foundValid,
+                            ref bestScore,
+                            ref bestPos,
+                            ref bestRot,
+                            ref foundFallback,
+                            ref bestFallbackDoorDist,
+                            ref bestFallbackPos,
+                            ref bestFallbackRot);
+                    }
+                }
+
+                // Tier 2: Open tile center fallback (only beats Tier 1 if no wall-flush spot satisfies clearance rules).
+                EvaluateInteriorChestCandidate(
+                    tileCenter,
+                    Quaternion.Euler(0f, baseYaw + 180f, 0f),
+                    fb.max.y,
+                    buildingTf,
+                    isWallFlush: false,
+                    isExtWall: false,
+                    isWindowWall: false,
+                    tangent: axisRight,
+                    hasAnyNavMesh: hasAnyNavMesh,
+                    ref foundValid,
+                    ref bestScore,
+                    ref bestPos,
+                    ref bestRot,
+                    ref foundFallback,
+                    ref bestFallbackDoorDist,
+                    ref bestFallbackPos,
+                    ref bestFallbackRot);
+            }
+
+            if (foundValid)
+            {
+                chestPos = bestPos;
+                chestRot = bestRot;
+                return true;
+            }
+
+            if (foundFallback)
+            {
+                chestPos = bestFallbackPos;
+                chestRot = bestFallbackRot;
+                return true;
+            }
+
+            return false;
+        }
+
+        private void EvaluateInteriorChestCandidate(
+            Vector3 rawSpot,
+            Quaternion candRot,
+            float expectedFloorY,
+            Transform buildingTf,
+            bool isWallFlush,
+            bool isExtWall,
+            bool isWindowWall,
+            Vector3 tangent,
+            bool hasAnyNavMesh,
+            ref bool foundValid,
+            ref float bestScore,
+            ref Vector3 bestPos,
+            ref Quaternion bestRot,
+            ref bool foundFallback,
+            ref float bestFallbackDoorDist,
+            ref Vector3 bestFallbackPos,
+            ref Quaternion bestFallbackRot)
+        {
+            if (!TryResolveGroundFloorSupportY(rawSpot, expectedFloorY, buildingTf, out float floorY))
+            {
+                return;
+            }
+
+            Vector3 candPos = new Vector3(rawSpot.x, floorY, rawSpot.z);
+            if (IsChestFootprintObstructed(candPos, candRot, buildingTf))
+            {
+                return;
+            }
+
+            // Require walkable room access in front of the chest so players never get stuck trying to open it.
+            Vector3 frontPos = candPos + (candRot * Vector3.forward) * (OutpostChestHalfDepthMeters + 0.48f);
+            if (!TryResolveGroundFloorSupportY(frontPos, floorY, buildingTf, out _) ||
+                IsFrontAccessObstructed(frontPos, candRot, buildingTf))
+            {
+                return;
+            }
+
+            if (hasAnyNavMesh &&
+                (!NavMesh.SamplePosition(frontPos, out NavMeshHit navHit, 0.90f, NavMesh.AllAreas) ||
+                 Mathf.Abs(navHit.position.y - floorY) > 0.35f))
+            {
+                return;
+            }
+
+            float minDoorClearance = ComputeMinDoorwayEdgeClearance(candPos, candRot, _doorwayZonesBuffer);
+            float minStairClearance = ComputeMinStairEdgeClearance(candPos, candRot, _stairBoundsBuffer);
+
+            if (minDoorClearance > bestFallbackDoorDist)
+            {
+                bestFallbackDoorDist = minDoorClearance;
+                bestFallbackPos = candPos;
+                bestFallbackRot = candRot;
+                foundFallback = true;
+            }
+
+            if (minDoorClearance < OutpostChestMinDoorwayClearanceMeters ||
+                minStairClearance < OutpostChestMinStairClearanceMeters)
+            {
+                return;
+            }
+
+            float score = isWallFlush ? 50f : 0f;
+            if (isExtWall) score += 10f;
+            if (isWindowWall) score -= 6f;
+
+            // Bonus for tucking neatly near a room corner (perpendicular solid wall within 1.15m).
+            if (isWallFlush &&
+                (TryFindSolidWallHit(candPos + Vector3.up * 0.42f, tangent, 1.15f, buildingTf, out _, out _, out _) ||
+                 TryFindSolidWallHit(candPos + Vector3.up * 0.42f, -tangent, 1.15f, buildingTf, out _, out _, out _)))
+            {
+                score += 12f;
+            }
+
+            // Reward generous clearance from doorways (capped so huge empty halls don't beat tidy corners).
+            score += Mathf.Min(minDoorClearance, 4.5f) * 6f;
+            score += Mathf.Min(minStairClearance, 3.0f) * 2f;
+
+            if (!foundValid || score > bestScore)
+            {
+                foundValid = true;
+                bestScore = score;
+                bestPos = candPos;
+                bestRot = candRot;
+            }
+        }
+
+        private bool TryFindSolidWallHit(
+            Vector3 origin,
+            Vector3 dir,
+            float maxDist,
+            Transform buildingTf,
+            out RaycastHit bestHit,
+            out bool isExtWall,
+            out bool isWindowWall)
+        {
+            bestHit = default;
+            isExtWall = false;
+            isWindowWall = false;
+
+            int count = Physics.RaycastNonAlloc(origin, dir, _chestRayBuffer, maxDist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float bestDist = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit h = _chestRayBuffer[i];
+                Collider c = h.collider;
+                if (c == null || c.isTrigger)
+                {
+                    continue;
+                }
+
+                if (buildingTf != null && c.transform != buildingTf && !c.transform.IsChildOf(buildingTf))
+                {
+                    continue;
+                }
+
+                string n = c.gameObject.name;
+                bool ext = n.StartsWith("ExtWall_", StringComparison.Ordinal);
+                bool intel = n.StartsWith("IntWall_", StringComparison.Ordinal);
+                if (!ext && !intel)
+                {
+                    continue;
+                }
+
+                if (Mathf.Abs(h.normal.y) > 0.35f)
+                {
+                    continue;
+                }
+
+                if (h.distance < bestDist)
+                {
+                    bestDist = h.distance;
+                    bestHit = h;
+                    isExtWall = ext;
+                    isWindowWall = n.IndexOf("Win", StringComparison.OrdinalIgnoreCase) >= 0;
                     found = true;
                 }
             }
 
             return found;
+        }
+
+        private bool TryResolveGroundFloorSupportY(Vector3 probePos, float expectedFloorY, Transform buildingTf, out float floorY)
+        {
+            floorY = expectedFloorY;
+            Vector3 origin = new Vector3(probePos.x, expectedFloorY + 0.65f, probePos.z);
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, _chestRayBuffer, 1.40f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float bestDist = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit h = _chestRayBuffer[i];
+                Collider c = h.collider;
+                if (c == null || c.isTrigger || !c.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (buildingTf != null && c.transform != buildingTf && !c.transform.IsChildOf(buildingTf))
+                {
+                    continue;
+                }
+
+                if (Mathf.Abs(h.point.y - expectedFloorY) > 0.35f || h.normal.y < 0.75f)
+                {
+                    continue;
+                }
+
+                if (h.distance < bestDist)
+                {
+                    bestDist = h.distance;
+                    floorY = h.point.y;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+
+        private bool IsChestFootprintObstructed(Vector3 footPos, Quaternion rot, Transform buildingTf)
+        {
+            Vector3 boxCenter = footPos + Vector3.up * (OutpostChestHalfHeightMeters + 0.06f);
+            Vector3 halfExtents = new Vector3(OutpostChestHalfWidthMeters, OutpostChestHalfHeightMeters - 0.02f, OutpostChestHalfDepthMeters);
+            int count = Physics.OverlapBoxNonAlloc(boxCenter, halfExtents, _chestOverlapBuffer, rot, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = _chestOverlapBuffer[i];
+                if (c == null || c.isTrigger)
+                {
+                    continue;
+                }
+
+                if (c.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal) ||
+                    c.GetComponentInParent<RaiderEnemyController>() != null ||
+                    c.GetComponentInParent<ZombieEnemyController>() != null ||
+                    c.GetComponentInParent<ThirdPersonCapsuleController>() != null)
+                {
+                    continue;
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool IsFrontAccessObstructed(Vector3 frontFootPos, Quaternion rot, Transform buildingTf)
+        {
+            Vector3 boxCenter = frontFootPos + Vector3.up * 0.65f;
+            Vector3 halfExtents = new Vector3(0.42f, 0.55f, 0.36f);
+            int count = Physics.OverlapBoxNonAlloc(boxCenter, halfExtents, _chestOverlapBuffer, rot, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = _chestOverlapBuffer[i];
+                if (c == null || c.isTrigger)
+                {
+                    continue;
+                }
+
+                if (c.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal) ||
+                    c.GetComponentInParent<RaiderEnemyController>() != null ||
+                    c.GetComponentInParent<ZombieEnemyController>() != null ||
+                    c.GetComponentInParent<ThirdPersonCapsuleController>() != null)
+                {
+                    continue;
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+
+        private static void CollectGroundFloorKeepOutZones(
+            Transform buildingTf,
+            List<Transform> transformsBuffer,
+            List<DoorwayKeepOutZone> doorwayZones,
+            List<Bounds> stairBounds)
+        {
+            doorwayZones.Clear();
+            stairBounds.Clear();
+            transformsBuffer.Clear();
+            buildingTf.GetComponentsInChildren(includeInactive: true, transformsBuffer);
+
+            float minY = buildingTf.position.y - 0.6f;
+            float maxY = buildingTf.position.y + 2.6f;
+
+            for (int i = 0; i < transformsBuffer.Count; i++)
+            {
+                Transform t = transformsBuffer[i];
+                if (t == null)
+                {
+                    continue;
+                }
+
+                string n = t.name;
+                if (n.StartsWith("DoorLeaf_", StringComparison.Ordinal))
+                {
+                    if (t.position.y < minY || t.position.y > maxY)
+                    {
+                        continue;
+                    }
+
+                    Vector3 leafCenter = t.position;
+                    float leafRadius = 0.55f;
+                    Collider[] cols = t.GetComponentsInChildren<Collider>(includeInactive: true);
+                    bool hasBounds = false;
+                    Bounds combined = default;
+                    for (int ci = 0; ci < cols.Length; ci++)
+                    {
+                        if (cols[ci] == null) continue;
+                        if (!hasBounds)
+                        {
+                            combined = cols[ci].bounds;
+                            hasBounds = true;
+                        }
+                        else
+                        {
+                            combined.Encapsulate(cols[ci].bounds);
+                        }
+                    }
+
+                    if (!hasBounds)
+                    {
+                        Renderer[] rends = t.GetComponentsInChildren<Renderer>(includeInactive: true);
+                        for (int ri = 0; ri < rends.Length; ri++)
+                        {
+                            if (rends[ri] == null) continue;
+                            if (!hasBounds)
+                            {
+                                combined = rends[ri].bounds;
+                                hasBounds = true;
+                            }
+                            else
+                            {
+                                combined.Encapsulate(rends[ri].bounds);
+                            }
+                        }
+                    }
+
+                    if (hasBounds)
+                    {
+                        leafCenter = combined.center;
+                        leafRadius = Mathf.Clamp(Mathf.Max(combined.extents.x, combined.extents.z), 0.40f, 0.90f);
+                    }
+
+                    doorwayZones.Add(new DoorwayKeepOutZone
+                    {
+                        HingePos = t.position,
+                        LeafCenter = leafCenter,
+                        LeafHorizontalRadius = leafRadius
+                    });
+                }
+                else if (n.StartsWith("Stair_", StringComparison.Ordinal) || n.StartsWith("StairRampCollider_", StringComparison.Ordinal))
+                {
+                    Collider col = t.GetComponent<Collider>();
+                    if (col != null && col.bounds.min.y <= maxY)
+                    {
+                        stairBounds.Add(col.bounds);
+                        continue;
+                    }
+
+                    Renderer rend = t.GetComponentInChildren<Renderer>(includeInactive: false);
+                    if (rend != null && rend.bounds.min.y <= maxY)
+                    {
+                        stairBounds.Add(rend.bounds);
+                    }
+                }
+            }
+        }
+
+        private static float ComputeMinDoorwayEdgeClearance(
+            Vector3 chestCenterPos,
+            Quaternion chestRot,
+            List<DoorwayKeepOutZone> doorwayZones)
+        {
+            if (doorwayZones == null || doorwayZones.Count == 0)
+            {
+                return float.MaxValue;
+            }
+
+            float minDist = float.MaxValue;
+            for (int i = 0; i < doorwayZones.Count; i++)
+            {
+                DoorwayKeepOutZone dz = doorwayZones[i];
+                // Distance from chest OBB edge to both the door hinge/opening envelope AND the current open/closed leaf center.
+                float distToHinge = DistanceToChestObbXZ(chestCenterPos, chestRot, dz.HingePos);
+                float distToLeaf = DistanceToChestObbXZ(chestCenterPos, chestRot, dz.LeafCenter) - dz.LeafHorizontalRadius * 0.5f;
+                // Keep chest outside the door swing clearance zone too.
+                float distToSwingEdge = distToHinge - (OutpostDoorSwingRadiusMeters * 0.25f);
+                float d = Mathf.Min(distToHinge, Mathf.Min(distToLeaf, distToSwingEdge));
+                if (d < minDist)
+                {
+                    minDist = d;
+                }
+            }
+
+            return minDist;
+        }
+
+        private static float ComputeMinStairEdgeClearance(
+            Vector3 chestCenterPos,
+            Quaternion chestRot,
+            List<Bounds> stairBounds)
+        {
+            if (stairBounds == null || stairBounds.Count == 0)
+            {
+                return float.MaxValue;
+            }
+
+            float minDist = float.MaxValue;
+            for (int i = 0; i < stairBounds.Count; i++)
+            {
+                Bounds sb = stairBounds[i];
+                Vector3 closest = new Vector3(
+                    Mathf.Clamp(chestCenterPos.x, sb.min.x, sb.max.x),
+                    chestCenterPos.y,
+                    Mathf.Clamp(chestCenterPos.z, sb.min.z, sb.max.z));
+                float d = DistanceToChestObbXZ(chestCenterPos, chestRot, closest);
+                if (d < minDist)
+                {
+                    minDist = d;
+                }
+            }
+
+            return minDist;
+        }
+
+        private static float DistanceToChestObbXZ(Vector3 chestCenterPos, Quaternion chestRot, Vector3 worldPt)
+        {
+            Vector3 delta = worldPt - chestCenterPos;
+            delta.y = 0f;
+            Vector3 local = Quaternion.Inverse(chestRot) * delta;
+            float dx = Mathf.Max(0f, Mathf.Abs(local.x) - OutpostChestHalfWidthMeters);
+            float dz = Mathf.Max(0f, Mathf.Abs(local.z) - OutpostChestHalfDepthMeters);
+            return Mathf.Sqrt((dx * dx) + (dz * dz));
         }
 
         private void CollectGroundFloorSpawnPoints(Transform buildingRoot, List<Vector3> results, int maxPoints)

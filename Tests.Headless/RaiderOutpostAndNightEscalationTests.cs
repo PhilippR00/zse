@@ -345,33 +345,27 @@ namespace ZSE.Tests.Headless
         }
 
         [Test]
-        public void RaiderRoamingSquads_Generate1To2SquadsWith100mPlusLoopsAwayFromSpawns()
+        public void RaiderRoamingSquads_DisabledByIssue124_EvenWhenJsonRequestsPositiveCounts()
         {
-            LivingWorldConfig cfg = LivingWorldConfig.Default();
-            var playerSpawns = new[] { new SimVector3(70f, 0f, 70f) };
-            bool sawOne = false;
-            bool sawTwo = false;
+            LivingWorldConfig defaultCfg = LivingWorldConfig.Default();
+            Assert.That(defaultCfg.RaiderRoamingSquadCountMin, Is.EqualTo(0));
+            Assert.That(defaultCfg.RaiderRoamingSquadCountMax, Is.EqualTo(0));
 
+            LivingWorldConfigData jsonData = LoadJson<LivingWorldConfigData>("living_world.json");
+            LivingWorldConfig loadedCfg = LivingWorldConfig.FromData(jsonData);
+            Assert.That(loadedCfg.RaiderRoamingSquadCountMin, Is.EqualTo(0));
+            Assert.That(loadedCfg.RaiderRoamingSquadCountMax, Is.EqualTo(0));
+
+            var playerSpawns = new[] { new SimVector3(70f, 0f, 70f) };
             for (int seed = 1; seed <= 30; seed++)
             {
-                List<RoamingRaiderSquadPlan> squads = RaiderRoamingSquadPlanner.PlanRoamingSquads(
-                    "sector_04_klinik", seed, 600f, playerSpawns, cfg);
-                Assert.That(squads.Count, Is.InRange(1, 2));
-                if (squads.Count == 1) sawOne = true;
-                if (squads.Count == 2) sawTwo = true;
-
-                for (int i = 0; i < squads.Count; i++)
-                {
-                    RoamingRaiderSquadPlan sq = squads[i];
-                    Assert.That(sq.Roles.Count, Is.InRange(2, 3));
-                    Assert.That(sq.Roles, Has.Member(RaiderRole.Scout));
-                    Assert.That(sq.Roles, Has.Member(RaiderRole.Breacher));
-                    Assert.That(sq.TotalLoopLengthMeters, Is.GreaterThanOrEqualTo(100f));
-                    Assert.That(sq.MinPlayerSpawnDistanceMeters, Is.GreaterThanOrEqualTo(85f));
-                }
+                List<RoamingRaiderSquadPlan> defaultSquads = RaiderRoamingSquadPlanner.PlanRoamingSquads(
+                    "sector_04_klinik", seed, 600f, playerSpawns, defaultCfg);
+                List<RoamingRaiderSquadPlan> loadedSquads = RaiderRoamingSquadPlanner.PlanRoamingSquads(
+                    "sector_04_klinik", seed, 600f, playerSpawns, loadedCfg);
+                Assert.That(defaultSquads, Is.Empty);
+                Assert.That(loadedSquads, Is.Empty);
             }
-
-            Assert.That(sawOne && sawTwo, Is.True, "Expected both 1-squad and 2-squad rolls across seeds.");
         }
 
         [Test]

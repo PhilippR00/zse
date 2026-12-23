@@ -501,6 +501,9 @@ namespace ZSE.Game.Runtime
                     _playerSpawns,
                     _livingWorldConfig);
 
+                // Issue #124: Guarantee no legacy scene-baked RaiderPatrol_* raiders remain active alongside the outpost.
+                DeactivateLegacyNonOutpostPatrolRaiders(coord);
+
                 RefreshRaiderPositionsBuffer(coord);
                 EvaluateExfilStreaming(coord);
                 TickWanderingHordes(0f, coord);
@@ -1275,7 +1278,8 @@ namespace ZSE.Game.Runtime
             }
 
             string hn = col.gameObject.name;
-            return hn.StartsWith("ParkingLot_Asphalt", StringComparison.Ordinal) ||
+            return hn.StartsWith("PavedZone_", StringComparison.Ordinal) ||
+                   hn.StartsWith("ParkingLot_Asphalt", StringComparison.Ordinal) ||
                    hn.StartsWith("Plazas_Cobble", StringComparison.Ordinal) ||
                    hn.StartsWith("Driveways_Pavers", StringComparison.Ordinal) ||
                    hn.StartsWith("Walkways_Pavers", StringComparison.Ordinal) ||
@@ -2873,6 +2877,25 @@ namespace ZSE.Game.Runtime
             }
 
             spawnPosition = navHit.position;
+            if (EnemySpawnClearance.TryFindSunkenSurfaceCorrection(
+                    spawnPosition,
+                    null,
+                    _clearanceRayHits,
+                    out float liftedSurfaceY))
+            {
+                // Issue #129: If a NavMesh patch dips under a PavedZone/concrete slab, prefer the topmost walkable slab.
+                Vector3 liftedProbe = new Vector3(spawnPosition.x, liftedSurfaceY, spawnPosition.z);
+                if (NavMesh.SamplePosition(liftedProbe, out NavMeshHit upperHit, 0.75f, NavMesh.AllAreas) &&
+                    Mathf.Abs(upperHit.position.y - liftedSurfaceY) <= 0.18f)
+                {
+                    spawnPosition = upperHit.position;
+                }
+                else
+                {
+                    spawnPosition.y = liftedSurfaceY;
+                }
+            }
+
             if (!TryResolveObstacleFreeZombieSpawn(spawnPosition, out spawnPosition))
             {
                 return null;
@@ -3018,7 +3041,8 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            if (Mathf.Abs(navHit.position.y - baseGroundY) > 1.25f)
+            // Issue #129: Never accept a NavMesh point buried underneath a concrete slab / PavedZone.
+            if (navHit.position.y < baseGroundY - 0.18f || navHit.position.y > baseGroundY + 0.85f)
             {
                 return false;
             }
@@ -3117,6 +3141,40 @@ namespace ZSE.Game.Runtime
             }
 
             return false;
+        }
+
+        private void DeactivateLegacyNonOutpostPatrolRaiders(RaidGameCoordinator coordinator)
+        {
+            RaiderEnemyController[] found = FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < found.Length; i++)
+            {
+                RaiderEnemyController r = found[i];
+                if (r == null || r.IsOutpostRaider || r.IsDynamicLivingWorldRaider)
+                {
+                    continue;
+                }
+
+                bool isLegacyPatrol = r.gameObject.name.StartsWith("RaiderPatrol_", StringComparison.Ordinal);
+                Transform parent = r.transform.parent;
+                while (!isLegacyPatrol && parent != null)
+                {
+                    if (string.Equals(parent.name, "RaiderPatrolEnemies", StringComparison.Ordinal))
+                    {
+                        isLegacyPatrol = true;
+                        break;
+                    }
+
+                    parent = parent.parent;
+                }
+
+                if (!isLegacyPatrol)
+                {
+                    continue;
+                }
+
+                coordinator?.UnregisterDynamicRaider(r);
+                r.gameObject.SetActive(false);
+            }
         }
 
         private void RefreshRaiderPositionsBuffer(RaidGameCoordinator coordinator)

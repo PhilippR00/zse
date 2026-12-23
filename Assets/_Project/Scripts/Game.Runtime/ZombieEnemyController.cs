@@ -72,6 +72,9 @@ namespace ZSE.Game.Runtime
         private float _nextNavMeshRebindTime;
         private const float NavMeshRebindRadiusMeters = 4.0f;
         private const float NavMeshRebindCooldownSeconds = 1.0f;
+        private float _nextSurfaceWatchdogTime;
+        private const float SurfaceWatchdogIntervalSeconds = 0.5f;
+        private const float MaxSurfaceBaseOffsetMeters = 1.35f;
         private bool _isDeadCorpseSettling;
         private float _deadCorpseElapsed;
         private const float DeadCorpseFallDuration = 0.72f;
@@ -318,6 +321,7 @@ namespace ZSE.Game.Runtime
                     _agent.ResetPath();
                 }
 
+                _agent.baseOffset = 0f;
                 _agent.enabled = false;
             }
 
@@ -351,6 +355,7 @@ namespace ZSE.Game.Runtime
             : CombatImpactRules.DefaultHeadRadiusMeters;
         public CharacterBoneHitboxRig BoneHitboxRig => _boneHitboxRig;
         public int ObstacleRelocationCount { get; private set; }
+        public int SurfaceLiftCorrectionCount { get; private set; }
 
         public bool IsAuthority
         {
@@ -498,6 +503,12 @@ namespace ZSE.Game.Runtime
             }
 
             UpdateKnockback(dt);
+
+            if (Time.time >= _nextSurfaceWatchdogTime && _currentAiLodTier != EnemyAiLodTier.Far)
+            {
+                _nextSurfaceWatchdogTime = Time.time + SurfaceWatchdogIntervalSeconds;
+                TryCorrectSunkenSurface();
+            }
 
             Vector3 selfPos = transform.position;
             float minPlayerDistSq = ComputeNearestLivingPlayerDistanceSq(selfPos);
@@ -851,31 +862,25 @@ namespace ZSE.Game.Runtime
             ApplyVisualProfileAndHitboxes();
 
             _nextNavMeshRebindTime = 0f;
+            _nextSurfaceWatchdogTime = Time.time + ((Mathf.Abs(_enemyId) % 5) * 0.1f);
             if (_agent != null)
             {
-                _agent.enabled = true;
-                Vector3 targetSpawnPos = _spawnPosition;
-                if (!_agent.isOnNavMesh)
+                _agent.enabled = false;
+                _agent.baseOffset = 0f;
+                // Issue #129: Validate NavMesh BEFORE enabling NavMeshAgent to prevent
+                // "Failed to create agent because there is no valid NavMesh" warnings.
+                if (NavMesh.SamplePosition(_spawnPosition, out NavMeshHit spawnHit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
                 {
-                    if (NavMesh.SamplePosition(_spawnPosition, out NavMeshHit spawnHit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
+                    Vector3 targetSpawnPos = spawnHit.position;
+                    transform.SetPositionAndRotation(targetSpawnPos, _spawnRotation);
+                    _agent.enabled = true;
+                    if (_agent.isOnNavMesh)
                     {
-                        targetSpawnPos = spawnHit.position;
-                        _agent.enabled = false;
-                        transform.SetPositionAndRotation(targetSpawnPos, _spawnRotation);
-                        _agent.enabled = true;
+                        _agent.Warp(targetSpawnPos);
+                        transform.rotation = _spawnRotation;
+                        _agent.ResetPath();
+                        _agent.isStopped = false;
                     }
-                    else
-                    {
-                        EnsureAgentBoundToNavMesh();
-                    }
-                }
-
-                if (_agent.isOnNavMesh)
-                {
-                    _agent.Warp(targetSpawnPos);
-                    transform.rotation = _spawnRotation;
-                    _agent.ResetPath();
-                    _agent.isStopped = false;
                 }
                 else
                 {
@@ -894,7 +899,95 @@ namespace ZSE.Game.Runtime
             {
                 // Issue #109 safety net (static scene / pooled / horde zombies): never stay inside a vehicle shell.
                 TryRelocateOutOfObstacle();
+                // Issue #129 safety net: lift onto topmost walkable slab if NavMesh dipped below concrete/PavedZone.
+                TryCorrectSunkenSurface();
             }
+        }
+
+        /// <summary>
+        /// Issue #129: Keeps the zombie above the topmost walkable ground-like slab (e.g. PavedZone concrete).
+        /// Uses NavMesh warp when an upper NavMesh patch exists, otherwise raises <see cref="NavMeshAgent.baseOffset"/>
+        /// and resets it cleanly back to 0 when leaving the elevated slab.
+        /// </summary>
+        public bool TryCorrectSunkenSurface()
+        {
+            if (_state != null && _state.IsDead)
+            {
+                return false;
+            }
+
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+            {
+                Vector3 baseNavPos = _agent.nextPosition;
+                if (EnemySpawnClearance.TryFindSupportSurfaceHeight(
+                        baseNavPos,
+                        transform,
+                        _clearanceRayBuffer,
+                        out float supportY,
+                        maxAboveMeters: 1.15f,
+                        maxBelowMeters: 0.50f))
+                {
+                    float desiredOffset = supportY - baseNavPos.y;
+                    if (desiredOffset >= 0.16f)
+                    {
+                        Vector3 upperProbe = new Vector3(baseNavPos.x, supportY, baseNavPos.z);
+                        if (NavMesh.SamplePosition(upperProbe, out NavMeshHit upperHit, 0.65f, NavMesh.AllAreas) &&
+                            Mathf.Abs(upperHit.position.y - supportY) <= 0.15f &&
+                            Mathf.Abs(upperHit.position.y - baseNavPos.y) >= 0.12f)
+                        {
+                            _agent.baseOffset = 0f;
+                            _agent.Warp(upperHit.position);
+                        }
+                        else
+                        {
+                            float clampedOffset = Mathf.Clamp(desiredOffset, 0f, MaxSurfaceBaseOffsetMeters);
+                            if (Mathf.Abs(_agent.baseOffset - clampedOffset) <= 0.02f)
+                            {
+                                return false;
+                            }
+
+                            _agent.baseOffset = clampedOffset;
+                        }
+
+                        SyncHeadHitboxTransform();
+                        SyncBoneHitboxes();
+                        SurfaceLiftCorrectionCount++;
+                        return true;
+                    }
+
+                    if (_agent.baseOffset > 0.01f && desiredOffset < 0.10f)
+                    {
+                        _agent.baseOffset = 0f;
+                        SyncHeadHitboxTransform();
+                        SyncBoneHitboxes();
+                    }
+                }
+                else if (_agent.baseOffset > 0.01f)
+                {
+                    _agent.baseOffset = 0f;
+                    SyncHeadHitboxTransform();
+                    SyncBoneHitboxes();
+                }
+
+                return false;
+            }
+
+            if (EnemySpawnClearance.TryFindSunkenSurfaceCorrection(
+                    transform.position,
+                    transform,
+                    _clearanceRayBuffer,
+                    out float correctedY))
+            {
+                Vector3 lifted = transform.position;
+                lifted.y = correctedY;
+                transform.position = lifted;
+                SyncHeadHitboxTransform();
+                SyncBoneHitboxes();
+                SurfaceLiftCorrectionCount++;
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -963,22 +1056,32 @@ namespace ZSE.Game.Runtime
 
         public bool EnsureAgentBoundToNavMesh()
         {
-            if (_agent == null || !_agent.enabled)
+            if (_agent == null || !IsAuthority || _isClientReplicaOnly || (_state != null && _state.IsDead))
             {
                 return false;
             }
 
-            if (_agent.isOnNavMesh)
+            if (_agent.enabled && _agent.isOnNavMesh)
             {
                 return true;
             }
 
+            // Issue #129: Sample NavMesh BEFORE enabling NavMeshAgent to avoid Unity's invalid-NavMesh creation warnings.
             if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
             {
                 _agent.enabled = false;
                 transform.position = hit.position;
                 _agent.enabled = true;
-                return _agent.isOnNavMesh;
+                if (_agent.isOnNavMesh)
+                {
+                    TryCorrectSunkenSurface();
+                    return true;
+                }
+            }
+
+            if (_agent.enabled)
+            {
+                _agent.enabled = false;
             }
 
             return false;
@@ -986,12 +1089,12 @@ namespace ZSE.Game.Runtime
 
         private void ApplyNavigationDecision(EnemyTickDecision decision, float dt)
         {
-            if (_agent == null || !_agent.enabled)
+            if (_agent == null)
             {
                 return;
             }
 
-            if (!_agent.isOnNavMesh)
+            if (!_agent.enabled || !_agent.isOnNavMesh)
             {
                 if (Time.time >= _nextNavMeshRebindTime)
                 {
