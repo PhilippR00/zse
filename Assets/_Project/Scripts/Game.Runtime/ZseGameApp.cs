@@ -55,6 +55,7 @@ namespace ZSE.Game.Runtime
         private RaidTimeOfDayPreset _selectedTimeOfDay = RaidTimeOfDayPreset.LateAutumnDay;
         private SteamRuntimeManager _steamRuntime;
         private CoopSessionController _coopSession;
+        private HubMusicController _hubMusicController;
 
         public ProfileSaveStore SaveStore => _saveStore;
         public GameSettingsStore SettingsStore => _settingsStore;
@@ -64,6 +65,8 @@ namespace ZSE.Game.Runtime
         public SteamRuntimeManager SteamRuntimeOrNull => _steamRuntime;
         public CoopSessionController CoopSession => EnsureCoopSession();
         public CoopSessionController CoopSessionOrNull => _coopSession;
+        public HubMusicController HubMusicController => EnsureHubMusicController();
+        public HubMusicController HubMusicControllerOrNull => _hubMusicController;
         public CoopRaidConfig CoopRaidConfig => _coopRaidConfig ?? (_coopRaidConfig = JsonConfigLoader.LoadCoopRaidConfig(_coopRaidConfigJson));
         public bool CanEditLocalHubProfile => _session != null && _session.Phase != GameLoopPhase.InRaid;
         public ProfileCatalogState Catalog => _catalog;
@@ -135,6 +138,12 @@ namespace ZSE.Game.Runtime
 
         private void OnDestroy()
         {
+            if (_hubMusicController != null)
+            {
+                _hubMusicController.UnbindGameApp();
+                _hubMusicController = null;
+            }
+
             if (Instance == this)
             {
                 Instance = null;
@@ -172,6 +181,7 @@ namespace ZSE.Game.Runtime
             _initialized = true;
             EnsureSteamRuntime();
             EnsureCoopSession();
+            EnsureHubMusicController();
             AlphaBugReportController.EnsurePersistentInstance();
         }
 
@@ -208,6 +218,22 @@ namespace ZSE.Game.Runtime
             return _coopSession;
         }
 
+        public HubMusicController EnsureHubMusicController()
+        {
+            if (_hubMusicController == null)
+            {
+                _hubMusicController = GetComponent<HubMusicController>();
+                if (_hubMusicController == null)
+                {
+                    _hubMusicController = gameObject.AddComponent<HubMusicController>();
+                }
+
+                _hubMusicController.BindGameApp(this);
+            }
+
+            return _hubMusicController;
+        }
+
         /// <summary>
         /// Redirects persistence to a custom directory (primarily for isolated PlayMode tests)
         /// and optionally reloads the catalog from that directory.
@@ -226,6 +252,7 @@ namespace ZSE.Game.Runtime
                 _gameSettings = _settingsStore.Load();
                 _lastAppliedDisplay = DisplaySettingsApplier.Apply(_gameSettings);
                 AudioSettingsApplier.Apply(_gameSettings);
+                _hubMusicController?.ApplyAudioSettings(_gameSettings);
             }
 
             HasPendingSceneRaid = false;
@@ -1247,6 +1274,11 @@ namespace ZSE.Game.Runtime
 
             if (_coopSession != null && _coopSession.LobbyState.IsHost)
             {
+                if (loadScene)
+                {
+                    _hubMusicController?.BeginFadeOutForRaidDeploy();
+                }
+
                 if (!_coopSession.TryDeployCoopSquad(sector, check, loadScene))
                 {
                     if (fuelConsumed)
@@ -1258,6 +1290,11 @@ namespace ZSE.Game.Runtime
                     ReconcileSelectedLoadoutWithProfile();
                     HasPendingSceneRaid = false;
                     SyncActiveProfileFromSessionAndSave("EINSATZ ABGEBROCHEN");
+                    if (loadScene)
+                    {
+                        _hubMusicController?.NotifySceneChanged(SceneManager.GetActiveScene().name);
+                    }
+
                     NotifyStateChanged();
                     return false;
                 }
@@ -1267,6 +1304,7 @@ namespace ZSE.Game.Runtime
 
             if (loadScene)
             {
+                _hubMusicController?.BeginFadeOutForRaidDeploy();
                 SceneLoadingContext loadingCtx = SceneLoadingContext.CreateForSectorDeploy(sector, _selectedTimeOfDay, isCoop: false);
                 SceneLoadingOverlayController.LoadSoloScene(sector.SceneName, loadingCtx);
             }
@@ -1399,6 +1437,12 @@ namespace ZSE.Game.Runtime
             SceneLoadingOverlayController.DestroySingletonForTests();
             if (Instance != null)
             {
+                if (Instance._hubMusicController != null)
+                {
+                    Instance._hubMusicController.UnbindGameApp();
+                    Instance._hubMusicController = null;
+                }
+
                 GameObject go = Instance.gameObject;
                 Instance = null;
                 if (Application.isPlaying)
