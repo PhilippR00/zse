@@ -2667,18 +2667,34 @@ namespace ZSE.Game.Runtime
                     hr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 }
 
-                var stripe = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                stripe.name = "LeaderHelmetStripe";
-                stripe.transform.SetParent(_leaderHelmetGo.transform, false);
-                stripe.transform.localPosition = new Vector3(0f, 0.28f, 0.24f);
-                stripe.transform.localScale = new Vector3(0.46f, 0.14f, 0.56f);
-                Collider sc = stripe.GetComponent<Collider>();
+                // Thin tactical yellow band hugging the lower helmet brow (0.025m world height on 0.145m shell)
+                var band = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                band.name = "LeaderHelmetStripe";
+                band.transform.SetParent(_leaderHelmetGo.transform, false);
+                band.transform.localPosition = new Vector3(0f, -0.06f, 0f);
+                band.transform.localScale = new Vector3(1.015f, 0.086f, 1.015f);
+                Collider sc = band.GetComponent<Collider>();
                 if (sc != null) Destroy(sc);
-                Renderer sr = stripe.GetComponent<Renderer>();
+                Renderer sr = band.GetComponent<Renderer>();
                 if (sr != null)
                 {
                     if (_leaderArmorYellowMat != null) sr.sharedMaterial = _leaderArmorYellowMat;
                     sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+
+                // Compact flat front visor lip / NVG mount bracket
+                var visor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                visor.name = "LeaderHelmetVisor";
+                visor.transform.SetParent(_leaderHelmetGo.transform, false);
+                visor.transform.localPosition = new Vector3(0f, 0.06f, 0.48f);
+                visor.transform.localScale = new Vector3(0.32f, 0.18f, 0.16f);
+                Collider vc = visor.GetComponent<Collider>();
+                if (vc != null) Destroy(vc);
+                Renderer vr = visor.GetComponent<Renderer>();
+                if (vr != null)
+                {
+                    if (_leaderArmorDarkMat != null) vr.sharedMaterial = _leaderArmorDarkMat;
+                    vr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
 
                 ZseRenderingLayers.ApplyRendererLayerMask(_leaderHelmetGo.transform, ZseRenderingLayers.CharacterMask);
@@ -2687,22 +2703,22 @@ namespace ZSE.Game.Runtime
             if (headBone != null)
             {
                 _leaderHelmetGo.transform.SetParent(headBone, false);
-                _leaderHelmetGo.transform.localPosition = new Vector3(0f, 0.12f, 0.0f);
+                _leaderHelmetGo.transform.localPosition = new Vector3(0f, 0.085f, -0.005f);
                 _leaderHelmetGo.transform.localRotation = Quaternion.identity;
-                _leaderHelmetGo.transform.localScale = new Vector3(0.27f, 0.20f, 0.29f);
+                _leaderHelmetGo.transform.localScale = new Vector3(0.22f, 0.145f, 0.25f);
             }
             else
             {
                 _leaderHelmetGo.transform.SetParent(_leaderArmorRoot.transform, false);
-                _leaderHelmetGo.transform.localPosition = new Vector3(0f, 1.66f, 0f);
+                _leaderHelmetGo.transform.localPosition = new Vector3(0f, 1.62f, -0.005f);
                 _leaderHelmetGo.transform.localRotation = Quaternion.identity;
-                _leaderHelmetGo.transform.localScale = new Vector3(0.27f, 0.20f, 0.29f);
+                _leaderHelmetGo.transform.localScale = new Vector3(0.22f, 0.145f, 0.25f);
             }
 
             _leaderHelmetGo.SetActive(true);
 
-            _leaderPauldronLGo = EnsurePauldron(_leaderPauldronLGo, "LeaderPauldron_L", leftShoulder, new Vector3(-0.23f, 1.38f, 0f), isLeft: true);
-            _leaderPauldronRGo = EnsurePauldron(_leaderPauldronRGo, "LeaderPauldron_R", rightShoulder, new Vector3(0.23f, 1.38f, 0f), isLeft: false);
+            _leaderPauldronLGo = EnsurePauldron(_leaderPauldronLGo, "LeaderPauldron_L", leftShoulder, new Vector3(-0.21f, 1.38f, 0f), isLeft: true);
+            _leaderPauldronRGo = EnsurePauldron(_leaderPauldronRGo, "LeaderPauldron_R", rightShoulder, new Vector3(0.21f, 1.38f, 0f), isLeft: false);
             _leaderPauldronLGo.SetActive(true);
             _leaderPauldronRGo.SetActive(true);
         }
@@ -2711,7 +2727,7 @@ namespace ZSE.Game.Runtime
         {
             if (existing == null)
             {
-                existing = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                existing = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 existing.name = name;
                 Collider c = existing.GetComponent<Collider>();
                 if (c != null) Destroy(c);
@@ -2725,8 +2741,8 @@ namespace ZSE.Game.Runtime
                 var trim = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 trim.name = "AccentTrim";
                 trim.transform.SetParent(existing.transform, false);
-                trim.transform.localPosition = new Vector3(0f, 0.28f, 0.35f);
-                trim.transform.localScale = new Vector3(0.85f, 0.16f, 0.35f);
+                trim.transform.localPosition = new Vector3(isLeft ? -0.34f : 0.34f, 0.20f, 0.0f);
+                trim.transform.localScale = new Vector3(0.32f, 0.26f, 0.72f);
                 Collider tc = trim.GetComponent<Collider>();
                 if (tc != null) Destroy(tc);
                 Renderer tr = trim.GetComponent<Renderer>();
@@ -2742,16 +2758,16 @@ namespace ZSE.Game.Runtime
             if (bone != null)
             {
                 existing.transform.SetParent(bone, false);
-                existing.transform.localPosition = new Vector3(0f, 0.04f, 0f);
-                existing.transform.localRotation = Quaternion.Euler(0f, 0f, isLeft ? 78f : -78f);
-                existing.transform.localScale = new Vector3(0.16f, 0.14f, 0.18f);
+                existing.transform.localPosition = new Vector3(isLeft ? -0.02f : 0.02f, 0.03f, 0f);
+                existing.transform.localRotation = Quaternion.Euler(0f, 0f, isLeft ? 28f : -28f);
+                existing.transform.localScale = new Vector3(0.115f, 0.05f, 0.145f);
             }
             else
             {
                 existing.transform.SetParent(_leaderArmorRoot.transform, false);
                 existing.transform.localPosition = fallbackLocalPos;
-                existing.transform.localRotation = Quaternion.Euler(0f, 0f, isLeft ? 22f : -22f);
-                existing.transform.localScale = new Vector3(0.16f, 0.14f, 0.18f);
+                existing.transform.localRotation = Quaternion.Euler(0f, 0f, isLeft ? 28f : -28f);
+                existing.transform.localScale = new Vector3(0.115f, 0.05f, 0.145f);
             }
 
             return existing;
@@ -2857,24 +2873,24 @@ namespace ZSE.Game.Runtime
             Shader coneShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             if (coneShader == null)
             {
-                coneShader = Shader.Find("Universal Render Pipeline/Unlit");
+                coneShader = Shader.Find("Sprites/Default");
             }
 
             if (coneShader != null)
             {
-                _flashlightConeMesh = BuildFlashlightConeMesh(length: 11.5f, endRadius: 2.35f, segments: 12);
+                _flashlightConeMesh = BuildFlashlightConeMesh(length: 7.0f, startRadius: 0.045f, endRadius: 0.85f, segments: 14, rings: 4);
                 _flashlightConeMat = new Material(coneShader);
-                _flashlightConeMat.SetColor("_BaseColor", new Color(1.0f, 0.90f, 0.70f, 0.14f));
-                if (_flashlightConeMat.HasProperty("_Surface"))
-                {
-                    _flashlightConeMat.SetFloat("_Surface", 1f);
-                    _flashlightConeMat.renderQueue = 3000;
-                    _flashlightConeMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                    _flashlightConeMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
-                    _flashlightConeMat.SetInt("_ZWrite", 0);
-                    _flashlightConeMat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
-                    _flashlightConeMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                }
+                _flashlightConeMat.SetColor("_BaseColor", new Color(1.0f, 0.93f, 0.78f, 1.0f));
+                if (_flashlightConeMat.HasProperty("_Surface")) _flashlightConeMat.SetFloat("_Surface", 1f);
+                if (_flashlightConeMat.HasProperty("_Blend")) _flashlightConeMat.SetFloat("_Blend", 2f);
+                if (_flashlightConeMat.HasProperty("_SrcBlend")) _flashlightConeMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (_flashlightConeMat.HasProperty("_DstBlend")) _flashlightConeMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+                if (_flashlightConeMat.HasProperty("_ZWrite")) _flashlightConeMat.SetInt("_ZWrite", 0);
+                if (_flashlightConeMat.HasProperty("_Cull")) _flashlightConeMat.SetInt("_Cull", 0);
+                _flashlightConeMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                _flashlightConeMat.DisableKeyword("_ALPHATEST_ON");
+                _flashlightConeMat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+                _flashlightConeMat.renderQueue = 3000;
 
                 _flashlightConeGo = new GameObject("RaiderFlashlightCone");
                 _flashlightConeGo.transform.SetParent(_flashlightRig, false);
@@ -2891,27 +2907,63 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private static Mesh BuildFlashlightConeMesh(float length, float endRadius, int segments)
+        private static Mesh BuildFlashlightConeMesh(float length, float startRadius, float endRadius, int segments, int rings)
         {
             var mesh = new Mesh { name = "RaiderFlashlightConeMesh" };
-            var verts = new Vector3[segments + 1];
-            var colors = new Color[segments + 1];
-            var tris = new int[segments * 3];
+            int ringVerts = segments + 1;
+            int totalRings = rings + 1;
+            var verts = new Vector3[totalRings * ringVerts];
+            var uvs = new Vector2[totalRings * ringVerts];
+            var colors = new Color[totalRings * ringVerts];
+            var tris = new int[rings * segments * 6];
 
-            verts[0] = Vector3.zero;
-            colors[0] = new Color(1f, 0.95f, 0.80f, 0.36f);
-            for (int i = 0; i < segments; i++)
+            for (int r = 0; r <= rings; r++)
             {
-                float ang = (Mathf.PI * 2f * i) / segments;
-                verts[i + 1] = new Vector3(Mathf.Cos(ang) * endRadius, Mathf.Sin(ang) * endRadius, length);
-                colors[i + 1] = new Color(1f, 0.90f, 0.68f, 0.0f);
-                int next = ((i + 1) % segments) + 1;
-                tris[i * 3] = 0;
-                tris[i * 3 + 1] = i + 1;
-                tris[i * 3 + 2] = next;
+                float t = (float)r / rings;
+                float z = t * length;
+                float radius = Mathf.Lerp(startRadius, endRadius, t);
+                // Smooth quadratic attenuation: 0.16 at emitter -> ~0.04-0.05 at mid -> 0.0 at tip
+                float inv = 1f - t;
+                float alpha = r == rings ? 0.0f : (0.16f * inv * inv);
+                if (r == rings / 2)
+                {
+                    alpha = 0.05f;
+                }
+
+                Color c = new Color(1.0f, 0.93f, 0.78f, alpha);
+                for (int s = 0; s <= segments; s++)
+                {
+                    float u = (float)s / segments;
+                    float ang = u * Mathf.PI * 2f;
+                    int idx = (r * ringVerts) + s;
+                    verts[idx] = new Vector3(Mathf.Cos(ang) * radius, Mathf.Sin(ang) * radius, z);
+                    uvs[idx] = new Vector2(u, t);
+                    colors[idx] = c;
+                }
+            }
+
+            int ti = 0;
+            for (int r = 0; r < rings; r++)
+            {
+                int row0 = r * ringVerts;
+                int row1 = (r + 1) * ringVerts;
+                for (int s = 0; s < segments; s++)
+                {
+                    int a = row0 + s;
+                    int b = row0 + s + 1;
+                    int c = row1 + s;
+                    int d = row1 + s + 1;
+                    tris[ti++] = a;
+                    tris[ti++] = c;
+                    tris[ti++] = b;
+                    tris[ti++] = b;
+                    tris[ti++] = c;
+                    tris[ti++] = d;
+                }
             }
 
             mesh.vertices = verts;
+            mesh.uv = uvs;
             mesh.colors = colors;
             mesh.triangles = tris;
             mesh.RecalculateBounds();

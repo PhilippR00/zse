@@ -34,6 +34,7 @@ namespace ZSE.Game.Runtime
         private float _flickerSeed;
         private Material _smokeMaterial;
         private Material _flameMaterial;
+        private Texture2D _softParticleTexture;
         private Material _fallbackPropDarkMat;
         private Material _fallbackPropYellowMat;
         private Material _fallbackPropRedMat;
@@ -916,7 +917,7 @@ namespace ZSE.Game.Runtime
         {
             EnsureParticleMaterials();
 
-            // 1. Tall dark landmark smoke plume visible across the entire 600x600m sector (~28-35m rise)
+            // 1. Tall dark landmark smoke plume visible across the entire 600x600m sector (~25-32m rise)
             if (_smokeMaterial != null)
             {
                 var smokeGo = new GameObject("OutpostSmokePlume");
@@ -925,28 +926,31 @@ namespace ZSE.Game.Runtime
                 smokeGo.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
 
                 ParticleSystem ps = smokeGo.AddComponent<ParticleSystem>();
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 ParticleSystem.MainModule main = ps.main;
                 main.playOnAwake = true;
                 main.loop = true;
-                main.startLifetime = 10.5f;
-                main.startSpeed = 2.9f;
-                main.startSize = 1.25f;
-                main.startColor = new Color(0.14f, 0.16f, 0.18f, 0.62f);
+                main.prewarm = true;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(9.0f, 12.0f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(2.4f, 3.2f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.75f, 1.15f);
+                main.startColor = new Color(0.13f, 0.15f, 0.18f, 0.62f);
+                main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
                 main.gravityModifier = -0.02f;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.maxParticles = 48;
+                main.maxParticles = 64;
 
                 ParticleSystem.EmissionModule em = ps.emission;
-                em.rateOverTime = 4.2f;
+                em.rateOverTime = 5.2f;
 
                 ParticleSystem.ShapeModule shape = ps.shape;
                 shape.shapeType = ParticleSystemShapeType.Cone;
-                shape.angle = 9f;
-                shape.radius = 0.24f;
+                shape.angle = 8f;
+                shape.radius = 0.22f;
 
                 ParticleSystem.SizeOverLifetimeModule sol = ps.sizeOverLifetime;
                 sol.enabled = true;
-                sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1.0f, 1f, 3.85f));
+                sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1.0f, 1f, 3.8f));
 
                 ParticleSystem.ColorOverLifetimeModule col = ps.colorOverLifetime;
                 col.enabled = true;
@@ -954,15 +958,15 @@ namespace ZSE.Game.Runtime
                 grad.SetKeys(
                     new[]
                     {
-                        new GradientColorKey(new Color(0.16f, 0.17f, 0.19f), 0f),
-                        new GradientColorKey(new Color(0.14f, 0.16f, 0.18f), 0.7f),
-                        new GradientColorKey(new Color(0.24f, 0.26f, 0.29f), 1f)
+                        new GradientColorKey(new Color(0.15f, 0.16f, 0.19f), 0f),
+                        new GradientColorKey(new Color(0.13f, 0.15f, 0.18f), 0.65f),
+                        new GradientColorKey(new Color(0.22f, 0.24f, 0.27f), 1f)
                     },
                     new[]
                     {
                         new GradientAlphaKey(0f, 0f),
-                        new GradientAlphaKey(0.68f, 0.12f),
-                        new GradientAlphaKey(0.45f, 0.72f),
+                        new GradientAlphaKey(0.78f, 0.10f),
+                        new GradientAlphaKey(0.56f, 0.72f),
                         new GradientAlphaKey(0f, 1f)
                     });
                 col.color = grad;
@@ -974,9 +978,11 @@ namespace ZSE.Game.Runtime
                     psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     psr.receiveShadows = false;
                 }
+
+                ps.Play();
             }
 
-            // 2. Small flame/ember tongues directly above barrel rim
+            // 2. Soft additive flame/ember tongues directly above barrel rim
             if (_flameMaterial != null)
             {
                 var flameGo = new GameObject("OutpostBarrelFlames");
@@ -985,28 +991,49 @@ namespace ZSE.Game.Runtime
                 flameGo.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
 
                 ParticleSystem ps = flameGo.AddComponent<ParticleSystem>();
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 ParticleSystem.MainModule main = ps.main;
                 main.playOnAwake = true;
                 main.loop = true;
-                main.startLifetime = 0.55f;
-                main.startSpeed = 1.25f;
-                main.startSize = 0.34f;
-                main.startColor = new Color(1.0f, 0.48f, 0.15f, 0.92f);
+                main.prewarm = true;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.40f, 0.65f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.95f, 1.55f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.28f, 0.44f);
+                main.startColor = new Color(1.0f, 0.62f, 0.22f, 0.85f);
                 main.gravityModifier = -0.18f;
                 main.simulationSpace = ParticleSystemSimulationSpace.Local;
-                main.maxParticles = 18;
+                main.maxParticles = 24;
 
                 ParticleSystem.EmissionModule em = ps.emission;
-                em.rateOverTime = 14f;
+                em.rateOverTime = 16f;
 
                 ParticleSystem.ShapeModule shape = ps.shape;
                 shape.shapeType = ParticleSystemShapeType.Cone;
-                shape.angle = 12f;
-                shape.radius = 0.22f;
+                shape.angle = 11f;
+                shape.radius = 0.20f;
 
                 ParticleSystem.SizeOverLifetimeModule sol = ps.sizeOverLifetime;
                 sol.enabled = true;
-                sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1.0f, 1f, 0.25f));
+                sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1.0f, 1f, 0.22f));
+
+                ParticleSystem.ColorOverLifetimeModule col = ps.colorOverLifetime;
+                col.enabled = true;
+                var flameGrad = new Gradient();
+                flameGrad.SetKeys(
+                    new[]
+                    {
+                        new GradientColorKey(new Color(1.0f, 0.86f, 0.42f), 0f),
+                        new GradientColorKey(new Color(1.0f, 0.44f, 0.12f), 0.55f),
+                        new GradientColorKey(new Color(0.65f, 0.14f, 0.04f), 1f)
+                    },
+                    new[]
+                    {
+                        new GradientAlphaKey(0f, 0f),
+                        new GradientAlphaKey(0.88f, 0.18f),
+                        new GradientAlphaKey(0.45f, 0.72f),
+                        new GradientAlphaKey(0f, 1f)
+                    });
+                col.color = flameGrad;
 
                 ParticleSystemRenderer psr = flameGo.GetComponent<ParticleSystemRenderer>();
                 if (psr != null)
@@ -1015,6 +1042,8 @@ namespace ZSE.Game.Runtime
                     psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     psr.receiveShadows = false;
                 }
+
+                ps.Play();
             }
 
             // 3. Forward+ warm flickering fire point light (no shadows!)
@@ -1290,31 +1319,74 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            EnsureSoftParticleTexture();
+
             if (_smokeMaterial == null)
             {
-                _smokeMaterial = CreateTransparentMaterial(particleShader, new Color(0.14f, 0.16f, 0.18f, 0.65f));
+                _smokeMaterial = CreateTransparentParticleMaterial(particleShader, Color.white, _softParticleTexture, additive: false);
             }
 
             if (_flameMaterial == null)
             {
-                _flameMaterial = CreateTransparentMaterial(particleShader, new Color(1.0f, 0.48f, 0.15f, 0.92f));
+                _flameMaterial = CreateTransparentParticleMaterial(particleShader, Color.white, _softParticleTexture, additive: true);
             }
         }
 
-        private static Material CreateTransparentMaterial(Shader shader, Color baseColor)
+        private void EnsureSoftParticleTexture()
+        {
+            if (_softParticleTexture != null)
+            {
+                return;
+            }
+
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false)
+            {
+                name = "ZSE_SoftParticleCircle",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            var pixels = new Color32[size * size];
+            float inv = 1f / (size - 1);
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y * inv * 2f) - 1f;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x * inv * 2f) - 1f;
+                    float dist = Mathf.Sqrt((nx * nx) + (ny * ny));
+                    float t = Mathf.Clamp01(1f - (dist / 0.96f));
+                    float alpha = t * t * (3f - (2f * t));
+                    pixels[(y * size) + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+            _softParticleTexture = tex;
+        }
+
+        private static Material CreateTransparentParticleMaterial(Shader shader, Color baseColor, Texture2D softTex, bool additive)
         {
             var mat = new Material(shader);
             mat.SetColor("_BaseColor", baseColor);
-            if (mat.HasProperty("_Surface"))
+            if (softTex != null)
             {
-                mat.SetFloat("_Surface", 1f);
-                mat.renderQueue = 3000;
-                mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                mat.SetInt("_ZWrite", 0);
-                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", softTex);
+                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", softTex);
             }
 
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", additive ? 2f : 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)(additive ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
+            if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+            if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", 0);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.DisableKeyword("_ALPHATEST_ON");
+            mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.renderQueue = 3000;
             return mat;
         }
 
@@ -1439,6 +1511,7 @@ namespace ZSE.Game.Runtime
         {
             if (_smokeMaterial != null) Destroy(_smokeMaterial);
             if (_flameMaterial != null) Destroy(_flameMaterial);
+            if (_softParticleTexture != null) Destroy(_softParticleTexture);
             if (_fallbackPropDarkMat != null) Destroy(_fallbackPropDarkMat);
             if (_fallbackPropYellowMat != null) Destroy(_fallbackPropYellowMat);
             if (_fallbackPropRedMat != null) Destroy(_fallbackPropRedMat);
