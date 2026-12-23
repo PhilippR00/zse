@@ -351,6 +351,7 @@ namespace ZSE.Core.Simulation
             // Deterministic contract system state (v7)
             WriteActiveContractsArray(sb, record.ActiveContracts, childIndent, trailingComma: true);
             WriteStringArrayProperty(sb, "completedStoryContractIds", BuildSortedUniqueStrings(record.CompletedStoryContractIds), childIndent, trailingComma: true);
+            WriteStringArrayProperty(sb, "claimedRepeatableContractIds", BuildSortedUniqueStrings(record.ClaimedRepeatableContractIds), childIndent, trailingComma: true);
             SimpleJsonCodec.WriteIntProperty(sb, "contractRotationSeed", unchecked((int)record.ContractRotationSeed), childIndent, true);
             SimpleJsonCodec.WriteIntProperty(sb, "contractRotationCounter", Math.Max(0, record.ContractRotationCounter), childIndent, true);
             WriteContractDefinitionsArray(sb, "offeredRepeatableContracts", record.OfferedRepeatableContracts, childIndent, trailingComma: false);
@@ -1116,6 +1117,23 @@ namespace ZSE.Core.Simulation
                 }
             }
 
+            var claimedRepeatablesList = new List<string>();
+            if (SimpleJsonCodec.TryGetArray(obj, "claimedRepeatableContractIds", out List<object> claimedArray))
+            {
+                var seenClaimed = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < claimedArray.Count; i++)
+                {
+                    if (claimedArray[i] is string rcid && !string.IsNullOrWhiteSpace(rcid))
+                    {
+                        string trimmedRcid = rcid.Trim();
+                        if (seenClaimed.Add(trimmedRcid))
+                        {
+                            claimedRepeatablesList.Add(trimmedRcid);
+                        }
+                    }
+                }
+            }
+
             uint contractRotationSeed = SimpleJsonCodec.TryGetInt(obj, "contractRotationSeed", out int parsedRotSeed) && parsedRotSeed != 0
                 ? unchecked((uint)parsedRotSeed)
                 : ContractService.DeriveRotationSeed(profileId.Trim());
@@ -1191,6 +1209,7 @@ namespace ZSE.Core.Simulation
                 SkillRanks = skillRanksList,
                 ActiveContracts = activeContractsList,
                 CompletedStoryContractIds = completedStoryList,
+                ClaimedRepeatableContractIds = claimedRepeatablesList,
                 ContractRotationSeed = contractRotationSeed,
                 ContractRotationCounter = contractRotationCounter,
                 OfferedRepeatableContracts = offeredRepeatablesList

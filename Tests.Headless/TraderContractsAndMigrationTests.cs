@@ -686,6 +686,94 @@ namespace ZSE.Tests.Headless
         }
 
         [Test]
+        public void RepeatableDeliverItems_CannotBeReclaimedInSameRotation_PersistsAcrossSave_AndResetsAfterRotation()
+        {
+            ContractCatalogConfig catalog = LoadContractsFromJson();
+            TraderCatalogConfig traders = LoadTradersFromJson();
+            SectorCatalogConfig sectors = LoadSectorsFromJson();
+            ItemsAndLoadoutsConfig items = LoadItemsFromJson();
+            var profile = new PlayerProfileState(items);
+
+            // Deterministically roll until a pure DeliverItems repeatable (medic chem or tech scrap) is offered
+            ContractDefinitionData deliveryOffer = null;
+            profile.SetContractRotationState(0x42424242u, 0);
+            for (int attempt = 0; attempt < 20 && deliveryOffer == null; attempt++)
+            {
+                ContractService.RotateRepeatableOffersAfterRaid(profile, catalog, sectors);
+                for (int i = 0; i < profile.OfferedRepeatableContracts.Count; i++)
+                {
+                    ContractDefinitionData cand = profile.OfferedRepeatableContracts[i];
+                    if (cand.objectives.Count == 1 &&
+                        string.Equals(cand.objectives[0].type, "DeliverItems", StringComparison.OrdinalIgnoreCase))
+                    {
+                        deliveryOffer = cand;
+                        break;
+                    }
+                }
+            }
+
+            Assert.That(deliveryOffer, Is.Not.Null, "Expected a repeatable DeliverItems contract in rotation.");
+            string itemId = deliveryOffer.objectives[0].targetId;
+            int qty = deliveryOffer.objectives[0].requiredCount;
+            profile.AddToStash(itemId, qty * 3);
+
+            // Accept and claim once -> succeeds
+            Assert.That(ContractService.TryAcceptContract(profile, deliveryOffer.contractId, catalog).Succeeded, Is.True);
+            int creditsBeforeFirst = profile.Credits;
+            ContractActionResult firstClaim = ContractService.TryClaimContract(profile, deliveryOffer.contractId, catalog, traders, items);
+            Assert.That(firstClaim.Succeeded, Is.True);
+            int creditsAfterFirst = profile.Credits;
+            Assert.That(creditsAfterFirst, Is.EqualTo(creditsBeforeFirst + firstClaim.CreditsAwarded));
+            Assert.That(profile.HasClaimedRepeatableContract(deliveryOffer.contractId), Is.True);
+            Assert.That(profile.GetTraderCompletedContractsCount(deliveryOffer.traderId), Is.EqualTo(1));
+
+            // Immediately re-evaluating or re-accepting in the same rotation MUST fail as Completed / AlreadyCompleted
+            ContractEvaluation evalAfterClaim = ContractService.EvaluateContract(profile, deliveryOffer.contractId, catalog, traders, items);
+            Assert.That(evalAfterClaim.Status, Is.EqualTo(ContractAvailabilityStatus.Completed));
+            Assert.That(evalAfterClaim.CanAccept, Is.False);
+            Assert.That(evalAfterClaim.FailureReason, Is.EqualTo(ContractFailureReason.AlreadyCompleted));
+
+            ContractActionResult reAccept = ContractService.TryAcceptContract(profile, deliveryOffer.contractId, catalog);
+            Assert.That(reAccept.Succeeded, Is.False);
+            Assert.That(reAccept.FailureReason, Is.EqualTo(ContractFailureReason.AlreadyCompleted));
+            Assert.That(profile.Credits, Is.EqualTo(creditsAfterFirst));
+            Assert.That(profile.GetTraderCompletedContractsCount(deliveryOffer.traderId), Is.EqualTo(1));
+
+            // Save/reload preserves ClaimedRepeatableContractIds
+            var saveCatalog = new ProfileCatalogState();
+            ProfileSaveRecord seed = saveCatalog.CreateProfile("RepGuard", items, new DateTime(2026, 12, 23, 12, 0, 0, DateTimeKind.Utc));
+            var session = new HubRaidSession(items);
+            session.Profile.SetContractRotationState(profile.ContractRotationSeed, profile.ContractRotationCounter);
+            session.Profile.SetOfferedRepeatableContracts(profile.ExportOfferedRepeatableContracts());
+            session.Profile.MarkRepeatableContractClaimed(deliveryOffer.contractId);
+            Assert.That(saveCatalog.UpdateProfileFromSession(
+                seed.ProfileId,
+                session,
+                seed.LastLoadout,
+                seed.SelectedSectorId,
+                seed.PreferredTimeOfDay,
+                new DateTime(2026, 12, 23, 12, 5, 0, DateTimeKind.Utc)), Is.True);
+
+            string json = ProfileSaveSerializer.SerializeProfile(saveCatalog.FindById(seed.ProfileId));
+            Assert.That(json, Does.Contain("\"claimedRepeatableContractIds\""));
+            Assert.That(ProfileSaveSerializer.TryDeserializeProfile(json, out ProfileSaveRecord reloaded, out string err), Is.True, err);
+            Assert.That(reloaded.ClaimedRepeatableContractIds, Does.Contain(deliveryOffer.contractId));
+
+            var hydrated = new PlayerProfileState(items);
+            hydrated.RestoreFromSave(reloaded);
+            Assert.That(hydrated.HasClaimedRepeatableContract(deliveryOffer.contractId), Is.True);
+            Assert.That(ContractService.TryAcceptContract(hydrated, deliveryOffer.contractId, catalog).Succeeded, Is.False);
+
+            // After rotating for the next raid: claimed list clears and fresh offers are available
+            ContractService.RotateRepeatableOffersAfterRaid(hydrated, catalog, sectors);
+            Assert.That(hydrated.ClaimedRepeatableContractIds.Count, Is.EqualTo(0));
+            Assert.That(hydrated.OfferedRepeatableContracts.Count, Is.EqualTo(6));
+            ContractEvaluation freshEval = ContractService.EvaluateContract(hydrated, hydrated.OfferedRepeatableContracts[0].contractId, catalog, traders, items);
+            Assert.That(freshEval.Status, Is.EqualTo(ContractAvailabilityStatus.Available));
+            Assert.That(freshEval.CanAccept, Is.True);
+        }
+
+        [Test]
         public void GameSettingsSerializer_ShowContractTracker_DefaultsTrue_AndRoundTrips()
         {
             GameSettingsState defaults = GameSettingsState.CreateDefault();

@@ -2619,7 +2619,45 @@ namespace ZSE.Core.Simulation
             }
 
             profile.SetContractRotationState(profile.ContractRotationSeed, profile.ContractRotationCounter + 1);
+            profile.ClearClaimedRepeatableContracts();
             RollRepeatableOffers(profile, cCfg, sectors ?? SectorCatalogConfig.Default());
+        }
+
+        public static bool DoesContractMatchSector(ContractDefinition def, string sectorId, int sectorRiskLevel)
+        {
+            if (def == null || string.IsNullOrWhiteSpace(sectorId))
+            {
+                return false;
+            }
+
+            if (!string.IsNullOrEmpty(def.PrimarySectorId) &&
+                string.Equals(def.PrimarySectorId, sectorId, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            for (int i = 0; i < def.Objectives.Count; i++)
+            {
+                ContractObjectiveDefinition obj = def.Objectives[i];
+                if (!obj.IsFieldObjective)
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(obj.SectorId) &&
+                    string.Equals(obj.SectorId, sectorId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                if (string.IsNullOrEmpty(obj.SectorId) &&
+                    (obj.MinSectorRiskLevel == 0 || sectorRiskLevel >= obj.MinSectorRiskLevel))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static void RollRepeatableOffers(
@@ -2752,6 +2790,16 @@ namespace ZSE.Core.Simulation
             if (!def.IsRepeatable && profile.HasCompletedStoryContract(def.ContractId))
             {
                 return new ContractEvaluation(ContractAvailabilityStatus.Completed, false, false, ContractFailureReason.AlreadyCompleted, "Bereits abgeschlossen.");
+            }
+
+            if (def.IsRepeatable && profile.HasClaimedRepeatableContract(def.ContractId))
+            {
+                return new ContractEvaluation(
+                    ContractAvailabilityStatus.Completed,
+                    false,
+                    false,
+                    ContractFailureReason.AlreadyCompleted,
+                    "In dieser Rotation bereits abgeschlossen.");
             }
 
             ActiveContractState active = profile.FindActiveContract(def.ContractId);
@@ -3104,6 +3152,10 @@ namespace ZSE.Core.Simulation
             if (!def.IsRepeatable)
             {
                 profile.MarkStoryContractCompleted(def.ContractId);
+            }
+            else
+            {
+                profile.MarkRepeatableContractClaimed(def.ContractId);
             }
 
             int repAfter = trader != null ? trader.GetReputationLevel(profile) : repBefore;
@@ -3601,21 +3653,7 @@ namespace ZSE.Core.Simulation
             for (int c = 0; c < _tracked.Count; c++)
             {
                 TrackedContract tc = _tracked[c];
-                bool matchesSector = string.Equals(tc.Definition.PrimarySectorId, sectorId, StringComparison.OrdinalIgnoreCase);
-                if (!matchesSector)
-                {
-                    for (int o = 0; o < tc.Objectives.Count; o++)
-                    {
-                        ContractObjectiveDefinition obj = tc.Objectives[o].Definition;
-                        if (obj.IsFieldObjective &&
-                            ((!string.IsNullOrEmpty(obj.SectorId) && string.Equals(obj.SectorId, sectorId, StringComparison.OrdinalIgnoreCase)) ||
-                             (string.IsNullOrEmpty(obj.SectorId) && (obj.MinSectorRiskLevel == 0 || sectorRiskLevel >= obj.MinSectorRiskLevel))))
-                        {
-                            matchesSector = true;
-                            break;
-                        }
-                    }
-                }
+                bool matchesSector = ContractService.DoesContractMatchSector(tc.Definition, sectorId, sectorRiskLevel);
 
                 if (matchesSector) prioritized.Add(tc);
                 else fallback.Add(tc);

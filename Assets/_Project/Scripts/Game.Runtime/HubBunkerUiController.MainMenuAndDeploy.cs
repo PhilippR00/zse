@@ -831,36 +831,7 @@ namespace ZSE.Game.Runtime
 
         private static bool DoesContractMatchSector(ContractDefinition def, string sectorId, int sectorRiskLevel)
         {
-            if (def == null || string.IsNullOrWhiteSpace(sectorId))
-            {
-                return false;
-            }
-
-            if (!string.IsNullOrEmpty(def.PrimarySectorId) &&
-                string.Equals(def.PrimarySectorId, sectorId, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            for (int i = 0; i < def.Objectives.Count; i++)
-            {
-                ContractObjectiveDefinition obj = def.Objectives[i];
-                if (!obj.IsFieldObjective) continue;
-
-                if (!string.IsNullOrEmpty(obj.SectorId) &&
-                    string.Equals(obj.SectorId, sectorId, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-
-                if (string.IsNullOrEmpty(obj.SectorId) &&
-                    (obj.MinSectorRiskLevel == 0 || sectorRiskLevel >= obj.MinSectorRiskLevel))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return ContractService.DoesContractMatchSector(def, sectorId, sectorRiskLevel);
         }
 
         private static string FormatContractShortProgress(

@@ -27,6 +27,7 @@ namespace ZSE.Core.Simulation
         private readonly Dictionary<string, int> _skillRanks = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly List<ActiveContractState> _activeContracts = new List<ActiveContractState>();
         private readonly HashSet<string> _completedStoryContractIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _claimedRepeatableContractIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<ContractDefinitionData> _offeredRepeatableContracts = new List<ContractDefinitionData>();
 
         public int Credits { get; private set; }
@@ -51,6 +52,7 @@ namespace ZSE.Core.Simulation
         public bool HasPendingSkillTreeMigrationNotice { get; private set; }
         public IReadOnlyList<ActiveContractState> ActiveContracts => _activeContracts;
         public IReadOnlyCollection<string> CompletedStoryContractIds => _completedStoryContractIds;
+        public IReadOnlyCollection<string> ClaimedRepeatableContractIds => _claimedRepeatableContractIds;
         public uint ContractRotationSeed { get; private set; }
         public int ContractRotationCounter { get; private set; }
         public IReadOnlyList<ContractDefinitionData> OfferedRepeatableContracts => _offeredRepeatableContracts;
@@ -995,6 +997,24 @@ namespace ZSE.Core.Simulation
             }
         }
 
+        public bool HasClaimedRepeatableContract(string contractId)
+        {
+            return !string.IsNullOrWhiteSpace(contractId) && _claimedRepeatableContractIds.Contains(contractId.Trim());
+        }
+
+        public void MarkRepeatableContractClaimed(string contractId)
+        {
+            if (!string.IsNullOrWhiteSpace(contractId))
+            {
+                _claimedRepeatableContractIds.Add(contractId.Trim());
+            }
+        }
+
+        public void ClearClaimedRepeatableContracts()
+        {
+            _claimedRepeatableContractIds.Clear();
+        }
+
         public void SetContractRotationState(uint seed, int counter)
         {
             ContractRotationSeed = seed == 0u ? DeterministicRng.DefaultFallbackSeed : seed;
@@ -1055,6 +1075,13 @@ namespace ZSE.Core.Simulation
         public List<string> ExportCompletedStoryContractIds()
         {
             var list = new List<string>(_completedStoryContractIds);
+            list.Sort(StringComparer.Ordinal);
+            return list;
+        }
+
+        public List<string> ExportClaimedRepeatableContractIds()
+        {
+            var list = new List<string>(_claimedRepeatableContractIds);
             list.Sort(StringComparer.Ordinal);
             return list;
         }
@@ -1514,6 +1541,18 @@ namespace ZSE.Core.Simulation
                     if (!string.IsNullOrWhiteSpace(record.CompletedStoryContractIds[i]))
                     {
                         _completedStoryContractIds.Add(record.CompletedStoryContractIds[i].Trim());
+                    }
+                }
+            }
+
+            _claimedRepeatableContractIds.Clear();
+            if (record.ClaimedRepeatableContractIds != null)
+            {
+                for (int i = 0; i < record.ClaimedRepeatableContractIds.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(record.ClaimedRepeatableContractIds[i]))
+                    {
+                        _claimedRepeatableContractIds.Add(record.ClaimedRepeatableContractIds[i].Trim());
                     }
                 }
             }

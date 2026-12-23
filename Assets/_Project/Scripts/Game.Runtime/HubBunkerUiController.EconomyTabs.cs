@@ -984,7 +984,9 @@ namespace ZSE.Game.Runtime
                 string hint = string.Empty;
                 if (eval.Status == ContractAvailabilityStatus.Completed)
                 {
-                    hint = "✓ Dieser Story-Auftrag ist abgeschlossen.";
+                    hint = def.IsRepeatable
+                        ? "✓ In dieser Rotation abgeschlossen (neue Angebote nach dem nächsten Raid)."
+                        : "✓ Dieser Story-Auftrag ist abgeschlossen.";
                     _traderContractActionHint.AddToClassList("contract-action-hint-done");
                 }
                 else if (eval.Status == ContractAvailabilityStatus.Locked)

@@ -65,6 +65,7 @@ namespace ZSE.Core.Simulation
         public List<SkillRankSaveData> SkillRanks { get; set; } = new List<SkillRankSaveData>();
         public List<ActiveContractState> ActiveContracts { get; set; } = new List<ActiveContractState>();
         public List<string> CompletedStoryContractIds { get; set; } = new List<string>();
+        public List<string> ClaimedRepeatableContractIds { get; set; } = new List<string>();
         public uint ContractRotationSeed { get; set; }
         public int ContractRotationCounter { get; set; }
         public List<ContractDefinitionData> OfferedRepeatableContracts { get; set; } = new List<ContractDefinitionData>();
@@ -206,6 +207,18 @@ namespace ZSE.Core.Simulation
                 }
             }
 
+            var claimedRepeatablesCopy = new List<string>(ClaimedRepeatableContractIds != null ? ClaimedRepeatableContractIds.Count : 0);
+            if (ClaimedRepeatableContractIds != null)
+            {
+                for (int i = 0; i < ClaimedRepeatableContractIds.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(ClaimedRepeatableContractIds[i]))
+                    {
+                        claimedRepeatablesCopy.Add(ClaimedRepeatableContractIds[i].Trim());
+                    }
+                }
+            }
+
             var offeredRepeatablesCopy = new List<ContractDefinitionData>(OfferedRepeatableContracts != null ? OfferedRepeatableContracts.Count : 0);
             if (OfferedRepeatableContracts != null)
             {
@@ -258,6 +271,7 @@ namespace ZSE.Core.Simulation
                 SkillRanks = skillsCopy,
                 ActiveContracts = activeContractsCopy,
                 CompletedStoryContractIds = completedContractsCopy,
+                ClaimedRepeatableContractIds = claimedRepeatablesCopy,
                 ContractRotationSeed = ContractRotationSeed,
                 ContractRotationCounter = Math.Max(0, ContractRotationCounter),
                 OfferedRepeatableContracts = offeredRepeatablesCopy
@@ -539,6 +553,7 @@ namespace ZSE.Core.Simulation
             target.SkillRanks = session.Profile.ExportSkillRanks();
             target.ActiveContracts = session.Profile.ExportActiveContracts();
             target.CompletedStoryContractIds = session.Profile.ExportCompletedStoryContractIds();
+            target.ClaimedRepeatableContractIds = session.Profile.ExportClaimedRepeatableContractIds();
             target.ContractRotationSeed = session.Profile.ContractRotationSeed != 0u
                 ? session.Profile.ContractRotationSeed
                 : ContractService.DeriveRotationSeed(target.ProfileId);
