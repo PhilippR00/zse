@@ -641,6 +641,80 @@ namespace ZSE.Core.Simulation
             return stacks;
         }
 
+        /// <summary>
+        /// Issue #121: Builds an exact, itemized German HUD/feedback message listing every rolled
+        /// outpost chest reward (name + quantity + Secure tag) and any overflow stacks dropped in front of the chest.
+        /// </summary>
+        public static string FormatLootSummaryDe(
+            IReadOnlyList<OutpostLootStackSpec> addedStacks,
+            IReadOnlyList<OutpostLootStackSpec> overflowStacks,
+            Func<string, string> resolveDisplayName = null)
+        {
+            var addedParts = new List<string>(addedStacks != null ? addedStacks.Count : 0);
+            if (addedStacks != null)
+            {
+                for (int i = 0; i < addedStacks.Count; i++)
+                {
+                    OutpostLootStackSpec st = addedStacks[i];
+                    if (string.IsNullOrWhiteSpace(st.ItemId) || st.Quantity <= 0)
+                    {
+                        continue;
+                    }
+
+                    string name = ResolveItemLabel(st.ItemId, resolveDisplayName);
+                    string secureTag = st.PreferSecure ? " (Secure)" : string.Empty;
+                    addedParts.Add($"{name} x{st.Quantity}{secureTag}");
+                }
+            }
+
+            var overflowParts = new List<string>(overflowStacks != null ? overflowStacks.Count : 0);
+            if (overflowStacks != null)
+            {
+                for (int i = 0; i < overflowStacks.Count; i++)
+                {
+                    OutpostLootStackSpec st = overflowStacks[i];
+                    if (string.IsNullOrWhiteSpace(st.ItemId) || st.Quantity <= 0)
+                    {
+                        continue;
+                    }
+
+                    string name = ResolveItemLabel(st.ItemId, resolveDisplayName);
+                    overflowParts.Add($"{name} x{st.Quantity}");
+                }
+            }
+
+            if (addedParts.Count > 0 && overflowParts.Count > 0)
+            {
+                return $"Außenposten-Truhe geöffnet! Erhalten: {string.Join(", ", addedParts)} · Vor der Truhe abgelegt (Rucksack voll): {string.Join(", ", overflowParts)}";
+            }
+
+            if (addedParts.Count > 0)
+            {
+                return $"Außenposten-Truhe geöffnet! Erhalten: {string.Join(", ", addedParts)}";
+            }
+
+            if (overflowParts.Count > 0)
+            {
+                return $"Außenposten-Truhe geöffnet! Rucksack voll · Vor der Truhe abgelegt: {string.Join(", ", overflowParts)}";
+            }
+
+            return "Außenposten-Truhe geöffnet! (Keine Beute gefunden)";
+        }
+
+        private static string ResolveItemLabel(string itemId, Func<string, string> resolveDisplayName)
+        {
+            if (resolveDisplayName != null)
+            {
+                string resolved = resolveDisplayName(itemId);
+                if (!string.IsNullOrWhiteSpace(resolved))
+                {
+                    return resolved.Trim();
+                }
+            }
+
+            return itemId.Trim();
+        }
+
         private static string RollWeaponMod(int effectiveTier, bool isNight, ref uint rng)
         {
             float wSuppressor = 20f + (effectiveTier * 4.5f) + (isNight ? 12f : 0f);

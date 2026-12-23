@@ -715,29 +715,22 @@ namespace ZSE.Game.Runtime
             _nextNavMeshRebindTime = 0f;
             if (_agent != null)
             {
-                _agent.enabled = true;
-                Vector3 targetSpawnPos = _spawnPosition;
-                if (!_agent.isOnNavMesh)
+                _agent.enabled = false;
+                _agent.baseOffset = 0f;
+                // Issue #129: Validate NavMesh BEFORE enabling NavMeshAgent to prevent
+                // "Failed to create agent because there is no valid NavMesh" warnings.
+                if (NavMesh.SamplePosition(_spawnPosition, out NavMeshHit spawnHit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
                 {
-                    if (NavMesh.SamplePosition(_spawnPosition, out NavMeshHit spawnHit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
+                    Vector3 targetSpawnPos = spawnHit.position;
+                    transform.SetPositionAndRotation(targetSpawnPos, _spawnRotation);
+                    _agent.enabled = true;
+                    if (_agent.isOnNavMesh)
                     {
-                        targetSpawnPos = spawnHit.position;
-                        _agent.enabled = false;
-                        transform.SetPositionAndRotation(targetSpawnPos, _spawnRotation);
-                        _agent.enabled = true;
+                        _agent.Warp(targetSpawnPos);
+                        transform.rotation = _spawnRotation;
+                        _agent.ResetPath();
+                        _agent.isStopped = false;
                     }
-                    else
-                    {
-                        EnsureAgentBoundToNavMesh();
-                    }
-                }
-
-                if (_agent.isOnNavMesh)
-                {
-                    _agent.Warp(targetSpawnPos);
-                    transform.rotation = _spawnRotation;
-                    _agent.ResetPath();
-                    _agent.isStopped = false;
                 }
                 else
                 {
@@ -1444,16 +1437,17 @@ namespace ZSE.Game.Runtime
 
         public bool EnsureAgentBoundToNavMesh()
         {
-            if (_agent == null || !_agent.enabled)
+            if (_agent == null || !IsAuthority || (_state != null && _state.IsDead))
             {
                 return false;
             }
 
-            if (_agent.isOnNavMesh)
+            if (_agent.enabled && _agent.isOnNavMesh)
             {
                 return true;
             }
 
+            // Issue #129: Sample NavMesh BEFORE enabling NavMeshAgent to avoid Unity's invalid-NavMesh creation warnings.
             if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
             {
                 _agent.enabled = false;
@@ -1462,17 +1456,22 @@ namespace ZSE.Game.Runtime
                 return _agent.isOnNavMesh;
             }
 
+            if (_agent.enabled)
+            {
+                _agent.enabled = false;
+            }
+
             return false;
         }
 
         private void ApplyNavigationDecision(RaiderTickDecision decision)
         {
-            if (_agent == null || !_agent.enabled)
+            if (_agent == null)
             {
                 return;
             }
 
-            if (!_agent.isOnNavMesh)
+            if (!_agent.enabled || !_agent.isOnNavMesh)
             {
                 if (Time.time >= _nextNavMeshRebindTime)
                 {

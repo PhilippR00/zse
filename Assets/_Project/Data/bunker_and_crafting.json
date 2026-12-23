@@ -12,21 +12,22 @@
       "tiers": [
         {
           "targetLevel": 2,
-          "requiredPlayerLevel": 2,
-          "creditsCost": 250,
+          "requiredPlayerLevel": 0,
+          "creditsCost": 450,
           "requiredMaterials": [
-            { "itemId": "loot_scrap_metal", "quantity": 2 },
-            { "itemId": "loot_electronics", "quantity": 1 }
+            { "itemId": "loot_scrap_metal", "quantity": 6 },
+            { "itemId": "loot_electronics", "quantity": 3 }
           ],
           "effectSummaryDe": "Schaltet 9mm-Großpackung (×24), 5.56-/7.62-Munition & Waffen-Mods frei."
         },
         {
           "targetLevel": 3,
-          "requiredPlayerLevel": 3,
-          "creditsCost": 480,
+          "requiredPlayerLevel": 0,
+          "creditsCost": 950,
           "requiredMaterials": [
-            { "itemId": "loot_scrap_metal", "quantity": 3 },
-            { "itemId": "loot_electronics", "quantity": 2 }
+            { "itemId": "loot_scrap_metal", "quantity": 12 },
+            { "itemId": "loot_electronics", "quantity": 6 },
+            { "itemId": "loot_vehicle_parts", "quantity": 2 }
           ],
           "effectSummaryDe": "Schaltet 9mm-Dienstpistole, KFZ-Reparatursatz, Profi-Munition & Zielfernrohr frei."
         }
@@ -40,21 +41,23 @@
       "tiers": [
         {
           "targetLevel": 2,
-          "requiredPlayerLevel": 2,
-          "creditsCost": 260,
+          "requiredPlayerLevel": 0,
+          "creditsCost": 480,
           "requiredMaterials": [
-            { "itemId": "loot_med_supplies", "quantity": 2 },
-            { "itemId": "loot_electronics", "quantity": 1 }
+            { "itemId": "loot_med_supplies", "quantity": 5 },
+            { "itemId": "loot_electronics", "quantity": 3 },
+            { "itemId": "loot_scrap_metal", "quantity": 2 }
           ],
           "effectSummaryDe": "Behandlungskosten sinken auf 140 CR · schaltet Medkit-Crafting frei."
         },
         {
           "targetLevel": 3,
-          "requiredPlayerLevel": 3,
-          "creditsCost": 450,
+          "requiredPlayerLevel": 0,
+          "creditsCost": 900,
           "requiredMaterials": [
-            { "itemId": "loot_med_supplies", "quantity": 3 },
-            { "itemId": "loot_electronics", "quantity": 2 }
+            { "itemId": "loot_med_supplies", "quantity": 9 },
+            { "itemId": "loot_electronics", "quantity": 5 },
+            { "itemId": "loot_water_bottle", "quantity": 4 }
           ],
           "effectSummaryDe": "Behandlungskosten sinken auf 90 CR · schaltet Gegenmittel-Synthese frei."
         }
@@ -68,32 +71,34 @@
       "tiers": [
         {
           "targetLevel": 1,
-          "requiredPlayerLevel": 2,
-          "creditsCost": 220,
+          "requiredPlayerLevel": 0,
+          "creditsCost": 400,
           "requiredMaterials": [
-            { "itemId": "loot_scrap_metal", "quantity": 2 },
-            { "itemId": "loot_electronics", "quantity": 1 }
+            { "itemId": "loot_scrap_metal", "quantity": 5 },
+            { "itemId": "loot_electronics", "quantity": 2 }
           ],
           "effectSummaryDe": "Öffnet die Werkstatt-Bucht · Basis für den weiteren Garagen-Ausbau."
         },
         {
           "targetLevel": 2,
-          "requiredPlayerLevel": 3,
-          "creditsCost": 420,
+          "requiredPlayerLevel": 0,
+          "creditsCost": 850,
           "requiredMaterials": [
-            { "itemId": "loot_scrap_metal", "quantity": 3 },
-            { "itemId": "loot_vehicle_parts", "quantity": 1 }
+            { "itemId": "loot_scrap_metal", "quantity": 10 },
+            { "itemId": "loot_electronics", "quantity": 4 },
+            { "itemId": "loot_vehicle_parts", "quantity": 3 }
           ],
           "effectSummaryDe": "Verstärkte Hebebühne · Schaltet die Einsatzfahrzeug-Montage frei."
         },
         {
           "targetLevel": 3,
-          "requiredPlayerLevel": 4,
-          "creditsCost": 700,
+          "requiredPlayerLevel": 0,
+          "creditsCost": 1500,
           "requiredMaterials": [
-            { "itemId": "loot_scrap_metal", "quantity": 4 },
-            { "itemId": "loot_electronics", "quantity": 2 },
-            { "itemId": "loot_vehicle_parts", "quantity": 1 }
+            { "itemId": "loot_scrap_metal", "quantity": 16 },
+            { "itemId": "loot_electronics", "quantity": 7 },
+            { "itemId": "loot_vehicle_parts", "quantity": 5 },
+            { "itemId": "loot_fuel_canister", "quantity": 2 }
           ],
           "effectSummaryDe": "Voll ausgerüsteter Fuhrpark für tiefe Sperrzonen-Expeditionen."
         }
@@ -134,7 +139,7 @@
       "outputItemId": "ammo_9mm",
       "outputQuantity": 12,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 1 }
+        { "itemId": "loot_scrap_metal", "quantity": 2 }
       ]
     },
     {
@@ -185,7 +190,7 @@
       "outputItemId": "med_antidote",
       "outputQuantity": 1,
       "ingredients": [
-        { "itemId": "loot_med_supplies", "quantity": 2 },
+        { "itemId": "loot_med_supplies", "quantity": 3 },
         { "itemId": "loot_electronics", "quantity": 1 },
         { "itemId": "loot_water_bottle", "quantity": 1 }
       ]
@@ -212,7 +217,7 @@
       "outputItemId": "melee_combat_knife",
       "outputQuantity": 1,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 2 }
+        { "itemId": "loot_scrap_metal", "quantity": 4 }
       ]
     },
     {
@@ -224,7 +229,7 @@
       "outputItemId": "melee_machete",
       "outputQuantity": 1,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 3 }
+        { "itemId": "loot_scrap_metal", "quantity": 6 }
       ]
     },
     {
@@ -236,7 +241,7 @@
       "outputItemId": "melee_pipe_wrench",
       "outputQuantity": 1,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 3 }
+        { "itemId": "loot_scrap_metal", "quantity": 5 }
       ]
     },
     {
@@ -248,7 +253,7 @@
       "outputItemId": "ammo_12g",
       "outputQuantity": 8,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 2 }
+        { "itemId": "loot_scrap_metal", "quantity": 3 }
       ]
     },
     {
@@ -260,7 +265,7 @@
       "outputItemId": "ammo_556",
       "outputQuantity": 12,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 2 },
+        { "itemId": "loot_scrap_metal", "quantity": 3 },
         { "itemId": "loot_electronics", "quantity": 1 }
       ]
     },
@@ -286,7 +291,8 @@
       "outputItemId": "mod_extended_mag",
       "outputQuantity": 1,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 3 }
+        { "itemId": "loot_scrap_metal", "quantity": 4 },
+        { "itemId": "loot_electronics", "quantity": 1 }
       ]
     },
     {
@@ -298,7 +304,7 @@
       "outputItemId": "melee_sledgehammer",
       "outputQuantity": 1,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 4 },
+        { "itemId": "loot_scrap_metal", "quantity": 5 },
         { "itemId": "loot_vehicle_parts", "quantity": 1 }
       ]
     },
@@ -311,7 +317,7 @@
       "outputItemId": "mod_suppressor",
       "outputQuantity": 1,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 3 },
+        { "itemId": "loot_scrap_metal", "quantity": 4 },
         { "itemId": "loot_electronics", "quantity": 2 }
       ]
     },
@@ -338,7 +344,7 @@
       "outputItemId": "ammo_762",
       "outputQuantity": 10,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 2 },
+        { "itemId": "loot_scrap_metal", "quantity": 4 },
         { "itemId": "loot_electronics", "quantity": 1 }
       ]
     },
@@ -351,7 +357,8 @@
       "outputItemId": "mod_muzzle_brake",
       "outputQuantity": 1,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 3 }
+        { "itemId": "loot_scrap_metal", "quantity": 5 },
+        { "itemId": "loot_electronics", "quantity": 1 }
       ]
     },
     {
@@ -363,7 +370,7 @@
       "outputItemId": "mod_quick_mag",
       "outputQuantity": 1,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 2 },
+        { "itemId": "loot_scrap_metal", "quantity": 4 },
         { "itemId": "loot_electronics", "quantity": 1 }
       ]
     },
@@ -376,7 +383,7 @@
       "outputItemId": "mod_vertical_grip",
       "outputQuantity": 1,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 2 },
+        { "itemId": "loot_scrap_metal", "quantity": 5 },
         { "itemId": "loot_electronics", "quantity": 1 }
       ]
     },
@@ -403,7 +410,7 @@
       "outputQuantity": 1,
       "ingredients": [
         { "itemId": "loot_scrap_metal", "quantity": 3 },
-        { "itemId": "loot_electronics", "quantity": 1 }
+        { "itemId": "loot_electronics", "quantity": 2 }
       ]
     },
     {
@@ -416,7 +423,7 @@
       "outputQuantity": 10,
       "ingredients": [
         { "itemId": "loot_scrap_metal", "quantity": 3 },
-        { "itemId": "loot_electronics", "quantity": 1 }
+        { "itemId": "loot_electronics", "quantity": 2 }
       ]
     },
     {
@@ -428,7 +435,7 @@
       "outputItemId": "mod_scope_3x",
       "outputQuantity": 1,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 2 },
+        { "itemId": "loot_scrap_metal", "quantity": 3 },
         { "itemId": "loot_electronics", "quantity": 3 }
       ]
     },
@@ -441,8 +448,8 @@
       "outputItemId": "gun_dmr_sks",
       "outputQuantity": 1,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 5 },
-        { "itemId": "loot_electronics", "quantity": 2 },
+        { "itemId": "loot_scrap_metal", "quantity": 6 },
+        { "itemId": "loot_electronics", "quantity": 3 },
         { "itemId": "loot_vehicle_parts", "quantity": 1 }
       ]
     }

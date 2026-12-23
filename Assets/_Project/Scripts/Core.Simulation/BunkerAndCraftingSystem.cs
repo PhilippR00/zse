@@ -22,7 +22,7 @@ namespace ZSE.Core.Simulation
     public sealed class BunkerStationTierData
     {
         public int targetLevel = 1;
-        public int requiredPlayerLevel = 2;
+        public int requiredPlayerLevel = 0;
         public int creditsCost = 250;
         public List<ItemStackData> requiredMaterials = new List<ItemStackData>();
         public string effectSummaryDe = "";
@@ -89,7 +89,7 @@ namespace ZSE.Core.Simulation
             string effectSummaryDe)
         {
             TargetLevel = Math.Clamp(targetLevel, 1, 3);
-            RequiredPlayerLevel = Math.Max(1, requiredPlayerLevel);
+            RequiredPlayerLevel = Math.Max(0, requiredPlayerLevel);
             CreditsCost = Math.Max(0, creditsCost);
             RequiredMaterials = requiredMaterials ?? Array.Empty<ItemStack>();
             EffectSummaryDe = effectSummaryDe ?? string.Empty;
@@ -372,24 +372,25 @@ namespace ZSE.Core.Simulation
                             new BunkerStationTierData
                             {
                                 targetLevel = 2,
-                                requiredPlayerLevel = 2,
-                                creditsCost = 250,
+                                requiredPlayerLevel = 0,
+                                creditsCost = 450,
                                 requiredMaterials = new List<ItemStackData>
                                 {
-                                    new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
-                                    new ItemStackData { itemId = "loot_electronics", quantity = 1 }
+                                    new ItemStackData { itemId = "loot_scrap_metal", quantity = 6 },
+                                    new ItemStackData { itemId = "loot_electronics", quantity = 3 }
                                 },
                                 effectSummaryDe = "Schaltet 9mm-Großpackung (×24), 5.56-/7.62-Munition & Waffen-Mods frei."
                             },
                             new BunkerStationTierData
                             {
                                 targetLevel = 3,
-                                requiredPlayerLevel = 3,
-                                creditsCost = 480,
+                                requiredPlayerLevel = 0,
+                                creditsCost = 950,
                                 requiredMaterials = new List<ItemStackData>
                                 {
-                                    new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
-                                    new ItemStackData { itemId = "loot_electronics", quantity = 2 }
+                                    new ItemStackData { itemId = "loot_scrap_metal", quantity = 12 },
+                                    new ItemStackData { itemId = "loot_electronics", quantity = 6 },
+                                    new ItemStackData { itemId = "loot_vehicle_parts", quantity = 2 }
                                 },
                                 effectSummaryDe = "Schaltet 9mm-Dienstpistole, KFZ-Reparatursatz, Profi-Munition & Zielfernrohr frei."
                             }
@@ -406,24 +407,26 @@ namespace ZSE.Core.Simulation
                             new BunkerStationTierData
                             {
                                 targetLevel = 2,
-                                requiredPlayerLevel = 2,
-                                creditsCost = 260,
+                                requiredPlayerLevel = 0,
+                                creditsCost = 480,
                                 requiredMaterials = new List<ItemStackData>
                                 {
-                                    new ItemStackData { itemId = "loot_med_supplies", quantity = 2 },
-                                    new ItemStackData { itemId = "loot_electronics", quantity = 1 }
+                                    new ItemStackData { itemId = "loot_med_supplies", quantity = 5 },
+                                    new ItemStackData { itemId = "loot_electronics", quantity = 3 },
+                                    new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 }
                                 },
                                 effectSummaryDe = "Behandlungskosten sinken auf 140 CR · schaltet Medkit-Crafting frei."
                             },
                             new BunkerStationTierData
                             {
                                 targetLevel = 3,
-                                requiredPlayerLevel = 3,
-                                creditsCost = 450,
+                                requiredPlayerLevel = 0,
+                                creditsCost = 900,
                                 requiredMaterials = new List<ItemStackData>
                                 {
-                                    new ItemStackData { itemId = "loot_med_supplies", quantity = 3 },
-                                    new ItemStackData { itemId = "loot_electronics", quantity = 2 }
+                                    new ItemStackData { itemId = "loot_med_supplies", quantity = 9 },
+                                    new ItemStackData { itemId = "loot_electronics", quantity = 5 },
+                                    new ItemStackData { itemId = "loot_water_bottle", quantity = 4 }
                                 },
                                 effectSummaryDe = "Behandlungskosten sinken auf 90 CR · schaltet Gegenmittel-Synthese frei."
                             }
@@ -440,37 +443,39 @@ namespace ZSE.Core.Simulation
                             new BunkerStationTierData
                             {
                                 targetLevel = 1,
-                                requiredPlayerLevel = 2,
-                                creditsCost = 220,
+                                requiredPlayerLevel = 0,
+                                creditsCost = 400,
                                 requiredMaterials = new List<ItemStackData>
                                 {
-                                    new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
-                                    new ItemStackData { itemId = "loot_electronics", quantity = 1 }
+                                    new ItemStackData { itemId = "loot_scrap_metal", quantity = 5 },
+                                    new ItemStackData { itemId = "loot_electronics", quantity = 2 }
                                 },
                                 effectSummaryDe = "Öffnet die Werkstatt-Bucht · Basis für den weiteren Garagen-Ausbau."
                             },
                             new BunkerStationTierData
                             {
                                 targetLevel = 2,
-                                requiredPlayerLevel = 3,
-                                creditsCost = 420,
+                                requiredPlayerLevel = 0,
+                                creditsCost = 850,
                                 requiredMaterials = new List<ItemStackData>
                                 {
-                                    new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
-                                    new ItemStackData { itemId = "loot_vehicle_parts", quantity = 1 }
+                                    new ItemStackData { itemId = "loot_scrap_metal", quantity = 10 },
+                                    new ItemStackData { itemId = "loot_electronics", quantity = 4 },
+                                    new ItemStackData { itemId = "loot_vehicle_parts", quantity = 3 }
                                 },
                                 effectSummaryDe = "Verstärkte Hebebühne · Schaltet die Einsatzfahrzeug-Montage frei."
                             },
                             new BunkerStationTierData
                             {
                                 targetLevel = 3,
-                                requiredPlayerLevel = 4,
-                                creditsCost = 700,
+                                requiredPlayerLevel = 0,
+                                creditsCost = 1500,
                                 requiredMaterials = new List<ItemStackData>
                                 {
-                                    new ItemStackData { itemId = "loot_scrap_metal", quantity = 4 },
-                                    new ItemStackData { itemId = "loot_electronics", quantity = 2 },
-                                    new ItemStackData { itemId = "loot_vehicle_parts", quantity = 1 }
+                                    new ItemStackData { itemId = "loot_scrap_metal", quantity = 16 },
+                                    new ItemStackData { itemId = "loot_electronics", quantity = 7 },
+                                    new ItemStackData { itemId = "loot_vehicle_parts", quantity = 5 },
+                                    new ItemStackData { itemId = "loot_fuel_canister", quantity = 2 }
                                 },
                                 effectSummaryDe = "Voll ausgerüsteter Fuhrpark für tiefe Sperrzonen-Expeditionen."
                             }
@@ -518,7 +523,7 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 12,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 1 }
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 }
                         }
                     },
                     new CraftingRecipeData
@@ -577,7 +582,7 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 1,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_med_supplies", quantity = 2 },
+                            new ItemStackData { itemId = "loot_med_supplies", quantity = 3 },
                             new ItemStackData { itemId = "loot_electronics", quantity = 1 },
                             new ItemStackData { itemId = "loot_water_bottle", quantity = 1 }
                         }
@@ -608,7 +613,7 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 1,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 }
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 4 }
                         }
                     },
                     new CraftingRecipeData
@@ -622,7 +627,7 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 1,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 }
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 6 }
                         }
                     },
                     new CraftingRecipeData
@@ -636,7 +641,7 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 1,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 }
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 5 }
                         }
                     },
                     new CraftingRecipeData
@@ -650,7 +655,7 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 8,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 }
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 }
                         }
                     },
                     new CraftingRecipeData
@@ -664,7 +669,7 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 12,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
                             new ItemStackData { itemId = "loot_electronics", quantity = 1 }
                         }
                     },
@@ -694,7 +699,8 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 1,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 }
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 4 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 1 }
                         }
                     },
                     new CraftingRecipeData
@@ -708,7 +714,7 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 1,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 4 },
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 5 },
                             new ItemStackData { itemId = "loot_vehicle_parts", quantity = 1 }
                         }
                     },
@@ -723,7 +729,7 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 1,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 4 },
                             new ItemStackData { itemId = "loot_electronics", quantity = 2 }
                         }
                     },
@@ -754,7 +760,7 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 10,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 4 },
                             new ItemStackData { itemId = "loot_electronics", quantity = 1 }
                         }
                     },
@@ -769,7 +775,8 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 1,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 }
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 5 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 1 }
                         }
                     },
                     new CraftingRecipeData
@@ -783,7 +790,7 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 1,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 4 },
                             new ItemStackData { itemId = "loot_electronics", quantity = 1 }
                         }
                     },
@@ -798,7 +805,7 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 1,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 5 },
                             new ItemStackData { itemId = "loot_electronics", quantity = 1 }
                         }
                     },
@@ -829,7 +836,7 @@ namespace ZSE.Core.Simulation
                         ingredients = new List<ItemStackData>
                         {
                             new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
-                            new ItemStackData { itemId = "loot_electronics", quantity = 1 }
+                            new ItemStackData { itemId = "loot_electronics", quantity = 2 }
                         }
                     },
                     new CraftingRecipeData
@@ -844,7 +851,7 @@ namespace ZSE.Core.Simulation
                         ingredients = new List<ItemStackData>
                         {
                             new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
-                            new ItemStackData { itemId = "loot_electronics", quantity = 1 }
+                            new ItemStackData { itemId = "loot_electronics", quantity = 2 }
                         }
                     },
                     new CraftingRecipeData
@@ -858,7 +865,7 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 1,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
                             new ItemStackData { itemId = "loot_electronics", quantity = 3 }
                         }
                     },
@@ -873,8 +880,8 @@ namespace ZSE.Core.Simulation
                         outputQuantity = 1,
                         ingredients = new List<ItemStackData>
                         {
-                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 5 },
-                            new ItemStackData { itemId = "loot_electronics", quantity = 2 },
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 6 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 3 },
                             new ItemStackData { itemId = "loot_vehicle_parts", quantity = 1 }
                         }
                     }
@@ -896,7 +903,7 @@ namespace ZSE.Core.Simulation
         public int EffectiveCreditsCost { get; }
         public bool MeetsLevelRequirement { get; }
         public bool MeetsMaterialAndCreditsRequirement { get; }
-        public bool CanUpgrade => !IsMaxLevel && NextTier != null && (MeetsLevelRequirement || MeetsMaterialAndCreditsRequirement);
+        public bool CanUpgrade => !IsMaxLevel && NextTier != null && MeetsMaterialAndCreditsRequirement;
         public string StatusMessageDe { get; }
 
         public BunkerUpgradeEvaluation(
@@ -1005,34 +1012,21 @@ namespace ZSE.Core.Simulation
                 ? progressionModifiers.ApplyBunkerAndVehicleCostDiscount(nextTier.CreditsCost)
                 : nextTier.CreditsCost;
 
-            bool meetsLevel = playerLevel >= nextTier.RequiredPlayerLevel;
+            // Issue #118: Station upgrades strictly require materials + credits (no player-level gate or free level bypass).
+            bool meetsLevel = false;
             bool meetsCredits = profile != null && profile.Credits >= effectiveCost;
             bool meetsMats = profile != null && HasAllMaterials(profile, nextTier.RequiredMaterials);
             bool meetsMatAndCredits = meetsCredits && meetsMats;
 
-            string status;
-            if (meetsLevel)
-            {
-                status = string.Format(
+            string status = meetsMatAndCredits
+                ? string.Format(
                     CultureInfo.InvariantCulture,
-                    "Freischaltbar über Spieler-Stufe {0} (kostenfrei)!",
-                    nextTier.RequiredPlayerLevel);
-            }
-            else if (meetsMatAndCredits)
-            {
-                status = string.Format(
+                    "Ausbaubar mit Material + {0} CR!",
+                    effectiveCost)
+                : string.Format(
                     CultureInfo.InvariantCulture,
-                    "Freischaltbar über Material + {0} CR!",
+                    "Benötigt Material + {0} CR.",
                     effectiveCost);
-            }
-            else
-            {
-                status = string.Format(
-                    CultureInfo.InvariantCulture,
-                    "Benötigt Stufe {0} ODER Material + {1} CR.",
-                    nextTier.RequiredPlayerLevel,
-                    effectiveCost);
-            }
 
             return new BunkerUpgradeEvaluation(
                 stationType,
@@ -1068,76 +1062,45 @@ namespace ZSE.Core.Simulation
                 return new BunkerActionResult(false, "Station ist bereits auf maximaler Stufe.", false, eval.CurrentLevel);
             }
 
-            bool useLevelPath;
             if (preferredPath == BunkerUpgradePath.ByPlayerLevel)
             {
-                if (!eval.MeetsLevelRequirement)
-                {
-                    return new BunkerActionResult(
-                        false,
-                        string.Format(CultureInfo.InvariantCulture, "Spieler-Stufe {0} noch nicht erreicht (aktuell St. {1}).",
-                            eval.NextTier.RequiredPlayerLevel, eval.PlayerLevel),
-                        false,
-                        eval.CurrentLevel);
-                }
-
-                useLevelPath = true;
-            }
-            else if (preferredPath == BunkerUpgradePath.ByMaterialsAndCredits)
-            {
-                if (!eval.MeetsMaterialAndCreditsRequirement)
-                {
-                    return new BunkerActionResult(false, "Material oder Credits für den Ausbau fehlen.", false, eval.CurrentLevel);
-                }
-
-                useLevelPath = false;
-            }
-            else
-            {
-                if (eval.MeetsLevelRequirement)
-                {
-                    useLevelPath = true;
-                }
-                else if (eval.MeetsMaterialAndCreditsRequirement)
-                {
-                    useLevelPath = false;
-                }
-                else
-                {
-                    return new BunkerActionResult(false, eval.StatusMessageDe, false, eval.CurrentLevel);
-                }
+                return new BunkerActionResult(
+                    false,
+                    "Stufen-Ausbau deaktiviert — Stationen benötigen Materialien und Credits.",
+                    false,
+                    eval.CurrentLevel);
             }
 
-            if (!useLevelPath)
+            if (!eval.MeetsMaterialAndCreditsRequirement)
             {
-                profile.ReconcileStashGridWithLegacyContainer();
-                if (!HasAllMaterials(profile, eval.NextTier.RequiredMaterials) || profile.Credits < eval.EffectiveCreditsCost)
-                {
-                    return new BunkerActionResult(false, "Material oder Credits fehlen.", false, eval.CurrentLevel);
-                }
+                return new BunkerActionResult(false, "Material oder Credits für den Ausbau fehlen.", false, eval.CurrentLevel);
+            }
 
-                // Atomic commit of materials + credits
-                if (!profile.TrySpendCredits(eval.EffectiveCreditsCost))
-                {
-                    return new BunkerActionResult(false, "Nicht genug Credits.", false, eval.CurrentLevel);
-                }
+            profile.ReconcileStashGridWithLegacyContainer();
+            if (!HasAllMaterials(profile, eval.NextTier.RequiredMaterials) || profile.Credits < eval.EffectiveCreditsCost)
+            {
+                return new BunkerActionResult(false, "Material oder Credits fehlen.", false, eval.CurrentLevel);
+            }
 
-                for (int i = 0; i < eval.NextTier.RequiredMaterials.Count; i++)
-                {
-                    ItemStack req = eval.NextTier.RequiredMaterials[i];
-                    profile.TryRemoveFromStash(req.ItemId, req.Quantity);
-                }
+            // Atomic commit of materials + credits
+            if (!profile.TrySpendCredits(eval.EffectiveCreditsCost))
+            {
+                return new BunkerActionResult(false, "Nicht genug Credits.", false, eval.CurrentLevel);
+            }
+
+            for (int i = 0; i < eval.NextTier.RequiredMaterials.Count; i++)
+            {
+                ItemStack req = eval.NextTier.RequiredMaterials[i];
+                profile.TryRemoveFromStash(req.ItemId, req.Quantity);
             }
 
             int newLevel = eval.NextTier.TargetLevel;
             profile.SetBunkerStationLevel(stationType, newLevel);
 
             string stationName = def != null ? def.DisplayName : stationType.ToString();
-            string msg = useLevelPath
-                ? string.Format(CultureInfo.InvariantCulture, "{0} auf Stufe {1} ausgebaut (Stufen-Freischaltung).", stationName, newLevel)
-                : string.Format(CultureInfo.InvariantCulture, "{0} auf Stufe {1} ausgebaut (-{2} CR & Material).", stationName, newLevel, eval.EffectiveCreditsCost);
+            string msg = string.Format(CultureInfo.InvariantCulture, "{0} auf Stufe {1} ausgebaut (-{2} CR & Material).", stationName, newLevel, eval.EffectiveCreditsCost);
 
-            return new BunkerActionResult(true, msg, useLevelPath, newLevel);
+            return new BunkerActionResult(true, msg, usedLevelPath: false, newLevel);
         }
 
         public static VehicleUnlockEvaluation EvaluateVehicleUnlock(

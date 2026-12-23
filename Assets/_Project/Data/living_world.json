@@ -67,7 +67,7 @@
   "raiderOutpostCandidatePoolMin": 3,
   "raiderOutpostCandidatePoolMax": 5,
   "raiderTripwireNoiseRadiusMeters": 45.0,
-  "raiderRoamingSquadCountMin": 1,
-  "raiderRoamingSquadCountMax": 2,
+  "raiderRoamingSquadCountMin": 0,
+  "raiderRoamingSquadCountMax": 0,
   "raiderMaxSpotLights": 5
 }

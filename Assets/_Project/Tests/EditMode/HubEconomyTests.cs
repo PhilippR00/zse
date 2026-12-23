@@ -127,42 +127,57 @@ namespace ZSE.Tests.EditMode
             BunkerActionResult wbFail = BunkerProgressionService.TryUpgradeStation(profile, BunkerStationType.Workbench, bunkerCfg);
             Assert.That(wbFail.Succeeded, Is.False);
 
-            // Upgrade Workbench 1 -> 2 via Materials + Credits (before reaching Player Level 2!)
-            profile.AddToStash("loot_scrap_metal", 2);
-            profile.AddToStash("loot_electronics", 1);
-            int creditsBeforeWb = profile.Credits; // 450 CR
+            // Upgrade Workbench 1 -> 2 strictly via Materials + Credits (Player Level 50 alone must NOT unlock!)
+            profile.AddXp(PlayerLevelCurve.Default.GetTotalXpForLevel(50));
+            BunkerActionResult wbByLevel = BunkerProgressionService.TryUpgradeStation(profile, BunkerStationType.Workbench, bunkerCfg, BunkerUpgradePath.ByPlayerLevel);
+            Assert.That(wbByLevel.Succeeded, Is.False);
+
+            BunkerStationTier wb2 = bunkerCfg.GetStation(BunkerStationType.Workbench).GetTierForTargetLevel(2);
+            foreach (ItemStack req in wb2.RequiredMaterials)
+            {
+                profile.AddToStash(req.ItemId, req.Quantity);
+            }
+            profile.AddCredits(wb2.CreditsCost);
+            int creditsBeforeWb = profile.Credits;
             BunkerActionResult wbOk = BunkerProgressionService.TryUpgradeStation(profile, BunkerStationType.Workbench, bunkerCfg, BunkerUpgradePath.ByMaterialsAndCredits);
             Assert.That(wbOk.Succeeded, Is.True);
             Assert.That(wbOk.UsedLevelPath, Is.False);
             Assert.That(profile.BunkerWorkbenchLevel, Is.EqualTo(2));
-            Assert.That(profile.Credits, Is.EqualTo(creditsBeforeWb - 250));
+            Assert.That(profile.Credits, Is.EqualTo(creditsBeforeWb - wb2.CreditsCost));
             Assert.That(profile.Stash.GetCount("loot_scrap_metal"), Is.EqualTo(0));
             Assert.That(profile.Stash.GetCount("loot_electronics"), Is.EqualTo(0));
 
-            // Upgrade Medbay 1 -> 2 -> 3 via Player Level (progressive curve Lv 3 = 1550 XP): consumes 0 credits & 0 materials!
-            profile.AddXp(PlayerLevelCurve.Default.GetTotalXpForLevel(3));
-            Assert.That(bunkerCfg.ComputePlayerLevel(profile.Xp), Is.EqualTo(3));
+            // Upgrade Medbay 1 -> 2 -> 3 via Materials + Credits (level-path is disabled per Issue #118)
+            BunkerStationTier med2Tier = bunkerCfg.GetStation(BunkerStationType.Medbay).GetTierForTargetLevel(2);
+            BunkerStationTier med3Tier = bunkerCfg.GetStation(BunkerStationType.Medbay).GetTierForTargetLevel(3);
+            foreach (ItemStack req in med2Tier.RequiredMaterials) profile.AddToStash(req.ItemId, req.Quantity);
+            foreach (ItemStack req in med3Tier.RequiredMaterials) profile.AddToStash(req.ItemId, req.Quantity);
+            profile.AddCredits(med2Tier.CreditsCost + med3Tier.CreditsCost);
             int creditsBeforeMed = profile.Credits;
 
-            BunkerActionResult med2 = BunkerProgressionService.TryUpgradeStation(profile, BunkerStationType.Medbay, bunkerCfg, BunkerUpgradePath.ByPlayerLevel);
+            Assert.That(BunkerProgressionService.TryUpgradeStation(profile, BunkerStationType.Medbay, bunkerCfg, BunkerUpgradePath.ByPlayerLevel).Succeeded, Is.False);
+
+            BunkerActionResult med2 = BunkerProgressionService.TryUpgradeStation(profile, BunkerStationType.Medbay, bunkerCfg, BunkerUpgradePath.ByMaterialsAndCredits);
             Assert.That(med2.Succeeded, Is.True);
-            Assert.That(med2.UsedLevelPath, Is.True);
+            Assert.That(med2.UsedLevelPath, Is.False);
             Assert.That(profile.BunkerMedbayLevel, Is.EqualTo(2));
             Assert.That(bunkerCfg.GetHubTreatmentCostCredits(profile.BunkerMedbayLevel), Is.EqualTo(140));
 
-            BunkerActionResult med3 = BunkerProgressionService.TryUpgradeStation(profile, BunkerStationType.Medbay, bunkerCfg, BunkerUpgradePath.ByPlayerLevel);
+            BunkerActionResult med3 = BunkerProgressionService.TryUpgradeStation(profile, BunkerStationType.Medbay, bunkerCfg, BunkerUpgradePath.ByMaterialsAndCredits);
             Assert.That(med3.Succeeded, Is.True);
+            Assert.That(med3.UsedLevelPath, Is.False);
             Assert.That(profile.BunkerMedbayLevel, Is.EqualTo(3));
             Assert.That(bunkerCfg.GetHubTreatmentCostCredits(profile.BunkerMedbayLevel), Is.EqualTo(90));
-            Assert.That(profile.Credits, Is.EqualTo(creditsBeforeMed), "Level-path upgrade must not deduct credits.");
+            Assert.That(profile.Credits, Is.EqualTo(creditsBeforeMed - med2Tier.CreditsCost - med3Tier.CreditsCost));
 
             // Verify Medbay treatment discount works in HubRaidSession
+            int creditsAfterMed = profile.Credits;
             profile.SetInfectedInHub(true);
             int reducedCost = bunkerCfg.GetHubTreatmentCostCredits(profile.BunkerMedbayLevel);
             Assert.That(reducedCost, Is.EqualTo(90));
             Assert.That(session.TryPayHubTreatment(reducedCost), Is.True);
             Assert.That(profile.IsInfectedInHub, Is.False);
-            Assert.That(profile.Credits, Is.EqualTo(creditsBeforeMed - 90));
+            Assert.That(profile.Credits, Is.EqualTo(creditsAfterMed - 90));
 
             // Vehicle unlock blocked while Garage < 2
             profile.AddCredits(1500);
@@ -174,7 +189,13 @@ namespace ZSE.Tests.EditMode
             Assert.That(vehBlocked.Succeeded, Is.False);
             Assert.That(profile.VehicleUnlocked, Is.False);
 
-            // Upgrade Garage 0 -> 1 (still blocked for Vehicle!) -> 2 (via Level path at Lv 3), then unlock Vehicle!
+            // Upgrade Garage 0 -> 1 (still blocked for Vehicle!) -> 2 via Materials + Credits, then unlock Vehicle!
+            BunkerStationTier gar1Tier = bunkerCfg.GetStation(BunkerStationType.Garage).GetTierForTargetLevel(1);
+            BunkerStationTier gar2Tier = bunkerCfg.GetStation(BunkerStationType.Garage).GetTierForTargetLevel(2);
+            foreach (ItemStack req in gar1Tier.RequiredMaterials) profile.AddToStash(req.ItemId, req.Quantity);
+            foreach (ItemStack req in gar2Tier.RequiredMaterials) profile.AddToStash(req.ItemId, req.Quantity);
+            profile.AddCredits(gar1Tier.CreditsCost + gar2Tier.CreditsCost);
+
             BunkerActionResult gar1 = BunkerProgressionService.TryUpgradeStation(profile, BunkerStationType.Garage, bunkerCfg);
             Assert.That(gar1.Succeeded, Is.True);
             Assert.That(profile.BunkerGarageLevel, Is.EqualTo(1));
@@ -230,8 +251,8 @@ namespace ZSE.Tests.EditMode
             var session = new HubRaidSession(itemsCfg);
             PlayerProfileState profile = session.Profile;
 
-            // Craft 9mm small ammo (Workbench St. 1)
-            profile.AddToStash("loot_scrap_metal", 6);
+            // Craft 9mm small ammo (Workbench St. 1, 2 scrap per Issue #119 anti-arbitrage balancing)
+            profile.AddToStash("loot_scrap_metal", 7);
             profile.AddToStash("loot_electronics", 2);
             int ammoBefore = profile.Stash.GetCount("ammo_9mm");
 

@@ -376,6 +376,8 @@ public static class WorldCompilerEditor
         Light primaryBeaconLight = null;
         var v4TerraceCandidates = isPipelineV4 ? new List<V4TerraceCandidate>() : null;
         var exteriorDoorPositions = new List<Vector2>();
+        var verifiedFacadeAnchors = isPipelineV4 ? new List<(Vector3 pos, float yawDeg, bool isCorner)>() : null;
+        var v4PavedFootprintObbs = isPipelineV4 ? new List<WorldObb2D>(512) : null;
 
         for (int i = 0; i < poisList.Count; i++)
         {
@@ -404,7 +406,9 @@ public static class WorldCompilerEditor
                 ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal,
                 isPipelineV4: isPipelineV4, roadPolylines: roadPolylines,
                 outTerraceCandidates: collectPoiTerrace ? v4TerraceCandidates : null,
-                outExteriorDoors: exteriorDoorPositions);
+                outExteriorDoors: exteriorDoorPositions,
+                outFacadeAnchors: verifiedFacadeAnchors,
+                outFootprintObbs: v4PavedFootprintObbs);
             totalModules += mods;
             totalLootCrates += crates;
             totalBuildings++;
@@ -455,7 +459,9 @@ public static class WorldCompilerEditor
                     roadPolylines: roadPolylines,
                     ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal,
                     outTerraceCandidates: v4TerraceCandidates,
-                    outExteriorDoors: exteriorDoorPositions);
+                    outExteriorDoors: exteriorDoorPositions,
+                    outFacadeAnchors: verifiedFacadeAnchors,
+                    outFootprintObbs: v4PavedFootprintObbs);
                 totalModules += aMods;
                 totalLootCrates += aCrates;
                 totalWalkableArchetypes++;
@@ -491,7 +497,8 @@ public static class WorldCompilerEditor
             outV4AccessDriveways: v4AccessDriveways, outV4TerracePolygons: v4TerracePolygons,
             v4TerraceCandidates: v4TerraceCandidates,
             exteriorDoors: exteriorDoorPositions,
-            sectorFeatures: sectorFeatures);
+            sectorFeatures: sectorFeatures,
+            v4PavedFootprintObbs: v4PavedFootprintObbs);
 
         // 5b. Paint residential driveways onto Terrain alphamap & populate strict Grass-Only batched 3D Ground-Cover (0 Terrain Detail white glitches!)
         ApplyDrivewaySplatAndTerrainDetails(
@@ -517,7 +524,8 @@ public static class WorldCompilerEditor
                 v4AccessDriveways: v4AccessDriveways,
                 poiRects: poiRects,
                 sectorFeatures: sectorFeatures,
-                exteriorDoors: exteriorDoorPositions);
+                exteriorDoors: exteriorDoorPositions,
+                verifiedFacadeAnchors: verifiedFacadeAnchors);
             ApplyDistanceCullingAndShadowDiscipline(dressingRoot.transform);
         }
 
@@ -532,8 +540,9 @@ public static class WorldCompilerEditor
         // 7. Ambient Street Patrol Zombies (gives streets immediate life while POI interiors stream dynamically!)
         int patrolCount = SpawnAmbientStreetPatrols(streetPatrolsRoot.transform, world, terrain, worldSeed, sectorFeatures);
 
-        // 7b. Hostile Human Raider Patrols (3-Faction Sandbox: Player <-> Raiders <-> Zombies)
-        int raiderCount = SpawnRaiderPatrols(raiderPatrolsRoot.transform, world, terrain, worldSeed, sectorFeatures, placementRegistry);
+        // 7b. Issue #124: Raiders spawn exclusively in Raider Outposts at runtime (no baked random RaiderPatrol_* enemies).
+        // Empty RaiderPatrolEnemies root is retained so NavMeshSurface ordering contract (Issue #73) stays deterministic.
+        int raiderCount = 0;
 
         // 8. Wire LargeMapWorldRuntime (POI distance streaming + Random Hordes + 4 Sector Player Spawns + Seeded Outdoor/Loose World Loot Pools)
         BuildWorldLootAnchorPools(
@@ -4083,7 +4092,9 @@ public static class WorldCompilerEditor
         int overrideMinEnemies = -1,
         int overrideMaxEnemies = -1,
         List<V4TerraceCandidate> outTerraceCandidates = null,
-        List<Vector2> outExteriorDoors = null)
+        List<Vector2> outExteriorDoors = null,
+        List<(Vector3 pos, float yawDeg, bool isCorner)> outFacadeAnchors = null,
+        List<WorldObb2D> outFootprintObbs = null)
     {
         string buildingId = Str(data["buildingId"]);
         var placement = (Dictionary<string, object>)data["worldPlacement"];
@@ -4218,6 +4229,47 @@ public static class WorldCompilerEditor
             {
                 MarkStaticModule(plinthGo);
                 MarkNotWalkableNavMeshModifier(plinthGo);
+            }
+
+            // Issue #130 (L-/U-shape alcoves): Record exact occupied Floor-0 cell strips (merged per row by identical S/N exposure)
+            // instead of the coarse outer bounding box so PavedZones fill every walkable L-/U-cutout flush to every exterior wall!
+            if (outFootprintObbs != null)
+            {
+                const float fpInset = 0.10f;
+                const float seamOverlap = 0.02f;
+                Vector3 rightW = buildingRoot.transform.right;
+                for (int rz = 0; rz < gd; rz++)
+                {
+                    int rx = 0;
+                    while (rx < gw)
+                    {
+                        if (f0Tiles[rz][rx] == "0") { rx++; continue; }
+                        bool outS = rz == 0 || f0Tiles[rz - 1][rx] == "0";
+                        bool outN = rz == gd - 1 || f0Tiles[rz + 1][rx] == "0";
+                        bool outW = rx == 0 || f0Tiles[rz][rx - 1] == "0";
+                        int startX = rx;
+                        while (rx + 1 < gw && f0Tiles[rz][rx + 1] != "0")
+                        {
+                            bool nextOutS = rz == 0 || f0Tiles[rz - 1][rx + 1] == "0";
+                            bool nextOutN = rz == gd - 1 || f0Tiles[rz + 1][rx + 1] == "0";
+                            if (nextOutS != outS || nextOutN != outN) break;
+                            rx++;
+                        }
+                        int endX = rx;
+                        bool outE = endX == gw - 1 || f0Tiles[rz][endX + 1] == "0";
+
+                        float lx0 = ox + startX * cs + (outW ? fpInset : -seamOverlap);
+                        float lx1 = ox + (endX + 1) * cs - (outE ? fpInset : -seamOverlap);
+                        float lz0 = oz + rz * cs + (outS ? fpInset : -seamOverlap);
+                        float lz1 = oz + (rz + 1) * cs - (outN ? fpInset : -seamOverlap);
+                        if (lx1 > lx0 + 0.02f && lz1 > lz0 + 0.02f)
+                        {
+                            Vector3 cw = buildingRoot.transform.TransformPoint(new Vector3(0.5f * (lx0 + lx1), 0f, 0.5f * (lz0 + lz1)));
+                            outFootprintObbs.Add(new WorldObb2D(cw.x, cw.z, 0.5f * (lx1 - lx0), 0.5f * (lz1 - lz0), rightW.x, rightW.z));
+                        }
+                        rx++;
+                    }
+                }
             }
         }
 
@@ -4445,6 +4497,18 @@ public static class WorldCompilerEditor
                             ApplyModularWallSlots(wall, floorExtMat, roomWallMat, windowFrameMat, intTrimMat);
                             MarkStaticModule(wall);
                             moduleCount++;
+
+                            // Issue #128: Record ONLY actual ground-floor solid exterior walls (never L-cutouts, doors, or windows) for ivy.
+                            if (isPipelineV4 && floorIdx == 0 && outFacadeAnchors != null && string.IsNullOrEmpty(opKind))
+                            {
+                                Vector3 outDirLocal = -(edgeRot * Vector3.forward);
+                                Vector3 ivyWorldPos = buildingRoot.transform.TransformPoint(edgeLocal + outDirLocal * 0.142f);
+                                ivyWorldPos.y = terrain != null
+                                    ? Mathf.Min(ivyWorldPos.y, terrain.SampleHeight(new Vector3(ivyWorldPos.x, 0f, ivyWorldPos.z)))
+                                    : (ivyWorldPos.y - 0.04f);
+                                float ivyYaw = buildingRoot.transform.eulerAngles.y + kv.Value.rotY;
+                                outFacadeAnchors.Add((ivyWorldPos, ivyYaw, false));
+                            }
 
                             if (opKind == "D_EXT")
                             {
@@ -4759,10 +4823,14 @@ public static class WorldCompilerEditor
                         float px = ox + vx * cs;
                         float pz = oz + vz * cs;
                         float offX = 0f, offZ = 0f;
+                        float cornerYaw = 0f;
                         if (occ == 1)
                         {
                             offX = (se || ne) ? -0.03f : 0.03f;
                             offZ = (nw || ne) ? -0.03f : 0.03f;
+                            // Orient corner accessories outward along the exact convex corner bisector (Blender +X/+Y -> Unity -X/-Z):
+                            // SW(ne)=0°, NW(se)=90°, NE(sw)=180°, SE(nw)=270°.
+                            cornerYaw = ne ? 0f : (se ? 90f : (sw ? 180f : 270f));
                         }
                         Vector3 cornerPos = new Vector3(px + offX, fy, pz + offZ);
                         GameObject pillar = SpawnModule($"{ModRoot}/Mod_CornerPillar_{extVariant}.fbx", $"Corner_{cornerIdx}", floorNode.transform, cornerPos, Quaternion.identity, mats, addCollider: false);
@@ -4772,11 +4840,32 @@ public static class WorldCompilerEditor
 
                         if (accentDownspouts && occ == 1 && downspoutsPlaced < 2 && ((vx == 0 && vz == 0) || (vx == gw && vz == gd) || (vx == 0 && vz == gd) || (vx == gw && vz == 0)))
                         {
-                            float dsX = offX < 0f ? -0.18f : 0.18f;
-                            float dsZ = offZ < 0f ? -0.18f : 0.18f;
-                            GameObject ds = SpawnModule($"{ModRoot}/Mod_CornerDownspout_3_5m.fbx", $"Downspout_{cornerIdx}", floorNode.transform, cornerPos + new Vector3(dsX, 0f, dsZ), Quaternion.identity, mats, addCollider: false);
+                            float dsX = offX < 0f ? -0.175f : 0.175f;
+                            float dsZ = offZ < 0f ? -0.175f : 0.175f;
+                            GameObject ds = SpawnModule($"{ModRoot}/Mod_CornerDownspout_3_5m.fbx", $"Downspout_{cornerIdx}", floorNode.transform, new Vector3(px + dsX, fy, pz + dsZ), Quaternion.Euler(0f, cornerYaw, 0f), mats, addCollider: false);
                             MarkStaticModule(ds);
                             downspoutsPlaced++;
+                        }
+
+                        // Issue #128: Record ONLY actual occ==1 convex ground-floor corners whose two adjacent walls are solid (no door/window).
+                        if (floorIdx == 0 && occ == 1 && outFacadeAnchors != null)
+                        {
+                            int tileX = (se || ne) ? vx : vx - 1;
+                            int tileZ = (nw || ne) ? vz : vz - 1;
+                            string dirX = (se || ne) ? "W" : "E";
+                            string dirZ = (nw || ne) ? "S" : "N";
+                            bool solidX = !openings.ContainsKey((tileX, tileZ, dirX));
+                            bool solidZ = !openings.ContainsKey((tileX, tileZ, dirZ));
+                            if (solidX && solidZ)
+                            {
+                                float ix = offX < 0f ? -0.142f : 0.142f;
+                                float iz = offZ < 0f ? -0.142f : 0.142f;
+                                Vector3 ivyCornerWorld = buildingRoot.transform.TransformPoint(new Vector3(px + ix, fy, pz + iz));
+                                ivyCornerWorld.y = terrain != null
+                                    ? Mathf.Min(ivyCornerWorld.y, terrain.SampleHeight(new Vector3(ivyCornerWorld.x, 0f, ivyCornerWorld.z)))
+                                    : (ivyCornerWorld.y - 0.04f);
+                                outFacadeAnchors.Add((ivyCornerWorld, buildingRoot.transform.eulerAngles.y + cornerYaw, true));
+                            }
                         }
                         cornerIdx++;
                     }
@@ -4801,8 +4890,8 @@ public static class WorldCompilerEditor
                     // Vertical corner downspouts at two diagonally opposite outer corners (0=SW, 3=NE)
                     if (accentDownspouts && (c == 0 || c == 3))
                     {
-                        Vector3 dsOff = c == 0 ? new Vector3(-0.18f, 0f, -0.18f) : new Vector3(0.18f, 0f, 0.18f);
-                        GameObject ds = SpawnModule($"{ModRoot}/Mod_CornerDownspout_3_5m.fbx", $"Downspout_{c}", floorNode.transform, corners[c] + dsOff, Quaternion.identity, mats, addCollider: false);
+                        Vector3 dsOff = c == 0 ? new Vector3(-0.145f, 0f, -0.145f) : new Vector3(0.145f, 0f, 0.145f);
+                        GameObject ds = SpawnModule($"{ModRoot}/Mod_CornerDownspout_3_5m.fbx", $"Downspout_{c}", floorNode.transform, corners[c] + dsOff, Quaternion.Euler(0f, c == 0 ? 0f : 180f, 0f), mats, addCollider: false);
                         MarkStaticModule(ds);
                     }
                 }
@@ -5185,7 +5274,9 @@ public static class WorldCompilerEditor
         ref int techStandardOrdinal,
         ref int supplyCrateOrdinal,
         List<V4TerraceCandidate> outTerraceCandidates = null,
-        List<Vector2> outExteriorDoors = null)
+        List<Vector2> outExteriorDoors = null,
+        List<(Vector3 pos, float yawDeg, bool isCorner)> outFacadeAnchors = null,
+        List<WorldObb2D> outFootprintObbs = null)
     {
         string instId = Str(inst["id"]);
         var centerArr = (List<object>)inst["center"];
@@ -5244,7 +5335,9 @@ public static class WorldCompilerEditor
             overrideMinEnemies: minE,
             overrideMaxEnemies: maxE,
             outTerraceCandidates: outTerraceCandidates,
-            outExteriorDoors: outExteriorDoors);
+            outExteriorDoors: outExteriorDoors,
+            outFacadeAnchors: outFacadeAnchors,
+            outFootprintObbs: outFootprintObbs);
 
         if (root != null)
         {
@@ -7845,7 +7938,8 @@ public static class WorldCompilerEditor
         List<Vector2[]> outV4TerracePolygons = null,
         List<V4TerraceCandidate> v4TerraceCandidates = null,
         List<Vector2> exteriorDoors = null,
-        SectorFeaturesData sectorFeatures = null)
+        SectorFeaturesData sectorFeatures = null,
+        List<WorldObb2D> v4PavedFootprintObbs = null)
     {
         var rng = new System.Random(seed ^ 0x5E7D2E55);
         float worldSize = Num(world["worldSizeMeters"]);
@@ -9101,7 +9195,7 @@ public static class WorldCompilerEditor
         {
             count += BuildCurbsMeshForRoads(streetNode, roads, terrain, poiRects, drivewayCutouts, outDrivewayPaints, blockedSpecialZones, curbHeight, curbWidth, mats["Mat_CurbGranite"], isPipelineV4 ? v4AccessDriveways : null, v4BuildingObbs, sectorFeatures);
         }
-        count += BuildSharpSurfaceMeshes(streetNode, roads, terrain, poiRects, outDrivewayPaints, outWalkwayPaints, curbWidth, mats, isPipelineV4, v4PavedZonesJson, isPipelineV4 ? v4AccessDriveways : null, outWalkwayPolylines, world, v4BuildingObbs, sectorFeatures);
+        count += BuildSharpSurfaceMeshes(streetNode, roads, terrain, poiRects, outDrivewayPaints, outWalkwayPaints, curbWidth, mats, isPipelineV4, v4PavedZonesJson, isPipelineV4 ? v4AccessDriveways : null, outWalkwayPolylines, world, v4BuildingObbs, sectorFeatures, isPipelineV4 ? v4PavedFootprintObbs : null);
 
         if (isPipelineV4 && v4TerraceCandidates != null && v4TerraceCandidates.Count > 0)
         {
@@ -14961,7 +15055,8 @@ public static class WorldCompilerEditor
         List<(List<Vector2> pts, float halfWidth)> walkwayPolylines = null,
         Dictionary<string, object> world = null,
         List<WorldObb2D> v4BuildingObbs = null,
-        SectorFeaturesData sectorFeatures = null)
+        SectorFeaturesData sectorFeatures = null,
+        List<WorldObb2D> v4PavedFootprintObbs = null)
     {
         string sceneName = EditorSceneManager.GetActiveScene().name;
         int createdMeshes = 0;
@@ -16197,8 +16292,10 @@ public static class WorldCompilerEditor
                 return asphaltMat;
             }
 
-            // Pre-collect exact building footprint OBBs shrunk inward by 0.25m for extra PavedZone interior margin (all meshes are also clipped at 0.10m in SaveAndAttachMesh)
-            var shrunkBuildingObbs = surfaceClipObbs ?? CollectShrunkV4BuildingObbs(world, 0.25f);
+            // Pre-collect exact occupied Floor-0 cell-strip OBBs (inset 0.10m on exposed walls only) so PavedZones fill L-/U-alcoves cleanly!
+            var shrunkBuildingObbs = (v4PavedFootprintObbs != null && v4PavedFootprintObbs.Count > 0)
+                ? v4PavedFootprintObbs
+                : (surfaceClipObbs ?? CollectShrunkV4BuildingObbs(world, 0.25f));
 
             for (int zi = 0; zi < v4PavedZonesJson.Count; zi++)
             {
@@ -16338,35 +16435,188 @@ public static class WorldCompilerEditor
                 var pv = new List<Vector3>(triList.Count * 3);
                 var pu = new List<Vector2>(triList.Count * 3);
                 var ptTris = new List<int>(triList.Count * 3);
+
+                // Issues #127 & #130:
+                // 1) Exact Sutherland-Hodgman exterior clipping against building OBBs (eliminates 1.6m diagonal wall-base holes!).
+                // 2) Adaptive terrain-conforming longest-edge subdivision (eliminates terrain poking through PavedZone on curved pad lips!).
+                static List<Vector2> ClipPolyByObbEdge(List<Vector2> polyIn, float cx, float cz, float nx, float nz, float halfExt, bool keepOutside)
+                {
+                    var res = new List<Vector2>(polyIn.Count + 2);
+                    if (polyIn.Count < 3) return res;
+                    Vector2 prev = polyIn[polyIn.Count - 1];
+                    float prevD = ((prev.x - cx) * nx + (prev.y - cz) * nz) - halfExt;
+                    bool prevIn = keepOutside ? prevD >= -1e-5f : prevD <= 1e-5f;
+                    for (int i = 0; i < polyIn.Count; i++)
+                    {
+                        Vector2 curr = polyIn[i];
+                        float currD = ((curr.x - cx) * nx + (curr.y - cz) * nz) - halfExt;
+                        bool currIn = keepOutside ? currD >= -1e-5f : currD <= 1e-5f;
+                        if (currIn != prevIn)
+                        {
+                            float denom = prevD - currD;
+                            float t = Mathf.Abs(denom) > 1e-7f ? Mathf.Clamp01(prevD / denom) : 0.5f;
+                            res.Add(Vector2.Lerp(prev, curr, t));
+                        }
+                        if (currIn) res.Add(curr);
+                        prev = curr; prevD = currD; prevIn = currIn;
+                    }
+                    return res;
+                }
+
+                static List<(Vector2 a, Vector2 b, Vector2 c)> SubtractObbsFromTri2D(Vector2 ta, Vector2 tb, Vector2 tc, List<WorldObb2D> obbs)
+                {
+                    var pieces = new List<(Vector2 a, Vector2 b, Vector2 c)>(4) { (ta, tb, tc) };
+                    if (obbs == null || obbs.Count == 0) return pieces;
+
+                    for (int bi = 0; bi < obbs.Count && pieces.Count > 0; bi++)
+                    {
+                        WorldObb2D obb = obbs[bi];
+                        var nextPieces = new List<(Vector2 a, Vector2 b, Vector2 c)>(pieces.Count + 4);
+                        for (int pi = 0; pi < pieces.Count; pi++)
+                        {
+                            var tri = pieces[pi];
+                            float triMinX = Mathf.Min(tri.a.x, Mathf.Min(tri.b.x, tri.c.x));
+                            float triMaxX = Mathf.Max(tri.a.x, Mathf.Max(tri.b.x, tri.c.x));
+                            float triMinZ = Mathf.Min(tri.a.y, Mathf.Min(tri.b.y, tri.c.y));
+                            float triMaxZ = Mathf.Max(tri.a.y, Mathf.Max(tri.b.y, tri.c.y));
+                            if (triMaxX < obb.CenterX - obb.BoundingRadius || triMinX > obb.CenterX + obb.BoundingRadius ||
+                                triMaxZ < obb.CenterZ - obb.BoundingRadius || triMinZ > obb.CenterZ + obb.BoundingRadius)
+                            {
+                                nextPieces.Add(tri);
+                                continue;
+                            }
+
+                            var rem = new List<Vector2>(8) { tri.a, tri.b, tri.c };
+                            bool fullyOutside = false;
+                            var edgeSpecs = new (float nx, float nz, float h)[]
+                            {
+                                (obb.AxisXx, obb.AxisXz, obb.HalfX),
+                                (-obb.AxisXx, -obb.AxisXz, obb.HalfX),
+                                (obb.AxisZx, obb.AxisZz, obb.HalfZ),
+                                (-obb.AxisZx, -obb.AxisZz, obb.HalfZ),
+                            };
+                            for (int ei = 0; ei < 4; ei++)
+                            {
+                                var es = edgeSpecs[ei];
+                                bool allOut = true;
+                                for (int vi = 0; vi < rem.Count; vi++)
+                                {
+                                    float d = ((rem[vi].x - obb.CenterX) * es.nx + (rem[vi].y - obb.CenterZ) * es.nz) - es.h;
+                                    if (d < -1e-4f) { allOut = false; break; }
+                                }
+                                if (allOut)
+                                {
+                                    fullyOutside = true;
+                                    break;
+                                }
+                            }
+                            if (fullyOutside)
+                            {
+                                nextPieces.Add(tri);
+                                continue;
+                            }
+
+                            for (int ei = 0; ei < 4 && rem.Count >= 3; ei++)
+                            {
+                                var es = edgeSpecs[ei];
+                                List<Vector2> outPoly = ClipPolyByObbEdge(rem, obb.CenterX, obb.CenterZ, es.nx, es.nz, es.h, keepOutside: true);
+                                for (int fi = 1; fi + 1 < outPoly.Count; fi++)
+                                {
+                                    float area2 = Mathf.Abs((outPoly[fi].x - outPoly[0].x) * (outPoly[fi + 1].y - outPoly[0].y) -
+                                                            (outPoly[fi + 1].x - outPoly[0].x) * (outPoly[fi].y - outPoly[0].y));
+                                    if (area2 >= 2e-4f) nextPieces.Add((outPoly[0], outPoly[fi], outPoly[fi + 1]));
+                                }
+                                rem = ClipPolyByObbEdge(rem, obb.CenterX, obb.CenterZ, es.nx, es.nz, es.h, keepOutside: false);
+                            }
+                        }
+                        pieces = nextPieces;
+                    }
+                    return pieces;
+                }
+
+                void EmitTerrainConformingPavedTri(Vector2 qa, Vector2 qb, Vector2 qc, int depth)
+                {
+                    float area2 = Mathf.Abs((qb.x - qa.x) * (qc.y - qa.y) - (qc.x - qa.x) * (qb.y - qa.y));
+                    if (area2 < 2e-4f) return;
+
+                    float ya = terrain.SampleHeight(new Vector3(qa.x, 0f, qa.y)) + yOff;
+                    float yb = terrain.SampleHeight(new Vector3(qb.x, 0f, qb.y)) + yOff;
+                    float yc = terrain.SampleHeight(new Vector3(qc.x, 0f, qc.y)) + yOff;
+
+                    if (depth > 0)
+                    {
+                        float lab = (qb - qa).sqrMagnitude;
+                        float lbc = (qc - qb).sqrMagnitude;
+                        float lca = (qa - qc).sqrMagnitude;
+                        float maxEdgeSq = Mathf.Max(lab, Mathf.Max(lbc, lca));
+                        if (maxEdgeSq > 0.16f) // > 0.40m edge
+                        {
+                            bool needsSplit = false;
+                            Vector2 mab = 0.5f * (qa + qb);
+                            Vector2 mbc = 0.5f * (qb + qc);
+                            Vector2 mca = 0.5f * (qc + qa);
+                            Vector2 cen = (qa + qb + qc) * (1f / 3f);
+                            if (terrain.SampleHeight(new Vector3(mab.x, 0f, mab.y)) + yOff > 0.5f * (ya + yb) + 0.004f ||
+                                terrain.SampleHeight(new Vector3(mbc.x, 0f, mbc.y)) + yOff > 0.5f * (yb + yc) + 0.004f ||
+                                terrain.SampleHeight(new Vector3(mca.x, 0f, mca.y)) + yOff > 0.5f * (yc + ya) + 0.004f ||
+                                terrain.SampleHeight(new Vector3(cen.x, 0f, cen.y)) + yOff > (ya + yb + yc) * (1f / 3f) + 0.004f)
+                            {
+                                needsSplit = true;
+                            }
+                            if (!needsSplit)
+                            {
+                                Vector2 i0 = qa * 0.6f + qb * 0.2f + qc * 0.2f;
+                                Vector2 i1 = qa * 0.2f + qb * 0.6f + qc * 0.2f;
+                                Vector2 i2 = qa * 0.2f + qb * 0.2f + qc * 0.6f;
+                                if (terrain.SampleHeight(new Vector3(i0.x, 0f, i0.y)) + yOff > ya * 0.6f + yb * 0.2f + yc * 0.2f + 0.004f ||
+                                    terrain.SampleHeight(new Vector3(i1.x, 0f, i1.y)) + yOff > ya * 0.2f + yb * 0.6f + yc * 0.2f + 0.004f ||
+                                    terrain.SampleHeight(new Vector3(i2.x, 0f, i2.y)) + yOff > ya * 0.2f + yb * 0.2f + yc * 0.6f + 0.004f)
+                                {
+                                    needsSplit = true;
+                                }
+                            }
+                            if (needsSplit)
+                            {
+                                if (lab >= lbc && lab >= lca)
+                                {
+                                    EmitTerrainConformingPavedTri(qa, mab, qc, depth - 1);
+                                    EmitTerrainConformingPavedTri(mab, qb, qc, depth - 1);
+                                }
+                                else if (lbc >= lca)
+                                {
+                                    EmitTerrainConformingPavedTri(qa, qb, mbc, depth - 1);
+                                    EmitTerrainConformingPavedTri(qa, mbc, qc, depth - 1);
+                                }
+                                else
+                                {
+                                    EmitTerrainConformingPavedTri(qa, qb, mca, depth - 1);
+                                    EmitTerrainConformingPavedTri(mca, qb, qc, depth - 1);
+                                }
+                                return;
+                            }
+                        }
+                    }
+
+                    EmitClippedTopTri(pv, pu, ptTris, qa, ya, qb, yb, qc, yc, uvScale, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1);
+                }
+
                 foreach (var tr in triList)
                 {
                     // Clip strictly outside every carriageway (main_road, side_street, alley) so pavedZones NEVER overlap asphalt/alleys!
                     Vector2 pa = ProjectPointOutOfRoads(tr.a, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1, targetMargin: 0.02f);
                     Vector2 pb = ProjectPointOutOfRoads(tr.b, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1, targetMargin: 0.02f);
                     Vector2 pc = ProjectPointOutOfRoads(tr.c, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1, targetMargin: 0.02f);
-                    if (shrunkBuildingObbs.Count > 0)
+                    List<(Vector2 a, Vector2 b, Vector2 c)> clippedPieces = SubtractObbsFromTri2D(pa, pb, pc, shrunkBuildingObbs);
+                    for (int ci = 0; ci < clippedPieces.Count; ci++)
                     {
-                        Vector2 cen = (pa + pb + pc) * (1f / 3f);
-                        bool insideBuilding = false;
-                        for (int bi = 0; bi < shrunkBuildingObbs.Count; bi++)
-                        {
-                            WorldObb2D bObb = shrunkBuildingObbs[bi];
-                            if (bObb.ContainsPoint(cen.x, cen.y, margin: 0f))
-                            {
-                                insideBuilding = true;
-                                break;
-                            }
-                        }
-                        if (insideBuilding) continue;
+                        var piece = clippedPieces[ci];
+                        EmitTerrainConformingPavedTri(piece.a, piece.b, piece.c, depth: 6);
                     }
-                    float ya = terrain.SampleHeight(new Vector3(pa.x, 0f, pa.y)) + yOff;
-                    float yb = terrain.SampleHeight(new Vector3(pb.x, 0f, pb.y)) + yOff;
-                    float yc = terrain.SampleHeight(new Vector3(pc.x, 0f, pc.y)) + yOff;
-                    EmitClippedTopTri(pv, pu, ptTris, pa, ya, pb, yb, pc, yc, uvScale, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1);
                 }
 
                 string goName = isNahkauf ? "ParkingLot_Asphalt_3D" : $"PavedZone_{pzId}_3D";
-                SaveAndAttachMesh(goName, $"PavedZone_{pzId}", pv, pu, ptTris, pzMat, addCollider: true, castShadows: false, clipWaterway: true, clipClarifierBasins: true, clipHelipads: true);
+                // clipBuildings: false because triangles are already exactly clipped against shrunkBuildingObbs (zero centroid sawtooth holes!).
+                SaveAndAttachMesh(goName, $"PavedZone_{pzId}", pv, pu, ptTris, pzMat, addCollider: true, castShadows: false, clipWaterway: true, clipClarifierBasins: true, clipBuildings: false, clipHelipads: true);
 
                 // Border curb/edging strips around polygon perimeter (with openings near accessDriveways)
                 var adList = pz.TryGetValue("accessDriveways", out object ado) && ado is List<object> al ? al : null;
@@ -17148,98 +17398,7 @@ public static class WorldCompilerEditor
         return count;
     }
 
-    private static int SpawnRaiderPatrols(
-        Transform raidersRoot,
-        Dictionary<string, object> world,
-        Terrain terrain,
-        int seed,
-        SectorFeaturesData sectorFeatures = null,
-        WorldPlacementRegistry placementRegistry = null)
-    {
-        GameObject raiderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Raider_Hostile.prefab");
-        if (raiderPrefab == null)
-        {
-            return 0;
-        }
-
-        // Keep raiders at least 55m away from all player spawns so raids start with fair tactical breathing room
-        var playerSpawns = new List<Vector2>();
-        foreach (object o in (List<object>)world["playerSpawns"])
-        {
-            var p = (List<object>)((Dictionary<string, object>)o)["position"];
-            playerSpawns.Add(new Vector2(Num(p[0]), Num(p[1])));
-        }
-
-        var rng = new System.Random(seed ^ 0x4A1DE2);
-        var candidates = new List<Vector2>();
-
-        // Prefer road intersections / midpoints and POI perimeters for authentic hostile scavenging patrols
-        var roads = (List<object>)world["roads"];
-        foreach (object ro in roads)
-        {
-            var rd = (Dictionary<string, object>)ro;
-            var pts = (List<object>)rd["points"];
-            for (int i = 0; i < pts.Count - 1; i++)
-            {
-                var a = (List<object>)pts[i];
-                var b = (List<object>)pts[i + 1];
-                float x = Mathf.Lerp(Num(a[0]), Num(b[0]), 0.35f) + 3.2f;
-                float z = Mathf.Lerp(Num(a[1]), Num(b[1]), 0.35f) - 2.8f;
-                candidates.Add(new Vector2(x, z));
-            }
-        }
-
-        var placed = new List<Vector2>();
-        int count = 0;
-        const int targetRaiders = 6;
-
-        for (int i = 0; i < candidates.Count && count < targetRaiders; i++)
-        {
-            Vector2 c = candidates[i];
-            if (IsPointInsideWaterway(c, sectorFeatures, 1.5f) || IsPointInsideClarifierBasin(c, sectorFeatures, 1.5f) || IsPointInSilo(c, sectorFeatures, 1.2f)) continue;
-            // Issue #109: Keep legacy scene raider patrols strictly clear of vehicles, buildings, containers & fences
-            if (placementRegistry != null &&
-                !placementRegistry.CanPlace(WorldObb2D.FromAxisAligned(c.x, c.y, 0.55f, 0.55f), PlacementCategory.StreetProp))
-            {
-                continue;
-            }
-            bool tooCloseSpawn = false;
-            foreach (Vector2 sp in playerSpawns)
-            {
-                if (Vector2.Distance(sp, c) < 55f) { tooCloseSpawn = true; break; }
-            }
-            if (tooCloseSpawn) continue;
-
-            bool tooCloseOther = false;
-            foreach (Vector2 other in placed)
-            {
-                if (Vector2.Distance(other, c) < 62f) { tooCloseOther = true; break; }
-            }
-            if (tooCloseOther) continue;
-
-            float cy = terrain.SampleHeight(new Vector3(c.x, 0f, c.y));
-            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(raiderPrefab, raidersRoot);
-            inst.name = $"RaiderPatrol_{count + 1:00}";
-            inst.transform.position = new Vector3(c.x, cy + 0.05f, c.y);
-            inst.transform.rotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f);
-
-            RaiderEnemyController ctrl = inst.GetComponent<RaiderEnemyController>();
-            if (ctrl != null)
-            {
-                var so = new SerializedObject(ctrl);
-                so.FindProperty("_raiderId").intValue = 2000 + (seed & 0xFF) + count + 1;
-                so.FindProperty("_useRandomStyleFromSeed").boolValue = true;
-                so.FindProperty("_explicitStyle").enumValueIndex = (count % 2 == 0) ? (int)RaiderCombatStyle.FirearmLoud : (int)RaiderCombatStyle.MeleeStealth;
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
-
-            placed.Add(c);
-            count++;
-        }
-
-        return count;
-    }
-
+    // Issue #124: SpawnRaiderPatrols removed — Raiders spawn exclusively inside Raider Outposts at runtime.
     private static void BuildWorldLootAnchorPools(
         Transform envRoot,
         Transform dressingRoot,
@@ -20507,7 +20666,8 @@ public static class WorldCompilerEditor
         List<(float cx, float cz, float hw, float hd)> poiRects = null,
         float curbWidth = 0.28f,
         SectorFeaturesData sectorFeatures = null,
-        List<Vector2> exteriorDoors = null)
+        List<Vector2> exteriorDoors = null,
+        List<(Vector3 pos, float yawDeg, bool isCorner)> verifiedFacadeAnchors = null)
     {
         Transform apocRoot = CreateChild(dressingRoot, "ApocalypseDressing").transform;
         Transform decalRoot = dressingRoot.Find("Decals") ?? CreateChild(dressingRoot, "Decals").transform;
@@ -20716,35 +20876,56 @@ public static class WorldCompilerEditor
             }
         }
 
-        // 2. ~35-50 climbing wall ivy & corner vines flush on POI & walkable house facades (ZERO colliders!)
+        // 2. ~35-46 climbing wall ivy & corner vines strictly on VERIFIED solid exterior wall/corner segments (Issue #128: ZERO floating on L-cutouts!)
         int ivyPlaced = 0;
-        if (hasIvy && world.TryGetValue("pois", out object poisO) && poisO is List<object> poisL)
+        if (hasIvy && verifiedFacadeAnchors != null && verifiedFacadeAnchors.Count > 0)
+        {
+            var placedIvyPts = new List<Vector2>(48);
+            // Deterministically shuffle candidate indices so both POIs and walkable houses receive varied ivy coverage.
+            var anchorOrder = new List<int>(verifiedFacadeAnchors.Count);
+            for (int ai = 0; ai < verifiedFacadeAnchors.Count; ai++) anchorOrder.Add(ai);
+            for (int ai = anchorOrder.Count - 1; ai > 0; ai--)
+            {
+                int swap = rng.Next(ai + 1);
+                int tmp = anchorOrder[ai];
+                anchorOrder[ai] = anchorOrder[swap];
+                anchorOrder[swap] = tmp;
+            }
+
+            const int maxIvy = 46;
+            const float minIvySpacingSq = 7.5f * 7.5f;
+            for (int oi = 0; oi < anchorOrder.Count && ivyPlaced < maxIvy; oi++)
+            {
+                var anc = verifiedFacadeAnchors[anchorOrder[oi]];
+                if (!IsIvyClearOfDoors(anc.pos, 1.8f)) continue;
+                Vector2 p2 = new Vector2(anc.pos.x, anc.pos.z);
+                bool tooClose = false;
+                for (int pi = 0; pi < placedIvyPts.Count; pi++)
+                {
+                    if ((p2 - placedIvyPts[pi]).sqrMagnitude < minIvySpacingSq) { tooClose = true; break; }
+                }
+                if (tooClose) continue;
+
+                string fbx = anc.isCorner ? ivyCornerFbx : ivy2mFbx;
+                GameObject iv = SpawnModule(fbx, $"ApocIvy_{count}", apocRoot, anc.pos, Quaternion.Euler(0f, anc.yawDeg, 0f), mats, false);
+                foreach (Renderer r in iv.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
+                MarkStaticModule(iv);
+                placedIvyPts.Add(p2);
+                ivyPlaced++;
+                count++;
+            }
+        }
+
+        if (world.TryGetValue("pois", out object poisO) && poisO is List<object> poisL)
         {
             foreach (object po in poisL)
             {
-                if (ivyPlaced >= 20) break;
                 var p = (Dictionary<string, object>)po;
                 var cArr = (List<object>)p["center"];
                 var fp = (List<object>)p["footprintMeters"];
                 float cx = Num(cArr[0]); float cz = Num(cArr[1]);
                 float hw = Num(fp[0]) * 0.5f; float hd = Num(fp[1]) * 0.5f;
                 float cy = terrain.SampleHeight(new Vector3(cx, 0f, cz));
-                Vector3 iv1Pos = new Vector3(cx + hw * 0.35f, cy, cz + hd + 0.16f);
-                if (IsIvyClearOfDoors(iv1Pos, 1.8f))
-                {
-                    GameObject iv1 = SpawnModule(ivy2mFbx, $"ApocIvy_{count}", apocRoot, iv1Pos, Quaternion.Euler(0f, 0f, 0f), mats, false);
-                    foreach (Renderer r in iv1.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
-                    MarkStaticModule(iv1); ivyPlaced++; count++;
-                }
-
-                Vector3 iv2Pos = new Vector3(cx - hw - 0.08f, cy, cz + hd + 0.08f);
-                if (IsIvyClearOfDoors(iv2Pos, 1.8f))
-                {
-                    GameObject iv2 = SpawnModule(ivyCornerFbx, $"ApocIvy_{count}", apocRoot, iv2Pos, Quaternion.Euler(0f, 90f, 0f), mats, false);
-                    foreach (Renderer r in iv2.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
-                    MarkStaticModule(iv2); ivyPlaced++; count++;
-                }
-
                 if (string.Equals(Str(p["tier"]), "main", StringComparison.OrdinalIgnoreCase))
                 {
                     SpawnApocDecal($"Decal_ApocPoster_{count}", new Vector3(cx - hw * 0.45f, cy + 1.55f, cz - hd - 0.08f), 0f, 180f, new Vector3(1.15f, 1.35f, 0.38f), col: 0, row: 0, fade: 0.90f, drawDist: 44f);
@@ -20757,20 +20938,8 @@ public static class WorldCompilerEditor
             for (int wi = 0; wi < walkableBuildingsMeta.Count; wi++)
             {
                 var wb = walkableBuildingsMeta[wi];
-                float hw = wb.widthCells * 1.0f;
                 float hd = wb.depthCells * 1.0f;
                 Quaternion wRot = Quaternion.Euler(0f, wb.rotY, 0f);
-                if (hasIvy && ivyPlaced < 46 && wi % 2 == 0)
-                {
-                    Vector3 off = wRot * new Vector3(hw * 0.25f, 0f, hd + 0.16f);
-                    Vector3 ivPos = wb.center + off;
-                    if (IsIvyClearOfDoors(ivPos, 1.8f))
-                    {
-                        GameObject iv = SpawnModule(wi % 4 == 0 ? ivyCornerFbx : ivy2mFbx, $"ApocIvy_{count}", apocRoot, ivPos, wRot, mats, false);
-                        foreach (Renderer r in iv.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
-                        MarkStaticModule(iv); ivyPlaced++; count++;
-                    }
-                }
                 if (!string.Equals(wb.damageLevel, "intact", StringComparison.OrdinalIgnoreCase) && wi % 2 == 0)
                 {
                     Vector3 gOff = wRot * new Vector3(0f, 0f, -hd - 0.85f);

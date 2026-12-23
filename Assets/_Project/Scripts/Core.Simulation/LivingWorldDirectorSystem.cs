@@ -100,8 +100,8 @@ namespace ZSE.Core.Simulation
         public int raiderOutpostCandidatePoolMin = 3;
         public int raiderOutpostCandidatePoolMax = 5;
         public float raiderTripwireNoiseRadiusMeters = 45.0f;
-        public int raiderRoamingSquadCountMin = 1;
-        public int raiderRoamingSquadCountMax = 2;
+        public int raiderRoamingSquadCountMin = 0;
+        public int raiderRoamingSquadCountMax = 0;
         public int raiderMaxSpotLights = 5;
     }
 
@@ -290,8 +290,9 @@ namespace ZSE.Core.Simulation
             RaiderOutpostCandidatePoolMin = Math.Clamp(data.raiderOutpostCandidatePoolMin, 1, 10);
             RaiderOutpostCandidatePoolMax = Math.Clamp(data.raiderOutpostCandidatePoolMax, RaiderOutpostCandidatePoolMin, 16);
             RaiderTripwireNoiseRadiusMeters = SimMath.ClampFinite(data.raiderTripwireNoiseRadiusMeters, 10f, 120f, 45.0f);
-            RaiderRoamingSquadCountMin = Math.Clamp(data.raiderRoamingSquadCountMin, 0, 6);
-            RaiderRoamingSquadCountMax = Math.Clamp(data.raiderRoamingSquadCountMax, RaiderRoamingSquadCountMin, 8);
+            // Issue #124: Raiders spawn exclusively inside Raider Outposts (never as random roaming squads on the map).
+            RaiderRoamingSquadCountMin = 0;
+            RaiderRoamingSquadCountMax = 0;
             RaiderMaxSpotLights = Math.Clamp(data.raiderMaxSpotLights, 0, 12);
         }
 

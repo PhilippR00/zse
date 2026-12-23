@@ -960,6 +960,8 @@ def _build_single_drum(prefix, tile, loc, rot):
     # Bung cap & small vent plug on lid
     parts.append(make_cyl(f"{prefix}_BungL", 0.032, 0.028, 12, (-0.11, 0.08, h + 0.008), (0, 0, 0), MAT_ATLAS, tile="GALV_STEEL"))
     parts.append(make_cyl(f"{prefix}_BungS", 0.020, 0.024, 10, (0.12, -0.06, h + 0.006), (0, 0, 0), MAT_ATLAS, tile="DARK_STEEL"))
+    # Flush location/rotation into matrix_world before composing cluster transform (Issue #123).
+    bpy.context.view_layer.update()
     mat_t = Matrix.Translation(Vector(loc)) @ Euler(rot, "XYZ").to_matrix().to_4x4()
     for p in parts:
         p.matrix_world = mat_t @ p.matrix_world
@@ -971,8 +973,8 @@ def build_oil_drum_cluster(out_dir):
     objs = []
     objs.extend(_build_single_drum("DrumRed", "DRUM_RED_RUST", (-0.36, 0.24, 0.0), (0, 0, 0.4)))
     objs.extend(_build_single_drum("DrumOlive", "DRUM_OLIVE", (0.38, 0.14, 0.0), (0, 0, 1.2)))
-    # Tipped blue drum lying cleanly on its rolling hoops with clear separation!
-    objs.extend(_build_single_drum("DrumBlueTip", "DRUM_BLUE", (-0.08, -0.52, 0.30), (math.pi * 0.5, 0.0, 0.68)))
+    # Tipped blue drum lying cleanly on its rolling hoops (outer hoop radius = 0.285 + 0.016 = 0.301m) with clear separation!
+    objs.extend(_build_single_drum("DrumBlueTip", "DRUM_BLUE", (-0.08, -0.52, 0.301), (math.pi * 0.5, 0.0, 0.68)))
     _ground_and_export(objs, out_dir, "Prop_OilDrumCluster_V4")
 
 
