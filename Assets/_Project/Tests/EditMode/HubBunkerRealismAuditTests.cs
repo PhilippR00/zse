@@ -36,10 +36,33 @@ namespace ZSE.Tests.EditMode
             public string GroupTag;
         }
 
+        [OneTimeSetUp]
+        public void OpenHubSceneOnce()
+        {
+            EnsureHubSceneOpen();
+        }
+
+        private static Scene EnsureHubSceneOpen()
+        {
+            Scene active = SceneManager.GetActiveScene();
+            bool alreadyOpen = active.IsValid()
+                && active.isLoaded
+                && !active.isDirty
+                && SceneManager.sceneCount == 1
+                && string.Equals(active.path, HubScenePath, StringComparison.OrdinalIgnoreCase);
+            if (!alreadyOpen)
+            {
+                active = EditorSceneManager.OpenScene(HubScenePath, OpenSceneMode.Single);
+                Physics.SyncTransforms();
+            }
+
+            return active;
+        }
+
         [Test]
         public void HubBunker_Check1_ZeroFurniturePropOrPilasterInterpenetrations()
         {
-            Scene scene = EditorSceneManager.OpenScene(HubScenePath, OpenSceneMode.Single);
+            Scene scene = EnsureHubSceneOpen();
             Assert.That(scene.IsValid(), Is.True, "Could not open Hub_Bunker.unity.");
 
             Transform bunkerInst = FindRootChild(scene, "BunkerDiorama", "Env_HubBunker");
@@ -267,7 +290,7 @@ namespace ZSE.Tests.EditMode
         [Test]
         public void HubBunker_Check2_All8CeilingLamps_FlushToCeilingAndClearOfDuctsAndBeams()
         {
-            Scene scene = EditorSceneManager.OpenScene(HubScenePath, OpenSceneMode.Single);
+            Scene scene = EnsureHubSceneOpen();
             Transform bunkerInst = FindRootChild(scene, "BunkerDiorama", "Env_HubBunker");
             Assert.That(bunkerInst, Is.Not.Null);
 
@@ -315,7 +338,7 @@ namespace ZSE.Tests.EditMode
         [Test]
         public void HubBunker_Check3_ZeroFloatingFloorFurniture()
         {
-            Scene scene = EditorSceneManager.OpenScene(HubScenePath, OpenSceneMode.Single);
+            Scene scene = EnsureHubSceneOpen();
             Transform bunkerInst = FindRootChild(scene, "BunkerDiorama", "Env_HubBunker");
             Transform propsRoot = FindRootChild(scene, "BunkerDiorama", "BunkerV3Props");
             Assert.That(bunkerInst, Is.Not.Null);
@@ -363,7 +386,7 @@ namespace ZSE.Tests.EditMode
         [Test]
         public void HubBunker_Check4_MaterialHygieneZeroRecycledPlasterOrTileConcreteAndVramGuardrail()
         {
-            Scene scene = EditorSceneManager.OpenScene(HubScenePath, OpenSceneMode.Single);
+            Scene scene = EnsureHubSceneOpen();
             Transform diorama = FindRootChild(scene, "BunkerDiorama", null);
             Assert.That(diorama, Is.Not.Null);
 
@@ -441,7 +464,7 @@ namespace ZSE.Tests.EditMode
         [Test]
         public void HubBunker_Check5_TacticalMapTableTiltAndAnchorsMatchEastCamera()
         {
-            Scene scene = EditorSceneManager.OpenScene(HubScenePath, OpenSceneMode.Single);
+            Scene scene = EnsureHubSceneOpen();
             Transform bunkerInst = FindRootChild(scene, "BunkerDiorama", "Env_HubBunker");
             Assert.That(bunkerInst, Is.Not.Null);
 
@@ -566,7 +589,7 @@ namespace ZSE.Tests.EditMode
         [Test]
         public void HubBunker_Check6_CrewQuartersUpgradeAndViktorCameraPoses()
         {
-            Scene scene = EditorSceneManager.OpenScene(HubScenePath, OpenSceneMode.Single);
+            Scene scene = EnsureHubSceneOpen();
             Assert.That(scene.IsValid(), Is.True, "Could not open Hub_Bunker.unity.");
 
             Transform bunkerInst = FindRootChild(scene, "BunkerDiorama", "Env_HubBunker");

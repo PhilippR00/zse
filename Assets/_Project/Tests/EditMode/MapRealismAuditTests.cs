@@ -11,6 +11,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Profiling;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 using ZSE.Core.Simulation;
 
 namespace ZSE.Tests.EditMode
@@ -20,10 +21,395 @@ namespace ZSE.Tests.EditMode
     /// Verifies zero forbidden OBB collisions, zero floating structures/bushes/fences/vehicles,
     /// zero legacy Terrain Detail white-grass prototypes, and zero ground-cover clumps on
     /// roads/sidewalks/pavement or inside buildings/vehicles/containers.
+    ///
+    /// Grouped into one read-only [TestFixture] per map so each playable scene is opened once
+    /// per fixture (6 scene loads total instead of 148) while preserving 100% of assertions
+    /// and --filter MapRealismAuditTests compatibility.
     /// </summary>
-    [TestFixture]
-    public sealed class MapRealismAuditTests
+    public static class MapRealismAuditTests
     {
+        public readonly struct MapAuditSpec
+        {
+            public readonly string ScenePath;
+            public readonly string WorldMasterPath;
+            public readonly string SectorDir;
+            public readonly bool ExpectAltstadtCobble;
+            public readonly int MinWalkableHouses;
+            public readonly bool ExpectHipRoofPoi;
+            public readonly bool ExpectGableRoofPoi;
+            public readonly int MinTotalBuildings;
+            public readonly bool ExpectIntegratedGarages;
+            public readonly int MinWalkways;
+            public readonly int MinDriveways;
+            public readonly int MinRoofIslands;
+            public readonly int MinVignettes;
+            public readonly int MinPavedZones;
+            public readonly int MinSurfaceMeshes;
+            public readonly int MinNavMeshRoofs;
+            public readonly int MinDoorCorridorBuildings;
+            public readonly string ExpectReportedWalkableBuildingId;
+            public readonly int MinWalkableBuildingsForPassageAudit;
+
+            public MapAuditSpec(
+                string scenePath,
+                string worldMasterPath,
+                string sectorDir,
+                bool expectAltstadtCobble,
+                int minWalkableHouses,
+                bool expectHipRoofPoi,
+                bool expectGableRoofPoi,
+                int minTotalBuildings,
+                bool expectIntegratedGarages,
+                int minWalkways,
+                int minDriveways,
+                int minRoofIslands,
+                int minVignettes,
+                int minPavedZones,
+                int minSurfaceMeshes,
+                int minNavMeshRoofs,
+                int minDoorCorridorBuildings,
+                string expectReportedWalkableBuildingId,
+                int minWalkableBuildingsForPassageAudit)
+            {
+                ScenePath = scenePath;
+                WorldMasterPath = worldMasterPath;
+                SectorDir = sectorDir;
+                ExpectAltstadtCobble = expectAltstadtCobble;
+                MinWalkableHouses = minWalkableHouses;
+                ExpectHipRoofPoi = expectHipRoofPoi;
+                ExpectGableRoofPoi = expectGableRoofPoi;
+                MinTotalBuildings = minTotalBuildings;
+                ExpectIntegratedGarages = expectIntegratedGarages;
+                MinWalkways = minWalkways;
+                MinDriveways = minDriveways;
+                MinRoofIslands = minRoofIslands;
+                MinVignettes = minVignettes;
+                MinPavedZones = minPavedZones;
+                MinSurfaceMeshes = minSurfaceMeshes;
+                MinNavMeshRoofs = minNavMeshRoofs;
+                MinDoorCorridorBuildings = minDoorCorridorBuildings;
+                ExpectReportedWalkableBuildingId = expectReportedWalkableBuildingId;
+                MinWalkableBuildingsForPassageAudit = minWalkableBuildingsForPassageAudit;
+            }
+        }
+
+        [TestFixture]
+        public sealed class Map01_Lindenstrasse : MapRealismAuditSuiteBase
+        {
+            protected override MapAuditSpec Spec => new MapAuditSpec(
+                scenePath: "Assets/_Project/Scenes/Map01_Lindenstrasse.unity",
+                worldMasterPath: "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json",
+                sectorDir: "Assets/_Project/Data/Maps/sector_01_lindenstrasse",
+                expectAltstadtCobble: false,
+                minWalkableHouses: 60,
+                expectHipRoofPoi: true,
+                expectGableRoofPoi: true,
+                minTotalBuildings: 70,
+                expectIntegratedGarages: true,
+                minWalkways: 40,
+                minDriveways: -1,
+                minRoofIslands: 60,
+                minVignettes: 14,
+                minPavedZones: 5,
+                minSurfaceMeshes: 10,
+                minNavMeshRoofs: 20,
+                minDoorCorridorBuildings: 70,
+                expectReportedWalkableBuildingId: "res_w01_eichen_s1",
+                minWalkableBuildingsForPassageAudit: 50);
+
+            [Test]
+            public void PlayableMap_PassesPass9WorldGenAndLandmarkAudit() =>
+                RunPass9WorldGenAndLandmarkAudit(Spec.ScenePath, isMap01: true);
+
+            [Test]
+            public void Map01_PassesIssues78To85RegressionAudit() =>
+                RunMap01_PassesIssues78To85RegressionAudit();
+
+            [Test]
+            public void Map01_PavedZones_HavePerimeterEnclosures_Issue94() =>
+                RunMap01_PavedZones_HavePerimeterEnclosures_Issue94();
+
+            [Test]
+            public void Map01_RoadsHaveLevelCrossSlope_AndNoBuildingSinksInPit() =>
+                RunMap01_RoadsHaveLevelCrossSlope_AndNoBuildingSinksInPit();
+
+            [Test]
+            public void Map01_ParcelGates_MatchFenceArchetypeAndHaveWalkableMeshCollider() =>
+                RunMap01_ParcelGates_MatchFenceArchetypeAndHaveWalkableMeshCollider();
+        }
+
+        [TestFixture]
+        public sealed class Map02_Altstadt : MapRealismAuditSuiteBase
+        {
+            protected override MapAuditSpec Spec => new MapAuditSpec(
+                scenePath: "Assets/_Project/Scenes/Map02_Altstadt.unity",
+                worldMasterPath: "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json",
+                sectorDir: "Assets/_Project/Data/Maps/sector_02_altstadt",
+                expectAltstadtCobble: true,
+                minWalkableHouses: 60,
+                expectHipRoofPoi: true,
+                expectGableRoofPoi: true,
+                minTotalBuildings: 70,
+                expectIntegratedGarages: false,
+                minWalkways: 40,
+                minDriveways: -1,
+                minRoofIslands: 60,
+                minVignettes: 12,
+                minPavedZones: 5,
+                minSurfaceMeshes: 8,
+                minNavMeshRoofs: 20,
+                minDoorCorridorBuildings: 70,
+                expectReportedWalkableBuildingId: null,
+                minWalkableBuildingsForPassageAudit: 50);
+
+            [Test]
+            public void PlayableMap_PassesPass9WorldGenAndLandmarkAudit() =>
+                RunPass9WorldGenAndLandmarkAudit(Spec.ScenePath, isMap01: false);
+        }
+
+        [TestFixture]
+        public sealed class Map03_Klaerwerk : MapRealismAuditSuiteBase
+        {
+            protected override MapAuditSpec Spec => new MapAuditSpec(
+                scenePath: "Assets/_Project/Scenes/Map03_Klaerwerk.unity",
+                worldMasterPath: "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json",
+                sectorDir: "Assets/_Project/Data/Maps/sector_03_klaerwerk",
+                expectAltstadtCobble: false,
+                minWalkableHouses: 50,
+                expectHipRoofPoi: false,
+                expectGableRoofPoi: true,
+                minTotalBuildings: 60,
+                expectIntegratedGarages: false,
+                minWalkways: 40,
+                minDriveways: -1,
+                minRoofIslands: 40,
+                minVignettes: 10,
+                minPavedZones: 3,
+                minSurfaceMeshes: 6,
+                minNavMeshRoofs: 15,
+                minDoorCorridorBuildings: 45,
+                expectReportedWalkableBuildingId: null,
+                minWalkableBuildingsForPassageAudit: 50);
+
+            [Test]
+            public void Map03Klaerwerk_SectorFeaturesAudit() =>
+                RunMap03Klaerwerk_SectorFeaturesAudit();
+        }
+
+        [TestFixture]
+        public sealed class Map04_Klinik : MapRealismAuditSuiteBase
+        {
+            protected override MapAuditSpec Spec => new MapAuditSpec(
+                scenePath: "Assets/_Project/Scenes/Map04_Klinik.unity",
+                worldMasterPath: "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json",
+                sectorDir: "Assets/_Project/Data/Maps/sector_04_klinik",
+                expectAltstadtCobble: false,
+                minWalkableHouses: 40,
+                expectHipRoofPoi: false,
+                expectGableRoofPoi: false,
+                minTotalBuildings: 50,
+                expectIntegratedGarages: false,
+                minWalkways: 20,
+                minDriveways: -1,
+                minRoofIslands: 15,
+                minVignettes: 11,
+                minPavedZones: 6,
+                minSurfaceMeshes: 6,
+                minNavMeshRoofs: 4,
+                minDoorCorridorBuildings: 50,
+                expectReportedWalkableBuildingId: null,
+                minWalkableBuildingsForPassageAudit: 40);
+
+            [Test]
+            public void Map04Klinik_ThreeStoryAndHelipadAudit() =>
+                RunMap04Klinik_ThreeStoryAndHelipadAudit();
+        }
+
+        [TestFixture]
+        public sealed class Map05_Bahnhof : MapRealismAuditSuiteBase
+        {
+            protected override MapAuditSpec Spec => new MapAuditSpec(
+                scenePath: "Assets/_Project/Scenes/Map05_Bahnhof.unity",
+                worldMasterPath: "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json",
+                sectorDir: "Assets/_Project/Data/Maps/sector_05_bahnhof",
+                expectAltstadtCobble: false,
+                minWalkableHouses: 40,
+                expectHipRoofPoi: false,
+                expectGableRoofPoi: false,
+                minTotalBuildings: 50,
+                expectIntegratedGarages: false,
+                minWalkways: 5,
+                minDriveways: 2,
+                minRoofIslands: 15,
+                minVignettes: 12,
+                minPavedZones: 7,
+                minSurfaceMeshes: 6,
+                minNavMeshRoofs: 1,
+                minDoorCorridorBuildings: 45,
+                expectReportedWalkableBuildingId: null,
+                minWalkableBuildingsForPassageAudit: 40);
+
+            [Test]
+            public void Map05Bahnhof_StellwerkThreeStoryAndRailyardAudit() =>
+                RunMap05Bahnhof_StellwerkThreeStoryAndRailyardAudit();
+        }
+
+        [TestFixture]
+        public sealed class Map06_Chemiepark : MapRealismAuditSuiteBase
+        {
+            protected override MapAuditSpec Spec => new MapAuditSpec(
+                scenePath: "Assets/_Project/Scenes/Map06_Chemiepark.unity",
+                worldMasterPath: "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json",
+                sectorDir: "Assets/_Project/Data/Maps/sector_06_chemiepark",
+                expectAltstadtCobble: false,
+                minWalkableHouses: 34,
+                expectHipRoofPoi: false,
+                expectGableRoofPoi: false,
+                minTotalBuildings: 44,
+                expectIntegratedGarages: false,
+                minWalkways: 5,
+                minDriveways: 3,
+                minRoofIslands: 5,
+                minVignettes: 10,
+                minPavedZones: 7,
+                minSurfaceMeshes: 6,
+                minNavMeshRoofs: 1,
+                minDoorCorridorBuildings: 45,
+                expectReportedWalkableBuildingId: null,
+                minWalkableBuildingsForPassageAudit: 34);
+
+            [Test]
+            public void Map06Chemiepark_LeitstandThreeStorySilosAndPipeBridgesAudit() =>
+                RunMap06Chemiepark_LeitstandThreeStorySilosAndPipeBridgesAudit();
+        }
+
+        public abstract class MapRealismAuditSuiteBase
+        {
+            protected abstract MapAuditSpec Spec { get; }
+
+            [OneTimeSetUp]
+            public void OpenFixtureSceneOnce()
+            {
+                EnsureSceneOpen(Spec.ScenePath);
+            }
+
+            protected static Scene EnsureSceneOpen(string scenePath)
+            {
+                Scene active = SceneManager.GetActiveScene();
+                bool alreadyOpen = active.IsValid()
+                    && active.isLoaded
+                    && !active.isDirty
+                    && SceneManager.sceneCount == 1
+                    && string.Equals(active.path, scenePath, StringComparison.OrdinalIgnoreCase);
+                if (!alreadyOpen)
+                {
+                    active = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+                    Physics.SyncTransforms();
+                }
+
+                return active;
+            }
+
+            [Test]
+            public void PlayableMap_PassesPass8ShadowAtlasDecalLayersAndStairHandrailAudit() =>
+                RunPass8ShadowAtlasDecalLayersAndStairHandrailAudit(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_PassesZeroCollisionZeroFloatAndGrassOnlyRealismAudit() =>
+                RunZeroCollisionZeroFloatAndGrassOnlyRealismAudit(Spec.ScenePath, Spec.WorldMasterPath);
+
+            [Test]
+            public void PlayableMap_PassesMaterialHygieneAudit() =>
+                RunMaterialHygieneAudit(Spec.ScenePath, Spec.WorldMasterPath, Spec.ExpectAltstadtCobble);
+
+            [Test]
+            public void PlayableMap_CheckA_V3BuildingDiversityAndZeroLegacyFillers() =>
+                RunCheckA_V3BuildingDiversityAndZeroLegacyFillers(Spec.ScenePath, Spec.WorldMasterPath, Spec.MinWalkableHouses);
+
+            [Test]
+            public void PlayableMap_CheckB_V3VehicleDiversityAndZeroLegacyCars() =>
+                RunCheckB_V3VehicleDiversityAndZeroLegacyCars(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_CheckC_Sharp3DSurfacesAndZeroCurbBleed() =>
+                RunCheckC_Sharp3DSurfacesAndZeroCurbBleed(Spec.ScenePath, Spec.WorldMasterPath);
+
+            [Test]
+            public void PlayableMap_CheckD_RoomSpecificInteriorsAnd20PoiUpgrades() =>
+                RunCheckD_RoomSpecificInteriorsAnd20PoiUpgrades(Spec.ScenePath, Spec.ExpectHipRoofPoi, Spec.ExpectGableRoofPoi);
+
+            [Test]
+            public void PlayableMap_CheckE_ZeroInteriorPropLootOrDoorCollisions() =>
+                RunCheckE_ZeroInteriorPropLootOrDoorCollisions(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_CheckF_EightGbVramTextureBudgetGuardrail() =>
+                RunCheckF_EightGbVramTextureBudgetGuardrail(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_CheckG_DoorwayAndStairClearanceZeroBlockedPassages() =>
+                RunCheckG_DoorwayAndStairClearanceZeroBlockedPassages(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_CheckH_DoorSwingNeverBlocksStairsOrRailings() =>
+                RunCheckH_DoorSwingNeverBlocksStairsOrRailings(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_CheckI_InteriorFurnitureZeroWallClippingAndBedOverlap() =>
+                RunCheckI_InteriorFurnitureZeroWallClippingAndBedOverlap(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_CheckJ_ZeroBuriedHousesAndZeroFloatingEntranceStairs() =>
+                RunCheckJ_ZeroBuriedHousesAndZeroFloatingEntranceStairs(Spec.ScenePath, Spec.MinTotalBuildings);
+
+            [Test]
+            public void PlayableMap_CheckK_ZeroBlockedGarageDrivewaysAndWalkwaysPresent() =>
+                RunCheckK_ZeroBlockedGarageDrivewaysAndWalkwaysPresent(
+                    Spec.ScenePath, Spec.WorldMasterPath, Spec.ExpectIntegratedGarages, Spec.MinWalkways, Spec.MinDriveways);
+
+            [Test]
+            public void PlayableMap_CheckL_WatertightRoofsClosedCarsPropMaterialsAndOpenGardenGates() =>
+                RunCheckL_WatertightRoofsClosedCarsPropMaterialsAndOpenGardenGates(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_CheckM_InteriorFurnitureNotWalkableAndZeroNavMeshIslands() =>
+                RunCheckM_InteriorFurnitureNotWalkableAndZeroNavMeshIslands(Spec.ScenePath, Spec.MinRoofIslands);
+
+            [Test]
+            public void PlayableMap_CheckN_LootCrateWallSnappingFloorSeatingAndWorldLootPools() =>
+                RunCheckN_LootCrateWallSnappingFloorSeatingAndWorldLootPools(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_PipelineV4_FullComplianceAudit() =>
+                RunPipelineV4_FullComplianceAudit(
+                    Spec.ScenePath,
+                    Spec.WorldMasterPath,
+                    Spec.MinWalkableHouses,
+                    Spec.MinVignettes,
+                    Spec.MinPavedZones,
+                    Spec.MinSurfaceMeshes,
+                    Spec.MinNavMeshRoofs);
+
+            [Test]
+            public void PlayableMap_AllDoorLeaves_AreWideOpenAndDoNotBlockDoorways() =>
+                RunAllDoorLeaves_AreWideOpenAndDoNotBlockDoorways(Spec.ScenePath, Spec.MinTotalBuildings);
+
+            [Test]
+            public void PlayableMap_AllDoorsHaveClearWalkthroughCorridor_Issue108() =>
+                RunAllDoorsHaveClearWalkthroughCorridor_Issue108(Spec.ScenePath, Spec.MinDoorCorridorBuildings);
+
+            [Test]
+            public void PlayableMap_NavMeshSurface_PrecedesSceneEnemiesAndEnemiesSitOnNavMesh() =>
+                RunNavMeshSurface_PrecedesSceneEnemiesAndEnemiesSitOnNavMesh(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_WalkableBuildings_NoInteriorPropBlocksStairsOrPassages() =>
+                RunWalkableBuildings_NoInteriorPropBlocksStairsOrPassages(
+                    Spec.ScenePath, Spec.SectorDir, Spec.ExpectReportedWalkableBuildingId, Spec.MinWalkableBuildingsForPassageAudit);
+
+            [Test]
+            public void PlayableMap_PipelineV4_PolishGeometryAndMaterialAudit() =>
+                RunPipelineV4_PolishGeometryAndMaterialAudit(Spec.ScenePath, Spec.WorldMasterPath);
         private static readonly string[] KnownV4VehicleNames =
         {
             "Prop_Veh_Hatchback_V3_Ajar",
@@ -256,13 +642,7 @@ namespace ZSE.Tests.EditMode
             return srcName;
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
-        public void PlayableMap_PassesPass8ShadowAtlasDecalLayersAndStairHandrailAudit(string scenePath)
+        private void RunPass8ShadowAtlasDecalLayersAndStairHandrailAudit(string scenePath)
         {
             // Issue #7: Mod_Stair_Flight_6m.fbx must NOT contain the wall-clipping HandrailN / Post_0..4 submeshes
             const string stairFbxPath = "Assets/_Project/Art/Models/Architecture/Modules/Mod_Stair_Flight_6m.fbx";
@@ -288,7 +668,7 @@ namespace ZSE.Tests.EditMode
             Assert.That(rpYaml, Does.Contain("m_ShadowDepthBias: 0.05"),
                 "Assets/Settings/PC_RPAsset.asset should keep tight m_ShadowDepthBias (0.05) for crisp character shadows (Issue #4).");
 
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
 
             // Issue #4: At most 1 punctual (Point/Spot) light may cast shadows (PlayerFlashlight) so URP never shrinks shadow atlas by 4x!
             Light[] lights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include);
@@ -323,11 +703,9 @@ namespace ZSE.Tests.EditMode
             Assert.That(decalCount, Is.GreaterThan(50), $"{scenePath}: Expected compiled world decals > 50.");
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", true)]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", false)]
-        public void PlayableMap_PassesPass9WorldGenAndLandmarkAudit(string scenePath, bool isMap01)
+        protected void RunPass9WorldGenAndLandmarkAudit(string scenePath, bool isMap01)
         {
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
             Assert.That(terrain, Is.Not.Null, $"{scenePath}: Missing Terrain.");
 
@@ -485,15 +863,9 @@ namespace ZSE.Tests.EditMode
             }
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json")]
-        public void PlayableMap_PassesZeroCollisionZeroFloatAndGrassOnlyRealismAudit(string scenePath, string worldMasterPath)
+        private void RunZeroCollisionZeroFloatAndGrassOnlyRealismAudit(string scenePath, string worldMasterPath)
         {
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
 
             Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
             Assert.That(terrain, Is.Not.Null, $"{scenePath}: Missing Terrain.");
@@ -800,15 +1172,9 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Found {lampViolations.Count} misoriented street lamps (BUG-013):\n{FormatSample(lampViolations)}");
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json", false)]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json", true)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json", false)]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json", false)]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json", false)]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json", false)]
-        public void PlayableMap_PassesMaterialHygieneAudit(string scenePath, string worldMasterPath, bool expectAltstadtCobble)
+        private void RunMaterialHygieneAudit(string scenePath, string worldMasterPath, bool expectAltstadtCobble)
         {
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
 
             Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
             Assert.That(terrain, Is.Not.Null, $"{scenePath}: Missing Terrain.");
@@ -991,15 +1357,9 @@ namespace ZSE.Tests.EditMode
         // Pipeline v3 (AP 6) Extended Regression Suite — Checks A through F (Map01 & Map02)
         // =========================================================================
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json", 60)]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json", 60)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json", 50)]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json", 40)]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json", 40)]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json", 34)]
-        public void PlayableMap_CheckA_V3BuildingDiversityAndZeroLegacyFillers(string scenePath, string worldMasterPath, int minWalkableHouses)
+        private void RunCheckA_V3BuildingDiversityAndZeroLegacyFillers(string scenePath, string worldMasterPath, int minWalkableHouses)
         {
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null);
             Transform dressing = env.transform.Find("SetDressing");
@@ -1152,15 +1512,9 @@ namespace ZSE.Tests.EditMode
             Assert.That(distinctRoofMats.Count, Is.GreaterThanOrEqualTo(2), $"{scenePath}: Expected >= 2 roof materials, got {distinctRoofMats.Count}.");
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
-        public void PlayableMap_CheckB_V3VehicleDiversityAndZeroLegacyCars(string scenePath)
+        private void RunCheckB_V3VehicleDiversityAndZeroLegacyCars(string scenePath)
         {
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null);
             Transform dressing = env.transform.Find("SetDressing");
@@ -1214,15 +1568,9 @@ namespace ZSE.Tests.EditMode
             }
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json")]
-        public void PlayableMap_CheckC_Sharp3DSurfacesAndZeroCurbBleed(string scenePath, string worldMasterPath)
+        private void RunCheckC_Sharp3DSurfacesAndZeroCurbBleed(string scenePath, string worldMasterPath)
         {
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
             Assert.That(terrain, Is.Not.Null);
             TerrainData td = terrain.terrainData;
@@ -1435,15 +1783,9 @@ namespace ZSE.Tests.EditMode
             }
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", true, true)]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", true, true)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", false, true)]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", false, false)]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", false, false)]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", false, false)]
-        public void PlayableMap_CheckD_RoomSpecificInteriorsAnd20PoiUpgrades(string scenePath, bool expectHipRoofPoi = true, bool expectGableRoofPoi = true)
+        private void RunCheckD_RoomSpecificInteriorsAnd20PoiUpgrades(string scenePath, bool expectHipRoofPoi = true, bool expectGableRoofPoi = true)
         {
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null);
 
@@ -1511,15 +1853,9 @@ namespace ZSE.Tests.EditMode
             }
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
-        public void PlayableMap_CheckE_ZeroInteriorPropLootOrDoorCollisions(string scenePath)
+        private void RunCheckE_ZeroInteriorPropLootOrDoorCollisions(string scenePath)
         {
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             GameObject env = GameObject.Find("Environment");
             var poiRoots = CollectPoiRoots(env);
             Assert.That(poiRoots.Count, Is.EqualTo(10));
@@ -1588,15 +1924,9 @@ namespace ZSE.Tests.EditMode
             Assert.That(violations.Count, Is.EqualTo(0), $"{scenePath}: Interior prop collision/clearance violations:\n{FormatSample(violations)}");
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
-        public void PlayableMap_CheckF_EightGbVramTextureBudgetGuardrail(string scenePath)
+        private void RunCheckF_EightGbVramTextureBudgetGuardrail(string scenePath)
         {
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             var uniqueTextures = new HashSet<Texture>();
 
             // Collect all textures referenced by scene Renderers
@@ -1957,16 +2287,10 @@ namespace ZSE.Tests.EditMode
         // Bugfix & Map-Realism Pass 2 Hard Audit Gates — Checks G through L (Map01 & Map02)
         // =========================================================================
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
-        public void PlayableMap_CheckG_DoorwayAndStairClearanceZeroBlockedPassages(string scenePath)
+        private void RunCheckG_DoorwayAndStairClearanceZeroBlockedPassages(string scenePath)
         {
             // BUG-028 (P0): Zero loot crates or interior props inside any bilateral DoorClearanceZone or stair landing!
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null);
 
@@ -2064,16 +2388,10 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Found {violations.Count} Doorway/Stair Clearance violations (BUG-028):\n{FormatSample(violations)}");
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
-        public void PlayableMap_CheckH_DoorSwingNeverBlocksStairsOrRailings(string scenePath)
+        private void RunCheckH_DoorSwingNeverBlocksStairsOrRailings(string scenePath)
         {
             // BUG-022 (P1): Every open DoorLeaf_* must swing cleanly into its room and never clip stairs/railings!
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null);
 
@@ -2129,16 +2447,10 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Found {violations.Count} Door-Swing stair/railing collisions (BUG-022):\n{FormatSample(violations)}");
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
-        public void PlayableMap_CheckI_InteriorFurnitureZeroWallClippingAndBedOverlap(string scenePath)
+        private void RunCheckI_InteriorFurnitureZeroWallClippingAndBedOverlap(string scenePath)
         {
             // BUG-023 (P1): 0 interior props/beds clipping through building walls or overlapping each other!
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Physics.SyncTransforms();
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null);
@@ -2321,17 +2633,11 @@ namespace ZSE.Tests.EditMode
             return false;
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", 70)]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", 70)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", 60)]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", 50)]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", 50)]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", 44)]
-        public void PlayableMap_CheckJ_ZeroBuriedHousesAndZeroFloatingEntranceStairs(string scenePath, int minTotalBuildings)
+        private void RunCheckJ_ZeroBuriedHousesAndZeroFloatingEntranceStairs(string scenePath, int minTotalBuildings)
         {
             // BUG-020 & BUG-018 (P1): Every parcel/infill house sits at >= maxFootprintTerrainY + 0.05m
             // AND its skirt/entrance steps extend below minFootprintTerrainY!
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
             Assert.That(terrain, Is.Not.Null);
             GameObject env = GameObject.Find("Environment");
@@ -2469,17 +2775,11 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Found {violations.Count} Buried-House / Floating-Stairs violations (BUG-020/BUG-018):\n{FormatSample(violations)}");
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json", true, 40)]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json", false, 40)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json", false, 40)]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json", false, 20)]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json", false, 5, 2)]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json", false, 5, 3)]
-        public void PlayableMap_CheckK_ZeroBlockedGarageDrivewaysAndWalkwaysPresent(string scenePath, string worldMasterPath, bool expectIntegratedGarages, int minWalkways = 40, int minDriveways = -1)
+        private void RunCheckK_ZeroBlockedGarageDrivewaysAndWalkwaysPresent(string scenePath, string worldMasterPath, bool expectIntegratedGarages, int minWalkways = 40, int minDriveways = -1)
         {
             // BUG-027 (P1) & BUG-014 (P2): Every house with integrated garage(s) has a clear paved driveway to the street
             // with 0 blocking fences/walls/hedges/lamps/trash boxes, AND Walkways_Pavers_3D exists!
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null);
             Transform sv = env.transform.Find("SetDressing/StreetsAndVehicles");
@@ -2644,17 +2944,11 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Found {violations.Count} Blocked-Garage violations (BUG-027):\n{FormatSample(violations)}");
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
-        public void PlayableMap_CheckL_WatertightRoofsClosedCarsPropMaterialsAndOpenGardenGates(string scenePath)
+        private void RunCheckL_WatertightRoofsClosedCarsPropMaterialsAndOpenGardenGates(string scenePath)
         {
             // BUG-025 (watertight roofs), BUG-026 (closed vehicles & clean auto glass),
             // BUG-015 (TrashBox precast concrete & wood doors), BUG-021 (GardenShed wood door), BUG-019 (open garden gates)
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null);
 
@@ -2860,18 +3154,12 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Found {violations.Count} Pass-2 Roof/Vehicle/Prop/Garden violations:\n{FormatSample(violations)}");
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", 60)]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", 60)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", 40)]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", 15)]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", 15)]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", 5)]
-        public void PlayableMap_CheckM_InteriorFurnitureNotWalkableAndZeroNavMeshIslands(string scenePath, int minRoofIslands)
+        private void RunCheckM_InteriorFurnitureNotWalkableAndZeroNavMeshIslands(string scenePath, int minRoofIslands)
         {
             // BUG-029 regression gate:
             // (a) All solid interior furniture props & loot crates carry NavMeshModifier (overrideArea = true, area = Not Walkable [1])
             // (b) Sampling NavMesh directly above furniture top surfaces finds ZERO walkable NavMesh islands (y > roomFloorY + 0.30f).
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
 
@@ -2971,15 +3259,9 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Found {violations.Count} BUG-029 interior/roof NavMeshModifier/island violations:\n{FormatSample(violations)}");
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
-        public void PlayableMap_CheckN_LootCrateWallSnappingFloorSeatingAndWorldLootPools(string scenePath)
+        private void RunCheckN_LootCrateWallSnappingFloorSeatingAndWorldLootPools(string scenePath)
         {
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Physics.SyncTransforms();
 
             GameObject env = GameObject.Find("Environment");
@@ -3268,16 +3550,10 @@ namespace ZSE.Tests.EditMode
         // Pipeline v4 Full Compliance Audit (Map01_Lindenstrasse & Map02_Altstadt)
         // =========================================================================
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json", 60, 14, 5, 10, 20)]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json", 60, 12, 5, 8, 20)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json", 50, 10, 3, 6, 15)]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json", 40, 11, 6, 6, 4)]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json", 40, 12, 7, 6, 1)]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json", 34, 10, 7, 6, 1)]
-        public void PlayableMap_PipelineV4_FullComplianceAudit(string scenePath, string worldMasterPath, int minWalkableHouses, int minVignettes, int minPavedZones, int minSurfaceMeshes, int minNavMeshRoofs = 20)
+        private void RunPipelineV4_FullComplianceAudit(string scenePath, string worldMasterPath, int minWalkableHouses, int minVignettes, int minPavedZones, int minSurfaceMeshes, int minNavMeshRoofs = 20)
         {
 
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Physics.SyncTransforms();
 
             GameObject env = GameObject.Find("Environment");
@@ -3620,15 +3896,14 @@ namespace ZSE.Tests.EditMode
             Debug.Log(summary);
         }
 
-        [Test]
-        public void Map01_PassesIssues78To85RegressionAudit()
+        protected void RunMap01_PassesIssues78To85RegressionAudit()
         {
             const string scenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
             const string worldMasterPath = "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json";
             const uint expectedDecalMask = 1u << 0;
             const uint expectedVehicleMask = 1u << 3;
 
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Physics.SyncTransforms();
 
             GameObject env = GameObject.Find("Environment");
@@ -3975,15 +4250,9 @@ namespace ZSE.Tests.EditMode
             Debug.Log(auditSummary);
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", 70)]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", 70)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", 60)]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", 50)]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", 50)]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", 44)]
-        public void PlayableMap_AllDoorLeaves_AreWideOpenAndDoNotBlockDoorways(string scenePath, int minBuildings)
+        private void RunAllDoorLeaves_AreWideOpenAndDoNotBlockDoorways(string scenePath, int minBuildings)
         {
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Physics.SyncTransforms();
 
             GameObject env = GameObject.Find("Environment");
@@ -4129,13 +4398,7 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", 70)]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", 70)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", 45)]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", 50)]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", 45)]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", 45)]
-        public void PlayableMap_AllDoorsHaveClearWalkthroughCorridor_Issue108(string scenePath, int minBuildings)
+        private void RunAllDoorsHaveClearWalkthroughCorridor_Issue108(string scenePath, int minBuildings)
         {
             // Issue #108: Every exterior AND interior doorway (including mirrored archetypes & corner doors)
             // must maintain a contiguous clear walkthrough corridor >= 0.95m wide against ALL door leaves on the same floor!
@@ -4146,7 +4409,7 @@ namespace ZSE.Tests.EditMode
             const float laneStep = (halfOpen * 2f) / (laneSamples - 1);
             const float leafBlockHalf = 0.055f;
 
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
 
@@ -4308,8 +4571,7 @@ namespace ZSE.Tests.EditMode
             Debug.Log(summary);
         }
 
-        [Test]
-        public void Map01_PavedZones_HavePerimeterEnclosures_Issue94()
+        protected void RunMap01_PavedZones_HavePerimeterEnclosures_Issue94()
         {
             // Issue #94: Commercial/industrial yards use chainlink/metal fences and shop parking lots use low walls/hedges
             // with solid colliders, clear accessDriveways, clear exterior doors, and zero road/sidewalk intrusion.
@@ -4317,7 +4579,7 @@ namespace ZSE.Tests.EditMode
             const string worldMasterPath = "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json";
             const float curbWidth = 0.28f;
 
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
 
@@ -4474,15 +4736,9 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
-        public void PlayableMap_NavMeshSurface_PrecedesSceneEnemiesAndEnemiesSitOnNavMesh(string scenePath)
+        private void RunNavMeshSurface_PrecedesSceneEnemiesAndEnemiesSitOnNavMesh(string scenePath)
         {
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
 
             GameObject[] roots = EditorSceneManager.GetActiveScene().GetRootGameObjects();
             int navIdx = -1;
@@ -4537,13 +4793,12 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
-        [Test]
-        public void Map01_RoadsHaveLevelCrossSlope_AndNoBuildingSinksInPit()
+        protected void RunMap01_RoadsHaveLevelCrossSlope_AndNoBuildingSinksInPit()
         {
             const string scenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
             const string worldMasterPath = "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json";
 
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
             Assert.That(terrain, Is.Not.Null, $"{scenePath}: Missing Terrain.");
             GameObject env = GameObject.Find("Environment");
@@ -4783,19 +5038,13 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse", "res_w01_eichen_s1", 50)]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt", null, 50)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk", null, 50)]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik", null, 40)]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof", null, 40)]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark", null, 34)]
-        public void PlayableMap_WalkableBuildings_NoInteriorPropBlocksStairsOrPassages(string scenePath, string sectorDir, string expectReportedId, int minWalkableBuildings = 50)
+        private void RunWalkableBuildings_NoInteriorPropBlocksStairsOrPassages(string scenePath, string sectorDir, string expectReportedId, int minWalkableBuildings = 50)
         {
             string worldMasterPath = sectorDir + "/world_master.json";
             const float step = 0.20f;
             const float capsuleRadius = 0.45f; // >= 0.90m clear passable width
 
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
 
@@ -5199,11 +5448,10 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
-        [Test]
-        public void Map01_ParcelGates_MatchFenceArchetypeAndHaveWalkableMeshCollider()
+        protected void RunMap01_ParcelGates_MatchFenceArchetypeAndHaveWalkableMeshCollider()
         {
             const string scenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
 
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
@@ -5313,11 +5561,10 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
-        [Test]
-        public void Map03Klaerwerk_SectorFeaturesAudit()
+        protected void RunMap03Klaerwerk_SectorFeaturesAudit()
         {
             const string scenePath = "Assets/_Project/Scenes/Map03_Klaerwerk.unity";
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Physics.SyncTransforms();
 
             GameObject env = GameObject.Find("Environment");
@@ -5438,11 +5685,10 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
-        [Test]
-        public void Map04Klinik_ThreeStoryAndHelipadAudit()
+        protected void RunMap04Klinik_ThreeStoryAndHelipadAudit()
         {
             const string scenePath = "Assets/_Project/Scenes/Map04_Klinik.unity";
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Physics.SyncTransforms();
 
             GameObject env = GameObject.Find("Environment");
@@ -5548,11 +5794,10 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
-        [Test]
-        public void Map05Bahnhof_StellwerkThreeStoryAndRailyardAudit()
+        protected void RunMap05Bahnhof_StellwerkThreeStoryAndRailyardAudit()
         {
             const string scenePath = "Assets/_Project/Scenes/Map05_Bahnhof.unity";
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Physics.SyncTransforms();
 
             GameObject env = GameObject.Find("Environment");
@@ -5697,11 +5942,10 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
-        [Test]
-        public void Map06Chemiepark_LeitstandThreeStorySilosAndPipeBridgesAudit()
+        protected void RunMap06Chemiepark_LeitstandThreeStorySilosAndPipeBridgesAudit()
         {
             const string scenePath = "Assets/_Project/Scenes/Map06_Chemiepark.unity";
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Physics.SyncTransforms();
 
             GameObject env = GameObject.Find("Environment");
@@ -5914,15 +6158,9 @@ namespace ZSE.Tests.EditMode
         // Zero Road Intrusions, Flatness, Road Cross-Slope & Placement Realism
         // =========================================================================
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json")]
-        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json")]
-        public void PlayableMap_PipelineV4_PolishGeometryAndMaterialAudit(string scenePath, string worldMasterPath)
+        private void RunPipelineV4_PolishGeometryAndMaterialAudit(string scenePath, string worldMasterPath)
         {
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            EnsureSceneOpen(scenePath);
             Physics.SyncTransforms();
 
             GameObject env = GameObject.Find("Environment");
@@ -7658,6 +7896,7 @@ namespace ZSE.Tests.EditMode
                 while (_i < _src.Length && "0123456789+-eE.".IndexOf(_src[_i]) >= 0) _i++;
                 return double.Parse(_src.Substring(start, _i - start), CultureInfo.InvariantCulture);
             }
+        }
         }
     }
 }
