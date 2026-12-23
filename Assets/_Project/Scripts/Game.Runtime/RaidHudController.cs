@@ -33,7 +33,7 @@ namespace ZSE.Game.Runtime
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class RaidHudController : MonoBehaviour
     {
-        private const float CompassViewportWidthPx = 320f;
+        private const float CompassViewportWidthPx = 340f;
         private const float CompassHalfViewportPx = CompassViewportWidthPx * 0.5f;
         private const float CompassPxPerDegree = 2.0f;
         private const float CompassTapeMinDegree = -180f;
@@ -1371,9 +1371,9 @@ namespace ZSE.Game.Runtime
                 string shortLabel = string.IsNullOrWhiteSpace(data.ShortLabel)
                     ? string.Empty
                     : data.ShortLabel.Trim().ToUpperInvariant();
-                if (shortLabel.Length > 14)
+                if (shortLabel.Length > 16)
                 {
-                    shortLabel = shortLabel.Substring(0, 13) + "…";
+                    shortLabel = shortLabel.Substring(0, 15) + "…";
                 }
 
                 string text;

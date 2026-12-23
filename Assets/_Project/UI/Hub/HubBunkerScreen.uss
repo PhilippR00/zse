@@ -1920,7 +1920,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-left-color: var(--zse-amber);
     border-radius: var(--zse-radius-sm);
     padding: 4px 8px;
-    min-width: 118px;
+    min-width: 126px;
 }
 
 .sector-pin-playable .sector-pin-card { border-left-color: var(--zse-amber); }
@@ -1986,6 +1986,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     font-size: 9px;
     -unity-font-style: bold;
     letter-spacing: 0.4px;
+    flex-shrink: 0;
 }
 
 .dossier-contracts-box {
@@ -4105,8 +4106,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     color: var(--zse-text-secondary);
     font-size: 12px;
     white-space: normal;
-    margin-bottom: 10px;
-    padding-bottom: 8px;
+    margin-bottom: 6px;
+    padding-bottom: 6px;
     border-bottom-width: 1px;
     border-bottom-color: var(--zse-hairline);
 }
@@ -4119,8 +4120,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-bottom-color: var(--zse-hairline);
     border-left-color: var(--zse-amber);
     border-radius: var(--zse-radius-sm);
-    padding: 7px 9px;
-    margin-bottom: 6px;
+    padding: 5px 8px;
+    margin-bottom: 4px;
 }
 
 .contract-objective-card-done {

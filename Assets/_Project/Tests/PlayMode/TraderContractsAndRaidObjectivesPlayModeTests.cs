@@ -337,7 +337,7 @@ namespace ZSE.Tests.PlayMode
 
             ActiveContractObjectiveState medicVisitObj = coord.Session.Profile.FindActiveContract("contract_medic_01").FindObjective("obj_visit_apotheke");
             ActiveContractObjectiveState qmKillObj = coord.Session.Profile.FindActiveContract("contract_qm_01").FindObjective("obj_kill_zombies_s01");
-            Assert.That(medicVisitObj.PendingExtractCount, Is.EqualTo(1), "VisitPoi must stay pending until extraction.");
+            Assert.That(medicVisitObj.CurrentCount, Is.EqualTo(0), "VisitPoi must stay uncommitted on Profile until extraction.");
             Assert.That(qmKillObj.CurrentCount, Is.EqualTo(0), "Cumulative progress is committed at raid end.");
 
             // Check live tracker reflects pending extract for VisitPoi & live counts for kills/chest
@@ -346,7 +346,7 @@ namespace ZSE.Tests.PlayMode
             bool sawLiveKills = false;
             for (int i = 0; i < liveEntries.Count; i++)
             {
-                if (liveEntries[i].ContractId == "contract_medic_01" && liveEntries[i].IsPendingExtract)
+                if (liveEntries[i].ContractId == "contract_medic_01" && liveEntries[i].IsPendingExtract && liveEntries[i].PendingExtractCount == 1)
                 {
                     sawPendingVisit = true;
                 }
@@ -355,7 +355,7 @@ namespace ZSE.Tests.PlayMode
                     sawLiveKills = true;
                 }
             }
-            Assert.That(sawPendingVisit, Is.True, "Tracker must flag VisitPoi as pending extraction.");
+            Assert.That(sawPendingVisit, Is.True, "Tracker must flag VisitPoi as pending extraction (PendingExtractCount == 1).");
             Assert.That(sawLiveKills, Is.True, "Tracker must reflect cumulative zombie kills live.");
 
             // Verify cooperative tracker accepts remote client kill/chest/POI events directly without kill stealing
@@ -526,11 +526,11 @@ namespace ZSE.Tests.PlayMode
             yield return WaitFrames(3);
             yield return CapturePng(Path.Combine(outDir, "03_hub_traders_contracts_qm.png"));
 
-            // 04: Deploy tab sector pin dot + deploy-contracts-box
+            // 04: Deploy tab sector pin dot + deploy-contracts-box (wait for 3D camera blend onto tactical map table)
             ClickButton(ui.Root.Q<Button>("tab-deploy"));
-            yield return WaitFrames(2);
+            yield return new WaitForSeconds(1.2f);
             ClickButton(ui.Root.Q<Button>("sector-pin-" + Sector01Id));
-            yield return WaitFrames(3);
+            yield return WaitFrames(4);
             yield return CapturePng(Path.Combine(outDir, "04_hub_deploy_sector_contracts.png"));
 
             // Reset contract_medic_01 progress before deploying to Map01 for live raid captures

@@ -31,7 +31,7 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
 .modal-card {
     width: 1080px;
     max-width: 92%;
-    max-height: 92%;
+    max-height: 94%;
     background-color: var(--zse-surface-2);
     border-width: 4px 1px 1px 1px;
     border-top-color: var(--zse-amber);
@@ -39,7 +39,7 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     border-bottom-color: var(--zse-border-default);
     border-left-color: var(--zse-border-default);
     border-radius: var(--zse-radius-md);
-    padding: 28px 34px;
+    padding: 18px 28px;
     flex-direction: column;
     overflow: hidden;
 }
@@ -62,8 +62,8 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding-bottom: 18px;
-    margin-bottom: 20px;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
     border-bottom-width: 1px;
     border-bottom-color: var(--zse-border-subtle);
     flex-shrink: 0;
@@ -152,7 +152,7 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
 /* Run Statistics Section */
 .summary-section {
     flex-direction: column;
-    margin-bottom: 18px;
+    margin-bottom: 12px;
     flex-shrink: 0;
 }
 
@@ -166,7 +166,7 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
 }
 
 .section-label-spacer {
-    margin-top: var(--zse-space-4);
+    margin-top: 10px;
 }
 
 .stats-row {
@@ -186,14 +186,14 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     border-bottom-color: var(--zse-border-subtle);
     border-left-color: var(--zse-border-default);
     border-radius: var(--zse-radius-sm);
-    padding: 14px 18px;
+    padding: 10px 14px;
     margin-right: var(--zse-space-3);
     flex-direction: column;
     flex-shrink: 1;
 }
 
 .stat-card-lg {
-    padding: 16px 20px;
+    padding: 12px 16px;
 }
 
 .stat-card-last {
@@ -255,8 +255,8 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     border-width: 1px;
     border-color: var(--zse-border-subtle);
     border-radius: var(--zse-radius-sm);
-    padding: 18px 22px;
-    margin-bottom: var(--zse-space-4);
+    padding: 12px 18px;
+    margin-bottom: 10px;
     flex-direction: column;
     flex-shrink: 0;
 }
@@ -371,10 +371,10 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     border-bottom-color: var(--zse-border-subtle);
     border-left-color: var(--zse-amber);
     border-radius: var(--zse-radius-sm);
-    padding: 10px 14px;
-    margin-bottom: var(--zse-space-3);
+    padding: 8px 12px;
+    margin-bottom: 10px;
     flex-direction: column;
-    flex-shrink: 0;
+    flex-shrink: 1;
 }
 
 .summary-contracts-list {
@@ -479,7 +479,7 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding-top: var(--zse-space-4);
+    padding-top: 10px;
     border-top-width: 1px;
     border-top-color: var(--zse-border-subtle);
     flex-shrink: 0;
