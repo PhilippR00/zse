@@ -694,6 +694,17 @@ namespace ZSE.Game.Runtime
             RoamBehaviorConfig roamConfig,
             RaidGameCoordinator coordinator)
         {
+            if (NavMesh.SamplePosition(worldPos, out NavMeshHit navHit, 6.0f, NavMesh.AllAreas) ||
+                NavMesh.SamplePosition(worldPos, out navHit, 24.0f, NavMesh.AllAreas))
+            {
+                worldPos = navHit.position;
+            }
+            else
+            {
+                // Skip dynamic NavMeshAgent instantiation when no valid NavMesh exists (e.g. synthetic test scenes).
+                return null;
+            }
+
             bool prevActive = template.activeSelf;
             if (templateIsSceneObject)
             {

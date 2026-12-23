@@ -786,7 +786,7 @@ namespace ZSE.Core.Simulation
         {
             if (role == RaiderRole.Leader)
             {
-                return new RaiderLootDropSpec("Anführer-Schlüsselbund", OutpostKeyItemId, 1);
+                return new RaiderLootDropSpec("Plünderer-Anführer-Schlüsselbund", OutpostKeyItemId, 1);
             }
 
             uint x = DeterministicRng.MixSeed(seed, 0x524F4C45u ^ unchecked((uint)((int)role + 1) * 0x9E3779B9u));
@@ -796,22 +796,22 @@ namespace ZSE.Core.Simulation
             switch (role)
             {
                 case RaiderRole.Breacher:
-                    if (bucket < 48) return new RaiderLootDropSpec("Stürmer-Patronengurt", "ammo_12g", 6);
-                    if (bucket < 70) return new RaiderLootDropSpec("Stürmer-Verbandspack", "med_bandage", 1);
-                    if (bucket < 86) return new RaiderLootDropSpec("Stürmer-Sanitätstasche", "loot_med_kit", 1);
-                    return new RaiderLootDropSpec("Stürmer-Rucksack", "loot_scrap_metal", 2);
+                    if (bucket < 48) return new RaiderLootDropSpec("Plünderer-Stürmer-Patronengurt", "ammo_12g", 6);
+                    if (bucket < 70) return new RaiderLootDropSpec("Plünderer-Stürmer-Verbandspack", "med_bandage", 1);
+                    if (bucket < 86) return new RaiderLootDropSpec("Plünderer-Stürmer-Sanitätstasche", "loot_med_kit", 1);
+                    return new RaiderLootDropSpec("Plünderer-Stürmer-Rucksack", "loot_scrap_metal", 2);
 
                 case RaiderRole.Marksman:
-                    if (bucket < 50) return new RaiderLootDropSpec("Schützen-Munitionstasche", "ammo_762", 10);
-                    if (bucket < 70) return new RaiderLootDropSpec("Schützen-Sanitätstasche", "loot_med_kit", 1);
-                    if (bucket < 88) return new RaiderLootDropSpec("Schützen-Verbandspack", "med_bandage", 1);
-                    return new RaiderLootDropSpec("Schützen-Funktasche", "loot_electronics", 1);
+                    if (bucket < 50) return new RaiderLootDropSpec("Plünderer-Schützen-Munitionstasche", "ammo_762", 10);
+                    if (bucket < 70) return new RaiderLootDropSpec("Plünderer-Schützen-Sanitätstasche", "loot_med_kit", 1);
+                    if (bucket < 88) return new RaiderLootDropSpec("Plünderer-Schützen-Verbandspack", "med_bandage", 1);
+                    return new RaiderLootDropSpec("Plünderer-Schützen-Funktasche", "loot_electronics", 1);
 
                 default: // Scout
-                    if (bucket < 50) return new RaiderLootDropSpec("Späher-Magazintasche", "ammo_9mm", 16);
-                    if (bucket < 72) return new RaiderLootDropSpec("Späher-Verbandspack", "med_bandage", 1);
-                    if (bucket < 88) return new RaiderLootDropSpec("Späher-Feldflasche", "loot_water_bottle", 1);
-                    return new RaiderLootDropSpec("Späher-Beutetasche", "loot_scrap_metal", 2);
+                    if (bucket < 50) return new RaiderLootDropSpec("Plünderer-Späher-Magazintasche", "ammo_9mm", 16);
+                    if (bucket < 72) return new RaiderLootDropSpec("Plünderer-Späher-Verbandspack", "med_bandage", 1);
+                    if (bucket < 88) return new RaiderLootDropSpec("Plünderer-Späher-Feldflasche", "loot_water_bottle", 1);
+                    return new RaiderLootDropSpec("Plünderer-Späher-Beutetasche", "loot_scrap_metal", 2);
             }
         }
     }

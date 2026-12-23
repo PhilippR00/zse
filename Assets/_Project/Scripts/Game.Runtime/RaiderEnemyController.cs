@@ -2418,7 +2418,9 @@ namespace ZSE.Game.Runtime
             else if (_useRandomStyleFromSeed)
             {
                 uint roleRng = DeterministicRng.MixSeed(seed, 0x524F4C53u);
-                RaiderRole rolledRole = (RaiderRole)(DeterministicRng.NextUInt(ref roleRng) % 4u);
+                // Legacy/scene raiders without an explicit Outpost assignment roll among standard roles (Scout/Breacher/Marksman);
+                // Leader (Boss-Light with armor + guaranteed outpost key) is assigned exclusively via ConfigureRaiderRole.
+                RaiderRole rolledRole = (RaiderRole)(DeterministicRng.NextUInt(ref roleRng) % 3u);
                 _explicitRole = rolledRole;
                 styleCfg = _enemiesConfig.GetRaiderByRole(rolledRole);
                 chosenStyle = styleCfg.Style;
@@ -2523,6 +2525,7 @@ namespace ZSE.Game.Runtime
                 AttachRoleWeaponModel(role, isFirearm);
                 ApplyRoleArmorVisuals(role, isFirearm);
                 ApplyRoleColorTint(role);
+                ZseRenderingLayers.ApplyRendererLayerMask(transform, ZseRenderingLayers.CharacterMask);
             }
         }
 
@@ -2830,6 +2833,7 @@ namespace ZSE.Game.Runtime
             {
                 Renderer r = _visualRenderers[i];
                 if (r == null) continue;
+                if (r.name.StartsWith("Attach_", StringComparison.OrdinalIgnoreCase)) continue;
                 if (_activeRoleWeaponInstance != null && r.transform.IsChildOf(_activeRoleWeaponInstance.transform)) continue;
                 if (_leaderArmorRoot != null && r.transform.IsChildOf(_leaderArmorRoot.transform)) continue;
                 if (_leaderHelmetGo != null && r.transform.IsChildOf(_leaderHelmetGo.transform)) continue;
@@ -2837,9 +2841,27 @@ namespace ZSE.Game.Runtime
                 if (_leaderPauldronRGo != null && r.transform.IsChildOf(_leaderPauldronRGo.transform)) continue;
                 if (_flashlightRig != null && r.transform.IsChildOf(_flashlightRig)) continue;
 
-                r.GetPropertyBlock(_roleTintBlock);
-                _roleTintBlock.SetColor("_BaseColor", tint);
-                r.SetPropertyBlock(_roleTintBlock);
+                // Apply role tint per clothing/gear sub-material slot (matching ZombieVisualVariationPresenter)
+                // so skin/weapons remain natural and renderer-level hit-flash audit stays clean.
+                Material[] sharedMats = r.sharedMaterials;
+                if (sharedMats == null || sharedMats.Length == 0) continue;
+                for (int m = 0; m < sharedMats.Length; m++)
+                {
+                    Material mat = sharedMats[m];
+                    if (mat == null) continue;
+                    string mn = mat.name;
+                    if (mn.IndexOf("Skin", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        mn.IndexOf("Eye", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        mn.IndexOf("Weapon", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        mn.IndexOf("Gun", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        continue;
+                    }
+
+                    r.GetPropertyBlock(_roleTintBlock, m);
+                    _roleTintBlock.SetColor("_BaseColor", tint);
+                    r.SetPropertyBlock(_roleTintBlock, m);
+                }
             }
         }
 
@@ -2902,7 +2924,7 @@ namespace ZSE.Game.Runtime
                 mr.sharedMaterial = _flashlightConeMat;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 mr.receiveShadows = false;
-                ZseRenderingLayers.ApplyRendererLayerMask(_flashlightConeGo.transform, ZseRenderingLayers.EnvironmentMask);
+                ZseRenderingLayers.ApplyRendererLayerMask(_flashlightConeGo.transform, ZseRenderingLayers.CharacterMask);
                 _flashlightConeGo.SetActive(false);
             }
         }
