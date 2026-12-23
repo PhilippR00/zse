@@ -91,12 +91,12 @@ namespace ZSE.Tests.PlayMode
 
             TeleportPlayer(player, loudZone.transform.position + Vector3.up * 0.5f);
             coordinator.TickExtractionAndRaidTimer(0.1);
-            yield return null;
 
             Assert.That(coordinator.Extraction.IsExtracting, Is.True);
             Assert.That(coordinator.Extraction.AlarmPulsesEmitted, Is.GreaterThanOrEqualTo(1));
             Assert.That(coordinator.NoiseBus.TryGetLatest(out NoiseEvent alarmEvt), Is.True);
             Assert.That(alarmEvt.SourceType, Is.EqualTo(NoiseSourceType.LoudExtractionAlarm));
+            yield return null;
 
             // Wait briefly for NavMesh zombie to physically move toward the loud exfil alarm
             float deadline = Time.realtimeSinceStartup + 2.0f;

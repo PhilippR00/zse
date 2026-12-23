@@ -2101,26 +2101,33 @@ namespace ZSE.Game.Runtime
             float actSq = ExfilActivateRadiusMeters * ExfilActivateRadiusMeters;
             float deactSq = ExfilDeactivateRadiusMeters * ExfilDeactivateRadiusMeters;
 
+            // Pass 1: dematerialize distant exfil guard belts first so their slots under HardActiveZombieCap
+            // are immediately available before materializing newly approached exfil zones.
             for (int i = 0; i < _exfilGroups.Count; i++)
             {
                 ExfilGuardGroupState group = _exfilGroups[i];
-                float nearestSq = ComputeNearestSquadDistanceSqXZ(group.Center);
-                if (!group.IsMaterialized && nearestSq <= actSq)
-                {
-                    MaterializeExfilGroup(group, coordinator);
-                }
-                else if (group.IsMaterialized && nearestSq > deactSq)
+                if (group.IsMaterialized && ComputeNearestSquadDistanceSqXZ(group.Center) > deactSq)
                 {
                     DematerializeExfilGroup(group, coordinator);
+                }
+            }
+
+            // Pass 2: materialize nearby exfil guard belts.
+            for (int i = 0; i < _exfilGroups.Count; i++)
+            {
+                ExfilGuardGroupState group = _exfilGroups[i];
+                if (!group.IsMaterialized && ComputeNearestSquadDistanceSqXZ(group.Center) <= actSq)
+                {
+                    MaterializeExfilGroup(group, coordinator);
                 }
             }
         }
 
         private void MaterializeExfilGroup(ExfilGuardGroupState group, RaidGameCoordinator coordinator)
         {
-            group.IsMaterialized = true;
             if (!HasAnyZombiePrefab())
             {
+                group.IsMaterialized = true;
                 return;
             }
 
@@ -2201,6 +2208,8 @@ namespace ZSE.Game.Runtime
                 _activeExfilGuardZombies.Add(ctrl);
                 activeCount++;
             }
+
+            group.IsMaterialized = group.ActiveZombies.Count > 0 || alivePlannedCount == 0;
         }
 
         private void DematerializeExfilGroup(ExfilGuardGroupState group, RaidGameCoordinator coordinator)
