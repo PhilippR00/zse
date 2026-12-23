@@ -32,6 +32,7 @@ namespace ZSE.Core.Simulation
         public float xpMultiplier = 1.0f;
         public int requiredFuelCanisters = 0;
         public List<string> allowedZombieArchetypes = new List<string>();
+        public string loadingKeyArtResource = "";
     }
 
     [Serializable]
@@ -70,6 +71,7 @@ namespace ZSE.Core.Simulation
         public int RequiredFuelCanisters { get; }
         public EnemyArchetypeMask AllowedZombieArchetypesMask { get; }
         public IReadOnlyList<EnemyArchetype> AllowedZombieArchetypes => _allowedZombieArchetypes;
+        public string LoadingKeyArtResource { get; }
 
         public bool AllowsArchetype(EnemyArchetype archetype) => AllowedZombieArchetypesMask.Contains(archetype);
         public bool HasFullArchetypeEscalation => AllowedZombieArchetypesMask == EnemyArchetypeMask.All;
@@ -94,7 +96,8 @@ namespace ZSE.Core.Simulation
             float mapY,
             float xpMultiplier = 1.0f,
             int requiredFuelCanisters = 0,
-            EnemyArchetypeMask allowedZombieArchetypesMask = EnemyArchetypeMask.All)
+            EnemyArchetypeMask allowedZombieArchetypesMask = EnemyArchetypeMask.All,
+            string loadingKeyArtResource = null)
         {
             if (string.IsNullOrWhiteSpace(sectorId))
             {
@@ -126,6 +129,9 @@ namespace ZSE.Core.Simulation
             RequiredFuelCanisters = Math.Max(0, requiredFuelCanisters);
             AllowedZombieArchetypesMask = EnemyArchetypeMaskHelper.Sanitize(allowedZombieArchetypesMask);
             _allowedZombieArchetypes = EnemyArchetypeMaskHelper.ToCanonicalList(AllowedZombieArchetypesMask).AsReadOnly();
+            LoadingKeyArtResource = string.IsNullOrWhiteSpace(loadingKeyArtResource)
+                ? SectorCatalogConfig.DefaultLoadingKeyArtResource
+                : loadingKeyArtResource.Trim();
         }
     }
 
@@ -163,6 +169,7 @@ namespace ZSE.Core.Simulation
         public const float DefaultHomeBaseMapX = 0.085f;
         public const float DefaultHomeBaseMapY = 0.50f;
         public const string FuelCanisterItemId = "loot_fuel_canister";
+        public const string DefaultLoadingKeyArtResource = "UI/T_UI_LoadingKeyArt";
 
         public string HomeBaseName { get; }
         public float HomeBaseMapX { get; }
@@ -398,7 +405,8 @@ namespace ZSE.Core.Simulation
                         raw.mapY,
                         raw.xpMultiplier,
                         raw.requiredFuelCanisters,
-                        allowedMask));
+                        allowedMask,
+                        raw.loadingKeyArtResource));
                 }
             }
 
@@ -498,6 +506,22 @@ namespace ZSE.Core.Simulation
                     }
                 }
 
+                if (obj.ContainsKey("loadingKeyArtResource"))
+                {
+                    if (!SimpleJsonCodec.TryGetString(obj, "loadingKeyArtResource", out string keyArtResource) ||
+                        string.IsNullOrWhiteSpace(keyArtResource))
+                    {
+                        error = $"Sector '{item.sectorId}' property 'loadingKeyArtResource' must be a non-empty string.";
+                        return false;
+                    }
+
+                    item.loadingKeyArtResource = keyArtResource.Trim();
+                }
+                else
+                {
+                    item.loadingKeyArtResource = DefaultLoadingKeyArtResource;
+                }
+
                 data.sectors.Add(item);
             }
 
@@ -542,7 +566,8 @@ namespace ZSE.Core.Simulation
                         mapY = 0.54f,
                         xpMultiplier = 1.00f,
                         requiredFuelCanisters = 0,
-                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser" }
+                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser" },
+                        loadingKeyArtResource = DefaultLoadingKeyArtResource
                     },
                     new SectorDefinitionData
                     {
@@ -564,7 +589,8 @@ namespace ZSE.Core.Simulation
                         mapY = 0.31f,
                         xpMultiplier = 1.20f,
                         requiredFuelCanisters = 0,
-                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser" }
+                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser" },
+                        loadingKeyArtResource = "UI/T_UI_LoadingKeyArt_Sector02"
                     },
                     new SectorDefinitionData
                     {
@@ -586,7 +612,8 @@ namespace ZSE.Core.Simulation
                         mapY = 0.81f,
                         xpMultiplier = 1.35f,
                         requiredFuelCanisters = 0,
-                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser" }
+                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser" },
+                        loadingKeyArtResource = "UI/T_UI_LoadingKeyArt_Sector03"
                     },
                     new SectorDefinitionData
                     {
@@ -608,7 +635,8 @@ namespace ZSE.Core.Simulation
                         mapY = 0.27f,
                         xpMultiplier = 1.50f,
                         requiredFuelCanisters = 1,
-                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot" }
+                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot" },
+                        loadingKeyArtResource = "UI/T_UI_LoadingKeyArt_Sector04"
                     },
                     new SectorDefinitionData
                     {
@@ -630,7 +658,8 @@ namespace ZSE.Core.Simulation
                         mapY = 0.51f,
                         xpMultiplier = 1.65f,
                         requiredFuelCanisters = 1,
-                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot" }
+                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot" },
+                        loadingKeyArtResource = "UI/T_UI_LoadingKeyArt_Sector05"
                     },
                     new SectorDefinitionData
                     {
@@ -652,7 +681,8 @@ namespace ZSE.Core.Simulation
                         mapY = 0.71f,
                         xpMultiplier = 1.85f,
                         requiredFuelCanisters = 1,
-                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot" }
+                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot" },
+                        loadingKeyArtResource = "UI/T_UI_LoadingKeyArt_Sector06"
                     }
                 }
             };
