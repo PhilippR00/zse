@@ -202,9 +202,42 @@ namespace ZSE.Game.Runtime
             ZseProceduralAudio audio = coord != null ? coord.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
             audio?.PlayChestUnlock(transform.position);
 
-            grantedLoot = RaiderOutpostChestLootPlanner.RollChestLoot(SectorRiskTier, IsNightRaid, RaidSeed);
-            coord?.NotifyOutpostChestOpenedOnHost(BuildingId, grantedLoot.Count, IsNightRaid);
-            feedbackMessage = "Außenposten-Truhe geöffnet! High-Tier-Beute erhalten.";
+            List<OutpostLootStackSpec> rolledLoot = RaiderOutpostChestLootPlanner.RollChestLoot(SectorRiskTier, IsNightRaid, RaidSeed);
+            int overflowDropped = 0;
+            for (int i = 0; i < rolledLoot.Count; i++)
+            {
+                OutpostLootStackSpec stack = rolledLoot[i];
+                bool isActiveAmmo = string.Equals(stack.ItemId, participant.Loadout.AmmoItemId, StringComparison.Ordinal);
+                int bpBefore = isActiveAmmo ? participant.Loadout.BackpackGrid.GetCount(stack.ItemId) : 0;
+
+                if (participant.Loadout.TryAddFoundLoot(stack.ItemId, stack.Quantity, stack.PreferSecure))
+                {
+                    grantedLoot.Add(stack);
+                    if (isActiveAmmo)
+                    {
+                        int addedAmmo = participant.Loadout.BackpackGrid.GetCount(stack.ItemId) - bpBefore;
+                        if (addedAmmo > 0)
+                        {
+                            coord?.ParticipantSystem?.UpdateAmmoAndSurvival(
+                                participant.ClientId,
+                                participant.AmmoInMag,
+                                participant.AmmoReserve + addedAmmo,
+                                participant.LegStamina,
+                                participant.ArmStamina);
+                        }
+                    }
+                }
+                else
+                {
+                    SpawnOverflowLootBag(stack, overflowDropped, coord);
+                    overflowDropped++;
+                }
+            }
+
+            coord?.NotifyOutpostChestOpenedOnHost(BuildingId, rolledLoot.Count, IsNightRaid);
+            feedbackMessage = overflowDropped > 0
+                ? $"Außenposten-Truhe geöffnet! {overflowDropped} Paket(e) vor der Truhe abgelegt (Rucksack voll)."
+                : "Außenposten-Truhe geöffnet! High-Tier-Beute erhalten.";
             return true;
         }
 

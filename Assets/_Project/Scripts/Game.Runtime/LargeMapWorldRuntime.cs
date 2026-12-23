@@ -165,11 +165,13 @@ namespace ZSE.Game.Runtime
         private Transform _worldLootContainer;
         private Transform _livingWorldPoolContainer;
         private RaidGameCoordinator _cachedCoordinator;
+        private RaidAuthorityNetworkState _cachedNetAuth;
         private RaiderOutpostRuntime _outpostRuntime;
         private Material _secretSmokeMaterial;
         private bool _lastAppliedIsNight;
         private float _raiderLightBudgetCooldown;
         private readonly List<RaiderLightCandidate> _raiderLightCandidates = new List<RaiderLightCandidate>(24);
+        private readonly HashSet<RaiderEnemyController> _raiderLightSeenScratch = new HashSet<RaiderEnemyController>();
 
         private struct RaiderLightCandidate
         {
@@ -3160,36 +3162,30 @@ namespace ZSE.Game.Runtime
             float nearMaxSq = cfg.AiLodNearMaxMeters * cfg.AiLodNearMaxMeters;
 
             _raiderLightCandidates.Clear();
+            _raiderLightSeenScratch.Clear();
             IReadOnlyList<RaiderEnemyController> raiders = coordinator != null && coordinator.ActiveRaiders != null
                 ? coordinator.ActiveRaiders
                 : FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Exclude);
 
             for (int i = 0; i < raiders.Count; i++)
             {
-                RaiderEnemyController r = raiders[i];
-                if (r == null)
+                EvaluateRaiderForSpotLightCandidate(raiders[i], nearMaxSq);
+            }
+
+            if (!IsAuthority)
+            {
+                if (_cachedNetAuth == null)
                 {
-                    continue;
+                    _cachedNetAuth = FindAnyObjectByType<RaidAuthorityNetworkState>();
                 }
 
-                if (!IsCurrentRaidNight || !r.isActiveAndEnabled || !r.IsAlive || !r.IsFlashlightLit)
+                if (_cachedNetAuth != null && _cachedNetAuth.ClientDynamicRaiders != null)
                 {
-                    r.SetFlashlightSpotLightGranted(false);
-                    continue;
+                    foreach (RaiderEnemyController dynRaider in _cachedNetAuth.ClientDynamicRaiders.Values)
+                    {
+                        EvaluateRaiderForSpotLightCandidate(dynRaider, nearMaxSq);
+                    }
                 }
-
-                float distSq = _playerPosBuffer.Count > 0 ? ComputeNearestSquadDistanceSqXZ(r.transform.position) : 0f;
-                if (distSq > nearMaxSq)
-                {
-                    r.SetFlashlightSpotLightGranted(false);
-                    continue;
-                }
-
-                _raiderLightCandidates.Add(new RaiderLightCandidate
-                {
-                    Raider = r,
-                    DistanceSq = distSq
-                });
             }
 
             // 0-GC insertion sort by distance so the closest living Near-LOD raiders receive real Forward+ SpotLights.
@@ -3217,7 +3213,35 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            _raiderLightSeenScratch.Clear();
             ActiveRaiderSpotLightCount = granted;
+        }
+
+        private void EvaluateRaiderForSpotLightCandidate(RaiderEnemyController r, float nearMaxSq)
+        {
+            if (r == null || !_raiderLightSeenScratch.Add(r))
+            {
+                return;
+            }
+
+            if (!IsCurrentRaidNight || !r.isActiveAndEnabled || !r.IsAlive || !r.IsFlashlightLit)
+            {
+                r.SetFlashlightSpotLightGranted(false);
+                return;
+            }
+
+            float distSq = _playerPosBuffer.Count > 0 ? ComputeNearestSquadDistanceSqXZ(r.transform.position) : 0f;
+            if (distSq > nearMaxSq)
+            {
+                r.SetFlashlightSpotLightGranted(false);
+                return;
+            }
+
+            _raiderLightCandidates.Add(new RaiderLightCandidate
+            {
+                Raider = r,
+                DistanceSq = distSq
+            });
         }
 
         private Transform GetOrCreateHordeContainer()

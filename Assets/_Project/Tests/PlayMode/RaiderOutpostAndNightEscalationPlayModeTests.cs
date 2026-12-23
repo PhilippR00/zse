@@ -453,6 +453,133 @@ namespace ZSE.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator OutpostChest_TryOpenForRemoteClient_InsertsGrantedLootIntoHostParticipantLoadout_AndConsumesKey()
+        {
+            yield return LoadSceneAsync(Map01ScenePath, "Map01_Lindenstrasse");
+
+            RaidGameCoordinator coordinator = UnityEngine.Object.FindAnyObjectByType<RaidGameCoordinator>();
+            Assert.That(coordinator, Is.Not.Null);
+            LargeMapWorldRuntime runtime = coordinator.LargeMapRuntime ?? UnityEngine.Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Assert.That(runtime, Is.Not.Null);
+            yield return null;
+
+            RaiderOutpostChestInteractable chest = runtime.OutpostRuntime != null ? runtime.OutpostRuntime.OutpostChest : null;
+            Assert.That(chest, Is.Not.Null, "Active outpost must have a locked chest.");
+
+            ItemsAndLoadoutsConfig cfg = coordinator.Session.Config;
+            const ulong remoteClientId = 42UL;
+            var remoteLoadout = new ActiveRaidLoadout(
+                meleeWeaponId: "melee_crowbar",
+                firearmWeaponId: "gun_carbine_556",
+                secureContainerCapacity: cfg.SecureContainerCapacity,
+                config: cfg,
+                ammoItemId: "ammo_556");
+            Assert.That(remoteLoadout.TryAddInitialBackpackItem(RaiderLootPlanner.OutpostKeyItemId, 1), Is.True);
+
+            CoopRaidParticipantState participant = coordinator.ParticipantSystem.RegisterOrUpdateParticipant(
+                remoteClientId,
+                "CoopTester",
+                remoteLoadout,
+                maxHealth: 100f,
+                maxLegStamina: 100f,
+                maxArmStamina: 100f,
+                ammoInMag: 10,
+                ammoReserve: 0,
+                initialPosition: new SimVector3(chest.transform.position.x, chest.transform.position.y, chest.transform.position.z));
+            Assert.That(participant, Is.Not.Null);
+
+            bool opened = chest.TryOpenForRemoteClient(
+                participant,
+                coordinator,
+                out List<OutpostLootStackSpec> grantedLoot,
+                out string feedbackMessage);
+
+            Assert.That(opened, Is.True, "Remote client with key_raider_outpost must be able to open the chest on Host.");
+            Assert.That(chest.IsOpened, Is.True);
+            Assert.That(participant.Loadout.GetTotalCount(RaiderLootPlanner.OutpostKeyItemId), Is.EqualTo(0),
+                "Host must consume key_raider_outpost from remote participant loadout.");
+            Assert.That(grantedLoot, Is.Not.Null);
+            Assert.That(grantedLoot.Count, Is.GreaterThan(0), "Opening outpost chest must grant at least one loot stack.");
+            Assert.That(string.IsNullOrWhiteSpace(feedbackMessage), Is.False);
+
+            var expectedCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < grantedLoot.Count; i++)
+            {
+                OutpostLootStackSpec spec = grantedLoot[i];
+                if (expectedCounts.TryGetValue(spec.ItemId, out int existing))
+                {
+                    expectedCounts[spec.ItemId] = existing + spec.Quantity;
+                }
+                else
+                {
+                    expectedCounts[spec.ItemId] = spec.Quantity;
+                }
+            }
+
+            foreach (KeyValuePair<string, int> kvp in expectedCounts)
+            {
+                Assert.That(participant.Loadout.GetTotalCount(kvp.Key), Is.GreaterThanOrEqualTo(kvp.Value),
+                    $"Host-authoritative participant loadout must contain granted item '{kvp.Key}' x{kvp.Value} (no Host/Client desync).");
+            }
+
+            // Full-backpack overflow check: un-inserted items must drop as 3D LootBag instead of vanishing silently.
+            GameObject tempChestGo = new GameObject("TempFullBackpackOutpostChest");
+            tempChestGo.transform.position = chest.transform.position + Vector3.right * 3.0f;
+            RaiderOutpostChestInteractable fullTestChest = tempChestGo.AddComponent<RaiderOutpostChestInteractable>();
+            fullTestChest.Configure("test_overflow_house", sectorRiskTier: 6, isNightRaid: true, raidSeed: 7777);
+            int containersBefore = UnityEngine.Object.FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include).Length;
+            try
+            {
+                var fullLoadout = new ActiveRaidLoadout(
+                    meleeWeaponId: "melee_crowbar",
+                    firearmWeaponId: "gun_pistol_9mm",
+                    secureContainerCapacity: cfg.SecureContainerCapacity,
+                    config: cfg,
+                    backpackWidth: 2,
+                    backpackHeight: 2,
+                    secureWidth: 1,
+                    secureHeight: 1);
+                Assert.That(fullLoadout.TryAddInitialBackpackItem(RaiderLootPlanner.OutpostKeyItemId, 1), Is.True);
+                Assert.That(fullLoadout.TryAddInitialBackpackItem("mod_extended_mag", 1), Is.True);
+                Assert.That(fullLoadout.TryAddInitialBackpackItem("mod_tactical_light", 1), Is.True);
+                Assert.That(fullLoadout.TryAddInitialBackpackItem("mod_bipod", 1), Is.True);
+                Assert.That(fullLoadout.BackpackGrid.UsedCells, Is.EqualTo(fullLoadout.BackpackGrid.TotalCells),
+                    "Overflow test backpack must be completely full before opening chest.");
+
+                CoopRaidParticipantState fullParticipant = coordinator.ParticipantSystem.RegisterOrUpdateParticipant(
+                    43UL,
+                    "FullBagTester",
+                    fullLoadout,
+                    maxHealth: 100f);
+                // Fill secure container too (maxStack=2) so chest loot can only use the 1 freed key cell or overflow as 3D LootBag.
+                Assert.That(fullParticipant.Loadout.TryAddInitialSecureItem("med_antidote", 2), Is.True);
+
+                bool fullOpened = fullTestChest.TryOpenForRemoteClient(
+                    fullParticipant,
+                    coordinator,
+                    out List<OutpostLootStackSpec> fullGranted,
+                    out string fullMsg);
+
+                Assert.That(fullOpened, Is.True);
+                Assert.That(fullParticipant.Loadout.GetTotalCount(RaiderLootPlanner.OutpostKeyItemId), Is.EqualTo(0));
+                Assert.That(string.IsNullOrWhiteSpace(fullMsg), Is.False);
+                for (int i = 0; i < fullGranted.Count; i++)
+                {
+                    Assert.That(fullParticipant.Loadout.GetTotalCount(fullGranted[i].ItemId), Is.GreaterThanOrEqualTo(fullGranted[i].Quantity),
+                        $"Only actually inserted items may be reported in grantedLoot ('{fullGranted[i].ItemId}').");
+                }
+
+                int containersAfter = UnityEngine.Object.FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include).Length;
+                Assert.That(containersAfter, Is.GreaterThan(containersBefore),
+                    "Full-backpack overflow from TryOpenForRemoteClient must drop 3D LootBag container(s) on Host.");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(tempChestGo);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LiveShowcase_CaptureOutpostDayNight_FourRolesAndFlashlights()
         {
             yield return LoadSceneAsync(Map01ScenePath, "Map01_Lindenstrasse");
