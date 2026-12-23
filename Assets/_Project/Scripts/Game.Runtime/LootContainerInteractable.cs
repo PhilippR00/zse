@@ -1,4 +1,5 @@
 using UnityEngine;
+using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
 {
@@ -11,6 +12,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private string _itemId = "loot_canned_food";
         [SerializeField] private int _quantity = 1;
         [SerializeField] private bool _preferSecureContainer;
+        [SerializeField] private WeaponAttachmentFlags _attachments = WeaponAttachmentFlags.None;
         [SerializeField] private float _interactRangeMeters = 2.8f;
         [SerializeField] private Renderer _highlightRenderer;
         [SerializeField] private Color _activeColor = new Color(0.85f, 0.64f, 0.15f, 1f);
@@ -22,6 +24,7 @@ namespace ZSE.Game.Runtime
         public string ItemId => _itemId;
         public int Quantity => _quantity;
         public bool PreferSecureContainer => _preferSecureContainer;
+        public WeaponAttachmentFlags Attachments => _attachments;
         public float InteractRangeMeters => _interactRangeMeters;
         public Renderer HighlightRenderer => _highlightRenderer;
         public bool IsLooted { get; private set; }
@@ -59,7 +62,7 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            bool added = coordinator.RequestAddRaidLoot(_itemId, _quantity, _preferSecureContainer);
+            bool added = coordinator.RequestAddRaidLoot(_itemId, _quantity, _preferSecureContainer, _attachments);
             if (!added)
             {
                 return false;
@@ -133,13 +136,15 @@ namespace ZSE.Game.Runtime
             bool preferSecure = false,
             Renderer highlightRenderer = null,
             bool destroyOnLoot = false,
-            int dynamicDropId = 0)
+            int dynamicDropId = 0,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             ClearHighlightTintIfChanged(highlightRenderer);
             _containerLabel = string.IsNullOrWhiteSpace(containerLabel) ? "Plünderer-Tasche" : containerLabel.Trim();
             _itemId = string.IsNullOrWhiteSpace(itemId) ? "ammo_9mm" : itemId.Trim();
             _quantity = Mathf.Max(1, quantity);
             _preferSecureContainer = preferSecure;
+            _attachments = attachments;
             _highlightRenderer = highlightRenderer;
             DestroyOnLoot = destroyOnLoot;
             DynamicDropId = dynamicDropId;
@@ -156,13 +161,15 @@ namespace ZSE.Game.Runtime
             bool preferSecure = false,
             Renderer highlightRenderer = null,
             bool destroyOnLoot = false,
-            int worldLootSlotId = 0)
+            int worldLootSlotId = 0,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             ClearHighlightTintIfChanged(highlightRenderer);
             _containerLabel = string.IsNullOrWhiteSpace(containerLabel) ? "Vorratskiste" : containerLabel.Trim();
             _itemId = string.IsNullOrWhiteSpace(itemId) ? "loot_canned_food" : itemId.Trim();
             _quantity = Mathf.Max(1, quantity);
             _preferSecureContainer = preferSecure;
+            _attachments = attachments;
             _highlightRenderer = highlightRenderer;
             DestroyOnLoot = destroyOnLoot;
             DynamicDropId = 0;

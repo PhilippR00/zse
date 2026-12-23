@@ -253,7 +253,11 @@ namespace ZSE.Core.Simulation
             return true;
         }
 
-        public bool TryAddFoundLoot(string itemId, int quantity, bool preferSecureContainer)
+        public bool TryAddFoundLoot(
+            string itemId,
+            int quantity,
+            bool preferSecureContainer,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
             {
@@ -263,16 +267,43 @@ namespace ZSE.Core.Simulation
             bool allowSecure = preferSecureContainer && !IsRaidOnlyItem(itemId);
             if (allowSecure &&
                 SecureContainer.CanAdd(itemId, quantity) &&
-                SecureGrid.TryAutoAdd(itemId, quantity, _config))
+                SecureGrid.TryAutoAdd(itemId, quantity, _config, attachments))
             {
                 FoundLootUnits += quantity;
                 SyncLegacyMirrors();
                 return true;
             }
 
-            if (BackpackGrid.TryAutoAdd(itemId, quantity, _config))
+            if (BackpackGrid.TryAutoAdd(itemId, quantity, _config, attachments))
             {
                 FoundLootUnits += quantity;
+                SyncLegacyMirrors();
+                return true;
+            }
+
+            return false;
+        }
+
+        public bool TryDropItemWithAttachments(
+            string itemId,
+            int quantity,
+            WeaponAttachmentFlags preferredAttachments,
+            out WeaponAttachmentFlags removedAttachments)
+        {
+            removedAttachments = WeaponAttachmentFlags.None;
+            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                return false;
+            }
+
+            if (BackpackGrid.TryRemoveByItemIdWithAttachments(itemId, quantity, preferredAttachments, out removedAttachments))
+            {
+                SyncLegacyMirrors();
+                return true;
+            }
+
+            if (SecureGrid.TryRemoveByItemIdWithAttachments(itemId, quantity, preferredAttachments, out removedAttachments))
+            {
                 SyncLegacyMirrors();
                 return true;
             }
@@ -1203,7 +1234,11 @@ namespace ZSE.Core.Simulation
             }
         }
 
-        public bool TryAddRaidLoot(string itemId, int quantity, bool preferSecureContainer = false)
+        public bool TryAddRaidLoot(
+            string itemId,
+            int quantity,
+            bool preferSecureContainer = false,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
             {
@@ -1215,7 +1250,7 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            return CurrentRaid.TryAddFoundLoot(itemId, quantity, preferSecureContainer);
+            return CurrentRaid.TryAddFoundLoot(itemId, quantity, preferSecureContainer, attachments);
         }
 
         public bool TryConsumeRaidItem(string itemId, int quantity)
