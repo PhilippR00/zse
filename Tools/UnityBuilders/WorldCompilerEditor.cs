@@ -460,7 +460,8 @@ public static class WorldCompilerEditor
                     ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal,
                     outTerraceCandidates: v4TerraceCandidates,
                     outExteriorDoors: exteriorDoorPositions,
-                    outFacadeAnchors: verifiedFacadeAnchors);
+                    outFacadeAnchors: verifiedFacadeAnchors,
+                    outFootprintObbs: v4PavedFootprintObbs);
                 totalModules += aMods;
                 totalLootCrates += aCrates;
                 totalWalkableArchetypes++;
@@ -14643,8 +14644,7 @@ public static class WorldCompilerEditor
         Material curbMat,
         List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)> v4AccessDriveways = null,
         List<WorldObb2D> v4BuildingObbs = null,
-        SectorFeaturesData sectorFeatures = null,
-        List<WorldObb2D> v4PavedFootprintObbs = null)
+        SectorFeaturesData sectorFeatures = null)
     {
         var verts = new List<Vector3>(8192);
         var uvs = new List<Vector2>(8192);
