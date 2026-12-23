@@ -968,7 +968,60 @@ namespace ZSE.Game.Runtime
             return true;
         }
 
-        private void ReconcileSelectedLoadoutWithProfile()
+        public bool TryEquipHubLoadoutWeapon(
+            ActiveWeaponSlot targetSlot,
+            string loadoutInstanceId,
+            bool fromSecureContainer,
+            bool swapPreviousEquippedIntoGrid,
+            out string feedbackMessageDe)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null || _session.Profile == null)
+            {
+                feedbackMessageDe = "Waffenwechsel nur im Bunker-Hub möglich.";
+                return false;
+            }
+
+            if (!_session.Profile.TryEquipLoadoutGridWeapon(
+                    targetSlot,
+                    loadoutInstanceId,
+                    fromSecureContainer,
+                    swapPreviousEquippedIntoGrid,
+                    _weaponCatalog,
+                    out _,
+                    out _,
+                    out _,
+                    out feedbackMessageDe))
+            {
+                return false;
+            }
+
+            PlayerProfileState p = _session.Profile;
+            bool packedMode = p.HasPackedHubLoadoutItems;
+            bool takeMelee = targetSlot == ActiveWeaponSlot.Melee
+                ? true
+                : (_selectedLoadout.TakeMelee && !string.IsNullOrWhiteSpace(p.SelectedMeleeWeaponId) && p.Stash.GetCount(p.SelectedMeleeWeaponId) > 0);
+            bool takeFirearm = targetSlot == ActiveWeaponSlot.Firearm
+                ? true
+                : (_selectedLoadout.TakeFirearm && !string.IsNullOrWhiteSpace(p.SelectedFirearmWeaponId) && p.Stash.GetCount(p.SelectedFirearmWeaponId) > 0);
+
+            _selectedLoadout = _session.CreateCurrentLoadoutSelection(
+                takeMelee,
+                takeFirearm,
+                packedMode ? 0 : Math.Min(_selectedLoadout.AmmoCount, p.Stash.GetCount(p.SelectedAmmoItemId)),
+                packedMode ? false : _selectedLoadout.PutAntidoteInSecureContainer,
+                packedMode ? 0 : _selectedLoadout.BandageCount,
+                packedMode ? 0 : _selectedLoadout.MedkitCount,
+                packedMode ? 0 : _selectedLoadout.FoodCount,
+                packedMode ? 0 : _selectedLoadout.WaterCount);
+
+            SyncActiveProfileFromSessionAndSave("WAFFE AUSGERÜSTET");
+            _coopSession?.SyncLocalProfileToLobby();
+            NotifyStateChanged();
+            return true;
+        }
+
+        private void ReconcileSelectedLoadoutWithProfile(bool syncTakeFlagsToProfileSelection = false)
         {
             if (_session == null || _session.Profile == null) return;
             PlayerProfileState p = _session.Profile;
@@ -982,8 +1035,8 @@ namespace ZSE.Game.Runtime
             bool packedMode = p.HasPackedHubLoadoutItems;
 
             _selectedLoadout = _session.CreateCurrentLoadoutSelection(
-                _selectedLoadout.TakeMelee && hasMelee,
-                _selectedLoadout.TakeFirearm && hasFirearm,
+                syncTakeFlagsToProfileSelection ? hasMelee : (_selectedLoadout.TakeMelee && hasMelee),
+                syncTakeFlagsToProfileSelection ? hasFirearm : (_selectedLoadout.TakeFirearm && hasFirearm),
                 packedMode ? 0 : Math.Min(_selectedLoadout.AmmoCount, p.Stash.GetCount(p.SelectedAmmoItemId)),
                 packedMode ? false : _selectedLoadout.PutAntidoteInSecureContainer,
                 packedMode ? 0 : _selectedLoadout.BandageCount,
@@ -1342,8 +1395,9 @@ namespace ZSE.Game.Runtime
         public void RecordRaidCompletedAndSave()
         {
             InitializeIfNeeded();
-            // Issue #60: Sync _selectedLoadout back from Stash (extracted weapon's mods OR None/backup mods on death).
-            ReconcileSelectedLoadoutWithProfile();
+            // Issue #60 / #126: Sync _selectedLoadout back from Stash (on extraction, mirror exact raid-end equipped slots).
+            bool survived = _session != null && _session.LastSummary != null && _session.LastSummary.Survived;
+            ReconcileSelectedLoadoutWithProfile(syncTakeFlagsToProfileSelection: survived);
             string status = _session != null && _session.Profile != null && _session.Profile.IsCrewUndersupplied
                 ? "RAID GESPEICHERT · CREW UNTERVERSORGT"
                 : "RAID-ERGEBNIS GESPEICHERT";

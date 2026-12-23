@@ -136,27 +136,38 @@ namespace ZSE.Tests.PlayMode
             Assert.That(stage.IsGarageVehicleVisible, Is.False);
             Assert.That(stage.GarageShutterOpenRatio, Is.LessThan(0.15f));
 
-            // 4. Upgrade Workbench 1->3, Medbay 1->3, Garage 0->3 & Unlock Zivilschutz SUV -> Live 3D Updates!
-            app.Session.Profile.AddCredits(5000);
-            app.Session.Profile.AddXp(2500);
-            app.Session.Profile.TryAddToStashAtomic("loot_scrap_metal", 16);
-            app.Session.Profile.TryAddToStashAtomic("loot_electronics", 10);
-            app.Session.Profile.TryAddToStashAtomic("loot_med_supplies", 8);
-            app.Session.Profile.TryAddToStashAtomic("loot_vehicle_parts", 8);
-            app.Session.Profile.TryAddToStashAtomic("loot_fuel_canister", 1);
+            // 4. Upgrade Workbench 1->3, Medbay 1->3, Garage 0->3 strictly via materials + credits (Issue #118) & Unlock SUV -> Live 3D Updates!
+            static void SeedAndUpgrade(ZseGameApp gameApp, BunkerStationType station, int targetLevel)
+            {
+                BunkerStationTier tier = gameApp.BunkerConfig.GetStation(station).GetTierForTargetLevel(targetLevel);
+                gameApp.Session.Profile.AddCredits(tier.CreditsCost);
+                foreach (ItemStack req in tier.RequiredMaterials)
+                {
+                    Assert.That(gameApp.Session.Profile.TryAddToStashAtomic(req.ItemId, req.Quantity), Is.True,
+                        $"Could not fit {req.Quantity}x {req.ItemId} for {station} Lv{targetLevel}.");
+                }
+                Assert.That(gameApp.TryUpgradeBunkerStation(station).Succeeded, Is.True, $"{station} Lv{targetLevel}");
+            }
+
+            SeedAndUpgrade(app, BunkerStationType.Workbench, 2);
+            SeedAndUpgrade(app, BunkerStationType.Workbench, 3);
+            SeedAndUpgrade(app, BunkerStationType.Medbay, 2);
+            SeedAndUpgrade(app, BunkerStationType.Medbay, 3);
+            SeedAndUpgrade(app, BunkerStationType.Garage, 1);
+            SeedAndUpgrade(app, BunkerStationType.Garage, 2);
+            SeedAndUpgrade(app, BunkerStationType.Garage, 3);
+
+            VehicleUnlockConfig vehCfg = app.BunkerConfig.VehicleUnlock;
+            app.Session.Profile.AddCredits(vehCfg.CreditsCost);
+            foreach (ItemStack req in vehCfg.RequiredMaterials)
+            {
+                Assert.That(app.Session.Profile.TryAddToStashAtomic(req.ItemId, req.Quantity), Is.True);
+            }
             app.Session.Profile.TryAddToStashAtomic("gun_carbine_556", 1);
             app.Session.Profile.TryAddToStashAtomic("mod_suppressor", 1);
             app.Session.Profile.TryAddToStashAtomic("mod_red_dot", 1);
             app.Session.Profile.TryAddToStashAtomic("loot_canned_food", 4);
             app.Session.Profile.TryAddToStashAtomic("loot_water_bottle", 4);
-
-            Assert.That(app.TryUpgradeBunkerStation(BunkerStationType.Workbench).Succeeded, Is.True);
-            Assert.That(app.TryUpgradeBunkerStation(BunkerStationType.Workbench).Succeeded, Is.True);
-            Assert.That(app.TryUpgradeBunkerStation(BunkerStationType.Medbay).Succeeded, Is.True);
-            Assert.That(app.TryUpgradeBunkerStation(BunkerStationType.Medbay).Succeeded, Is.True);
-            Assert.That(app.TryUpgradeBunkerStation(BunkerStationType.Garage).Succeeded, Is.True);
-            Assert.That(app.TryUpgradeBunkerStation(BunkerStationType.Garage).Succeeded, Is.True);
-            Assert.That(app.TryUpgradeBunkerStation(BunkerStationType.Garage).Succeeded, Is.True);
             Assert.That(app.TryUnlockVehicle().Succeeded, Is.True);
 
             Assert.That(app.TrySelectWeapon(ActiveWeaponSlot.Firearm, "gun_carbine_556").Succeeded, Is.True);

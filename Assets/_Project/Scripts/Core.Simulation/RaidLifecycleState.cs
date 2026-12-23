@@ -1422,7 +1422,13 @@ namespace ZSE.Core.Simulation
             if (CurrentRaid.HasMeleeWeapon)
             {
                 Profile.AddToStash(CurrentRaid.MeleeWeaponId, 1);
+                Profile.SetSelectedMeleeWeapon(CurrentRaid.MeleeWeaponId);
                 returnedMerged.TryAdd(CurrentRaid.MeleeWeaponId, 1);
+            }
+            else
+            {
+                // Issue #126: Empty raid melee slot stays empty in Hub Einsatz-Loadout.
+                Profile.ClearSelectedMeleeWeapon();
             }
 
             if (CurrentRaid.HasFirearm)
@@ -1430,6 +1436,11 @@ namespace ZSE.Core.Simulation
                 // Issue #60: Select the exact returned firearm instance so backup copies in Stash never get overwritten/duplicated.
                 Profile.AddWeaponToStashAndSelect(CurrentRaid.FirearmWeaponId, CurrentRaid.FirearmAttachments, CurrentRaid.AmmoItemId);
                 returnedMerged.TryAdd(CurrentRaid.FirearmWeaponId, 1);
+            }
+            else
+            {
+                // Issue #126: Empty raid firearm slot stays empty in Hub Einsatz-Loadout.
+                Profile.ClearSelectedFirearmWeapon();
             }
 
             // Issue #18: Return every non-raid-only backpack & secure placement preserving weapon-bound attachments!
@@ -1456,11 +1467,6 @@ namespace ZSE.Core.Simulation
 
                 Profile.AddToStash(p.ItemId, p.Quantity, p.Attachments);
                 returnedMerged.TryAdd(p.ItemId, p.Quantity);
-            }
-
-            if (!CurrentRaid.HasFirearm && !string.IsNullOrWhiteSpace(Profile.SelectedFirearmWeaponId))
-            {
-                Profile.SetSelectedFirearmWeapon(Profile.SelectedFirearmWeaponId, Profile.SelectedAmmoItemId);
             }
 
             PlayerProgressionModifiers modifiers = ComputeProgressionModifiers();
@@ -1644,12 +1650,21 @@ namespace ZSE.Core.Simulation
                 if (CurrentRaid.HasMeleeWeapon)
                 {
                     Profile.AddToStash(CurrentRaid.MeleeWeaponId, 1);
+                    Profile.SetSelectedMeleeWeapon(CurrentRaid.MeleeWeaponId);
+                }
+                else
+                {
+                    Profile.ClearSelectedMeleeWeapon();
                 }
 
                 if (CurrentRaid.HasFirearm)
                 {
                     // Issue #60: Re-select the exact restored firearm instance without touching backup copies in Stash.
                     Profile.AddWeaponToStashAndSelect(CurrentRaid.FirearmWeaponId, CurrentRaid.FirearmAttachments, CurrentRaid.AmmoItemId);
+                }
+                else
+                {
+                    Profile.ClearSelectedFirearmWeapon();
                 }
 
                 for (int i = 0; i < CurrentRaid.BackpackGrid.Placements.Count; i++)

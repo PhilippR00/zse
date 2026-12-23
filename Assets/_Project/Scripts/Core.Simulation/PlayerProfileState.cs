@@ -542,6 +542,191 @@ namespace ZSE.Core.Simulation
         }
 
         /// <summary>
+        /// Issue #125: Atomically equips a weapon directly from the Hub Loadout Backpack or Secure grid into
+        /// the matching weapon slot (Melee or Firearm). Moves the new weapon into Stash (preserving its bound
+        /// WeaponAttachmentFlags and selecting that exact placement) and, when <paramref name="swapPreviousEquippedIntoGrid"/>
+        /// is true, swaps the previously equipped weapon out of Stash into the freed loadout cells (or keeps it
+        /// safely in Stash if the loadout grid has no space for the larger previous weapon).
+        /// </summary>
+        public bool TryEquipLoadoutGridWeapon(
+            ActiveWeaponSlot targetSlot,
+            string loadoutInstanceId,
+            bool fromSecureContainer,
+            bool swapPreviousEquippedIntoGrid,
+            WeaponCatalogConfig weaponCatalog,
+            out string equippedWeaponId,
+            out WeaponAttachmentFlags equippedAttachments,
+            out bool previousSwappedIntoGrid,
+            out string messageDe)
+        {
+            equippedWeaponId = string.Empty;
+            equippedAttachments = WeaponAttachmentFlags.None;
+            previousSwappedIntoGrid = false;
+
+            if (targetSlot != ActiveWeaponSlot.Melee && targetSlot != ActiveWeaponSlot.Firearm)
+            {
+                messageDe = "Ungültiger Waffenslot.";
+                return false;
+            }
+
+            InventoryGrid srcGrid = fromSecureContainer ? LoadoutSecureGrid : LoadoutBackpackGrid;
+            GridItemPlacement target = srcGrid != null ? srcGrid.FindByInstanceId(loadoutInstanceId) : null;
+            if (target == null || target.Quantity <= 0)
+            {
+                messageDe = "Waffe nicht im Rucksack-Raster gefunden.";
+                return false;
+            }
+
+            WeaponCatalogConfig wCfg = weaponCatalog ?? WeaponCatalogConfig.Default();
+            if (!wCfg.TryGetWeapon(target.ItemId, out WeaponDefinition weaponDef))
+            {
+                messageDe = targetSlot == ActiveWeaponSlot.Melee
+                    ? "Nur Nahkampfwaffen können in den Nahkampf-Slot gezogen werden."
+                    : "Nur Schusswaffen können in den Schusswaffen-Slot gezogen werden.";
+                return false;
+            }
+
+            string newDisplayName = _config.GetDisplayName(weaponDef.WeaponId);
+            if (weaponDef.Slot != targetSlot)
+            {
+                messageDe = targetSlot == ActiveWeaponSlot.Melee
+                    ? string.Format(CultureInfo.InvariantCulture, "{0} ist eine Schusswaffe und passt nicht in den Nahkampf-Slot.", newDisplayName)
+                    : string.Format(CultureInfo.InvariantCulture, "{0} ist eine Nahkampfwaffe und passt nicht in den Schusswaffen-Slot.", newDisplayName);
+                return false;
+            }
+
+            ReconcileStashGridWithLegacyContainer();
+
+            string prevWeaponId = targetSlot == ActiveWeaponSlot.Melee ? SelectedMeleeWeaponId : SelectedFirearmWeaponId;
+            string prevFirearmInstId = _selectedFirearmInstanceId;
+            WeaponAttachmentFlags prevEquippedMods = EquippedFirearmAttachments;
+            bool isFirearmSlot = targetSlot == ActiveWeaponSlot.Firearm;
+
+            bool hasPrevToSwap = swapPreviousEquippedIntoGrid &&
+                                 !string.IsNullOrWhiteSpace(prevWeaponId) &&
+                                 Stash.GetCount(prevWeaponId) > 0;
+
+            GridItemPlacement prevPlacement = hasPrevToSwap
+                ? StashGrid.FindWeaponPlacement(prevWeaponId, isFirearmSlot ? prevFirearmInstId : null)
+                : null;
+            WeaponAttachmentFlags prevBoundMods = isFirearmSlot && prevPlacement != null
+                ? prevPlacement.Attachments
+                : WeaponAttachmentFlags.None;
+
+            // Snapshots guarantee lossless rollback of all 3 grids + legacy Stash + selection state.
+            List<GridPlacementSaveData> stashSnap = StashGrid.ExportPlacements();
+            List<GridPlacementSaveData> bpSnap = LoadoutBackpackGrid.ExportPlacements();
+            List<GridPlacementSaveData> secSnap = LoadoutSecureGrid.ExportPlacements();
+            List<ItemStack> stashLegacySnap = Stash.ToSortedList();
+
+            int freedX = target.X;
+            int freedY = target.Y;
+            bool freedRot = target.IsRotated;
+            WeaponAttachmentFlags newBoundMods = isFirearmSlot ? target.Attachments : WeaponAttachmentFlags.None;
+
+            if (!srcGrid.TryRemoveInstance(loadoutInstanceId, 1, out _))
+            {
+                messageDe = "Waffe konnte nicht aus dem Rucksack entnommen werden.";
+                return false;
+            }
+
+            // Try swapping the previously equipped weapon into the freed loadout cells (preserving its bound mods).
+            if (prevPlacement != null)
+            {
+                string prevId = prevPlacement.ItemId;
+                bool canPutInSource = !fromSecureContainer || CanLoadoutSecureAccept(prevId);
+                bool placedInSrc = canPutInSource &&
+                                   (srcGrid.TryPlaceNew(prevId, 1, freedX, freedY, freedRot, _config, out _, prevBoundMods) ||
+                                    srcGrid.TryPlaceNew(prevId, 1, freedX, freedY, !freedRot, _config, out _, prevBoundMods) ||
+                                    srcGrid.TryAutoAdd(prevId, 1, _config, prevBoundMods));
+
+                bool placedInFallbackBp = false;
+                if (!placedInSrc && fromSecureContainer)
+                {
+                    placedInFallbackBp = LoadoutBackpackGrid.TryAutoAdd(prevId, 1, _config, prevBoundMods);
+                }
+
+                if (placedInSrc || placedInFallbackBp)
+                {
+                    if (StashGrid.TryRemoveInstance(prevPlacement.InstanceId, 1, out _))
+                    {
+                        Stash.TryRemove(prevId, 1);
+                        previousSwappedIntoGrid = true;
+                    }
+                    else
+                    {
+                        LoadoutBackpackGrid.ImportPlacements(bpSnap, null, _config);
+                        LoadoutSecureGrid.ImportPlacements(secSnap, null, _config);
+                        GridItemPlacement restoredTarget = srcGrid.GetItemAtCell(freedX, freedY);
+                        if (restoredTarget != null && string.Equals(restoredTarget.ItemId, weaponDef.WeaponId, StringComparison.Ordinal))
+                        {
+                            srcGrid.TryRemoveInstance(restoredTarget.InstanceId, 1, out _);
+                        }
+                    }
+                }
+            }
+
+            if (!StashGrid.CanAutoAdd(weaponDef.WeaponId, 1, _config))
+            {
+                StashGrid.ImportPlacements(stashSnap, null, _config);
+                LoadoutBackpackGrid.ImportPlacements(bpSnap, null, _config);
+                LoadoutSecureGrid.ImportPlacements(secSnap, null, _config);
+                Stash.Clear();
+                for (int i = 0; i < stashLegacySnap.Count; i++)
+                {
+                    Stash.TryAdd(stashLegacySnap[i].ItemId, stashLegacySnap[i].Quantity);
+                }
+
+                SelectedMeleeWeaponId = targetSlot == ActiveWeaponSlot.Melee ? prevWeaponId : SelectedMeleeWeaponId;
+                SelectedFirearmWeaponId = isFirearmSlot ? prevWeaponId : SelectedFirearmWeaponId;
+                _selectedFirearmInstanceId = isFirearmSlot ? prevFirearmInstId : _selectedFirearmInstanceId;
+                EquippedFirearmAttachments = isFirearmSlot ? prevEquippedMods : EquippedFirearmAttachments;
+                previousSwappedIntoGrid = false;
+                messageDe = "Kein Platz im Lager für den Waffenwechsel.";
+                return false;
+            }
+
+            if (isFirearmSlot)
+            {
+                AddWeaponToStashAndSelect(weaponDef.WeaponId, newBoundMods, weaponDef.AmmoItemId);
+                equippedAttachments = EquippedFirearmAttachments;
+            }
+            else
+            {
+                AddToStash(weaponDef.WeaponId, 1);
+                SetSelectedMeleeWeapon(weaponDef.WeaponId);
+                equippedAttachments = WeaponAttachmentFlags.None;
+            }
+
+            equippedWeaponId = weaponDef.WeaponId;
+
+            if (previousSwappedIntoGrid)
+            {
+                string prevName = _config.GetDisplayName(prevWeaponId);
+                messageDe = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Ausgerüstet: {0} ({1} in den Rucksack gelegt).",
+                    newDisplayName,
+                    prevName);
+            }
+            else if (hasPrevToSwap)
+            {
+                string prevName = _config.GetDisplayName(prevWeaponId);
+                messageDe = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Ausgerüstet: {0} ({1} im Lager behalten).",
+                    newDisplayName,
+                    prevName);
+            }
+            else
+            {
+                messageDe = string.Format(CultureInfo.InvariantCulture, "{0} ausgerüstet.", newDisplayName);
+            }
+
+            return true;
+        }
+
+        /// <summary>
         /// Issue #8: Atomically unpacks an item tile from Loadout Backpack or Secure back into Stash.
         /// </summary>
         public bool TryUnpackLoadoutInstanceToStash(

@@ -92,7 +92,7 @@ namespace ZSE.Game.Runtime
                     meleeStats.Damage,
                     WeaponUiFormatter.FormatMeleeProfileSummaryDe(meleeStats),
                     meleeStats.EffectiveNoiseRadius)
-                : "Waffe aus dem Lager hierhin ziehen";
+                : "Waffe aus Lager oder Rucksack hierhin ziehen";
             RenderWeaponDropSlot(
                 _loadoutMeleeDropSlot,
                 _loadoutMeleeEmptyGlyph,
@@ -133,7 +133,7 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                firearmSubText = "Waffe aus dem Lager hierhin ziehen";
+                firearmSubText = "Waffe aus Lager oder Rucksack hierhin ziehen";
             }
 
             RenderWeaponDropSlot(
@@ -415,7 +415,8 @@ namespace ZSE.Game.Runtime
             string itemId,
             int srcKind,
             out WeaponDefinition weaponDef,
-            out string errorMessageDe)
+            out string errorMessageDe,
+            string instanceId = null)
         {
             weaponDef = null;
             errorMessageDe = string.Empty;
@@ -447,8 +448,24 @@ namespace ZSE.Game.Runtime
 
             if (srcKind == 2 || srcKind == 3)
             {
-                errorMessageDe = string.Format(CultureInfo.InvariantCulture, "{0} zuerst zurück ins Lager legen.", displayName);
-                return false;
+                InventoryGrid srcGrid = _session != null && _session.Profile != null
+                    ? (srcKind == 3 ? _session.Profile.LoadoutSecureGrid : _session.Profile.LoadoutBackpackGrid)
+                    : null;
+                GridItemPlacement placement = null;
+                if (srcGrid != null)
+                {
+                    placement = !string.IsNullOrWhiteSpace(instanceId)
+                        ? srcGrid.FindByInstanceId(instanceId)
+                        : srcGrid.FindWeaponPlacement(weaponDef.WeaponId);
+                }
+
+                if (placement == null || !string.Equals(placement.ItemId, weaponDef.WeaponId, StringComparison.Ordinal))
+                {
+                    errorMessageDe = string.Format(CultureInfo.InvariantCulture, "{0} ist nicht im Rucksack vorhanden.", displayName);
+                    return false;
+                }
+
+                return true;
             }
 
             if (_session == null || _session.Profile == null || _session.Profile.Stash.GetCount(weaponDef.WeaponId) <= 0)
@@ -458,6 +475,65 @@ namespace ZSE.Game.Runtime
             }
 
             return true;
+        }
+
+        private void EquipWeaponFromLoadoutGrid(
+            ActiveWeaponSlot slot,
+            string instanceId,
+            bool fromSecureContainer,
+            WeaponDefinition weaponDef)
+        {
+            if (weaponDef == null || _session == null || _session.Profile == null)
+            {
+                return;
+            }
+
+            bool slotWasEquipped = slot == ActiveWeaponSlot.Melee ? _takeMelee : _takeFirearm;
+            EmitClickFeedback();
+
+            if (ZseGameApp.Instance != null && ZseGameApp.Instance.Session == _session)
+            {
+                bool ok = ZseGameApp.Instance.TryEquipHubLoadoutWeapon(
+                    slot,
+                    instanceId,
+                    fromSecureContainer,
+                    slotWasEquipped,
+                    out string feedbackDe);
+                if (ok)
+                {
+                    _selectedLoadoutTileId = string.Empty;
+                    if (slot == ActiveWeaponSlot.Melee) _takeMelee = true;
+                    else _takeFirearm = true;
+                }
+
+                SetLoadoutModFeedback(feedbackDe, isWarning: !ok);
+                return;
+            }
+
+            WeaponCatalogConfig wCfg = _session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            bool succeeded = _session.Profile.TryEquipLoadoutGridWeapon(
+                slot,
+                instanceId,
+                fromSecureContainer,
+                slotWasEquipped,
+                wCfg,
+                out _,
+                out _,
+                out _,
+                out string localMsg);
+            if (succeeded)
+            {
+                _selectedLoadoutTileId = string.Empty;
+                if (slot == ActiveWeaponSlot.Melee) _takeMelee = true;
+                else _takeFirearm = true;
+                SetLoadoutModFeedback(localMsg, isWarning: false);
+                Render();
+                LoadoutChanged?.Invoke(GetSelectedLoadout());
+            }
+            else
+            {
+                SetLoadoutModFeedback(localMsg, isWarning: true);
+            }
         }
 
         private void EquipWeaponInSlot(ActiveWeaponSlot slot, WeaponDefinition weaponDef)
@@ -1577,7 +1653,7 @@ namespace ZSE.Game.Runtime
 
             if (_session == null) return;
 
-            // Check drop on Melee weapon slot (Issue #42)
+            // Check drop on Melee weapon slot (Issue #42 / #125)
             if (_loadoutMeleeDropSlot != null && _loadoutMeleeDropSlot.worldBound.Contains(pointerPos))
             {
                 if (srcKind == 4)
@@ -1585,9 +1661,16 @@ namespace ZSE.Game.Runtime
                     return;
                 }
 
-                if (TryEvaluateWeaponDrop(ActiveWeaponSlot.Melee, itemId, srcKind, out WeaponDefinition meleeDef, out string meleeErr))
+                if (TryEvaluateWeaponDrop(ActiveWeaponSlot.Melee, itemId, srcKind, out WeaponDefinition meleeDef, out string meleeErr, instId))
                 {
-                    EquipWeaponInSlot(ActiveWeaponSlot.Melee, meleeDef);
+                    if (srcKind == 2 || srcKind == 3)
+                    {
+                        EquipWeaponFromLoadoutGrid(ActiveWeaponSlot.Melee, instId, srcKind == 3, meleeDef);
+                    }
+                    else
+                    {
+                        EquipWeaponInSlot(ActiveWeaponSlot.Melee, meleeDef);
+                    }
                 }
                 else
                 {
@@ -1596,7 +1679,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // Check drop on Firearm weapon slot (Issue #42)
+            // Check drop on Firearm weapon slot (Issue #42 / #125)
             if (_loadoutFirearmDropSlot != null && _loadoutFirearmDropSlot.worldBound.Contains(pointerPos))
             {
                 if (srcKind == 5)
@@ -1604,9 +1687,16 @@ namespace ZSE.Game.Runtime
                     return;
                 }
 
-                if (TryEvaluateWeaponDrop(ActiveWeaponSlot.Firearm, itemId, srcKind, out WeaponDefinition firearmDef, out string firearmErr))
+                if (TryEvaluateWeaponDrop(ActiveWeaponSlot.Firearm, itemId, srcKind, out WeaponDefinition firearmDef, out string firearmErr, instId))
                 {
-                    EquipWeaponInSlot(ActiveWeaponSlot.Firearm, firearmDef);
+                    if (srcKind == 2 || srcKind == 3)
+                    {
+                        EquipWeaponFromLoadoutGrid(ActiveWeaponSlot.Firearm, instId, srcKind == 3, firearmDef);
+                    }
+                    else
+                    {
+                        EquipWeaponInSlot(ActiveWeaponSlot.Firearm, firearmDef);
+                    }
                 }
                 else
                 {
@@ -1746,7 +1836,7 @@ namespace ZSE.Game.Runtime
 
             bool isSourceSlot = _hubDragSourceKind == sourceKindForSlot;
             bool isOver = slotElement.worldBound.Contains(pointerPos);
-            bool compatible = !isSourceSlot && TryEvaluateWeaponDrop(targetSlot, _hubDragItemId, _hubDragSourceKind, out _, out _);
+            bool compatible = !isSourceSlot && TryEvaluateWeaponDrop(targetSlot, _hubDragItemId, _hubDragSourceKind, out _, out _, _hubDragInstanceId);
 
             slotElement.EnableInClassList("loadout-drop-slot-valid", compatible && !isOver);
             slotElement.EnableInClassList("loadout-drop-slot-hover", compatible && isOver);
@@ -2089,9 +2179,8 @@ namespace ZSE.Game.Runtime
             {
                 reqLabel.text = string.Format(
                     CultureInfo.InvariantCulture,
-                    "ST. {0}: SPIELER-ST. {1} ODER {2} + {3} CR",
+                    "ST. {0}: {1} + {2} CR",
                     tier.TargetLevel,
-                    tier.RequiredPlayerLevel,
                     string.Join(" + ", matParts),
                     eval.EffectiveCreditsCost);
             }
@@ -2100,12 +2189,7 @@ namespace ZSE.Game.Runtime
             {
                 upgradeButton.RemoveFromClassList("station-upgrade-btn-ready");
                 upgradeButton.SetEnabled(eval.CanUpgrade);
-                if (eval.MeetsLevelRequirement)
-                {
-                    upgradeButton.text = string.Format(CultureInfo.InvariantCulture, "AUSBAU ST. {0} (STUFEN-BONUS)", tier.TargetLevel);
-                    upgradeButton.AddToClassList("station-upgrade-btn-ready");
-                }
-                else if (eval.MeetsMaterialAndCreditsRequirement)
+                if (eval.MeetsMaterialAndCreditsRequirement)
                 {
                     upgradeButton.text = string.Format(CultureInfo.InvariantCulture, "AUSBAU ST. {0} ({1} CR + MAT.)", tier.TargetLevel, eval.EffectiveCreditsCost);
                     upgradeButton.AddToClassList("station-upgrade-btn-ready");

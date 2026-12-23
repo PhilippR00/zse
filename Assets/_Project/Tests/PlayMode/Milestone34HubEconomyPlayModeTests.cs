@@ -159,10 +159,22 @@ namespace ZSE.Tests.PlayMode
             ClickButton(rootVisualElement.Q<Button>("trader-buy-tech_scrap_bundle"));
             simulate.FrameUpdate();
 
-            // 2. BUNKER TAB: Upgrade Workbench (1->2 via materials+CR), Medbay (1->2 via XP level), Garage (0->1)
+            // 2. BUNKER TAB: Upgrade Workbench (1->2), Medbay (1->2->3), Garage (0->1), Workbench (2->3), Garage (1->2)
+            // Issue #118: Station upgrades strictly require materials + credits (seed exact tier costs per step so vehicle/craft assertions stay intact).
+            static void SeedTier(PlayerProfileState p, BunkerAndCraftingConfig cfg, BunkerStationType st, int targetLvl)
+            {
+                BunkerStationTier t = cfg.GetStation(st).GetTierForTargetLevel(targetLvl);
+                p.AddCredits(t.CreditsCost);
+                foreach (ItemStack m in t.RequiredMaterials) p.AddToStash(m.ItemId, m.Quantity);
+            }
+
             ClickButton(rootVisualElement.Q<Button>("tab-bunker"));
             simulate.FrameUpdate();
             Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Bunker));
+
+            SeedTier(session.Profile, bunkerCfg, BunkerStationType.Workbench, 2);
+            RefreshUi();
+            simulate.FrameUpdate();
 
             Button wbUpgradeBtn = rootVisualElement.Q<Button>("bunker-upgrade-workbench-btn");
             Assert.That(wbUpgradeBtn, Is.Not.Null);
@@ -171,8 +183,9 @@ namespace ZSE.Tests.PlayMode
             simulate.FrameUpdate();
             Assert.That(session.Profile.BunkerWorkbenchLevel, Is.EqualTo(2));
 
-            // Grant XP for Player Level 3 -> upgrade Medbay to St. 2 (140 CR) & St. 3 (90 CR), Garage to St. 1 & St. 2
+            // High XP alone must NOT unlock Medbay/Garage; seed exact materials + credits per tier (Issue #118)
             session.Profile.AddXp(csCfg.LevelCurve.GetTotalXpForLevel(3));
+            SeedTier(session.Profile, bunkerCfg, BunkerStationType.Medbay, 2);
             RefreshUi();
             simulate.FrameUpdate();
 
@@ -180,9 +193,17 @@ namespace ZSE.Tests.PlayMode
             simulate.FrameUpdate();
             Assert.That(session.Profile.BunkerMedbayLevel, Is.EqualTo(2));
 
+            SeedTier(session.Profile, bunkerCfg, BunkerStationType.Medbay, 3);
+            RefreshUi();
+            simulate.FrameUpdate();
+
             ClickButton(rootVisualElement.Q<Button>("bunker-upgrade-medbay-btn"));
             simulate.FrameUpdate();
             Assert.That(session.Profile.BunkerMedbayLevel, Is.EqualTo(3));
+
+            SeedTier(session.Profile, bunkerCfg, BunkerStationType.Garage, 1);
+            RefreshUi();
+            simulate.FrameUpdate();
 
             ClickButton(rootVisualElement.Q<Button>("bunker-upgrade-garage-btn"));
             simulate.FrameUpdate();
@@ -198,6 +219,9 @@ namespace ZSE.Tests.PlayMode
 
             // Upgrade Workbench 2->3 and Garage 1->2 (vehicle assembly requires Garage St. 2)
             ClickButton(rootVisualElement.Q<Button>("tab-bunker"));
+            SeedTier(session.Profile, bunkerCfg, BunkerStationType.Workbench, 3);
+            SeedTier(session.Profile, bunkerCfg, BunkerStationType.Garage, 2);
+            RefreshUi();
             simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("bunker-upgrade-workbench-btn"));
             simulate.FrameUpdate();
@@ -392,12 +416,25 @@ namespace ZSE.Tests.PlayMode
             ClickButton(ui.Root.Q<Button>("enter-hub-button"));
             yield return null;
 
-            // Upgrade Medbay St. 1 -> 2 -> 3 (via XP Level 3) => Hub treatment drops 200 -> 140 -> 90 CR!
+            // Upgrade Medbay St. 1 -> 2 -> 3 strictly via materials + credits (Issue #118) => Hub treatment drops 200 -> 140 -> 90 CR!
+            static void SeedDraktonTier(PlayerProfileState p, BunkerAndCraftingConfig cfg, BunkerStationType st, int targetLvl)
+            {
+                BunkerStationTier t = cfg.GetStation(st).GetTierForTargetLevel(targetLvl);
+                p.AddCredits(t.CreditsCost);
+                foreach (ItemStack m in t.RequiredMaterials) p.AddToStash(m.ItemId, m.Quantity);
+            }
+
             ClickButton(ui.Root.Q<Button>("tab-bunker"));
+            yield return null;
+            SeedDraktonTier(app.Session.Profile, app.BunkerConfig, BunkerStationType.Medbay, 2);
+            sceneCtrl.PushStateToUi();
             yield return null;
             ClickButton(ui.Root.Q<Button>("bunker-upgrade-medbay-btn"));
             yield return null;
             Assert.That(app.HubTreatmentCostCredits, Is.EqualTo(140));
+            SeedDraktonTier(app.Session.Profile, app.BunkerConfig, BunkerStationType.Medbay, 3);
+            sceneCtrl.PushStateToUi();
+            yield return null;
             ClickButton(ui.Root.Q<Button>("bunker-upgrade-medbay-btn"));
             yield return null;
             Assert.That(app.HubTreatmentCostCredits, Is.EqualTo(90));
@@ -410,7 +447,13 @@ namespace ZSE.Tests.PlayMode
             Assert.That(app.Session.Profile.Credits, Is.EqualTo(creditsBeforeTreat - 90));
 
             // Upgrade Garage 0 -> 1 -> 2 & unlock Vehicle -> lifts VEHICLE_REQUIRED on Sectors 04-06 (1 fuel canister left for deployment)!
+            SeedDraktonTier(app.Session.Profile, app.BunkerConfig, BunkerStationType.Garage, 1);
+            sceneCtrl.PushStateToUi();
+            yield return null;
             ClickButton(ui.Root.Q<Button>("bunker-upgrade-garage-btn"));
+            yield return null;
+            SeedDraktonTier(app.Session.Profile, app.BunkerConfig, BunkerStationType.Garage, 2);
+            sceneCtrl.PushStateToUi();
             yield return null;
             ClickButton(ui.Root.Q<Button>("bunker-upgrade-garage-btn"));
             yield return null;

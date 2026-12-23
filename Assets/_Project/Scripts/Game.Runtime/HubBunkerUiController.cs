@@ -501,7 +501,7 @@ namespace ZSE.Game.Runtime
         private bool _saveStatusIsWarning;
         private string _traderFeedbackMessage = "Händler wählen, Waren kaufen oder Bergungsgut aus dem Stash verkaufen. Handelsumsatz steigert Ruf-Stufe 1–3.";
         private bool _traderFeedbackIsWarning;
-        private string _bunkerFeedbackMessage = "Baue Stationen über Spieler-Stufe (XP) ODER Material + Credits auf Stufe 1–3 aus.";
+        private string _bunkerFeedbackMessage = "Baue Stationen über Material + Credits auf Stufe 1–3 aus.";
         private bool _bunkerFeedbackIsWarning;
         private string _craftingFeedbackMessage = "Stelle Munition, Medizin, Gegenmittel und Fahrzeugteile direkt in dein 2D-Stash-Raster her.";
         private bool _craftingFeedbackIsWarning;
