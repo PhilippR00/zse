@@ -1903,7 +1903,7 @@ def _build_hand_anchors(bcr, rig, include_weapon_tip=False):
         bpy.context.collection.objects.link(tip)
         tip.parent = anc_r
         tip.matrix_parent_inverse = Matrix.Identity(4)
-        tip.location = Vector((0.0, 0.48, 0.02))
+        tip.location = Vector((0.0, 0.02, 0.48))
         anchors.append(tip)
     return anchors
 
