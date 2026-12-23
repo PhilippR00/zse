@@ -272,6 +272,9 @@ namespace ZSE.Game.Runtime
                 _uiController.TraderBuyRequested += HandleTraderBuyRequested;
                 _uiController.TraderSellRequested += HandleTraderSellRequested;
                 _uiController.TraderSelected += HandleTraderSelected;
+                _uiController.ContractAcceptRequested += HandleContractAcceptRequested;
+                _uiController.ContractAbandonRequested += HandleContractAbandonRequested;
+                _uiController.ContractClaimRequested += HandleContractClaimRequested;
                 _uiController.BunkerStationFocusRequested += HandleBunkerStationFocusRequested;
                 _uiController.SurvivorRotateDeltaRequested += HandleSurvivorRotateDeltaRequested;
                 _uiController.LoadoutModFocusToggled += HandleLoadoutModFocusToggled;
@@ -413,6 +416,9 @@ namespace ZSE.Game.Runtime
                 _uiController.TraderBuyRequested -= HandleTraderBuyRequested;
                 _uiController.TraderSellRequested -= HandleTraderSellRequested;
                 _uiController.TraderSelected -= HandleTraderSelected;
+                _uiController.ContractAcceptRequested -= HandleContractAcceptRequested;
+                _uiController.ContractAbandonRequested -= HandleContractAbandonRequested;
+                _uiController.ContractClaimRequested -= HandleContractClaimRequested;
                 _uiController.BunkerStationFocusRequested -= HandleBunkerStationFocusRequested;
                 _uiController.SurvivorRotateDeltaRequested -= HandleSurvivorRotateDeltaRequested;
                 _uiController.LoadoutModFocusToggled -= HandleLoadoutModFocusToggled;
@@ -549,6 +555,7 @@ namespace ZSE.Game.Runtime
             _uiController.SetSelectedLoadout(_app.SelectedLoadout, notify: false);
             _uiController.SelectSector(_app.SelectedSectorId, notify: false);
             _uiController.SetTimeOfDayPreset(_app.SelectedTimeOfDay);
+            _uiController.SetContractCatalog(_app.ContractCatalog);
             CoopSessionController coop = _app.EnsureCoopSession();
             _uiController.ApplyState(
                 _app.Catalog,
@@ -981,6 +988,67 @@ namespace ZSE.Game.Runtime
             if (result.Succeeded && _liveStage != null)
             {
                 _liveStage.TriggerTradePulse();
+            }
+        }
+
+        private void HandleContractAcceptRequested(string contractId)
+        {
+            if (_app == null) return;
+            ContractActionResult result = _app.TryAcceptContract(contractId);
+            ZseProceduralAudio audio = FindAnyObjectByType<ZseProceduralAudio>();
+            if (result.Succeeded)
+            {
+                audio?.PlayUiClick();
+            }
+            if (_uiController != null)
+            {
+                _uiController.SetContractFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+        }
+
+        private void HandleContractAbandonRequested(string contractId)
+        {
+            if (_app == null) return;
+            ContractActionResult result = _app.TryAbandonContract(contractId);
+            ZseProceduralAudio audio = FindAnyObjectByType<ZseProceduralAudio>();
+            if (result.Succeeded)
+            {
+                audio?.PlayUiClick();
+            }
+            if (_uiController != null)
+            {
+                _uiController.SetContractFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+        }
+
+        private void HandleContractClaimRequested(string contractId)
+        {
+            if (_app == null) return;
+            ContractActionResult result = _app.TryClaimContract(contractId);
+            if (result.Succeeded)
+            {
+                ZseProceduralAudio audio = FindAnyObjectByType<ZseProceduralAudio>();
+                audio?.PlayLootPickup();
+                if (_liveStage != null)
+                {
+                    _liveStage.TriggerTradePulse();
+                }
+            }
+            if (_uiController != null)
+            {
+                _uiController.SetContractFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
             }
         }
 

@@ -38,6 +38,7 @@
     <Compile Include="VehicleProgressionAndFuelTests.cs" />
     <Compile Include="JumpAndLegStaminaTests.cs" />
     <Compile Include="RaiderOutpostAndNightEscalationTests.cs" />
+    <Compile Include="TraderContractsAndMigrationTests.cs" />
     <Compile Include="WeaponModPreservationTests.cs" />
   </ItemGroup>
 

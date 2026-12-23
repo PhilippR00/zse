@@ -9,6 +9,29 @@ using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
 {
+    public readonly struct FixedPoiWorldAnchor
+    {
+        public string PoiId { get; }
+        public string BuildingId { get; }
+        public string DisplayNameDe { get; }
+        public Vector3 WorldPosition { get; }
+        public float TriggerRadiusMeters { get; }
+
+        public FixedPoiWorldAnchor(
+            string poiId,
+            string buildingId,
+            string displayNameDe,
+            Vector3 worldPosition,
+            float triggerRadiusMeters)
+        {
+            PoiId = poiId ?? string.Empty;
+            BuildingId = buildingId ?? string.Empty;
+            DisplayNameDe = displayNameDe ?? string.Empty;
+            WorldPosition = worldPosition;
+            TriggerRadiusMeters = Mathf.Max(14f, triggerRadiusMeters);
+        }
+    }
+
     [Serializable]
     public struct LargeMapSpawnPoint
     {
@@ -116,6 +139,9 @@ namespace ZSE.Game.Runtime
         }
 
         private BuildingEnemySpawnZone[] _poiZones = Array.Empty<BuildingEnemySpawnZone>();
+        private readonly List<FixedPoiWorldAnchor> _fixedPoiAnchors = new List<FixedPoiWorldAnchor>(24);
+        private readonly Dictionary<string, int> _fixedPoiAnchorIndexById = new Dictionary<string, int>(24, StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _fixedPoiSeenIdsScratch = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private PoiStreamingPlanner _streamingPlanner;
         private RandomHordeSpawnerState _hordeSpawner;
         private LivingWorldConfig _livingWorldConfig;
@@ -204,6 +230,7 @@ namespace ZSE.Game.Runtime
         public float PoiActiveRadiusMeters => _poiActiveRadiusMeters;
         public int ActivePoiZoneCount { get; private set; }
         public int TotalPoiZoneCount => _poiZones.Length;
+        public IReadOnlyList<FixedPoiWorldAnchor> FixedPoiAnchors => _fixedPoiAnchors;
         public int DiscoveredResidentialZoneCount { get; private set; }
         public int OccupiedResidentialZoneCount { get; private set; }
         public int SpawnedHordeWaves => _hordeSpawner != null ? _hordeSpawner.WavesSpawned : 0;
@@ -1996,6 +2023,148 @@ namespace ZSE.Game.Runtime
             DiscoveredResidentialZoneCount = residentialEvaluatedCount;
             OccupiedResidentialZoneCount = occupiedResidentialCount;
             _poiZones = _zoneDiscoveryBuffer.ToArray();
+            RefreshFixedPoiAnchors(outpostBuildingId);
+        }
+
+        public bool TryGetFixedPoiAnchor(string poiId, out FixedPoiWorldAnchor anchor)
+        {
+            string normalized = ContractService.NormalizePoiId(poiId);
+            if (string.IsNullOrEmpty(normalized))
+            {
+                anchor = default;
+                return false;
+            }
+
+            if (_fixedPoiAnchors.Count == 0)
+            {
+                RefreshFixedPoiAnchors();
+            }
+
+            if (_fixedPoiAnchorIndexById.TryGetValue(normalized, out int idx) &&
+                idx >= 0 && idx < _fixedPoiAnchors.Count)
+            {
+                anchor = _fixedPoiAnchors[idx];
+                return true;
+            }
+
+            anchor = default;
+            return false;
+        }
+
+        public void RefreshFixedPoiAnchors(string excludeOutpostBuildingId = null)
+        {
+            _fixedPoiAnchors.Clear();
+            _fixedPoiAnchorIndexById.Clear();
+            _fixedPoiSeenIdsScratch.Clear();
+
+            string outpostBuildingId = excludeOutpostBuildingId != null
+                ? excludeOutpostBuildingId
+                : (_outpostRuntime != null && _outpostRuntime.HasActiveOutpost ? _outpostRuntime.ActiveBuildingId : string.Empty);
+
+            GameObject walkableRootGo = GameObject.Find("WalkableNeighborhood");
+            Transform walkableRoot = walkableRootGo != null ? walkableRootGo.transform : null;
+            BuildingEnemySpawnZone[] zones = FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < zones.Length; i++)
+            {
+                BuildingEnemySpawnZone z = zones[i];
+                if (z == null || _runtimeResidentialZones.Contains(z) || string.IsNullOrWhiteSpace(z.BuildingId))
+                {
+                    continue;
+                }
+
+                if (IsResidentialBuildingTransform(z.transform, z.BuildingId, walkableRoot))
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(outpostBuildingId) &&
+                    (string.Equals(z.BuildingId, outpostBuildingId, StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(z.gameObject.name, outpostBuildingId, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                string normalizedPoiId = ContractService.NormalizePoiId(z.BuildingId);
+                if (string.IsNullOrEmpty(normalizedPoiId) || !_fixedPoiSeenIdsScratch.Add(normalizedPoiId))
+                {
+                    continue;
+                }
+
+                float radius = ComputeFixedPoiTriggerRadiusMeters(z.transform);
+                string displayName = FormatPoiDisplayNameFallback(normalizedPoiId);
+                int idx = _fixedPoiAnchors.Count;
+                _fixedPoiAnchors.Add(new FixedPoiWorldAnchor(
+                    normalizedPoiId,
+                    z.BuildingId,
+                    displayName,
+                    z.ZoneCenterWorld,
+                    radius));
+                _fixedPoiAnchorIndexById[normalizedPoiId] = idx;
+            }
+        }
+
+        private static float ComputeFixedPoiTriggerRadiusMeters(Transform root)
+        {
+            if (root == null)
+            {
+                return 18f;
+            }
+
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(includeInactive: false);
+            bool hasBounds = false;
+            Bounds combined = default;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null || !r.enabled)
+                {
+                    continue;
+                }
+
+                if (!hasBounds)
+                {
+                    combined = r.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    combined.Encapsulate(r.bounds);
+                }
+            }
+
+            if (!hasBounds)
+            {
+                return 18f;
+            }
+
+            float maxExtentXz = Mathf.Max(combined.extents.x, combined.extents.z);
+            return Mathf.Clamp(maxExtentXz + 4f, 16f, 22f);
+        }
+
+        private static string FormatPoiDisplayNameFallback(string normalizedPoiId)
+        {
+            if (string.IsNullOrWhiteSpace(normalizedPoiId))
+            {
+                return "POI";
+            }
+
+            string trimmed = normalizedPoiId.Trim();
+            if (trimmed.StartsWith("poi_", StringComparison.OrdinalIgnoreCase))
+            {
+                trimmed = trimmed.Substring(4);
+            }
+
+            string[] parts = trimmed.Split(new[] { '_' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string part = parts[i];
+                if (part.Length > 0)
+                {
+                    parts[i] = char.ToUpper(part[0], CultureInfo.InvariantCulture) + part.Substring(1);
+                }
+            }
+
+            return string.Join(" ", parts);
         }
 
         private void PruneNullRuntimeResidentialZones()

@@ -133,6 +133,7 @@ namespace ZSE.Game.Runtime
         private Label _footerSaveStatus;
         private VisualElement _tabAlertBunker;
         private VisualElement _tabAlertCrew;
+        private VisualElement _tabAlertTraders;
         private VisualElement _tabAlertCharacter;
         private VisualElement _tabAlertCoop;
 
@@ -180,6 +181,9 @@ namespace ZSE.Game.Runtime
         private Label _deployExfilValue;
         private VisualElement _deployFuelCell;
         private Label _deployFuelValue;
+        private VisualElement _deployContractsBox;
+        private VisualElement _deployContractsList;
+        private string _currentDeploySectorContractsSummary = string.Empty;
         private Label _deployTodHint;
         private Button _deployTimeOfDayButton;
         private Button _deployEditLoadoutButton;
@@ -345,6 +349,20 @@ namespace ZSE.Game.Runtime
         private Label _traderSellBonusHint;
         private VisualElement _traderSellFilterBar;
         private VisualElement _traderSellList;
+        private Button _traderModeTradeBtn;
+        private Button _traderModeContractsBtn;
+        private VisualElement _traderTradeWorkspace;
+        private VisualElement _traderContractsWorkspace;
+        private Label _traderActiveContractsLabel;
+        private VisualElement _traderActiveContractsChips;
+        private VisualElement _traderContractsList;
+        private VisualElement _traderContractDossierContent;
+        private Label _traderContractActionHint;
+        private Button _contractAcceptBtn;
+        private Button _contractClaimBtn;
+        private Button _contractAbandonBtn;
+        private bool _traderContractsMode;
+        private string _selectedContractId = string.Empty;
         private TraderItemFilter _traderOffersFilter = TraderItemFilter.All;
         private TraderItemFilter _traderSellFilter = TraderItemFilter.All;
 
@@ -458,6 +476,7 @@ namespace ZSE.Game.Runtime
         private HubRaidSession _session;
         private SectorCatalogConfig _sectorCatalog;
         private TraderCatalogConfig _traderCatalog;
+        private ContractCatalogConfig _contractCatalog;
         private BunkerAndCraftingConfig _bunkerConfig;
         private CrewAndSkillsConfig _crewAndSkillsConfig;
         private int _hubTreatmentCostCredits = 200;
@@ -497,6 +516,9 @@ namespace ZSE.Game.Runtime
         public HubBunkerTab ActiveTab => _activeTab;
         public string SelectedSectorId => _selectedSectorId;
         public string SelectedTraderId => _selectedTraderId;
+        public bool IsTraderContractsModeActive => _traderContractsMode;
+        public bool IsTradersTabAlertDotVisible => _tabAlertTraders != null && !_tabAlertTraders.ClassListContains("hidden");
+        public string CurrentDeploySectorContractsSummary => _currentDeploySectorContractsSummary;
         public RaidTimeOfDayPreset TimeOfDayPreset => _timeOfDayPreset;
         public StashFilterCategory ActiveStashFilter => _stashFilter;
 
@@ -548,6 +570,9 @@ namespace ZSE.Game.Runtime
         public event Action<bool> LoadoutModFocusToggled;
         public event Action<string, string> TraderBuyRequested;
         public event Action<string, string, int> TraderSellRequested;
+        public event Action<string> ContractAcceptRequested;
+        public event Action<string> ContractAbandonRequested;
+        public event Action<string> ContractClaimRequested;
         public event Action<BunkerStationType> BunkerStationUpgradeRequested;
         public event Action VehicleUnlockRequested;
         public event Action<string> CraftRecipeRequested;
@@ -657,6 +682,34 @@ namespace ZSE.Game.Runtime
             _selectedTraderId = traderId.Trim();
             RenderTradersView();
             TraderSelected?.Invoke(_selectedTraderId);
+        }
+
+        public void SetContractCatalog(ContractCatalogConfig contractCatalog)
+        {
+            _contractCatalog = contractCatalog;
+            if (Root != null && !_showMainMenu)
+            {
+                RenderTopBar();
+                if (_activeTab == HubBunkerTab.Deploy)
+                {
+                    RenderDeployView();
+                }
+                else if (_activeTab == HubBunkerTab.Traders)
+                {
+                    RenderTradersView();
+                }
+            }
+        }
+
+        public void SetContractFeedback(string message, bool isWarning)
+        {
+            SetTraderFeedback(message, isWarning);
+        }
+
+        public void SetTraderContractsMode(bool contractsMode)
+        {
+            _traderContractsMode = contractsMode;
+            RenderTradersView();
         }
 
         public bool IsUsingProjected3DMap => _useProjected3DMap;
@@ -1211,6 +1264,7 @@ namespace ZSE.Game.Runtime
             _footerSaveStatus = Root.Q<Label>("footer-save-status");
             _tabAlertBunker = Root.Q("tab-alert-bunker");
             _tabAlertCrew = Root.Q("tab-alert-crew");
+            _tabAlertTraders = Root.Q("tab-alert-traders");
             _tabAlertCharacter = Root.Q("tab-alert-character");
             _tabAlertCoop = Root.Q("tab-alert-coop");
 
@@ -1259,6 +1313,8 @@ namespace ZSE.Game.Runtime
             _deployExfilValue = Root.Q<Label>("deploy-exfil-value");
             _deployFuelCell = Root.Q("deploy-fuel-cell");
             _deployFuelValue = Root.Q<Label>("deploy-fuel-value");
+            _deployContractsBox = Root.Q("deploy-contracts-box");
+            _deployContractsList = Root.Q("deploy-contracts-list");
             _deployTodHint = Root.Q<Label>("deploy-tod-hint");
             _deployTimeOfDayButton = Root.Q<Button>("deploy-timeofday-button");
             _deployEditLoadoutButton = Root.Q<Button>("deploy-edit-loadout-button");
@@ -1414,6 +1470,18 @@ namespace ZSE.Game.Runtime
             _traderSellBonusHint = Root.Q<Label>("trader-sell-bonus-hint");
             _traderSellFilterBar = Root.Q("trader-sell-filter-bar");
             _traderSellList = Root.Q("trader-sell-list");
+            _traderModeTradeBtn = Root.Q<Button>("trader-mode-trade-btn");
+            _traderModeContractsBtn = Root.Q<Button>("trader-mode-contracts-btn");
+            _traderTradeWorkspace = Root.Q("trader-trade-workspace");
+            _traderContractsWorkspace = Root.Q("trader-contracts-workspace");
+            _traderActiveContractsLabel = Root.Q<Label>("trader-active-contracts-label");
+            _traderActiveContractsChips = Root.Q("trader-active-contracts-chips");
+            _traderContractsList = Root.Q("trader-contracts-list");
+            _traderContractDossierContent = Root.Q("trader-contract-dossier-content");
+            _traderContractActionHint = Root.Q<Label>("trader-contract-action-hint");
+            _contractAcceptBtn = Root.Q<Button>("contract-accept-btn");
+            _contractClaimBtn = Root.Q<Button>("contract-claim-btn");
+            _contractAbandonBtn = Root.Q<Button>("contract-abandon-btn");
 
             _craftingWorkbenchPill = Root.Q<Label>("crafting-workbench-pill");
             _craftingMedbayPill = Root.Q<Label>("crafting-medbay-pill");
@@ -1604,6 +1672,11 @@ namespace ZSE.Game.Runtime
             if (_coopFriendsRefreshButton != null) _coopFriendsRefreshButton.clicked += HandleCoopRefreshFriendLobbies;
             if (_coopReadyToggleButton != null) _coopReadyToggleButton.clicked += HandleCoopReadyToggle;
             if (_coopDeployButton != null) _coopDeployButton.clicked += HandleCoopDeploy;
+            if (_traderModeTradeBtn != null) _traderModeTradeBtn.clicked += HandleTraderModeTrade;
+            if (_traderModeContractsBtn != null) _traderModeContractsBtn.clicked += HandleTraderModeContracts;
+            if (_contractAcceptBtn != null) _contractAcceptBtn.clicked += HandleContractAcceptClicked;
+            if (_contractClaimBtn != null) _contractClaimBtn.clicked += HandleContractClaimClicked;
+            if (_contractAbandonBtn != null) _contractAbandonBtn.clicked += HandleContractAbandonClicked;
 
             _traderSelectHandlers.Clear();
             foreach (KeyValuePair<string, Button> pair in _traderSelectButtons)
@@ -1732,6 +1805,11 @@ namespace ZSE.Game.Runtime
             if (_coopFriendsRefreshButton != null) _coopFriendsRefreshButton.clicked -= HandleCoopRefreshFriendLobbies;
             if (_coopReadyToggleButton != null) _coopReadyToggleButton.clicked -= HandleCoopReadyToggle;
             if (_coopDeployButton != null) _coopDeployButton.clicked -= HandleCoopDeploy;
+            if (_traderModeTradeBtn != null) _traderModeTradeBtn.clicked -= HandleTraderModeTrade;
+            if (_traderModeContractsBtn != null) _traderModeContractsBtn.clicked -= HandleTraderModeContracts;
+            if (_contractAcceptBtn != null) _contractAcceptBtn.clicked -= HandleContractAcceptClicked;
+            if (_contractClaimBtn != null) _contractClaimBtn.clicked -= HandleContractClaimClicked;
+            if (_contractAbandonBtn != null) _contractAbandonBtn.clicked -= HandleContractAbandonClicked;
 
             foreach (KeyValuePair<string, Action> pair in _traderSelectHandlers)
             {
@@ -2400,6 +2478,51 @@ namespace ZSE.Game.Runtime
         {
             EmitClickFeedback();
             CoopDeployRequested?.Invoke();
+        }
+
+        private void HandleTraderModeTrade()
+        {
+            EmitClickFeedback();
+            SetTraderContractsMode(false);
+        }
+
+        private void HandleTraderModeContracts()
+        {
+            EmitClickFeedback();
+            SetTraderContractsMode(true);
+        }
+
+        private void HandleContractAcceptClicked()
+        {
+            if (string.IsNullOrWhiteSpace(_selectedContractId))
+            {
+                return;
+            }
+
+            EmitClickFeedback();
+            ContractAcceptRequested?.Invoke(_selectedContractId);
+        }
+
+        private void HandleContractClaimClicked()
+        {
+            if (string.IsNullOrWhiteSpace(_selectedContractId))
+            {
+                return;
+            }
+
+            EmitClickFeedback();
+            ContractClaimRequested?.Invoke(_selectedContractId);
+        }
+
+        private void HandleContractAbandonClicked()
+        {
+            if (string.IsNullOrWhiteSpace(_selectedContractId))
+            {
+                return;
+            }
+
+            EmitClickFeedback();
+            ContractAbandonRequested?.Invoke(_selectedContractId);
         }
 
         private void HandleToggleTimeOfDay()

@@ -396,7 +396,7 @@ namespace ZSE.Tests.Headless
 
             string jsonV6 = ProfileSaveSerializer.SerializeProfile(catalog.FindById(seed.ProfileId));
             Assert.That(ProfileSaveSerializer.TryDeserializeProfile(jsonV6, out ProfileSaveRecord reloaded, out string err), Is.True, err);
-            Assert.That(reloaded.SchemaVersion, Is.EqualTo(6));
+            Assert.That(reloaded.SchemaVersion, Is.EqualTo(7));
             Assert.That(reloaded.PendingSkillTreeMigrationNotice, Is.False);
 
             var restoredProfile = new PlayerProfileState(itemsCfg);

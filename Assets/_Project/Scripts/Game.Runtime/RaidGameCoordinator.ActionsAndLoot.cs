@@ -3457,6 +3457,7 @@ namespace ZSE.Game.Runtime
                                 {
                                     killedAny = true;
                                     _participantSystem?.RecordKill(clientId);
+                                    RecordSquadZombieKill(zombie.Archetype);
                                 }
 
                                 if (vfx != null)
@@ -3507,6 +3508,7 @@ namespace ZSE.Game.Runtime
                                 {
                                     killedAny = true;
                                     _participantSystem?.RecordKill(clientId);
+                                    RecordSquadRaiderKill(raider.ActiveRole);
                                 }
 
                                 if (vfx != null)
@@ -3717,6 +3719,7 @@ namespace ZSE.Game.Runtime
                         {
                             killedAny = true;
                             _participantSystem?.RecordKill(clientId);
+                            RecordSquadZombieKill(c.Zombie.Archetype);
                             RefundClientMeleeKillArmStamina(clientId, p);
                         }
                     }
@@ -3734,6 +3737,7 @@ namespace ZSE.Game.Runtime
                         {
                             killedAny = true;
                             _participantSystem?.RecordKill(clientId);
+                            RecordSquadRaiderKill(c.Raider.ActiveRole);
                             RefundClientMeleeKillArmStamina(clientId, p);
                         }
                     }

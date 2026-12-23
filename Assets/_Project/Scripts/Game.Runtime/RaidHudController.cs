@@ -8,6 +8,22 @@ using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
 {
+    public readonly struct HudCompassPoiMarker
+    {
+        public string PoiId { get; }
+        public string ShortLabel { get; }
+        public float BearingDegrees { get; }
+        public float DistanceMeters { get; }
+
+        public HudCompassPoiMarker(string poiId, string shortLabel, float bearingDegrees, float distanceMeters)
+        {
+            PoiId = poiId ?? string.Empty;
+            ShortLabel = shortLabel ?? string.Empty;
+            BearingDegrees = bearingDegrees;
+            DistanceMeters = distanceMeters;
+        }
+    }
+
     /// <summary>
     /// UI Toolkit controller for the in-raid HUD (Sector, Timer, Compass, Status Cluster, Quickslots,
     /// Vitals, Weapon, Noise, Infection, Extraction, Squad, Spectator).
@@ -17,7 +33,7 @@ namespace ZSE.Game.Runtime
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class RaidHudController : MonoBehaviour
     {
-        private const float CompassViewportWidthPx = 320f;
+        private const float CompassViewportWidthPx = 340f;
         private const float CompassHalfViewportPx = CompassViewportWidthPx * 0.5f;
         private const float CompassPxPerDegree = 2.0f;
         private const float CompassTapeMinDegree = -180f;
@@ -37,11 +53,14 @@ namespace ZSE.Game.Runtime
         private Label _fpsCounterLabel;
         private VisualElement _raidTimerCard;
         private Label _raidSectorLabel;
+        private VisualElement _contractTrackerCard;
+        private VisualElement _contractTrackerList;
         private VisualElement _compassStripCard;
         private VisualElement _compassTape;
         private Label _compassHeadingValue;
         private Label _compassExfilQuiet;
         private Label _compassExfilLoud;
+        private readonly Label[] _compassPoiMarkers = new Label[3];
         private VisualElement _statusClusterCard;
         private VisualElement _controlsHelpPanel;
         private Label _timeOfDayPill;
@@ -168,6 +187,14 @@ namespace ZSE.Game.Runtime
         private bool _showControlsHintSetting;
         private bool _controlsHelpVisible;
         private bool _showCompassStrip = true;
+        private bool _showContractTracker = true;
+        private readonly List<RaidContractTrackerEntry> _contractTrackerEntries = new List<RaidContractTrackerEntry>(3);
+        private readonly List<HudCompassPoiMarker> _compassPoiMarkerData = new List<HudCompassPoiMarker>(3);
+        private readonly List<string> _visibleCompassPoiLabels = new List<string>(3);
+        private readonly bool[] _lastCompassPoiVisible = new bool[3];
+        private bool _compassPoiMarkersDirty = true;
+        private int _renderedContractTrackerRowCount;
+        private int _renderedCompassPoiMarkerCount;
         private float _hudScale = GameplaySettingsState.HudScaleStandard;
         private float _fpsSampleAccum;
         private int _fpsSampleFrames;
@@ -257,6 +284,11 @@ namespace ZSE.Game.Runtime
         public bool IsCrosshairSettingEnabled => _showCrosshairSetting;
         public bool IsCrosshairReticleVisible => _crosshairReticle != null && !_crosshairReticle.ClassListContains("hidden");
         public bool IsCompassVisible => _compassStripCard != null && !_compassStripCard.ClassListContains("hidden");
+        public bool IsContractTrackerVisible => _contractTrackerCard != null && !_contractTrackerCard.ClassListContains("hidden");
+        public bool IsContractTrackerCollapsed => !_showContractTracker;
+        public int RenderedContractTrackerRowCount => _renderedContractTrackerRowCount;
+        public int RenderedCompassPoiMarkerCount => _renderedCompassPoiMarkerCount;
+        public IReadOnlyList<string> GetVisibleCompassPoiLabels() => _visibleCompassPoiLabels;
         public bool IsControlsHelpVisible => _controlsHelpPanel != null && !_controlsHelpPanel.ClassListContains("hidden");
         public string CurrentSectorLabelText => _raidSectorLabel != null ? _raidSectorLabel.text : string.Empty;
         public float CurrentHudScale => _hudScale;
@@ -332,6 +364,7 @@ namespace ZSE.Game.Runtime
         public event Action SpectatorLeaveRequested;
         public event Action SpectatorHostEmergencyAbortRequested;
         public event Action<int> SpectatorCycleTargetRequested;
+        public event Action<bool> ContractTrackerToggled;
 
         private void Awake()
         {
@@ -388,6 +421,11 @@ namespace ZSE.Game.Runtime
                 if (kb != null && kb.f1Key != null && kb.f1Key.wasPressedThisFrame)
                 {
                     ToggleControlsHelp();
+                }
+
+                if (kb != null && kb.jKey != null && kb.jKey.wasPressedThisFrame && !_crosshairSuppressed && !IsTextInputFocused())
+                {
+                    ToggleContractTracker();
                 }
             }
 
@@ -489,6 +527,81 @@ namespace ZSE.Game.Runtime
             RequestRender();
         }
 
+        public void SetCompassPoiMarkers(IReadOnlyList<HudCompassPoiMarker> markers)
+        {
+            int newCount = markers != null ? Math.Min(3, markers.Count) : 0;
+            bool changed = newCount != _compassPoiMarkerData.Count;
+            if (!changed)
+            {
+                for (int i = 0; i < newCount; i++)
+                {
+                    HudCompassPoiMarker a = _compassPoiMarkerData[i];
+                    HudCompassPoiMarker b = markers[i];
+                    if (!string.Equals(a.PoiId, b.PoiId, StringComparison.Ordinal) ||
+                        !string.Equals(a.ShortLabel, b.ShortLabel, StringComparison.Ordinal) ||
+                        Mathf.Abs(Mathf.DeltaAngle(a.BearingDegrees, b.BearingDegrees)) >= 0.25f ||
+                        Mathf.Abs(a.DistanceMeters - b.DistanceMeters) >= 0.5f)
+                    {
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!changed)
+            {
+                return;
+            }
+
+            _compassPoiMarkerData.Clear();
+            for (int i = 0; i < newCount; i++)
+            {
+                _compassPoiMarkerData.Add(markers[i]);
+            }
+
+            _compassPoiMarkersDirty = true;
+            _compassVisualsDirty = true;
+            if (_compassStripCard != null && _showCompassStrip && _visible)
+            {
+                ApplyCompassVisuals();
+            }
+            else if (!_showCompassStrip)
+            {
+                HideAllCompassPoiMarkers();
+            }
+        }
+
+        public void SetContractTrackerEntries(IReadOnlyList<RaidContractTrackerEntry> entries)
+        {
+            _contractTrackerEntries.Clear();
+            if (entries != null)
+            {
+                int count = Math.Min(3, entries.Count);
+                for (int i = 0; i < count; i++)
+                {
+                    if (entries[i] != null)
+                    {
+                        _contractTrackerEntries.Add(entries[i]);
+                    }
+                }
+            }
+
+            RenderContractTracker();
+        }
+
+        public void SetContractTrackerVisible(bool visible)
+        {
+            _showContractTracker = visible;
+            RenderContractTracker();
+        }
+
+        public void ToggleContractTracker()
+        {
+            _showContractTracker = !_showContractTracker;
+            RenderContractTracker();
+            ContractTrackerToggled?.Invoke(_showContractTracker);
+        }
+
         public void ToggleControlsHelp()
         {
             _controlsHelpVisible = !_controlsHelpVisible;
@@ -549,7 +662,9 @@ namespace ZSE.Game.Runtime
             }
 
             _showCompassStrip = gameplay.ShowCompassStrip;
+            _showContractTracker = gameplay.ShowContractTracker;
             _compassVisualsDirty = true;
+            _compassPoiMarkersDirty = true;
             _hudScale = GameplaySettingsState.SnapHudScale(gameplay.HudScale);
 
             SetVisible(_fpsCounterLabel, _showFpsCounter);
@@ -563,7 +678,12 @@ namespace ZSE.Game.Runtime
             {
                 ApplyCompassVisuals();
             }
+            else if (!_showCompassStrip)
+            {
+                HideAllCompassPoiMarkers();
+            }
 
+            RenderContractTracker();
             RenderControlsHelpVisibility();
             ApplyHudScale();
             RenderCrosshairFeedback();
@@ -573,6 +693,7 @@ namespace ZSE.Game.Runtime
         {
             var scale = new StyleScale(new Scale(new Vector3(_hudScale, _hudScale, 1f)));
             ApplyCornerScale(_raidTimerCard, scale, 0f, 0f);
+            ApplyCornerScale(_contractTrackerCard, scale, 0f, 0f);
             ApplyCornerScale(_fpsCounterLabel, scale, 0f, 0f);
             ApplyCornerScale(_statusClusterCard, scale, 100f, 0f);
             ApplyCornerScale(_controlsHelpPanel, scale, 100f, 0f);
@@ -864,7 +985,13 @@ namespace ZSE.Game.Runtime
             _useProgress01 = 0f;
             _useRemainingSeconds = 0f;
             _compassVisualsDirty = true;
+            _compassPoiMarkersDirty = true;
             _lastRenderedHeadingDegInt = -1;
+            _contractTrackerEntries.Clear();
+            _compassPoiMarkerData.Clear();
+            _visibleCompassPoiLabels.Clear();
+            _renderedContractTrackerRowCount = 0;
+            _renderedCompassPoiMarkerCount = 0;
             Render();
         }
 
@@ -887,12 +1014,19 @@ namespace ZSE.Game.Runtime
             _fpsCounterLabel = Root.Q<Label>("hud-fps-counter");
             _raidTimerCard = Root.Q("raid-timer-card");
             _raidSectorLabel = Root.Q<Label>("raid-sector-label");
+            _contractTrackerCard = Root.Q("contract-tracker-card");
+            _contractTrackerList = Root.Q("contract-tracker-list");
 
             _compassStripCard = Root.Q("compass-strip-card");
             _compassTape = Root.Q("compass-tape");
             _compassHeadingValue = Root.Q<Label>("compass-heading-value");
             _compassExfilQuiet = Root.Q<Label>("compass-exfil-quiet");
             _compassExfilLoud = Root.Q<Label>("compass-exfil-loud");
+            for (int i = 0; i < _compassPoiMarkers.Length; i++)
+            {
+                _compassPoiMarkers[i] = Root.Q<Label>(string.Format(CultureInfo.InvariantCulture, "compass-poi-marker-{0}", i));
+                _lastCompassPoiVisible[i] = false;
+            }
             BuildCompassTape();
 
             _statusClusterCard = Root.Q("status-cluster-card");
@@ -1060,6 +1194,7 @@ namespace ZSE.Game.Runtime
             _lastRenderedHeadingDegInt = -1;
             _lastRenderedYaw = -999f;
             _compassVisualsDirty = true;
+            _compassPoiMarkersDirty = true;
 
             Render();
         }
@@ -1178,7 +1313,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            bool yawUnchanged = !_compassVisualsDirty && Mathf.Abs(Mathf.DeltaAngle(_lastRenderedYaw, _compassYawDeg)) < 0.15f;
+            bool yawUnchanged = !_compassVisualsDirty && !_compassPoiMarkersDirty && Mathf.Abs(Mathf.DeltaAngle(_lastRenderedYaw, _compassYawDeg)) < 0.15f;
             bool quietUnchanged = SameOptionalAngle(_lastRenderedQuietAngle, _quietExfilAngleDeg);
             bool loudUnchanged = SameOptionalAngle(_lastRenderedLoudAngle, _loudExfilAngleDeg);
             if (yawUnchanged && quietUnchanged && loudUnchanged)
@@ -1187,6 +1322,7 @@ namespace ZSE.Game.Runtime
             }
 
             _compassVisualsDirty = false;
+            _compassPoiMarkersDirty = false;
             _lastRenderedYaw = _compassYawDeg;
             _lastRenderedQuietAngle = _quietExfilAngleDeg;
             _lastRenderedLoudAngle = _loudExfilAngleDeg;
@@ -1205,6 +1341,176 @@ namespace ZSE.Game.Runtime
 
             UpdateCompassExfilMarker(_compassExfilQuiet, _quietExfilAngleDeg, ref _lastQuietExfilVisible);
             UpdateCompassExfilMarker(_compassExfilLoud, _loudExfilAngleDeg, ref _lastLoudExfilVisible);
+            UpdateCompassPoiMarkers();
+        }
+
+        private void UpdateCompassPoiMarkers()
+        {
+            _visibleCompassPoiLabels.Clear();
+            int visibleCount = 0;
+
+            for (int i = 0; i < _compassPoiMarkers.Length; i++)
+            {
+                Label marker = _compassPoiMarkers[i];
+                if (marker == null)
+                {
+                    continue;
+                }
+
+                if (i >= _compassPoiMarkerData.Count)
+                {
+                    if (_lastCompassPoiVisible[i])
+                    {
+                        _lastCompassPoiVisible[i] = false;
+                        SetVisible(marker, false);
+                    }
+                    continue;
+                }
+
+                HudCompassPoiMarker data = _compassPoiMarkerData[i];
+                string shortLabel = string.IsNullOrWhiteSpace(data.ShortLabel)
+                    ? string.Empty
+                    : data.ShortLabel.Trim().ToUpperInvariant();
+                if (shortLabel.Length > 16)
+                {
+                    shortLabel = shortLabel.Substring(0, 15) + "…";
+                }
+
+                string text;
+                if (string.IsNullOrEmpty(shortLabel))
+                {
+                    text = "◆";
+                }
+                else if (data.DistanceMeters <= 160f)
+                {
+                    text = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "◆ {0} {1}m",
+                        shortLabel,
+                        Mathf.RoundToInt(Mathf.Max(0f, data.DistanceMeters)));
+                }
+                else
+                {
+                    text = "◆ " + shortLabel;
+                }
+
+                if (!string.Equals(marker.text, text, StringComparison.Ordinal))
+                {
+                    marker.text = text;
+                }
+
+                if (!_lastCompassPoiVisible[i])
+                {
+                    _lastCompassPoiVisible[i] = true;
+                    SetVisible(marker, true);
+                }
+
+                float delta = Mathf.DeltaAngle(_compassYawDeg, data.BearingDegrees);
+                float estWidth = Mathf.Clamp((text.Length * 5.6f) + 10f, 24f, 128f);
+                float rawCenter = CompassHalfViewportPx + (delta * CompassPxPerDegree);
+                float left = Mathf.Clamp(rawCenter - (estWidth * 0.5f), 2f, CompassViewportWidthPx - estWidth - 2f);
+                marker.style.left = left;
+
+                _visibleCompassPoiLabels.Add(text);
+                visibleCount++;
+            }
+
+            _renderedCompassPoiMarkerCount = visibleCount;
+        }
+
+        private void HideAllCompassPoiMarkers()
+        {
+            _visibleCompassPoiLabels.Clear();
+            _renderedCompassPoiMarkerCount = 0;
+            for (int i = 0; i < _compassPoiMarkers.Length; i++)
+            {
+                if (_compassPoiMarkers[i] != null && _lastCompassPoiVisible[i])
+                {
+                    _lastCompassPoiVisible[i] = false;
+                    SetVisible(_compassPoiMarkers[i], false);
+                }
+            }
+        }
+
+        private void RenderContractTracker()
+        {
+            if (_contractTrackerCard == null || _contractTrackerList == null)
+            {
+                _renderedContractTrackerRowCount = 0;
+                return;
+            }
+
+            _contractTrackerList.Clear();
+            if (!_showContractTracker || _contractTrackerEntries.Count == 0)
+            {
+                _renderedContractTrackerRowCount = 0;
+                SetVisible(_contractTrackerCard, false);
+                return;
+            }
+
+            int count = Math.Min(3, _contractTrackerEntries.Count);
+            _renderedContractTrackerRowCount = count;
+            SetVisible(_contractTrackerCard, true);
+
+            for (int i = 0; i < count; i++)
+            {
+                RaidContractTrackerEntry entry = _contractTrackerEntries[i];
+                var row = new VisualElement();
+                row.AddToClassList("contract-tracker-row");
+                if (i == count - 1) row.AddToClassList("contract-tracker-row-last");
+                if (entry.IsCompleted) row.AddToClassList("contract-tracker-row-done");
+                else if (entry.IsPendingExtract) row.AddToClassList("contract-tracker-row-exfil");
+                row.pickingMode = PickingMode.Ignore;
+
+                var copy = new VisualElement();
+                copy.AddToClassList("contract-tracker-copy");
+                copy.pickingMode = PickingMode.Ignore;
+
+                var titleLbl = new Label(entry.TitleDe);
+                titleLbl.AddToClassList("contract-tracker-title");
+                titleLbl.pickingMode = PickingMode.Ignore;
+                copy.Add(titleLbl);
+
+                var objLbl = new Label(entry.ObjectiveTextDe);
+                objLbl.AddToClassList("contract-tracker-obj");
+                objLbl.pickingMode = PickingMode.Ignore;
+                copy.Add(objLbl);
+
+                string badgeText;
+                string badgeClass = string.Empty;
+                if (entry.IsCompleted)
+                {
+                    badgeText = "✓";
+                    badgeClass = "contract-tracker-status-done";
+                }
+                else if (entry.IsPendingExtract)
+                {
+                    badgeText = "EXFIL!";
+                    badgeClass = "contract-tracker-status-exfil";
+                }
+                else
+                {
+                    badgeText = string.Format(CultureInfo.InvariantCulture, "{0}/{1}", entry.CurrentCount, entry.RequiredCount);
+                }
+
+                var badgeLbl = new Label(badgeText);
+                badgeLbl.AddToClassList("contract-tracker-status");
+                if (!string.IsNullOrEmpty(badgeClass))
+                {
+                    badgeLbl.AddToClassList(badgeClass);
+                }
+                badgeLbl.pickingMode = PickingMode.Ignore;
+
+                row.Add(copy);
+                row.Add(badgeLbl);
+                _contractTrackerList.Add(row);
+            }
+        }
+
+        private bool IsTextInputFocused()
+        {
+            Focusable focused = Root != null && Root.focusController != null ? Root.focusController.focusedElement : null;
+            return focused is TextField;
         }
 
         private void UpdateCompassExfilMarker(Label marker, float angleDeg, ref bool lastVisible)
@@ -1327,7 +1633,12 @@ namespace ZSE.Game.Runtime
             {
                 ApplyCompassVisuals();
             }
+            else
+            {
+                HideAllCompassPoiMarkers();
+            }
 
+            RenderContractTracker();
             RenderStatusCluster();
             RenderControlsHelpVisibility();
 

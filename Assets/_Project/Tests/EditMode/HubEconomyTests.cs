@@ -59,8 +59,16 @@ namespace ZSE.Tests.EditMode
             profile.AddToStash("loot_med_supplies", 8);
             TradeTransactionResult sellMed = TraderService.TrySellFromStash(profile, "trader_medic", "loot_med_supplies", 6, tradersCfg, itemsCfg);
             Assert.That(sellMed.Succeeded, Is.True);
-            Assert.That(sellMed.RepLevelAfter, Is.GreaterThanOrEqualTo(2));
-            Assert.That(sellMed.RepLeveledUp, Is.True);
+            // Dual-Gate Light: volume alone keeps new v7 profile at Rep Level 1 until 1 contract is completed
+            Assert.That(sellMed.RepLevelAfter, Is.EqualTo(1));
+            Assert.That(sellMed.RepLeveledUp, Is.False);
+            TradeTransactionResult stillLocked = TraderService.TryBuyOffer(profile, "trader_medic", "medic_medkit", tradersCfg, itemsCfg);
+            Assert.That(stillLocked.Succeeded, Is.False);
+            Assert.That(stillLocked.FailureReason, Is.EqualTo(TradeFailureReason.ReputationTooLow));
+
+            // Completing 1 contract unlocks Rep Level 2 together with the existing trade volume!
+            profile.AddTraderContractCompletion("trader_medic", 25);
+            Assert.That(medic.GetReputationLevel(profile), Is.GreaterThanOrEqualTo(2));
 
             // Now Tier-2 medkit offer unlocks and succeeds!
             TradeTransactionResult buyMedkit = TraderService.TryBuyOffer(profile, "trader_medic", "medic_medkit", tradersCfg, itemsCfg);
