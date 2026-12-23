@@ -477,7 +477,7 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(script_exports.get("env_v4_baker.py"), set())
         self.assertEqual(script_exports.get("prop_v4_baker.py"), set())
 
-        # Single character builder must own ALL 9 official Humanoid character FBXs
+        # Single character builder must own ALL 11 official Humanoid character FBXs
         expected_characters_all = {
             "Char_Survivor_Hub.fbx",
             "Char_Zombie_Walker.fbx",
@@ -486,8 +486,10 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Char_Zombie_Riot.fbx",
             "Char_Zombie_Crawler.fbx",
             "Char_Zombie_Bruiser.fbx",
-            "Char_Raider_Firearm.fbx",
-            "Char_Raider_Melee.fbx",
+            "Char_Raider_Scout.fbx",
+            "Char_Raider_Breacher.fbx",
+            "Char_Raider_Marksman.fbx",
+            "Char_Raider_Leader.fbx",
         }
         self.assertEqual(script_exports.get("build_characters_rigged.py"), expected_characters_all)
 
@@ -523,7 +525,7 @@ class TestWorldGenPipeline(unittest.TestCase):
         }
         self.assertEqual(script_exports.get("build_weapons_v2.py"), expected_weapons_v2_all)
 
-        # World items builder must own ALL 13 bespoke non-weapon/non-mod pickup FBXs
+        # World items builder must own ALL 14 bespoke non-weapon/non-mod pickup FBXs
         expected_world_items_all = {
             "Item_Med_Antidote.fbx",
             "Item_Med_Bandage.fbx",
@@ -538,6 +540,7 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Item_ScrapMetal.fbx",
             "Item_VehicleParts.fbx",
             "Item_FuelCanister.fbx",
+            "Item_Key_RaiderOutpost.fbx",
         }
         self.assertEqual(script_exports.get("build_world_items.py"), expected_world_items_all)
 

@@ -263,7 +263,7 @@ def make_beveled_box(name, size, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.008, segm
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
     if bevel > 0.0:
-        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=segments, affect="EDGES", clamp_overlap=True)
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=segments, profile=0.5, affect="EDGES", clamp_overlap=True)
     mesh = bpy.data.meshes.new(name + "_Mesh")
     bm.to_mesh(mesh)
     bm.free()
@@ -762,7 +762,8 @@ def main():
         default="survivor",
         choices=[
             "survivor", "walker", "runner", "howler", "riot", "crawler", "bruiser",
-            "raider_firearm", "raider_melee", "zombies", "zombies_new", "raiders", "phase2b", "all",
+            "scout", "breacher", "marksman", "leader",
+            "zombies", "zombies_new", "raiders", "phase2b", "all",
         ],
     )
     args = parser.parse_args(argv)
@@ -807,16 +808,28 @@ def main():
             zv2.build_zombie_bruiser_v2_assembly, "Char_Zombie_Bruiser.fbx", "Preview_Zombie_Bruiser",
             args.out, args.tex, preview_dir,
         )
-    if args.only in ("raider_firearm", "raiders", "phase2b", "all"):
+    if args.only in ("scout", "raiders", "phase2b", "all"):
         import char_v2_raiders as rv2
         _build_and_export_v2_character(
-            rv2.build_raider_firearm_v2_assembly, "Char_Raider_Firearm.fbx", "Preview_Raider_Firearm",
+            rv2.build_raider_scout_v2_assembly, "Char_Raider_Scout.fbx", "Preview_Raider_Scout",
             args.out, args.tex, preview_dir,
         )
-    if args.only in ("raider_melee", "raiders", "phase2b", "all"):
+    if args.only in ("breacher", "raiders", "phase2b", "all"):
         import char_v2_raiders as rv2
         _build_and_export_v2_character(
-            rv2.build_raider_melee_v2_assembly, "Char_Raider_Melee.fbx", "Preview_Raider_Melee",
+            rv2.build_raider_breacher_v2_assembly, "Char_Raider_Breacher.fbx", "Preview_Raider_Breacher",
+            args.out, args.tex, preview_dir,
+        )
+    if args.only in ("marksman", "raiders", "phase2b", "all"):
+        import char_v2_raiders as rv2
+        _build_and_export_v2_character(
+            rv2.build_raider_marksman_v2_assembly, "Char_Raider_Marksman.fbx", "Preview_Raider_Marksman",
+            args.out, args.tex, preview_dir,
+        )
+    if args.only in ("leader", "raiders", "phase2b", "all"):
+        import char_v2_raiders as rv2
+        _build_and_export_v2_character(
+            rv2.build_raider_leader_v2_assembly, "Char_Raider_Leader.fbx", "Preview_Raider_Leader",
             args.out, args.tex, preview_dir,
         )
 

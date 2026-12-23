@@ -747,8 +747,10 @@ namespace ZSE.Game.Runtime
         private bool _sceneEnemyLookupBuilt;
         private Transform _clientDynamicZombiesRoot;
         private Transform _clientDynamicRaidersRoot;
-        private GameObject _cachedRaiderReplicaPrefab;
-        private bool _raiderResourcesPrefabAttempted;
+        private readonly GameObject[] _cachedRaiderRolePrefabs = new GameObject[4];
+        private readonly bool[] _raiderRolePrefabAttempted = new bool[4];
+        private GameObject _cachedRaiderFallbackPrefab;
+        private bool _raiderFallbackPrefabAttempted;
         private bool _hasAppliedOutpostState;
         private CoopRaiderOutpostNetState _lastAppliedOutpostState;
         private readonly GameObject[] _cachedArchetypePrefabs = new GameObject[6];
@@ -3840,15 +3842,37 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private RaiderEnemyController SpawnClientDynamicRaiderReplica(CoopEnemyNetEntry entry, RaiderRole role)
+        private GameObject ResolveClientRaiderPrefab(RaiderRole role)
         {
-            if (_cachedRaiderReplicaPrefab == null && !_raiderResourcesPrefabAttempted)
+            int idx = Mathf.Clamp((int)role, 0, _cachedRaiderRolePrefabs.Length - 1);
+            if (!_raiderRolePrefabAttempted[idx])
             {
-                _raiderResourcesPrefabAttempted = true;
-                _cachedRaiderReplicaPrefab = Resources.Load<GameObject>("Enemies/Raider_Hostile");
+                _raiderRolePrefabAttempted[idx] = true;
+                _cachedRaiderRolePrefabs[idx] = Resources.Load<GameObject>($"Enemies/Raider_{role}");
+                if (_cachedRaiderRolePrefabs[idx] == null)
+                {
+                    Debug.LogWarning($"[RaidAuthorityNetworkState] Role prefab 'Enemies/Raider_{role}' missing; falling back to 'Enemies/Raider_Hostile'.");
+                }
             }
 
-            if (_cachedRaiderReplicaPrefab == null)
+            if (_cachedRaiderRolePrefabs[idx] != null)
+            {
+                return _cachedRaiderRolePrefabs[idx];
+            }
+
+            if (!_raiderFallbackPrefabAttempted)
+            {
+                _raiderFallbackPrefabAttempted = true;
+                _cachedRaiderFallbackPrefab = Resources.Load<GameObject>("Enemies/Raider_Hostile");
+            }
+
+            return _cachedRaiderFallbackPrefab;
+        }
+
+        private RaiderEnemyController SpawnClientDynamicRaiderReplica(CoopEnemyNetEntry entry, RaiderRole role)
+        {
+            GameObject prefab = ResolveClientRaiderPrefab(role);
+            if (prefab == null)
             {
                 return null;
             }
@@ -3860,7 +3884,7 @@ namespace ZSE.Game.Runtime
             }
 
             GameObject inst = Instantiate(
-                _cachedRaiderReplicaPrefab,
+                prefab,
                 entry.Position,
                 Quaternion.Euler(0f, entry.YawDegrees, 0f),
                 _clientDynamicRaidersRoot);

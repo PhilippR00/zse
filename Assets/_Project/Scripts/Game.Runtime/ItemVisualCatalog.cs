@@ -58,7 +58,7 @@ namespace ZSE.Game.Runtime
     /// <summary>
     /// Data-driven Unity runtime & builder catalog loaded from Resources/Items/item_visuals.json
     /// (mirrored 1:1 from Assets/_Project/Data/item_visuals.json by ItemVisualAssetBuilder).
-    /// Resolves world pickup prefabs for all 13 non-weapon/non-mod items, delegating weapons & mods
+    /// Resolves world pickup prefabs for all 14 non-weapon/non-mod items, delegating weapons & mods
     /// to <see cref="WeaponVisualCatalog"/>.
     /// </summary>
     [AutoStaticsCleanup]
@@ -251,6 +251,7 @@ namespace ZSE.Game.Runtime
                     new ItemVisualEntryData { itemId = "loot_med_supplies", fbxName = "Item_MedSupplies", prefabName = "Item_MedSupplies", materialName = "Mat_Item_MedSupplies" },
                     new ItemVisualEntryData { itemId = "loot_vehicle_parts", fbxName = "Item_VehicleParts", prefabName = "Item_VehicleParts", materialName = "Mat_Item_VehicleParts" },
                     new ItemVisualEntryData { itemId = "loot_fuel_canister", fbxName = "Item_FuelCanister", prefabName = "Item_FuelCanister", materialName = "Mat_Item_FuelCanister" },
+                    new ItemVisualEntryData { itemId = "key_raider_outpost", fbxName = "Item_Key_RaiderOutpost", prefabName = "Item_Key_RaiderOutpost", materialName = "Mat_Item_Key_RaiderOutpost" },
                 }
             };
             return new ItemVisualCatalog(data);

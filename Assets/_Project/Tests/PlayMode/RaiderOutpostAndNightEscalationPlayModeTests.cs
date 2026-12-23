@@ -104,9 +104,6 @@ namespace ZSE.Tests.PlayMode
             Assert.That(player, Is.Not.Null);
             yield return null;
 
-            GameObject raiderPrefab = Resources.Load<GameObject>("Enemies/Raider_Hostile");
-            Assert.That(raiderPrefab, Is.Not.Null, "Resources/Enemies/Raider_Hostile.prefab must exist.");
-
             Vector3 basePos = player.transform.position + player.transform.forward * 10f;
             if (NavMesh.SamplePosition(basePos, out NavMeshHit hit, 10f, NavMesh.AllAreas))
             {
@@ -119,7 +116,9 @@ namespace ZSE.Tests.PlayMode
             {
                 for (int i = 0; i < roles.Length; i++)
                 {
-                    GameObject go = UnityEngine.Object.Instantiate(raiderPrefab, basePos + Vector3.right * (i * 2.2f), Quaternion.identity);
+                    GameObject rolePrefab = Resources.Load<GameObject>($"Enemies/Raider_{roles[i]}");
+                    Assert.That(rolePrefab, Is.Not.Null, $"Resources/Enemies/Raider_{roles[i]}.prefab must exist.");
+                    GameObject go = UnityEngine.Object.Instantiate(rolePrefab, basePos + Vector3.right * (i * 2.2f), Quaternion.identity);
                     RaiderEnemyController ctrl = go.GetComponent<RaiderEnemyController>();
                     Assert.That(ctrl, Is.Not.Null);
                     ctrl.ConfigureRaiderRole(7500 + i, roles[i], isDynamicRaider: true, isOutpostRaider: true, squadId: 99);
@@ -133,15 +132,23 @@ namespace ZSE.Tests.PlayMode
 
                 yield return null;
 
+                RaiderEnemyController scout = spawned[0];
                 RaiderEnemyController leader = spawned[3];
                 Assert.That(leader.ActiveRole, Is.EqualTo(RaiderRole.Leader));
                 Assert.That(leader.IsLeader, Is.True);
                 Transform leaderVisual = leader.transform.Find("Visual");
-                float effectiveLeaderScaleY = leaderVisual != null
-                    ? Mathf.Max(leader.transform.localScale.y, leaderVisual.localScale.y)
-                    : leader.transform.localScale.y;
-                Assert.That(effectiveLeaderScaleY, Is.GreaterThanOrEqualTo(1.05f),
-                    "Leader must be scaled up (~1.06x).");
+                if (leaderVisual != null)
+                {
+                    Assert.That(leaderVisual.localScale.y, Is.EqualTo(1.0f).Within(0.02f),
+                        "Leader must use native 1.88m FBX scale without artificial localScale multiplier.");
+                }
+
+                float leaderBoundsHeight = ComputeRendererBoundsHeight(leader.gameObject);
+                float scoutBoundsHeight = ComputeRendererBoundsHeight(scout.gameObject);
+                Assert.That(leaderBoundsHeight, Is.GreaterThanOrEqualTo(1.80f),
+                    $"Leader native rendered height must be ~1.88m (got {leaderBoundsHeight:F3}m).");
+                Assert.That(leaderBoundsHeight, Is.GreaterThan(scoutBoundsHeight + 0.04f),
+                    $"Leader ({leaderBoundsHeight:F3}m) must be visibly taller than Scout ({scoutBoundsHeight:F3}m).");
 
                 // 9mm torso hit must be mitigated by Leader armor.
                 leader.ApplyHostDamage(20, leader.transform.position + Vector3.up * 1.1f, Vector3.forward, 0f, CombatHitZone.Body, "gun_pistol_9mm", isMelee: false, out bool mitigated9mm, 0f);
@@ -224,6 +231,14 @@ namespace ZSE.Tests.PlayMode
 
             RaiderOutpostChestInteractable chest = runtime.OutpostRuntime != null ? runtime.OutpostRuntime.OutpostChest : null;
             Assert.That(chest, Is.Not.Null, "Active outpost must have a locked chest.");
+            Assert.That(FindChildIgnoreCase(chest.transform, "LockStatusBeacon"), Is.Null,
+                "Outpost chest must NOT render the legacy PrimitiveType.Sphere LockStatusBeacon.");
+            Transform lid = FindChildIgnoreCase(chest.transform, "ChestLid");
+            Transform padlock = FindChildIgnoreCase(chest.transform, "ChestPadlock");
+            Assert.That(lid, Is.Not.Null, "Outpost chest must contain 'ChestLid'.");
+            Assert.That(padlock, Is.Not.Null, "Outpost chest must contain 'ChestPadlock'.");
+            Assert.That(padlock.gameObject.activeSelf, Is.True, "Padlock must be visible while chest is locked.");
+            Quaternion initialLidRot = lid.localRotation;
 
             // 1. Attempt to open without key -> rejected with clear German feedback.
             bool openedWithoutKey = chest.TryOpenOnHost(coordinator, out string lockedFeedback);
@@ -274,6 +289,10 @@ namespace ZSE.Tests.PlayMode
             }
 
             Assert.That(chest.IsOpened, Is.True);
+            Assert.That(Quaternion.Angle(initialLidRot, lid.localRotation), Is.GreaterThanOrEqualTo(50f),
+                "Opening chest must rotate ChestLid backward (~-58 deg).");
+            Assert.That(padlock.gameObject.activeSelf, Is.False,
+                "Opening chest must deactivate ChestPadlock.");
             Assert.That(coordinator.Session.CurrentRaid.GetTotalCount(RaiderLootPlanner.OutpostKeyItemId), Is.EqualTo(0),
                 "Opening the outpost chest must consume key_raider_outpost.");
             Assert.That(eventFired, Is.True, "Opening the outpost chest must fire OnOutpostChestOpened.");
@@ -667,9 +686,10 @@ namespace ZSE.Tests.PlayMode
                 var roleRaiders = new List<RaiderEnemyController>(4);
                 for (int i = 0; i < roles.Length; i++)
                 {
+                    GameObject rolePrefab = Resources.Load<GameObject>($"Enemies/Raider_{roles[i]}") ?? raiderPrefab;
                     Vector3 pos = stageCenter + Vector3.right * ((i - 1.5f) * 1.55f);
                     if (NavMesh.SamplePosition(pos, out NavMeshHit rh, 4f, NavMesh.AllAreas)) pos = rh.position;
-                    GameObject go = UnityEngine.Object.Instantiate(raiderPrefab, pos, Quaternion.Euler(0f, 180f, 0f));
+                    GameObject go = UnityEngine.Object.Instantiate(rolePrefab, pos, Quaternion.Euler(0f, 180f, 0f));
                     extraSpawned.Add(go);
                     RaiderEnemyController ctrl = go.GetComponent<RaiderEnemyController>();
                     ctrl.ConfigureRaiderRole(8800 + i, roles[i], isDynamicRaider: true, isOutpostRaider: true, squadId: 88);
@@ -723,6 +743,220 @@ namespace ZSE.Tests.PlayMode
                 }
                 if (camGo != null) UnityEngine.Object.Destroy(camGo);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator Map01_OutpostAllFourRolesPropsChestAndDroppedKey_RenderZeroUnityPrimitives()
+        {
+            yield return LoadSceneAsync(Map01ScenePath, "Map01_Lindenstrasse");
+
+            RaidGameCoordinator coordinator = UnityEngine.Object.FindAnyObjectByType<RaidGameCoordinator>();
+            LargeMapWorldRuntime runtime = coordinator.LargeMapRuntime ?? UnityEngine.Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Assert.That(coordinator, Is.Not.Null);
+            Assert.That(runtime, Is.Not.Null);
+            yield return null;
+
+            RaiderOutpostRuntime outpost = runtime.OutpostRuntime;
+            Assert.That(outpost, Is.Not.Null);
+            Assert.That(outpost.HasActiveOutpost, Is.True);
+            Assert.That(outpost.OutpostChest, Is.Not.Null);
+
+            var failures = new List<string>();
+            var extraSpawned = new List<GameObject>();
+            var spawnedRaiders = new List<RaiderEnemyController>(4);
+            try
+            {
+                Vector3 basePos = coordinator.PlayerController != null
+                    ? coordinator.PlayerController.transform.position + coordinator.PlayerController.transform.forward * 8f
+                    : new Vector3(120f, 10f, 120f);
+                if (NavMesh.SamplePosition(basePos, out NavMeshHit baseHit, 10f, NavMesh.AllAreas))
+                {
+                    basePos = baseHit.position;
+                }
+
+                // 1) All 4 Raider role prefabs
+                RaiderRole[] roles = { RaiderRole.Scout, RaiderRole.Breacher, RaiderRole.Marksman, RaiderRole.Leader };
+                for (int i = 0; i < roles.Length; i++)
+                {
+                    GameObject prefab = Resources.Load<GameObject>($"Enemies/Raider_{roles[i]}");
+                    Assert.That(prefab, Is.Not.Null, $"Missing Resources/Enemies/Raider_{roles[i]}.prefab.");
+                    GameObject inst = UnityEngine.Object.Instantiate(prefab, basePos + Vector3.right * (i * 2.0f), Quaternion.identity);
+                    extraSpawned.Add(inst);
+                    RaiderEnemyController ctrl = inst.GetComponent<RaiderEnemyController>();
+                    Assert.That(ctrl, Is.Not.Null);
+                    ctrl.ConfigureRaiderRole(9100 + i, roles[i], isDynamicRaider: true, isOutpostRaider: true, squadId: 77);
+                    coordinator.RegisterDynamicRaider(ctrl);
+                    spawnedRaiders.Add(ctrl);
+                }
+
+                // 2) Dropped Prop_Raider_LootBag
+                GameObject lootBagPrefab = Resources.Load<GameObject>("Props/Prop_Raider_LootBag");
+                Assert.That(lootBagPrefab, Is.Not.Null, "Missing Resources/Props/Prop_Raider_LootBag.prefab.");
+                GameObject bagGo = UnityEngine.Object.Instantiate(lootBagPrefab, basePos + Vector3.forward * 2.0f, Quaternion.identity);
+                extraSpawned.Add(bagGo);
+
+                // 3) Dropped key_raider_outpost world item via RaidGameCoordinator.RequestDropRaidItem
+                Assert.That(coordinator.RequestAddRaidLoot(RaiderLootPlanner.OutpostKeyItemId, 1, preferSecureContainer: false), Is.True);
+                GridItemPlacement keyPlacement = null;
+                var bp = coordinator.Session.CurrentRaid.BackpackGrid.Placements;
+                for (int i = 0; i < bp.Count; i++)
+                {
+                    if (string.Equals(bp[i].ItemId, RaiderLootPlanner.OutpostKeyItemId, StringComparison.Ordinal))
+                    {
+                        keyPlacement = bp[i];
+                        break;
+                    }
+                }
+
+                Assert.That(keyPlacement, Is.Not.Null);
+                Assert.That(coordinator.RequestDropRaidItem(keyPlacement.InstanceId, fromSecureContainer: false), Is.True,
+                    "Dropping key_raider_outpost must succeed.");
+                yield return null;
+
+                LootContainerInteractable droppedKey = null;
+                LootContainerInteractable[] allDrops = UnityEngine.Object.FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Exclude);
+                for (int i = 0; i < allDrops.Length; i++)
+                {
+                    if (allDrops[i] != null && string.Equals(allDrops[i].ItemId, RaiderLootPlanner.OutpostKeyItemId, StringComparison.Ordinal))
+                    {
+                        droppedKey = allDrops[i];
+                        break;
+                    }
+                }
+
+                Assert.That(droppedKey, Is.Not.Null, "Dropped key_raider_outpost world pickup must exist in scene.");
+
+                // 4) Audit all 4 role raiders, LootBag, dropped key, closed chest & all active outpost dressing props
+                for (int i = 0; i < spawnedRaiders.Count; i++)
+                {
+                    AssertZeroUnityPrimitives($"RoleRaider_{roles[i]}", spawnedRaiders[i].gameObject, failures);
+                }
+
+                AssertZeroUnityPrimitives("Prop_Raider_LootBag", bagGo, failures);
+                AssertZeroUnityPrimitives("DroppedWorldKey", droppedKey.gameObject, failures);
+                AssertZeroUnityPrimitives("OutpostChest_Closed", outpost.OutpostChest.gameObject, failures);
+
+                Transform dressing = outpost.transform.Find("OutpostDressing");
+                Assert.That(dressing, Is.Not.Null, "OutpostDressing container must exist.");
+                for (int i = 0; i < dressing.childCount; i++)
+                {
+                    GameObject child = dressing.GetChild(i).gameObject;
+                    AssertZeroUnityPrimitives($"OutpostDressing/{child.name}", child, failures);
+                }
+
+                // 5) Open the chest with a key and re-audit the open state (lid rotated, padlock hidden, still 0 primitives)
+                Assert.That(coordinator.RequestAddRaidLoot(RaiderLootPlanner.OutpostKeyItemId, 1, preferSecureContainer: false), Is.True);
+                Transform lid = FindChildIgnoreCase(outpost.OutpostChest.transform, "ChestLid");
+                Transform padlock = FindChildIgnoreCase(outpost.OutpostChest.transform, "ChestPadlock");
+                Quaternion closedRot = lid != null ? lid.localRotation : Quaternion.identity;
+                Assert.That(outpost.OutpostChest.TryOpenOnHost(coordinator, out _), Is.True);
+                yield return null;
+
+                Assert.That(lid, Is.Not.Null);
+                Assert.That(padlock, Is.Not.Null);
+                Assert.That(Quaternion.Angle(closedRot, lid.localRotation), Is.GreaterThanOrEqualTo(50f));
+                Assert.That(padlock.gameObject.activeSelf, Is.False);
+                AssertZeroUnityPrimitives("OutpostChest_Open", outpost.OutpostChest.gameObject, failures);
+
+                Assert.That(failures, Is.Empty, "Found forbidden Unity primitives / legacy visuals:\n- " + string.Join("\n- ", failures));
+            }
+            finally
+            {
+                for (int i = 0; i < spawnedRaiders.Count; i++)
+                {
+                    if (spawnedRaiders[i] != null) coordinator.UnregisterDynamicRaider(spawnedRaiders[i]);
+                }
+
+                for (int i = 0; i < extraSpawned.Count; i++)
+                {
+                    if (extraSpawned[i] != null) UnityEngine.Object.Destroy(extraSpawned[i]);
+                }
+            }
+        }
+
+        private static void AssertZeroUnityPrimitives(string label, GameObject root, List<string> failures)
+        {
+            string[] primitiveNames = { "Cube", "Sphere", "Capsule", "Cylinder", "Quad", "Plane" };
+            string[] forbiddenNames = { "LeaderHelmetShell", "LeaderPauldron_L", "LeaderPauldron_R", "LockStatusBeacon", "DropPouchBody" };
+
+            Transform[] transforms = root.GetComponentsInChildren<Transform>(includeInactive: true);
+            for (int i = 0; i < transforms.Length; i++)
+            {
+                string n = transforms[i].name;
+                for (int f = 0; f < forbiddenNames.Length; f++)
+                {
+                    if (string.Equals(n, forbiddenNames[f], StringComparison.OrdinalIgnoreCase))
+                    {
+                        failures.Add($"{label}: forbidden legacy object '{n}' present.");
+                    }
+                }
+            }
+
+            MeshFilter[] filters = root.GetComponentsInChildren<MeshFilter>(includeInactive: false);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                MeshFilter mf = filters[i];
+                if (mf == null) continue;
+                if (mf.gameObject.name.IndexOf("FlashlightCone", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (mf.GetComponent<ParticleSystemRenderer>() != null) continue;
+
+                Mesh m = mf.sharedMesh;
+                if (m == null)
+                {
+                    failures.Add($"{label}: null sharedMesh on active MeshFilter '{mf.name}'.");
+                    continue;
+                }
+
+                string meshName = m.name.EndsWith(" (Instance)", StringComparison.Ordinal)
+                    ? m.name.Substring(0, m.name.Length - " (Instance)".Length).Trim()
+                    : m.name.Trim();
+                for (int p = 0; p < primitiveNames.Length; p++)
+                {
+                    if (string.Equals(meshName, primitiveNames[p], StringComparison.OrdinalIgnoreCase))
+                    {
+                        failures.Add($"{label}: active MeshFilter '{mf.name}' renders Unity primitive '{meshName}'.");
+                    }
+                }
+            }
+        }
+
+        private static float ComputeRendererBoundsHeight(GameObject root)
+        {
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(includeInactive: false);
+            bool any = false;
+            Bounds combined = default;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null || r is ParticleSystemRenderer) continue;
+                if (r.name.IndexOf("FlashlightCone", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (!any)
+                {
+                    combined = r.bounds;
+                    any = true;
+                }
+                else
+                {
+                    combined.Encapsulate(r.bounds);
+                }
+            }
+
+            return any ? combined.size.y : 0f;
+        }
+
+        private static Transform FindChildIgnoreCase(Transform root, string targetName)
+        {
+            if (root == null) return null;
+            Transform[] all = root.GetComponentsInChildren<Transform>(includeInactive: true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (string.Equals(all[i].name, targetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return all[i];
+                }
+            }
+
+            return null;
         }
 
         private static void RenderCameraToPng(Camera cam, string filePath, int width, int height)

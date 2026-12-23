@@ -19,8 +19,8 @@ namespace ZSE.Game.Runtime
         [SerializeField] private int _raiderId = 2001;
         [SerializeField] private bool _useRandomStyleFromSeed = true;
         [SerializeField] private RaiderCombatStyle _explicitStyle = RaiderCombatStyle.FirearmLoud;
-        private RaiderRole _explicitRole = RaiderRole.Scout;
-        private bool _hasExplicitRole;
+        [SerializeField] private RaiderRole _explicitRole = RaiderRole.Scout;
+        [SerializeField] private bool _hasExplicitRole;
         private bool _awakeCompleted;
         [SerializeField] private TextAsset _enemiesConfigJson;
         [SerializeField] private Transform _visualRoot;
@@ -28,6 +28,8 @@ namespace ZSE.Game.Runtime
         [SerializeField] private GameObject _meleeVisualModel;
         [SerializeField] private Animator _firearmAnimator;
         [SerializeField] private Animator _meleeAnimator;
+        [SerializeField] private RuntimeAnimatorController _firearmController;
+        [SerializeField] private RuntimeAnimatorController _meleeController;
         [SerializeField] private Transform _firearmMuzzleAnchor;
         [SerializeField] private Transform _meleeWeaponAnchor;
         [SerializeField] private float _eyeHeight = 1.52f;
@@ -127,25 +129,20 @@ namespace ZSE.Game.Runtime
         private string _attachedWeaponResourcePath = string.Empty;
         private RaiderRole _visualizedRole = (RaiderRole)(-1);
         private bool _visualizedIsFirearm;
-        private GameObject _leaderArmorRoot;
-        private GameObject _leaderHelmetGo;
-        private GameObject _leaderPauldronLGo;
-        private GameObject _leaderPauldronRGo;
-        private Material _leaderArmorDarkMat;
-        private Material _leaderArmorYellowMat;
         private MaterialPropertyBlock _roleTintBlock;
         private Transform _flashlightRig;
         private Light _flashlightSpotLight;
         private GameObject _flashlightConeGo;
         private Mesh _flashlightConeMesh;
         private Material _flashlightConeMat;
+        private bool _warnedMissingFlashlightAnchor;
         private RaiderOutpostRuntime _cachedOutpostRuntime;
         private int _shotSequenceCounter;
         private bool _hasExplicitClientFlashlightState;
         private bool _clientReplicatedFlashlightOn;
         private bool _lastAppliedFlashlightLit;
 
-        private const float LeaderVisualScaleMultiplier = 1.06f;
+        private const float LeaderVisualScaleMultiplier = 1.0f;
         private const float ArmorMitigatedKnockbackMultiplier = 0.55f;
 
         public int RaiderId => _raiderId;
@@ -178,8 +175,12 @@ namespace ZSE.Game.Runtime
         public Vector3 LastKnockbackImpulse { get; private set; }
         public float FlinchRemaining => _flinchRemaining;
         public int RaiderVfxShotCount { get; private set; }
-        public Animator ActiveAnimator => ActiveStyle == RaiderCombatStyle.FirearmLoud ? _firearmAnimator : _meleeAnimator;
-        public Transform ActiveWeaponOriginAnchor => ActiveStyle == RaiderCombatStyle.FirearmLoud ? _firearmMuzzleAnchor : _meleeWeaponAnchor;
+        public Animator ActiveAnimator => ActiveStyle == RaiderCombatStyle.FirearmLoud
+            ? (_firearmAnimator != null ? _firearmAnimator : _meleeAnimator)
+            : (_meleeAnimator != null ? _meleeAnimator : _firearmAnimator);
+        public Transform ActiveWeaponOriginAnchor => ActiveStyle == RaiderCombatStyle.FirearmLoud
+            ? (_firearmMuzzleAnchor != null ? _firearmMuzzleAnchor : _meleeWeaponAnchor)
+            : (_meleeWeaponAnchor != null ? _meleeWeaponAnchor : _firearmMuzzleAnchor);
         public bool HasValidHumanoidAnimator => ActiveAnimator != null && ActiveAnimator.avatar != null && ActiveAnimator.avatar.isValid && ActiveAnimator.avatar.isHuman;
         public bool HasActiveAnimator => ActiveAnimator != null && ActiveAnimator.isActiveAndEnabled && ActiveAnimator.runtimeAnimatorController != null;
         public byte CurrentAnimEventSeq => _animEventSeq;
@@ -1860,6 +1861,7 @@ namespace ZSE.Game.Runtime
             }
 
             // Multi-part procedural canvas duffel fallback (never a bare PrimitiveType.Cube!)
+            Debug.LogWarning($"[RaiderEnemyController] Missing 'Props/Prop_Raider_LootBag' resource; using procedural fallback for '{parent.name}'.");
             Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
             if (urpLit != null)
             {
@@ -2205,12 +2207,12 @@ namespace ZSE.Game.Runtime
 
             if (_bodyCollider != null)
             {
-                float roleScale = IsLeader ? LeaderVisualScaleMultiplier : 1.0f;
                 Vector3 headCenter = ComputeHeadHitboxWorldCenter();
                 float headAboveFeet = headCenter.y - transform.position.y;
-                float clampedHeight = Mathf.Min(1.46f * roleScale, headAboveFeet - 0.14f);
-                _bodyCollider.radius = 0.30f * roleScale;
-                _bodyCollider.height = Mathf.Clamp(clampedHeight, 0.85f, 1.56f);
+                float maxTorsoHeight = IsLeader ? 1.54f : 1.46f;
+                float clampedHeight = Mathf.Min(maxTorsoHeight, headAboveFeet - 0.14f);
+                _bodyCollider.radius = IsLeader ? 0.32f : 0.30f;
+                _bodyCollider.height = Mathf.Clamp(clampedHeight, 0.85f, 1.58f);
                 _bodyCollider.center = new Vector3(0f, _bodyCollider.height * 0.5f, 0f);
             }
 
@@ -2234,10 +2236,10 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            float headRoleScale = IsLeader ? LeaderVisualScaleMultiplier : 1.0f;
+            float headRadiusScale = IsLeader ? 1.06f : 1.0f;
             _headHitboxCollider.isTrigger = false;
             _headHitboxCollider.center = Vector3.zero;
-            _headHitboxCollider.radius = CombatImpactRules.DefaultHeadRadiusMeters * headRoleScale;
+            _headHitboxCollider.radius = CombatImpactRules.DefaultHeadRadiusMeters * headRadiusScale;
             SyncHeadHitboxTransform();
 
             // Issue #92: bone-following torso/shoulder/limb capsules so leaning poses stay hittable (Body zone only).
@@ -2661,14 +2663,30 @@ namespace ZSE.Game.Runtime
 
             if (_firearmVisualModel == null && _visualRoot != null)
             {
-                Transform f = _visualRoot.Find("Char_Raider_Firearm");
+                Transform f = _hasExplicitRole ? _visualRoot.Find($"Char_Raider_{_explicitRole}") : null;
+                if (f == null) f = _visualRoot.Find("Char_Raider_Scout");
+                if (f == null) f = _visualRoot.Find("Char_Raider_Marksman");
+                if (f == null) f = _visualRoot.Find("Char_Raider_Leader");
+                if (f == null) f = _visualRoot.Find("Char_Raider_Breacher");
                 if (f != null) _firearmVisualModel = f.gameObject;
             }
 
             if (_meleeVisualModel == null && _visualRoot != null)
             {
-                Transform m = _visualRoot.Find("Char_Raider_Melee");
-                if (m != null) _meleeVisualModel = m.gameObject;
+                Transform m = _visualRoot.Find("Char_Raider_Breacher");
+                if (m != null)
+                {
+                    _meleeVisualModel = m.gameObject;
+                }
+                else if (_firearmVisualModel != null)
+                {
+                    _meleeVisualModel = _firearmVisualModel;
+                }
+            }
+
+            if (_firearmVisualModel == null && _meleeVisualModel != null)
+            {
+                _firearmVisualModel = _meleeVisualModel;
             }
 
             if (_firearmAnimator == null && _firearmVisualModel != null)
@@ -2679,6 +2697,15 @@ namespace ZSE.Game.Runtime
             if (_meleeAnimator == null && _meleeVisualModel != null)
             {
                 _meleeAnimator = _meleeVisualModel.GetComponentInChildren<Animator>(includeInactive: true);
+            }
+
+            if (_firearmAnimator == null && _meleeAnimator != null)
+            {
+                _firearmAnimator = _meleeAnimator;
+            }
+            else if (_meleeAnimator == null && _firearmAnimator != null)
+            {
+                _meleeAnimator = _firearmAnimator;
             }
 
             if (_firearmAnimator != null) _firearmAnimator.applyRootMotion = false;
@@ -2712,8 +2739,7 @@ namespace ZSE.Game.Runtime
         {
             if (_visualRoot != null)
             {
-                float roleScale = role == RaiderRole.Leader ? LeaderVisualScaleMultiplier : 1.0f;
-                _visualRoot.localScale = _initialVisualScale * roleScale;
+                _visualRoot.localScale = _initialVisualScale * LeaderVisualScaleMultiplier;
             }
 
             if (_visualizedRole != role || _visualizedIsFirearm != isFirearm)
@@ -2721,8 +2747,8 @@ namespace ZSE.Game.Runtime
                 _visualizedRole = role;
                 _visualizedIsFirearm = isFirearm;
                 AttachRoleWeaponModel(role, isFirearm);
-                ApplyRoleArmorVisuals(role, isFirearm);
                 ApplyRoleColorTint(role);
+                ReattachFlashlightRigToActiveAnchor();
                 ZseRenderingLayers.ApplyRendererLayerMask(transform, ZseRenderingLayers.CharacterMask);
             }
         }
@@ -2762,20 +2788,13 @@ namespace ZSE.Game.Runtime
         private void AttachRoleWeaponModel(RaiderRole role, bool isFirearm)
         {
             string resPath = ResolveWeaponResourcePath(role, isFirearm);
-            if (_activeRoleWeaponInstance != null && string.Equals(_attachedWeaponResourcePath, resPath, StringComparison.Ordinal))
-            {
-                return;
-            }
+            GameObject activeModel = isFirearm
+                ? (_firearmVisualModel != null ? _firearmVisualModel : _meleeVisualModel)
+                : (_meleeVisualModel != null ? _meleeVisualModel : _firearmVisualModel);
+            Animator activeAnim = isFirearm
+                ? (_firearmAnimator != null ? _firearmAnimator : _meleeAnimator)
+                : (_meleeAnimator != null ? _meleeAnimator : _firearmAnimator);
 
-            if (_activeRoleWeaponInstance != null)
-            {
-                Destroy(_activeRoleWeaponInstance);
-                _activeRoleWeaponInstance = null;
-                _attachedWeaponResourcePath = string.Empty;
-            }
-
-            GameObject activeModel = isFirearm ? _firearmVisualModel : _meleeVisualModel;
-            Animator activeAnim = isFirearm ? _firearmAnimator : _meleeAnimator;
             Transform handAnchor = null;
             if (activeModel != null)
             {
@@ -2790,6 +2809,20 @@ namespace ZSE.Game.Runtime
             if (handAnchor == null && activeModel != null)
             {
                 handAnchor = activeModel.transform;
+            }
+
+            if (_activeRoleWeaponInstance != null &&
+                string.Equals(_attachedWeaponResourcePath, resPath, StringComparison.Ordinal) &&
+                (handAnchor == null || _activeRoleWeaponInstance.transform.IsChildOf(handAnchor)))
+            {
+                return;
+            }
+
+            if (_activeRoleWeaponInstance != null)
+            {
+                Destroy(_activeRoleWeaponInstance);
+                _activeRoleWeaponInstance = null;
+                _attachedWeaponResourcePath = string.Empty;
             }
 
             if (handAnchor == null)
@@ -2832,172 +2865,6 @@ namespace ZSE.Game.Runtime
             _attachedWeaponResourcePath = resPath;
         }
 
-        private void ApplyRoleArmorVisuals(RaiderRole role, bool isFirearm)
-        {
-            if (role != RaiderRole.Leader)
-            {
-                if (_leaderHelmetGo != null) _leaderHelmetGo.SetActive(false);
-                if (_leaderPauldronLGo != null) _leaderPauldronLGo.SetActive(false);
-                if (_leaderPauldronRGo != null) _leaderPauldronRGo.SetActive(false);
-                return;
-            }
-
-            EnsureLeaderArmorMaterials();
-
-            Animator activeAnim = isFirearm ? _firearmAnimator : _meleeAnimator;
-            Transform headBone = activeAnim != null && activeAnim.isHuman ? activeAnim.GetBoneTransform(HumanBodyBones.Head) : null;
-            Transform leftShoulder = activeAnim != null && activeAnim.isHuman ? activeAnim.GetBoneTransform(HumanBodyBones.LeftUpperArm) : null;
-            Transform rightShoulder = activeAnim != null && activeAnim.isHuman ? activeAnim.GetBoneTransform(HumanBodyBones.RightUpperArm) : null;
-
-            if (_leaderArmorRoot == null)
-            {
-                _leaderArmorRoot = new GameObject("LeaderArmorVisuals");
-                _leaderArmorRoot.transform.SetParent(_visualRoot != null ? _visualRoot : transform, false);
-            }
-
-            if (_leaderHelmetGo == null)
-            {
-                _leaderHelmetGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                _leaderHelmetGo.name = "LeaderHelmetShell";
-                Collider c = _leaderHelmetGo.GetComponent<Collider>();
-                if (c != null) Destroy(c);
-                Renderer hr = _leaderHelmetGo.GetComponent<Renderer>();
-                if (hr != null)
-                {
-                    if (_leaderArmorDarkMat != null) hr.sharedMaterial = _leaderArmorDarkMat;
-                    hr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-                }
-
-                // Thin tactical yellow band hugging the lower helmet brow (0.025m world height on 0.145m shell)
-                var band = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                band.name = "LeaderHelmetStripe";
-                band.transform.SetParent(_leaderHelmetGo.transform, false);
-                band.transform.localPosition = new Vector3(0f, -0.06f, 0f);
-                band.transform.localScale = new Vector3(1.015f, 0.086f, 1.015f);
-                Collider sc = band.GetComponent<Collider>();
-                if (sc != null) Destroy(sc);
-                Renderer sr = band.GetComponent<Renderer>();
-                if (sr != null)
-                {
-                    if (_leaderArmorYellowMat != null) sr.sharedMaterial = _leaderArmorYellowMat;
-                    sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                }
-
-                // Compact flat front visor lip / NVG mount bracket
-                var visor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                visor.name = "LeaderHelmetVisor";
-                visor.transform.SetParent(_leaderHelmetGo.transform, false);
-                visor.transform.localPosition = new Vector3(0f, 0.06f, 0.48f);
-                visor.transform.localScale = new Vector3(0.32f, 0.18f, 0.16f);
-                Collider vc = visor.GetComponent<Collider>();
-                if (vc != null) Destroy(vc);
-                Renderer vr = visor.GetComponent<Renderer>();
-                if (vr != null)
-                {
-                    if (_leaderArmorDarkMat != null) vr.sharedMaterial = _leaderArmorDarkMat;
-                    vr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                }
-
-                ZseRenderingLayers.ApplyRendererLayerMask(_leaderHelmetGo.transform, ZseRenderingLayers.CharacterMask);
-            }
-
-            if (headBone != null)
-            {
-                _leaderHelmetGo.transform.SetParent(headBone, false);
-                _leaderHelmetGo.transform.localPosition = new Vector3(0f, 0.085f, -0.005f);
-                _leaderHelmetGo.transform.localRotation = Quaternion.identity;
-                _leaderHelmetGo.transform.localScale = new Vector3(0.22f, 0.145f, 0.25f);
-            }
-            else
-            {
-                _leaderHelmetGo.transform.SetParent(_leaderArmorRoot.transform, false);
-                _leaderHelmetGo.transform.localPosition = new Vector3(0f, 1.62f, -0.005f);
-                _leaderHelmetGo.transform.localRotation = Quaternion.identity;
-                _leaderHelmetGo.transform.localScale = new Vector3(0.22f, 0.145f, 0.25f);
-            }
-
-            _leaderHelmetGo.SetActive(true);
-
-            _leaderPauldronLGo = EnsurePauldron(_leaderPauldronLGo, "LeaderPauldron_L", leftShoulder, new Vector3(-0.21f, 1.38f, 0f), isLeft: true);
-            _leaderPauldronRGo = EnsurePauldron(_leaderPauldronRGo, "LeaderPauldron_R", rightShoulder, new Vector3(0.21f, 1.38f, 0f), isLeft: false);
-            _leaderPauldronLGo.SetActive(true);
-            _leaderPauldronRGo.SetActive(true);
-        }
-
-        private GameObject EnsurePauldron(GameObject existing, string name, Transform bone, Vector3 fallbackLocalPos, bool isLeft)
-        {
-            if (existing == null)
-            {
-                existing = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                existing.name = name;
-                Collider c = existing.GetComponent<Collider>();
-                if (c != null) Destroy(c);
-                Renderer r = existing.GetComponent<Renderer>();
-                if (r != null)
-                {
-                    if (_leaderArmorDarkMat != null) r.sharedMaterial = _leaderArmorDarkMat;
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-                }
-
-                var trim = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                trim.name = "AccentTrim";
-                trim.transform.SetParent(existing.transform, false);
-                trim.transform.localPosition = new Vector3(isLeft ? -0.34f : 0.34f, 0.20f, 0.0f);
-                trim.transform.localScale = new Vector3(0.32f, 0.26f, 0.72f);
-                Collider tc = trim.GetComponent<Collider>();
-                if (tc != null) Destroy(tc);
-                Renderer tr = trim.GetComponent<Renderer>();
-                if (tr != null)
-                {
-                    if (_leaderArmorYellowMat != null) tr.sharedMaterial = _leaderArmorYellowMat;
-                    tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                }
-
-                ZseRenderingLayers.ApplyRendererLayerMask(existing.transform, ZseRenderingLayers.CharacterMask);
-            }
-
-            if (bone != null)
-            {
-                existing.transform.SetParent(bone, false);
-                existing.transform.localPosition = new Vector3(isLeft ? -0.02f : 0.02f, 0.03f, 0f);
-                existing.transform.localRotation = Quaternion.Euler(0f, 0f, isLeft ? 28f : -28f);
-                existing.transform.localScale = new Vector3(0.115f, 0.05f, 0.145f);
-            }
-            else
-            {
-                existing.transform.SetParent(_leaderArmorRoot.transform, false);
-                existing.transform.localPosition = fallbackLocalPos;
-                existing.transform.localRotation = Quaternion.Euler(0f, 0f, isLeft ? 28f : -28f);
-                existing.transform.localScale = new Vector3(0.115f, 0.05f, 0.145f);
-            }
-
-            return existing;
-        }
-
-        private void EnsureLeaderArmorMaterials()
-        {
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
-            if (urpLit == null)
-            {
-                return;
-            }
-
-            if (_leaderArmorDarkMat == null)
-            {
-                _leaderArmorDarkMat = new Material(urpLit);
-                _leaderArmorDarkMat.SetColor("_BaseColor", new Color(0.19f, 0.21f, 0.24f, 1f));
-                _leaderArmorDarkMat.SetFloat("_Metallic", 0.65f);
-                _leaderArmorDarkMat.SetFloat("_Smoothness", 0.38f);
-            }
-
-            if (_leaderArmorYellowMat == null)
-            {
-                _leaderArmorYellowMat = new Material(urpLit);
-                _leaderArmorYellowMat.SetColor("_BaseColor", ZseArtPalette.QuarantineAmber);
-                _leaderArmorYellowMat.SetFloat("_Smoothness", 0.32f);
-            }
-        }
-
         private void ApplyRoleColorTint(RaiderRole role)
         {
             if (_visualRenderers == null || _visualRenderers.Length == 0)
@@ -3005,22 +2872,16 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            Color tint;
-            switch (role)
-            {
-                case RaiderRole.Breacher:
-                    tint = new Color(0.95f, 0.74f, 0.64f, 1f);
-                    break;
-                case RaiderRole.Marksman:
-                    tint = new Color(0.74f, 0.84f, 0.76f, 1f);
-                    break;
-                case RaiderRole.Leader:
-                    tint = new Color(0.72f, 0.75f, 0.80f, 1f);
-                    break;
-                default: // Scout
-                    tint = new Color(0.84f, 0.88f, 0.78f, 1f);
-                    break;
-            }
+            // Subtle deterministic weather/instance nuance around pure white (0.94..1.05)
+            // so the Cycles-baked role PBR textures remain crisp and authentic with 0 VRAM cost.
+            uint rng = DeterministicRng.MixSeed(_raiderId, 0x54494E54u);
+            float baseVal = 0.94f + (((DeterministicRng.NextUInt(ref rng) & 0xFFFFu) / 65535f) * 0.11f);
+            float shift = ((((DeterministicRng.NextUInt(ref rng) & 0xFFFFu) / 65535f) - 0.5f) * 0.03f);
+            Color tint = new Color(
+                Mathf.Clamp(baseVal + shift, 0.94f, 1.05f),
+                Mathf.Clamp(baseVal, 0.94f, 1.05f),
+                Mathf.Clamp(baseVal - shift, 0.94f, 1.05f),
+                1f);
 
             if (_roleTintBlock == null)
             {
@@ -3033,14 +2894,8 @@ namespace ZSE.Game.Runtime
                 if (r == null) continue;
                 if (r.name.StartsWith("Attach_", StringComparison.OrdinalIgnoreCase)) continue;
                 if (_activeRoleWeaponInstance != null && r.transform.IsChildOf(_activeRoleWeaponInstance.transform)) continue;
-                if (_leaderArmorRoot != null && r.transform.IsChildOf(_leaderArmorRoot.transform)) continue;
-                if (_leaderHelmetGo != null && r.transform.IsChildOf(_leaderHelmetGo.transform)) continue;
-                if (_leaderPauldronLGo != null && r.transform.IsChildOf(_leaderPauldronLGo.transform)) continue;
-                if (_leaderPauldronRGo != null && r.transform.IsChildOf(_leaderPauldronRGo.transform)) continue;
                 if (_flashlightRig != null && r.transform.IsChildOf(_flashlightRig)) continue;
 
-                // Apply role tint per clothing/gear sub-material slot (matching ZombieVisualVariationPresenter)
-                // so skin/weapons remain natural and renderer-level hit-flash audit stays clean.
                 Material[] sharedMats = r.sharedMaterials;
                 if (sharedMats == null || sharedMats.Length == 0) continue;
                 for (int m = 0; m < sharedMats.Length; m++)
@@ -3051,7 +2906,11 @@ namespace ZSE.Game.Runtime
                     if (mn.IndexOf("Skin", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         mn.IndexOf("Eye", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         mn.IndexOf("Weapon", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        mn.IndexOf("Gun", StringComparison.OrdinalIgnoreCase) >= 0)
+                        mn.IndexOf("Gun", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        mn.IndexOf("Lamp", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        mn.IndexOf("Emissive", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        mn.IndexOf("Visor", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        mn.IndexOf("QuarantineAmber", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         continue;
                     }
@@ -3063,18 +2922,82 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void EnsureFlashlightRig()
+        private Transform ResolveFlashlightParentAnchor()
         {
-            if (_flashlightRig != null)
+            bool isFirearm = ActiveStyle == RaiderCombatStyle.FirearmLoud;
+            GameObject activeModel = isFirearm
+                ? (_firearmVisualModel != null ? _firearmVisualModel : _meleeVisualModel)
+                : (_meleeVisualModel != null ? _meleeVisualModel : _firearmVisualModel);
+
+            if (activeModel != null)
+            {
+                Transform anchor = FindNamedDescendant(activeModel.transform, "Anchor_Flashlight");
+                if (anchor != null)
+                {
+                    return anchor;
+                }
+            }
+
+            if (activeModel == null && _visualRoot != null)
+            {
+                return FindNamedDescendant(_visualRoot, "Anchor_Flashlight");
+            }
+
+            return null;
+        }
+
+        private void ReattachFlashlightRigToActiveAnchor()
+        {
+            if (_flashlightRig == null)
             {
                 return;
             }
 
+            Transform anchor = ResolveFlashlightParentAnchor();
+            if (anchor != null)
+            {
+                if (_flashlightRig.parent != anchor)
+                {
+                    _flashlightRig.SetParent(anchor, worldPositionStays: false);
+                }
+
+                _flashlightRig.localPosition = Vector3.zero;
+                _flashlightRig.localRotation = Quaternion.identity;
+                _flashlightRig.localScale = Vector3.one;
+                return;
+            }
+
+            if (_flashlightRig.parent != transform)
+            {
+                _flashlightRig.SetParent(transform, worldPositionStays: false);
+            }
+
+            _flashlightRig.localPosition = new Vector3(0.18f, 1.32f, 0.36f);
+            _flashlightRig.localRotation = Quaternion.identity;
+            _flashlightRig.localScale = Vector3.one;
+
+            if (!_warnedMissingFlashlightAnchor)
+            {
+                _warnedMissingFlashlightAnchor = true;
+                Debug.LogWarning($"[RaiderEnemyController] Missing 'Anchor_Flashlight' on '{name}' (role={ActiveRole}); falling back to chest offset.");
+            }
+        }
+
+        private void EnsureFlashlightRig()
+        {
+            if (_flashlightRig != null)
+            {
+                if (_flashlightRig.parent == null)
+                {
+                    ReattachFlashlightRigToActiveAnchor();
+                }
+
+                return;
+            }
+
             var rigGo = new GameObject("RaiderFlashlightRig");
-            rigGo.transform.SetParent(transform, false);
-            rigGo.transform.localPosition = new Vector3(0.18f, 1.32f, 0.36f);
-            rigGo.transform.localRotation = Quaternion.identity;
             _flashlightRig = rigGo.transform;
+            ReattachFlashlightRigToActiveAnchor();
 
             var spotGo = new GameObject("RaiderFlashlightSpot");
             spotGo.transform.SetParent(_flashlightRig, false);
@@ -3236,8 +3159,13 @@ namespace ZSE.Game.Runtime
                 Vector3 worldDir = target - _flashlightRig.position;
                 if (worldDir.sqrMagnitude > 0.05f)
                 {
+                    Transform parentTf = _flashlightRig.parent != null ? _flashlightRig.parent : transform;
                     Quaternion worldRot = Quaternion.LookRotation(worldDir.normalized, Vector3.up);
-                    desiredLocalRot = Quaternion.Inverse(transform.rotation) * worldRot;
+                    Quaternion rawLocal = Quaternion.Inverse(parentTf.rotation) * worldRot;
+                    Vector3 eul = rawLocal.eulerAngles;
+                    float yaw = Mathf.Clamp(Mathf.DeltaAngle(0f, eul.y), -28f, 28f);
+                    float pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, eul.x), -18f, 18f);
+                    desiredLocalRot = Quaternion.Euler(pitch, yaw, 0f);
                 }
                 else
                 {
@@ -3250,8 +3178,9 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                float sweepYaw = Mathf.Sin((Time.time * 1.4f) + _raiderId) * 18.0f;
-                float sweepPitch = 6.0f + (Mathf.Sin((Time.time * 0.9f) + (_raiderId * 0.5f)) * 3.0f);
+                // Bounded subtle sweep relative to Anchor_Flashlight forward (+Z) so the cone never clips back into the torso.
+                float sweepYaw = Mathf.Sin((Time.time * 1.4f) + _raiderId) * 14.0f;
+                float sweepPitch = Mathf.Sin((Time.time * 0.9f) + (_raiderId * 0.5f)) * 6.0f;
                 desiredLocalRot = Quaternion.Euler(sweepPitch, sweepYaw, 0f);
             }
 
@@ -3261,12 +3190,39 @@ namespace ZSE.Game.Runtime
 
         private void ApplyStyleModelVisibility(bool isFirearm)
         {
-            if (_firearmVisualModel != null) _firearmVisualModel.SetActive(isFirearm);
-            if (_meleeVisualModel != null) _meleeVisualModel.SetActive(!isFirearm);
+            bool hasDistinctModels = _firearmVisualModel != null && _meleeVisualModel != null && _firearmVisualModel != _meleeVisualModel;
+            if (hasDistinctModels)
+            {
+                _firearmVisualModel.SetActive(isFirearm);
+                _meleeVisualModel.SetActive(!isFirearm);
+            }
+            else
+            {
+                GameObject singleModel = _firearmVisualModel != null ? _firearmVisualModel : _meleeVisualModel;
+                if (singleModel != null && !singleModel.activeSelf)
+                {
+                    singleModel.SetActive(true);
+                }
+
+                Animator singleAnim = _firearmAnimator != null ? _firearmAnimator : _meleeAnimator;
+                RuntimeAnimatorController desiredAc = isFirearm ? _firearmController : _meleeController;
+                if (singleAnim != null && desiredAc != null && singleAnim.runtimeAnimatorController != desiredAc)
+                {
+                    singleAnim.runtimeAnimatorController = desiredAc;
+                    if (singleAnim.gameObject.activeInHierarchy)
+                    {
+                        singleAnim.Rebind();
+                        singleAnim.Update(0f);
+                    }
+                }
+            }
+
             if (_visualRoot != null)
             {
                 _visualRenderers = _visualRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
             }
+
+            ReattachFlashlightRigToActiveAnchor();
         }
 
         private static Transform FindNamedDescendant(Transform root, string targetName)
@@ -3295,8 +3251,6 @@ namespace ZSE.Game.Runtime
             if (_runtimeBagMat != null) { Destroy(_runtimeBagMat); _runtimeBagMat = null; }
             if (_runtimeBagStrapMat != null) { Destroy(_runtimeBagStrapMat); _runtimeBagStrapMat = null; }
             if (_runtimeBagAccentMat != null) { Destroy(_runtimeBagAccentMat); _runtimeBagAccentMat = null; }
-            if (_leaderArmorDarkMat != null) { Destroy(_leaderArmorDarkMat); _leaderArmorDarkMat = null; }
-            if (_leaderArmorYellowMat != null) { Destroy(_leaderArmorYellowMat); _leaderArmorYellowMat = null; }
             if (_flashlightConeMat != null) { Destroy(_flashlightConeMat); _flashlightConeMat = null; }
             if (_flashlightConeMesh != null) { Destroy(_flashlightConeMesh); _flashlightConeMesh = null; }
         }

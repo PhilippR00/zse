@@ -20,10 +20,19 @@ public static class RaiderOutpostPrefabBuilder
     private const string MatRoot = "Assets/_Project/Art/Materials";
     private const string InteractablesRoot = "Assets/_Project/Prefabs/Interactables";
     private const string ResourcesPropsRoot = "Assets/_Project/Resources/Props";
+    private const string SourceEnemiesRoot = "Assets/_Project/Prefabs/Enemies";
     private const string ResourcesEnemiesRoot = "Assets/_Project/Resources/Enemies";
-    private const string SourceRaiderPrefabPath = "Assets/_Project/Prefabs/Enemies/Raider_Hostile.prefab";
     private const string TargetRaiderResourcesPrefabPath = ResourcesEnemiesRoot + "/Raider_Hostile.prefab";
     private const string ShowcaseOutputDir = "Temp/PaketAShowcase";
+    private const string LookDevOutputDir = "Temp/RaiderV2LookDev";
+    private static readonly string[] RaiderPrefabNames =
+    {
+        "Raider_Hostile",
+        "Raider_Scout",
+        "Raider_Breacher",
+        "Raider_Marksman",
+        "Raider_Leader"
+    };
 
     private enum PropColliderKind
     {
@@ -78,7 +87,7 @@ public static class RaiderOutpostPrefabBuilder
             builtProps++;
         }
 
-        CopyRaiderHostilePrefabToResources();
+        SyncAndVerifyAllRaiderPrefabsToResources();
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
@@ -89,7 +98,204 @@ public static class RaiderOutpostPrefabBuilder
                 $"RaiderOutpostPrefabBuilder: Missing material assets in {MatRoot}: {string.Join(", ", missingMats)}");
         }
 
-        return $"RaiderOutpostPrefabBuilder OK: built {builtProps} prop prefabs (5 Raider interactables + SandbagCluster + JerseyBarrier) and synced {TargetRaiderResourcesPrefabPath}.";
+        return $"RaiderOutpostPrefabBuilder OK: built {builtProps} prop prefabs (5 Raider interactables + SandbagCluster + JerseyBarrier) and synced all {RaiderPrefabNames.Length} Raider prefabs to {ResourcesEnemiesRoot}.";
+    }
+
+    public static string CaptureRaiderV2LookDevScreenshots()
+    {
+        Directory.CreateDirectory(LookDevOutputDir);
+
+        Scene previewScene = EditorSceneManager.NewPreviewScene();
+        RenderTexture prevRt = RenderTexture.active;
+        var tempObjects = new List<UnityEngine.Object>();
+        try
+        {
+            GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.name = "LookDevGround";
+            ground.transform.localScale = new Vector3(4f, 1f, 4f);
+            SceneManager.MoveGameObjectToScene(ground, previewScene);
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            if (urpLit != null)
+            {
+                var groundMat = new Material(urpLit);
+                groundMat.SetColor("_BaseColor", new Color(0.24f, 0.25f, 0.24f, 1f));
+                groundMat.SetFloat("_Smoothness", 0.14f);
+                tempObjects.Add(groundMat);
+                ground.GetComponent<Renderer>().sharedMaterial = groundMat;
+            }
+
+            GameObject sunGo = new GameObject("LookDevSun");
+            SceneManager.MoveGameObjectToScene(sunGo, previewScene);
+            Light sun = sunGo.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.shadows = LightShadows.Soft;
+            sunGo.transform.rotation = Quaternion.Euler(38f, -34f, 0f);
+
+            GameObject fillGo = new GameObject("LookDevFill");
+            SceneManager.MoveGameObjectToScene(fillGo, previewScene);
+            Light fill = fillGo.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.shadows = LightShadows.None;
+            fill.color = new Color(0.76f, 0.84f, 0.96f, 1f);
+            fill.intensity = 0.65f;
+            fillGo.transform.rotation = Quaternion.Euler(22f, 148f, 0f);
+
+            GameObject camGo = new GameObject("LookDevCamera");
+            SceneManager.MoveGameObjectToScene(camGo, previewScene);
+            Camera cam = camGo.AddComponent<Camera>();
+            cam.scene = previewScene;
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 120f;
+            cam.fieldOfView = 38f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+
+            // --- Group A: 4 V2 Raider Role Prefabs ---
+            GameObject raidersRoot = new GameObject("RaiderV2Lineup");
+            SceneManager.MoveGameObjectToScene(raidersRoot, previewScene);
+
+            RaiderRole[] roles = { RaiderRole.Scout, RaiderRole.Breacher, RaiderRole.Marksman, RaiderRole.Leader };
+            var spawnedRaiders = new GameObject[roles.Length];
+            var flashlightObjs = new List<GameObject>(roles.Length);
+            for (int i = 0; i < roles.Length; i++)
+            {
+                string prefabPath = $"{ResourcesEnemiesRoot}/Raider_{roles[i]}.prefab";
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath)
+                    ?? AssetDatabase.LoadAssetAtPath<GameObject>($"{SourceEnemiesRoot}/Raider_{roles[i]}.prefab")
+                    ?? AssetDatabase.LoadAssetAtPath<GameObject>(TargetRaiderResourcesPrefabPath);
+                if (prefab == null) continue;
+
+                float x = (i - 1.5f) * 1.30f;
+                GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, raidersRoot.transform);
+                inst.name = $"Preview_Raider_{roles[i]}";
+                inst.transform.localPosition = new Vector3(x, 0f, 0f);
+                inst.transform.localRotation = Quaternion.identity;
+                UnityEngine.AI.NavMeshAgent ag = inst.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                if (ag != null) ag.enabled = false;
+                AttachPreviewWeapon(inst, roles[i]);
+                spawnedRaiders[i] = inst;
+            }
+
+            // 01: Day lineup
+            SetDayLighting(sun, fill, cam);
+            cam.transform.position = new Vector3(0.0f, 1.45f, 6.2f);
+            cam.transform.LookAt(new Vector3(0.0f, 0.96f, 0.0f));
+            RenderToPng(cam, 1280, 720, Path.Combine(LookDevOutputDir, "01_raiders_day_lineup.png"));
+
+            // 02: Night flashlights anchored directly at Anchor_Flashlight
+            SetNightLighting(sun, fill, cam);
+            for (int i = 0; i < spawnedRaiders.Length; i++)
+            {
+                if (spawnedRaiders[i] != null)
+                {
+                    GameObject fl = AttachPreviewFlashlight(spawnedRaiders[i], tempObjects);
+                    if (fl != null) flashlightObjs.Add(fl);
+                }
+            }
+
+            cam.transform.position = new Vector3(2.4f, 1.75f, 6.1f);
+            cam.transform.LookAt(new Vector3(0.0f, 1.0f, 0.5f));
+            RenderToPng(cam, 1280, 720, Path.Combine(LookDevOutputDir, "02_raiders_night_flashlights.png"));
+
+            for (int i = 0; i < flashlightObjs.Count; i++)
+            {
+                if (flashlightObjs[i] != null) flashlightObjs[i].SetActive(false);
+            }
+
+            // 03: Leader close-up (Day)
+            SetDayLighting(sun, fill, cam);
+            if (spawnedRaiders[3] != null)
+            {
+                Vector3 lp = spawnedRaiders[3].transform.position;
+                cam.transform.position = lp + new Vector3(0.65f, 1.56f, 2.05f);
+                cam.transform.LookAt(lp + new Vector3(0f, 1.38f, 0f));
+                RenderToPng(cam, 1280, 720, Path.Combine(LookDevOutputDir, "03_raider_leader_closeup.png"));
+            }
+
+            // 04: Breacher + Scout close-up (Day)
+            if (spawnedRaiders[0] != null && spawnedRaiders[1] != null)
+            {
+                Vector3 mid = (spawnedRaiders[0].transform.position + spawnedRaiders[1].transform.position) * 0.5f;
+                cam.transform.position = mid + new Vector3(0.20f, 1.48f, 2.65f);
+                cam.transform.LookAt(mid + new Vector3(0f, 1.24f, 0f));
+                RenderToPng(cam, 1280, 720, Path.Combine(LookDevOutputDir, "04_raider_breacher_scout_closeup.png"));
+            }
+
+            // 05: Marksman 3/4 rear close-up (Day)
+            if (spawnedRaiders[2] != null)
+            {
+                Vector3 mp = spawnedRaiders[2].transform.position;
+                cam.transform.position = mp + new Vector3(1.55f, 1.50f, -2.05f);
+                cam.transform.LookAt(mp + new Vector3(0f, 1.20f, 0f));
+                RenderToPng(cam, 1280, 720, Path.Combine(LookDevOutputDir, "05_raider_marksman_back_closeup.png"));
+            }
+
+            // --- Group B: Outpost Chest Closed vs Open + Key + LootBag ---
+            raidersRoot.SetActive(false);
+            GameObject chestGroup = new GameObject("ChestComparisonGroup");
+            SceneManager.MoveGameObjectToScene(chestGroup, previewScene);
+
+            GameObject chestClosed = SpawnProp(previewScene, chestGroup.transform, $"{ResourcesPropsRoot}/Prop_Raider_OutpostChest.prefab", new Vector3(-0.95f, 0f, 0f), 14f);
+            GameObject chestOpen = SpawnProp(previewScene, chestGroup.transform, $"{ResourcesPropsRoot}/Prop_Raider_OutpostChest.prefab", new Vector3(0.95f, 0f, 0f), -14f);
+            if (chestOpen != null)
+            {
+                Transform lid = FindChildIgnoreCase(chestOpen.transform, "ChestLid");
+                if (lid != null) lid.localRotation *= Quaternion.Euler(-58f, 0f, 0f);
+                Transform padlock = FindChildIgnoreCase(chestOpen.transform, "ChestPadlock");
+                if (padlock != null) padlock.gameObject.SetActive(false);
+            }
+
+            if (chestClosed != null)
+            {
+                Transform padlock = FindChildIgnoreCase(chestClosed.transform, "ChestPadlock");
+                if (padlock != null) padlock.gameObject.SetActive(true);
+            }
+
+            SpawnProp(previewScene, chestGroup.transform, $"{ResourcesPropsRoot}/Prop_Raider_LootBag.prefab", new Vector3(0.32f, 0f, 0.92f), 28f);
+            GameObject keyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Resources/Items/Item_Key_RaiderOutpost.prefab")
+                ?? AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Art/Models/Items/Item_Key_RaiderOutpost.fbx");
+            if (keyPrefab != null)
+            {
+                GameObject keyInst = (GameObject)PrefabUtility.InstantiatePrefab(keyPrefab, chestGroup.transform);
+                keyInst.transform.localPosition = new Vector3(-0.32f, 0.005f, 0.88f);
+                keyInst.transform.localRotation = Quaternion.Euler(0f, 34f, 0f);
+            }
+
+            cam.transform.position = new Vector3(0.0f, 1.48f, 3.35f);
+            cam.transform.LookAt(new Vector3(0.0f, 0.34f, 0.15f));
+            RenderToPng(cam, 1280, 720, Path.Combine(LookDevOutputDir, "06_outpost_chest_closed_vs_open.png"));
+
+            // --- Group C: All 5 Prop_Raider_* + SandbagCluster + JerseyBarrier (Day) ---
+            chestGroup.SetActive(false);
+            GameObject propsGroup = new GameObject("OutpostPropsLineup");
+            SceneManager.MoveGameObjectToScene(propsGroup, previewScene);
+
+            SpawnProp(previewScene, propsGroup.transform, $"{ResourcesPropsRoot}/Prop_SandbagCluster.prefab", new Vector3(-2.3f, 0f, 1.1f), 14f);
+            SpawnProp(previewScene, propsGroup.transform, $"{ResourcesPropsRoot}/Prop_JerseyBarrier.prefab", new Vector3(0.1f, 0f, 2.3f), -4f);
+            SpawnProp(previewScene, propsGroup.transform, $"{ResourcesPropsRoot}/Prop_Raider_Banner.prefab", new Vector3(-2.7f, 0f, -0.7f), 18f);
+            SpawnProp(previewScene, propsGroup.transform, $"{ResourcesPropsRoot}/Prop_Raider_OutpostChest.prefab", new Vector3(0.0f, 0f, -0.5f), 0f);
+            SpawnProp(previewScene, propsGroup.transform, $"{ResourcesPropsRoot}/Prop_Raider_BurnBarrel.prefab", new Vector3(2.2f, 0f, 0.2f), 0f);
+            SpawnProp(previewScene, propsGroup.transform, $"{ResourcesPropsRoot}/Prop_Raider_TripwireCan.prefab", new Vector3(1.5f, 0f, 3.0f), -18f);
+            SpawnProp(previewScene, propsGroup.transform, $"{ResourcesPropsRoot}/Prop_Raider_LootBag.prefab", new Vector3(-0.9f, 0f, 1.4f), 32f);
+
+            cam.transform.position = new Vector3(0.6f, 2.35f, 6.8f);
+            cam.transform.LookAt(new Vector3(0.0f, 0.65f, 0.2f));
+            RenderToPng(cam, 1280, 720, Path.Combine(LookDevOutputDir, "07_outpost_props_group.png"));
+
+            return $"RaiderOutpostPrefabBuilder LookDev DONE: 7 PNGs written to {LookDevOutputDir}";
+        }
+        finally
+        {
+            RenderTexture.active = prevRt;
+            if (previewScene.IsValid())
+            {
+                EditorSceneManager.ClosePreviewScene(previewScene);
+            }
+
+            for (int i = 0; i < tempObjects.Count; i++)
+            {
+                if (tempObjects[i] != null) UnityEngine.Object.DestroyImmediate(tempObjects[i]);
+            }
+        }
     }
 
     public static string CapturePaketAShowcaseScreenshots()
@@ -183,25 +389,22 @@ public static class RaiderOutpostPrefabBuilder
             SceneManager.MoveGameObjectToScene(raidersRoot, previewScene);
 
             RaiderRole[] roles = { RaiderRole.Scout, RaiderRole.Breacher, RaiderRole.Marksman, RaiderRole.Leader };
-            GameObject raiderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TargetRaiderResourcesPrefabPath);
-            var spawnedRaiders = new List<RaiderEnemyController>(4);
-            if (raiderPrefab != null)
+            var spawnedRaiders = new List<GameObject>(4);
+            var flashlightObjs = new List<GameObject>(4);
+            for (int i = 0; i < roles.Length; i++)
             {
-                for (int i = 0; i < roles.Length; i++)
-                {
-                    float x = (i - 1.5f) * 1.45f;
-                    GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(raiderPrefab, raidersRoot.transform);
-                    inst.transform.localPosition = new Vector3(x, 0f, 0f);
-                    inst.transform.localRotation = Quaternion.Euler(0f, 0f, 0f);
-                    UnityEngine.AI.NavMeshAgent ag = inst.GetComponent<UnityEngine.AI.NavMeshAgent>();
-                    if (ag != null) ag.enabled = false;
-                    RaiderEnemyController ctrl = inst.GetComponent<RaiderEnemyController>();
-                    if (ctrl != null)
-                    {
-                        ctrl.ConfigureRaiderRole(4000 + i, roles[i], isDynamicRaider: false, isOutpostRaider: true, squadId: 1);
-                        spawnedRaiders.Add(ctrl);
-                    }
-                }
+                GameObject raiderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{ResourcesEnemiesRoot}/Raider_{roles[i]}.prefab")
+                    ?? AssetDatabase.LoadAssetAtPath<GameObject>(TargetRaiderResourcesPrefabPath);
+                if (raiderPrefab == null) continue;
+
+                float x = (i - 1.5f) * 1.45f;
+                GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(raiderPrefab, raidersRoot.transform);
+                inst.transform.localPosition = new Vector3(x, 0f, 0f);
+                inst.transform.localRotation = Quaternion.Euler(0f, 0f, 0f);
+                UnityEngine.AI.NavMeshAgent ag = inst.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                if (ag != null) ag.enabled = false;
+                AttachPreviewWeapon(inst, roles[i]);
+                spawnedRaiders.Add(inst);
             }
 
             SpawnProp(previewScene, raidersRoot.transform, "Assets/_Project/Resources/Props/Prop_Raider_LootBag.prefab", new Vector3(0.0f, 0f, 1.35f), 24f);
@@ -221,17 +424,8 @@ public static class RaiderOutpostPrefabBuilder
             cam.backgroundColor = new Color(0.03f, 0.05f, 0.09f, 1f);
             for (int i = 0; i < spawnedRaiders.Count; i++)
             {
-                spawnedRaiders[i].ApplyClientReplicatedState(
-                    roles[i],
-                    isFlashlightOn: true,
-                    spawnedRaiders[i].transform.position,
-                    0f,
-                    0f,
-                    isAiming: i == 3,
-                    isDead: false,
-                    eventSeq: 0,
-                    eventKind: 0);
-                spawnedRaiders[i].SetFlashlightSpotLightGranted(true);
+                GameObject fl = AttachPreviewFlashlight(spawnedRaiders[i], tempObjects);
+                if (fl != null) flashlightObjs.Add(fl);
             }
 
             cam.transform.position = new Vector3(2.8f, 2.25f, 5.9f);
@@ -299,22 +493,193 @@ public static class RaiderOutpostPrefabBuilder
         }
     }
 
-    private static void CopyRaiderHostilePrefabToResources()
+    private static void SyncAndVerifyAllRaiderPrefabsToResources()
     {
-        if (!File.Exists(SourceRaiderPrefabPath))
+        var missing = new List<string>();
+        for (int i = 0; i < RaiderPrefabNames.Length; i++)
         {
-            throw new Exception($"RaiderOutpostPrefabBuilder: Missing source enemy prefab at {SourceRaiderPrefabPath}");
+            string name = RaiderPrefabNames[i];
+            string srcPath = $"{SourceEnemiesRoot}/{name}.prefab";
+            string dstPath = $"{ResourcesEnemiesRoot}/{name}.prefab";
+
+            if (File.Exists(srcPath))
+            {
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(dstPath) != null)
+                {
+                    AssetDatabase.DeleteAsset(dstPath);
+                }
+
+                if (!AssetDatabase.CopyAsset(srcPath, dstPath))
+                {
+                    throw new Exception($"RaiderOutpostPrefabBuilder: Failed to copy {srcPath} -> {dstPath}");
+                }
+            }
+            else if (AssetDatabase.LoadAssetAtPath<GameObject>(dstPath) == null)
+            {
+                missing.Add(srcPath);
+            }
         }
 
-        if (AssetDatabase.LoadAssetAtPath<GameObject>(TargetRaiderResourcesPrefabPath) != null)
+        if (missing.Count > 0)
         {
-            AssetDatabase.DeleteAsset(TargetRaiderResourcesPrefabPath);
+            throw new Exception($"RaiderOutpostPrefabBuilder: Missing Raider prefabs (run CharacterOverhaulBuilder.BuildRaiderV2RolesAndPrefabs first): {string.Join(", ", missing)}");
+        }
+    }
+
+    private static void SetDayLighting(Light sun, Light fill, Camera cam)
+    {
+        sun.color = new Color(1.0f, 0.94f, 0.85f, 1f);
+        sun.intensity = 2.0f;
+        fill.intensity = 0.65f;
+        cam.backgroundColor = new Color(0.56f, 0.62f, 0.68f, 1f);
+    }
+
+    private static void SetNightLighting(Light sun, Light fill, Camera cam)
+    {
+        sun.color = new Color(0.28f, 0.36f, 0.58f, 1f);
+        sun.intensity = 0.18f;
+        fill.intensity = 0.16f;
+        cam.backgroundColor = new Color(0.03f, 0.05f, 0.09f, 1f);
+    }
+
+    private static void AttachPreviewWeapon(GameObject raiderGo, RaiderRole role)
+    {
+        if (raiderGo == null) return;
+        string resPath = role switch
+        {
+            RaiderRole.Breacher => "Weapons/World/WP_Shotgun12g_World",
+            RaiderRole.Marksman => "Weapons/World/WP_DmrSks_World",
+            RaiderRole.Leader => "Weapons/World/WP_Carbine556_World",
+            _ => "Weapons/World/WP_Smg9mm_World"
+        };
+
+        GameObject wepPrefab = Resources.Load<GameObject>(resPath);
+        if (wepPrefab == null) return;
+
+        Transform handAnchor = FindChildIgnoreCase(raiderGo.transform, "Anchor_Hand_R");
+        if (handAnchor == null)
+        {
+            Animator anim = raiderGo.GetComponentInChildren<Animator>(includeInactive: true);
+            if (anim != null && anim.isHuman) handAnchor = anim.GetBoneTransform(HumanBodyBones.RightHand);
         }
 
-        if (!AssetDatabase.CopyAsset(SourceRaiderPrefabPath, TargetRaiderResourcesPrefabPath))
+        if (handAnchor == null) return;
+
+        GameObject wep = (GameObject)PrefabUtility.InstantiatePrefab(wepPrefab, handAnchor);
+        wep.name = $"PreviewWeapon_{role}";
+        wep.transform.localPosition = new Vector3(0.02f, 0.02f, 0.08f);
+        wep.transform.localRotation = Quaternion.identity;
+        wep.transform.localScale = Vector3.one;
+        StripCollidersAndLights(wep);
+    }
+
+    private static GameObject AttachPreviewFlashlight(GameObject raiderGo, List<UnityEngine.Object> tempObjects)
+    {
+        if (raiderGo == null) return null;
+        Transform anchor = FindChildIgnoreCase(raiderGo.transform, "Anchor_Flashlight");
+        var rig = new GameObject("PreviewFlashlightRig");
+        if (anchor != null)
         {
-            throw new Exception($"RaiderOutpostPrefabBuilder: Failed to copy {SourceRaiderPrefabPath} -> {TargetRaiderResourcesPrefabPath}");
+            rig.transform.SetParent(anchor, worldPositionStays: false);
+            rig.transform.localPosition = Vector3.zero;
         }
+        else
+        {
+            rig.transform.SetParent(raiderGo.transform, worldPositionStays: false);
+            rig.transform.localPosition = new Vector3(0.18f, 1.32f, 0.36f);
+        }
+
+        rig.transform.localRotation = Quaternion.identity;
+        rig.transform.localScale = Vector3.one;
+
+        var spotGo = new GameObject("Spot");
+        spotGo.transform.SetParent(rig.transform, false);
+        Light spot = spotGo.AddComponent<Light>();
+        spot.type = LightType.Spot;
+        spot.shadows = LightShadows.None;
+        spot.color = new Color(1.0f, 0.902f, 0.722f, 1f);
+        spot.range = 20f;
+        spot.spotAngle = 42f;
+        spot.intensity = 18f;
+
+        Shader coneShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
+        if (coneShader != null)
+        {
+            Mesh coneMesh = BuildPreviewConeMesh(length: 6.5f, startRadius: 0.04f, endRadius: 0.78f, segments: 14);
+            var coneMat = new Material(coneShader);
+            coneMat.SetColor("_BaseColor", new Color(1.0f, 0.93f, 0.78f, 1.0f));
+            if (coneMat.HasProperty("_Surface")) coneMat.SetFloat("_Surface", 1f);
+            if (coneMat.HasProperty("_Blend")) coneMat.SetFloat("_Blend", 2f);
+            if (coneMat.HasProperty("_SrcBlend")) coneMat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            if (coneMat.HasProperty("_DstBlend")) coneMat.SetInt("_DstBlend", (int)BlendMode.One);
+            if (coneMat.HasProperty("_ZWrite")) coneMat.SetInt("_ZWrite", 0);
+            if (coneMat.HasProperty("_Cull")) coneMat.SetInt("_Cull", 0);
+            coneMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            coneMat.renderQueue = 3000;
+            tempObjects.Add(coneMesh);
+            tempObjects.Add(coneMat);
+
+            var coneGo = new GameObject("Cone");
+            coneGo.transform.SetParent(rig.transform, false);
+            coneGo.AddComponent<MeshFilter>().sharedMesh = coneMesh;
+            MeshRenderer mr = coneGo.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = coneMat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+        }
+
+        return rig;
+    }
+
+    private static Mesh BuildPreviewConeMesh(float length, float startRadius, float endRadius, int segments)
+    {
+        var mesh = new Mesh { name = "LookDevFlashlightCone" };
+        int ringVerts = segments + 1;
+        var verts = new Vector3[ringVerts * 2];
+        var colors = new Color[ringVerts * 2];
+        var tris = new int[segments * 6];
+        for (int s = 0; s <= segments; s++)
+        {
+            float ang = ((float)s / segments) * Mathf.PI * 2f;
+            float cx = Mathf.Cos(ang);
+            float sy = Mathf.Sin(ang);
+            verts[s] = new Vector3(cx * startRadius, sy * startRadius, 0f);
+            verts[ringVerts + s] = new Vector3(cx * endRadius, sy * endRadius, length);
+            colors[s] = new Color(1.0f, 0.93f, 0.78f, 0.16f);
+            colors[ringVerts + s] = new Color(1.0f, 0.93f, 0.78f, 0.0f);
+        }
+
+        int ti = 0;
+        for (int s = 0; s < segments; s++)
+        {
+            int a = s;
+            int b = s + 1;
+            int c = ringVerts + s;
+            int d = ringVerts + s + 1;
+            tris[ti++] = a; tris[ti++] = c; tris[ti++] = b;
+            tris[ti++] = b; tris[ti++] = c; tris[ti++] = d;
+        }
+
+        mesh.vertices = verts;
+        mesh.colors = colors;
+        mesh.triangles = tris;
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    private static Transform FindChildIgnoreCase(Transform root, string exactName)
+    {
+        if (root == null) return null;
+        Transform[] all = root.GetComponentsInChildren<Transform>(includeInactive: true);
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (string.Equals(all[i].name, exactName, StringComparison.OrdinalIgnoreCase))
+            {
+                return all[i];
+            }
+        }
+
+        return null;
     }
 
     private static void ConfigureFbxImporter(string fbxPath, List<string> missingMats)
@@ -400,7 +765,18 @@ public static class RaiderOutpostPrefabBuilder
             return;
         }
 
-        bool hasBounds = TryComputeCombinedBounds(root, out Bounds b);
+        // For Prop_Raider_OutpostChest, fit the solid BoxCollider strictly to ChestBase so opening ChestLid never blocks the player.
+        GameObject boundsTarget = root;
+        if (string.Equals(spec.Name, "Prop_Raider_OutpostChest", StringComparison.Ordinal))
+        {
+            Transform chestBase = FindChildIgnoreCase(root.transform, "ChestBase");
+            if (chestBase != null)
+            {
+                boundsTarget = chestBase.gameObject;
+            }
+        }
+
+        bool hasBounds = TryComputeCombinedBounds(boundsTarget, out Bounds b);
         Vector3 size = hasBounds ? b.size : Vector3.one * 0.5f;
         Vector3 center = hasBounds ? b.center : Vector3.up * 0.25f;
 

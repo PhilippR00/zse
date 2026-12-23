@@ -30,8 +30,10 @@ public static class CharacterOverhaulBuilder
     private const string RiotFbxPath = CharModelRoot + "/Char_Zombie_Riot.fbx";
     private const string CrawlerFbxPath = CharModelRoot + "/Char_Zombie_Crawler.fbx";
     private const string BruiserFbxPath = CharModelRoot + "/Char_Zombie_Bruiser.fbx";
-    private const string RaiderFirearmFbxPath = CharModelRoot + "/Char_Raider_Firearm.fbx";
-    private const string RaiderMeleeFbxPath = CharModelRoot + "/Char_Raider_Melee.fbx";
+    private const string RaiderScoutFbxPath = CharModelRoot + "/Char_Raider_Scout.fbx";
+    private const string RaiderBreacherFbxPath = CharModelRoot + "/Char_Raider_Breacher.fbx";
+    private const string RaiderMarksmanFbxPath = CharModelRoot + "/Char_Raider_Marksman.fbx";
+    private const string RaiderLeaderFbxPath = CharModelRoot + "/Char_Raider_Leader.fbx";
 
     private const string SurvivorControllerPath = AnimRoot + "/AC_Survivor_Hub.controller";
     private const string SurvivorCoopControllerPath = AnimRoot + "/AC_Survivor_Coop.controller";
@@ -48,6 +50,10 @@ public static class CharacterOverhaulBuilder
     private const string CrawlerPrefabPath = PrefabEnemiesRoot + "/Zombie_Crawler.prefab";
     private const string BruiserPrefabPath = PrefabEnemiesRoot + "/Zombie_Bruiser.prefab";
     private const string RaiderPrefabPath = PrefabEnemiesRoot + "/Raider_Hostile.prefab";
+    private const string RaiderScoutPrefabPath = PrefabEnemiesRoot + "/Raider_Scout.prefab";
+    private const string RaiderBreacherPrefabPath = PrefabEnemiesRoot + "/Raider_Breacher.prefab";
+    private const string RaiderMarksmanPrefabPath = PrefabEnemiesRoot + "/Raider_Marksman.prefab";
+    private const string RaiderLeaderPrefabPath = PrefabEnemiesRoot + "/Raider_Leader.prefab";
 
     private const string HubBunkerScenePath = "Assets/_Project/Scenes/Hub_Bunker.unity";
     private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
@@ -132,6 +138,49 @@ public static class CharacterOverhaulBuilder
         return $"CharacterOverhaulBuilder Phase 2B v2 (no scene edits) OK: {charMats.Count} Mat_Char_* materials (0x plaster), 4 new Humanoid FBX rigs configured, 6 zombie prefabs rebuilt in {PrefabEnemiesRoot} & mirrored to {ResourcesEnemiesRoot}.";
     }
 
+    public static string BuildRaiderV2RolesAndPrefabs()
+    {
+        EnsureFolder(CharTexRoot);
+        EnsureFolder(CharMatRoot);
+        EnsureFolder(AnimRoot);
+        EnsureFolder(PrefabEnemiesRoot);
+        EnsureFolder(ResourcesEnemiesRoot);
+
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+        ConfigureCharacterTextureImporters();
+        Dictionary<string, Material> charMats = CreateOrUpdatePhase2BMaterials();
+
+        Dictionary<string, bool> raiderLoopFlags = BuildRaiderLoopFlags();
+        string[] raiderFbxPaths =
+        {
+            RaiderScoutFbxPath,
+            RaiderBreacherFbxPath,
+            RaiderMarksmanFbxPath,
+            RaiderLeaderFbxPath
+        };
+
+        for (int i = 0; i < raiderFbxPaths.Length; i++)
+        {
+            ConfigureHumanoidCharacterFbx(raiderFbxPaths[i], charMats, raiderLoopFlags);
+        }
+
+        VerifyZeroPlasterNormalOnAssets(raiderFbxPaths);
+
+        AnimatorController raiderFirearmAc = AssetDatabase.LoadAssetAtPath<AnimatorController>(RaiderFirearmControllerPath)
+            ?? CreateOrUpdateRaiderAnimatorController(RaiderScoutFbxPath, RaiderFirearmControllerPath, isFirearm: true);
+        AnimatorController raiderMeleeAc = AssetDatabase.LoadAssetAtPath<AnimatorController>(RaiderMeleeControllerPath)
+            ?? CreateOrUpdateRaiderAnimatorController(RaiderBreacherFbxPath, RaiderMeleeControllerPath, isFirearm: false);
+
+        RebuildAllFourRaiderRolePrefabs(charMats, raiderFirearmAc, raiderMeleeAc);
+        RebuildRaiderHostilePrefab(charMats, raiderFirearmAc, raiderMeleeAc);
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        return $"CharacterOverhaulBuilder Raider V2 OK: {charMats.Count} Mat_Char_* materials (0x plaster), 4 Humanoid Raider FBXs configured, 4 role prefabs (Scout/Breacher/Marksman/Leader) + Raider_Hostile rebuilt in {PrefabEnemiesRoot} & mirrored to {ResourcesEnemiesRoot}.";
+    }
+
     public static string BuildPhase2B()
     {
         EnsureFolder(CharTexRoot);
@@ -147,6 +196,7 @@ public static class CharacterOverhaulBuilder
 
         Dictionary<string, bool> walkerLoopFlags = BuildWalkerLoopFlags();
         Dictionary<string, bool> runnerLoopFlags = BuildRunnerLoopFlags();
+        Dictionary<string, bool> raiderLoopFlags = BuildRaiderLoopFlags();
 
         ConfigureHumanoidCharacterFbx(WalkerFbxPath, charMats, walkerLoopFlags);
         ConfigureHumanoidCharacterFbx(RunnerFbxPath, charMats, runnerLoopFlags);
@@ -154,20 +204,10 @@ public static class CharacterOverhaulBuilder
         ConfigureHumanoidCharacterFbx(RiotFbxPath, charMats, walkerLoopFlags);
         ConfigureHumanoidCharacterFbx(CrawlerFbxPath, charMats, runnerLoopFlags);
         ConfigureHumanoidCharacterFbx(BruiserFbxPath, charMats, walkerLoopFlags);
-
-        var raiderLoopFlags = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
-        {
-            { "Idle_Combat", true },
-            { "Walk_Patrol", true },
-            { "Run_Flank", true },
-            { "Aim_Fire_Pistol", false },
-            { "Attack_Melee", false },
-            { "Hit_React", false },
-            { "Death", false },
-        };
-
-        ConfigureHumanoidCharacterFbx(RaiderFirearmFbxPath, charMats, raiderLoopFlags);
-        ConfigureHumanoidCharacterFbx(RaiderMeleeFbxPath, charMats, raiderLoopFlags);
+        ConfigureHumanoidCharacterFbx(RaiderScoutFbxPath, charMats, raiderLoopFlags);
+        ConfigureHumanoidCharacterFbx(RaiderBreacherFbxPath, charMats, raiderLoopFlags);
+        ConfigureHumanoidCharacterFbx(RaiderMarksmanFbxPath, charMats, raiderLoopFlags);
+        ConfigureHumanoidCharacterFbx(RaiderLeaderFbxPath, charMats, raiderLoopFlags);
 
         VerifyZeroPlasterNormalOnAssets(new[]
         {
@@ -177,16 +217,19 @@ public static class CharacterOverhaulBuilder
             RiotFbxPath,
             CrawlerFbxPath,
             BruiserFbxPath,
-            RaiderFirearmFbxPath,
-            RaiderMeleeFbxPath
+            RaiderScoutFbxPath,
+            RaiderBreacherFbxPath,
+            RaiderMarksmanFbxPath,
+            RaiderLeaderFbxPath
         });
 
         AnimatorController walkerAc = CreateOrUpdateZombieAnimatorController(WalkerFbxPath, WalkerControllerPath, isRunner: false);
         AnimatorController runnerAc = CreateOrUpdateZombieAnimatorController(RunnerFbxPath, RunnerControllerPath, isRunner: true);
-        AnimatorController raiderFirearmAc = CreateOrUpdateRaiderAnimatorController(RaiderFirearmFbxPath, RaiderFirearmControllerPath, isFirearm: true);
-        AnimatorController raiderMeleeAc = CreateOrUpdateRaiderAnimatorController(RaiderMeleeFbxPath, RaiderMeleeControllerPath, isFirearm: false);
+        AnimatorController raiderFirearmAc = CreateOrUpdateRaiderAnimatorController(RaiderScoutFbxPath, RaiderFirearmControllerPath, isFirearm: true);
+        AnimatorController raiderMeleeAc = CreateOrUpdateRaiderAnimatorController(RaiderBreacherFbxPath, RaiderMeleeControllerPath, isFirearm: false);
 
         RebuildAllSixZombiePrefabs(walkerAc, runnerAc, charMats);
+        RebuildAllFourRaiderRolePrefabs(charMats, raiderFirearmAc, raiderMeleeAc);
         RebuildRaiderHostilePrefab(charMats, raiderFirearmAc, raiderMeleeAc);
         EnsureCoopLobbyNetworkPrefab();
 
@@ -196,7 +239,21 @@ public static class CharacterOverhaulBuilder
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        return $"CharacterOverhaulBuilder Phase 2B OK: {charMats.Count} Mat_Char_* materials (0x plaster), 8 Humanoid FBX rigs & 4 AnimatorControllers built, 6 zombie prefabs (mirrored to Resources/Enemies) + 1 Raider prefab updated, scenes synced (Map01={map01Updated}, Map02={map02Updated}).";
+        return $"CharacterOverhaulBuilder Phase 2B OK: {charMats.Count} Mat_Char_* materials (0x plaster), 10 Humanoid FBX rigs & 4 AnimatorControllers built, 6 zombie prefabs + 4 Raider role prefabs + Raider_Hostile (all mirrored to Resources/Enemies) updated, scenes synced (Map01={map01Updated}, Map02={map02Updated}).";
+    }
+
+    private static Dictionary<string, bool> BuildRaiderLoopFlags()
+    {
+        return new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "Idle_Combat", true },
+            { "Walk_Patrol", true },
+            { "Run_Flank", true },
+            { "Aim_Fire_Pistol", false },
+            { "Attack_Melee", false },
+            { "Hit_React", false },
+            { "Death", false },
+        };
     }
 
     private static Dictionary<string, bool> BuildWalkerLoopFlags()
@@ -262,10 +319,16 @@ public static class CharacterOverhaulBuilder
                 fileName.StartsWith("T_Char_Zombie_Riot_", StringComparison.OrdinalIgnoreCase) ||
                 fileName.StartsWith("T_Char_Zombie_Crawler_", StringComparison.OrdinalIgnoreCase) ||
                 fileName.StartsWith("T_Char_Zombie_Bruiser_", StringComparison.OrdinalIgnoreCase);
+            bool isNewRaiderV2 =
+                fileName.StartsWith("T_Char_Raider_Scout_", StringComparison.OrdinalIgnoreCase) ||
+                fileName.StartsWith("T_Char_Raider_Breacher_", StringComparison.OrdinalIgnoreCase) ||
+                fileName.StartsWith("T_Char_Raider_Marksman_", StringComparison.OrdinalIgnoreCase) ||
+                fileName.StartsWith("T_Char_Raider_Leader_", StringComparison.OrdinalIgnoreCase);
             bool isBakedCharUv = fileName.StartsWith("T_Char_Viktor_", StringComparison.OrdinalIgnoreCase) ||
                                  fileName.StartsWith("T_Char_Zombie_Walker_", StringComparison.OrdinalIgnoreCase) ||
                                  fileName.StartsWith("T_Char_Zombie_Runner_", StringComparison.OrdinalIgnoreCase) ||
                                  isNewZombieArchetypeV2 ||
+                                 isNewRaiderV2 ||
                                  fileName.StartsWith("T_Char_Zombie_Eyebrow", StringComparison.OrdinalIgnoreCase) ||
                                  fileName.StartsWith("T_Char_Raider_Firearm_", StringComparison.OrdinalIgnoreCase) ||
                                  fileName.StartsWith("T_Char_Raider_Melee_", StringComparison.OrdinalIgnoreCase);
@@ -279,7 +342,7 @@ public static class CharacterOverhaulBuilder
             {
                 desiredMaxSize = 512;
             }
-            else if (isNewZombieArchetypeV2)
+            else if (isNewZombieArchetypeV2 || isNewRaiderV2)
             {
                 desiredMaxSize = isLinearAoOrMs ? 512 : 1024;
             }
@@ -596,38 +659,177 @@ public static class CharacterOverhaulBuilder
             null,
             Color.white, metallic: 0.02f, smoothness: 0.22f, bumpScale: 0.65f, Vector2.one, occlusionStrength: 0.65f);
 
-        // --- Hostile Raider Firearm & Melee v2 Materials (Cycles-baked UV-PBR, 0x Plaster Normal!) ---
+        // --- Hostile Raider V2 Role Materials (Scout, Breacher, Marksman, Leader — Cycles-baked UV-PBR, shared normals, 0x Plaster!) ---
         dict["Mat_Char_Raider_Skin"] = BuildCharLit(
             "Mat_Char_Raider_Skin", urpLit, "T_Char_Raider_Skin",
             Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.45f, Vector2.one, occlusionStrength: 0.55f);
 
-        dict["Mat_Char_Raider_Firearm_Parka"] = BuildCharLit(
-            "Mat_Char_Raider_Firearm_Parka", urpLit, "T_Char_Raider_Firearm_Parka",
+        // Scout
+        dict["Mat_Char_Raider_Scout_Jacket"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Scout_Jacket", urpLit,
+            "T_Char_Raider_Scout_Jacket_Albedo",
+            "T_Char_Raider_Firearm_Parka_Normal",
+            "T_Char_Raider_Scout_Jacket_AO",
+            null,
             Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.80f, Vector2.one, occlusionStrength: 0.68f);
 
-        dict["Mat_Char_Raider_Firearm_Pants"] = BuildCharLit(
-            "Mat_Char_Raider_Firearm_Pants", urpLit, "T_Char_Raider_Firearm_Pants",
+        dict["Mat_Char_Raider_Scout_Pants"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Scout_Pants", urpLit,
+            "T_Char_Raider_Scout_Pants_Albedo",
+            "T_Char_Raider_Firearm_Pants_Normal",
+            "T_Char_Raider_Scout_Pants_AO",
+            null,
             Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
 
-        dict["Mat_Char_Raider_Firearm_Rig"] = BuildCharLit(
-            "Mat_Char_Raider_Firearm_Rig", urpLit, "T_Char_Raider_Firearm_Vest",
-            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.70f);
+        dict["Mat_Char_Raider_Scout_Rig"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Scout_Rig", urpLit,
+            "T_Char_Raider_Scout_Rig_Albedo",
+            "T_Char_CorduraNylon_Slate_Normal",
+            "T_Char_Raider_Scout_Rig_AO",
+            null,
+            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.65f, Vector2.one, occlusionStrength: 0.70f);
 
-        dict["Mat_Char_Raider_Melee_Hoodie"] = BuildCharLit(
-            "Mat_Char_Raider_Melee_Hoodie", urpLit, "T_Char_Raider_Melee_Hoodie",
+        dict["Mat_Char_Raider_Scout_Cap"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Scout_Cap", urpLit,
+            "T_Char_Raider_Scout_Cap_Albedo",
+            "T_Char_CorduraNylon_Slate_Normal",
+            "T_Char_Raider_Scout_Cap_AO",
+            null,
+            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.55f, Vector2.one, occlusionStrength: 0.65f);
+
+        // Breacher
+        dict["Mat_Char_Raider_Breacher_Hoodie"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Breacher_Hoodie", urpLit,
+            "T_Char_Raider_Breacher_Hoodie_Albedo",
+            "T_Char_Raider_Melee_Hoodie_Normal",
+            "T_Char_Raider_Breacher_Hoodie_AO",
+            null,
             Color.white, metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.78f, Vector2.one, occlusionStrength: 0.68f);
+
+        dict["Mat_Char_Raider_Breacher_Pants"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Breacher_Pants", urpLit,
+            "T_Char_Raider_Breacher_Pants_Albedo",
+            "T_Char_Raider_Melee_Pants_Normal",
+            "T_Char_Raider_Breacher_Pants_AO",
+            null,
+            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
+
+        dict["Mat_Char_Raider_Breacher_Vest"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Breacher_Vest", urpLit,
+            "T_Char_Raider_Breacher_Vest_Albedo",
+            "T_Char_CorduraNylon_Slate_Normal",
+            "T_Char_Raider_Breacher_Vest_AO",
+            null,
+            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.65f, Vector2.one, occlusionStrength: 0.70f);
+
+        // Marksman
+        dict["Mat_Char_Raider_Marksman_Parka"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Marksman_Parka", urpLit,
+            "T_Char_Raider_Marksman_Parka_Albedo",
+            "T_Char_Raider_Firearm_Parka_Normal",
+            "T_Char_Raider_Marksman_Parka_AO",
+            null,
+            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.80f, Vector2.one, occlusionStrength: 0.68f);
+
+        dict["Mat_Char_Raider_Marksman_Pants"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Marksman_Pants", urpLit,
+            "T_Char_Raider_Marksman_Pants_Albedo",
+            "T_Char_Raider_Firearm_Pants_Normal",
+            "T_Char_Raider_Marksman_Pants_AO",
+            null,
+            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
+
+        dict["Mat_Char_Raider_Marksman_Rig"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Marksman_Rig", urpLit,
+            "T_Char_Raider_Marksman_Rig_Albedo",
+            "T_Char_CorduraNylon_Slate_Normal",
+            "T_Char_Raider_Marksman_Rig_AO",
+            null,
+            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.65f, Vector2.one, occlusionStrength: 0.70f);
+
+        dict["Mat_Char_Raider_Marksman_Pack"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Marksman_Pack", urpLit,
+            "T_Char_Raider_Marksman_Pack_Albedo",
+            "T_Char_WaxedCanvas_Olive_Normal",
+            "T_Char_Raider_Marksman_Pack_AO",
+            null,
+            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.68f, Vector2.one, occlusionStrength: 0.70f);
+
+        // Leader
+        dict["Mat_Char_Raider_Leader_Jacket"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Leader_Jacket", urpLit,
+            "T_Char_Raider_Leader_Jacket_Albedo",
+            "T_Char_Raider_Firearm_Parka_Normal",
+            "T_Char_Raider_Leader_Jacket_AO",
+            null,
+            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.80f, Vector2.one, occlusionStrength: 0.68f);
+
+        dict["Mat_Char_Raider_Leader_Pants"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Leader_Pants", urpLit,
+            "T_Char_Raider_Leader_Pants_Albedo",
+            "T_Char_Raider_Firearm_Pants_Normal",
+            "T_Char_Raider_Leader_Pants_AO",
+            null,
+            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
+
+        dict["Mat_Char_Raider_Leader_Armor"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Leader_Armor", urpLit,
+            "T_Char_Raider_Leader_Armor_Albedo",
+            "T_Char_CorduraNylon_Slate_Normal",
+            "T_Char_Raider_Leader_Armor_AO",
+            null,
+            Color.white, metallic: 0.12f, smoothness: 0.34f, bumpScale: 0.68f, Vector2.one, occlusionStrength: 0.72f);
+
+        dict["Mat_Char_Raider_Leader_Helmet"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Leader_Helmet", urpLit,
+            "T_Char_Raider_Leader_Helmet_Albedo",
+            "T_Char_CorduraNylon_Slate_Normal",
+            "T_Char_Raider_Leader_Helmet_AO",
+            null,
+            Color.white, metallic: 0.20f, smoothness: 0.42f, bumpScale: 0.42f, Vector2.one, occlusionStrength: 0.72f);
+
+        dict["Mat_Char_Raider_Leader_Pack"] = BuildCharLitCustomMaps(
+            "Mat_Char_Raider_Leader_Pack", urpLit,
+            "T_Char_Raider_Leader_Pack_Albedo",
+            "T_Char_CorduraNylon_Slate_Normal",
+            "T_Char_Raider_Leader_Pack_AO",
+            null,
+            Color.white, metallic: 0.0f, smoothness: 0.24f, bumpScale: 0.66f, Vector2.one, occlusionStrength: 0.70f);
+
+        // Shared legacy-named Raider materials (guarded so missing legacy _Firearm/_Melee maps never throw)
+        bool hasOldFirearmParka = LoadCharTex("T_Char_Raider_Firearm_Parka_Albedo") != null;
+        dict["Mat_Char_Raider_Firearm_Parka"] = hasOldFirearmParka
+            ? BuildCharLit("Mat_Char_Raider_Firearm_Parka", urpLit, "T_Char_Raider_Firearm_Parka", Color.white, 0.0f, 0.22f, 0.80f, Vector2.one, 0.68f)
+            : BuildCharLit("Mat_Char_Raider_Firearm_Parka", urpLit, "T_Char_WaxedCanvas_Olive", Color.white, 0.0f, 0.22f, 0.75f, new Vector2(2.4f, 2.4f), 0.65f);
+
+        bool hasOldFirearmPants = LoadCharTex("T_Char_Raider_Firearm_Pants_Albedo") != null;
+        dict["Mat_Char_Raider_Firearm_Pants"] = hasOldFirearmPants
+            ? BuildCharLit("Mat_Char_Raider_Firearm_Pants", urpLit, "T_Char_Raider_Firearm_Pants", Color.white, 0.0f, 0.18f, 0.75f, Vector2.one, 0.65f)
+            : BuildCharLit("Mat_Char_Raider_Firearm_Pants", urpLit, "T_Char_RipstopCargo_Slate", Color.white, 0.0f, 0.18f, 0.68f, new Vector2(2.6f, 2.6f), 0.60f);
+
+        bool hasOldFirearmVest = LoadCharTex("T_Char_Raider_Firearm_Vest_Albedo") != null;
+        dict["Mat_Char_Raider_Firearm_Rig"] = hasOldFirearmVest
+            ? BuildCharLit("Mat_Char_Raider_Firearm_Rig", urpLit, "T_Char_Raider_Firearm_Vest", Color.white, 0.04f, 0.28f, 0.0f, Vector2.one, 0.70f)
+            : BuildCharLit("Mat_Char_Raider_Firearm_Rig", urpLit, "T_Char_CorduraNylon_Slate", Color.white, 0.04f, 0.28f, 0.65f, new Vector2(3.0f, 3.0f), 0.65f);
+
+        bool hasOldMeleeHoodie = LoadCharTex("T_Char_Raider_Melee_Hoodie_Albedo") != null;
+        dict["Mat_Char_Raider_Melee_Hoodie"] = hasOldMeleeHoodie
+            ? BuildCharLit("Mat_Char_Raider_Melee_Hoodie", urpLit, "T_Char_Raider_Melee_Hoodie", Color.white, 0.0f, 0.20f, 0.78f, Vector2.one, 0.68f)
+            : BuildCharLit("Mat_Char_Raider_Melee_Hoodie", urpLit, "T_Char_RipstopCargo_Slate", new Color(0.36f, 0.42f, 0.48f, 1f), 0.0f, 0.20f, 0.72f, new Vector2(2.6f, 2.6f), 0.65f);
 
         dict["Mat_Char_Raider_Melee_Hood"] = BuildCharLit(
             "Mat_Char_Raider_Melee_Hood", urpLit, "T_Char_RipstopCargo_Slate",
             new Color(0.36f, 0.42f, 0.48f, 1f), metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.72f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.65f);
 
-        dict["Mat_Char_Raider_Melee_Pants"] = BuildCharLit(
-            "Mat_Char_Raider_Melee_Pants", urpLit, "T_Char_Raider_Melee_Pants",
-            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
+        bool hasOldMeleePants = LoadCharTex("T_Char_Raider_Melee_Pants_Albedo") != null;
+        dict["Mat_Char_Raider_Melee_Pants"] = hasOldMeleePants
+            ? BuildCharLit("Mat_Char_Raider_Melee_Pants", urpLit, "T_Char_Raider_Melee_Pants", Color.white, 0.0f, 0.18f, 0.75f, Vector2.one, 0.65f)
+            : BuildCharLit("Mat_Char_Raider_Melee_Pants", urpLit, "T_Char_RipstopCargo_Slate", Color.white, 0.0f, 0.18f, 0.68f, new Vector2(2.6f, 2.6f), 0.60f);
 
-        dict["Mat_Char_Raider_Melee_Rig"] = BuildCharLit(
-            "Mat_Char_Raider_Melee_Rig", urpLit, "T_Char_Raider_Melee_Vest",
-            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.70f);
+        bool hasOldMeleeVest = LoadCharTex("T_Char_Raider_Melee_Vest_Albedo") != null;
+        dict["Mat_Char_Raider_Melee_Rig"] = hasOldMeleeVest
+            ? BuildCharLit("Mat_Char_Raider_Melee_Rig", urpLit, "T_Char_Raider_Melee_Vest", Color.white, 0.04f, 0.28f, 0.0f, Vector2.one, 0.70f)
+            : BuildCharLit("Mat_Char_Raider_Melee_Rig", urpLit, "T_Char_CorduraNylon_Slate", Color.white, 0.04f, 0.28f, 0.65f, new Vector2(3.0f, 3.0f), 0.65f);
 
         dict["Mat_Char_Raider_Collar"] = BuildCharLit(
             "Mat_Char_Raider_Collar", urpLit, "T_Char_CorduraNylon_Slate",
@@ -641,13 +843,15 @@ public static class CharacterOverhaulBuilder
             "Mat_Char_Raider_Rig", urpLit, "T_Char_CorduraNylon_Slate",
             new Color(0.60f, 0.64f, 0.68f, 1f), metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.74f, new Vector2(3.0f, 3.0f), occlusionStrength: 0.64f);
 
-        dict["Mat_Char_Raider_Mask"] = BuildCharLit(
-            "Mat_Char_Raider_Mask", urpLit, "T_Char_Raider_Firearm_Mask",
-            Color.white, metallic: 0.0f, smoothness: 0.14f, bumpScale: 0.72f, Vector2.one, occlusionStrength: 0.65f);
+        bool hasMaskTex = LoadCharTex("T_Char_Raider_Firearm_Mask_Albedo") != null;
+        dict["Mat_Char_Raider_Mask"] = hasMaskTex
+            ? BuildCharLit("Mat_Char_Raider_Mask", urpLit, "T_Char_Raider_Firearm_Mask", Color.white, 0.0f, 0.14f, 0.72f, Vector2.one, 0.65f)
+            : BuildCharLit("Mat_Char_Raider_Mask", urpLit, "T_Char_CorduraNylon_Slate", new Color(0.18f, 0.19f, 0.21f, 1f), 0.0f, 0.18f, 0.55f, new Vector2(3.0f, 3.0f), 0.65f);
 
-        dict["Mat_Char_Raider_Bandana"] = BuildCharLit(
-            "Mat_Char_Raider_Bandana", urpLit, "T_Char_Raider_Melee_Bandana",
-            Color.white, metallic: 0.05f, smoothness: 0.32f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.68f);
+        bool hasBandanaTex = LoadCharTex("T_Char_Raider_Melee_Bandana_Albedo") != null;
+        dict["Mat_Char_Raider_Bandana"] = hasBandanaTex
+            ? BuildCharLit("Mat_Char_Raider_Bandana", urpLit, "T_Char_Raider_Melee_Bandana", Color.white, 0.05f, 0.32f, 0.0f, Vector2.one, 0.68f)
+            : BuildCharLit("Mat_Char_Raider_Bandana", urpLit, "T_Char_RipstopCargo_Slate", new Color(0.32f, 0.20f, 0.18f, 1f), 0.02f, 0.22f, 0.55f, new Vector2(2.6f, 2.6f), 0.65f);
 
         dict["Mat_Char_Raider_Visor"] = BuildCharSolid(
             "Mat_Char_Raider_Visor", urpLit, new Color(0.06f, 0.07f, 0.09f, 1f), metallic: 0.18f, smoothness: 0.78f);
@@ -1447,28 +1651,45 @@ public static class CharacterOverhaulBuilder
         }
     }
 
-    private static void RebuildRaiderHostilePrefab(
+    private static void RebuildAllFourRaiderRolePrefabs(
         Dictionary<string, Material> charMats,
         AnimatorController firearmAc,
         AnimatorController meleeAc)
     {
-        GameObject firearmFbx = AssetDatabase.LoadAssetAtPath<GameObject>(RaiderFirearmFbxPath);
-        GameObject meleeFbx = AssetDatabase.LoadAssetAtPath<GameObject>(RaiderMeleeFbxPath);
-        Avatar firearmAvatar = AssetDatabase.LoadAllAssetsAtPath(RaiderFirearmFbxPath).OfType<Avatar>().FirstOrDefault();
-        Avatar meleeAvatar = AssetDatabase.LoadAllAssetsAtPath(RaiderMeleeFbxPath).OfType<Avatar>().FirstOrDefault();
+        RebuildRaiderRolePrefab(RaiderScoutPrefabPath, "Raider_Scout", RaiderRole.Scout, RaiderScoutFbxPath, firearmAc, meleeAc: firearmAc, charMats, navRadius: 0.42f, navHeight: 1.84f, eyeHeight: 1.52f, defaultRaiderId: 2101);
+        RebuildRaiderRolePrefab(RaiderBreacherPrefabPath, "Raider_Breacher", RaiderRole.Breacher, RaiderBreacherFbxPath, firearmAc, meleeAc: meleeAc, charMats, navRadius: 0.42f, navHeight: 1.84f, eyeHeight: 1.54f, defaultRaiderId: 2102);
+        RebuildRaiderRolePrefab(RaiderMarksmanPrefabPath, "Raider_Marksman", RaiderRole.Marksman, RaiderMarksmanFbxPath, firearmAc, meleeAc: firearmAc, charMats, navRadius: 0.42f, navHeight: 1.84f, eyeHeight: 1.56f, defaultRaiderId: 2103);
+        RebuildRaiderRolePrefab(RaiderLeaderPrefabPath, "Raider_Leader", RaiderRole.Leader, RaiderLeaderFbxPath, firearmAc, meleeAc: firearmAc, charMats, navRadius: 0.46f, navHeight: 1.92f, eyeHeight: 1.62f, defaultRaiderId: 2104);
+    }
+
+    private static void RebuildRaiderRolePrefab(
+        string prefabPath,
+        string rootName,
+        RaiderRole role,
+        string fbxPath,
+        AnimatorController firearmAc,
+        AnimatorController meleeAc,
+        Dictionary<string, Material> charMats,
+        float navRadius,
+        float navHeight,
+        float eyeHeight,
+        int defaultRaiderId)
+    {
+        GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+        Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(fbxPath).OfType<Avatar>().FirstOrDefault();
         TextAsset enemiesJson = AssetDatabase.LoadAssetAtPath<TextAsset>(EnemiesJsonPath);
 
-        if (firearmFbx == null || meleeFbx == null || firearmAvatar == null || meleeAvatar == null)
+        if (fbx == null || avatar == null || !avatar.isValid || !avatar.isHuman)
         {
-            throw new Exception("Missing rigged Raider FBX or Humanoid Avatars.");
+            throw new Exception($"Missing or invalid Humanoid Raider FBX/Avatar at {fbxPath}");
         }
 
-        var root = new GameObject("Raider_Hostile");
+        var root = new GameObject(rootName);
         try
         {
             var agent = root.AddComponent<NavMeshAgent>();
-            agent.radius = 0.42f;
-            agent.height = 1.85f;
+            agent.radius = navRadius;
+            agent.height = navHeight;
             agent.speed = 3.8f;
             agent.angularSpeed = 420f;
             agent.acceleration = 12f;
@@ -1477,45 +1698,181 @@ public static class CharacterOverhaulBuilder
             agent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
 
             var col = root.AddComponent<CapsuleCollider>();
-            col.center = new Vector3(0f, 0.92f, 0f);
-            col.radius = 0.40f;
-            col.height = 1.84f;
 
             var visual = new GameObject("Visual");
             visual.transform.SetParent(root.transform, false);
 
-            GameObject firearmInst = (GameObject)PrefabUtility.InstantiatePrefab(firearmFbx, visual.transform);
-            firearmInst.name = "Char_Raider_Firearm";
+            GameObject modelInst = (GameObject)PrefabUtility.InstantiatePrefab(fbx, visual.transform);
+            modelInst.name = Path.GetFileNameWithoutExtension(fbxPath);
+            modelInst.transform.localPosition = Vector3.zero;
+            modelInst.transform.localRotation = Quaternion.identity;
+            modelInst.transform.localScale = Vector3.one;
+            ApplyCharMaterials(modelInst, charMats);
+            ApplyCompressedUnderVestBlendShape(modelInst);
+            EnableSkinnedMeshOffscreenUpdates(modelInst);
+            ZseRenderingLayers.ApplyRendererLayerMask(modelInst.transform, ZseRenderingLayers.CharacterMask);
+
+            Animator anim = modelInst.GetComponent<Animator>() ?? modelInst.GetComponentInChildren<Animator>(true);
+            if (anim == null) anim = modelInst.AddComponent<Animator>();
+            anim.avatar = avatar;
+            anim.runtimeAnimatorController = firearmAc;
+            anim.applyRootMotion = false;
+            anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+
+            Transform handAnchor = FindDescendantByName(modelInst.transform, "Anchor_Hand_R");
+            if (handAnchor == null)
+            {
+                throw new Exception($"Raider V2 FBX '{fbxPath}' is missing required 'Anchor_Hand_R'.");
+            }
+
+            Transform flashlightAnchor = FindDescendantByName(modelInst.transform, "Anchor_Flashlight");
+            if (flashlightAnchor == null)
+            {
+                throw new Exception($"Raider V2 FBX '{fbxPath}' is missing required 'Anchor_Flashlight'.");
+            }
+
+            Transform muzzleAnchor = FindDescendantByName(modelInst.transform, "MuzzleAnchor")
+                ?? handAnchor;
+            Transform meleeAnchor = FindDescendantByName(modelInst.transform, "WeaponTipAnchor")
+                ?? handAnchor;
+
+            bool isLeader = role == RaiderRole.Leader;
+            float torsoMaxHeight = isLeader ? 1.54f : 1.46f;
+            float torsoHeight = torsoMaxHeight;
+            Transform headBone = anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (headBone != null)
+            {
+                float headAboveFeet = headBone.position.y - root.transform.position.y;
+                if (headAboveFeet > 0.90f)
+                {
+                    torsoHeight = Mathf.Min(torsoMaxHeight, Mathf.Max(0.85f, headAboveFeet - 0.14f));
+                }
+            }
+
+            col.radius = isLeader ? 0.32f : 0.30f;
+            col.height = Mathf.Clamp(torsoHeight, 0.85f, 1.58f);
+            col.center = new Vector3(0f, col.height * 0.5f, 0f);
+
+            var ctrl = root.AddComponent<RaiderEnemyController>();
+            var so = new SerializedObject(ctrl);
+            so.FindProperty("_raiderId").intValue = defaultRaiderId;
+            so.FindProperty("_useRandomStyleFromSeed").boolValue = false;
+            so.FindProperty("_explicitStyle").enumValueIndex = (int)RaiderCombatStyle.FirearmLoud;
+            so.FindProperty("_explicitRole").enumValueIndex = (int)role;
+            so.FindProperty("_hasExplicitRole").boolValue = true;
+            so.FindProperty("_enemiesConfigJson").objectReferenceValue = enemiesJson;
+            so.FindProperty("_visualRoot").objectReferenceValue = visual.transform;
+            so.FindProperty("_firearmVisualModel").objectReferenceValue = modelInst;
+            so.FindProperty("_meleeVisualModel").objectReferenceValue = modelInst;
+            so.FindProperty("_firearmAnimator").objectReferenceValue = anim;
+            so.FindProperty("_meleeAnimator").objectReferenceValue = anim;
+            SerializedProperty fcProp = so.FindProperty("_firearmController");
+            if (fcProp != null) fcProp.objectReferenceValue = firearmAc;
+            SerializedProperty mcProp = so.FindProperty("_meleeController");
+            if (mcProp != null) mcProp.objectReferenceValue = meleeAc != null ? meleeAc : firearmAc;
+            so.FindProperty("_firearmMuzzleAnchor").objectReferenceValue = muzzleAnchor;
+            so.FindProperty("_meleeWeaponAnchor").objectReferenceValue = meleeAnchor;
+            so.FindProperty("_eyeHeight").floatValue = eyeHeight;
+            so.FindProperty("_dropLootOnDeath").boolValue = true;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+
+            EnsureFolder(ResourcesEnemiesRoot);
+            string resourcesPrefabPath = $"{ResourcesEnemiesRoot}/{rootName}.prefab";
+            PrefabUtility.SaveAsPrefabAsset(root, resourcesPrefabPath);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    private static void RebuildRaiderHostilePrefab(
+        Dictionary<string, Material> charMats,
+        AnimatorController firearmAc,
+        AnimatorController meleeAc)
+    {
+        // Backwards-compatible Raider_Hostile prefab for existing static scene raiders (Map01-Map06):
+        // Visual/Char_Raider_Scout (Firearm) + Visual/Char_Raider_Breacher (Melee).
+        GameObject scoutFbx = AssetDatabase.LoadAssetAtPath<GameObject>(RaiderScoutFbxPath);
+        GameObject breacherFbx = AssetDatabase.LoadAssetAtPath<GameObject>(RaiderBreacherFbxPath);
+        Avatar scoutAvatar = AssetDatabase.LoadAllAssetsAtPath(RaiderScoutFbxPath).OfType<Avatar>().FirstOrDefault();
+        Avatar breacherAvatar = AssetDatabase.LoadAllAssetsAtPath(RaiderBreacherFbxPath).OfType<Avatar>().FirstOrDefault();
+        TextAsset enemiesJson = AssetDatabase.LoadAssetAtPath<TextAsset>(EnemiesJsonPath);
+
+        if (scoutFbx == null || breacherFbx == null || scoutAvatar == null || breacherAvatar == null)
+        {
+            throw new Exception("Missing rigged Raider V2 Scout/Breacher FBX or Humanoid Avatars for Raider_Hostile.");
+        }
+
+        var root = new GameObject("Raider_Hostile");
+        try
+        {
+            var agent = root.AddComponent<NavMeshAgent>();
+            agent.radius = 0.42f;
+            agent.height = 1.84f;
+            agent.speed = 3.8f;
+            agent.angularSpeed = 420f;
+            agent.acceleration = 12f;
+            agent.stoppingDistance = 0.8f;
+            agent.baseOffset = 0f;
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
+
+            var col = root.AddComponent<CapsuleCollider>();
+
+            var visual = new GameObject("Visual");
+            visual.transform.SetParent(root.transform, false);
+
+            GameObject firearmInst = (GameObject)PrefabUtility.InstantiatePrefab(scoutFbx, visual.transform);
+            firearmInst.name = "Char_Raider_Scout";
             firearmInst.transform.localPosition = Vector3.zero;
             firearmInst.transform.localRotation = Quaternion.identity;
             firearmInst.transform.localScale = Vector3.one;
             ApplyCharMaterials(firearmInst, charMats);
             ApplyCompressedUnderVestBlendShape(firearmInst);
             EnableSkinnedMeshOffscreenUpdates(firearmInst);
+            ZseRenderingLayers.ApplyRendererLayerMask(firearmInst.transform, ZseRenderingLayers.CharacterMask);
 
             Animator firearmAnim = firearmInst.GetComponent<Animator>() ?? firearmInst.GetComponentInChildren<Animator>(true);
             if (firearmAnim == null) firearmAnim = firearmInst.AddComponent<Animator>();
-            firearmAnim.avatar = firearmAvatar;
+            firearmAnim.avatar = scoutAvatar;
             firearmAnim.runtimeAnimatorController = firearmAc;
             firearmAnim.applyRootMotion = false;
             firearmAnim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
-            GameObject meleeInst = (GameObject)PrefabUtility.InstantiatePrefab(meleeFbx, visual.transform);
-            meleeInst.name = "Char_Raider_Melee";
+            GameObject meleeInst = (GameObject)PrefabUtility.InstantiatePrefab(breacherFbx, visual.transform);
+            meleeInst.name = "Char_Raider_Breacher";
             meleeInst.transform.localPosition = Vector3.zero;
             meleeInst.transform.localRotation = Quaternion.identity;
             meleeInst.transform.localScale = Vector3.one;
             ApplyCharMaterials(meleeInst, charMats);
             ApplyCompressedUnderVestBlendShape(meleeInst);
             EnableSkinnedMeshOffscreenUpdates(meleeInst);
+            ZseRenderingLayers.ApplyRendererLayerMask(meleeInst.transform, ZseRenderingLayers.CharacterMask);
 
             Animator meleeAnim = meleeInst.GetComponent<Animator>() ?? meleeInst.GetComponentInChildren<Animator>(true);
             if (meleeAnim == null) meleeAnim = meleeInst.AddComponent<Animator>();
-            meleeAnim.avatar = meleeAvatar;
+            meleeAnim.avatar = breacherAvatar;
             meleeAnim.runtimeAnimatorController = meleeAc;
             meleeAnim.applyRootMotion = false;
             meleeAnim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
             meleeInst.SetActive(false);
+
+            float torsoHeight = 1.46f;
+            Transform headBone = firearmAnim.isHuman ? firearmAnim.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (headBone != null)
+            {
+                float headAboveFeet = headBone.position.y - root.transform.position.y;
+                if (headAboveFeet > 0.90f)
+                {
+                    torsoHeight = Mathf.Min(1.46f, Mathf.Max(0.85f, headAboveFeet - 0.14f));
+                }
+            }
+
+            col.radius = 0.30f;
+            col.height = torsoHeight;
+            col.center = new Vector3(0f, torsoHeight * 0.5f, 0f);
 
             Transform muzzleAnchor = FindDescendantByName(firearmInst.transform, "MuzzleAnchor")
                 ?? FindDescendantByName(firearmInst.transform, "Anchor_Hand_R");
@@ -1527,12 +1884,18 @@ public static class CharacterOverhaulBuilder
             so.FindProperty("_raiderId").intValue = 2001;
             so.FindProperty("_useRandomStyleFromSeed").boolValue = true;
             so.FindProperty("_explicitStyle").enumValueIndex = (int)RaiderCombatStyle.FirearmLoud;
+            so.FindProperty("_explicitRole").enumValueIndex = (int)RaiderRole.Scout;
+            so.FindProperty("_hasExplicitRole").boolValue = false;
             so.FindProperty("_enemiesConfigJson").objectReferenceValue = enemiesJson;
             so.FindProperty("_visualRoot").objectReferenceValue = visual.transform;
             so.FindProperty("_firearmVisualModel").objectReferenceValue = firearmInst;
             so.FindProperty("_meleeVisualModel").objectReferenceValue = meleeInst;
             so.FindProperty("_firearmAnimator").objectReferenceValue = firearmAnim;
             so.FindProperty("_meleeAnimator").objectReferenceValue = meleeAnim;
+            SerializedProperty fcProp = so.FindProperty("_firearmController");
+            if (fcProp != null) fcProp.objectReferenceValue = firearmAc;
+            SerializedProperty mcProp = so.FindProperty("_meleeController");
+            if (mcProp != null) mcProp.objectReferenceValue = meleeAc;
             so.FindProperty("_firearmMuzzleAnchor").objectReferenceValue = muzzleAnchor;
             so.FindProperty("_meleeWeaponAnchor").objectReferenceValue = meleeAnchor;
             so.FindProperty("_eyeHeight").floatValue = 1.52f;
@@ -1540,6 +1903,9 @@ public static class CharacterOverhaulBuilder
             so.ApplyModifiedPropertiesWithoutUndo();
 
             PrefabUtility.SaveAsPrefabAsset(root, RaiderPrefabPath);
+
+            EnsureFolder(ResourcesEnemiesRoot);
+            PrefabUtility.SaveAsPrefabAsset(root, $"{ResourcesEnemiesRoot}/Raider_Hostile.prefab");
         }
         finally
         {
