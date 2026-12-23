@@ -219,22 +219,7 @@ namespace ZSE.Tests.EditMode
 
         private static Type FindRuntimeType(string fullName)
         {
-            Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
-            for (int i = 0; i < assemblies.Length; i++)
-            {
-                if (!string.Equals(assemblies[i].GetName().Name, RuntimeAssemblyName, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                Type t = assemblies[i].GetType(fullName, false);
-                if (t != null)
-                {
-                    return t;
-                }
-            }
-
-            return null;
+            return Type.GetType($"{fullName}, {RuntimeAssemblyName}", false);
         }
 
         private static MonoBehaviour FindComponentByTypeName(GameObject root, string typeName)

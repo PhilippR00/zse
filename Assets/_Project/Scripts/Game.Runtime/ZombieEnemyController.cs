@@ -1663,12 +1663,7 @@ namespace ZSE.Game.Runtime
 
         private void SyncBoneHitboxes()
         {
-            if (_boneHitboxRig == null)
-            {
-                return;
-            }
-
-            if (_currentAiLodTier == EnemyAiLodTier.Far && ((Time.frameCount + _enemyId) & 3) != 0)
+            if (_boneHitboxRig == null || !IsAlive)
             {
                 return;
             }

@@ -335,6 +335,7 @@ namespace ZSE.Game.Runtime
             _animPhase = _raiderId * 1.13f;
             _previousYawDegrees = transform.eulerAngles.y;
             _awakeCompleted = true;
+            _nextObstacleWatchdogTime = Time.time + ObstacleWatchdogIntervalSeconds;
             InitializeState(_raiderId ^ 0x52414944);
             EnsureFlashlightRig();
             EnsureHitboxesConfigured();
@@ -2263,12 +2264,7 @@ namespace ZSE.Game.Runtime
 
         private void SyncBoneHitboxes()
         {
-            if (_boneHitboxRig == null)
-            {
-                return;
-            }
-
-            if (_currentAiLodTier == EnemyAiLodTier.Far && ((Time.frameCount + _raiderId) & 3) != 0)
+            if (_boneHitboxRig == null || !IsAlive)
             {
                 return;
             }
