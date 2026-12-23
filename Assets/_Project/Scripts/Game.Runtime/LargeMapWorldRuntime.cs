@@ -1679,7 +1679,17 @@ namespace ZSE.Game.Runtime
                 }
 
                 rawPos = navHit.position;
-                if (!TryResolveObstacleFreeZombieSpawn(rawPos, out rawPos))
+                if (!TryResolveObstacleFreeZombieSpawn(rawPos, out rawPos) &&
+                    !EnemySpawnClearance.TryFindClearPosition(
+                        rawPos,
+                        12f,
+                        requireNavMesh: true,
+                        EnemySpawnClearance.ZombieProbeRadiusMeters,
+                        EnemySpawnClearance.DefaultProbeHeightMeters,
+                        null,
+                        _clearanceOverlapHits,
+                        _clearanceRayHits,
+                        out rawPos))
                 {
                     continue;
                 }
@@ -3041,8 +3051,13 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            // Issue #129: Never accept a NavMesh point buried underneath a concrete slab / PavedZone.
-            if (navHit.position.y < baseGroundY - 0.18f || navHit.position.y > baseGroundY + 0.85f)
+            if (navHit.position.y < baseGroundY - 1.25f || navHit.position.y > baseGroundY + 0.85f)
+            {
+                return false;
+            }
+
+            // Issue #129: Never accept a NavMesh point buried underneath a concrete slab / PavedZone at navHit.
+            if (EnemySpawnClearance.TryFindSunkenSurfaceCorrection(navHit.position, null, _clearanceRayHits, out _))
             {
                 return false;
             }

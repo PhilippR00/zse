@@ -27,7 +27,8 @@ namespace ZSE.Tests.PlayMode
             for (int i = 0; i < SceneManager.sceneCount; i++)
             {
                 Scene s = SceneManager.GetSceneAt(i);
-                if (s.IsValid() && s.isLoaded && s != _isolatedScene)
+                if (s.IsValid() && s.isLoaded && s != _isolatedScene &&
+                    (string.IsNullOrEmpty(s.name) || !s.name.StartsWith("InitTestScene")))
                 {
                     toUnload.Add(s);
                 }
@@ -100,6 +101,7 @@ namespace ZSE.Tests.PlayMode
             _created.Add(slab);
 
             var zombieGo = new GameObject("TestZombie_Sunken129");
+            zombieGo.SetActive(false);
             zombieGo.transform.position = new Vector3(0f, 11.56f, 0f); // 0.60m sunk
             var capsule = zombieGo.AddComponent<CapsuleCollider>();
             capsule.radius = 0.30f;
@@ -108,6 +110,7 @@ namespace ZSE.Tests.PlayMode
             var agent = zombieGo.AddComponent<NavMeshAgent>();
             agent.enabled = false;
             var zCtrl = zombieGo.AddComponent<ZombieEnemyController>();
+            zombieGo.SetActive(true);
             _created.Add(zombieGo);
 
             Physics.SyncTransforms();
