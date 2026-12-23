@@ -61,10 +61,13 @@ namespace ZSE.Game.Runtime
         private Label _equipFirearmName;
         private Label _equipFirearmMag;
         private Label _equipFirearmMeta;
+        private VisualElement _equipFirearmModsRow;
         private Label _equipModSd;
         private Label _equipModOpt;
         private Label _equipModMag;
         private Label _equipModLgt;
+        private WeaponAttachmentFlags _lastRenderedEquipModFlags;
+        private bool _hasRenderedEquipExtraModBadges;
 
         private VisualElement _dragGhost;
         private VisualElement _dragGhostIcon;
@@ -344,10 +347,12 @@ namespace ZSE.Game.Runtime
             _equipFirearmName = Root.Q<Label>("inv-equip-firearm-name");
             _equipFirearmMag = Root.Q<Label>("inv-equip-firearm-mag");
             _equipFirearmMeta = Root.Q<Label>("inv-equip-firearm-meta");
+            _equipFirearmModsRow = Root.Q("inv-equip-firearm-mods");
             _equipModSd = Root.Q<Label>("inv-equip-mod-sd");
             _equipModOpt = Root.Q<Label>("inv-equip-mod-opt");
             _equipModMag = Root.Q<Label>("inv-equip-mod-mag");
             _equipModLgt = Root.Q<Label>("inv-equip-mod-lgt");
+            _hasRenderedEquipExtraModBadges = false;
 
             _dragGhost = Root.Q("inv-drag-ghost");
             _dragGhostIcon = Root.Q("inv-drag-ghost-icon");
@@ -581,10 +586,7 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            SetVisible(_equipModSd, (mods & WeaponAttachmentFlags.Suppressor) != 0);
-            SetVisible(_equipModOpt, (mods & WeaponAttachmentFlags.Optic) != 0);
-            SetVisible(_equipModMag, (mods & WeaponAttachmentFlags.ExtendedMagazine) != 0);
-            SetVisible(_equipModLgt, (mods & WeaponAttachmentFlags.TacticalLight) != 0);
+            RenderEquippedFirearmModBadges(mods);
 
             if (_equipFirearmMag != null)
             {
@@ -833,6 +835,20 @@ namespace ZSE.Game.Runtime
                     tile.Add(qty);
                 }
 
+                if (p.Attachments != WeaponAttachmentFlags.None)
+                {
+                    var modTag = new Label(p.Width >= 2 ? WeaponUiFormatter.FormatAttachmentBadgesSummary(p.Attachments) : "MOD");
+                    modTag.name = "inv-tile-mods-" + p.InstanceId;
+                    modTag.AddToClassList("inv-mod-badge");
+                    modTag.style.position = Position.Absolute;
+                    modTag.style.right = 2;
+                    modTag.style.top = 2;
+                    modTag.style.marginRight = 0;
+                    modTag.style.fontSize = 8;
+                    modTag.pickingMode = PickingMode.Ignore;
+                    tile.Add(modTag);
+                }
+
                 if (hasDef && def.IsRaidOnlyItem)
                 {
                     var raidOnlyBadge = new Label("NUR IN-RAID");
@@ -1061,6 +1077,14 @@ namespace ZSE.Game.Runtime
             if (_inspectWeight != null)
             {
                 float stackKg = selectedDef.WeightKg * sel.Quantity;
+                if (sel.Attachments != WeaponAttachmentFlags.None)
+                {
+                    WeaponCatalogConfig wCat = _session != null && _session.WeaponCatalog != null
+                        ? _session.WeaponCatalog
+                        : WeaponCatalogConfig.Default();
+                    stackKg += wCat.GetAttachmentWeightKg(sel.Attachments, cfg);
+                }
+
                 _inspectWeight.text = string.Format(CultureInfo.InvariantCulture, "{0:0.00} kg", stackKg);
             }
 
@@ -1077,6 +1101,14 @@ namespace ZSE.Game.Runtime
             }
 
             string effectSummary = BuildEffectSummary(selectedDef);
+            if (sel.Attachments != WeaponAttachmentFlags.None)
+            {
+                string modsLine = "Mods: " + WeaponUiFormatter.FormatAttachmentBadgesSummary(sel.Attachments);
+                effectSummary = string.IsNullOrEmpty(effectSummary)
+                    ? modsLine
+                    : modsLine + " · " + effectSummary;
+            }
+
             if (selectedDef.IsRaidOnlyItem)
             {
                 const string raidOnlyNotice = "NUR IN-RAID · Verfällt bei Raid-Ende (kein Secure Container)";
@@ -1792,6 +1824,98 @@ namespace ZSE.Game.Runtime
             label.RemoveFromClassList("inv-val-warn");
             label.RemoveFromClassList("inv-val-crit");
             label.AddToClassList(severity >= 2 ? "inv-val-crit" : (severity == 1 ? "inv-val-warn" : "inv-val-ok"));
+        }
+
+        private void RenderEquippedFirearmModBadges(WeaponAttachmentFlags mods)
+        {
+            if (_equipModSd != null)
+            {
+                bool hasSuppressor = (mods & WeaponAttachmentFlags.Suppressor) != 0;
+                bool hasBrake = (mods & WeaponAttachmentFlags.MuzzleBrake) != 0;
+                SetVisible(_equipModSd, hasSuppressor || hasBrake);
+                _equipModSd.text = hasSuppressor ? "[SD]" : (hasBrake ? "[MB]" : "[SD]");
+                _equipModSd.EnableInClassList("inv-mod-badge-stealth", hasSuppressor);
+            }
+
+            if (_equipModOpt != null)
+            {
+                WeaponAttachmentFlags optFlag =
+                    (mods & WeaponAttachmentFlags.Scope6x) != 0 ? WeaponAttachmentFlags.Scope6x :
+                    ((mods & WeaponAttachmentFlags.Scope3x) != 0 ? WeaponAttachmentFlags.Scope3x :
+                    ((mods & WeaponAttachmentFlags.Optic) != 0 ? WeaponAttachmentFlags.Optic : WeaponAttachmentFlags.None));
+                SetVisible(_equipModOpt, optFlag != WeaponAttachmentFlags.None);
+                if (optFlag != WeaponAttachmentFlags.None)
+                {
+                    _equipModOpt.text = WeaponUiFormatter.GetAttachmentBadgeTag(optFlag);
+                }
+            }
+
+            if (_equipModMag != null)
+            {
+                bool hasExt = (mods & WeaponAttachmentFlags.ExtendedMagazine) != 0;
+                bool hasQuick = (mods & WeaponAttachmentFlags.QuickMag) != 0;
+                SetVisible(_equipModMag, hasExt || hasQuick);
+                _equipModMag.text = hasExt ? "[MAG]" : (hasQuick ? "[QMG]" : "[MAG]");
+            }
+
+            if (_equipModLgt != null)
+            {
+                bool hasLight = (mods & WeaponAttachmentFlags.TacticalLight) != 0;
+                bool hasLaser = (mods & WeaponAttachmentFlags.LaserSight) != 0;
+                SetVisible(_equipModLgt, hasLight || hasLaser);
+                _equipModLgt.text = hasLight ? "[LGT]" : (hasLaser ? "[LSR]" : "[LGT]");
+            }
+
+            if (_equipFirearmModsRow == null)
+            {
+                return;
+            }
+
+            WeaponAttachmentFlags extraFlags = mods & (WeaponAttachmentFlags.UnderbarrelSlotMask | WeaponAttachmentFlags.StockSlotMask);
+            if (_hasRenderedEquipExtraModBadges && _lastRenderedEquipModFlags == extraFlags)
+            {
+                return;
+            }
+
+            _hasRenderedEquipExtraModBadges = true;
+            _lastRenderedEquipModFlags = extraFlags;
+
+            for (int i = _equipFirearmModsRow.childCount - 1; i >= 0; i--)
+            {
+                VisualElement child = _equipFirearmModsRow[i];
+                if (child != null && child.ClassListContains("inv-mod-badge-dyn"))
+                {
+                    _equipFirearmModsRow.RemoveAt(i);
+                }
+            }
+
+            if (extraFlags == WeaponAttachmentFlags.None)
+            {
+                return;
+            }
+
+            WeaponAttachmentFlags[] singleFlags = WeaponCatalogConfig.GetSingleFlags();
+            for (int i = 0; i < singleFlags.Length; i++)
+            {
+                WeaponAttachmentFlags flag = singleFlags[i];
+                if ((extraFlags & flag) == 0)
+                {
+                    continue;
+                }
+
+                string tag = WeaponUiFormatter.GetAttachmentBadgeTag(flag);
+                if (string.IsNullOrEmpty(tag))
+                {
+                    continue;
+                }
+
+                var badge = new Label(tag);
+                badge.name = "inv-equip-mod-dyn-" + flag;
+                badge.AddToClassList("inv-mod-badge");
+                badge.AddToClassList("inv-mod-badge-dyn");
+                badge.pickingMode = PickingMode.Ignore;
+                _equipFirearmModsRow.Add(badge);
+            }
         }
 
         private static void SetVisible(VisualElement element, bool visible)

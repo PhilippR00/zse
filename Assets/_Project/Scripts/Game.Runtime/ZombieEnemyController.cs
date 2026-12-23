@@ -64,7 +64,11 @@ namespace ZSE.Game.Runtime
         private Camera _cachedMainCamera;
         private ZombieAnimatorIkRelay _ikRelay;
         private readonly RaycastHit[] _ikFootHitsBuffer = new RaycastHit[4];
-        private readonly RaycastHit[] _losHitsBuffer = new RaycastHit[24];
+        private readonly RaycastHit[] _losHitsBuffer = new RaycastHit[48];
+        private readonly Collider[] _clearanceOverlapBuffer = new Collider[16];
+        private readonly RaycastHit[] _clearanceRayBuffer = new RaycastHit[16];
+        private CharacterBoneHitboxRig _boneHitboxRig;
+        private const float ZombieObstacleRelocationSearchRadiusMeters = 10.0f;
         private float _nextNavMeshRebindTime;
         private const float NavMeshRebindRadiusMeters = 4.0f;
         private const float NavMeshRebindCooldownSeconds = 1.0f;
@@ -342,7 +346,11 @@ namespace ZSE.Game.Runtime
         public Collider HeadCollider => _headHitboxCollider;
         public bool HasDedicatedHeadCollider => _headHitboxCollider != null && _headHitboxCollider.enabled;
         public Vector3 HeadWorldPosition => ComputeHeadHitboxWorldCenter();
-        public float HeadHitRadiusMeters => CombatImpactRules.DefaultHeadRadiusMeters;
+        public float HeadHitRadiusMeters => _headHitboxCollider != null
+            ? _headHitboxCollider.radius * Mathf.Abs(transform.lossyScale.y)
+            : CombatImpactRules.DefaultHeadRadiusMeters;
+        public CharacterBoneHitboxRig BoneHitboxRig => _boneHitboxRig;
+        public int ObstacleRelocationCount { get; private set; }
 
         public bool IsAuthority
         {
@@ -880,6 +888,77 @@ namespace ZSE.Game.Runtime
             {
                 transform.SetPositionAndRotation(_spawnPosition, _spawnRotation);
             }
+
+            _boneHitboxRig?.SetCollidersEnabled(true);
+            if (IsAuthority && !_isClientReplicaOnly)
+            {
+                // Issue #109 safety net (static scene / pooled / horde zombies): never stay inside a vehicle shell.
+                TryRelocateOutOfObstacle();
+            }
+        }
+
+        /// <summary>
+        /// Issue #109: Relocates the zombie when it is deeply embedded in / enclosed by a solid or hollow obstacle
+        /// (vehicle box, closed prop) or stands on a disconnected vehicle-roof NavMesh island.
+        /// </summary>
+        public bool TryRelocateOutOfObstacle()
+        {
+            Vector3 pos = transform.position;
+            if (!EnemySpawnClearance.IsPositionObstructed(
+                    pos,
+                    EnemyClearanceMode.EmbeddedOnly,
+                    EnemySpawnClearance.ZombieProbeRadiusMeters,
+                    EnemySpawnClearance.DefaultProbeHeightMeters,
+                    transform,
+                    _clearanceOverlapBuffer,
+                    _clearanceRayBuffer))
+            {
+                return false;
+            }
+
+            bool hasNavMesh = NavMesh.SamplePosition(pos, out NavMeshHit _, 30f, NavMesh.AllAreas);
+            if (!EnemySpawnClearance.TryFindClearPosition(
+                    pos,
+                    ZombieObstacleRelocationSearchRadiusMeters,
+                    hasNavMesh,
+                    EnemySpawnClearance.ZombieProbeRadiusMeters,
+                    EnemySpawnClearance.DefaultProbeHeightMeters,
+                    transform,
+                    _clearanceOverlapBuffer,
+                    _clearanceRayBuffer,
+                    out Vector3 clearPos))
+            {
+                return false;
+            }
+
+            if (_agent != null && _agent.enabled)
+            {
+                if (_agent.isOnNavMesh && _agent.Warp(clearPos))
+                {
+                    _agent.ResetPath();
+                }
+                else
+                {
+                    _agent.enabled = false;
+                    transform.position = clearPos;
+                    _agent.enabled = true;
+                }
+            }
+            else
+            {
+                transform.position = clearPos;
+            }
+
+            _spawnPosition = clearPos;
+            if (_hasConfiguredRoamConfig && _state != null)
+            {
+                _state.ConfigureRoaming(_configuredRoamConfig, new SimVector3(clearPos.x, clearPos.y, clearPos.z));
+            }
+
+            _hasSnappedRoamWaypoint = false;
+            SyncHeadHitboxTransform();
+            ObstacleRelocationCount++;
+            return true;
         }
 
         public bool EnsureAgentBoundToNavMesh()
@@ -1302,6 +1381,7 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            _boneHitboxRig?.SetCollidersEnabled(false);
             _isDeadCorpseSettling = true;
             _deadCorpseElapsed = 0f;
             EnableSkinnedMeshOffscreenBounds();
@@ -1332,6 +1412,7 @@ namespace ZSE.Game.Runtime
                 }
 
                 SyncHeadHitboxTransform();
+                SyncBoneHitboxes();
                 return;
             }
 
@@ -1506,7 +1587,7 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
-                return _cachedHeadBone.position + (skullUp * CombatImpactRules.HeadBoneToCenterOffsetMeters);
+                return _cachedHeadBone.position + (skullUp * (CombatImpactRules.HeadBoneToCenterOffsetMeters * ComputeVisualScaleFactor()));
             }
 
             return transform.position + (Vector3.up * GetFallbackHeadCenterOffsetMeters());
@@ -1546,9 +1627,52 @@ namespace ZSE.Game.Runtime
 
             _headHitboxCollider.isTrigger = false;
             _headHitboxCollider.center = Vector3.zero;
-            _headHitboxCollider.radius = CombatImpactRules.DefaultHeadRadiusMeters;
+            _headHitboxCollider.radius = ResolveHeadHitboxRadius();
             SyncHeadHitboxTransform();
+
+            // Issue #92: bone-following torso/shoulder/arm/leg capsules (Body zone) for all 6 v2 archetypes.
+            if (_boneHitboxRig == null)
+            {
+                _boneHitboxRig = new CharacterBoneHitboxRig(transform);
+            }
+
+            _boneHitboxRig.SetRadii(BoneHitboxRadii.ForZombie(_archetype));
+            _boneHitboxRig.Bind(_animator);
+            _boneHitboxRig.Sync(_animator, ComputeVisualScaleFactor());
             _colliders = GetComponentsInChildren<Collider>(includeInactive: true);
+        }
+
+        private float ComputeVisualScaleFactor()
+        {
+            if (_visualRoot == null || Mathf.Abs(_initialVisualScale.y) <= 0.0001f)
+            {
+                return 1f;
+            }
+
+            return Mathf.Clamp(_visualRoot.localScale.y / _initialVisualScale.y, 0.5f, 2.0f);
+        }
+
+        private float ResolveHeadHitboxRadius()
+        {
+            // Bruiser skull and Riot helmet are slightly larger than the shared 0.12m skull sphere (no aim-assist inflation).
+            float baseRadius = _archetype == EnemyArchetype.Bruiser
+                ? 0.135f
+                : (_archetype == EnemyArchetype.Riot ? 0.13f : CombatImpactRules.DefaultHeadRadiusMeters);
+            return baseRadius * ComputeVisualScaleFactor();
+        }
+
+        private void SyncBoneHitboxes()
+        {
+            if (_boneHitboxRig == null || !IsAlive)
+            {
+                return;
+            }
+
+            if (_boneHitboxRig.Sync(_animator, ComputeVisualScaleFactor()))
+            {
+                _colliders = GetComponentsInChildren<Collider>(includeInactive: true);
+                _boneHitboxRig.SetCollidersEnabled(IsAlive);
+            }
         }
 
         private void SyncHeadHitboxTransform()
@@ -2181,6 +2305,17 @@ namespace ZSE.Game.Runtime
             if (_bodyCollider != null)
             {
                 ApplyBodyColliderDimensions();
+            }
+
+            if (_headHitboxCollider != null)
+            {
+                _headHitboxCollider.radius = ResolveHeadHitboxRadius();
+            }
+
+            if (_boneHitboxRig != null)
+            {
+                _boneHitboxRig.SetRadii(BoneHitboxRadii.ForZombie(_archetype));
+                _boneHitboxRig.Sync(_animator, ComputeVisualScaleFactor());
             }
 
             SyncHeadHitboxTransform();

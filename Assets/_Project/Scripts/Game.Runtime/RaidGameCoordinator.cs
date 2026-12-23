@@ -729,7 +729,11 @@ namespace ZSE.Game.Runtime
             SyncSceneState();
         }
 
-        public bool RequestAddRaidLoot(string itemId, int quantity, bool preferSecureContainer = false)
+        public bool RequestAddRaidLoot(
+            string itemId,
+            int quantity,
+            bool preferSecureContainer = false,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             if (!IsAuthority || _session == null)
             {
@@ -746,8 +750,9 @@ namespace ZSE.Game.Runtime
                 _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, activeAmmoId);
             }
 
+            WeaponAttachmentFlags effectiveAttachments = SanitizeDropAttachments(itemId, attachments);
             int bpBefore = affectsActiveAmmo ? _session.CurrentRaid.BackpackGrid.GetCount(activeAmmoId) : 0;
-            bool added = _session.TryAddRaidLoot(itemId, quantity, preferSecureContainer);
+            bool added = _session.TryAddRaidLoot(itemId, quantity, preferSecureContainer, effectiveAttachments);
             if (added && affectsActiveAmmo)
             {
                 int bpAfter = _session.CurrentRaid.BackpackGrid.GetCount(activeAmmoId);
@@ -759,6 +764,27 @@ namespace ZSE.Game.Runtime
 
             RefreshRaidHud();
             return added;
+        }
+
+        internal WeaponAttachmentFlags SanitizeDropAttachments(string itemId, WeaponAttachmentFlags attachments)
+        {
+            if (attachments == WeaponAttachmentFlags.None || string.IsNullOrWhiteSpace(itemId))
+            {
+                return WeaponAttachmentFlags.None;
+            }
+
+            string normalized = itemId.Trim();
+            ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            if (!iCfg.TryGetItem(normalized, out ItemDefinition def) || def.Category != ItemCategory.Firearm)
+            {
+                return WeaponAttachmentFlags.None;
+            }
+
+            WeaponCatalogConfig wCfg = _weaponCatalog ?? (_session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default());
+            WeaponAttachmentFlags supportedMask = wCfg.TryGetWeapon(normalized, out WeaponDefinition wDef)
+                ? wDef.SupportedAttachments
+                : WeaponAttachmentFlags.AllAttachmentsMask;
+            return attachments & supportedMask & WeaponAttachmentFlags.AllAttachmentsMask;
         }
 
         public void RegisterDynamicLootContainer(LootContainerInteractable container)

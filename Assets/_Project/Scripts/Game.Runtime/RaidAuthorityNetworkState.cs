@@ -219,6 +219,7 @@ namespace ZSE.Game.Runtime
         public int Quantity;
         public Vector3 Position;
         public float YawDegrees;
+        public ushort AttachmentFlags;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -229,6 +230,7 @@ namespace ZSE.Game.Runtime
             serializer.SerializeValue(ref Quantity);
             serializer.SerializeValue(ref Position);
             serializer.SerializeValue(ref YawDegrees);
+            serializer.SerializeValue(ref AttachmentFlags);
         }
 
         public bool Equals(CoopWorldDropNetEntry other)
@@ -237,7 +239,8 @@ namespace ZSE.Game.Runtime
                    string.Equals(ItemId ?? string.Empty, other.ItemId ?? string.Empty, StringComparison.Ordinal) &&
                    Quantity == other.Quantity &&
                    (Position - other.Position).sqrMagnitude < 0.0004f &&
-                   Mathf.Abs(YawDegrees - other.YawDegrees) < 1.0f;
+                   Mathf.Abs(YawDegrees - other.YawDegrees) < 1.0f &&
+                   AttachmentFlags == other.AttachmentFlags;
         }
     }
 
@@ -1497,7 +1500,8 @@ namespace ZSE.Game.Runtime
                     ItemId = d.ItemId,
                     Quantity = d.Quantity,
                     Position = d.transform.position,
-                    YawDegrees = d.transform.eulerAngles.y
+                    YawDegrees = d.transform.eulerAngles.y,
+                    AttachmentFlags = (ushort)d.Attachments
                 });
             }
 
@@ -2468,12 +2472,14 @@ namespace ZSE.Game.Runtime
                 authoritativePos,
                 out string lootedItemId,
                 out int lootedQty,
-                out bool preferSecure))
+                out bool preferSecure,
+                out WeaponAttachmentFlags lootedAttachments))
             {
                 GrantClientLootPickupClientRpc(
                     lootedItemId,
                     lootedQty,
                     preferSecure,
+                    (ushort)lootedAttachments,
                     RpcTarget.Single(senderId, RpcTargetUse.Temp));
                 PushEnemyAndLootSnapshot();
             }
@@ -2677,6 +2683,7 @@ namespace ZSE.Game.Runtime
             string itemId,
             int quantity,
             bool preferSecure,
+            ushort attachmentFlags = 0,
             RpcParams rpcParams = default)
         {
             if (IsServer || _coordinator == null)
@@ -2684,7 +2691,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            _coordinator.ApplyClientGrantedLootPickup(itemId, quantity, preferSecure);
+            _coordinator.ApplyClientGrantedLootPickup(itemId, quantity, preferSecure, (WeaponAttachmentFlags)attachmentFlags);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -2693,6 +2700,7 @@ namespace ZSE.Game.Runtime
             int quantity,
             Vector3 clientPosition,
             Vector3 forwardDirection,
+            ushort attachmentFlags = 0,
             RpcParams rpcParams = default)
         {
             if (_coordinator == null || _coordinator.CurrentPhase != GameLoopPhase.InRaid)
@@ -2713,8 +2721,14 @@ namespace ZSE.Game.Runtime
 
             string trimmedId = itemId.Trim();
             int safeQty = Math.Clamp(quantity, 1, 999);
+            ItemsAndLoadoutsConfig iCfg = _coordinator.Session != null ? _coordinator.Session.Config : ItemsAndLoadoutsConfig.Default();
+            bool isFirearm = iCfg.TryGetItem(trimmedId, out ItemDefinition itemDef) && itemDef.Category == ItemCategory.Firearm;
+            bool isWeaponOverflow = itemDef != null && (itemDef.Category == ItemCategory.MeleeWeapon || itemDef.Category == ItemCategory.Firearm);
+            WeaponAttachmentFlags dropAttachments = isFirearm
+                ? _coordinator.SanitizeDropAttachments(trimmedId, (WeaponAttachmentFlags)attachmentFlags)
+                : WeaponAttachmentFlags.None;
 
-            // BUG-057: Remove dropped item from Host authoritative Client loadout & sync ammo reserve!
+            // BUG-057 + Issue #110: Remove dropped item from Host authoritative Client loadout, prioritizing matching weapon mods!
             CoopRaidParticipantSystem pSys = _coordinator.ParticipantSystem;
             if (pSys != null && pSys.TryGetParticipant(senderId, out CoopRaidParticipantState pState))
             {
@@ -2723,26 +2737,36 @@ namespace ZSE.Game.Runtime
                     return;
                 }
 
-                bool removed = pState.Loadout.TryConsumeItemFromAnyContainer(trimmedId, safeQty);
+                bool removed = pState.Loadout.TryDropItemWithAttachments(trimmedId, safeQty, dropAttachments, out WeaponAttachmentFlags removedAttachments);
                 if (!removed)
                 {
                     // Allow weapon-swap overflow drop (previous equipped weapon wasn't in backpack grid)
-                    ItemsAndLoadoutsConfig iCfg = _coordinator.Session != null ? _coordinator.Session.Config : ItemsAndLoadoutsConfig.Default();
-                    bool isWeaponOverflow = iCfg.TryGetItem(trimmedId, out ItemDefinition def) &&
-                                            (def.Category == ItemCategory.MeleeWeapon || def.Category == ItemCategory.Firearm);
                     if (!isWeaponOverflow)
                     {
                         return;
                     }
+
+                    if (isFirearm && string.Equals(trimmedId, pState.Loadout.FirearmWeaponId, StringComparison.Ordinal))
+                    {
+                        dropAttachments = _coordinator.SanitizeDropAttachments(trimmedId, pState.Loadout.FirearmAttachments);
+                    }
                 }
-                else if (string.Equals(trimmedId, pState.Loadout.AmmoItemId, StringComparison.Ordinal))
+                else
                 {
-                    // Issue #52: Only BackpackGrid ammo feeds magazine + reserve (never Secure Container ammo).
-                    int remainingBackpack = pState.Loadout.BackpackGrid.GetCount(trimmedId);
-                    int nextMag = Math.Min(pState.AmmoInMag, remainingBackpack);
-                    int nextReserve = Math.Max(0, remainingBackpack - nextMag);
-                    pSys.UpdateAmmoAndSurvival(senderId, nextMag, nextReserve, pState.LegStamina, pState.ArmStamina);
-                    PushAuthoritativeState();
+                    if (isFirearm)
+                    {
+                        dropAttachments = _coordinator.SanitizeDropAttachments(trimmedId, removedAttachments);
+                    }
+
+                    if (string.Equals(trimmedId, pState.Loadout.AmmoItemId, StringComparison.Ordinal))
+                    {
+                        // Issue #52: Only BackpackGrid ammo feeds magazine + reserve (never Secure Container ammo).
+                        int remainingBackpack = pState.Loadout.BackpackGrid.GetCount(trimmedId);
+                        int nextMag = Math.Min(pState.AmmoInMag, remainingBackpack);
+                        int nextReserve = Math.Max(0, remainingBackpack - nextMag);
+                        pSys.UpdateAmmoAndSurvival(senderId, nextMag, nextReserve, pState.LegStamina, pState.ArmStamina);
+                        PushAuthoritativeState();
+                    }
                 }
             }
 
@@ -2750,7 +2774,7 @@ namespace ZSE.Game.Runtime
                 ? forwardDirection.normalized
                 : Vector3.forward;
 
-            _coordinator.SpawnWorldDropItemOnHost(trimmedId, safeQty, authoritativePos, safeForward);
+            _coordinator.SpawnWorldDropItemOnHost(trimmedId, safeQty, authoritativePos, safeForward, dropAttachments);
             PushEnemyAndLootSnapshot();
         }
 
@@ -2762,6 +2786,7 @@ namespace ZSE.Game.Runtime
             ushort attachmentFlags,
             int totalAmmo,
             byte activeSlotIndex,
+            bool previousWeaponPlacedInGrid = true,
             RpcParams rpcParams = default)
         {
             ulong senderId = rpcParams.Receive.SenderClientId;
@@ -2777,7 +2802,8 @@ namespace ZSE.Game.Runtime
                 ammoItemId,
                 (WeaponAttachmentFlags)attachmentFlags,
                 Math.Max(0, totalAmmo),
-                activeSlotIndex);
+                activeSlotIndex,
+                previousWeaponPlacedInGrid);
         }
 
         public bool ValidateClientLootRequestOnServer(ulong senderId, Vector3 claimedPosition, out Vector3 authoritativePos)
@@ -3541,7 +3567,8 @@ namespace ZSE.Game.Runtime
                             d.ItemId,
                             d.Quantity,
                             d.Position,
-                            d.YawDegrees);
+                            d.YawDegrees,
+                            (WeaponAttachmentFlags)d.AttachmentFlags);
                         if (created != null)
                         {
                             _clientReplicatedDrops[d.DropId] = created;

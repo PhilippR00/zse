@@ -1289,6 +1289,45 @@ class TestWorldGenPipeline(unittest.TestCase):
             r_val, g_val, b_val, a_val = [int(v) for v in arr[iy, ix]]
             self.assertGreater(r_val, 200, f"Highway centerline must be asphalt (R), got RGBA=({r_val},{g_val},{b_val},{a_val})")
 
+    def test_sector_01_paved_zone_perimeters_and_border_style_validation(self):
+        """Regression test for Issue #94: Map01 yards use fences and shop parking lots use walls/hedges."""
+        s01_path = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "sector_01_lindenstrasse" / "world_master.json"
+        s01 = json.loads(s01_path.read_text(encoding="utf-8"))
+        pz_by_id = {pz["id"]: pz for pz in s01["pavedZones"]}
+
+        expected_styles = {
+            "pz_nahkauf_parking": "hedge",
+            "pz_apotheke_forecourt": "low_wall",
+            "pz_arztpraxis_apron": "hedge",
+            "pz_werkstatt_yard_nord": "chainlink",
+            "pz_werkstatt_yard_sued": "chainlink",
+            "pz_checkpoint_triage": "chainlink",
+            "pz_garagenhof_yard": "metal_mesh",
+            "pz_trafo_yard": "chainlink",
+        }
+        for pzid, style in expected_styles.items():
+            self.assertIn(pzid, pz_by_id, f"Missing pavedZone '{pzid}' in sector_01")
+            pz = pz_by_id[pzid]
+            self.assertTrue(pz.get("borderFence"), f"{pzid} must have borderFence=true (Issue #94)")
+            self.assertEqual(pz.get("borderStyle"), style, f"{pzid} borderStyle mismatch")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "world_master.json"
+            w = self._sample_cadastre_world()
+            w["pavedZones"][0]["borderFence"] = True
+            w["pavedZones"][0]["borderStyle"] = "invalid_picket"
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("borderStyle" in e for e in res["errors"]), res["errors"])
+
+            w["pavedZones"][0]["borderFence"] = False
+            w["pavedZones"][0]["borderStyle"] = "chainlink"
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res2 = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res2["passed"])
+            self.assertTrue(any("borderFence ist false" in e for e in res2["errors"]), res2["errors"])
+
 
 if __name__ == "__main__":
     unittest.main()

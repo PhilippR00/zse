@@ -1393,8 +1393,13 @@ public static class CharacterOverhaulBuilder
             anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
             // Torso-only CapsuleCollider strictly below skull center so HeadHitbox receives unobstructed headshots.
+            // Issue #92: bake the exact runtime ZombieVisualProfile body dimensions (ZombieEnemyController.ApplyBodyColliderDimensions)
+            // instead of the NavMeshAgent radius/height, so prefab and runtime hitboxes never diverge. Upper chest, shoulders,
+            // arms and legs are covered at runtime by bone-following CharacterBoneHitboxRig capsules; the head by HeadHitbox.
+            ZombieVisualProfile hitboxProfile = ZombieVisualVariantPlanner.BuildProfile(archetype, 0, ZombieSpawnContext.OutdoorStreet);
             float torsoScale = archetype == EnemyArchetype.Runner ? 0.72f : 0.777f;
-            float torsoHeight = Mathf.Clamp(height * torsoScale, 0.75f, 1.60f);
+            float torsoHeight = Mathf.Clamp(hitboxProfile.ColliderHeightMeters * torsoScale, 0.75f, 1.60f);
+            radius = hitboxProfile.ColliderRadiusMeters;
             Transform headBone = anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
             if (headBone != null)
             {

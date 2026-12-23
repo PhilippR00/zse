@@ -708,6 +708,63 @@ namespace ZSE.Core.Simulation
             return RemoveUpToByItemId(itemId, quantity) == quantity;
         }
 
+        /// <summary>
+        /// Issue #110: Removes up to quantity of itemId, prioritizing placements whose bound Attachments
+        /// exactly match <paramref name="preferredAttachments"/> before falling back to unmodded then modded stacks.
+        /// Guarantees zero mutation if total available count is less than quantity.
+        /// </summary>
+        public bool TryRemoveByItemIdWithAttachments(
+            string itemId,
+            int quantity,
+            WeaponAttachmentFlags preferredAttachments,
+            out WeaponAttachmentFlags removedCombinedAttachments)
+        {
+            removedCombinedAttachments = WeaponAttachmentFlags.None;
+            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                return false;
+            }
+
+            string normalized = itemId.Trim();
+            if (GetCount(normalized) < quantity)
+            {
+                return false;
+            }
+
+            if (preferredAttachments == WeaponAttachmentFlags.None)
+            {
+                return RemoveUpToByItemId(normalized, quantity, out removedCombinedAttachments) == quantity;
+            }
+
+            int remaining = quantity;
+            for (int i = _placements.Count - 1; i >= 0 && remaining > 0; i--)
+            {
+                GridItemPlacement p = _placements[i];
+                if (!string.Equals(p.ItemId, normalized, StringComparison.Ordinal) ||
+                    p.Attachments != preferredAttachments)
+                {
+                    continue;
+                }
+
+                int take = Math.Min(p.Quantity, remaining);
+                p.Quantity -= take;
+                remaining -= take;
+                removedCombinedAttachments |= p.Attachments;
+                if (p.Quantity <= 0)
+                {
+                    _placements.RemoveAt(i);
+                }
+            }
+
+            if (remaining > 0)
+            {
+                remaining -= RemoveUpToByItemId(normalized, remaining, out WeaponAttachmentFlags fallbackAttachments);
+                removedCombinedAttachments |= fallbackAttachments;
+            }
+
+            return remaining == 0;
+        }
+
         public int RemoveUpToByItemId(string itemId, int maxQuantity)
         {
             return RemoveUpToByItemId(itemId, maxQuantity, out _);

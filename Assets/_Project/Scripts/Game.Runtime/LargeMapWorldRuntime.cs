@@ -177,6 +177,8 @@ namespace ZSE.Game.Runtime
         private readonly RaycastHit[] _lootGroundHits = new RaycastHit[12];
         private readonly RaycastHit[] _lootCeilingHits = new RaycastHit[16];
         private readonly Collider[] _lootOverlapHits = new Collider[24];
+        private readonly Collider[] _clearanceOverlapHits = new Collider[16];
+        private readonly RaycastHit[] _clearanceRayHits = new RaycastHit[16];
         private readonly List<WorldObb2D> _cachedPoiObstacleObbs = new List<WorldObb2D>(16);
         private readonly List<Vector2> _cachedExfilPositions = new List<Vector2>(8);
         private readonly Dictionary<LooseSpotKey, float> _resolvedLooseGroundY = new Dictionary<LooseSpotKey, float>(64);
@@ -214,6 +216,7 @@ namespace ZSE.Game.Runtime
         private const float DeadCorpseRecycleSeconds = 15f;
         private const float DeadCorpseFarRecycleDistanceMeters = 75f;
         private const float MinRaiderSpawnClearanceMeters = 28f;
+        private const float ZombieSpawnClearanceSearchRadiusMeters = 5f;
         private const int InitialOutdoorRingPasses = 3;
         private const int RuntimeResidentialEnemyIdBase = 15000;
         private const int WanderingHordeEnemyIdBase = 25000;
@@ -1672,6 +1675,10 @@ namespace ZSE.Game.Runtime
                 }
 
                 rawPos = navHit.position;
+                if (!TryResolveObstacleFreeZombieSpawn(rawPos, out rawPos))
+                {
+                    continue;
+                }
 
                 GameObject inst = Instantiate(prefab, rawPos, Quaternion.Euler(0f, member.YawDegrees, 0f), container);
                 inst.name = $"HordeW{wave.WaveIndex}_{archetype}_{i + 1:00}";
@@ -2866,6 +2873,10 @@ namespace ZSE.Game.Runtime
             }
 
             spawnPosition = navHit.position;
+            if (!TryResolveObstacleFreeZombieSpawn(spawnPosition, out spawnPosition))
+            {
+                return null;
+            }
 
             Stack<ZombieEnemyController> pool = GetArchetypePool(archetype);
             ZombieEnemyController ctrl = null;
@@ -2920,6 +2931,37 @@ namespace ZSE.Game.Runtime
             coordinator?.UnregisterDynamicZombie(ctrl);
             ctrl.DeactivateToPool();
             GetArchetypePool(ctrl.Archetype).Push(ctrl);
+        }
+
+        /// <summary>
+        /// Issue #109: Rejects/relocates zombie spawn candidates that sit inside a vehicle box, a hollow vehicle
+        /// MeshCollider, a closed prop, or on a disconnected vehicle-roof NavMesh island (0-GC NonAlloc probes).
+        /// </summary>
+        private bool TryResolveObstacleFreeZombieSpawn(Vector3 navPos, out Vector3 clearPos)
+        {
+            clearPos = navPos;
+            if (!EnemySpawnClearance.IsPositionObstructed(
+                    navPos,
+                    EnemyClearanceMode.SpawnStrict,
+                    EnemySpawnClearance.ZombieProbeRadiusMeters,
+                    EnemySpawnClearance.DefaultProbeHeightMeters,
+                    null,
+                    _clearanceOverlapHits,
+                    _clearanceRayHits))
+            {
+                return true;
+            }
+
+            return EnemySpawnClearance.TryFindClearPosition(
+                navPos,
+                ZombieSpawnClearanceSearchRadiusMeters,
+                requireNavMesh: true,
+                EnemySpawnClearance.ZombieProbeRadiusMeters,
+                EnemySpawnClearance.DefaultProbeHeightMeters,
+                null,
+                _clearanceOverlapHits,
+                _clearanceRayHits,
+                out clearPos);
         }
 
         private bool TryResolveValidOutdoorPosition(

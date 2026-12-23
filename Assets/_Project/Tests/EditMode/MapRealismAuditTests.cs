@@ -4129,6 +4129,351 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", 70)]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", 70)]
+        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", 45)]
+        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", 50)]
+        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", 45)]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", 45)]
+        public void PlayableMap_AllDoorsHaveClearWalkthroughCorridor_Issue108(string scenePath, int minBuildings)
+        {
+            // Issue #108: Every exterior AND interior doorway (including mirrored archetypes & corner doors)
+            // must maintain a contiguous clear walkthrough corridor >= 0.95m wide against ALL door leaves on the same floor!
+            const float minClearMeters = 0.95f;
+            const float halfOpen = 0.76f;
+            const float halfDepth = 0.95f;
+            const int laneSamples = 31;
+            const float laneStep = (halfOpen * 2f) / (laneSamples - 1);
+            const float leafBlockHalf = 0.055f;
+
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            var allBuildings = new List<GameObject>();
+            allBuildings.AddRange(CollectPoiRoots(env));
+            allBuildings.AddRange(CollectWalkableHouseRoots(env));
+            Assert.That(allBuildings.Count, Is.GreaterThanOrEqualTo(minBuildings),
+                $"{scenePath}: Expected >= {minBuildings} enterable buildings, found {allBuildings.Count}.");
+
+            static bool TryParseDoorInfo(string leafName, out int floorIdx, out float edgeRotY)
+            {
+                floorIdx = -1;
+                edgeRotY = 0f;
+                string[] parts = leafName.Split('_');
+                if (parts.Length < 6) return false;
+                if (parts[1].Length < 2 || parts[1][0] != 'F') return false;
+                if (!int.TryParse(parts[1].Substring(1), NumberStyles.Integer, CultureInfo.InvariantCulture, out floorIdx))
+                    return false;
+                string dr = parts[4];
+                if (dr == "N") edgeRotY = 180f;
+                else if (dr == "E") edgeRotY = 270f;
+                else if (dr == "S") edgeRotY = 0f;
+                else if (dr == "W") edgeRotY = 90f;
+                else return false;
+                return true;
+            }
+
+            static float RaycastWallJamb(Vector3 origin, Vector3 dir, float maxDist, Transform buildingRoot)
+            {
+                RaycastHit[] hits = Physics.RaycastAll(origin, dir, maxDist, ~0, QueryTriggerInteraction.Ignore);
+                float best = float.MaxValue;
+                for (int hi = 0; hi < hits.Length; hi++)
+                {
+                    Collider c = hits[hi].collider;
+                    if (c == null || !c.transform.IsChildOf(buildingRoot)) continue;
+                    string hn = c.gameObject.name;
+                    bool isWall =
+                        hn.StartsWith("CombinedShell_ExtWall", StringComparison.Ordinal) ||
+                        hn.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal) ||
+                        hn.StartsWith("ExtWall_", StringComparison.Ordinal) ||
+                        hn.StartsWith("IntWall_", StringComparison.Ordinal);
+                    if (!isWall && c.transform.parent != null)
+                    {
+                        string pn = c.transform.parent.name;
+                        isWall =
+                            pn.StartsWith("ExtWall_", StringComparison.Ordinal) ||
+                            pn.StartsWith("IntWall_", StringComparison.Ordinal);
+                    }
+                    if (!isWall) continue;
+                    if (hits[hi].distance < best) best = hits[hi].distance;
+                }
+                return best;
+            }
+
+            int auditedDoors = 0;
+            var violations = new List<string>();
+
+            foreach (GameObject bld in allBuildings)
+            {
+                Transform bldTf = bld.transform;
+                var doorsByFloor = new Dictionary<int, List<(string name, Vector2 center, Vector2 tan, Vector2 norm, Vector2 hinge, Vector2 tip)>>();
+
+                foreach (Transform tf in bldTf.GetComponentsInChildren<Transform>(true))
+                {
+                    if (!tf.name.StartsWith("DoorLeaf_", StringComparison.Ordinal)) continue;
+                    if (!TryParseDoorInfo(tf.name, out int floorIdx, out float edgeRotY))
+                    {
+                        violations.Add($"{bld.name}/{tf.name}: Unrecognized DoorLeaf naming format.");
+                        continue;
+                    }
+
+                    Quaternion edgeRot = Quaternion.Euler(0f, edgeRotY, 0f);
+                    Vector3 worldTan = bldTf.TransformDirection(edgeRot * Vector3.right).normalized;
+                    Vector3 rayOrigin = tf.position + Vector3.up * 1.15f;
+                    float distRight = RaycastWallJamb(rayOrigin, worldTan, 1.90f, bldTf);
+                    float distLeft = RaycastWallJamb(rayOrigin, -worldTan, 1.90f, bldTf);
+                    if (distRight > 1.85f || distLeft > 1.85f) continue;
+
+                    bool hingeOnRightJamb = distRight < distLeft;
+                    Vector3 centerWorld = tf.position + worldTan * (hingeOnRightJamb ? -0.73f : 0.73f);
+                    Vector3 hingeLocal3 = bldTf.InverseTransformPoint(tf.position);
+                    Vector3 tipLocal3 = bldTf.InverseTransformPoint(tf.TransformPoint(new Vector3(1.48f, 0f, 0f)));
+                    Vector3 centerLocal3 = bldTf.InverseTransformPoint(centerWorld);
+                    Vector3 tanLocal3 = edgeRot * Vector3.right;
+                    Vector3 normLocal3 = edgeRot * Vector3.forward;
+
+                    if (!doorsByFloor.TryGetValue(floorIdx, out var flList))
+                    {
+                        flList = new List<(string, Vector2, Vector2, Vector2, Vector2, Vector2)>();
+                        doorsByFloor[floorIdx] = flList;
+                    }
+                    flList.Add((
+                        tf.name,
+                        new Vector2(centerLocal3.x, centerLocal3.z),
+                        new Vector2(tanLocal3.x, tanLocal3.z).normalized,
+                        new Vector2(normLocal3.x, normLocal3.z).normalized,
+                        new Vector2(hingeLocal3.x, hingeLocal3.z),
+                        new Vector2(tipLocal3.x, tipLocal3.z)));
+                }
+
+                foreach (var kv in doorsByFloor)
+                {
+                    var flDoors = kv.Value;
+                    for (int i = 0; i < flDoors.Count; i++)
+                    {
+                        var d = flDoors[i];
+                        auditedDoors++;
+                        bool[] blocked = new bool[laneSamples];
+                        var culprits = new List<string>();
+
+                        for (int j = 0; j < flDoors.Count; j++)
+                        {
+                            var leaf = flDoors[j];
+                            bool hitThisLeaf = false;
+                            for (int k = 0; k <= 20; k++)
+                            {
+                                Vector2 p = Vector2.Lerp(leaf.hinge, leaf.tip, k / 20f);
+                                Vector2 rel = p - d.center;
+                                float pn = Vector2.Dot(rel, d.norm);
+                                if (pn < -halfDepth || pn > halfDepth) continue;
+                                float pt = Vector2.Dot(rel, d.tan);
+                                for (int bi = 0; bi < laneSamples; bi++)
+                                {
+                                    float bt = -halfOpen + bi * laneStep;
+                                    if (Mathf.Abs(pt - bt) < leafBlockHalf)
+                                    {
+                                        blocked[bi] = true;
+                                        hitThisLeaf = true;
+                                    }
+                                }
+                            }
+                            if (hitThisLeaf && j != i) culprits.Add(leaf.name);
+                        }
+
+                        int best = 0, cur = 0;
+                        for (int bi = 0; bi < laneSamples; bi++)
+                        {
+                            if (!blocked[bi]) { cur++; if (cur > best) best = cur; }
+                            else cur = 0;
+                        }
+                        float clearM = best > 1 ? (best - 1) * laneStep : 0f;
+                        if (clearM < minClearMeters)
+                        {
+                            violations.Add(
+                                $"{bld.name}/{d.name}: clear walkthrough width {clearM:F2}m < {minClearMeters:F2}m " +
+                                $"(blocking leaves: {(culprits.Count > 0 ? string.Join(", ", culprits) : "self")})");
+                        }
+                    }
+                }
+            }
+
+            Assert.That(auditedDoors, Is.GreaterThanOrEqualTo(100),
+                $"{scenePath}: Expected >= 100 audited DoorLeaf_* doors, found {auditedDoors}.");
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} obstructed doorway corridor(s) (< {minClearMeters:F2}m, Issue #108):\n{FormatSample(violations)}");
+
+            string summary = $"[DOOR CORRIDOR AUDIT #108] {scenePath}: {auditedDoors} doors audited, all >= {minClearMeters:F2}m clear corridor.";
+            TestContext.Out.WriteLine(summary);
+            Debug.Log(summary);
+        }
+
+        [Test]
+        public void Map01_PavedZones_HavePerimeterEnclosures_Issue94()
+        {
+            // Issue #94: Commercial/industrial yards use chainlink/metal fences and shop parking lots use low walls/hedges
+            // with solid colliders, clear accessDriveways, clear exterior doors, and zero road/sidewalk intrusion.
+            const string scenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
+            const string worldMasterPath = "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json";
+            const float curbWidth = 0.28f;
+
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            Transform perimRoot = env.transform.Find("SetDressing/PavedZonePerimeters");
+            Assert.That(perimRoot, Is.Not.Null, $"{scenePath}: Missing SetDressing/PavedZonePerimeters (Issue #94).");
+
+            List<RoadDef> roads = LoadRoadsFromWorldMaster(worldMasterPath);
+            string json = File.ReadAllText(worldMasterPath, Encoding.UTF8);
+            var root = AuditJsonParser.Parse(json) as Dictionary<string, object>;
+            Assert.That(root, Is.Not.Null);
+
+            var extDoorPositions = new List<Vector2>();
+            var allBuildings = new List<GameObject>();
+            allBuildings.AddRange(CollectPoiRoots(env));
+            allBuildings.AddRange(CollectWalkableHouseRoots(env));
+            foreach (GameObject bld in allBuildings)
+            {
+                foreach (Transform tf in bld.GetComponentsInChildren<Transform>(true))
+                {
+                    if (tf.name.StartsWith("DoorLeaf_F0_", StringComparison.Ordinal) &&
+                        tf.name.EndsWith("_ExtIn", StringComparison.Ordinal))
+                    {
+                        extDoorPositions.Add(new Vector2(tf.position.x, tf.position.z));
+                    }
+                }
+            }
+
+            static string ExpectedPerimeterAsset(string style)
+            {
+                if (string.Equals(style, "chainlink", StringComparison.OrdinalIgnoreCase)) return "Prop_ChainlinkFence_4m_V4";
+                if (string.Equals(style, "metal_mesh", StringComparison.OrdinalIgnoreCase)) return "Prop_Fence_MetalMesh_4m";
+                if (string.Equals(style, "low_wall", StringComparison.OrdinalIgnoreCase)) return "Prop_Wall_GardenLow_4m";
+                if (string.Equals(style, "hedge", StringComparison.OrdinalIgnoreCase)) return "Prop_Hedge_Trimmed_4m";
+                return null;
+            }
+
+            var pzList = root.TryGetValue("pavedZones", out object pzObj) ? pzObj as List<object> : null;
+            Assert.That(pzList, Is.Not.Null);
+
+            int totalSegments = 0;
+            int auditedZones = 0;
+            var violations = new List<string>();
+
+            foreach (object pzo in pzList)
+            {
+                if (!(pzo is Dictionary<string, object> pz)) continue;
+                bool borderFence = pz.TryGetValue("borderFence", out object bfO) && bfO != null && Convert.ToBoolean(bfO, CultureInfo.InvariantCulture);
+                string borderStyle = pz.TryGetValue("borderStyle", out object bsO) && bsO != null ? Convert.ToString(bsO, CultureInfo.InvariantCulture) : string.Empty;
+                if (!borderFence || string.IsNullOrEmpty(borderStyle)) continue;
+
+                string pzId = Convert.ToString(pz["id"], CultureInfo.InvariantCulture);
+                string expectedAsset = ExpectedPerimeterAsset(borderStyle);
+                Assert.That(expectedAsset, Is.Not.Null, $"{pzId}: Unknown borderStyle '{borderStyle}'.");
+                auditedZones++;
+
+                var accessDriveways = new List<(string id, Vector2 a, Vector2 b, float hw)>();
+                if (pz.TryGetValue("accessDriveways", out object adO) && adO is List<object> adList)
+                {
+                    foreach (object axo in adList)
+                    {
+                        if (!(axo is Dictionary<string, object> ax)) continue;
+                        var s = (List<object>)ax["start"];
+                        var e = (List<object>)ax["end"];
+                        float hw = ax.TryGetValue("widthMeters", out object wO) ? Convert.ToSingle(wO, CultureInfo.InvariantCulture) * 0.5f : 3.0f;
+                        string aid = ax.TryGetValue("id", out object idO) ? Convert.ToString(idO, CultureInfo.InvariantCulture) : "driveway";
+                        accessDriveways.Add((aid,
+                            new Vector2(Convert.ToSingle(s[0], CultureInfo.InvariantCulture), Convert.ToSingle(s[1], CultureInfo.InvariantCulture)),
+                            new Vector2(Convert.ToSingle(e[0], CultureInfo.InvariantCulture), Convert.ToSingle(e[1], CultureInfo.InvariantCulture)),
+                            hw));
+                    }
+                }
+
+                string prefix = $"YardFence_{pzId}_";
+                int zoneSegs = 0;
+                foreach (Transform seg in perimRoot)
+                {
+                    if (!seg.name.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                    zoneSegs++;
+                    totalSegments++;
+
+                    string asset = ResolveArchetypeName(seg.gameObject);
+                    if (!string.Equals(asset, expectedAsset, StringComparison.OrdinalIgnoreCase))
+                    {
+                        violations.Add($"{seg.name}: asset '{asset}' != expected '{expectedAsset}' for borderStyle='{borderStyle}'.");
+                    }
+
+                    Collider col = seg.GetComponentInChildren<Collider>(false);
+                    if (col == null || !col.enabled || col.isTrigger)
+                    {
+                        violations.Add($"{seg.name}: missing solid blocking Collider.");
+                    }
+
+                    Vector2 mid = new Vector2(seg.position.x, seg.position.z);
+                    Vector2 right2 = new Vector2(seg.right.x, seg.right.z);
+                    if (right2.sqrMagnitude > 1e-6f) right2.Normalize();
+                    Vector2 endA = mid - right2 * 1.80f;
+                    Vector2 endB = mid + right2 * 1.80f;
+
+                    // Zero road carriageway or sidewalk intrusion
+                    foreach (RoadDef rd in roads)
+                    {
+                        if (rd.Kind != "main_road" && rd.Kind != "side_street" && rd.Kind != "alley" && rd.Kind != "highway")
+                            continue;
+                        float swW = rd.Kind == "main_road" ? 2.4f : (rd.Kind == "side_street" ? 1.8f : (rd.Kind == "highway" ? 0.8f : 0.0f));
+                        float lim = rd.Width * 0.5f + curbWidth + swW - 0.05f;
+                        for (int si = 0; si < rd.Points.Count - 1; si++)
+                        {
+                            float dm = DistToSegment2D(mid, rd.Points[si], rd.Points[si + 1]);
+                            float da = DistToSegment2D(endA, rd.Points[si], rd.Points[si + 1]);
+                            float db = DistToSegment2D(endB, rd.Points[si], rd.Points[si + 1]);
+                            if (dm < lim || da < lim - 0.15f || db < lim - 0.15f)
+                            {
+                                violations.Add($"{seg.name}: intrudes road/sidewalk '{rd.Id}' (dMid={dm:F2}m, dA={da:F2}m, dB={db:F2}m < {lim:F2}m).");
+                                break;
+                            }
+                        }
+                    }
+
+                    // Zero blocked accessDriveways
+                    foreach (var ad in accessDriveways)
+                    {
+                        float d = DistToSegment2D(mid, ad.a, ad.b);
+                        if (d < ad.hw)
+                        {
+                            violations.Add($"{seg.name}: blocks accessDriveway '{ad.id}' (dist={d:F2}m < {ad.hw:F2}m).");
+                        }
+                    }
+
+                    // Zero blocked exterior building doors
+                    for (int di = 0; di < extDoorPositions.Count; di++)
+                    {
+                        float dd = Vector2.Distance(mid, extDoorPositions[di]);
+                        if (dd < 1.2f)
+                        {
+                            violations.Add($"{seg.name}: blocks exterior door at ({extDoorPositions[di].x:F1},{extDoorPositions[di].y:F1}) (dist={dd:F2}m < 1.20m).");
+                        }
+                    }
+                }
+
+                int minSegs = (pzId == "pz_werkstatt_yard_nord" || pzId == "pz_werkstatt_yard_sued" || pzId == "pz_nahkauf_parking") ? 20 : 10;
+                if (zoneSegs < minSegs)
+                {
+                    violations.Add($"{pzId}: too few perimeter segments placed ({zoneSegs} < {minSegs}).");
+                }
+            }
+
+            Assert.That(auditedZones, Is.GreaterThanOrEqualTo(8), "Expected all 8 Map01 pavedZones audited for perimeters (Issue #94).");
+            Assert.That(totalSegments, Is.GreaterThanOrEqualTo(180), $"Expected >= 180 perimeter segments across Map01 pavedZones, found {totalSegments}.");
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} pavedZone perimeter violation(s) (Issue #94):\n{FormatSample(violations)}");
+
+            string msg = $"[PERIMETER AUDIT #94] {scenePath}: {auditedZones} pavedZones, {totalSegments} perimeter segments OK.";
+            TestContext.Out.WriteLine(msg);
+            Debug.Log(msg);
+        }
+
         [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
         [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]

@@ -197,9 +197,12 @@ namespace ZSE.Game.Runtime
             }
 
             string itemName = _session.Config.GetDisplayName(nearest.ItemId);
+            string modSuffix = nearest.Attachments != WeaponAttachmentFlags.None
+                ? " " + WeaponUiFormatter.FormatAttachmentBadgesSummary(nearest.Attachments)
+                : string.Empty;
             string dest = nearest.PreferSecureContainer ? " (Secure)" : string.Empty;
             _proceduralAudio?.PlayLootPickup();
-            ShowToast(string.Format(CultureInfo.InvariantCulture, "Gefunden: {0} x{1}{2}", itemName, nearest.Quantity, dest), 2.5f);
+            ShowToast(string.Format(CultureInfo.InvariantCulture, "Gefunden: {0}{1} x{2}{3}", itemName, modSuffix, nearest.Quantity, dest), 2.5f);
             return true;
         }
 
@@ -210,9 +213,27 @@ namespace ZSE.Game.Runtime
             out int quantity,
             out bool preferSecure)
         {
+            return TryLootNearestContainerForClientOnHost(
+                clientId,
+                worldPosition,
+                out itemId,
+                out quantity,
+                out preferSecure,
+                out _);
+        }
+
+        public bool TryLootNearestContainerForClientOnHost(
+            ulong clientId,
+            Vector3 worldPosition,
+            out string itemId,
+            out int quantity,
+            out bool preferSecure,
+            out WeaponAttachmentFlags attachments)
+        {
             itemId = string.Empty;
             quantity = 0;
             preferSecure = false;
+            attachments = WeaponAttachmentFlags.None;
             if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
             {
                 return false;
@@ -227,6 +248,7 @@ namespace ZSE.Game.Runtime
             itemId = nearest.ItemId;
             quantity = nearest.Quantity;
             preferSecure = nearest.PreferSecureContainer;
+            attachments = SanitizeDropAttachments(itemId, nearest.Attachments);
 
             // BUG-057: Check & insert into authoritative Client loadout BEFORE consuming the container!
             // If Client's backpack is full, send a toast RPC and leave the container/drop intact.
@@ -235,7 +257,7 @@ namespace ZSE.Game.Runtime
             if (_participantSystem != null && _participantSystem.TryGetParticipant(clientId, out p) && p.Loadout != null)
             {
                 int bpBefore = p.Loadout.BackpackGrid.GetCount(itemId);
-                if (!p.Loadout.TryAddFoundLoot(itemId, quantity, preferSecure))
+                if (!p.Loadout.TryAddFoundLoot(itemId, quantity, preferSecure, attachments))
                 {
                     if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
                     if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
@@ -274,19 +296,27 @@ namespace ZSE.Game.Runtime
             return true;
         }
 
-        public void ApplyClientGrantedLootPickup(string itemId, int quantity, bool preferSecure)
+        public void ApplyClientGrantedLootPickup(
+            string itemId,
+            int quantity,
+            bool preferSecure,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             if (IsAuthority || _session == null || _session.CurrentRaid == null || string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
             {
                 return;
             }
 
-            if (_session.TryAddRaidLoot(itemId, quantity, preferSecure))
+            WeaponAttachmentFlags effectiveAttachments = SanitizeDropAttachments(itemId, attachments);
+            if (_session.TryAddRaidLoot(itemId, quantity, preferSecure, effectiveAttachments))
             {
                 string itemName = _session.Config.GetDisplayName(itemId);
+                string modSuffix = effectiveAttachments != WeaponAttachmentFlags.None
+                    ? " " + WeaponUiFormatter.FormatAttachmentBadgesSummary(effectiveAttachments)
+                    : string.Empty;
                 string dest = preferSecure ? " (Secure)" : string.Empty;
                 _proceduralAudio?.PlayLootPickup();
-                ShowToast(string.Format(CultureInfo.InvariantCulture, "Aufgehoben: {0} x{1}{2}", itemName, quantity, dest), 2.5f);
+                ShowToast(string.Format(CultureInfo.InvariantCulture, "Aufgehoben: {0}{1} x{2}{3}", itemName, modSuffix, quantity, dest), 2.5f);
                 RefreshInventoryOverlay();
             }
         }
@@ -298,7 +328,8 @@ namespace ZSE.Game.Runtime
             string ammoItemId,
             WeaponAttachmentFlags attachments,
             int totalAmmo,
-            byte activeSlotIndex)
+            byte activeSlotIndex,
+            bool previousWeaponPlacedInGrid = true)
         {
             if (!IsAuthority || _participantSystem == null || !_participantSystem.TryGetParticipant(clientId, out CoopRaidParticipantState p))
             {
@@ -306,15 +337,68 @@ namespace ZSE.Game.Runtime
             }
 
             WeaponCatalogConfig wCfg = _weaponCatalog ?? WeaponCatalogConfig.Default();
-            WeaponStatsSnapshot gunStats = wCfg.BuildWeaponStatsSnapshot(firearmWeaponId, attachments, p.ProgressionModifiers);
-            int magCap = Math.Max(1, gunStats.MagazineCapacity);
-            int inMag = !string.IsNullOrWhiteSpace(firearmWeaponId) ? Math.Min(totalAmmo, magCap) : 0;
-            int reserve = !string.IsNullOrWhiteSpace(firearmWeaponId) ? Math.Max(0, totalAmmo - inMag) : 0;
+            WeaponAttachmentFlags sanitizedNewAttachments = SanitizeDropAttachments(firearmWeaponId, attachments);
             byte normalizedSlot = activeSlotIndex == 1 ? (byte)1 : (byte)0;
 
             if (p.Loadout != null)
             {
                 ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+                string oldMeleeId = p.Loadout.HasMeleeWeapon ? p.Loadout.MeleeWeaponId : string.Empty;
+                string oldFirearmId = p.Loadout.HasFirearm ? p.Loadout.FirearmWeaponId : string.Empty;
+                WeaponAttachmentFlags oldFirearmAttachments = p.Loadout.HasFirearm ? p.Loadout.FirearmAttachments : WeaponAttachmentFlags.None;
+                bool firearmChanged = !string.Equals(oldFirearmId, firearmWeaponId ?? string.Empty, StringComparison.Ordinal);
+                bool meleeChanged = !string.Equals(oldMeleeId, meleeWeaponId ?? string.Empty, StringComparison.Ordinal);
+
+                var tempBp = new InventoryGrid(p.Loadout.BackpackGrid.Width, p.Loadout.BackpackGrid.Height);
+                var tempSec = new InventoryGrid(p.Loadout.SecureGrid.Width, p.Loadout.SecureGrid.Height);
+                tempBp.ImportPlacements(p.Loadout.BackpackGrid.ExportPlacements(), null, iCfg);
+                tempSec.ImportPlacements(p.Loadout.SecureGrid.ExportPlacements(), null, iCfg);
+
+                if (firearmChanged)
+                {
+                    if (!string.IsNullOrWhiteSpace(firearmWeaponId))
+                    {
+                        bool removedFromGrid =
+                            tempBp.TryRemoveByItemIdWithAttachments(firearmWeaponId, 1, sanitizedNewAttachments, out WeaponAttachmentFlags removedMods) ||
+                            tempSec.TryRemoveByItemIdWithAttachments(firearmWeaponId, 1, sanitizedNewAttachments, out removedMods);
+                        if (removedFromGrid && removedMods == sanitizedNewAttachments)
+                        {
+                            sanitizedNewAttachments = SanitizeDropAttachments(firearmWeaponId, removedMods);
+                        }
+                    }
+
+                    if (previousWeaponPlacedInGrid && !string.IsNullOrWhiteSpace(oldFirearmId))
+                    {
+                        if (!tempBp.TryAutoAdd(oldFirearmId, 1, iCfg, oldFirearmAttachments))
+                        {
+                            tempSec.TryAutoAdd(oldFirearmId, 1, iCfg, oldFirearmAttachments);
+                        }
+                    }
+                }
+                else if (meleeChanged)
+                {
+                    if (!string.IsNullOrWhiteSpace(meleeWeaponId))
+                    {
+                        if (!tempBp.TryRemoveByItemId(meleeWeaponId, 1))
+                        {
+                            tempSec.TryRemoveByItemId(meleeWeaponId, 1);
+                        }
+                    }
+
+                    if (previousWeaponPlacedInGrid && !string.IsNullOrWhiteSpace(oldMeleeId))
+                    {
+                        if (!tempBp.TryAutoAdd(oldMeleeId, 1, iCfg))
+                        {
+                            tempSec.TryAutoAdd(oldMeleeId, 1, iCfg);
+                        }
+                    }
+                }
+
+                WeaponStatsSnapshot gunStats = wCfg.BuildWeaponStatsSnapshot(firearmWeaponId, sanitizedNewAttachments, p.ProgressionModifiers);
+                int magCap = Math.Max(1, gunStats.MagazineCapacity);
+                int inMag = !string.IsNullOrWhiteSpace(firearmWeaponId) ? Math.Min(totalAmmo, magCap) : 0;
+                int reserve = !string.IsNullOrWhiteSpace(firearmWeaponId) ? Math.Max(0, totalAmmo - inMag) : 0;
+
                 string effectiveAmmoId = !string.IsNullOrWhiteSpace(gunStats.AmmoItemId)
                     ? gunStats.AmmoItemId
                     : (!string.IsNullOrWhiteSpace(ammoItemId) ? ammoItemId.Trim() : p.Loadout.AmmoItemId);
@@ -328,9 +412,9 @@ namespace ZSE.Game.Runtime
                     p.Loadout.SecureGrid.Width,
                     p.Loadout.SecureGrid.Height,
                     effectiveAmmoId,
-                    attachments);
-                updatedLoadout.BackpackGrid.ImportPlacements(p.Loadout.BackpackGrid.ExportPlacements(), null, iCfg);
-                updatedLoadout.SecureGrid.ImportPlacements(p.Loadout.SecureGrid.ExportPlacements(), null, iCfg);
+                    sanitizedNewAttachments);
+                updatedLoadout.BackpackGrid.ImportPlacements(tempBp.ExportPlacements(), null, iCfg);
+                updatedLoadout.SecureGrid.ImportPlacements(tempSec.ExportPlacements(), null, iCfg);
                 if (!string.IsNullOrWhiteSpace(effectiveAmmoId))
                 {
                     updatedLoadout.SyncAmmoCount(effectiveAmmoId, totalAmmo);
@@ -351,7 +435,11 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                _participantSystem.UpdateWeaponState(clientId, normalizedSlot, meleeWeaponId, firearmWeaponId, attachments, wCfg);
+                WeaponStatsSnapshot gunStats = wCfg.BuildWeaponStatsSnapshot(firearmWeaponId, sanitizedNewAttachments, p.ProgressionModifiers);
+                int magCap = Math.Max(1, gunStats.MagazineCapacity);
+                int inMag = !string.IsNullOrWhiteSpace(firearmWeaponId) ? Math.Min(totalAmmo, magCap) : 0;
+                int reserve = !string.IsNullOrWhiteSpace(firearmWeaponId) ? Math.Max(0, totalAmmo - inMag) : 0;
+                _participantSystem.UpdateWeaponState(clientId, normalizedSlot, meleeWeaponId, firearmWeaponId, sanitizedNewAttachments, wCfg);
                 _participantSystem.UpdateAmmoAndSurvival(clientId, inMag, reserve, p.LegStamina, p.ArmStamina);
             }
 
@@ -863,10 +951,10 @@ namespace ZSE.Game.Runtime
                 return swapRes;
             }
 
-            // If previous weapon didn't fit in full backpack, drop it as a pickable World-Drop right in front of player (BUG-046)!
+            // If previous weapon didn't fit in full backpack, drop it as a pickable World-Drop right in front of player (BUG-046, Issue #110: keep mods)!
             if (overflowDrop != null)
             {
-                DispatchWorldDropForPlayer(overflowDrop.ItemId, overflowDrop.Quantity);
+                DispatchWorldDropForPlayer(overflowDrop.ItemId, overflowDrop.Quantity, overflowDrop.Attachments);
             }
 
             if (_combatBridge != null)
@@ -894,7 +982,8 @@ namespace ZSE.Game.Runtime
                         _session.CurrentRaid.AmmoItemId,
                         (ushort)_session.CurrentRaid.FirearmAttachments,
                         newTotalAmmo,
-                        slotIdx);
+                        slotIdx,
+                        swapRes.PreviousWeaponPlacedInGrid);
                 }
             }
 
@@ -1038,8 +1127,9 @@ namespace ZSE.Game.Runtime
                 _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, activeAmmoId);
             }
 
-            // BUG-046: Spawn grounded, pickable World-Drop (3D weapon prefab or tactical yellow pouch) instead of deleting!
-            DispatchWorldDropForPlayer(dropped.ItemId, dropped.Quantity);
+            // BUG-046 + Issue #110: Spawn grounded, pickable World-Drop preserving weapon-bound attachments!
+            WeaponAttachmentFlags droppedAttachments = SanitizeDropAttachments(dropped.ItemId, dropped.Attachments);
+            DispatchWorldDropForPlayer(dropped.ItemId, dropped.Quantity, droppedAttachments);
 
             if (IsAuthority && _survival != null)
             {
@@ -1047,7 +1137,10 @@ namespace ZSE.Game.Runtime
                 _playerController?.SetMoveSpeedMultiplier(r.MoveSpeedMultiplier);
             }
 
-            string msg = string.Format(CultureInfo.InvariantCulture, "Abgelegt: {0} x{1} ([E] zum Aufheben)", name, dropped.Quantity);
+            string modSuffix = droppedAttachments != WeaponAttachmentFlags.None
+                ? " " + WeaponUiFormatter.FormatAttachmentBadgesSummary(droppedAttachments)
+                : string.Empty;
+            string msg = string.Format(CultureInfo.InvariantCulture, "Abgelegt: {0}{1} x{2} ([E] zum Aufheben)", name, modSuffix, dropped.Quantity);
             ShowToast(msg, 2.4f);
             _inventoryOverlay?.SetFeedback(msg);
             if (IsAuthority)
@@ -1058,14 +1151,18 @@ namespace ZSE.Game.Runtime
             return true;
         }
 
-        private void DispatchWorldDropForPlayer(string itemId, int quantity)
+        private void DispatchWorldDropForPlayer(
+            string itemId,
+            int quantity,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             Vector3 dropperPos = _playerController != null ? _playerController.FootWorldPosition : _raidSpawnPosition;
             Vector3 dropperForward = _playerController != null ? _playerController.transform.forward : Vector3.forward;
+            WeaponAttachmentFlags effectiveAttachments = SanitizeDropAttachments(itemId, attachments);
 
             if (IsAuthority)
             {
-                SpawnWorldDropItemOnHost(itemId, quantity, dropperPos, dropperForward);
+                SpawnWorldDropItemOnHost(itemId, quantity, dropperPos, dropperForward, effectiveAttachments);
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
                 if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
                 {
@@ -1077,7 +1174,7 @@ namespace ZSE.Game.Runtime
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
                 if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
                 {
-                    _cachedNetAuth.RequestClientDropWorldItemServerRpc(itemId, quantity, dropperPos, dropperForward);
+                    _cachedNetAuth.RequestClientDropWorldItemServerRpc(itemId, quantity, dropperPos, dropperForward, (ushort)effectiveAttachments);
                 }
             }
         }
@@ -1086,7 +1183,8 @@ namespace ZSE.Game.Runtime
             string itemId,
             int quantity,
             Vector3 dropperPos,
-            Vector3 dropperForward)
+            Vector3 dropperForward,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
             {
@@ -1110,7 +1208,9 @@ namespace ZSE.Game.Runtime
             float yaw = Mathf.Repeat(Mathf.Atan2(flatFwd.x, flatFwd.z) * Mathf.Rad2Deg + spreadAngle + 18f, 360f);
 
             int dropId = _nextDynamicDropId++;
-            return CreateWorldDropGameObject(dropId, itemId.Trim(), quantity, groundedPos, yaw);
+            string trimmedId = itemId.Trim();
+            WeaponAttachmentFlags effectiveAttachments = SanitizeDropAttachments(trimmedId, attachments);
+            return CreateWorldDropGameObject(dropId, trimmedId, quantity, groundedPos, yaw, effectiveAttachments);
         }
 
         public LootContainerInteractable SpawnClientReplicatedWorldDrop(
@@ -1118,14 +1218,17 @@ namespace ZSE.Game.Runtime
             string itemId,
             int quantity,
             Vector3 worldPos,
-            float yawDegrees)
+            float yawDegrees,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             if (dropId <= 0 || string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
             {
                 return null;
             }
 
-            return CreateWorldDropGameObject(dropId, itemId.Trim(), quantity, worldPos, yawDegrees);
+            string trimmedId = itemId.Trim();
+            WeaponAttachmentFlags effectiveAttachments = SanitizeDropAttachments(trimmedId, attachments);
+            return CreateWorldDropGameObject(dropId, trimmedId, quantity, worldPos, yawDegrees, effectiveAttachments);
         }
 
         public void RegisterWorldSeedLootContainer(LootContainerInteractable container)
@@ -1299,13 +1402,17 @@ namespace ZSE.Game.Runtime
             string itemId,
             int quantity,
             Vector3 groundedPos,
-            float yawDegrees)
+            float yawDegrees,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
             string displayName = cfg.GetDisplayName(itemId);
+            string modSuffix = attachments != WeaponAttachmentFlags.None
+                ? " " + WeaponUiFormatter.FormatAttachmentBadgesSummary(attachments)
+                : string.Empty;
             string label = quantity > 1
-                ? string.Format(CultureInfo.InvariantCulture, "{0} (x{1})", displayName, quantity)
-                : displayName;
+                ? string.Format(CultureInfo.InvariantCulture, "{0}{1} (x{2})", displayName, modSuffix, quantity)
+                : displayName + modSuffix;
 
             var dropRoot = new GameObject($"WorldDrop_{dropId}_{itemId}");
             dropRoot.transform.SetPositionAndRotation(groundedPos, Quaternion.Euler(0f, yawDegrees, 0f));
@@ -1320,7 +1427,8 @@ namespace ZSE.Game.Runtime
                 preferSecure: false,
                 highlightRenderer: pouchHighlightRenderer,
                 destroyOnLoot: true,
-                dynamicDropId: dropId);
+                dynamicDropId: dropId,
+                attachments: attachments);
             RegisterDynamicLootContainer(interactable);
             return interactable;
         }
@@ -3037,11 +3145,11 @@ namespace ZSE.Game.Runtime
             public Vector3 HitPoint;
         }
 
-        private readonly Collider[] _clientMeleeOverlapBuffer = new Collider[64];
+        private readonly Collider[] _clientMeleeOverlapBuffer = new Collider[192];
         private readonly RaycastHit[] _clientMeleeLosBuffer = new RaycastHit[32];
         private readonly List<ClientMeleeCandidate> _clientMeleeCandidatesScratch = new List<ClientMeleeCandidate>(8);
         private readonly HashSet<IDamageableTarget> _clientMeleeSeenTargetsScratch = new HashSet<IDamageableTarget>();
-        private readonly RaycastHit[] _clientShotRaycastBuffer = new RaycastHit[32];
+        private readonly RaycastHit[] _clientShotRaycastBuffer = new RaycastHit[64];
         private int _clientShotSequence;
 
         /// <summary>
@@ -3232,6 +3340,9 @@ namespace ZSE.Game.Runtime
                 var simOrigin = new SimVector3(origin.x, origin.y, origin.z);
                 lastImpactPoint = origin + (normDir * maxRange);
                 float pelletKnockback = profile.KnockbackImpulseMeters / Mathf.Sqrt(pellets);
+
+                // Issue #92: autoSyncTransforms is off; flush bone-following hitboxes before client firearm raycasts (Co-op parity with Host).
+                Physics.SyncTransforms();
 
                 for (int pellet = 0; pellet < pellets; pellet++)
                 {
@@ -3479,6 +3590,9 @@ namespace ZSE.Game.Runtime
 
                 _clientMeleeCandidatesScratch.Clear();
                 _clientMeleeSeenTargetsScratch.Clear();
+
+                // Issue #92: autoSyncTransforms is off; flush bone-following hitboxes before client melee overlap & fallback raycast (Co-op parity with Host).
+                Physics.SyncTransforms();
 
                 Vector3 center = pPos + (Vector3.up * 1.15f);
                 int hitCount = Physics.OverlapSphereNonAlloc(center, snap.RangeMeters + 0.85f, _clientMeleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);

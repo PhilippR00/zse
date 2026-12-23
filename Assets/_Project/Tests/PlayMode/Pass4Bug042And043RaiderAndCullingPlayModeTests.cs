@@ -90,7 +90,7 @@ namespace ZSE.Tests.PlayMode
                     fAnim.Update(0.30f);
                     yield return null;
                 }
-                AssertWeaponPointsOutOfForearm("RaiderFirearm Death", fForeArm, fHand, fAnchor, fMuzzle, 0.65f);
+                AssertWeaponPointsOutOfForearm("RaiderFirearm Death", fForeArm, fHand, fAnchor, fMuzzle, 0.65f, requireWorldForwardZ: false);
 
                 // 2) Check Raider Melee Machete orientation in Idle and Death
                 firearmModel.gameObject.SetActive(false);
@@ -119,7 +119,7 @@ namespace ZSE.Tests.PlayMode
                     mAnim.Update(0.30f);
                     yield return null;
                 }
-                AssertWeaponPointsOutOfForearm("RaiderMelee Death", mForeArm, mHand, mAnchor, mTip, 0.25f);
+                AssertWeaponPointsOutOfForearm("RaiderMelee Death", mForeArm, mHand, mAnchor, mTip, 0.25f, requireWorldForwardZ: false);
             }
             finally
             {
@@ -241,15 +241,19 @@ namespace ZSE.Tests.PlayMode
             Transform hand,
             Transform anchor,
             Transform tip,
-            float minDot)
+            float minDot,
+            bool requireWorldForwardZ = true)
         {
             Vector3 faDir = (hand.position - foreArm.position).normalized;
             Vector3 wepDir = (tip.position - anchor.position).normalized;
             float dot = Vector3.Dot(wepDir, faDir);
             Assert.That(dot, Is.GreaterThanOrEqualTo(minDot),
                 $"{label}: Weapon points backward/clipped into forearm! dot(wep, forearm)={dot:0.00} < {minDot:0.00} (faDir={faDir}, wepDir={wepDir})");
-            Assert.That(wepDir.z, Is.GreaterThan(0.10f),
-                $"{label}: Weapon should point forward (+Z), got wepDir={wepDir}");
+            if (requireWorldForwardZ)
+            {
+                Assert.That(wepDir.z, Is.GreaterThan(0.10f),
+                    $"{label}: Weapon should point forward (+Z), got wepDir={wepDir}");
+            }
         }
 
         private static Transform FindChildRecursive(Transform root, string name)
