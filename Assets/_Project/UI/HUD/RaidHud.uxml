@@ -8,11 +8,20 @@
         <!-- TOP BAR: Sector+Timer (Left), Compass+Alerts (Center), Status-Cluster+Optional Help (Right) -->
         <ui:VisualElement class="top-row" picking-mode="Ignore">
             <ui:VisualElement class="top-left-group" picking-mode="Ignore">
-                <ui:VisualElement name="raid-timer-card" class="hud-card compact-card" picking-mode="Ignore">
-                    <ui:Label name="raid-sector-label" text="" class="hud-sector-label hidden" />
-                    <ui:VisualElement class="timer-header-row" picking-mode="Ignore">
-                        <ui:Label text="RAID-ZEIT" class="hud-caption" />
-                        <ui:Label name="raid-timer-value" text="00:00" class="hud-timer-value" />
+                <ui:VisualElement class="top-left-col" picking-mode="Ignore">
+                    <ui:VisualElement name="raid-timer-card" class="hud-card compact-card" picking-mode="Ignore">
+                        <ui:Label name="raid-sector-label" text="" class="hud-sector-label hidden" />
+                        <ui:VisualElement class="timer-header-row" picking-mode="Ignore">
+                            <ui:Label text="RAID-ZEIT" class="hud-caption" />
+                            <ui:Label name="raid-timer-value" text="00:00" class="hud-timer-value" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="contract-tracker-card" class="hud-card contract-tracker-card hidden" picking-mode="Ignore">
+                        <ui:VisualElement class="contract-tracker-header" picking-mode="Ignore">
+                            <ui:Label text="AUFTRÄGE" class="contract-tracker-eyebrow" picking-mode="Ignore" />
+                            <ui:Label text="[J]" class="contract-tracker-key-badge" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="contract-tracker-list" class="contract-tracker-list" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:Label name="hud-fps-counter" text="0 FPS" class="hud-fps-counter hidden" picking-mode="Ignore" />
@@ -23,6 +32,9 @@
                 <ui:VisualElement name="compass-strip-card" class="compass-strip-card" picking-mode="Ignore">
                     <ui:VisualElement name="compass-viewport" class="compass-viewport" picking-mode="Ignore">
                         <ui:VisualElement name="compass-tape" class="compass-tape" picking-mode="Ignore" />
+                        <ui:Label name="compass-poi-marker-0" text="" class="compass-poi-marker hidden" picking-mode="Ignore" />
+                        <ui:Label name="compass-poi-marker-1" text="" class="compass-poi-marker hidden" picking-mode="Ignore" />
+                        <ui:Label name="compass-poi-marker-2" text="" class="compass-poi-marker hidden" picking-mode="Ignore" />
                         <ui:Label name="compass-exfil-quiet" text="▲ EX-R" class="compass-exfil-marker compass-exfil-quiet hidden" picking-mode="Ignore" />
                         <ui:Label name="compass-exfil-loud" text="▲ EX-L" class="compass-exfil-marker compass-exfil-loud hidden" picking-mode="Ignore" />
                         <ui:VisualElement name="compass-center-pip" class="compass-center-pip" picking-mode="Ignore" />
@@ -147,7 +159,7 @@
                     <ui:Label text="STEUERUNG · [F1] AUSBLENDEN" class="hud-caption controls-help-title" />
                     <ui:Label text="WASD Laufen · SHIFT Sprint · SPACE Springen · C Ducken" class="control-line" />
                     <ui:Label text="1 Nahkampf · 2 Waffe · R Laden · X Feuermodus · LMB" class="control-line" />
-                    <ui:Label text="TAB / I Inventar · E Looten · F Lampe" class="control-line" />
+                    <ui:Label text="TAB / I Inventar · J Aufträge · E Looten · F Lampe" class="control-line" />
                     <ui:Label text="B Verband · V Medkit · H Gegenmittel" class="control-line" />
                     <ui:Label text="N Tag/Nacht · ESC Menü / Maus · F8 Bug" class="control-line" />
                 </ui:VisualElement>

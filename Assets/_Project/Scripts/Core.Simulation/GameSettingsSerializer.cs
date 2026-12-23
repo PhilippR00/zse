@@ -72,6 +72,7 @@ namespace ZSE.Core.Simulation
             SimpleJsonCodec.WriteBoolProperty(sb, "showCrosshair", normalized.Gameplay.ShowCrosshair, 2, trailingComma: true);
             SimpleJsonCodec.WriteBoolProperty(sb, "showControlsHint", normalized.Gameplay.ShowControlsHint, 2, trailingComma: true);
             SimpleJsonCodec.WriteBoolProperty(sb, "showCompassStrip", normalized.Gameplay.ShowCompassStrip, 2, trailingComma: true);
+            SimpleJsonCodec.WriteBoolProperty(sb, "showContractTracker", normalized.Gameplay.ShowContractTracker, 2, trailingComma: true);
             WriteFloatProperty(sb, "cameraBobIntensity", normalized.Gameplay.CameraBobIntensity, 2, trailingComma: true);
             WriteFloatProperty(sb, "hudScale", normalized.Gameplay.HudScale, 2, trailingComma: false);
             SimpleJsonCodec.WriteIndent(sb, 1);
@@ -302,6 +303,11 @@ namespace ZSE.Core.Simulation
                 if (SimpleJsonCodec.TryGetBool(gameplayObj, "showCompassStrip", out bool showCompassStrip))
                 {
                     parsed.Gameplay.ShowCompassStrip = showCompassStrip;
+                }
+
+                if (SimpleJsonCodec.TryGetBool(gameplayObj, "showContractTracker", out bool showContractTracker))
+                {
+                    parsed.Gameplay.ShowContractTracker = showContractTracker;
                 }
 
                 if (SimpleJsonCodec.TryGetFloat(gameplayObj, "cameraBobIntensity", out float bob))

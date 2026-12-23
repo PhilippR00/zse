@@ -87,7 +87,10 @@
                         <ui:Button name="tab-crew" text="CREW" class="nav-tab" />
                         <ui:VisualElement name="tab-alert-crew" class="tab-alert-dot tab-alert-dot-red hidden" picking-mode="Ignore" />
                     </ui:VisualElement>
-                    <ui:Button name="tab-traders" text="HÄNDLER" class="nav-tab" />
+                    <ui:VisualElement class="nav-tab-wrap">
+                        <ui:Button name="tab-traders" text="HÄNDLER" class="nav-tab" />
+                        <ui:VisualElement name="tab-alert-traders" class="tab-alert-dot hidden" picking-mode="Ignore" />
+                    </ui:VisualElement>
                     <ui:Button name="tab-crafting" text="CRAFTING" class="nav-tab" />
                     <ui:VisualElement class="nav-tab-wrap">
                         <ui:Button name="tab-character" text="CHARAKTER" class="nav-tab" />
@@ -232,6 +235,12 @@
                         <ui:VisualElement name="deploy-fuel-cell" class="intel-wide-cell hidden">
                             <ui:Label text="KRAFTSTOFF · BENZINKANISTER" class="micro-label" />
                             <ui:Label name="deploy-fuel-value" text="1× Benzinkanister benötigt · Bestand: 0 (Fehlt)" class="intel-value-wrap" />
+                        </ui:VisualElement>
+
+                        <!-- Active Contracts Matching Selected Sector -->
+                        <ui:VisualElement name="deploy-contracts-box" class="dossier-contracts-box hidden">
+                            <ui:Label text="AKTIVE AUFTRÄGE FÜR DIESEN SEKTOR" class="micro-label" />
+                            <ui:VisualElement name="deploy-contracts-list" class="deploy-contracts-list" />
                         </ui:VisualElement>
 
                         <!-- Time of Day Selector -->
@@ -726,18 +735,22 @@
                                         <ui:Label name="trader-portrait-medic-fallback" text="MED" class="portrait-fallback" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                     <ui:VisualElement class="trader-identity" picking-mode="Ignore">
-                                        <ui:Label name="trader-faction-trader_medic" text="ZIVIL-SANITÄTSDIENST" class="trader-faction" picking-mode="Ignore" />
+                                        <ui:VisualElement class="trader-faction-row" picking-mode="Ignore">
+                                            <ui:Label name="trader-faction-trader_medic" text="ZIVIL-SANITÄTSDIENST" class="trader-faction" picking-mode="Ignore" />
+                                            <ui:Label name="trader-contract-ready-trader_medic" text="BEREIT" class="trader-ready-badge hidden" picking-mode="Ignore" />
+                                        </ui:VisualElement>
                                         <ui:Label name="trader-name-trader_medic" text="Dr. Mara Lindner" class="trader-name trader-name-compact" picking-mode="Ignore" />
                                         <ui:Label name="trader-spec-trader_medic" text="Gegenmittel · Feldmedizin · Proviant" class="trader-spec" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
                                 <ui:VisualElement class="rep-row" picking-mode="Ignore">
-                                    <ui:Label name="trader-rep-label-trader_medic" text="RUF STUFE 1 (NEUTRAL)" class="micro-label" picking-mode="Ignore" />
-                                    <ui:Label name="trader-rep-value-trader_medic" text="0 / 350 CR" class="rep-value" picking-mode="Ignore" />
+                                    <ui:Label name="trader-rep-label-trader_medic" text="RUF ST. 1 (NEUTRAL)" class="micro-label" picking-mode="Ignore" />
+                                    <ui:Label name="trader-rep-value-trader_medic" text="Noch 350 CR · 0/1 Auftr. → St. 2" class="rep-value" picking-mode="Ignore" />
                                 </ui:VisualElement>
                                 <ui:VisualElement class="progress-track" picking-mode="Ignore">
                                     <ui:VisualElement name="trader-rep-fill-trader_medic" class="progress-fill progress-fill-moss" picking-mode="Ignore" />
                                 </ui:VisualElement>
+                                <ui:Label name="trader-rep-meta-trader_medic" text="0 RP · 0 Auftr. erledigt" class="trader-rep-meta" picking-mode="Ignore" />
                             </ui:Button>
 
                             <!-- Trader 2: Tech -->
@@ -747,18 +760,22 @@
                                         <ui:Label name="trader-portrait-tech-fallback" text="TECH" class="portrait-fallback" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                     <ui:VisualElement class="trader-identity" picking-mode="Ignore">
-                                        <ui:Label name="trader-faction-trader_tech" text="FREIE WERKSTÄTTEN" class="trader-faction" picking-mode="Ignore" />
+                                        <ui:VisualElement class="trader-faction-row" picking-mode="Ignore">
+                                            <ui:Label name="trader-faction-trader_tech" text="FREIE WERKSTÄTTEN" class="trader-faction" picking-mode="Ignore" />
+                                            <ui:Label name="trader-contract-ready-trader_tech" text="BEREIT" class="trader-ready-badge hidden" picking-mode="Ignore" />
+                                        </ui:VisualElement>
                                         <ui:Label name="trader-name-trader_tech" text="Tarek Novak" class="trader-name trader-name-compact" picking-mode="Ignore" />
                                         <ui:Label name="trader-spec-trader_tech" text="Technik · Ersatzteile · Fahrzeug-Komponenten" class="trader-spec" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
                                 <ui:VisualElement class="rep-row" picking-mode="Ignore">
-                                    <ui:Label name="trader-rep-label-trader_tech" text="RUF STUFE 1 (NEUTRAL)" class="micro-label" picking-mode="Ignore" />
-                                    <ui:Label name="trader-rep-value-trader_tech" text="0 / 400 CR" class="rep-value" picking-mode="Ignore" />
+                                    <ui:Label name="trader-rep-label-trader_tech" text="RUF ST. 1 (NEUTRAL)" class="micro-label" picking-mode="Ignore" />
+                                    <ui:Label name="trader-rep-value-trader_tech" text="Noch 400 CR · 0/1 Auftr. → St. 2" class="rep-value" picking-mode="Ignore" />
                                 </ui:VisualElement>
                                 <ui:VisualElement class="progress-track" picking-mode="Ignore">
                                     <ui:VisualElement name="trader-rep-fill-trader_tech" class="progress-fill progress-fill-amber" picking-mode="Ignore" />
                                 </ui:VisualElement>
+                                <ui:Label name="trader-rep-meta-trader_tech" text="0 RP · 0 Auftr. erledigt" class="trader-rep-meta" picking-mode="Ignore" />
                             </ui:Button>
 
                             <!-- Trader 3: Quartermaster -->
@@ -768,28 +785,38 @@
                                         <ui:Label name="trader-portrait-quartermaster-fallback" text="QM" class="portrait-fallback" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                     <ui:VisualElement class="trader-identity" picking-mode="Ignore">
-                                        <ui:Label name="trader-faction-trader_quartermaster" text="ZIVILSCHUTZ-KOMMANDO" class="trader-faction" picking-mode="Ignore" />
+                                        <ui:VisualElement class="trader-faction-row" picking-mode="Ignore">
+                                            <ui:Label name="trader-faction-trader_quartermaster" text="ZIVILSCHUTZ-KOMMANDO" class="trader-faction" picking-mode="Ignore" />
+                                            <ui:Label name="trader-contract-ready-trader_quartermaster" text="BEREIT" class="trader-ready-badge hidden" picking-mode="Ignore" />
+                                        </ui:VisualElement>
                                         <ui:Label name="trader-name-trader_quartermaster" text="Hagen Brandt" class="trader-name trader-name-compact" picking-mode="Ignore" />
                                         <ui:Label name="trader-spec-trader_quartermaster" text="Waffen · 9mm Munition · Einsatz-Nachschub" class="trader-spec" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
                                 <ui:VisualElement class="rep-row" picking-mode="Ignore">
-                                    <ui:Label name="trader-rep-label-trader_quartermaster" text="RUF STUFE 1 (NEUTRAL)" class="micro-label" picking-mode="Ignore" />
-                                    <ui:Label name="trader-rep-value-trader_quartermaster" text="0 / 400 CR" class="rep-value" picking-mode="Ignore" />
+                                    <ui:Label name="trader-rep-label-trader_quartermaster" text="RUF ST. 1 (NEUTRAL)" class="micro-label" picking-mode="Ignore" />
+                                    <ui:Label name="trader-rep-value-trader_quartermaster" text="Noch 400 CR · 0/1 Auftr. → St. 2" class="rep-value" picking-mode="Ignore" />
                                 </ui:VisualElement>
                                 <ui:VisualElement class="progress-track" picking-mode="Ignore">
                                     <ui:VisualElement name="trader-rep-fill-trader_quartermaster" class="progress-fill progress-fill-amber" picking-mode="Ignore" />
                                 </ui:VisualElement>
+                                <ui:Label name="trader-rep-meta-trader_quartermaster" text="0 RP · 0 Auftr. erledigt" class="trader-rep-meta" picking-mode="Ignore" />
                             </ui:Button>
+                        </ui:VisualElement>
+
+                        <!-- Mode Switcher: HANDEL vs AUFTRÄGE -->
+                        <ui:VisualElement name="trader-mode-bar" class="trader-mode-bar">
+                            <ui:Button name="trader-mode-trade-btn" text="HANDEL" class="trader-mode-btn trader-mode-btn-active" />
+                            <ui:Button name="trader-mode-contracts-btn" text="AUFTRÄGE (0 aktiv)" class="trader-mode-btn trader-mode-btn-last" />
                         </ui:VisualElement>
 
                         <!-- Live Transaction Feedback Strip -->
                         <ui:VisualElement name="trader-feedback-banner" class="econ-feedback-banner">
-                            <ui:Label name="trader-feedback-text" text="Händler wählen, Waren kaufen oder Bergungsgut aus dem Stash verkaufen. Handelsumsatz steigert Ruf-Stufe 1–3." class="econ-feedback-text" />
+                            <ui:Label name="trader-feedback-text" text="Händler wählen, Waren kaufen oder Bergungsgut aus dem Stash verkaufen. Handelsumsatz und Aufträge steigern Ruf-Stufe 1–3." class="econ-feedback-text" />
                         </ui:VisualElement>
 
                         <!-- Bottom 2-Column Buy / Sell Workspace -->
-                        <ui:VisualElement class="trade-workspace-row">
+                        <ui:VisualElement name="trader-trade-workspace" class="trade-workspace-row">
                             <!-- Left: Trader Offers -->
                             <ui:VisualElement class="trade-col-buy">
                                 <ui:VisualElement class="trade-col-header">
@@ -812,6 +839,38 @@
                                 <ui:ScrollView name="trader-sell-scroll" class="trade-scroll">
                                     <ui:VisualElement name="trader-sell-list" class="trade-list" />
                                 </ui:ScrollView>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Bottom Contracts Workspace (toggled by trader-mode-contracts-btn) -->
+                        <ui:VisualElement name="trader-contracts-workspace" class="trader-contracts-workspace hidden">
+                            <!-- Active Contracts Quick-Jump Strip -->
+                            <ui:VisualElement name="trader-active-contracts-strip" class="trader-active-contracts-strip">
+                                <ui:Label name="trader-active-contracts-label" text="AKTIVE AUFTRÄGE (0 / 3)" class="micro-label trader-active-strip-heading" />
+                                <ui:VisualElement name="trader-active-contracts-chips" class="trader-active-chips-row" />
+                            </ui:VisualElement>
+
+                            <!-- 2-Column Contracts Split: Left List (~46%), Right Dossier (~54%) -->
+                            <ui:VisualElement class="contracts-split-row">
+                                <ui:VisualElement class="contracts-col-list">
+                                    <ui:ScrollView name="trader-contracts-scroll" class="trade-scroll">
+                                        <ui:VisualElement name="trader-contracts-list" class="contracts-list" />
+                                    </ui:ScrollView>
+                                </ui:VisualElement>
+
+                                <ui:VisualElement name="trader-contract-dossier" class="contracts-col-dossier">
+                                    <ui:ScrollView name="trader-contract-dossier-scroll" class="trade-scroll">
+                                        <ui:VisualElement name="trader-contract-dossier-content" class="contract-dossier-content" />
+                                    </ui:ScrollView>
+                                    <ui:VisualElement name="trader-contract-actions" class="contract-actions-bar">
+                                        <ui:Label name="trader-contract-action-hint" text="" class="contract-action-hint hidden" />
+                                        <ui:VisualElement class="contract-action-buttons-row">
+                                            <ui:Button name="contract-accept-btn" text="ANNEHMEN" class="primary-button contract-action-btn hidden" />
+                                            <ui:Button name="contract-claim-btn" text="ABSCHLIESSEN" class="primary-button contract-claim-btn contract-action-btn hidden" />
+                                            <ui:Button name="contract-abandon-btn" text="ABBRECHEN" class="danger-button contract-action-btn contract-action-btn-last hidden" />
+                                        </ui:VisualElement>
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
                             </ui:VisualElement>
                         </ui:VisualElement>
                     </ui:VisualElement>

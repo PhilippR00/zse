@@ -46,6 +46,9 @@ namespace ZSE.Game.Runtime
         private VisualElement _xpBarFill;
         private Label _summaryXpProgressText;
         private Label _summaryXpRemainingText;
+        private VisualElement _summaryContractsPanel;
+        private VisualElement _summaryContractsList;
+        private int _renderedContractSummaryCount;
         private Label _summaryCrewUpkeepLabel;
         private Label _summaryFooterHint;
         private Button _spectateSquadButton;
@@ -66,6 +69,8 @@ namespace ZSE.Game.Runtime
         public string CurrentOutcomeTitle => _summaryOutcomeTitle != null ? _summaryOutcomeTitle.text : string.Empty;
         public string CurrentDurationText => _summaryDurationValue != null ? _summaryDurationValue.text : string.Empty;
         public string CurrentRaidContextText => _summaryContextLabel != null ? _summaryContextLabel.text : string.Empty;
+        public bool IsContractSummaryVisible => _summaryContractsPanel != null && !_summaryContractsPanel.ClassListContains("hidden");
+        public int RenderedContractSummaryCount => _renderedContractSummaryCount;
 
         public event Action ReturnToHubRequested;
         public event Action SpectateSquadRequested;
@@ -100,6 +105,7 @@ namespace ZSE.Game.Runtime
             UnbindButtons();
             Root = null;
             _summaryScreen = null;
+            _renderedContractSummaryCount = 0;
             _lastReloadVersion = -1;
         }
 
@@ -185,6 +191,8 @@ namespace ZSE.Game.Runtime
             _xpBarFill = Root.Q("xp-bar-fill");
             _summaryXpProgressText = Root.Q<Label>("summary-xp-progress-text");
             _summaryXpRemainingText = Root.Q<Label>("summary-xp-remaining-text");
+            _summaryContractsPanel = Root.Q("summary-contracts-panel");
+            _summaryContractsList = Root.Q("summary-contracts-list");
             _summaryCrewUpkeepLabel = Root.Q<Label>("summary-crew-upkeep-label");
             _summaryFooterHint = Root.Q<Label>("summary-footer-hint");
             _spectateSquadButton = Root.Q<Button>("spectate-squad-button");
@@ -235,6 +243,10 @@ namespace ZSE.Game.Runtime
             if (showSummary)
             {
                 RenderSummary();
+            }
+            else
+            {
+                _renderedContractSummaryCount = 0;
             }
         }
 
@@ -445,6 +457,7 @@ namespace ZSE.Game.Runtime
             }
 
             RenderXpProgress(summary);
+            RenderContractProgress(summary);
             RenderCrewUpkeep(_lastSession.LastCrewUpkeep);
 
             SetVisible(_spectateSquadButton, _canSpectateTeammates);
@@ -545,6 +558,83 @@ namespace ZSE.Game.Runtime
                         "Noch {0} XP bis Level {1}",
                         summary.XpToNextLevel,
                         summary.PlayerLevelAfter + 1);
+            }
+        }
+
+        private void RenderContractProgress(RaidSummarySnapshot summary)
+        {
+            if (_summaryContractsPanel == null || _summaryContractsList == null)
+            {
+                _renderedContractSummaryCount = 0;
+                return;
+            }
+
+            _summaryContractsList.Clear();
+            var entries = summary != null ? summary.ContractProgressSummaries : null;
+            if (entries == null || entries.Count == 0)
+            {
+                _renderedContractSummaryCount = 0;
+                SetVisible(_summaryContractsPanel, false);
+                return;
+            }
+
+            int count = Math.Min(4, entries.Count);
+            _renderedContractSummaryCount = count;
+            SetVisible(_summaryContractsPanel, true);
+
+            for (int i = 0; i < count; i++)
+            {
+                RaidContractProgressSummaryEntry entry = entries[i];
+                var row = new VisualElement();
+                row.AddToClassList("summary-contract-row");
+                if (i == count - 1)
+                {
+                    row.AddToClassList("summary-contract-row-last");
+                }
+
+                string pillText;
+                string pillClass;
+                if (entry.LostOnDeath)
+                {
+                    row.AddToClassList("summary-contract-row-lost");
+                    pillText = "BEI TOD VERFALLEN";
+                    pillClass = "summary-contract-pill-lost";
+                }
+                else if (entry.CompletedNow)
+                {
+                    row.AddToClassList("summary-contract-row-ready");
+                    pillText = "ABGABEREIT IM BUNKER";
+                    pillClass = "summary-contract-pill-ready";
+                }
+                else
+                {
+                    pillText = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "+{0} ({1}/{2})",
+                        entry.DeltaCommitted,
+                        entry.NewCount,
+                        entry.RequiredCount);
+                    pillClass = "summary-contract-pill-progress";
+                }
+
+                var copy = new VisualElement();
+                copy.AddToClassList("summary-contract-copy");
+
+                var titleLbl = new Label(entry.TitleDe);
+                titleLbl.AddToClassList("summary-contract-title");
+                copy.Add(titleLbl);
+
+                var objLbl = new Label(entry.ObjectiveTextDe);
+                objLbl.AddToClassList("summary-contract-obj");
+                copy.Add(objLbl);
+
+                var pill = new Label(pillText);
+                pill.AddToClassList("summary-contract-pill");
+                pill.AddToClassList(pillClass);
+
+                row.Add(copy);
+                row.Add(pill);
+                _summaryContractsList.Add(row);
             }
         }
 

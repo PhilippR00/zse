@@ -352,6 +352,10 @@
                                     <ui:Label text="Inventar / Rucksack" class="options-key-action" />
                                 </ui:VisualElement>
                                 <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="J" class="options-key-badge" />
+                                    <ui:Label text="Auftrags-Tracker" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
                                     <ui:Label text="B / V / H" class="options-key-badge" />
                                     <ui:Label text="Verband / Medkit / Gegenmittel" class="options-key-action" />
                                 </ui:VisualElement>
@@ -416,6 +420,14 @@
                                 <ui:Label text="Zeigt oben im Einsatz-HUD den Kompass mit Exfil-Richtungsmarken an." class="options-setting-desc" />
                             </ui:VisualElement>
                             <ui:Toggle name="options-gameplay-compass-toggle" text="AN" value="true" class="options-toggle" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="AUFTRAGS-TRACKER IM RAID [J]" class="options-setting-label" />
+                                <ui:Label text="Zeigt aktive Händler-Aufträge für den aktuellen Sektor oben links im HUD." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:Toggle name="options-gameplay-show-contracts-toggle" text="AN" value="true" class="options-toggle" />
                         </ui:VisualElement>
 
                         <ui:VisualElement class="options-slider-row">

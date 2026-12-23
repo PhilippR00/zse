@@ -270,6 +270,12 @@ namespace ZSE.Core.Simulation
                     SimpleJsonCodec.AppendEscaped(sb, tr.TraderId);
                     sb.Append("\", \"tradeVolumeCredits\": ");
                     sb.Append(tr.TradeVolumeCredits.ToString(CultureInfo.InvariantCulture));
+                    sb.Append(", \"reputationPoints\": ");
+                    sb.Append(tr.ReputationPoints.ToString(CultureInfo.InvariantCulture));
+                    sb.Append(", \"completedContractsCount\": ");
+                    sb.Append(tr.CompletedContractsCount.ToString(CultureInfo.InvariantCulture));
+                    sb.Append(", \"legacyReputationFloor\": ");
+                    sb.Append(tr.LegacyReputationFloor.ToString(CultureInfo.InvariantCulture));
                     sb.Append('}');
                     if (i < sortedTraders.Count - 1)
                     {
@@ -340,6 +346,260 @@ namespace ZSE.Core.Simulation
                 SimpleJsonCodec.WriteIndent(sb, childIndent);
             }
 
+            sb.Append("],\n");
+
+            // Deterministic contract system state (v7)
+            WriteActiveContractsArray(sb, record.ActiveContracts, childIndent, trailingComma: true);
+            WriteStringArrayProperty(sb, "completedStoryContractIds", BuildSortedUniqueStrings(record.CompletedStoryContractIds), childIndent, trailingComma: true);
+            WriteStringArrayProperty(sb, "claimedRepeatableContractIds", BuildSortedUniqueStrings(record.ClaimedRepeatableContractIds), childIndent, trailingComma: true);
+            SimpleJsonCodec.WriteIntProperty(sb, "contractRotationSeed", unchecked((int)record.ContractRotationSeed), childIndent, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "contractRotationCounter", Math.Max(0, record.ContractRotationCounter), childIndent, true);
+            WriteContractDefinitionsArray(sb, "offeredRepeatableContracts", record.OfferedRepeatableContracts, childIndent, trailingComma: false);
+
+            SimpleJsonCodec.WriteIndent(sb, indentLevel);
+            sb.Append('}');
+        }
+
+        private static List<string> BuildSortedUniqueStrings(List<string> source)
+        {
+            var unique = new HashSet<string>(StringComparer.Ordinal);
+            if (source != null)
+            {
+                for (int i = 0; i < source.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(source[i]))
+                    {
+                        unique.Add(source[i].Trim());
+                    }
+                }
+            }
+
+            var list = new List<string>(unique);
+            list.Sort(StringComparer.Ordinal);
+            return list;
+        }
+
+        private static void WriteStringArrayProperty(StringBuilder sb, string key, List<string> items, int indentLevel, bool trailingComma)
+        {
+            SimpleJsonCodec.WriteIndent(sb, indentLevel);
+            sb.Append('"');
+            SimpleJsonCodec.AppendEscaped(sb, key);
+            sb.Append("\": [");
+            if (items != null && items.Count > 0)
+            {
+                sb.Append('\n');
+                for (int i = 0; i < items.Count; i++)
+                {
+                    SimpleJsonCodec.WriteIndent(sb, indentLevel + 1);
+                    sb.Append('"');
+                    SimpleJsonCodec.AppendEscaped(sb, items[i]);
+                    sb.Append('"');
+                    if (i < items.Count - 1)
+                    {
+                        sb.Append(',');
+                    }
+
+                    sb.Append('\n');
+                }
+
+                SimpleJsonCodec.WriteIndent(sb, indentLevel);
+            }
+
+            sb.Append(trailingComma ? "],\n" : "]\n");
+        }
+
+        private static void WriteActiveContractsArray(StringBuilder sb, List<ActiveContractState> activeContracts, int indentLevel, bool trailingComma)
+        {
+            var valid = new List<ActiveContractState>();
+            if (activeContracts != null)
+            {
+                for (int i = 0; i < activeContracts.Count; i++)
+                {
+                    if (activeContracts[i] != null && !string.IsNullOrWhiteSpace(activeContracts[i].ContractId))
+                    {
+                        valid.Add(activeContracts[i]);
+                    }
+                }
+            }
+
+            valid.Sort((a, b) => string.Compare(a.ContractId, b.ContractId, StringComparison.Ordinal));
+            SimpleJsonCodec.WriteIndent(sb, indentLevel);
+            sb.Append("\"activeContracts\": [");
+            if (valid.Count > 0)
+            {
+                sb.Append('\n');
+                for (int i = 0; i < valid.Count; i++)
+                {
+                    ActiveContractState ac = valid[i];
+                    int itemIndent = indentLevel + 1;
+                    SimpleJsonCodec.WriteIndent(sb, itemIndent);
+                    sb.Append("{\n");
+                    SimpleJsonCodec.WriteStringProperty(sb, "contractId", ac.ContractId ?? string.Empty, itemIndent + 1, true);
+                    SimpleJsonCodec.WriteStringProperty(sb, "traderId", ac.TraderId ?? string.Empty, itemIndent + 1, true);
+                    SimpleJsonCodec.WriteBoolProperty(sb, "isRepeatable", ac.IsRepeatable, itemIndent + 1, true);
+
+                    SimpleJsonCodec.WriteIndent(sb, itemIndent + 1);
+                    sb.Append("\"objectives\": [");
+                    if (ac.Objectives != null && ac.Objectives.Count > 0)
+                    {
+                        sb.Append('\n');
+                        for (int o = 0; o < ac.Objectives.Count; o++)
+                        {
+                            ActiveContractObjectiveState os = ac.Objectives[o];
+                            SimpleJsonCodec.WriteIndent(sb, itemIndent + 2);
+                            sb.Append("{\"objectiveId\": \"");
+                            SimpleJsonCodec.AppendEscaped(sb, os.ObjectiveId ?? string.Empty);
+                            sb.Append("\", \"currentCount\": ");
+                            sb.Append(Math.Max(0, os.CurrentCount).ToString(CultureInfo.InvariantCulture));
+                            sb.Append(", \"pendingExtractCount\": ");
+                            sb.Append(Math.Max(0, os.PendingExtractCount).ToString(CultureInfo.InvariantCulture));
+                            sb.Append('}');
+                            if (o < ac.Objectives.Count - 1)
+                            {
+                                sb.Append(',');
+                            }
+
+                            sb.Append('\n');
+                        }
+
+                        SimpleJsonCodec.WriteIndent(sb, itemIndent + 1);
+                    }
+
+                    bool hasSnapshot = ac.SnapshotDefinitionData != null && !string.IsNullOrWhiteSpace(ac.SnapshotDefinitionData.contractId);
+                    sb.Append(hasSnapshot ? "],\n" : "]\n");
+                    if (hasSnapshot)
+                    {
+                        SimpleJsonCodec.WriteIndent(sb, itemIndent + 1);
+                        sb.Append("\"snapshotDefinition\": ");
+                        WriteContractDefinitionObject(sb, ac.SnapshotDefinitionData, itemIndent + 1);
+                        sb.Append('\n');
+                    }
+
+                    SimpleJsonCodec.WriteIndent(sb, itemIndent);
+                    sb.Append('}');
+                    if (i < valid.Count - 1)
+                    {
+                        sb.Append(',');
+                    }
+
+                    sb.Append('\n');
+                }
+
+                SimpleJsonCodec.WriteIndent(sb, indentLevel);
+            }
+
+            sb.Append(trailingComma ? "],\n" : "]\n");
+        }
+
+        private static void WriteContractDefinitionsArray(StringBuilder sb, string key, List<ContractDefinitionData> defs, int indentLevel, bool trailingComma)
+        {
+            var valid = new List<ContractDefinitionData>();
+            if (defs != null)
+            {
+                for (int i = 0; i < defs.Count; i++)
+                {
+                    if (defs[i] != null && !string.IsNullOrWhiteSpace(defs[i].contractId))
+                    {
+                        valid.Add(defs[i]);
+                    }
+                }
+            }
+
+            SimpleJsonCodec.WriteIndent(sb, indentLevel);
+            sb.Append('"');
+            SimpleJsonCodec.AppendEscaped(sb, key);
+            sb.Append("\": [");
+            if (valid.Count > 0)
+            {
+                sb.Append('\n');
+                for (int i = 0; i < valid.Count; i++)
+                {
+                    SimpleJsonCodec.WriteIndent(sb, indentLevel + 1);
+                    WriteContractDefinitionObject(sb, valid[i], indentLevel + 1);
+                    if (i < valid.Count - 1)
+                    {
+                        sb.Append(',');
+                    }
+
+                    sb.Append('\n');
+                }
+
+                SimpleJsonCodec.WriteIndent(sb, indentLevel);
+            }
+
+            sb.Append(trailingComma ? "],\n" : "]\n");
+        }
+
+        private static void WriteContractDefinitionObject(StringBuilder sb, ContractDefinitionData def, int indentLevel)
+        {
+            int ci = indentLevel + 1;
+            sb.Append("{\n");
+            SimpleJsonCodec.WriteStringProperty(sb, "contractId", def.contractId ?? string.Empty, ci, true);
+            SimpleJsonCodec.WriteStringProperty(sb, "traderId", def.traderId ?? string.Empty, ci, true);
+            SimpleJsonCodec.WriteStringProperty(sb, "titleDe", def.titleDe ?? string.Empty, ci, true);
+            SimpleJsonCodec.WriteStringProperty(sb, "descriptionDe", def.descriptionDe ?? string.Empty, ci, true);
+            SimpleJsonCodec.WriteBoolProperty(sb, "isRepeatable", def.isRepeatable, ci, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "chainOrder", Math.Max(0, def.chainOrder), ci, true);
+            SimpleJsonCodec.WriteStringProperty(sb, "prerequisiteContractId", def.prerequisiteContractId ?? string.Empty, ci, true);
+            SimpleJsonCodec.WriteStringProperty(sb, "primarySectorId", def.primarySectorId ?? string.Empty, ci, true);
+            SimpleJsonCodec.WriteBoolProperty(sb, "requiresVehicle", def.requiresVehicle, ci, true);
+            SimpleJsonCodec.WriteBoolProperty(sb, "isNightContract", def.isNightContract, ci, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "rewardCredits", Math.Max(0, def.rewardCredits), ci, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "rewardXp", Math.Max(0, def.rewardXp), ci, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "rewardReputationPoints", Math.Max(0, def.rewardReputationPoints), ci, true);
+            SimpleJsonCodec.WriteStringProperty(sb, "unlocksTraderOfferId", def.unlocksTraderOfferId ?? string.Empty, ci, true);
+
+            SimpleJsonCodec.WriteIndent(sb, ci);
+            sb.Append("\"rewardItems\": [");
+            if (def.rewardItems != null && def.rewardItems.Count > 0)
+            {
+                sb.Append('\n');
+                for (int i = 0; i < def.rewardItems.Count; i++)
+                {
+                    ContractRewardItemData r = def.rewardItems[i];
+                    SimpleJsonCodec.WriteIndent(sb, ci + 1);
+                    sb.Append("{\"itemId\": \"");
+                    SimpleJsonCodec.AppendEscaped(sb, r.itemId ?? string.Empty);
+                    sb.Append("\", \"quantity\": ");
+                    sb.Append(Math.Max(1, r.quantity).ToString(CultureInfo.InvariantCulture));
+                    sb.Append('}');
+                    if (i < def.rewardItems.Count - 1) sb.Append(',');
+                    sb.Append('\n');
+                }
+                SimpleJsonCodec.WriteIndent(sb, ci);
+            }
+            sb.Append("],\n");
+
+            SimpleJsonCodec.WriteIndent(sb, ci);
+            sb.Append("\"objectives\": [");
+            if (def.objectives != null && def.objectives.Count > 0)
+            {
+                sb.Append('\n');
+                for (int i = 0; i < def.objectives.Count; i++)
+                {
+                    ContractObjectiveData o = def.objectives[i];
+                    int oi = ci + 1;
+                    SimpleJsonCodec.WriteIndent(sb, oi);
+                    sb.Append("{\n");
+                    SimpleJsonCodec.WriteStringProperty(sb, "objectiveId", o.objectiveId ?? string.Empty, oi + 1, true);
+                    SimpleJsonCodec.WriteStringProperty(sb, "type", o.type ?? "VisitPoi", oi + 1, true);
+                    SimpleJsonCodec.WriteStringProperty(sb, "descriptionDe", o.descriptionDe ?? string.Empty, oi + 1, true);
+                    SimpleJsonCodec.WriteStringProperty(sb, "targetId", o.targetId ?? string.Empty, oi + 1, true);
+                    SimpleJsonCodec.WriteStringProperty(sb, "targetDisplayName", o.targetDisplayName ?? string.Empty, oi + 1, true);
+                    SimpleJsonCodec.WriteStringProperty(sb, "sectorId", o.sectorId ?? string.Empty, oi + 1, true);
+                    SimpleJsonCodec.WriteIntProperty(sb, "minSectorRiskLevel", Math.Max(0, o.minSectorRiskLevel), oi + 1, true);
+                    SimpleJsonCodec.WriteStringProperty(sb, "enemyArchetype", o.enemyArchetype ?? string.Empty, oi + 1, true);
+                    SimpleJsonCodec.WriteStringProperty(sb, "raiderRole", o.raiderRole ?? string.Empty, oi + 1, true);
+                    SimpleJsonCodec.WriteBoolProperty(sb, "requireExtract", o.requireExtract, oi + 1, true);
+                    SimpleJsonCodec.WriteBoolProperty(sb, "requireNight", o.requireNight, oi + 1, true);
+                    SimpleJsonCodec.WriteIntProperty(sb, "requiredCount", Math.Max(1, o.requiredCount), oi + 1, false);
+                    SimpleJsonCodec.WriteIndent(sb, oi);
+                    sb.Append('}');
+                    if (i < def.objectives.Count - 1) sb.Append(',');
+                    sb.Append('\n');
+                }
+                SimpleJsonCodec.WriteIndent(sb, ci);
+            }
             sb.Append("]\n");
 
             SimpleJsonCodec.WriteIndent(sb, indentLevel);
@@ -468,25 +728,27 @@ namespace ZSE.Core.Simulation
 
         private static List<TraderProgressSaveData> BuildSortedTraderReputation(List<TraderProgressSaveData> entries)
         {
-            var merged = new Dictionary<string, int>(StringComparer.Ordinal);
+            var merged = new Dictionary<string, TraderProgressSaveData>(StringComparer.Ordinal);
             if (entries != null)
             {
                 for (int i = 0; i < entries.Count; i++)
                 {
                     TraderProgressSaveData e = entries[i];
-                    if (!string.IsNullOrWhiteSpace(e.TraderId) && e.TradeVolumeCredits > 0)
+                    if (!string.IsNullOrWhiteSpace(e.TraderId) &&
+                        (e.TradeVolumeCredits > 0 || e.ReputationPoints > 0 || e.CompletedContractsCount > 0 || e.LegacyReputationFloor > 0))
                     {
-                        merged[e.TraderId.Trim()] = e.TradeVolumeCredits;
+                        string id = e.TraderId.Trim();
+                        merged[id] = new TraderProgressSaveData(
+                            id,
+                            e.TradeVolumeCredits,
+                            e.ReputationPoints,
+                            e.CompletedContractsCount,
+                            e.LegacyReputationFloor);
                     }
                 }
             }
 
-            var list = new List<TraderProgressSaveData>(merged.Count);
-            foreach (KeyValuePair<string, int> pair in merged)
-            {
-                list.Add(new TraderProgressSaveData(pair.Key, pair.Value));
-            }
-
+            var list = new List<TraderProgressSaveData>(merged.Values);
             list.Sort((a, b) => string.Compare(a.TraderId, b.TraderId, StringComparison.Ordinal));
             return list;
         }
@@ -715,15 +977,34 @@ namespace ZSE.Core.Simulation
             var traderRepList = new List<TraderProgressSaveData>();
             if (SimpleJsonCodec.TryGetArray(obj, "traderReputation", out List<object> traderRepArray))
             {
+                bool migrateLegacyRep = schemaVersion < 7;
+                TraderCatalogConfig traderDefaults = migrateLegacyRep ? TraderCatalogConfig.Default() : null;
                 for (int i = 0; i < traderRepArray.Count; i++)
                 {
                     if (traderRepArray[i] is Dictionary<string, object> tObj &&
                         SimpleJsonCodec.TryGetString(tObj, "traderId", out string tId) &&
-                        !string.IsNullOrWhiteSpace(tId) &&
-                        SimpleJsonCodec.TryGetInt(tObj, "tradeVolumeCredits", out int tVol) &&
-                        tVol > 0)
+                        !string.IsNullOrWhiteSpace(tId))
                     {
-                        traderRepList.Add(new TraderProgressSaveData(tId.Trim(), tVol));
+                        string trimmedId = tId.Trim();
+                        int tVol = SimpleJsonCodec.TryGetInt(tObj, "tradeVolumeCredits", out int parsedVol) ? Math.Max(0, parsedVol) : 0;
+                        int tRepPts = SimpleJsonCodec.TryGetInt(tObj, "reputationPoints", out int parsedRepPts) ? Math.Max(0, parsedRepPts) : 0;
+                        int tContracts = SimpleJsonCodec.TryGetInt(tObj, "completedContractsCount", out int parsedCon) ? Math.Max(0, parsedCon) : 0;
+                        int tFloor = SimpleJsonCodec.TryGetInt(tObj, "legacyReputationFloor", out int parsedFloor) ? Math.Clamp(parsedFloor, 0, 3) : 0;
+
+                        if (migrateLegacyRep && traderDefaults != null)
+                        {
+                            TraderDefinition def = traderDefaults.FindById(trimmedId);
+                            if (def != null)
+                            {
+                                if (tVol >= def.RepLevel3VolumeCredits && tFloor < 3) tFloor = 3;
+                                else if (tVol >= def.RepLevel2VolumeCredits && tFloor < 2) tFloor = 2;
+                            }
+                        }
+
+                        if (tVol > 0 || tRepPts > 0 || tContracts > 0 || tFloor > 0)
+                        {
+                            traderRepList.Add(new TraderProgressSaveData(trimmedId, tVol, tRepPts, tContracts, tFloor));
+                        }
                     }
                 }
             }
@@ -778,6 +1059,104 @@ namespace ZSE.Core.Simulation
                 pendingSkillTreeMigrationNotice = hadLegacySkills;
             }
 
+            var activeContractsList = new List<ActiveContractState>();
+            if (SimpleJsonCodec.TryGetArray(obj, "activeContracts", out List<object> activeArray))
+            {
+                for (int i = 0; i < activeArray.Count; i++)
+                {
+                    if (activeArray[i] is Dictionary<string, object> acObj &&
+                        SimpleJsonCodec.TryGetString(acObj, "contractId", out string cId) &&
+                        !string.IsNullOrWhiteSpace(cId))
+                    {
+                        var acState = new ActiveContractState
+                        {
+                            ContractId = cId.Trim(),
+                            TraderId = SimpleJsonCodec.TryGetString(acObj, "traderId", out string ctId) ? ctId.Trim() : string.Empty,
+                            IsRepeatable = SimpleJsonCodec.TryGetBool(acObj, "isRepeatable", out bool cRep) && cRep
+                        };
+
+                        if (SimpleJsonCodec.TryGetArray(acObj, "objectives", out List<object> objArray))
+                        {
+                            for (int o = 0; o < objArray.Count; o++)
+                            {
+                                if (objArray[o] is Dictionary<string, object> oObj &&
+                                    SimpleJsonCodec.TryGetString(oObj, "objectiveId", out string oid) &&
+                                    !string.IsNullOrWhiteSpace(oid))
+                                {
+                                    int cur = SimpleJsonCodec.TryGetInt(oObj, "currentCount", out int parsedCur) ? Math.Max(0, parsedCur) : 0;
+                                    int pend = SimpleJsonCodec.TryGetInt(oObj, "pendingExtractCount", out int parsedPend) ? Math.Max(0, parsedPend) : 0;
+                                    acState.Objectives.Add(new ActiveContractObjectiveState(oid.Trim(), cur, pend));
+                                }
+                            }
+                        }
+
+                        if (SimpleJsonCodec.TryGetObject(acObj, "snapshotDefinition", out Dictionary<string, object> snapObj) && snapObj != null)
+                        {
+                            acState.SnapshotDefinitionData = ContractCatalogConfig.ParseContractDataObject(snapObj);
+                        }
+
+                        activeContractsList.Add(acState);
+                    }
+                }
+            }
+
+            var completedStoryList = new List<string>();
+            if (SimpleJsonCodec.TryGetArray(obj, "completedStoryContractIds", out List<object> completedArray))
+            {
+                var seenCompleted = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < completedArray.Count; i++)
+                {
+                    if (completedArray[i] is string cid && !string.IsNullOrWhiteSpace(cid))
+                    {
+                        string trimmedCid = cid.Trim();
+                        if (seenCompleted.Add(trimmedCid))
+                        {
+                            completedStoryList.Add(trimmedCid);
+                        }
+                    }
+                }
+            }
+
+            var claimedRepeatablesList = new List<string>();
+            if (SimpleJsonCodec.TryGetArray(obj, "claimedRepeatableContractIds", out List<object> claimedArray))
+            {
+                var seenClaimed = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < claimedArray.Count; i++)
+                {
+                    if (claimedArray[i] is string rcid && !string.IsNullOrWhiteSpace(rcid))
+                    {
+                        string trimmedRcid = rcid.Trim();
+                        if (seenClaimed.Add(trimmedRcid))
+                        {
+                            claimedRepeatablesList.Add(trimmedRcid);
+                        }
+                    }
+                }
+            }
+
+            uint contractRotationSeed = SimpleJsonCodec.TryGetInt(obj, "contractRotationSeed", out int parsedRotSeed) && parsedRotSeed != 0
+                ? unchecked((uint)parsedRotSeed)
+                : ContractService.DeriveRotationSeed(profileId.Trim());
+            int contractRotationCounter = SimpleJsonCodec.TryGetInt(obj, "contractRotationCounter", out int parsedRotCounter)
+                ? Math.Max(0, parsedRotCounter)
+                : 0;
+
+            var offeredRepeatablesList = new List<ContractDefinitionData>();
+            if (SimpleJsonCodec.TryGetArray(obj, "offeredRepeatableContracts", out List<object> offeredArray))
+            {
+                for (int i = 0; i < offeredArray.Count; i++)
+                {
+                    if (offeredArray[i] is Dictionary<string, object> defObj)
+                    {
+                        ContractDefinitionData parsedDef = ContractCatalogConfig.ParseContractDataObject(defObj);
+                        if (!string.IsNullOrWhiteSpace(parsedDef.contractId))
+                        {
+                            offeredRepeatablesList.Add(parsedDef);
+                        }
+                    }
+                }
+            }
+
             record = new ProfileSaveRecord
             {
                 ProfileId = profileId.Trim(),
@@ -827,7 +1206,13 @@ namespace ZSE.Core.Simulation
                 IsCrewUndersupplied = isCrewUndersupplied,
                 SkillTreeVersion = skillTreeVersion,
                 PendingSkillTreeMigrationNotice = pendingSkillTreeMigrationNotice,
-                SkillRanks = skillRanksList
+                SkillRanks = skillRanksList,
+                ActiveContracts = activeContractsList,
+                CompletedStoryContractIds = completedStoryList,
+                ClaimedRepeatableContractIds = claimedRepeatablesList,
+                ContractRotationSeed = contractRotationSeed,
+                ContractRotationCounter = contractRotationCounter,
+                OfferedRepeatableContracts = offeredRepeatablesList
             };
 
             return true;

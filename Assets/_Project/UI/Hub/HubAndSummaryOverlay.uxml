@@ -81,6 +81,12 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
 
+                <!-- Sektion 3: Auftrags-Fortschritt -->
+                <ui:VisualElement name="summary-contracts-panel" class="summary-contracts-panel hidden">
+                    <ui:Label text="AUFTRAGS-FORTSCHRITT" class="section-label" />
+                    <ui:VisualElement name="summary-contracts-list" class="summary-contracts-list" />
+                </ui:VisualElement>
+
                 <ui:Label name="summary-crew-upkeep-label" text="" class="crew-upkeep-bar hidden" />
 
                 <ui:VisualElement class="modal-footer">

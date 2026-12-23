@@ -45,6 +45,10 @@ namespace ZSE.Game.Runtime
             LoadConfig<TraderCatalogConfigData, TraderCatalogConfig>(
                 configAsset, "traders.json", TraderCatalogConfig.FromData, TraderCatalogConfig.Default);
 
+        public static ContractCatalogConfig LoadContractCatalog(TextAsset configAsset) =>
+            LoadConfig<ContractCatalogConfigData, ContractCatalogConfig>(
+                configAsset, "contracts.json", ContractCatalogConfig.FromData, ContractCatalogConfig.Default);
+
         public static BunkerAndCraftingConfig LoadBunkerAndCrafting(TextAsset configAsset) =>
             LoadConfig<BunkerAndCraftingConfigData, BunkerAndCraftingConfig>(
                 configAsset, "bunker_and_crafting.json", BunkerAndCraftingConfig.FromData, BunkerAndCraftingConfig.Default);

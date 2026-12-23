@@ -478,7 +478,13 @@ namespace ZSE.Tests.Headless
             Assert.That(locked.Succeeded, Is.False);
             Assert.That(locked.FailureReason, Is.EqualTo(TradeFailureReason.ReputationTooLow));
 
+            // Dual-Gate Light: volume alone is NOT enough on a fresh v7 profile until 1 contract is completed
             profile.SetTraderVolume("trader_tech", jTech.RepLevel2VolumeCredits);
+            TradeTransactionResult blockedByContracts = TraderService.TryBuyOffer(profile, "trader_tech", "tech_fuel_canister", jsonTraders, itemsCfg);
+            Assert.That(blockedByContracts.Succeeded, Is.False);
+            Assert.That(blockedByContracts.FailureReason, Is.EqualTo(TradeFailureReason.ReputationTooLow));
+
+            profile.AddTraderContractCompletion("trader_tech", 25);
             TradeTransactionResult bought = TraderService.TryBuyOffer(profile, "trader_tech", "tech_fuel_canister", jsonTraders, itemsCfg);
             Assert.That(bought.Succeeded, Is.True);
             Assert.That(bought.CreditsDelta, Is.EqualTo(-320));

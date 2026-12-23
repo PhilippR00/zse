@@ -8,6 +8,8 @@
       "portraitKey": "medic",
       "repLevel2VolumeCredits": 350,
       "repLevel3VolumeCredits": 950,
+      "repLevel2RequiredContracts": 1,
+      "repLevel3RequiredContracts": 3,
       "baseSellMultiplier": 0.55,
       "preferredSellMultiplier": 0.72,
       "repLevelSellBonus": 0.05,
@@ -61,6 +63,14 @@
           "bundleQuantity": 1,
           "priceCredits": 290,
           "requiredRepLevel": 3
+        },
+        {
+          "offerId": "medic_serum_bundle",
+          "itemId": "med_antidote",
+          "bundleQuantity": 2,
+          "priceCredits": 420,
+          "requiredRepLevel": 3,
+          "requiredCompletedContractId": "contract_medic_06"
         }
       ]
     },
@@ -72,6 +82,8 @@
       "portraitKey": "tech",
       "repLevel2VolumeCredits": 400,
       "repLevel3VolumeCredits": 1050,
+      "repLevel2RequiredContracts": 1,
+      "repLevel3RequiredContracts": 3,
       "baseSellMultiplier": 0.55,
       "preferredSellMultiplier": 0.74,
       "repLevelSellBonus": 0.05,
@@ -201,6 +213,14 @@
           "bundleQuantity": 1,
           "priceCredits": 420,
           "requiredRepLevel": 3
+        },
+        {
+          "offerId": "tech_fuel_bundle",
+          "itemId": "loot_fuel_canister",
+          "bundleQuantity": 2,
+          "priceCredits": 480,
+          "requiredRepLevel": 3,
+          "requiredCompletedContractId": "contract_tech_06"
         }
       ]
     },
@@ -212,6 +232,8 @@
       "portraitKey": "quartermaster",
       "repLevel2VolumeCredits": 400,
       "repLevel3VolumeCredits": 1100,
+      "repLevel2RequiredContracts": 1,
+      "repLevel3RequiredContracts": 3,
       "baseSellMultiplier": 0.55,
       "preferredSellMultiplier": 0.70,
       "repLevelSellBonus": 0.05,
@@ -418,6 +440,14 @@
           "bundleQuantity": 1,
           "priceCredits": 300,
           "requiredRepLevel": 3
+        },
+        {
+          "offerId": "qm_sniper_ammo_pack",
+          "itemId": "ammo_308",
+          "bundleQuantity": 20,
+          "priceCredits": 520,
+          "requiredRepLevel": 3,
+          "requiredCompletedContractId": "contract_qm_06"
         }
       ]
     }

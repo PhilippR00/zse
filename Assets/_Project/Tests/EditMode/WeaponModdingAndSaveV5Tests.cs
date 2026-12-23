@@ -395,7 +395,7 @@ namespace ZSE.Tests.EditMode
                 ProfileCatalogState restored = ProfileSaveSerializer.DeserializeCatalog(jsonA);
                 ProfileSaveRecord r = restored.FindById("drakton");
                 Assert.That(r, Is.Not.Null);
-                Assert.That(r.SchemaVersion, Is.EqualTo(6));
+                Assert.That(r.SchemaVersion, Is.EqualTo(ProfileSaveRecord.CurrentSchemaVersion));
                 Assert.That(r.SkillTreeVersion, Is.EqualTo(ProfileSaveRecord.CurrentSkillTreeVersion));
                 Assert.That(r.PendingSkillTreeMigrationNotice, Is.True);
                 Assert.That(r.SkillRanks.Count, Is.EqualTo(0));

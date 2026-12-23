@@ -23,6 +23,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private TextAsset _infectionConfigJson;
         [SerializeField] private TextAsset _sectorCatalogJson;
         [SerializeField] private TextAsset _tradersConfigJson;
+        [SerializeField] private TextAsset _contractsConfigJson;
         [SerializeField] private TextAsset _bunkerAndCraftingConfigJson;
         [SerializeField] private TextAsset _crewAndSkillsConfigJson;
         [SerializeField] private TextAsset _weaponsConfigJson;
@@ -43,6 +44,7 @@ namespace ZSE.Game.Runtime
         private InfectionConfig _infectionConfig;
         private SectorCatalogConfig _sectorCatalog;
         private TraderCatalogConfig _traderCatalog;
+        private ContractCatalogConfig _contractCatalog;
         private BunkerAndCraftingConfig _bunkerConfig;
         private CrewAndSkillsConfig _crewAndSkillsConfig;
         private WeaponCatalogConfig _weaponCatalog;
@@ -70,6 +72,8 @@ namespace ZSE.Game.Runtime
         public InfectionConfig InfectionConfig => _infectionConfig;
         public SectorCatalogConfig SectorCatalog => _sectorCatalog;
         public TraderCatalogConfig TraderCatalog => _traderCatalog;
+        public ContractCatalogConfig ContractCatalog =>
+            _contractCatalog ?? (_contractCatalog = LoadContractCatalogOrFallback());
         public BunkerAndCraftingConfig BunkerConfig => _bunkerConfig;
         public CrewAndSkillsConfig CrewAndSkillsConfig => _crewAndSkillsConfig;
         public WeaponCatalogConfig WeaponCatalog => _weaponCatalog;
@@ -148,6 +152,7 @@ namespace ZSE.Game.Runtime
             _infectionConfig = JsonConfigLoader.LoadInfection(_infectionConfigJson);
             _sectorCatalog = JsonConfigLoader.LoadSectorCatalog(_sectorCatalogJson);
             _traderCatalog = JsonConfigLoader.LoadTraderCatalog(_tradersConfigJson);
+            _contractCatalog = LoadContractCatalogOrFallback();
             _bunkerConfig = JsonConfigLoader.LoadBunkerAndCrafting(_bunkerAndCraftingConfigJson);
             _crewAndSkillsConfig = JsonConfigLoader.LoadCrewAndSkills(_crewAndSkillsConfigJson);
             _coopRaidConfig = JsonConfigLoader.LoadCoopRaidConfig(_coopRaidConfigJson);
@@ -341,6 +346,11 @@ namespace ZSE.Game.Runtime
                 _traderCatalog = JsonConfigLoader.LoadTraderCatalog(_tradersConfigJson);
             }
 
+            if (_contractCatalog == null)
+            {
+                _contractCatalog = LoadContractCatalogOrFallback();
+            }
+
             if (_bunkerConfig == null)
             {
                 _bunkerConfig = JsonConfigLoader.LoadBunkerAndCrafting(_bunkerAndCraftingConfigJson);
@@ -371,7 +381,7 @@ namespace ZSE.Game.Runtime
             CaptureActiveProfileBeforeSwitch();
             ProfileSaveRecord created = _catalog.CreateProfile(displayName, _itemsConfig, DateTime.UtcNow);
             HydrateRuntimeFromActiveProfile();
-            PersistCatalogToDisk("PROFIL GESPEICHERT");
+            SyncActiveProfileFromSessionAndSave("PROFIL GESPEICHERT");
             NotifyStateChanged();
             return created;
         }
@@ -393,7 +403,7 @@ namespace ZSE.Game.Runtime
             }
 
             HydrateRuntimeFromActiveProfile();
-            PersistCatalogToDisk("PROFIL GELADEN");
+            SyncActiveProfileFromSessionAndSave("PROFIL GELADEN");
             NotifyStateChanged();
             return true;
         }
@@ -655,6 +665,143 @@ namespace ZSE.Game.Runtime
             }
 
             return result;
+        }
+
+        public ContractActionResult TryAcceptContract(string contractId)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null || _session.Profile == null)
+            {
+                return new ContractActionResult(
+                    false,
+                    ContractFailureReason.InvalidProfile,
+                    contractId,
+                    string.Empty,
+                    0,
+                    0,
+                    0,
+                    1,
+                    1,
+                    string.Empty,
+                    "Aufträge können nur im Bunker-Hub angenommen werden.");
+            }
+
+            ContractActionResult result = ContractService.TryAcceptContract(
+                _session.Profile,
+                contractId,
+                ContractCatalog);
+
+            if (result.Succeeded)
+            {
+                SyncActiveProfileFromSessionAndSave("AUFTRAG ANGENOMMEN");
+                _coopSession?.SyncLocalProfileToLobby();
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public ContractActionResult TryAbandonContract(string contractId)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null || _session.Profile == null)
+            {
+                return new ContractActionResult(
+                    false,
+                    ContractFailureReason.InvalidProfile,
+                    contractId,
+                    string.Empty,
+                    0,
+                    0,
+                    0,
+                    1,
+                    1,
+                    string.Empty,
+                    "Aufträge können nur im Bunker-Hub abgebrochen werden.");
+            }
+
+            ContractActionResult result = ContractService.TryAbandonContract(
+                _session.Profile,
+                contractId,
+                ContractCatalog);
+
+            if (result.Succeeded)
+            {
+                SyncActiveProfileFromSessionAndSave("AUFTRAG ABGEBROCHEN");
+                _coopSession?.SyncLocalProfileToLobby();
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public ContractActionResult TryClaimContract(string contractId)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null || _session.Profile == null)
+            {
+                return new ContractActionResult(
+                    false,
+                    ContractFailureReason.InvalidProfile,
+                    contractId,
+                    string.Empty,
+                    0,
+                    0,
+                    0,
+                    1,
+                    1,
+                    string.Empty,
+                    "Aufträge können nur im Bunker-Hub abgeschlossen werden.");
+            }
+
+            ContractActionResult result = ContractService.TryClaimContract(
+                _session.Profile,
+                contractId,
+                ContractCatalog,
+                _traderCatalog,
+                _itemsConfig);
+
+            if (result.Succeeded)
+            {
+                SyncActiveProfileFromSessionAndSave(result.RepLeveledUp ? "RUF-AUFSTIEG GESPEICHERT" : "AUFTRAG ABGESCHLOSSEN");
+                _coopSession?.SyncLocalProfileToLobby();
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public bool SetGameplayShowContractTracker(bool show)
+        {
+            InitializeIfNeeded();
+            GameSettingsState next = _gameSettings != null ? _gameSettings.Clone() : GameSettingsState.CreateDefault();
+            if (next.Gameplay == null)
+            {
+                next.Gameplay = GameplaySettingsState.CreateDefault();
+            }
+
+            if (_gameSettings != null && _gameSettings.Gameplay != null && _gameSettings.Gameplay.ShowContractTracker == show)
+            {
+                return show;
+            }
+
+            next.Gameplay.ShowContractTracker = show;
+            next.Normalize();
+            _gameSettings = next;
+
+            if (_settingsStore == null)
+            {
+                _settingsStore = string.IsNullOrWhiteSpace(_customSettingsRootOverride)
+                    ? new GameSettingsStore()
+                    : new GameSettingsStore(_customSettingsRootOverride);
+            }
+
+            _settingsStore.Save(_gameSettings);
+            string hhmm = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+            LastSaveStatusMessage = string.Format(CultureInfo.InvariantCulture, "EINSTELLUNGEN GESPEICHERT · {0}", hhmm);
+            SettingsChanged?.Invoke(_gameSettings);
+            NotifyStateChanged();
+            return _gameSettings.Gameplay.ShowContractTracker;
         }
 
         // Issue #8: Hub Loadout Grid Packing Operations (Stash <-> LoadoutBackpackGrid <-> LoadoutSecureGrid)
@@ -1295,6 +1442,38 @@ namespace ZSE.Game.Runtime
                 _selectedSectorId = ProfileSaveRecord.DefaultSectorId;
                 _selectedTimeOfDay = RaidTimeOfDayPreset.LateAutumnDay;
             }
+
+            if (_session != null && _session.Profile != null)
+            {
+                ContractService.EnsureRepeatableOffersInitialized(_session.Profile, ContractCatalog, _sectorCatalog);
+            }
+        }
+
+        private ContractCatalogConfig LoadContractCatalogOrFallback()
+        {
+            if (_contractsConfigJson != null && !string.IsNullOrWhiteSpace(_contractsConfigJson.text))
+            {
+                return JsonConfigLoader.LoadContractCatalog(_contractsConfigJson);
+            }
+
+            try
+            {
+                string path = System.IO.Path.Combine(Application.dataPath, "_Project", "Data", "contracts.json");
+                if (System.IO.File.Exists(path))
+                {
+                    string json = System.IO.File.ReadAllText(path);
+                    if (ContractCatalogConfig.TryFromJson(json, out ContractCatalogConfig loaded, out _))
+                    {
+                        return loaded;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to read contracts.json from disk; using defaults. {ex.Message}");
+            }
+
+            return ContractCatalogConfig.Default();
         }
 
         private void SyncActiveProfileFromSessionAndSave(string statusLabel)
