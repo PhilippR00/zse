@@ -1,0 +1,742 @@
+{
+  "ticketId": "zse-20261223-231344-b9ee71",
+  "capturedAtUtc": "2026-12-23T23:13:44Z",
+  "appVersion": "0.7.3",
+  "unityVersion": "6000.7.0f1",
+  "platform": "WindowsPlayer",
+  "screenWidth": 1920,
+  "screenHeight": 1080,
+  "displayMode": "FullScreenWindow",
+  "currentFps": 69.852,
+  "timeScale": 1,
+  "uptimeSeconds": 3895.654,
+  "sceneName": "Map02_Altstadt",
+  "gameLoopPhase": "InRaid",
+  "activeScreen": "Raid",
+  "activeHubTab": "",
+  "activeModals": "None",
+  "cursorLockState": "Locked",
+  "cursorVisible": false,
+  "profileName": "Drakton",
+  "credits": 233,
+  "xp": 19257,
+  "raidsPlayed": 12,
+  "extractions": 8,
+  "deaths": 4,
+  "isInfectedInHub": false,
+  "selectedSectorId": "sector_02_altstadt",
+  "selectedSectorName": "Altstadt-Markt & Schule",
+  "selectedTimeOfDay": "LateAutumnDay",
+  "stashItemCount": 23,
+  "bunkerSummary": "WB L2 · Med L1 · Garage L0 · Vehicle:Nein · Crew:1",
+  "isInRaid": true,
+  "isNight": false,
+  "flashlightOn": false,
+  "flashlightBatteryPct": 100,
+  "raidElapsedSeconds": 198.121,
+  "raidRemainingSeconds": 1481.879,
+  "raidKills": 25,
+  "bitesReceived": 2,
+  "raiderHitsReceived": 0,
+  "isSpectating": false,
+  "activeToast": "",
+  "hasPlayerTransform": true,
+  "playerPosition": { "x": 278.836, "y": 14.551, "z": 374.598 },
+  "playerYawDegrees": 261.159,
+  "playerPitchDegrees": 31.748,
+  "playerGrounded": true,
+  "playerSprinting": false,
+  "playerMoveSpeedMultiplier": 1,
+  "hp": 66,
+  "maxHp": 100,
+  "moveStamina": 75.582,
+  "maxMoveStamina": 100,
+  "combatStamina": 100,
+  "maxCombatStamina": 100,
+  "hungerPct": 89.104,
+  "thirstPct": 84.857,
+  "isBleeding": false,
+  "isInfected": false,
+  "infectionRemainingSeconds": 0,
+  "carryWeightKg": 14.84,
+  "maxWeightKg": 28,
+  "encumbranceTier": "Light",
+  "backpackItemCount": 4,
+  "secureItemCount": 0,
+  "activeWeaponSlot": "Melee",
+  "activeWeaponId": "melee_fire_axe",
+  "activeWeaponName": "Feuerwehraxt",
+  "ammoInMag": 37,
+  "ammoReserve": 63,
+  "activeWeaponMods": "Suppressor, Optic, ExtendedMagazine, VerticalGrip, TacticalStock",
+  "currentNoiseMeters": 0,
+  "isReloading": false,
+  "isAiming": false,
+  "zombiesTotal": 164,
+  "zombiesAlive": 128,
+  "zombiesActive": 89,
+  "raidersTotal": 4,
+  "raidersAlive": 0,
+  "lootContainersTotal": 167,
+  "lootContainersOpened": 10,
+  "dynamicDropsCount": 0,
+  "nearestEnemies": [
+    {
+      "name": "Pool_Walker_20022",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 33.534,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 310.839, "y": 10.691, "z": 365.356 },
+      "isActive": true
+    },
+    {
+      "name": "Pool_Runner_20086",
+      "kind": "Zombie:Runner",
+      "state": "IdlePatrol",
+      "distanceMeters": 39.639,
+      "hp": 55,
+      "maxHp": 55,
+      "position": { "x": 250.064, "y": 12.196, "z": 401.763 },
+      "isActive": true
+    },
+    {
+      "name": "StreetPatrol_Walker_02",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 43.868,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 241.56, "y": 11.767, "z": 351.638 },
+      "isActive": true
+    },
+    {
+      "name": "Pool_Walker_20023",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 47.803,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 324.885, "y": 10.711, "z": 362.357 },
+      "isActive": true
+    },
+    {
+      "name": "Walkable_alt_d_m7_DynWalker_01",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 51.07,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 329.444, "y": 11.041, "z": 380.479 },
+      "isActive": true
+    },
+    {
+      "name": "Pool_Walker_20082",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 56.901,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 265.342, "y": 10.691, "z": 319.455 },
+      "isActive": true
+    },
+    {
+      "name": "Pool_Walker_20018",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 57.592,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 257.598, "y": 10.801, "z": 321.196 },
+      "isActive": true
+    },
+    {
+      "name": "Pool_Walker_20074",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 62.215,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 220.045, "y": 11.474, "z": 394.72 },
+      "isActive": true
+    }
+  ],
+  "extractionZones": [
+    {
+      "name": "Marktbrunnen-Alarm (Laut)",
+      "kind": "LoudEarly",
+      "state": "Idle",
+      "distanceMeters": 79.559,
+      "hp": 0,
+      "maxHp": 0,
+      "position": { "x": 306, "y": 9.362, "z": 300 },
+      "isActive": true
+    },
+    {
+      "name": "Nordwall-Tunnel (Ruhig)",
+      "kind": "QuietEdge",
+      "state": "Idle",
+      "distanceMeters": 185.404,
+      "hp": 0,
+      "maxHp": 0,
+      "position": { "x": 306, "y": 15.103, "z": 558 },
+      "isActive": true
+    },
+    {
+      "name": "Kirchplatz-Glocke (Laut)",
+      "kind": "LoudEarly",
+      "state": "Idle",
+      "distanceMeters": 189.639,
+      "hp": 0,
+      "maxHp": 0,
+      "position": { "x": 468, "y": 14.498, "z": 388 },
+      "isActive": true
+    },
+    {
+      "name": "Westtunnel Schulring (Ruhig)",
+      "kind": "QuietEdge",
+      "state": "Idle",
+      "distanceMeters": 242.669,
+      "hp": 0,
+      "maxHp": 0,
+      "position": { "x": 48, "y": 8.377, "z": 300 },
+      "isActive": true
+    }
+  ],
+  "isCoopSession": true,
+  "isNetworkListening": true,
+  "isAuthorityHost": true,
+  "coopTransportMode": "SteamP2pLobby",
+  "steamInitialized": true,
+  "coopLobbyStatus": "Trupp-Einsatz in Altstadt-Markt & Schule gestartet!",
+  "squadMembers": [
+    {
+      "clientId": "0",
+      "name": "Drakton",
+      "lifeState": "Alive",
+      "hp": 66,
+      "position": { "x": 278.836, "y": 13.471, "z": 374.598 },
+      "isHost": true,
+      "isLocal": true
+    },
+    {
+      "clientId": "1",
+      "name": "John",
+      "lifeState": "Alive",
+      "hp": 100,
+      "position": { "x": 279.654, "y": 12.629, "z": 379.678 },
+      "isHost": false,
+      "isLocal": false
+    }
+  ],
+  "totalLogCount": 84,
+  "totalWarningCount": 84,
+  "totalErrorCount": 0,
+  "recentLogs": [
+    {
+      "timestampUtc": "22:18:27.206",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:18:27.207",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:18:27.207",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:18:27.207",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:18:27.207",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:18:27.207",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:18:27.207",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:18:27.207",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:18:27.207",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:18:27.207",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:18:27.207",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:18:27.207",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:25:35.816",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:25:35.816",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:25:35.816",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:25:35.816",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:25:35.816",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:25:35.816",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:25:35.816",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:25:35.816",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:25:35.816",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:25:35.816",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:25:35.816",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:25:35.818",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:38:40.923",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:38:40.923",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:38:40.923",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:38:40.923",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:38:40.923",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:38:40.923",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:38:40.923",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:38:40.923",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:38:40.923",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:38:40.923",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:38:40.923",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:38:40.923",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:40:10.424",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:40:10.424",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:40:10.424",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:40:10.424",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:40:10.424",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:40:10.424",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:40:10.424",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:40:10.424",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:40:10.424",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:40:10.424",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:40:10.424",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:40:10.424",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:41:19.164",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:41:19.164",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:41:19.164",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:41:19.164",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:41:19.164",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:41:19.164",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:41:19.164",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:41:19.164",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:41:19.164",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:41:19.164",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:41:19.164",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:41:19.164",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:56:16.371",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:56:16.371",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:56:16.371",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:56:16.371",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:56:16.371",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:56:16.371",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:56:16.371",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:56:16.371",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:56:16.371",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:56:16.371",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:56:16.371",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "22:56:16.371",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "23:10:25.994",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "23:10:25.994",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "23:10:25.994",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "23:10:25.994",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "23:10:25.994",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "23:10:25.994",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "23:10:25.994",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "23:10:25.994",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "23:10:25.994",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "23:10:25.994",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "23:10:25.994",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "23:10:25.994",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    }
+  ]
+}
