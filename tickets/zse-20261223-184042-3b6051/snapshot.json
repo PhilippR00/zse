@@ -1,0 +1,337 @@
+{
+  "ticketId": "zse-20261223-184042-3b6051",
+  "capturedAtUtc": "2026-12-23T18:40:42Z",
+  "appVersion": "0.7.2",
+  "unityVersion": "6000.7.0f1",
+  "platform": "WindowsPlayer",
+  "screenWidth": 1920,
+  "screenHeight": 1080,
+  "displayMode": "FullScreenWindow",
+  "currentFps": 143.879,
+  "timeScale": 1,
+  "uptimeSeconds": 994.649,
+  "sceneName": "Map01_Lindenstrasse",
+  "gameLoopPhase": "InRaid",
+  "activeScreen": "Raid",
+  "activeHubTab": "",
+  "activeModals": "None",
+  "cursorLockState": "Locked",
+  "cursorVisible": false,
+  "profileName": "Drakton",
+  "credits": 450,
+  "xp": 0,
+  "raidsPlayed": 0,
+  "extractions": 0,
+  "deaths": 0,
+  "isInfectedInHub": false,
+  "selectedSectorId": "sector_01_lindenstrasse",
+  "selectedSectorName": "Lindenstraße",
+  "selectedTimeOfDay": "LateAutumnDay",
+  "stashItemCount": 5,
+  "bunkerSummary": "WB L1 · Med L1 · Garage L0 · Vehicle:Nein · Crew:0",
+  "isInRaid": true,
+  "isNight": false,
+  "flashlightOn": false,
+  "flashlightBatteryPct": 100,
+  "raidElapsedSeconds": 512.011,
+  "raidRemainingSeconds": 987.989,
+  "raidKills": 34,
+  "bitesReceived": 3,
+  "raiderHitsReceived": 0,
+  "isSpectating": false,
+  "activeToast": "",
+  "hasPlayerTransform": true,
+  "playerPosition": { "x": 415.065, "y": 11.921, "z": 269.393 },
+  "playerYawDegrees": 44.693,
+  "playerPitchDegrees": 15.581,
+  "playerGrounded": true,
+  "playerSprinting": false,
+  "playerMoveSpeedMultiplier": 0.899,
+  "hp": 73,
+  "maxHp": 100,
+  "moveStamina": 99.893,
+  "maxMoveStamina": 99.893,
+  "combatStamina": 99.893,
+  "maxCombatStamina": 99.893,
+  "hungerPct": 71.845,
+  "thirstPct": 59.84,
+  "isBleeding": false,
+  "isInfected": false,
+  "infectionRemainingSeconds": 0,
+  "carryWeightKg": 25.082,
+  "maxWeightKg": 28,
+  "encumbranceTier": "Heavy",
+  "backpackItemCount": 13,
+  "secureItemCount": 2,
+  "activeWeaponSlot": "Melee",
+  "activeWeaponId": "melee_fire_axe",
+  "activeWeaponName": "Feuerwehraxt",
+  "ammoInMag": 28,
+  "ammoReserve": 18,
+  "activeWeaponMods": "None",
+  "currentNoiseMeters": 0,
+  "isReloading": false,
+  "isAiming": false,
+  "zombiesTotal": 167,
+  "zombiesAlive": 103,
+  "zombiesActive": 63,
+  "raidersTotal": 14,
+  "raidersAlive": 3,
+  "lootContainersTotal": 146,
+  "lootContainersOpened": 13,
+  "dynamicDropsCount": 5,
+  "nearestEnemies": [
+    {
+      "name": "Walkable_res_se08_acker_n4_DynWalker_01",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 38.153,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 429.06, "y": 10.673, "z": 233.922 },
+      "isActive": true
+    },
+    {
+      "name": "building_kfz_werkstatt_DynRunner_09",
+      "kind": "Zombie:Runner",
+      "state": "IdlePatrol",
+      "distanceMeters": 39.585,
+      "hp": 55,
+      "maxHp": 55,
+      "position": { "x": 406.305, "y": 10.93, "z": 307.984 },
+      "isActive": true
+    },
+    {
+      "name": "Walkable_res_se08_acker_n4_DynWalker_02",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 40.873,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 431.121, "y": 10.673, "z": 231.827 },
+      "isActive": true
+    },
+    {
+      "name": "Pool_Bruiser_20091",
+      "kind": "Zombie:Bruiser",
+      "state": "IdlePatrol",
+      "distanceMeters": 45.383,
+      "hp": 240,
+      "maxHp": 240,
+      "position": { "x": 373.202, "y": 11.011, "z": 251.894 },
+      "isActive": true
+    },
+    {
+      "name": "Pool_Walker_20000",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 46.85,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 437.592, "y": 10.395, "z": 228.342 },
+      "isActive": true
+    },
+    {
+      "name": "building_kfz_werkstatt_DynRunner_04",
+      "kind": "Zombie:Runner",
+      "state": "IdlePatrol",
+      "distanceMeters": 50.921,
+      "hp": 55,
+      "maxHp": 55,
+      "position": { "x": 386.037, "y": 10.994, "z": 311.219 },
+      "isActive": true
+    },
+    {
+      "name": "Pool_Walker_20009",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 52.472,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 368.539, "y": 10.605, "z": 293.618 },
+      "isActive": true
+    },
+    {
+      "name": "Pool_Walker_20018",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 59.144,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 369.109, "y": 11.117, "z": 232.172 },
+      "isActive": true
+    }
+  ],
+  "extractionZones": [
+    {
+      "name": "Linden-Kreuzung Signal (Laut)",
+      "kind": "LoudEarly",
+      "state": "Idle",
+      "distanceMeters": 120.052,
+      "hp": 0,
+      "maxHp": 0,
+      "position": { "x": 298, "y": 11.496, "z": 296 },
+      "isActive": true
+    },
+    {
+      "name": "Gewerbe-Osttunnel (Ruhig)",
+      "kind": "QuietEdge",
+      "state": "Idle",
+      "distanceMeters": 164.548,
+      "hp": 0,
+      "maxHp": 0,
+      "position": { "x": 574, "y": 11.227, "z": 312 },
+      "isActive": true
+    },
+    {
+      "name": "Checkpoint-Sirene Süd (Laut)",
+      "kind": "LoudEarly",
+      "state": "Idle",
+      "distanceMeters": 171.476,
+      "hp": 0,
+      "maxHp": 0,
+      "position": { "x": 296, "y": 10.684, "z": 146 },
+      "isActive": true
+    },
+    {
+      "name": "Nordpark-Tunnel (Ruhig)",
+      "kind": "QuietEdge",
+      "state": "Idle",
+      "distanceMeters": 324.462,
+      "hp": 0,
+      "maxHp": 0,
+      "position": { "x": 298, "y": 12.45, "z": 572 },
+      "isActive": true
+    }
+  ],
+  "isCoopSession": false,
+  "isNetworkListening": false,
+  "isAuthorityHost": true,
+  "coopTransportMode": "SteamP2pLobby",
+  "steamInitialized": true,
+  "coopLobbyStatus": "Solo-Modus aktiv. Starte eine Freunde-Lobby oder tritt per Steam / IP bei.",
+  "squadMembers": [
+    {
+      "clientId": "0",
+      "name": "Drakton",
+      "lifeState": "Alive",
+      "hp": 73,
+      "position": { "x": 415.065, "y": 10.841, "z": 269.393 },
+      "isHost": true,
+      "isLocal": true
+    }
+  ],
+  "totalLogCount": 18,
+  "totalWarningCount": 18,
+  "totalErrorCount": 0,
+  "recentLogs": [
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "18:32:09.904",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    }
+  ]
+}
