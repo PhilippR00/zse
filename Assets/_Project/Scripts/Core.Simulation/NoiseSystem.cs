@@ -19,7 +19,9 @@ namespace ZSE.Core.Simulation
         LoudExtractionAlarm = 4,
         HowlerScream = 5,
         FootstepJump = 6,
-        FootstepLand = 7
+        FootstepLand = 7,
+        TripwireAlarm = 8,
+        RaiderCallout = 9
     }
 
     public readonly struct NoiseEvent

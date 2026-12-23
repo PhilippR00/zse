@@ -32,7 +32,13 @@ namespace ZSE.Tests.Headless
             Assert.That(data, Is.Not.Null);
 
             var config = ItemsAndLoadoutsConfig.FromData(data);
-            Assert.That(config.ItemsById.Count, Is.EqualTo(41));
+            Assert.That(config.ItemsById.Count, Is.EqualTo(42));
+            Assert.That(config.TryGetItem("key_raider_outpost", out ItemDefinition outpostKey), Is.True);
+            Assert.That(outpostKey.IsRaidOnly, Is.True);
+            Assert.That(outpostKey.DiscardOnRaidEnd, Is.True);
+            Assert.That(outpostKey.IsRaidOnlyItem, Is.True);
+            Assert.That(StackTransferRules.FitsSecureContainer(outpostKey), Is.False);
+            Assert.That(config.NightExtractionXpMultiplier, Is.EqualTo(1.25f).Within(0.001f));
             Assert.That(config.TryGetItem("melee_police_baton", out ItemDefinition baton), Is.True);
             Assert.That(baton.Category, Is.EqualTo(ItemCategory.MeleeWeapon));
             Assert.That(baton.GridWidth, Is.EqualTo(1));
@@ -188,6 +194,12 @@ namespace ZSE.Tests.Headless
             Assert.That(config.RaiderMelee.Style, Is.EqualTo(RaiderCombatStyle.MeleeStealth));
             Assert.That(config.RaiderFirearm.AttackNoiseRadiusMeters, Is.GreaterThan(config.RaiderMelee.AttackNoiseRadiusMeters * 3f));
             Assert.That(config.RaiderFirearm.PreferredMinRangeMeters, Is.GreaterThan(config.RaiderMelee.PreferredMinRangeMeters));
+            Assert.That(config.GetRaiderByRole(RaiderRole.Scout).WeaponId, Is.EqualTo("gun_smg_9mm"));
+            Assert.That(config.GetRaiderByRole(RaiderRole.Breacher).WeaponId, Is.EqualTo("gun_shotgun_12g"));
+            Assert.That(config.GetRaiderByRole(RaiderRole.Marksman).WeaponId, Is.EqualTo("gun_dmr_sks"));
+            Assert.That(config.GetRaiderByRole(RaiderRole.Leader).WeaponId, Is.EqualTo("gun_carbine_556"));
+            Assert.That(config.GetRaiderByRole(RaiderRole.Leader).BodyArmorDamageReduction, Is.EqualTo(0.55f).Within(0.001f));
+            Assert.That(config.GetRaiderByRole(RaiderRole.Leader).GuaranteedDropItemId, Is.EqualTo("key_raider_outpost"));
         }
 
         [Test]

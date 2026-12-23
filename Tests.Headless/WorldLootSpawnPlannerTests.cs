@@ -591,10 +591,17 @@ namespace ZSE.Tests.Headless
                 }
             }
 
-            foreach (string validId in itemsCfg.ItemsById.Keys)
+            foreach (KeyValuePair<string, ItemDefinition> entry in itemsCfg.ItemsById)
             {
-                Assert.That(seenLooseItemIds.Contains(validId), Is.True,
-                    $"Item '{validId}' never appeared in loose item spawns across 250 seeds.");
+                if (entry.Value.IsRaidOnlyItem)
+                {
+                    Assert.That(seenLooseItemIds.Contains(entry.Key), Is.False,
+                        $"Raid-only item '{entry.Key}' must never spawn as random loose world loot.");
+                    continue;
+                }
+
+                Assert.That(seenLooseItemIds.Contains(entry.Key), Is.True,
+                    $"Item '{entry.Key}' never appeared in loose item spawns across 250 seeds.");
             }
         }
     }

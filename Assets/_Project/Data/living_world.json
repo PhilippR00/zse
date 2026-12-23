@@ -59,5 +59,15 @@
   "poiSpecialShare": 0.28,
   "exfilGuardRiotShare": 0.22,
   "exfilGuardHowlerShare": 0.12,
-  "loudExfilSurgeSpecialShare": 0.30
+  "loudExfilSurgeSpecialShare": 0.30,
+  "raiderOutpostEnabled": true,
+  "raiderOutpostMinPlayerSpawnDistanceMeters": 90.0,
+  "raiderOutpostMinExfilDistanceMeters": 75.0,
+  "raiderOutpostMinMainPoiDistanceMeters": 35.0,
+  "raiderOutpostCandidatePoolMin": 3,
+  "raiderOutpostCandidatePoolMax": 5,
+  "raiderTripwireNoiseRadiusMeters": 45.0,
+  "raiderRoamingSquadCountMin": 1,
+  "raiderRoamingSquadCountMax": 2,
+  "raiderMaxSpotLights": 5
 }

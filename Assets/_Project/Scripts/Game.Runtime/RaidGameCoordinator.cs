@@ -45,7 +45,7 @@ namespace ZSE.Game.Runtime
         private double _currentRaidElapsedSeconds;
         private int _currentRaidKills;
         private readonly List<ZombieEnemyController> _zombies = new List<ZombieEnemyController>(64);
-        private RaiderEnemyController[] _raiders = Array.Empty<RaiderEnemyController>();
+        private readonly List<RaiderEnemyController> _raiders = new List<RaiderEnemyController>(24);
         private LootContainerInteractable[] _lootContainers = Array.Empty<LootContainerInteractable>();
         private readonly List<LootContainerInteractable> _dynamicLootContainers = new List<LootContainerInteractable>();
         private readonly List<LootContainerInteractable> _worldSeedLootContainers = new List<LootContainerInteractable>();
@@ -153,6 +153,75 @@ namespace ZSE.Game.Runtime
         }
 
         public event Action<float, EnemyArchetype> PlayerBitten;
+        public event Action<string, int, bool> OnOutpostChestOpened;
+        public event Action<RaiderRole, bool> OnRaiderKilled;
+
+        public void RegisterDynamicRaider(RaiderEnemyController raider)
+        {
+            if (raider == null)
+            {
+                return;
+            }
+
+            if (!_raiders.Contains(raider))
+            {
+                _raiders.Add(raider);
+                _cachedNetAuth?.InvalidateSceneEnemyLookups();
+            }
+        }
+
+        public void UnregisterDynamicRaider(RaiderEnemyController raider)
+        {
+            if (raider == null)
+            {
+                return;
+            }
+
+            if (_raiders.Remove(raider))
+            {
+                _cachedNetAuth?.InvalidateSceneEnemyLookups();
+            }
+        }
+
+        public void NotifyOutpostChestOpenedOnHost(string buildingId, int itemStackCount, bool isNight)
+        {
+            if (!IsAuthority)
+            {
+                return;
+            }
+
+            OnOutpostChestOpened?.Invoke(buildingId ?? string.Empty, Math.Max(0, itemStackCount), isNight);
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                _cachedNetAuth.PushRaiderOutpostStateAsHost();
+                _cachedNetAuth.PushEnemyAndLootSnapshot();
+            }
+        }
+
+        public void NotifyRaiderKilledEventOnHost(RaiderRole role, bool isLeader)
+        {
+            if (!IsAuthority)
+            {
+                return;
+            }
+
+            OnRaiderKilled?.Invoke(role, isLeader);
+        }
+
+        public void NotifyTripwireStateChangedOnHost()
+        {
+            if (!IsAuthority)
+            {
+                return;
+            }
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                _cachedNetAuth.PushRaiderOutpostStateAsHost();
+            }
+        }
 
         public bool IsAuthority
         {

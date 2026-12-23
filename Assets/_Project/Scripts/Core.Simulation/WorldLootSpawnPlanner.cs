@@ -237,9 +237,10 @@ namespace ZSE.Core.Simulation
             float worldSizeMeters,
             IReadOnlyList<WorldLootCrateAnchorSpec> crateAnchors,
             IReadOnlyList<WorldLooseItemAnchorSpec> looseAnchors,
-            WorldLootPlanConfig config = null)
+            WorldLootPlanConfig config = null,
+            bool isNight = false)
         {
-            return Plan(seed, worldSizeMeters, crateAnchors, looseAnchors, config, blockedObstacles: null, isPositionClear: null);
+            return Plan(seed, worldSizeMeters, crateAnchors, looseAnchors, config, blockedObstacles: null, isPositionClear: null, isNight: isNight);
         }
 
         public static WorldLootPlanResult Plan(
@@ -249,7 +250,8 @@ namespace ZSE.Core.Simulation
             IReadOnlyList<WorldLooseItemAnchorSpec> looseAnchors,
             WorldLootPlanConfig config,
             IReadOnlyList<WorldObb2D> blockedObstacles,
-            Func<SimVector3, LooseItemZoneKind, float, bool> isPositionClear = null)
+            Func<SimVector3, LooseItemZoneKind, float, bool> isPositionClear = null,
+            bool isNight = false)
         {
             WorldLootPlanConfig cfg = config ?? new WorldLootPlanConfig();
             float effectiveWorldSize = worldSizeMeters > 0f ? worldSizeMeters : 600f;
@@ -260,7 +262,7 @@ namespace ZSE.Core.Simulation
             uint loosePosRng = DeterministicRng.MixSeed(seed, 0x5051710Bu);
             uint looseRollRng = DeterministicRng.MixSeed(seed, 0x17E32011u);
 
-            List<PlannedWorldCrateSpawn> plannedCrates = PlanOutdoorCrates(ref crateRng, halfWorld, crateAnchors, cfg);
+            List<PlannedWorldCrateSpawn> plannedCrates = PlanOutdoorCrates(ref crateRng, halfWorld, crateAnchors, cfg, isNight);
             List<PlannedLooseItemSpawn> plannedLoose = PlanLooseItems(
                 ref looseSelectRng,
                 ref loosePosRng,
@@ -269,7 +271,8 @@ namespace ZSE.Core.Simulation
                 looseAnchors,
                 cfg,
                 blockedObstacles,
-                isPositionClear);
+                isPositionClear,
+                isNight);
 
             return new WorldLootPlanResult(plannedCrates, plannedLoose);
         }
@@ -318,7 +321,8 @@ namespace ZSE.Core.Simulation
             ref uint rng,
             float halfWorld,
             IReadOnlyList<WorldLootCrateAnchorSpec> crateAnchors,
-            WorldLootPlanConfig cfg)
+            WorldLootPlanConfig cfg,
+            bool isNight)
         {
             var result = new List<PlannedWorldCrateSpawn>();
             List<WorldLootCrateAnchorSpec> unique = DeduplicateAndSortCrates(crateAnchors);
@@ -411,12 +415,23 @@ namespace ZSE.Core.Simulation
             for (int i = 0; i < selected.Count; i++)
             {
                 WorldLootCrateAnchorSpec anchor = selected[i];
+                bool isSecret = anchor.Archetype == OutdoorCacheArchetype.SecretHighTier;
+                int effectiveTier = isNight &&
+                                    (isSecret ||
+                                     anchor.Archetype == OutdoorCacheArchetype.ForestCamp ||
+                                     anchor.Archetype == OutdoorCacheArchetype.Industrial)
+                    ? anchor.SectorRiskTier + 1
+                    : anchor.SectorRiskTier;
                 WeightedLootEntry[] table = GetCrateLootTable(anchor.Archetype);
-                WeightedLootEntry rolled = RollWeightedEntry(table, anchor.SectorRiskTier, ref rng);
+                WeightedLootEntry rolled = RollWeightedEntry(table, effectiveTier, ref rng);
                 int qty = NextIntInclusive(ref rng, rolled.MinQuantity, rolled.MaxQuantity);
+                if (isNight && (isSecret || IsHighTierAmmo(rolled.ItemId)) && qty >= 2)
+                {
+                    qty = (int)Math.Round(qty * 1.25f, MidpointRounding.AwayFromZero);
+                }
+
                 string crateKind = ResolveCrateKind(anchor.Archetype, rolled.ItemId);
                 bool preferSecure = IsSecurePreferred(rolled.ItemId);
-                bool isSecret = anchor.Archetype == OutdoorCacheArchetype.SecretHighTier;
 
                 result.Add(new PlannedWorldCrateSpawn(
                     CrateSpawnSlotBase + i,
@@ -636,7 +651,8 @@ namespace ZSE.Core.Simulation
             IReadOnlyList<WorldLooseItemAnchorSpec> looseAnchors,
             WorldLootPlanConfig cfg,
             IReadOnlyList<WorldObb2D> blockedObstacles,
-            Func<SimVector3, LooseItemZoneKind, float, bool> isPositionClear)
+            Func<SimVector3, LooseItemZoneKind, float, bool> isPositionClear,
+            bool isNight)
         {
             var result = new List<PlannedLooseItemSpawn>();
             List<WorldLooseItemAnchorSpec> unique = DeduplicateAndSortLoose(looseAnchors);
@@ -707,9 +723,19 @@ namespace ZSE.Core.Simulation
             {
                 ResolvedLooseSlot slot = selected[i];
                 WorldLooseItemAnchorSpec anchor = slot.Anchor;
+                int effectiveTier = isNight &&
+                                    (anchor.ZoneKind == LooseItemZoneKind.OutdoorForest ||
+                                     anchor.ZoneKind == LooseItemZoneKind.OutdoorIndustrial)
+                    ? anchor.SectorRiskTier + 1
+                    : anchor.SectorRiskTier;
                 WeightedLootEntry[] table = GetLooseLootTable(anchor.ZoneKind);
-                WeightedLootEntry rolled = RollWeightedEntry(table, anchor.SectorRiskTier, ref rollRng);
+                WeightedLootEntry rolled = RollWeightedEntry(table, effectiveTier, ref rollRng);
                 int qty = NextIntInclusive(ref rollRng, rolled.MinQuantity, rolled.MaxQuantity);
+                if (isNight && IsHighTierAmmo(rolled.ItemId) && qty >= 2)
+                {
+                    qty = (int)Math.Round(qty * 1.25f, MidpointRounding.AwayFromZero);
+                }
+
                 bool preferSecure = IsSecurePreferred(rolled.ItemId);
 
                 result.Add(new PlannedLooseItemSpawn(
@@ -982,6 +1008,14 @@ namespace ZSE.Core.Simulation
         {
             return string.Equals(itemId, "med_antidote", StringComparison.Ordinal) ||
                    (itemId != null && itemId.StartsWith("mod_", StringComparison.Ordinal));
+        }
+
+        private static bool IsHighTierAmmo(string itemId)
+        {
+            return string.Equals(itemId, "ammo_12g", StringComparison.Ordinal) ||
+                   string.Equals(itemId, "ammo_556", StringComparison.Ordinal) ||
+                   string.Equals(itemId, "ammo_762", StringComparison.Ordinal) ||
+                   string.Equals(itemId, "ammo_308", StringComparison.Ordinal);
         }
 
         private static WeightedLootEntry[] GetCrateLootTable(OutdoorCacheArchetype archetype)
