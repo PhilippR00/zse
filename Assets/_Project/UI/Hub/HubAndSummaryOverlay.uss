@@ -374,7 +374,7 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     padding: 8px 12px;
     margin-bottom: 10px;
     flex-direction: column;
-    flex-shrink: 1;
+    flex-shrink: 0;
 }
 
 .summary-contracts-list {
@@ -385,8 +385,10 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding: 5px 8px;
+    padding: 4px 9px;
     margin-bottom: 4px;
+    min-height: 28px;
+    flex-shrink: 0;
     background-color: var(--zse-surface-card-alt);
     border-width: 1px 1px 1px 2px;
     border-top-color: var(--zse-border-subtle);
@@ -411,24 +413,31 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
 }
 
 .summary-contract-copy {
-    flex-direction: column;
+    flex-direction: row;
+    align-items: center;
     flex-grow: 1;
     flex-shrink: 1;
     min-width: 0;
     margin-right: var(--zse-space-3);
+    overflow: hidden;
 }
 
 .summary-contract-title {
     color: var(--zse-text-primary);
     font-size: var(--zse-font-base);
     -unity-font-style: bold;
-    white-space: normal;
+    flex-shrink: 0;
+    margin-right: 10px;
 }
 
 .summary-contract-obj {
     color: var(--zse-text-secondary);
     font-size: var(--zse-font-sm);
-    white-space: normal;
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .summary-contract-pill {

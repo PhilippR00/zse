@@ -297,7 +297,7 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 .compass-viewport {
     position: relative;
     width: 340px;
-    height: 46px;
+    height: 52px;
     background-color: var(--zse-overlay-75);
     border-top-width: 1px;
     border-bottom-width: 1px;
@@ -360,7 +360,7 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 
 .compass-poi-marker {
     position: absolute;
-    top: 15px;
+    top: 16px;
     padding: 0 4px;
     border-radius: var(--zse-radius-xs);
     font-size: 9px;
@@ -376,7 +376,7 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 
 .compass-exfil-marker {
     position: absolute;
-    bottom: 1px;
+    bottom: 2px;
     padding: 0 3px;
     border-radius: var(--zse-radius-xs);
     font-size: 9px;
