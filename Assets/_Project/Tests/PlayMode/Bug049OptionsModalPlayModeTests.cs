@@ -258,7 +258,33 @@ namespace ZSE.Tests.PlayMode
             Button resetBtn = ctrl.Root.Q<Button>("options-controls-mouse-sens-reset-btn");
             Assert.That(sensField.value, Is.EqualTo("1.00"));
             Assert.That(sensField.worldBound.xMax, Is.LessThanOrEqualTo(resetBtn.worldBound.xMin + 1f));
-            Assert.That(ctrl.Root.Q("options-keybinds-table"), Is.Not.Null);
+            VisualElement keybindsTable = ctrl.Root.Q("options-keybinds-table");
+            Assert.That(keybindsTable, Is.Not.Null);
+            VisualElement keybindGrid = keybindsTable.Q(className: "options-keybind-grid");
+            Assert.That(keybindGrid, Is.Not.Null);
+            VisualElement jumpKeybindItem = null;
+            Label jumpKeyBadge = null;
+            Label jumpKeyAction = null;
+            foreach (VisualElement item in keybindGrid.Query(className: "options-keybind-item").ToList())
+            {
+                Label badge = item.Q<Label>(className: "options-key-badge");
+                Label action = item.Q<Label>(className: "options-key-action");
+                if (badge != null && action != null &&
+                    string.Equals(badge.text, "LEERTASTE", StringComparison.Ordinal) &&
+                    string.Equals(action.text, "Springen", StringComparison.Ordinal))
+                {
+                    jumpKeybindItem = item;
+                    jumpKeyBadge = badge;
+                    jumpKeyAction = action;
+                    break;
+                }
+            }
+            Assert.That(jumpKeybindItem, Is.Not.Null, "Tastenbelegung im OptionsModal muss 'LEERTASTE' · 'Springen' enthalten.");
+            Assert.That(jumpKeybindItem.layout.width, Is.GreaterThan(0f));
+            Assert.That(jumpKeybindItem.layout.height, Is.GreaterThan(0f));
+            Assert.That(jumpKeyBadge.layout.width, Is.GreaterThan(0f));
+            Assert.That(jumpKeyAction.layout.width, Is.GreaterThan(0f));
+            Assert.That(jumpKeyBadge.worldBound.xMax, Is.LessThanOrEqualTo(jumpKeyAction.worldBound.xMin + 1f));
 
             sensField.value = "1,75";
             Assert.That(ctrl.CommitMouseSensitivityInput(), Is.True);

@@ -17,7 +17,9 @@ namespace ZSE.Core.Simulation
         MeleeSwing = 2,
         Gunshot = 3,
         LoudExtractionAlarm = 4,
-        HowlerScream = 5
+        HowlerScream = 5,
+        FootstepJump = 6,
+        FootstepLand = 7
     }
 
     public readonly struct NoiseEvent

@@ -64,6 +64,12 @@ namespace ZSE.Core.Simulation
         public float sprintNoiseRadiusMeters = 15.0f;
         public float sprintNoiseIntensity = 0.62f;
         public float footstepNoiseIntervalSeconds = 0.55f;
+        public float jumpStaminaCost = 18.0f;
+        public float jumpCooldownSeconds = 0.25f;
+        public float jumpNoiseRadiusMeters = 8.0f;
+        public float jumpNoiseIntensity = 0.38f;
+        public float landNoiseRadiusMeters = 11.5f;
+        public float landNoiseIntensity = 0.52f;
         public float headshotDamageMultiplier = 1.75f;
         public MeleeWeaponConfigData melee = new MeleeWeaponConfigData();
         public FirearmWeaponConfigData firearm = new FirearmWeaponConfigData();
@@ -71,6 +77,13 @@ namespace ZSE.Core.Simulation
 
     public sealed class CombatAndNoiseConfig
     {
+        public const float DefaultJumpStaminaCost = 18.0f;
+        public const float DefaultJumpCooldownSeconds = 0.25f;
+        public const float DefaultJumpNoiseRadiusMeters = 8.0f;
+        public const float DefaultJumpNoiseIntensity = 0.38f;
+        public const float DefaultLandNoiseRadiusMeters = 11.5f;
+        public const float DefaultLandNoiseIntensity = 0.52f;
+
         public int PlayerMaxHp { get; }
         public float PlayerMaxMoveStamina { get; }
         public float SprintStaminaPerSecond { get; }
@@ -85,6 +98,12 @@ namespace ZSE.Core.Simulation
         public float SprintNoiseRadiusMeters { get; }
         public float SprintNoiseIntensity { get; }
         public float FootstepNoiseIntervalSeconds { get; }
+        public float JumpStaminaCost { get; }
+        public float JumpCooldownSeconds { get; }
+        public float JumpNoiseRadiusMeters { get; }
+        public float JumpNoiseIntensity { get; }
+        public float LandNoiseRadiusMeters { get; }
+        public float LandNoiseIntensity { get; }
         public float HeadshotDamageMultiplier { get; }
 
         public string MeleeWeaponId { get; }
@@ -142,6 +161,20 @@ namespace ZSE.Core.Simulation
             SprintNoiseRadiusMeters = Math.Max(0f, data.sprintNoiseRadiusMeters);
             SprintNoiseIntensity = Math.Clamp(data.sprintNoiseIntensity, 0f, 1f);
             FootstepNoiseIntervalSeconds = Math.Max(0.1f, data.footstepNoiseIntervalSeconds);
+            JumpStaminaCost = SimMath.IsFinite(data.jumpStaminaCost) && data.jumpStaminaCost > 0f
+                ? data.jumpStaminaCost
+                : DefaultJumpStaminaCost;
+            JumpCooldownSeconds = SimMath.IsFinite(data.jumpCooldownSeconds) && data.jumpCooldownSeconds >= 0f
+                ? Math.Clamp(data.jumpCooldownSeconds, 0f, 5.0f)
+                : DefaultJumpCooldownSeconds;
+            JumpNoiseRadiusMeters = SimMath.IsFinite(data.jumpNoiseRadiusMeters) && data.jumpNoiseRadiusMeters >= 0f
+                ? data.jumpNoiseRadiusMeters
+                : DefaultJumpNoiseRadiusMeters;
+            JumpNoiseIntensity = SimMath.ClampFinite(data.jumpNoiseIntensity, 0f, 1f, DefaultJumpNoiseIntensity);
+            LandNoiseRadiusMeters = SimMath.IsFinite(data.landNoiseRadiusMeters) && data.landNoiseRadiusMeters >= 0f
+                ? data.landNoiseRadiusMeters
+                : DefaultLandNoiseRadiusMeters;
+            LandNoiseIntensity = SimMath.ClampFinite(data.landNoiseIntensity, 0f, 1f, DefaultLandNoiseIntensity);
             HeadshotDamageMultiplier = SimMath.IsFinite(data.headshotDamageMultiplier)
                 ? Math.Max(1.0f, data.headshotDamageMultiplier)
                 : CombatImpactRules.DefaultHeadshotDamageMultiplier;
@@ -207,6 +240,99 @@ namespace ZSE.Core.Simulation
     public static class LegStaminaRules
     {
         public const float SprintEndThreshold = 0.01f;
+        public const float MinLandNoiseImpactSpeedMps = 1.5f;
+        public const float ReferenceLandImpactSpeedMps = 6.434283f; // sqrt(2 * 18 * 1.15)
+        public const float MinLandNoiseRadiusScale = 0.35f;
+        public const float MaxLandNoiseRadiusScale = 2.0f;
+        public const float MinLandNoiseIntensityScale = 0.35f;
+        public const float MaxLandNoiseIntensityScale = 1.75f;
+
+        /// <summary>Computes the effective leg-stamina cost of a jump, sanitized and clamped > 0.</summary>
+        public static float ComputeEffectiveJumpStaminaCost(
+            CombatAndNoiseConfig config,
+            float carryWeightStaminaMultiplier = 1.0f,
+            float jumpStaminaCostMultiplier = 1.0f)
+        {
+            if (config == null)
+            {
+                return 0f;
+            }
+
+            float baseCost = SimMath.IsFinite(config.JumpStaminaCost) && config.JumpStaminaCost > 0f
+                ? config.JumpStaminaCost
+                : CombatAndNoiseConfig.DefaultJumpStaminaCost;
+            float weightMul = SimMath.ClampFinite(carryWeightStaminaMultiplier, 0.5f, 10.0f, 1.0f);
+            float skillMul = SimMath.ClampFinite(jumpStaminaCostMultiplier, 0.40f, 1.0f, 1.0f);
+            float effective = baseCost * weightMul * skillMul;
+            return SimMath.IsFinite(effective) && effective > 0.01f ? effective : 0.01f;
+        }
+
+        /// <summary>
+        /// Single deterministic jump stamina consumption rule shared by local/Host (<see cref="PlayerCombatState"/>),
+        /// Co-op Client prediction, and Host-authoritative remote participants (<see cref="CoopRaidParticipantSystem"/>).
+        /// </summary>
+        public static bool TryConsumeJump(
+            CombatAndNoiseConfig config,
+            bool isAlive,
+            float carryWeightStaminaMultiplier,
+            float jumpStaminaCostMultiplier,
+            float regenDelayMultiplier,
+            ref float currentStamina,
+            ref float regenDelayRemaining,
+            ref float jumpCooldownRemaining)
+        {
+            if (config == null || !isAlive)
+            {
+                return false;
+            }
+
+            if (SimMath.IsFinite(jumpCooldownRemaining) && jumpCooldownRemaining > 0f)
+            {
+                return false;
+            }
+
+            float current = SimMath.ClampFinite(currentStamina, 0f, float.MaxValue, 0f);
+            float effectiveCost = ComputeEffectiveJumpStaminaCost(config, carryWeightStaminaMultiplier, jumpStaminaCostMultiplier);
+            if (current < effectiveCost)
+            {
+                return false;
+            }
+
+            float delayMul = SimMath.ClampFinite(regenDelayMultiplier, 0.1f, 2.0f, 1.0f);
+            currentStamina = Math.Max(0f, current - effectiveCost);
+            regenDelayRemaining = config.MoveStaminaRegenDelaySeconds * delayMul;
+            jumpCooldownRemaining = Math.Max(0f, config.JumpCooldownSeconds);
+            return true;
+        }
+
+        /// <summary>
+        /// Computes landing noise radius and intensity scaled by downward impact speed relative to a normal jump
+        /// (<see cref="ReferenceLandImpactSpeedMps"/>) and the player's movement noise multiplier.
+        /// Ignores NaN, negative, and tiny impacts below <see cref="MinLandNoiseImpactSpeedMps"/>.
+        /// </summary>
+        public static bool TryComputeLandingNoise(
+            CombatAndNoiseConfig config,
+            float impactSpeedMps,
+            float movementNoiseRadiusMultiplier,
+            out float radiusMeters,
+            out float intensity)
+        {
+            radiusMeters = 0f;
+            intensity = 0f;
+            if (config == null || !SimMath.IsFinite(impactSpeedMps) || impactSpeedMps < MinLandNoiseImpactSpeedMps)
+            {
+                return false;
+            }
+
+            float speedRatio = impactSpeedMps / ReferenceLandImpactSpeedMps;
+            float radiusScale = Math.Clamp(speedRatio, MinLandNoiseRadiusScale, MaxLandNoiseRadiusScale);
+            float intensityScale = Math.Clamp(0.45f + (0.55f * speedRatio), MinLandNoiseIntensityScale, MaxLandNoiseIntensityScale);
+            float moveNoiseMul = SimMath.ClampFinite(movementNoiseRadiusMultiplier, 0.45f, 1.0f, 1.0f);
+
+            radiusMeters = Math.Max(0f, config.LandNoiseRadiusMeters * radiusScale * moveNoiseMul);
+            intensity = Math.Clamp(config.LandNoiseIntensity * intensityScale, 0f, 1f);
+            return true;
+        }
 
         /// <summary>Advances one sprint/regen step and returns whether the player is actually sprinting.</summary>
         public static bool Step(
@@ -278,6 +404,8 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class PlayerCombatState
     {
+        public const float AirborneSpreadMultiplier = 1.40f;
+
         private const int UnarmedFallbackDamage = 14;
         private const float UnarmedFallbackRange = 1.9f;
 
@@ -312,6 +440,7 @@ namespace ZSE.Core.Simulation
         public float EffectiveMaxCombatStamina { get; private set; }
         public float CurrentCombatStamina { get; private set; }
         public float SprintStaminaCostMultiplier { get; private set; } = 1.0f;
+        public float JumpCooldownRemaining { get; private set; }
         public PlayerProgressionModifiers ProgressionModifiers { get; private set; } = PlayerProgressionModifiers.Identity;
         public bool IsSprinting { get; private set; }
 
@@ -357,6 +486,7 @@ namespace ZSE.Core.Simulation
             EffectiveMaxMoveStamina = Config.PlayerMaxMoveStamina;
             EffectiveMaxCombatStamina = Config.PlayerMaxCombatStamina;
             SprintStaminaCostMultiplier = 1.0f;
+            JumpCooldownRemaining = 0f;
             ProgressionModifiers = PlayerProgressionModifiers.Identity;
             CurrentHp = Config.PlayerMaxHp;
             CurrentMoveStamina = Config.PlayerMaxMoveStamina;
@@ -893,7 +1023,7 @@ namespace ZSE.Core.Simulation
             return triggerPressedThisFrame;
         }
 
-        public float GetEffectiveSpreadDegrees(float adsBlend01, bool isCrouching = false)
+        public float GetEffectiveSpreadDegrees(float adsBlend01, bool isCrouching = false, bool isAirborne = false)
         {
             if (ActiveSlot != ActiveWeaponSlot.Firearm || !HasFirearm)
             {
@@ -904,7 +1034,8 @@ namespace ZSE.Core.Simulation
             float baseSpread = _firearmStats.SpreadHipDegrees + ((_firearmStats.SpreadAdsDegrees - _firearmStats.SpreadHipDegrees) * t);
             WeaponFireMode mode = _firearmStats.NormalizeFireMode(_activeFireMode);
             float crouchMul = isCrouching ? _firearmStats.CrouchSpreadMultiplier : 1.0f;
-            return Math.Max(0f, (baseSpread * _firearmStats.GetEffectiveSpreadMultiplier(mode) * crouchMul) + _currentSpreadBloomDegrees);
+            float airborneMul = isAirborne ? AirborneSpreadMultiplier : 1.0f;
+            return Math.Max(0f, ((baseSpread * _firearmStats.GetEffectiveSpreadMultiplier(mode) * crouchMul) + _currentSpreadBloomDegrees) * airborneMul);
         }
 
         public float GetEffectiveRecoilScale(float adsBlend01, bool isCrouching = false)
@@ -931,13 +1062,115 @@ namespace ZSE.Core.Simulation
             };
         }
 
+        public float ComputeEffectiveJumpStaminaCost()
+        {
+            return LegStaminaRules.ComputeEffectiveJumpStaminaCost(
+                Config,
+                SprintStaminaCostMultiplier,
+                ProgressionModifiers != null ? ProgressionModifiers.JumpStaminaCostMultiplier : 1.0f);
+        }
+
+        public bool TryJump(SimVector3 position, NoiseEventBus noiseBus)
+        {
+            float stamina = CurrentMoveStamina;
+            float delay = _moveStaminaRegenDelayRemaining;
+            float cooldown = JumpCooldownRemaining;
+            PlayerProgressionModifiers mods = ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
+
+            bool jumped = LegStaminaRules.TryConsumeJump(
+                Config,
+                !IsDead,
+                SprintStaminaCostMultiplier,
+                mods.JumpStaminaCostMultiplier,
+                mods.LegStaminaRegenDelayMultiplier,
+                ref stamina,
+                ref delay,
+                ref cooldown);
+            if (!jumped)
+            {
+                return false;
+            }
+
+            CurrentMoveStamina = stamina;
+            _moveStaminaRegenDelayRemaining = delay;
+            JumpCooldownRemaining = cooldown;
+            IsSprinting = false;
+            _wasSprinting = false;
+
+            EmitNoise(
+                noiseBus,
+                position,
+                Config.JumpNoiseRadiusMeters * mods.MovementNoiseRadiusMultiplier,
+                Config.JumpNoiseIntensity,
+                NoiseSourceType.FootstepJump);
+            return true;
+        }
+
+        public bool TryJumpPrediction()
+        {
+            float stamina = CurrentMoveStamina;
+            float delay = _moveStaminaRegenDelayRemaining;
+            float cooldown = JumpCooldownRemaining;
+            PlayerProgressionModifiers mods = ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
+
+            bool jumped = LegStaminaRules.TryConsumeJump(
+                Config,
+                !IsDead,
+                SprintStaminaCostMultiplier,
+                mods.JumpStaminaCostMultiplier,
+                mods.LegStaminaRegenDelayMultiplier,
+                ref stamina,
+                ref delay,
+                ref cooldown);
+            if (!jumped)
+            {
+                return false;
+            }
+
+            CurrentMoveStamina = stamina;
+            _moveStaminaRegenDelayRemaining = delay;
+            JumpCooldownRemaining = cooldown;
+            IsSprinting = false;
+            _wasSprinting = false;
+            return true;
+        }
+
+        public bool NotifyLanded(SimVector3 position, float impactSpeedMps, NoiseEventBus noiseBus)
+        {
+            if (IsDead)
+            {
+                return false;
+            }
+
+            PlayerProgressionModifiers mods = ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
+            if (!LegStaminaRules.TryComputeLandingNoise(
+                    Config,
+                    impactSpeedMps,
+                    mods.MovementNoiseRadiusMultiplier,
+                    out float radiusMeters,
+                    out float intensity))
+            {
+                return false;
+            }
+
+            _footstepNoiseTimer = Config.FootstepNoiseIntervalSeconds;
+            EmitNoise(
+                noiseBus,
+                position,
+                radiusMeters,
+                intensity,
+                NoiseSourceType.FootstepLand);
+            return true;
+        }
+
         public bool Tick(
             double deltaSeconds,
             bool isMoving,
             bool wantsSprint,
             SimVector3 position,
             NoiseEventBus noiseBus,
-            bool isCrouching = false)
+            bool isCrouching = false,
+            bool isGrounded = true)
         {
             if (double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) || deltaSeconds <= 0.0)
             {
@@ -951,6 +1184,7 @@ namespace ZSE.Core.Simulation
             {
                 IsSprinting = false;
                 _wasSprinting = false;
+                JumpCooldownRemaining = 0f;
                 _burstShotsRemaining = 0;
                 MoveSlowRemainingSeconds = 0f;
                 _moveSlowMultiplier = 1.0f;
@@ -958,6 +1192,11 @@ namespace ZSE.Core.Simulation
             }
 
             float dt = (float)deltaSeconds;
+
+            if (JumpCooldownRemaining > 0f)
+            {
+                JumpCooldownRemaining = Math.Max(0f, JumpCooldownRemaining - dt);
+            }
 
             if (MoveSlowRemainingSeconds > 0f)
             {
@@ -996,7 +1235,7 @@ namespace ZSE.Core.Simulation
             }
 
             // 1) Movement / Leg Stamina (Sprint — affected by carry weight multiplier; Combat/Arm stamina stays independent)
-            StepLegStamina(dt, isMoving, wantsSprint);
+            StepLegStamina(dt, isMoving, wantsSprint, isGrounded);
 
             // 2) Combat / Arm Stamina (independent regeneration, unaffected by carry weight)
             CurrentCombatStamina = RegeneratePool(
@@ -1006,8 +1245,8 @@ namespace ZSE.Core.Simulation
                 dt,
                 ref _combatStaminaRegenDelayRemaining);
 
-            // 3) Footstep noise cadence
-            if (isMoving)
+            // 3) Footstep noise cadence (grounded only)
+            if (isGrounded && isMoving)
             {
                 _footstepNoiseTimer -= dt;
                 if (_footstepNoiseTimer <= 0f)
@@ -1058,10 +1297,10 @@ namespace ZSE.Core.Simulation
 
         /// <summary>
         /// Issue #38: Co-op Client-side sprint prediction. Runs ONLY the deterministic leg-stamina sprint rule
-        /// (drain, hysteresis, regen delay) without reload/noise/combat simulation, so a non-authoritative Client
+        /// (drain, hysteresis, regen delay, jump cooldown) without reload/noise/combat simulation, so a non-authoritative Client
         /// can no longer sprint forever. The Host-replicated LegStamina still overwrites the pool every snapshot.
         /// </summary>
-        public bool TickLocomotionPrediction(double deltaSeconds, bool isMoving, bool wantsSprint)
+        public bool TickLocomotionPrediction(double deltaSeconds, bool isMoving, bool wantsSprint, bool isGrounded = true)
         {
             if (double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) || deltaSeconds <= 0.0)
             {
@@ -1072,14 +1311,21 @@ namespace ZSE.Core.Simulation
             {
                 IsSprinting = false;
                 _wasSprinting = false;
+                JumpCooldownRemaining = 0f;
                 return false;
             }
 
-            StepLegStamina((float)deltaSeconds, isMoving, wantsSprint);
+            float dt = (float)deltaSeconds;
+            if (JumpCooldownRemaining > 0f)
+            {
+                JumpCooldownRemaining = Math.Max(0f, JumpCooldownRemaining - dt);
+            }
+
+            StepLegStamina(dt, isMoving, wantsSprint, isGrounded);
             return IsSprinting;
         }
 
-        private void StepLegStamina(float dt, bool isMoving, bool wantsSprint)
+        private void StepLegStamina(float dt, bool isMoving, bool wantsSprint, bool isGrounded = true)
         {
             float stamina = CurrentMoveStamina;
             float delay = _moveStaminaRegenDelayRemaining;
@@ -1088,7 +1334,7 @@ namespace ZSE.Core.Simulation
                 Config,
                 dt,
                 isMoving,
-                wantsSprint,
+                isGrounded && wantsSprint,
                 EffectiveMaxMoveStamina,
                 Math.Max(0.1f, SprintStaminaCostMultiplier) * ProgressionModifiers.SprintStaminaDrainMultiplier,
                 ref stamina,
@@ -1358,6 +1604,8 @@ namespace ZSE.Core.Simulation
             {
                 CancelReload();
                 IsSprinting = false;
+                _wasSprinting = false;
+                JumpCooldownRemaining = 0f;
             }
 
             return before - CurrentHp;

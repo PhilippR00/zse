@@ -450,6 +450,209 @@ namespace ZSE.Tests.PlayMode
             UnityEngine.Object.Destroy(camGo);
         }
 
+        [UnityTest]
+        public IEnumerator CharacterTab_StealthAndSurvival_JumpStaminaSkills_DossierBonus_AndLayoutWork()
+        {
+            var (camGo, hubGo, ui, pr) = CreateHubUi();
+            yield return null;
+            SetPanelRenderer(pr);
+            simulate.FrameUpdate();
+
+            var itemsCfg = ItemsAndLoadoutsConfig.Default();
+            var sectorsCfg = SectorCatalogConfig.Default();
+            var tradersCfg = TraderCatalogConfig.Default();
+            var bunkerCfg = BunkerAndCraftingConfig.Default();
+            var csCfg = CrewAndSkillsConfig.Default();
+
+            var catalog = new ProfileCatalogState();
+            ProfileSaveRecord profileRec = catalog.CreateProfile("JumpStaminaTester", itemsCfg, new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc));
+            HubRaidSession session = catalog.ApplyProfileToSession(profileRec, itemsCfg);
+            session.ConfigureCrewAndSkills(csCfg);
+            session.Profile.AddXp(csCfg.LevelCurve.GetTotalXpForLevel(20)); // Plenty of SP for Tier I-III
+
+            void RefreshUi()
+            {
+                catalog.UpdateProfileFromSession(
+                    profileRec.ProfileId,
+                    session,
+                    itemsCfg.CreateDefaultLoadoutSelection(),
+                    ui.SelectedSectorId,
+                    RaidTimeOfDayPreset.LateAutumnDay,
+                    DateTime.UtcNow);
+                ui.ApplyState(catalog, session, sectorsCfg, 200, tradersCfg, bunkerCfg, csCfg);
+            }
+
+            ui.SkillAllocateRequested += skillId =>
+            {
+                SkillActionResult res = SkillTreeSystem.TryAllocateSkill(session.Profile, skillId, csCfg);
+                Assert.That(res.Succeeded, Is.True, res.MessageDe);
+                RefreshUi();
+            };
+
+            ui.SetMainMenuVisible(false);
+            RefreshUi();
+            simulate.FrameUpdate();
+            ClickButton(rootVisualElement.Q<Button>("tab-character"));
+            simulate.FrameUpdate();
+            ClickButton(rootVisualElement.Q<Button>("skill-tab-stealth"));
+            simulate.FrameUpdate();
+
+            Assert.That(ui.ActiveSkillDiscipline, Is.EqualTo(SkillDiscipline.StealthAndSurvival));
+
+            // Rank 0 previews on both skills already list Sprung-Stamina
+            Label economyPreview = rootVisualElement.Q<Label>("skill-preview-skill_stamina_economy");
+            Label secondWindPreview = rootVisualElement.Q<Label>("skill-preview-skill_second_wind");
+            Assert.That(economyPreview, Is.Not.Null);
+            Assert.That(secondWindPreview, Is.Not.Null);
+            Assert.That(economyPreview.text, Does.Contain("Sprung-Stamina"));
+            Assert.That(secondWindPreview.text, Does.Contain("Sprung-Stamina"));
+            AssertSkillCardLayoutClean("skill_stamina_economy");
+            AssertSkillCardLayoutClean("skill_second_wind");
+
+            // Invest 4/4 in Ausdauer-Ökonomie -> dossier bonus shows Sprung-Stamina: -32 %
+            for (int i = 0; i < 4; i++)
+            {
+                ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_stamina_economy"));
+                simulate.FrameUpdate();
+            }
+            Assert.That(session.Profile.GetSkillRank("skill_stamina_economy"), Is.EqualTo(4));
+            economyPreview = rootVisualElement.Q<Label>("skill-preview-skill_stamina_economy");
+            Assert.That(economyPreview.text, Does.Contain("Aktiv (MAX):"));
+            Assert.That(economyPreview.text, Does.Contain("Sprung-Stamina"));
+            AssertSkillCardLayoutClean("skill_stamina_economy");
+            AssertDossierJumpStaminaBonus("-32 %");
+
+            // Unlock Tier III (7 pts + skill_metabolism rank 2) and learn Zweite Luft rank 1 -> -37 %
+            for (int i = 0; i < 3; i++)
+            {
+                ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_metabolism"));
+                simulate.FrameUpdate();
+            }
+            ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_second_wind"));
+            simulate.FrameUpdate();
+            Assert.That(session.Profile.GetSkillRank("skill_second_wind"), Is.EqualTo(1));
+
+            // Mid-rank preview (longest text: Aktuell + Nächster Rang) must keep clean layout
+            secondWindPreview = rootVisualElement.Q<Label>("skill-preview-skill_second_wind");
+            Assert.That(secondWindPreview.text, Does.Contain("Aktuell:"));
+            Assert.That(secondWindPreview.text, Does.Contain("Nächster Rang:"));
+            Assert.That(secondWindPreview.text, Does.Contain("Sprung-Stamina"));
+            AssertSkillCardLayoutClean("skill_second_wind");
+            AssertDossierJumpStaminaBonus("-37 %");
+
+            // Max out Zweite Luft (4/4) -> combined bonus Sprung-Stamina: -52 %
+            for (int i = 0; i < 3; i++)
+            {
+                ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_second_wind"));
+                simulate.FrameUpdate();
+            }
+            Assert.That(session.Profile.GetSkillRank("skill_second_wind"), Is.EqualTo(4));
+            secondWindPreview = rootVisualElement.Q<Label>("skill-preview-skill_second_wind");
+            Assert.That(secondWindPreview.text, Does.Contain("Aktiv (MAX):"));
+            Assert.That(secondWindPreview.text, Does.Contain("Sprung-Stamina"));
+            AssertSkillCardLayoutClean("skill_second_wind");
+            AssertDossierJumpStaminaBonus("-52 %");
+
+            UnityEngine.Object.Destroy(hubGo);
+            UnityEngine.Object.Destroy(camGo);
+        }
+
+        private void AssertSkillCardLayoutClean(string skillId)
+        {
+            VisualElement card = rootVisualElement.Q("skill-node-" + skillId);
+            Assert.That(card, Is.Not.Null, $"Skill card '{skillId}' missing.");
+            ScrollView scrollView = card.GetFirstAncestorOfType<ScrollView>();
+            if (scrollView != null)
+            {
+                scrollView.ScrollTo(card);
+                simulate.FrameUpdate();
+            }
+
+            Label descLabel = card.Q<Label>(className: "skill-desc");
+            Label previewLabel = card.Q<Label>("skill-preview-" + skillId);
+            Button learnBtn = card.Q<Button>("skill-learn-" + skillId);
+            Assert.That(descLabel, Is.Not.Null, $"Description label missing on '{skillId}'.");
+            Assert.That(previewLabel, Is.Not.Null, $"Preview label missing on '{skillId}'.");
+            Assert.That(learnBtn, Is.Not.Null, $"Learn button missing on '{skillId}'.");
+
+            Assert.That(card.layout.width, Is.GreaterThan(0f), $"Skill card '{skillId}' has zero width.");
+            Assert.That(card.layout.height, Is.GreaterThan(0f), $"Skill card '{skillId}' has zero height.");
+            Assert.That(descLabel.layout.height, Is.GreaterThan(0f), $"Description height collapsed on '{skillId}'.");
+            Assert.That(previewLabel.layout.height, Is.GreaterThan(0f), $"Preview height collapsed on '{skillId}'.");
+            Assert.That(learnBtn.layout.height, Is.GreaterThan(0f), $"Learn button height collapsed on '{skillId}'.");
+
+            Assert.That(descLabel.worldBound.yMax, Is.LessThanOrEqualTo(previewLabel.worldBound.yMin + 1.5f),
+                $"Description overlaps effect preview on '{skillId}'.");
+            Assert.That(previewLabel.worldBound.yMax, Is.LessThanOrEqualTo(learnBtn.worldBound.yMin + 1.5f),
+                $"Effect preview overlaps learn button on '{skillId}'.");
+            Assert.That(learnBtn.worldBound.yMax, Is.LessThanOrEqualTo(card.worldBound.yMax + 1.5f),
+                $"Learn button clipped vertically inside '{skillId}'.");
+            Assert.That(previewLabel.worldBound.xMax, Is.LessThanOrEqualTo(card.worldBound.xMax + 1.5f),
+                $"Effect preview clipped horizontally inside '{skillId}'.");
+            Assert.That(learnBtn.worldBound.xMax, Is.LessThanOrEqualTo(card.worldBound.xMax + 1.5f),
+                $"Learn button clipped horizontally inside '{skillId}'.");
+            Assert.That(card.layout.height, Is.GreaterThanOrEqualTo(descLabel.layout.height + previewLabel.layout.height + learnBtn.layout.height),
+                $"Skill card '{skillId}' height truncates stacked content.");
+
+            VisualElement row = card.parent;
+            if (row != null && row.childCount > 1)
+            {
+                Assert.That(row[0].worldBound.xMax, Is.LessThanOrEqualTo(row[1].worldBound.xMin + 1.5f),
+                    $"Sibling skill cards overlap horizontally in row of '{skillId}'.");
+            }
+        }
+
+        private void AssertDossierJumpStaminaBonus(string expectedReductionText)
+        {
+            VisualElement bonusesList = rootVisualElement.Q("char-active-bonuses-list");
+            Assert.That(bonusesList, Is.Not.Null);
+
+            VisualElement jumpRow = null;
+            VisualElement prevRow = null;
+            foreach (VisualElement row in bonusesList.Query(className: "char-bonus-row").ToList())
+            {
+                Assert.That(row.layout.width, Is.GreaterThan(0f));
+                Assert.That(row.layout.height, Is.GreaterThan(0f));
+                if (prevRow != null)
+                {
+                    Assert.That(prevRow.worldBound.yMax, Is.LessThanOrEqualTo(row.worldBound.yMin + 1.5f),
+                        "Dossier bonus rows overlap vertically.");
+                }
+                prevRow = row;
+
+                Label textLbl = row.Q<Label>(className: "char-bonus-text");
+                if (textLbl != null && textLbl.text.IndexOf("Sprung-Stamina", StringComparison.Ordinal) >= 0)
+                {
+                    jumpRow = row;
+                }
+            }
+
+            Assert.That(jumpRow, Is.Not.Null, "Dossier active bonuses must contain a 'Sprung-Stamina' row.");
+            ScrollView scrollView = jumpRow.GetFirstAncestorOfType<ScrollView>();
+            if (scrollView != null)
+            {
+                scrollView.ScrollTo(jumpRow);
+                simulate.FrameUpdate();
+            }
+
+            Label tagLbl = jumpRow.Q<Label>(className: "char-bonus-row-tag");
+            Label jumpTextLbl = jumpRow.Q<Label>(className: "char-bonus-text");
+            Assert.That(tagLbl, Is.Not.Null);
+            Assert.That(jumpTextLbl, Is.Not.Null);
+            Assert.That(jumpTextLbl.text, Does.Contain(expectedReductionText));
+            Assert.That(tagLbl.layout.width, Is.GreaterThan(0f));
+            Assert.That(jumpTextLbl.layout.width, Is.GreaterThan(0f));
+            Assert.That(jumpTextLbl.layout.height, Is.GreaterThan(0f));
+            Assert.That(tagLbl.worldBound.xMax, Is.LessThanOrEqualTo(jumpTextLbl.worldBound.xMin + 1.5f),
+                "Dossier source tag overlaps 'Sprung-Stamina' bonus text.");
+            Assert.That(jumpTextLbl.worldBound.xMax, Is.LessThanOrEqualTo(jumpRow.worldBound.xMax + 1.5f),
+                "'Sprung-Stamina' bonus text clipped horizontally inside dossier row.");
+            Assert.That(jumpTextLbl.worldBound.yMax, Is.LessThanOrEqualTo(jumpRow.worldBound.yMax + 1.5f),
+                "'Sprung-Stamina' bonus text clipped vertically inside dossier row.");
+            Assert.That(jumpRow.layout.height, Is.GreaterThanOrEqualTo(jumpTextLbl.layout.height),
+                "Dossier 'Sprung-Stamina' row height truncates bonus text.");
+        }
+
         private static (GameObject camGo, GameObject hubGo, HubBunkerUiController ui, PanelRenderer pr) CreateHubUi()
         {
             var camGo = new GameObject("ProgV2UiTestCam");

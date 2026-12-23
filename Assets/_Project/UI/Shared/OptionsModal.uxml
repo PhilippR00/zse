@@ -324,6 +324,10 @@
                                     <ui:Label text="Sprinten" class="options-key-action" />
                                 </ui:VisualElement>
                                 <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="LEERTASTE" class="options-key-badge" />
+                                    <ui:Label text="Springen" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
                                     <ui:Label text="STRG / C" class="options-key-badge" />
                                     <ui:Label text="Ducken" class="options-key-action" />
                                 </ui:VisualElement>

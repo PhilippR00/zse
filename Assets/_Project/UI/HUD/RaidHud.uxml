@@ -145,7 +145,7 @@
 
                 <ui:VisualElement name="controls-help-panel" class="hud-card controls-help-panel hidden" picking-mode="Ignore">
                     <ui:Label text="STEUERUNG · [F1] AUSBLENDEN" class="hud-caption controls-help-title" />
-                    <ui:Label text="WASD Laufen · SHIFT Sprint · C Ducken" class="control-line" />
+                    <ui:Label text="WASD Laufen · SHIFT Sprint · SPACE Springen · C Ducken" class="control-line" />
                     <ui:Label text="1 Nahkampf · 2 Waffe · R Laden · X Feuermodus · LMB" class="control-line" />
                     <ui:Label text="TAB / I Inventar · E Looten · F Lampe" class="control-line" />
                     <ui:Label text="B Verband · V Medkit · H Gegenmittel" class="control-line" />

@@ -36,6 +36,7 @@
     <Compile Include="EnemyAttackOcclusionAndVerticalityTests.cs" />
     <Compile Include="ProgressionV2Tests.cs" />
     <Compile Include="VehicleProgressionAndFuelTests.cs" />
+    <Compile Include="JumpAndLegStaminaTests.cs" />
   </ItemGroup>
 
 </Project>
