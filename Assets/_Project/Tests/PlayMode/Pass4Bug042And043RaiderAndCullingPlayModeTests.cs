@@ -49,10 +49,15 @@ namespace ZSE.Tests.PlayMode
                 if (navAgent != null) navAgent.enabled = false;
                 inst.transform.rotation = Quaternion.identity;
 
-                Transform firearmModel = inst.transform.Find("Visual/Char_Raider_Firearm");
-                Transform meleeModel = inst.transform.Find("Visual/Char_Raider_Melee");
-                Assert.That(firearmModel, Is.Not.Null);
-                Assert.That(meleeModel, Is.Not.Null);
+                Transform firearmModel = inst.transform.Find("Visual/Char_Raider_Scout");
+                Transform meleeModel = inst.transform.Find("Visual/Char_Raider_Breacher");
+                Assert.That(firearmModel, Is.Not.Null, "Raider_Hostile must contain Visual/Char_Raider_Scout.");
+                Assert.That(meleeModel, Is.Not.Null, "Raider_Hostile must contain Visual/Char_Raider_Breacher.");
+
+                Transform scoutFlashlightAnchor = FindChildRecursive(firearmModel, "Anchor_Flashlight");
+                Transform breacherFlashlightAnchor = FindChildRecursive(meleeModel, "Anchor_Flashlight");
+                Assert.That(scoutFlashlightAnchor, Is.Not.Null, "Char_Raider_Scout must contain Anchor_Flashlight.");
+                Assert.That(breacherFlashlightAnchor, Is.Not.Null, "Char_Raider_Breacher must contain Anchor_Flashlight.");
 
                 // 1) Check Raider Firearm Pistol orientation in Idle, Aim_Fire_Pistol, and Death
                 firearmModel.gameObject.SetActive(true);
@@ -76,6 +81,8 @@ namespace ZSE.Tests.PlayMode
                 fAnim.Update(0.25f);
                 yield return null;
                 AssertWeaponPointsOutOfForearm("RaiderFirearm Idle", fForeArm, fHand, fAnchor, fMuzzle, 0.65f);
+                Assert.That(Vector3.Dot(scoutFlashlightAnchor.forward, inst.transform.forward), Is.GreaterThan(0.35f),
+                    "Scout Anchor_Flashlight must point generally forward (+Z) rather than into the torso/sky.");
 
                 // Aiming
                 fAnim.SetBool("IsAiming", true);

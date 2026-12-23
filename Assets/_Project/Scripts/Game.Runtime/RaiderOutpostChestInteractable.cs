@@ -19,11 +19,9 @@ namespace ZSE.Game.Runtime
         [SerializeField] private float _interactRangeMeters = 3.0f;
         [SerializeField] private Renderer[] _highlightRenderers;
 
-        private MaterialPropertyBlock _propBlock;
         private Transform _lidTransform;
+        private Transform _padlockTransform;
         private Quaternion _initialLidLocalRot = Quaternion.identity;
-        private GameObject _statusIndicator;
-        private Material _runtimeIndicatorMat;
         private Material _runtimeFallbackBagMat;
         private Material _runtimeFallbackStrapMat;
         private Material _runtimeFallbackAccentMat;
@@ -49,7 +47,6 @@ namespace ZSE.Game.Runtime
 
         private void Awake()
         {
-            _propBlock = new MaterialPropertyBlock();
             ResolveVisualReferences();
             ApplyVisualState();
         }
@@ -323,6 +320,7 @@ namespace ZSE.Game.Runtime
                 return renderers.Length > 0 ? renderers[0] : null;
             }
 
+            Debug.LogWarning("[RaiderOutpostChestInteractable] Missing 'Props/Prop_Raider_LootBag' resource; using procedural fallback.");
             return BuildProceduralLootBagFallback(parent);
         }
 
@@ -483,54 +481,62 @@ namespace ZSE.Game.Runtime
                 _highlightRenderers = GetComponentsInChildren<Renderer>(includeInactive: true);
             }
 
-            if (_lidTransform == null)
+            if (_lidTransform == null || _padlockTransform == null)
             {
                 Transform[] children = GetComponentsInChildren<Transform>(includeInactive: true);
-                for (int i = 0; i < children.Length; i++)
-                {
-                    string n = children[i].name;
-                    if (n.IndexOf("Lid", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        n.IndexOf("Deckel", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        _lidTransform = children[i];
-                        _initialLidLocalRot = _lidTransform.localRotation;
-                        break;
-                    }
-                }
-            }
 
-            if (_statusIndicator == null)
-            {
-                Transform existing = transform.Find("LockStatusBeacon");
-                if (existing != null)
+                if (_lidTransform == null)
                 {
-                    _statusIndicator = existing.gameObject;
-                }
-                else
-                {
-                    Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
-                    if (urpLit != null)
+                    Transform fallbackLid = null;
+                    for (int i = 0; i < children.Length; i++)
                     {
-                        _runtimeIndicatorMat = new Material(urpLit);
-                        _runtimeIndicatorMat.SetColor("_BaseColor", ZseArtPalette.QuarantineAmber);
-                        _runtimeIndicatorMat.SetColor("_EmissionColor", ZseArtPalette.QuarantineAmber * 1.4f);
-                        _runtimeIndicatorMat.EnableKeyword("_EMISSION");
-
-                        var beacon = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                        beacon.name = "LockStatusBeacon";
-                        beacon.transform.SetParent(transform, false);
-                        beacon.transform.localPosition = new Vector3(0f, 0.62f, 0.32f);
-                        beacon.transform.localScale = new Vector3(0.08f, 0.08f, 0.08f);
-                        StripCollider(beacon);
-                        Renderer br = beacon.GetComponent<Renderer>();
-                        if (br != null)
+                        string n = children[i].name;
+                        if (string.Equals(n, "ChestLid", StringComparison.OrdinalIgnoreCase))
                         {
-                            br.sharedMaterial = _runtimeIndicatorMat;
-                            br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                            _lidTransform = children[i];
+                            break;
                         }
 
-                        ZseRenderingLayers.ApplyRendererLayerMask(beacon.transform, ZseRenderingLayers.EnvironmentMask);
-                        _statusIndicator = beacon;
+                        if (fallbackLid == null &&
+                            (n.IndexOf("Lid", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             n.IndexOf("Deckel", StringComparison.OrdinalIgnoreCase) >= 0))
+                        {
+                            fallbackLid = children[i];
+                        }
+                    }
+
+                    if (_lidTransform == null)
+                    {
+                        _lidTransform = fallbackLid;
+                    }
+
+                    if (_lidTransform != null)
+                    {
+                        _initialLidLocalRot = _lidTransform.localRotation;
+                    }
+                }
+
+                if (_padlockTransform == null)
+                {
+                    Transform fallbackLock = null;
+                    for (int i = 0; i < children.Length; i++)
+                    {
+                        string n = children[i].name;
+                        if (string.Equals(n, "ChestPadlock", StringComparison.OrdinalIgnoreCase))
+                        {
+                            _padlockTransform = children[i];
+                            break;
+                        }
+
+                        if (fallbackLock == null && n.IndexOf("Padlock", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            fallbackLock = children[i];
+                        }
+                    }
+
+                    if (_padlockTransform == null)
+                    {
+                        _padlockTransform = fallbackLock;
                     }
                 }
             }
@@ -545,9 +551,9 @@ namespace ZSE.Game.Runtime
                     : _initialLidLocalRot;
             }
 
-            if (_statusIndicator != null)
+            if (_padlockTransform != null)
             {
-                _statusIndicator.SetActive(!IsOpened);
+                _padlockTransform.gameObject.SetActive(!IsOpened);
             }
 
             if (_highlightRenderers == null || _highlightRenderers.Length == 0)
@@ -555,29 +561,15 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (_propBlock == null)
-            {
-                _propBlock = new MaterialPropertyBlock();
-            }
-
             for (int i = 0; i < _highlightRenderers.Length; i++)
             {
                 Renderer r = _highlightRenderers[i];
-                if (r == null || (_statusIndicator != null && r.gameObject == _statusIndicator))
+                if (r == null)
                 {
                     continue;
                 }
 
-                if (IsOpened)
-                {
-                    r.GetPropertyBlock(_propBlock);
-                    _propBlock.SetColor("_BaseColor", new Color(0.42f, 0.44f, 0.46f, 1f));
-                    r.SetPropertyBlock(_propBlock);
-                }
-                else
-                {
-                    r.SetPropertyBlock(null);
-                }
+                r.SetPropertyBlock(null);
             }
         }
 
@@ -593,7 +585,6 @@ namespace ZSE.Game.Runtime
 
         private void OnDestroy()
         {
-            if (_runtimeIndicatorMat != null) Destroy(_runtimeIndicatorMat);
             if (_runtimeFallbackBagMat != null) Destroy(_runtimeFallbackBagMat);
             if (_runtimeFallbackStrapMat != null) Destroy(_runtimeFallbackStrapMat);
             if (_runtimeFallbackAccentMat != null) Destroy(_runtimeFallbackAccentMat);

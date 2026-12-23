@@ -1,0 +1,512 @@
+fileFormatVersion: 2
+guid: ff562eb6745a7e047a9ea1ffe0f5e97d
+ModelImporter:
+  serializedVersion: 24600
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_BrassAmber
+    second: {fileID: 2100000, guid: 2e042a4ca2bd831419f9af7e64bfdfa8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_CrowbarRed
+    second: {fileID: 2100000, guid: 20b6f681b3cd77048a2241e075b228c7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Gunmetal
+    second: {fileID: 2100000, guid: 5e872b58685c39b49ac866775d702ef0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_LampEmissive
+    second: {fileID: 2100000, guid: de8fee2e1d02d9949aac68d39cef71e7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_QuarantineAmber
+    second: {fileID: 2100000, guid: 4bf77444856d72e4bbe81632ed110c93, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Bandana
+    second: {fileID: 2100000, guid: fbd81a3fc626b6c4ea397fca98f5166e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Breacher_Hoodie
+    second: {fileID: 2100000, guid: 2e117f4b225ed1b48b976716cec8beae, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Breacher_Pants
+    second: {fileID: 2100000, guid: 0aed4067575ca7f4b90e11c14865d6d0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Breacher_Vest
+    second: {fileID: 2100000, guid: a7c8fbcb2e55b984499b6289162e49f6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Collar
+    second: {fileID: 2100000, guid: 5fb62db48b55eea43aa4e4cdd8063350, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Firearm_Pants
+    second: {fileID: 2100000, guid: 37765e16b26c7ec41ae898a02c6035e8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Firearm_Parka
+    second: {fileID: 2100000, guid: 70bc35225adfb754388b458564945075, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Firearm_Rig
+    second: {fileID: 2100000, guid: da9a1d05dec2a6c4faf2bcd803851fb8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Leader_Armor
+    second: {fileID: 2100000, guid: 962f5f27346301c4898edfbc9c9ed4a8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Leader_Helmet
+    second: {fileID: 2100000, guid: de5ab7610a629e547a2dccfed7d7f7af, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Leader_Jacket
+    second: {fileID: 2100000, guid: 15108dc20504af6439f0ab2257aab5fc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Leader_Pack
+    second: {fileID: 2100000, guid: eca61f47ff6dcfc4886858c322baafdf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Leader_Pants
+    second: {fileID: 2100000, guid: 1942feabf977fb6419c4ff3f154fa7b4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Marksman_Pack
+    second: {fileID: 2100000, guid: e90f8911b15cc1743b6f72ca1266aec2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Marksman_Pants
+    second: {fileID: 2100000, guid: cce73e9444687a74da7826626d8f745e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Marksman_Parka
+    second: {fileID: 2100000, guid: 972d89319dc4a534ebec2aa3816d7a9b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Marksman_Rig
+    second: {fileID: 2100000, guid: 939129dcb454e9047b9125e53c75264e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Mask
+    second: {fileID: 2100000, guid: bcd43419d62c3574f8c525a48ca45698, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Melee_Hood
+    second: {fileID: 2100000, guid: 4d7d7c96bef2ad943826ee122da968fe, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Melee_Hoodie
+    second: {fileID: 2100000, guid: d440f2bcc29fbca4681a200aba89e8c6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Melee_Pants
+    second: {fileID: 2100000, guid: c51eaad7457eab84c95efbed361308ca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Melee_Rig
+    second: {fileID: 2100000, guid: 3282893854f29424fa5eb1338d4f2b79, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Pants
+    second: {fileID: 2100000, guid: 1e5475d7636452940b16af198709f55f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Rig
+    second: {fileID: 2100000, guid: 395ad5a4c2a6252459128a71a5a7cda8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Scout_Cap
+    second: {fileID: 2100000, guid: a885ea22941823547ba566d0b2c4d852, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Scout_Jacket
+    second: {fileID: 2100000, guid: 6fbf50f27234a604ea339137ccd30436, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Scout_Pants
+    second: {fileID: 2100000, guid: 1bf305c1d879dff4c86174458e8fdce2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Scout_Rig
+    second: {fileID: 2100000, guid: fbc763d156e93a4469314d78582e76e3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Skin
+    second: {fileID: 2100000, guid: 948529fdf4ba0c7418f430d5d0669a68, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Visor
+    second: {fileID: 2100000, guid: 6388baaea8447fa4a99cc1b547e458d3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Survivor_BootLeather
+    second: {fileID: 2100000, guid: 8f4bf63f46adfae4697a5b00552f5655, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Survivor_Collar
+    second: {fileID: 2100000, guid: 1742e09e1273a9840a5e1a87ec9fc5e9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Survivor_Eye
+    second: {fileID: 2100000, guid: f939da2d839e3b04b8360cd0b069401f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Survivor_Hair
+    second: {fileID: 2100000, guid: 0b02f61ec30aeca4ebb99bd8d94e9d38, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Survivor_Jacket
+    second: {fileID: 2100000, guid: 333292f3e2964b247a8f7312206e43d3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Survivor_KnitWool
+    second: {fileID: 2100000, guid: d61f54636e4843948bb5230e7490625b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Survivor_PackLeather
+    second: {fileID: 2100000, guid: 2b44b3e16bae5a34b8c9f322ef0c472b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Survivor_Pants
+    second: {fileID: 2100000, guid: fd73b1b4bb0644d4497627da43e8db03, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Survivor_Pouch
+    second: {fileID: 2100000, guid: 1873430fe9fbd5543ab8d0e6c083acb9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Survivor_Rig
+    second: {fileID: 2100000, guid: 82a7a55382de36440ab903b7aa0da2fa, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Survivor_Rubber
+    second: {fileID: 2100000, guid: 32a9f4aeaeb57b34793ae2373bc4b449, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Survivor_Skin
+    second: {fileID: 2100000, guid: d56797f369801c94d83c4e16e838fb35, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_BootLeather
+    second: {fileID: 2100000, guid: c40f7b7f4a919a546ac6701c8ed44eec, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Bruiser_Coveralls
+    second: {fileID: 2100000, guid: b61966ded47fd9d49b98465a3dd2ba77, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Bruiser_Hair
+    second: {fileID: 2100000, guid: 5b7a7a5c469baee45be4d314d517b7fb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Bruiser_Harness
+    second: {fileID: 2100000, guid: a13c04134aad2e94282a5433ff5929e8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Bruiser_Skin
+    second: {fileID: 2100000, guid: 9072662c3acda9147857979831deb572, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Bruiser_ToolBelt
+    second: {fileID: 2100000, guid: 3fa0848769503214fbb2d9ca307c5cd6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Crawler_Hair
+    second: {fileID: 2100000, guid: 2c107e4686b7bbf439ab5506067a3bfe, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Crawler_Hoodie
+    second: {fileID: 2100000, guid: c1eea3f5c722334429ecd0c5e64a1d9d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Crawler_Jeans
+    second: {fileID: 2100000, guid: 282b106a7d6509542b3bd829078bdca4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Crawler_Skin
+    second: {fileID: 2100000, guid: 6597e90febb486e4e95f79212d70dca4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Eye
+    second: {fileID: 2100000, guid: 4501c6e930da4234a9a217fed57977c3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Eyebrow
+    second: {fileID: 2100000, guid: 395cc9949a834fb4aa5c684adccbd2f9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Hair
+    second: {fileID: 2100000, guid: 151e276afefb59744a6e53e7f8197a43, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Howler_Hair
+    second: {fileID: 2100000, guid: 1594e6ce68fb12049a732d205276cd2c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Howler_Jeans
+    second: {fileID: 2100000, guid: 22403452fdda3ea4f9da87399b3ac087, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Howler_Shirt
+    second: {fileID: 2100000, guid: 1c3013e11d6e3eb45a8b25ffcb629268, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Howler_Skin
+    second: {fileID: 2100000, guid: cd61e2e6735c78d4c8b82217b7df8a2f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Riot_Helmet
+    second: {fileID: 2100000, guid: a1f844ff7139af34ea2c2d614f636e33, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Riot_Skin
+    second: {fileID: 2100000, guid: 99b1373a5a6fa9f4dbda3fc35daf470d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Riot_Uniform
+    second: {fileID: 2100000, guid: 8d809240232fb814daac611ebcba51ee, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Riot_Vest
+    second: {fileID: 2100000, guid: 6f3a2c22d35778a48b6a13b04d558339, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Riot_Visor
+    second: {fileID: 2100000, guid: be8414f4081f8584aad92bd3ddb4ccba, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Runner_Hair
+    second: {fileID: 2100000, guid: 2d78b164e6a0571449055876f1c1f613, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Runner_Hoodie
+    second: {fileID: 2100000, guid: a06a47e9e2dc10d409eccf7d4b05f3ce, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Runner_Pants
+    second: {fileID: 2100000, guid: f192ca56c8eb4ea42b330528ee203508, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Runner_Skin
+    second: {fileID: 2100000, guid: 855912ede5d139c478e107f2de16cedc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Runner_Sneaker
+    second: {fileID: 2100000, guid: e4e65c8e28d910941bc00d2325fdc4cb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Runner_Stripe
+    second: {fileID: 2100000, guid: d43ea522d38824b4f839fc5a42187ca4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Walker_Jeans
+    second: {fileID: 2100000, guid: 98d808bcb5ecb344e9c10e4704a72361, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Walker_Parka
+    second: {fileID: 2100000, guid: 532bc632d163e4f4bb3a86d4c9374504, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Walker_Shirt
+    second: {fileID: 2100000, guid: cb7c513c4169bda4b93ec798ebf90091, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Walker_Skin
+    second: {fileID: 2100000, guid: cb902a3288698dd4baf4a8f1303707c8, type: 2}
+  materials:
+    materialImportMode: 2
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+    searchTexturesGlobally: 0
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations: []
+    isReadable: 0
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    preBakeConvexCollisionMesh: 0
+    preBakeTriangleCollisionMesh: 0
+    importPhysicalCameras: 1
+    importVisibility: 1
+    importBlendShapes: 1
+    importCameras: 1
+    importLights: 1
+    nodeNameCollisionStrategy: 1
+    fileIdsGeneration: 2
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    importUVs: -1
+    importVertexColors: 1
+    meshOptimizationFlags: -1
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 1
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+    calculateBlendshapeNormalsDeltaFromImportedNormals: 0
+  referencedClips: []
+  importAnimation: 1
+  humanDescription:
+    serializedVersion: 3
+    human: []
+    skeleton: []
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 3
+  humanoidOversampling: 1
+  avatarSetup: 1
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 1
+  importBlendShapeDeformPercent: 1
+  remapMaterialsIfMaterialImportModeIsNone: 0
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 21018, guid: 0000000000000000e000000000000000, type: 0}

@@ -47,6 +47,10 @@ namespace ZSE.Game.Runtime
         private string _lastClientReplicatedBuildingId = string.Empty;
         private LivingWorldConfig _activeLivingWorldConfig;
         private RaidGameCoordinator _cachedCoordinator;
+        private readonly GameObject[] _cachedRolePrefabs = new GameObject[4];
+        private readonly bool[] _rolePrefabAttempted = new bool[4];
+        private GameObject _cachedFallbackRaiderPrefab;
+        private bool _fallbackRaiderPrefabAttempted;
 
         public RaiderOutpostPlan ActivePlan { get; private set; }
         public bool HasActiveOutpost => ActivePlan != null && ActivePlan.IsValid;
@@ -170,8 +174,6 @@ namespace ZSE.Game.Runtime
                 PlanHostOutpost(sectorId, raidSeed, isNight, worldSizeMeters, playerSpawns, _activeLivingWorldConfig);
             }
 
-            GameObject raiderTemplate = ResolveRaiderSpawnTemplate(out bool templateIsSceneObject);
-
             if (HasActiveOutpost)
             {
                 SpawnOutpostDressing(
@@ -183,16 +185,10 @@ namespace ZSE.Game.Runtime
                     _selectedBuildingTransform,
                     isHostAuthority: true);
 
-                if (raiderTemplate != null)
-                {
-                    SpawnOutpostRaiders(raiderTemplate, templateIsSceneObject, coordinator, raidSeed);
-                }
+                SpawnOutpostRaiders(coordinator, raidSeed);
             }
 
-            if (raiderTemplate != null)
-            {
-                SpawnRoamingSquads(raiderTemplate, templateIsSceneObject, coordinator, sectorId, raidSeed, worldSizeMeters, playerSpawns);
-            }
+            SpawnRoamingSquads(coordinator, sectorId, raidSeed, worldSizeMeters, playerSpawns);
         }
 
         public void ApplyClientReplicatedOutpost(
@@ -549,8 +545,6 @@ namespace ZSE.Game.Runtime
         }
 
         private void SpawnOutpostRaiders(
-            GameObject template,
-            bool templateIsSceneObject,
             RaidGameCoordinator coordinator,
             int raidSeed)
         {
@@ -570,6 +564,12 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < roster.Count; i++)
             {
                 RaiderRole role = roster[i];
+                GameObject template = ResolveRaiderPrefabForRole(role, out bool templateIsSceneObject);
+                if (template == null)
+                {
+                    continue;
+                }
+
                 int raiderId = 4000 + i;
                 Vector3 desiredPos = PickOutpostRaiderSpawnPosition(i, roster.Count, halfSpan, baseYaw, raidSeed);
                 Vector3 validPos = ResolveWalkablePropPosition(desiredPos, maxNavSampleRadius: 8.0f);
@@ -597,8 +597,6 @@ namespace ZSE.Game.Runtime
         }
 
         private void SpawnRoamingSquads(
-            GameObject template,
-            bool templateIsSceneObject,
             RaidGameCoordinator coordinator,
             string sectorId,
             int raidSeed,
@@ -657,6 +655,12 @@ namespace ZSE.Game.Runtime
                 for (int m = 0; m < squad.Roles.Count; m++)
                 {
                     RaiderRole role = squad.Roles[m];
+                    GameObject template = ResolveRaiderPrefabForRole(role, out bool templateIsSceneObject);
+                    if (template == null)
+                    {
+                        continue;
+                    }
+
                     float ang = (m * 2.1f);
                     Vector3 offset = new Vector3(Mathf.Cos(ang) * 2.2f, 0f, Mathf.Sin(ang) * 2.2f);
                     Vector3 spawnPos = ResolveWalkablePropPosition(anchor + offset, maxNavSampleRadius: 6.0f);
@@ -821,13 +825,35 @@ namespace ZSE.Game.Runtime
                 ActiveOutpostCenter.z + (Mathf.Cos(rad) * dist));
         }
 
-        private GameObject ResolveRaiderSpawnTemplate(out bool isSceneObject)
+        private GameObject ResolveRaiderPrefabForRole(RaiderRole role, out bool isSceneObject)
         {
-            GameObject resPrefab = Resources.Load<GameObject>("Enemies/Raider_Hostile");
-            if (resPrefab != null)
+            int idx = Mathf.Clamp((int)role, 0, _cachedRolePrefabs.Length - 1);
+            if (!_rolePrefabAttempted[idx])
+            {
+                _rolePrefabAttempted[idx] = true;
+                _cachedRolePrefabs[idx] = Resources.Load<GameObject>($"Enemies/Raider_{role}");
+                if (_cachedRolePrefabs[idx] == null)
+                {
+                    Debug.LogWarning($"[RaiderOutpostRuntime] Role prefab 'Enemies/Raider_{role}' missing; falling back to 'Enemies/Raider_Hostile'.");
+                }
+            }
+
+            if (_cachedRolePrefabs[idx] != null)
             {
                 isSceneObject = false;
-                return resPrefab;
+                return _cachedRolePrefabs[idx];
+            }
+
+            if (!_fallbackRaiderPrefabAttempted)
+            {
+                _fallbackRaiderPrefabAttempted = true;
+                _cachedFallbackRaiderPrefab = Resources.Load<GameObject>("Enemies/Raider_Hostile");
+            }
+
+            if (_cachedFallbackRaiderPrefab != null)
+            {
+                isSceneObject = false;
+                return _cachedFallbackRaiderPrefab;
             }
 
             RaiderEnemyController existing = FindAnyObjectByType<RaiderEnemyController>(FindObjectsInactive.Include);
@@ -859,6 +885,7 @@ namespace ZSE.Game.Runtime
                 return inst;
             }
 
+            Debug.LogWarning($"[RaiderOutpostRuntime] Prop prefab 'Props/{propId}' missing; using procedural fallback.");
             EnsureFallbackMaterials();
             var root = new GameObject(propId);
             root.transform.SetParent(parent, false);

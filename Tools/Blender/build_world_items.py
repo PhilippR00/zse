@@ -1847,7 +1847,382 @@ def build_fuel_canister():
     return objs
 
 
-# Explicit Single-Owner FBX manifest for ALL 13 world pickup items (verified by test_worldgen.py)
+def _gen_key_tag_textures():
+    """Synthesizes worn industrial yellow-black (#D9A426 / #1E2226) key fob graphics in pure NumPy."""
+    w, h = 512, 256
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    u = x / w
+    v = y / h
+    rng = np.random.default_rng(4242)
+    scuff_lo = _box_blur_2d(rng.normal(0.0, 0.055, (h, w)).astype(np.float32), 4)
+    scuff_hi = _box_blur_2d(rng.normal(0.0, 0.038, (h, w)).astype(np.float32), 1)
+    wear = np.clip(scuff_lo * 1.4 + scuff_hi, -0.18, 0.18)
+
+    # Safety yellow #D9A426 base (sRGB 0.851, 0.643, 0.149)
+    r = np.full((h, w), 0.851, np.float32)
+    g = np.full((h, w), 0.643, np.float32)
+    b = np.full((h, w), 0.149, np.float32)
+
+    # Subtle grime gradient toward perimeter & right tail edge
+    edge_d = np.minimum(np.minimum(u, 1.0 - u), np.minimum(v, 1.0 - v))
+    edge_grime = np.clip((0.14 - edge_d) / 0.14, 0.0, 1.0)
+
+    # Outer charcoal-black frame border (#1E2226 = sRGB 0.118, 0.133, 0.149)
+    frame_mask = (u < 0.065) | (u > 0.935) | (v < 0.11) | (v > 0.89)
+    r[frame_mask], g[frame_mask], b[frame_mask] = 0.118, 0.133, 0.149
+
+    # Bold hazard chevron stripe near lanyard neck (u in 0.14..0.28)
+    diag = (u * 2.1 + v * 0.95) * 9.0
+    stripe_on = (u >= 0.11) & (u <= 0.25) & (v >= 0.12) & (v <= 0.88) & ((np.floor(diag) % 2) == 0)
+    r[stripe_on], g[stripe_on], b[stripe_on] = 0.118, 0.133, 0.149
+
+    # Central dark charcoal inset plate (u in 0.31..0.88, v in 0.22..0.78)
+    inset_mask = (u >= 0.30) & (u <= 0.88) & (v >= 0.22) & (v <= 0.78)
+    r[inset_mask], g[inset_mask], b[inset_mask] = 0.118, 0.133, 0.149
+
+    # Crisp thin yellow industrial emblem (keyhole / diamond mark) inside dark inset
+    cx, cy = 0.59, 0.50
+    dx = (u - cx) * 2.0
+    dy = (v - cy)
+    dist_diamond = np.abs(dx) + np.abs(dy)
+    ring_emblem = (dist_diamond >= 0.14) & (dist_diamond <= 0.20)
+    keyhole_top = ((dx) ** 2 + (dy - 0.03) ** 2) < (0.048 ** 2)
+    keyhole_slot = (np.abs(dx) < 0.022) & (dy <= 0.03) & (dy >= -0.095)
+    yellow_mark = (ring_emblem | keyhole_top | keyhole_slot) & inset_mask
+    r[yellow_mark], g[yellow_mark], b[yellow_mark] = 0.851, 0.643, 0.149
+
+    # Twin clean industrial bars flanking the emblem on dark plate
+    bar_l = (u >= 0.34) & (u <= 0.43) & ((np.abs(v - 0.38) < 0.025) | (np.abs(v - 0.62) < 0.025))
+    bar_r = (u >= 0.75) & (u <= 0.84) & ((np.abs(v - 0.38) < 0.025) | (np.abs(v - 0.62) < 0.025))
+    r[bar_l | bar_r], g[bar_l | bar_r], b[bar_l | bar_r] = 0.72, 0.56, 0.18
+
+    # Edge wear / chipped dark grime exposing charcoal polymer under yellow edges
+    chip_noise = _box_blur_2d(rng.uniform(0.0, 1.0, (h, w)).astype(np.float32), 2)
+    chip = (edge_grime > 0.35) & (chip_noise > 0.60) & (~frame_mask)
+    r[chip], g[chip], b[chip] = 0.14, 0.15, 0.17
+
+    # Subtle overall surface scuffing & darkening at rim
+    r = np.clip(r + wear - edge_grime * 0.10, 0.0, 1.0)
+    g = np.clip(g + wear * 0.9 - edge_grime * 0.10, 0.0, 1.0)
+    b = np.clip(b + wear * 0.7 - edge_grime * 0.08, 0.0, 1.0)
+
+    alb = np.stack([r, g, b, np.ones((h, w), np.float32)], axis=-1)
+    bmp_h = np.clip(0.50 + wear * 1.4 - inset_mask.astype(np.float32) * 0.28 + yellow_mark.astype(np.float32) * 0.12, 0.0, 1.0)
+    bmp = np.stack([bmp_h, bmp_h, bmp_h, np.ones((h, w), np.float32)], axis=-1)
+    return (
+        _make_packed_numpy_image("_KeyTagAlb", alb, "sRGB"),
+        _make_packed_numpy_image("_KeyTagBmp", bmp, "Non-Color"),
+    )
+
+
+def _make_milled_steel_mat(name, base_srgb=(0.66, 0.68, 0.71), dark_srgb=(0.33, 0.35, 0.38), metallic=0.92, roughness=0.31):
+    """Brushed milled steel with fine directional grain, oil crevice AO & edge wear."""
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (12.0, 110.0, 48.0)
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+
+    n_brush = nt.nodes.new("ShaderNodeTexNoise")
+    n_brush.inputs["Scale"].default_value = 3.2
+    n_brush.inputs["Detail"].default_value = 6.0
+    n_brush.inputs["Roughness"].default_value = 0.62
+    nt.links.new(mp.outputs["Vector"], n_brush.inputs["Vector"])
+
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 0.012
+
+    mix_col = nt.nodes.new("ShaderNodeMix")
+    mix_col.data_type = "RGBA"
+    mix_col.inputs[6].default_value = _srgb_tuple(*base_srgb)
+    mix_col.inputs[7].default_value = _srgb_tuple(*dark_srgb)
+    nt.links.new(n_brush.outputs["Fac"], mix_col.inputs[0])
+
+    # Subtle grime darkening inside milled recesses
+    ao_mr = nt.nodes.new("ShaderNodeMapRange")
+    ao_mr.inputs["From Min"].default_value = 0.25
+    ao_mr.inputs["From Max"].default_value = 0.90
+    ao_mr.inputs["To Min"].default_value = 0.42
+    ao_mr.inputs["To Max"].default_value = 0.0
+    nt.links.new(ao.outputs["AO"], ao_mr.inputs["Value"])
+
+    mix_grime = nt.nodes.new("ShaderNodeMix")
+    mix_grime.data_type = "RGBA"
+    mix_grime.inputs[7].default_value = _srgb_tuple(0.16, 0.15, 0.14)
+    nt.links.new(ao_mr.outputs["Result"], mix_grime.inputs[0])
+    nt.links.new(mix_col.outputs[2], mix_grime.inputs[6])
+
+    # Crisp subtle steel sheen on convex milled edges
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    pt_mr = nt.nodes.new("ShaderNodeMapRange")
+    pt_mr.inputs["From Min"].default_value = 0.515
+    pt_mr.inputs["From Max"].default_value = 0.555
+    pt_mr.inputs["To Min"].default_value = 0.0
+    pt_mr.inputs["To Max"].default_value = 0.45
+    nt.links.new(geom.outputs["Pointiness"], pt_mr.inputs["Value"])
+
+    mix_edge = nt.nodes.new("ShaderNodeMix")
+    mix_edge.data_type = "RGBA"
+    mix_edge.inputs[7].default_value = _srgb_tuple(0.84, 0.85, 0.87)
+    nt.links.new(pt_mr.outputs["Result"], mix_edge.inputs[0])
+    nt.links.new(mix_grime.outputs[2], mix_edge.inputs[6])
+    nt.links.new(mix_edge.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Metallic"].default_value = float(metallic)
+
+    r_mr = nt.nodes.new("ShaderNodeMapRange")
+    r_mr.inputs["From Min"].default_value = 0.25
+    r_mr.inputs["From Max"].default_value = 0.75
+    r_mr.inputs["To Min"].default_value = max(0.14, roughness - 0.10)
+    r_mr.inputs["To Max"].default_value = min(0.70, roughness + 0.14)
+    nt.links.new(n_brush.outputs["Fac"], r_mr.inputs["Value"])
+    nt.links.new(r_mr.outputs["Result"], bsdf.inputs["Roughness"])
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.055
+    bump.inputs["Distance"].default_value = 0.0015
+    nt.links.new(n_brush.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def _bm_extruded_plate_with_hole(name, outer_pts_xy, hole_center_xy, hole_rx, hole_ry, thick, mat, hole_segs=16, bevel=0.0):
+    """Builds a solid watertight plate in XY with a real pierced eyelet hole (quad ring bridge)."""
+    bm = bmesh.new()
+    hz = thick * 0.5
+    hx, hy = hole_center_xy
+    # Sample outer boundary evenly at hole_segs points by interpolating perimeter angles around hole center
+    # Build explicit bridged rings by casting rays or matching ordered vertices:
+    n_out = len(outer_pts_xy)
+    outer_pts = [Vector((p[0], p[1], 0.0)) for p in outer_pts_xy]
+    # Compute cumulative perimeter and map each outer vertex to its closest hole angle
+    hole_pts = []
+    for p in outer_pts:
+        ang = math.atan2(p.y - hy, p.x - hx)
+        hole_pts.append((hx + math.cos(ang) * hole_rx, hy + math.sin(ang) * hole_ry))
+
+    ob = [bm.verts.new((p.x, p.y, -hz)) for p in outer_pts]
+    ot = [bm.verts.new((p.x, p.y, hz)) for p in outer_pts]
+    ib = [bm.verts.new((px, py, -hz)) for px, py in hole_pts]
+    it = [bm.verts.new((px, py, hz)) for px, py in hole_pts]
+
+    for i in range(n_out):
+        ni = (i + 1) % n_out
+        bm.faces.new((ob[i], ob[ni], ot[ni], ot[i]))  # outer wall
+        bm.faces.new((ib[ni], ib[i], it[i], it[ni]))  # inner hole wall
+        bm.faces.new((it[i], ot[i], ot[ni], it[ni]))  # top face quad strip
+        bm.faces.new((ob[i], ib[i], ib[ni], ob[ni]))  # bottom face quad strip
+
+    if bevel > 0.0:
+        bmesh.ops.bevel(
+            bm,
+            geom=list(bm.edges),
+            offset=bevel,
+            segments=1,
+            profile=0.5,
+            affect="EDGES",
+            clamp_overlap=True,
+        )
+    return _new_obj(name, bm, mat, smooth_mode="FLAT")
+
+
+def _sample_poly_loop(corners, per_edge=2):
+    pts = []
+    n = len(corners)
+    for i in range(n):
+        a = corners[i]
+        b = corners[(i + 1) % n]
+        for s in range(per_edge):
+            t = s / float(per_edge)
+            pts.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return pts
+
+
+def _transform_parts(parts, mat4):
+    bpy.context.view_layer.update()
+    for p in parts:
+        p.matrix_world = mat4 @ p.matrix_world
+
+
+def build_key_raider_outpost():
+    """Heavy milled steel double-bitted security key + split brass ring + carabiner + yellow-black fob."""
+    mat_steel = _make_milled_steel_mat("KR_MilledSteel", (0.68, 0.70, 0.73), (0.34, 0.36, 0.39), metallic=0.92, roughness=0.29)
+    mat_steel_dark = _make_milled_steel_mat("KR_DarkSteel", (0.31, 0.33, 0.36), (0.16, 0.17, 0.19), metallic=0.86, roughness=0.40)
+    mat_brass = _make_milled_steel_mat("KR_AgedBrass", (0.66, 0.54, 0.29), (0.35, 0.27, 0.13), metallic=0.90, roughness=0.33)
+    mat_carab = _make_milled_steel_mat("KR_Carabiner", (0.40, 0.43, 0.47), (0.20, 0.22, 0.25), metallic=0.88, roughness=0.33)
+    mat_tag_frame = _make_pbr_mat("KR_TagBlack", (0.118, 0.133, 0.149), (0.08, 0.09, 0.10), metallic=0.06, roughness=0.62, noise_scale=65.0, bump_strength=0.05)
+    img_tag_a, img_tag_b = _gen_key_tag_textures()
+    mat_tag_face = _make_image_mat("KR_TagYellowBlack", img_tag_a, metallic=0.04, roughness=0.56, img_bump=img_tag_b, bump_strength=0.09, uv_mode="AUTHOR_UV")
+
+    all_objs = []
+
+    # ------------------------------------------------------------------
+    # 1. Heavy Milled Steel Security Key (built centered at Z=0, then placed)
+    #    Bow eyelet centered at local (-0.017, 0.0), tip at local (+0.072, 0.0)
+    # ------------------------------------------------------------------
+    key_parts = []
+    # Octagonal heavy steel bow (Griff/Reide) with real pierced eyelet hole
+    bow_corners = [
+        (-0.025, -0.010),
+        (-0.017, -0.021),
+        (0.008, -0.021),
+        (0.017, -0.013),
+        (0.017, 0.013),
+        (0.008, 0.021),
+        (-0.017, 0.021),
+        (-0.025, 0.010),
+    ]
+    bow_outer = _sample_poly_loop(bow_corners, per_edge=1)
+    bow = _bm_extruded_plate_with_hole("KeyBow", bow_outer, (-0.011, 0.0), 0.0062, 0.0062, 0.0076, mat_steel, bevel=0.0008)
+    key_parts.append(bow)
+
+    # Raised grip bezel collar around bow faces (tactile milled recess!)
+    key_parts.append(_bm_bevel_box("BowRibTop", (0.018, 0.0036, 0.0094), mat_steel_dark, (0.004, 0.0165, 0.0), bevel=0.0, segs=1))
+    key_parts.append(_bm_bevel_box("BowRibBot", (0.018, 0.0036, 0.0094), mat_steel_dark, (0.004, -0.0165, 0.0), bevel=0.0, segs=1))
+    # Subtle dark recessed panel pad beside eyelet
+    key_parts.append(_bm_bevel_box("BowPocket", (0.014, 0.020, 0.0082), mat_steel_dark, (0.006, 0.0, 0.0), bevel=0.0, segs=1))
+    key_parts.append(_bm_washer("BowEyeletRim", 0.0058, 0.0084, 0.0088, 10, mat_steel_dark, (-0.011, 0.0, 0.0)))
+
+    # Knurled grip teeth along both top & bottom edges of the bow (Rändelkante)
+    for sgn in (-1.0, 1.0):
+        for k in range(5):
+            kx = -0.011 + k * 0.0044
+            key_parts.append(_bm_bevel_box(f"BowKnurl_{sgn:.0f}_{k}", (0.0022, 0.0028, 0.0068), mat_steel_dark, (kx, sgn * 0.0214, 0.0), bevel=0.0, segs=1))
+
+    # Machined cylindrical shoulder collar & wear groove
+    key_parts.append(_bm_cyl("KeyShoulder", 0.0082, 0.0082, 0.0060, 10, mat_steel_dark, (0.020, 0.0, 0.0), rot=(0.0, math.pi * 0.5, 0.0), bevel=0.0007))
+    key_parts.append(_bm_cyl("KeyCollar", 0.0066, 0.0058, 0.0055, 10, mat_steel, (0.025, 0.0, 0.0), rot=(0.0, math.pi * 0.5, 0.0)))
+
+    # Cylindrical barrel shaft + chamfered guide tip
+    key_parts.append(_bm_cyl("KeyShaft", 0.0049, 0.0049, 0.064, 10, mat_steel, (0.058, 0.0, 0.0), rot=(0.0, math.pi * 0.5, 0.0), bevel=0.0007))
+    key_parts.append(_bm_cyl("KeyShaftGroove", 0.0041, 0.0041, 0.003, 10, mat_steel_dark, (0.036, 0.0, 0.0), rot=(0.0, math.pi * 0.5, 0.0)))
+    key_parts.append(_bm_cyl("KeyTip", 0.0048, 0.0029, 0.007, 8, mat_steel, (0.092, 0.0, 0.0), rot=(0.0, math.pi * 0.5, 0.0)))
+
+    # Detailed asymmetric Double-Bitting (Doppel-Schlüsselbart) on BOTH sides of shaft
+    bit_top_pts = [
+        (0.052, 0.003), (0.052, 0.0155), (0.058, 0.0155),
+        (0.059, 0.0098), (0.064, 0.0098), (0.065, 0.0168),
+        (0.071, 0.0168), (0.072, 0.0112), (0.077, 0.0112),
+        (0.078, 0.0158), (0.085, 0.0158), (0.085, 0.003),
+    ]
+    bit_bot_pts = [
+        (0.050, -0.003), (0.086, -0.003), (0.086, -0.0138),
+        (0.080, -0.0138), (0.079, -0.0092), (0.073, -0.0092),
+        (0.072, -0.0162), (0.065, -0.0162), (0.064, -0.0102),
+        (0.058, -0.0102), (0.057, -0.0148), (0.050, -0.0148),
+    ]
+    key_parts.append(_bm_polygon_extrude("KeyBitTop", bit_top_pts, 0.0042, mat_steel, bevel=0.0))
+    key_parts.append(_bm_polygon_extrude("KeyBitBot", bit_bot_pts, 0.0042, mat_steel, bevel=0.0))
+    # Subtle milled side channel ribs along the double bit
+    key_parts.append(_bm_bevel_box("BitRibTop", (0.030, 0.0022, 0.0052), mat_steel_dark, (0.0685, 0.0072, 0.0), bevel=0.0, segs=1))
+    key_parts.append(_bm_bevel_box("BitRibBot", (0.032, 0.0022, 0.0052), mat_steel_dark, (0.0680, -0.0068, 0.0), bevel=0.0, segs=1))
+
+    # Place key on ground lying angled nicely so total pickup reads dramatically in 3/4 + top-down
+    key_mat = Matrix.Translation(Vector((0.012, -0.010, 0.0085))) @ Euler((0.0, 0.0, math.radians(-22.0)), "XYZ").to_matrix().to_4x4()
+    _transform_parts(key_parts, key_mat)
+    all_objs.extend(key_parts)
+
+    # Eyelet world position of the key bow (-0.011, 0, 0) after transform
+    key_eye_world = key_mat @ Vector((-0.011, 0.0, 0.0))
+
+    # ------------------------------------------------------------------
+    # 2. Heavy Split Metal Keyring (double-coil spiral brass ring through key eyelet)
+    # ------------------------------------------------------------------
+    ring_r = 0.0195
+    # Center ring so key eyelet sits cleanly on the bottom-right circumference with clear open center
+    ring_center = Vector((key_eye_world.x - ring_r * 0.80, key_eye_world.y + ring_r * 0.62, 0.0085))
+    coil_pts = []
+    steps = 28
+    for i in range(steps + 1):
+        t = i / float(steps)
+        ang = t * 2.0 * math.pi * 1.92 + math.radians(15.0)
+        z_off = (t - 0.5) * 0.0034
+        r_cur = ring_r + (0.0006 if i in (0, steps) else 0.0)
+        coil_pts.append((ring_center.x + math.cos(ang) * r_cur, ring_center.y + math.sin(ang) * r_cur, ring_center.z + z_off))
+    all_objs.append(_bm_tube_along_points("SplitKeyring", coil_pts, 0.0021, 6, mat_brass, closed=False))
+
+    # ------------------------------------------------------------------
+    # 3. Compact Forged Carabiner Clip (smooth oval D-ring hooked onto left arc of split ring)
+    # ------------------------------------------------------------------
+    carab_parts = []
+    carab_pts = [
+        (0.001, -0.010, 0.0),
+        (-0.008, -0.0125, 0.0),
+        (-0.020, -0.0130, 0.0),
+        (-0.031, -0.0110, 0.0),
+        (-0.0385, -0.0068, 0.0),
+        (-0.0420, 0.000, 0.0),
+        (-0.0385, 0.0072, 0.0),
+        (-0.031, 0.0115, 0.0),
+        (-0.019, 0.0128, 0.0),
+        (-0.007, 0.0120, 0.0),
+        (0.002, 0.0082, 0.0),
+        (0.0045, 0.0025, 0.0),
+    ]
+    carab_parts.append(_bm_tube_along_points("CarabinerBody", carab_pts, 0.0031, 6, mat_carab, closed=False))
+    # Spring gate bar + brass knurled locking sleeve closing the D-loop cleanly
+    carab_parts.append(_bm_cyl("CarabinerGate", 0.0021, 0.0021, 0.0175, 6, mat_steel, (0.0035, -0.0040, 0.0), rot=(math.pi * 0.5, 0.0, math.radians(-14.0))))
+    carab_parts.append(_bm_cyl("CarabinerSleeve", 0.0036, 0.0036, 0.0092, 8, mat_brass, (0.0032, -0.0025, 0.0), rot=(math.pi * 0.5, 0.0, math.radians(-14.0)), bevel=0.0))
+    carab_parts.append(_bm_cyl("CarabinerPin", 0.0029, 0.0029, 0.0052, 6, mat_steel_dark, (0.001, -0.010, 0.0)))
+
+    # Anchor carabiner nose onto left outer perimeter of split ring
+    carab_anchor = Vector((ring_center.x - ring_r * 0.96, ring_center.y + ring_r * 0.14, 0.0074))
+    carab_mat = Matrix.Translation(carab_anchor) @ Euler((0.0, 0.0, math.radians(16.0)), "XYZ").to_matrix().to_4x4()
+    _transform_parts(carab_parts, carab_mat)
+    all_objs.extend(carab_parts)
+
+    # ------------------------------------------------------------------
+    # 4. Worn Yellow-Black Key Fob Tag (#D9A426 / #1E2226)
+    #    Fanned cleanly with open air gap beside the key bow for top-down clarity!
+    # ------------------------------------------------------------------
+    tag_parts = []
+    # Tapered-head rectangular industrial tag (0.062 x 0.036 x 0.0068 m)
+    tag_corners = [
+        (0.000, -0.010),
+        (0.012, -0.018),
+        (0.058, -0.018),
+        (0.062, -0.014),
+        (0.062, 0.014),
+        (0.058, 0.018),
+        (0.012, 0.018),
+        (0.000, 0.010),
+    ]
+    tag_outer = _sample_poly_loop(tag_corners, per_edge=1)
+    tag_body = _bm_extruded_plate_with_hole("TagBody", tag_outer, (0.0095, 0.0), 0.0036, 0.0036, 0.0062, mat_tag_face, bevel=0.0008)
+    _set_author_uv_planar_xy(tag_body, 0.000, 0.062, -0.018, 0.018)
+    tag_parts.append(tag_body)
+
+    # Raised molded black frame rim around tag body + reinforced brass grommet eyelet
+    tag_parts.append(_bm_washer("TagGrommet", 0.0035, 0.0058, 0.0074, 10, mat_brass, (0.0095, 0.0, 0.0)))
+    # Top & bottom tactile raised black side frame bars (#1E2226) for silhouette + crisp AO
+    tag_parts.append(_bm_bevel_box("TagFrameTop", (0.044, 0.0028, 0.0072), mat_tag_frame, (0.036, 0.0168, 0.0), bevel=0.0, segs=1))
+    tag_parts.append(_bm_bevel_box("TagFrameBot", (0.044, 0.0028, 0.0072), mat_tag_frame, (0.036, -0.0168, 0.0), bevel=0.0, segs=1))
+    tag_parts.append(_bm_bevel_box("TagFrameEnd", (0.0030, 0.0315, 0.0072), mat_tag_frame, (0.0604, 0.0, 0.0), bevel=0.0, segs=1))
+
+    # Position tag grommet onto the +X/+Y arc of split ring with clear separation from key bow
+    tag_angle = math.radians(24.0)
+    tag_grommet_target = Vector((ring_center.x + ring_r * 0.72, ring_center.y + ring_r * 0.68, 0.0070))
+    tag_mat = (
+        Matrix.Translation(tag_grommet_target)
+        @ Euler((0.0, 0.0, tag_angle), "XYZ").to_matrix().to_4x4()
+        @ Matrix.Translation(Vector((-0.0095, 0.0, 0.0)))
+    )
+    _transform_parts(tag_parts, tag_mat)
+    all_objs.extend(tag_parts)
+
+    return all_objs
+
+
+# Explicit Single-Owner FBX manifest for ALL 14 world pickup items (verified by test_worldgen.py)
 OWNED_ITEM_FBX_FILES = (
     "Item_Med_Antidote.fbx",
     "Item_Med_Bandage.fbx",
@@ -1862,6 +2237,7 @@ OWNED_ITEM_FBX_FILES = (
     "Item_ScrapMetal.fbx",
     "Item_VehicleParts.fbx",
     "Item_FuelCanister.fbx",
+    "Item_Key_RaiderOutpost.fbx",
 )
 
 ITEM_BUILDERS = [
@@ -1878,6 +2254,7 @@ ITEM_BUILDERS = [
     ("ScrapMetal", build_scrap_metal),
     ("VehicleParts", build_vehicle_parts),
     ("FuelCanister", build_fuel_canister),
+    ("Key_RaiderOutpost", build_key_raider_outpost),
 ]
 
 
