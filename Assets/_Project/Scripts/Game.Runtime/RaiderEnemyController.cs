@@ -97,7 +97,14 @@ namespace ZSE.Game.Runtime
         private readonly List<ZombieEnemyController> _candidateZombiesBuffer = new List<ZombieEnemyController>(16);
         private readonly List<RaidGameCoordinator.SquadCombatTarget> _squadTargetsBuffer = new List<RaidGameCoordinator.SquadCombatTarget>(4);
         private readonly RaycastHit[] _corpseGroundHitsBuffer = new RaycastHit[4];
-        private readonly RaycastHit[] _losHitsBuffer = new RaycastHit[24];
+        private readonly RaycastHit[] _losHitsBuffer = new RaycastHit[48];
+        private readonly Collider[] _clearanceOverlapBuffer = new Collider[16];
+        private readonly RaycastHit[] _clearanceRayBuffer = new RaycastHit[16];
+        private CharacterBoneHitboxRig _boneHitboxRig;
+        private float _nextObstacleWatchdogTime;
+        private bool _isEnclosedInObstacle;
+        private const float ObstacleWatchdogIntervalSeconds = 1.5f;
+        private const float ObstacleRelocationSearchRadiusMeters = 14.0f;
         private float _nextNavMeshRebindTime;
         private const float NavMeshRebindRadiusMeters = 4.0f;
         private const float NavMeshRebindCooldownSeconds = 1.0f;
@@ -160,7 +167,12 @@ namespace ZSE.Game.Runtime
         public Collider HeadCollider => _headHitboxCollider;
         public bool HasDedicatedHeadCollider => _headHitboxCollider != null && _headHitboxCollider.enabled;
         public Vector3 HeadWorldPosition => ComputeHeadHitboxWorldCenter();
-        public float HeadHitRadiusMeters => CombatImpactRules.DefaultHeadRadiusMeters;
+        public float HeadHitRadiusMeters => _headHitboxCollider != null
+            ? _headHitboxCollider.radius * Mathf.Abs(transform.lossyScale.y)
+            : CombatImpactRules.DefaultHeadRadiusMeters;
+        public CharacterBoneHitboxRig BoneHitboxRig => _boneHitboxRig;
+        public bool IsEnclosedInObstacle => _isEnclosedInObstacle;
+        public int ObstacleRelocationCount { get; private set; }
         public Vector3 LastShotMuzzlePosition { get; private set; }
         public Vector3 LastShotImpactPosition { get; private set; }
         public Vector3 LastKnockbackImpulse { get; private set; }
@@ -411,6 +423,14 @@ namespace ZSE.Game.Runtime
                 UpdateTurnBanking(0f, dt);
                 UpdateFlashlightVisuals(dt, default);
                 return;
+            }
+
+            // Issue #109: throttled watchdog relocates raiders that ended up inside a vehicle/closed obstacle
+            // (or on a disconnected vehicle-roof NavMesh island) onto free NavMesh ground.
+            if (Time.time >= _nextObstacleWatchdogTime)
+            {
+                _nextObstacleWatchdogTime = Time.time + ObstacleWatchdogIntervalSeconds + ((_raiderId & 7) * 0.04f);
+                TryRelocateOutOfObstacle(EnemyClearanceMode.EmbeddedOnly);
             }
 
             UpdateKnockback(dt);
@@ -727,6 +747,100 @@ namespace ZSE.Game.Runtime
             {
                 transform.SetPositionAndRotation(_spawnPosition, _spawnRotation);
             }
+
+            _boneHitboxRig?.SetCollidersEnabled(true);
+            _isEnclosedInObstacle = false;
+            if (IsAuthority)
+            {
+                // Issue #109: never (re)spawn a Raider inside a vehicle box / hollow MeshCollider / roof island.
+                TryRelocateOutOfObstacle(EnemyClearanceMode.SpawnStrict);
+            }
+
+            _nextObstacleWatchdogTime = Time.time + ObstacleWatchdogIntervalSeconds;
+        }
+
+        /// <summary>
+        /// Issue #109: If this raider stands inside a solid/hollow obstacle (e.g. ambulance shell) or on a vehicle-roof
+        /// NavMesh island, relocates it to the nearest free NavMesh ground position. Returns true when it moved.
+        /// </summary>
+        public bool TryRelocateOutOfObstacle(EnemyClearanceMode mode = EnemyClearanceMode.EmbeddedOnly)
+        {
+            Vector3 pos = transform.position;
+            if (!EnemySpawnClearance.IsPositionObstructed(
+                    pos,
+                    mode,
+                    EnemySpawnClearance.RaiderProbeRadiusMeters,
+                    EnemySpawnClearance.DefaultProbeHeightMeters,
+                    transform,
+                    _clearanceOverlapBuffer,
+                    _clearanceRayBuffer))
+            {
+                _isEnclosedInObstacle = false;
+                return false;
+            }
+
+            bool hasNavMesh = NavMesh.SamplePosition(pos, out NavMeshHit _, 30f, NavMesh.AllAreas);
+            if (!EnemySpawnClearance.TryFindClearPosition(
+                    pos,
+                    ObstacleRelocationSearchRadiusMeters,
+                    hasNavMesh,
+                    EnemySpawnClearance.RaiderProbeRadiusMeters,
+                    EnemySpawnClearance.DefaultProbeHeightMeters,
+                    transform,
+                    _clearanceOverlapBuffer,
+                    _clearanceRayBuffer,
+                    out Vector3 clearPos))
+            {
+                // Still stuck: never let it shoot out of the shell while unhittable.
+                _isEnclosedInObstacle = true;
+                return false;
+            }
+
+            bool spawnWasObstructed = EnemySpawnClearance.IsPositionObstructed(
+                _spawnPosition,
+                EnemyClearanceMode.EmbeddedOnly,
+                EnemySpawnClearance.RaiderProbeRadiusMeters,
+                EnemySpawnClearance.DefaultProbeHeightMeters,
+                transform,
+                _clearanceOverlapBuffer,
+                _clearanceRayBuffer);
+            PlaceAtWorldPosition(clearPos);
+            if (spawnWasObstructed || (_spawnPosition - pos).sqrMagnitude < 0.04f)
+            {
+                _spawnPosition = clearPos;
+                if (_hasConfiguredRoamConfig && _state != null)
+                {
+                    _state.ConfigureRoaming(_configuredRoamConfig, new SimVector3(clearPos.x, clearPos.y, clearPos.z));
+                }
+            }
+
+            _hasSnappedRoamWaypoint = false;
+            _isEnclosedInObstacle = false;
+            ObstacleRelocationCount++;
+            return true;
+        }
+
+        private void PlaceAtWorldPosition(Vector3 worldPos)
+        {
+            if (_agent != null && _agent.enabled)
+            {
+                if (_agent.isOnNavMesh && _agent.Warp(worldPos))
+                {
+                    _agent.ResetPath();
+                }
+                else
+                {
+                    _agent.enabled = false;
+                    transform.position = worldPos;
+                    _agent.enabled = true;
+                }
+            }
+            else
+            {
+                transform.position = worldPos;
+            }
+
+            SyncHeadHitboxTransform();
         }
 
         private void BuildHostileTargetCandidates(Vector3 selfPos)
@@ -757,7 +871,7 @@ namespace ZSE.Game.Runtime
                 RaidGameCoordinator.SquadCombatTarget sq = _squadTargetsBuffer[i];
                 Vector3 d = sq.Position - selfPos;
                 d.y = 0f;
-                bool hasLos = d.sqrMagnitude <= maxPlayerSightSq && CheckLineOfSight(selfPos, sq.Position, sq.Transform);
+                bool hasLos = !_isEnclosedInObstacle && d.sqrMagnitude <= maxPlayerSightSq && CheckLineOfSight(selfPos, sq.Position, sq.Transform);
                 float targetFootY = ResolveTargetFootY(sq.Position, sq.Transform);
                 _candidatesBuffer.Add(new AiTargetCandidate(
                     i,
@@ -789,7 +903,7 @@ namespace ZSE.Game.Runtime
                         continue;
                     }
 
-                    bool hasLos = CheckLineOfSight(selfPos, zPos, z.transform);
+                    bool hasLos = !_isEnclosedInObstacle && CheckLineOfSight(selfPos, zPos, z.transform);
                     _candidateZombiesBuffer.Add(z);
                     _candidatesBuffer.Add(new AiTargetCandidate(
                         z.EnemyId,
@@ -843,6 +957,11 @@ namespace ZSE.Game.Runtime
                         bool targetCrouching = targetCc != null && targetCc.IsCrouching;
                         Vector3 spreadDir = ComputeSpreadRayDirection(baseDir, targetDist, targetSprinting, targetCrouching);
                         float maxRayDist = targetDist + 22f;
+
+                        if (TryPlayReverseBlockedShot(origin, spreadDir, maxRayDist, activeWeaponId))
+                        {
+                            return;
+                        }
 
                         if (TryRaycastNearestNonSelf(origin, spreadDir, maxRayDist, out RaycastHit rayHit))
                         {
@@ -938,6 +1057,11 @@ namespace ZSE.Game.Runtime
                         Vector3 spreadDir = ComputeSpreadRayDirection(baseDir, targetDist, targetSprinting: false, targetCrouching: false);
                         float maxRayDist = targetDist + 20f;
 
+                        if (TryPlayReverseBlockedShot(origin, spreadDir, maxRayDist, activeWeaponId))
+                        {
+                            return;
+                        }
+
                         if (TryRaycastNearestNonSelf(origin, spreadDir, maxRayDist, out RaycastHit rayHit))
                         {
                             ZombieEnemyController hitZombie = rayHit.collider != null
@@ -1023,6 +1147,42 @@ namespace ZSE.Game.Runtime
                         weaponId: activeWeaponId);
                 }
             }
+        }
+
+        /// <summary>
+        /// Issue #109: Symmetric muzzle check. If the reverse ray (impact -> muzzle) hits environment geometry that the
+        /// forward ray missed (muzzle inside a vehicle box / behind a hollow MeshCollider backface), the bullet impacts
+        /// that obstacle instead of the target: plays an environment impact and applies NO damage.
+        /// </summary>
+        private bool TryPlayReverseBlockedShot(Vector3 origin, Vector3 shotDir, float maxRayDist, string weaponId)
+        {
+            Collider impactCollider = null;
+            Vector3 impactPoint = origin + (shotDir * maxRayDist);
+            if (TryRaycastNearestNonSelf(origin, shotDir, maxRayDist, out RaycastHit forwardHit))
+            {
+                impactCollider = forwardHit.collider;
+                impactPoint = forwardHit.point;
+            }
+
+            if (!EnemySpawnClearance.TryFindReverseShotBlocker(origin, impactPoint, transform, impactCollider, _clearanceRayBuffer, out RaycastHit blocker))
+            {
+                return false;
+            }
+
+            Vector3 normal = blocker.normal.sqrMagnitude > 0.0001f ? -blocker.normal : -shotDir;
+            CombatSurfaceType surface = CombatSurfaceClassifier.Classify(blocker.collider, blocker.point);
+            PlayRaiderAttackVfxAndAudio(
+                origin,
+                shotDir,
+                blocker.point,
+                normal,
+                surface,
+                CombatHitZone.Body,
+                isRanged: true,
+                isKill: false,
+                notifyNetwork: true,
+                weaponId: weaponId);
+            return true;
         }
 
         private Vector3 ComputeSpreadRayDirection(Vector3 baseDir, float distanceMeters, bool targetSprinting, bool targetCrouching)
@@ -1803,6 +1963,7 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            _boneHitboxRig?.SetCollidersEnabled(false);
             _isDeadCorpseSettling = true;
             _deadCorpseElapsed = 0f;
             IsFlashlightLit = false;
@@ -1831,6 +1992,7 @@ namespace ZSE.Game.Runtime
             if (!isDead)
             {
                 SyncHeadHitboxTransform();
+                SyncBoneHitboxes();
                 return;
             }
 
@@ -2071,11 +2233,51 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            float headRoleScale = IsLeader ? LeaderVisualScaleMultiplier : 1.0f;
             _headHitboxCollider.isTrigger = false;
             _headHitboxCollider.center = Vector3.zero;
-            _headHitboxCollider.radius = CombatImpactRules.DefaultHeadRadiusMeters;
+            _headHitboxCollider.radius = CombatImpactRules.DefaultHeadRadiusMeters * headRoleScale;
             SyncHeadHitboxTransform();
+
+            // Issue #92: bone-following torso/shoulder/limb capsules so leaning poses stay hittable (Body zone only).
+            if (_boneHitboxRig == null)
+            {
+                _boneHitboxRig = new CharacterBoneHitboxRig(transform);
+            }
+
+            _boneHitboxRig.SetRadii(BoneHitboxRadii.ForRaider(IsLeader));
+            _boneHitboxRig.Bind(ActiveAnimator);
+            _boneHitboxRig.Sync(ActiveAnimator, ComputeVisualScaleFactor());
             _colliders = GetComponentsInChildren<Collider>(includeInactive: true);
+        }
+
+        private float ComputeVisualScaleFactor()
+        {
+            if (_visualRoot == null || _visualRoot == transform || Mathf.Abs(_initialVisualScale.y) <= 0.0001f)
+            {
+                return 1f;
+            }
+
+            return Mathf.Clamp(_visualRoot.localScale.y / _initialVisualScale.y, 0.5f, 2.0f);
+        }
+
+        private void SyncBoneHitboxes()
+        {
+            if (_boneHitboxRig == null)
+            {
+                return;
+            }
+
+            if (_currentAiLodTier == EnemyAiLodTier.Far && ((Time.frameCount + _raiderId) & 3) != 0)
+            {
+                return;
+            }
+
+            if (_boneHitboxRig.Sync(ActiveAnimator, ComputeVisualScaleFactor()))
+            {
+                _colliders = GetComponentsInChildren<Collider>(includeInactive: true);
+                _boneHitboxRig.SetCollidersEnabled(IsAlive);
+            }
         }
 
         private void SyncHeadHitboxTransform()

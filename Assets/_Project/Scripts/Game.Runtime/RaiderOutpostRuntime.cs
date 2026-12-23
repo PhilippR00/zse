@@ -25,6 +25,10 @@ namespace ZSE.Game.Runtime
         private readonly List<Vector3> _groundFloorPtsBuffer = new List<Vector3>(16);
         private readonly List<Collider> _scanCollidersBuffer = new List<Collider>(64);
         private readonly RaycastHit[] _groundHitsBuffer = new RaycastHit[12];
+        private readonly Collider[] _clearanceOverlapBuffer = new Collider[16];
+        private readonly RaycastHit[] _clearanceRayBuffer = new RaycastHit[16];
+        private const float RaiderSpawnClearanceSearchRadiusMeters = 10f;
+        private const float RaiderSpawnClearanceWideSearchRadiusMeters = 18f;
 
         private Transform _dressingContainer;
         private Transform _raidersContainer;
@@ -705,6 +709,13 @@ namespace ZSE.Game.Runtime
                 return null;
             }
 
+            // Issue #109: Outpost guards / roaming squads must never spawn inside a vehicle (box or hollow
+            // MeshCollider), a closed prop, or on a disconnected vehicle-roof NavMesh island.
+            if (!TryResolveObstacleFreeRaiderSpawn(worldPos, out worldPos))
+            {
+                return null;
+            }
+
             bool prevActive = template.activeSelf;
             if (templateIsSceneObject)
             {
@@ -738,6 +749,57 @@ namespace ZSE.Game.Runtime
 
             coordinator?.RegisterDynamicRaider(ctrl);
             return ctrl;
+        }
+
+        private bool TryResolveObstacleFreeRaiderSpawn(Vector3 navPos, out Vector3 clearPos)
+        {
+            clearPos = navPos;
+            if (!EnemySpawnClearance.IsPositionObstructed(
+                    navPos,
+                    EnemyClearanceMode.SpawnStrict,
+                    EnemySpawnClearance.RaiderProbeRadiusMeters,
+                    EnemySpawnClearance.DefaultProbeHeightMeters,
+                    null,
+                    _clearanceOverlapBuffer,
+                    _clearanceRayBuffer))
+            {
+                return true;
+            }
+
+            if (EnemySpawnClearance.TryFindClearPosition(
+                    navPos,
+                    RaiderSpawnClearanceSearchRadiusMeters,
+                    requireNavMesh: true,
+                    EnemySpawnClearance.RaiderProbeRadiusMeters,
+                    EnemySpawnClearance.DefaultProbeHeightMeters,
+                    null,
+                    _clearanceOverlapBuffer,
+                    _clearanceRayBuffer,
+                    out clearPos) ||
+                EnemySpawnClearance.TryFindClearPosition(
+                    navPos,
+                    RaiderSpawnClearanceWideSearchRadiusMeters,
+                    requireNavMesh: true,
+                    EnemySpawnClearance.RaiderProbeRadiusMeters,
+                    EnemySpawnClearance.DefaultProbeHeightMeters,
+                    null,
+                    _clearanceOverlapBuffer,
+                    _clearanceRayBuffer,
+                    out clearPos))
+            {
+                return true;
+            }
+
+            // Only brushing clutter (no deep embedding / enclosure / roof island): keep the sampled point.
+            clearPos = navPos;
+            return !EnemySpawnClearance.IsPositionObstructed(
+                navPos,
+                EnemyClearanceMode.EmbeddedOnly,
+                EnemySpawnClearance.RaiderProbeRadiusMeters,
+                EnemySpawnClearance.DefaultProbeHeightMeters,
+                null,
+                _clearanceOverlapBuffer,
+                _clearanceRayBuffer);
         }
 
         private Vector3 PickOutpostRaiderSpawnPosition(int index, int totalCount, float halfSpan, float baseYawDegrees, int raidSeed)

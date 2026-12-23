@@ -62,11 +62,12 @@ namespace ZSE.Game.Runtime
             public Vector3 HitPoint;
         }
 
-        private readonly Collider[] _meleeOverlapBuffer = new Collider[64];
+        // Issue #92: sized for 11 colliders per enemy (root torso + HeadHitbox + 10 bone hitboxes) in dense hordes.
+        private readonly Collider[] _meleeOverlapBuffer = new Collider[192];
         private readonly RaycastHit[] _meleeLosBuffer = new RaycastHit[32];
         private readonly List<MeleeTargetCandidate> _meleeCandidatesScratch = new List<MeleeTargetCandidate>(8);
         private readonly HashSet<IDamageableTarget> _meleeSeenTargetsScratch = new HashSet<IDamageableTarget>();
-        private readonly RaycastHit[] _firearmRaycastBuffer = new RaycastHit[32];
+        private readonly RaycastHit[] _firearmRaycastBuffer = new RaycastHit[64];
         private readonly Vector3[] _tracerPathBuffer = new Vector3[64];
         private readonly CombatTracerPresenter[] _tracerPool = new CombatTracerPresenter[MaxTracerPoolSize];
         private int _tracerPoolCursor;
@@ -1667,6 +1668,9 @@ namespace ZSE.Game.Runtime
             bool hitAny = false;
             bool hitEnvironmentAny = false;
             int pellets = Math.Max(1, result.PelletCount);
+            // Issue #92: autoSyncTransforms is off; flush bone-following Head/Torso/Limb hitboxes moved in LateUpdate
+            // (and NavMeshAgent root motion) into PhysX before hitscan so rays hit what the player currently sees.
+            Physics.SyncTransforms();
             float spreadDegrees = GetCurrentSpreadDegrees();
             _shotSequence++;
 
@@ -2045,6 +2049,8 @@ namespace ZSE.Game.Runtime
         private bool ResolveMeleeHit(Vector3 origin, Vector3 direction, AttackAttemptResult result, out bool killedTarget)
         {
             killedTarget = false;
+            // Issue #92: sync animated hitbox poses into PhysX before the melee overlap/contact queries.
+            Physics.SyncTransforms();
             Vector3 flatDir = direction;
             flatDir.y = 0f;
             if (flatDir.sqrMagnitude < 0.001f) flatDir = transform.forward;
