@@ -359,8 +359,8 @@ namespace ZSE.Game.Runtime
                 bool firearmChanged = !string.Equals(oldFirearmId, firearmWeaponId ?? string.Empty, StringComparison.Ordinal);
                 bool meleeChanged = !string.Equals(oldMeleeId, meleeWeaponId ?? string.Empty, StringComparison.Ordinal);
 
-                var tempBp = new InventoryGrid(p.Loadout.BackpackGrid.Width, p.Loadout.BackpackGrid.Height);
-                var tempSec = new InventoryGrid(p.Loadout.SecureGrid.Width, p.Loadout.SecureGrid.Height);
+                var tempBp = InventoryGrid.CreateUnlimitedList();
+                var tempSec = InventoryGrid.CreateFixedEntryList(p.Loadout.SecureGrid.MaxEntries);
                 tempBp.ImportPlacements(p.Loadout.BackpackGrid.ExportPlacements(), null, iCfg);
                 tempSec.ImportPlacements(p.Loadout.SecureGrid.ExportPlacements(), null, iCfg);
 
@@ -455,6 +455,242 @@ namespace ZSE.Game.Runtime
 
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             _cachedNetAuth?.PushAuthoritativeState();
+        }
+
+        public void ApplyClientFirearmAttachmentsUpdateOnHost(
+            ulong clientId,
+            WeaponAttachmentFlags requestedAttachments,
+            int reportedBackpackAmmoTotal)
+        {
+            if (!IsAuthority || _participantSystem == null)
+            {
+                return;
+            }
+
+            WeaponCatalogConfig wCfg = _weaponCatalog ?? (_session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default());
+            if (_participantSystem.TryApplyClientFirearmAttachmentsUpdate(
+                    clientId,
+                    requestedAttachments,
+                    reportedBackpackAmmoTotal,
+                    wCfg,
+                    out _,
+                    out _,
+                    out _,
+                    out _))
+            {
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                _cachedNetAuth?.PushAuthoritativeState();
+            }
+        }
+
+        private bool IsLocalPlayerDownedOrDead()
+        {
+            if (_combatBridge != null && _combatBridge.CombatState != null && _combatBridge.CombatState.IsDead)
+            {
+                return true;
+            }
+
+            if (IsAuthority && _participantSystem != null)
+            {
+                CoopRaidParticipantState localP = _participantSystem.GetParticipant(LocalClientId);
+                if (localP != null && localP.LifeState != PlayerLifeState.Alive)
+                {
+                    return true;
+                }
+            }
+            else if (!IsAuthority)
+            {
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned &&
+                    _cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap) &&
+                    (PlayerLifeState)snap.LifeState != PlayerLifeState.Alive)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public RaidWeaponModdingActionResult RequestAttachRaidMod(
+            RaidModWeaponTarget target,
+            string targetWeaponInstanceId,
+            string modItemId,
+            string preferredModInstanceId = null,
+            bool? preferredModFromSecure = null)
+        {
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
+            {
+                return new RaidWeaponModdingActionResult(
+                    false,
+                    WeaponModFailureReason.InvalidSessionOrPhase,
+                    "In-Raid-Modding ist nur während eines laufenden Raids verfügbar.",
+                    string.Empty,
+                    target,
+                    targetWeaponInstanceId,
+                    WeaponAttachmentFlags.None);
+            }
+
+            string activeAmmoId = GetActiveRaidAmmoItemId();
+            if (target == RaidModWeaponTarget.EquippedFirearm && IsAuthority && _combatBridge != null)
+            {
+                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, activeAmmoId);
+            }
+
+            WeaponCatalogConfig wCfg = _weaponCatalog ?? _session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            RaidWeaponModdingActionResult res = _session.TryAttachModInRaid(
+                target,
+                targetWeaponInstanceId,
+                modItemId,
+                _combatBridge != null ? _combatBridge.CombatState : null,
+                _survival,
+                IsLocalPlayerDownedOrDead(),
+                preferredModInstanceId,
+                preferredModFromSecure,
+                wCfg);
+
+            HandleRaidModdingResult(res);
+            return res;
+        }
+
+        public RaidWeaponModdingActionResult RequestDetachRaidMod(
+            RaidModWeaponTarget target,
+            string targetWeaponInstanceId,
+            WeaponAttachmentFlags flag)
+        {
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
+            {
+                return new RaidWeaponModdingActionResult(
+                    false,
+                    WeaponModFailureReason.InvalidSessionOrPhase,
+                    "In-Raid-Modding ist nur während eines laufenden Raids verfügbar.",
+                    string.Empty,
+                    target,
+                    targetWeaponInstanceId,
+                    WeaponAttachmentFlags.None);
+            }
+
+            string activeAmmoId = GetActiveRaidAmmoItemId();
+            if (target == RaidModWeaponTarget.EquippedFirearm && IsAuthority && _combatBridge != null)
+            {
+                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, activeAmmoId);
+            }
+
+            WeaponCatalogConfig wCfg = _weaponCatalog ?? _session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            RaidWeaponModdingActionResult res = _session.TryDetachModInRaid(
+                target,
+                targetWeaponInstanceId,
+                flag,
+                _combatBridge != null ? _combatBridge.CombatState : null,
+                _survival,
+                IsLocalPlayerDownedOrDead(),
+                wCfg);
+
+            HandleRaidModdingResult(res);
+            return res;
+        }
+
+        private void HandleRaidModdingResult(RaidWeaponModdingActionResult res)
+        {
+            if (!res.Succeeded)
+            {
+                if (!string.IsNullOrEmpty(res.MessageDe))
+                {
+                    ShowToast(res.MessageDe, 2.2f);
+                    _inventoryOverlay?.SetFeedback(res.MessageDe);
+                }
+
+                RefreshInventoryOverlay();
+                return;
+            }
+
+            if (res.AffectedActiveFirearm)
+            {
+                if (_combatBridge != null)
+                {
+                    _combatBridge.RefreshActiveFirearmAttachmentsAfterModding();
+                }
+
+                SyncTacticalLightToAtmosphere();
+
+                string activeAmmoId = GetActiveRaidAmmoItemId();
+                int backpackAmmoTotal = _session.CurrentRaid.BackpackGrid.GetCount(activeAmmoId);
+                if (IsAuthority)
+                {
+                    if (_participantSystem != null && _combatBridge != null && _combatBridge.CombatState != null)
+                    {
+                        WeaponCatalogConfig wCfg = _weaponCatalog ?? _session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+                        ulong hostId = LocalClientId;
+                        _participantSystem.TryApplyClientFirearmAttachmentsUpdate(
+                            hostId,
+                            _session.CurrentRaid.FirearmAttachments,
+                            backpackAmmoTotal,
+                            wCfg,
+                            out _,
+                            out _,
+                            out _,
+                            out _);
+                        _participantSystem.UpdateAmmoAndSurvival(
+                            hostId,
+                            _combatBridge.CombatState.AmmoInMagazine,
+                            _combatBridge.CombatState.AmmoInReserve,
+                            _combatBridge.CombatState.CurrentMoveStamina,
+                            _combatBridge.CombatState.CurrentCombatStamina);
+                    }
+
+                    if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                    _cachedNetAuth?.PushAuthoritativeState();
+                }
+                else
+                {
+                    if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                    if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                    {
+                        _cachedNetAuth.RequestClientUpdateFirearmAttachmentsServerRpc(
+                            (ushort)_session.CurrentRaid.FirearmAttachments,
+                            backpackAmmoTotal);
+                    }
+                }
+            }
+
+            if (IsAuthority && _survival != null)
+            {
+                SurvivalTickResult r = _survival.Tick(0.0, _session, _combatBridge != null ? _combatBridge.CombatState : null, _infection);
+                _playerController?.SetMoveSpeedMultiplier(r.MoveSpeedMultiplier);
+            }
+
+            _proceduralAudio?.PlayLootPickup();
+            string feedback = res.MessageDe;
+            if (res.MagOverflowRounds > 0)
+            {
+                feedback = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} ({1} Schuss zurück in den Rucksack)",
+                    feedback,
+                    res.MagOverflowRounds);
+            }
+
+            if (res.ReloadCancelled)
+            {
+                feedback += " · Nachladen abgebrochen";
+            }
+
+            if (!string.IsNullOrEmpty(feedback))
+            {
+                ShowToast(feedback, 2.6f);
+                _inventoryOverlay?.SetFeedback(feedback);
+            }
+
+            if (IsAuthority)
+            {
+                RefreshRaidHud();
+            }
+            else if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                RefreshClientRaidHudFromNetwork(_cachedNetAuth);
+            }
+
+            RefreshInventoryOverlay();
         }
 
         private void RefreshClientHudFromNetworkState()
@@ -714,6 +950,11 @@ namespace ZSE.Game.Runtime
                     if (IsAuthority && _combatBridge != null && _session.CurrentRaid != null)
                     {
                         _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, GetActiveRaidAmmoItemId());
+                    }
+
+                    if (_survival != null && _session.CurrentRaid != null)
+                    {
+                        _survival.UpdateCarryWeight(_session.CurrentRaid.ComputeTotalCarriedWeightKg(_session.Config, _weaponCatalog ?? _session.WeaponCatalog));
                     }
 
                     RefreshInventoryOverlay();
@@ -1795,10 +2036,6 @@ namespace ZSE.Game.Runtime
                 {
                     SetInventoryOverlayOpen(false);
                 }
-                else if (kb.rKey.wasPressedThisFrame)
-                {
-                    _inventoryOverlay.TriggerRotateSelected();
-                }
 
                 return;
             }
@@ -2467,6 +2704,7 @@ namespace ZSE.Game.Runtime
             _cachedNetAuth?.PushAuthoritativeState();
         }
 
+
         public void NotifyClientDisconnectedOnHost(ulong clientId)
         {
             if (!IsAuthority || _participantSystem == null)
@@ -3034,6 +3272,7 @@ namespace ZSE.Game.Runtime
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             _cachedNetAuth?.PushAuthoritativeState();
         }
+
 
         public void ApplyClientCycleFireModeOnHost(ulong clientId)
         {
@@ -4209,10 +4448,6 @@ namespace ZSE.Game.Runtime
                 if (kb.escapeKey.wasPressedThisFrame)
                 {
                     SetInventoryOverlayOpen(false);
-                }
-                else if (kb.rKey.wasPressedThisFrame)
-                {
-                    _inventoryOverlay.TriggerRotateSelected();
                 }
 
                 return;

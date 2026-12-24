@@ -37,23 +37,27 @@ namespace ZSE.Tests.EditMode
             var session = new HubRaidSession(cfg);
             Assert.That(session.TryStartRaid(new LoadoutSelection(true, true, 24, true, 1, 0, 0, 0)), Is.True);
 
-            // Fill SecureContainer up to capacity (2 distinct item types: med_antidote + med_bandage)
+            // Fill SecureGrid up to capacity (3 entries: med_antidote + loot_canned_food + loot_water_bottle)
             Assert.That(session.CurrentRaid.TryAddFoundLoot("loot_canned_food", 1, false), Is.True);
             Assert.That(session.CurrentRaid.TryAddFoundLoot("loot_water_bottle", 1, false), Is.True);
             Assert.That(session.CurrentRaid.TryAddFoundLoot("loot_scrap_metal", 1, false), Is.True);
 
-            // Move 1st extra item into Secure Container (now 2 distinct types: antidote + food)
             GridItemPlacement food = FindFirstPlacement(session.CurrentRaid.BackpackGrid, "loot_canned_food");
             Assert.That(food, Is.Not.Null);
             Assert.That(session.CurrentRaid.TryTransferBetweenGrids(food.InstanceId, fromSecureContainer: false), Is.True);
-            Assert.That(session.CurrentRaid.SecureContainer.DistinctItemCount, Is.EqualTo(2));
+            Assert.That(session.CurrentRaid.SecureGrid.EntryCount, Is.EqualTo(2));
 
-            // 3rd distinct item must be rejected despite free 2x2 grid cells, keeping SecureGrid & SecureContainer in sync
             GridItemPlacement water = FindFirstPlacement(session.CurrentRaid.BackpackGrid, "loot_water_bottle");
             Assert.That(water, Is.Not.Null);
-            Assert.That(session.CurrentRaid.TryTransferBetweenGrids(water.InstanceId, fromSecureContainer: false), Is.False);
-            Assert.That(session.CurrentRaid.SecureGrid.GetCount("loot_water_bottle"), Is.EqualTo(0));
-            Assert.That(session.CurrentRaid.SecureContainer.GetCount("loot_water_bottle"), Is.EqualTo(0));
+            Assert.That(session.CurrentRaid.TryTransferBetweenGrids(water.InstanceId, fromSecureContainer: false), Is.True);
+            Assert.That(session.CurrentRaid.SecureGrid.EntryCount, Is.EqualTo(3));
+
+            // 4th entry must be rejected at FixedEntryList(3) limit, keeping SecureGrid & SecureContainer mirror in sync
+            GridItemPlacement scrap = FindFirstPlacement(session.CurrentRaid.BackpackGrid, "loot_scrap_metal");
+            Assert.That(scrap, Is.Not.Null);
+            Assert.That(session.CurrentRaid.TryTransferBetweenGrids(scrap.InstanceId, fromSecureContainer: false), Is.False);
+            Assert.That(session.CurrentRaid.SecureGrid.GetCount("loot_scrap_metal"), Is.EqualTo(0));
+            Assert.That(session.CurrentRaid.SecureContainer.GetCount("loot_scrap_metal"), Is.EqualTo(0));
         }
 
         [Test]

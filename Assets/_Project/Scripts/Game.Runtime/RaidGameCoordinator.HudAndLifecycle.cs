@@ -364,11 +364,13 @@ namespace ZSE.Game.Runtime
         private void HandleInventoryCloseRequested() => SetInventoryOverlayOpen(false);
         private void HandleInventoryUseItemRequested(string itemId, string instanceId, bool fromSecure) => RequestUseRaidItem(itemId, instanceId, fromSecure);
         private void HandleInventoryEquipWeaponRequested(string instanceId, bool fromSecure) => RequestEquipRaidWeapon(instanceId, fromSecure);
-        private void HandleInventoryRotateItemRequested(bool inSecure, string instanceId) => RequestRotateRaidItem(inSecure, instanceId);
-        private void HandleInventoryMoveItemRequested(bool inSecure, string instanceId, int x, int y, bool rot) => RequestMoveRaidItem(inSecure, instanceId, x, y, rot);
         private void HandleInventoryTransferItemRequested(string instanceId, bool fromSecure, int? x, int? y, bool? rot) => RequestTransferRaidItem(instanceId, fromSecure, x, y, rot);
         private void HandleInventorySplitItemRequested(bool inSecure, string instanceId, int? x, int? y, bool? rot, bool? targetInSecure) => RequestSplitRaidItem(inSecure, instanceId, x, y, rot, targetInSecure);
         private void HandleInventoryDropItemRequested(string instanceId, bool fromSecure) => RequestDropRaidItem(instanceId, fromSecure);
+        private void HandleInventoryAttachModRequested(RaidModWeaponTarget target, string targetInstanceId, string modItemId, string preferredModInstanceId, bool? preferredModFromSecure) =>
+            RequestAttachRaidMod(target, targetInstanceId, modItemId, preferredModInstanceId, preferredModFromSecure);
+        private void HandleInventoryDetachModRequested(RaidModWeaponTarget target, string targetInstanceId, WeaponAttachmentFlags flag) =>
+            RequestDetachRaidMod(target, targetInstanceId, flag);
 
         public bool RequestSplitRaidItem(
             bool inSecureContainer,
@@ -909,7 +911,8 @@ namespace ZSE.Game.Runtime
                 _session,
                 _combatBridge != null ? _combatBridge.CombatState : null,
                 _infection,
-                _survival);
+                _survival,
+                IsLocalPlayerDownedOrDead());
         }
 
         private void RefreshRaidHud()
@@ -993,7 +996,8 @@ namespace ZSE.Game.Runtime
                     _session,
                     _combatBridge != null ? _combatBridge.CombatState : null,
                     _infection,
-                    _survival);
+                    _survival,
+                    IsLocalPlayerDownedOrDead());
             }
 
             if (_combatBridge != null)

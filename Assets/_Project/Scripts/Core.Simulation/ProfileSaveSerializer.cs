@@ -825,7 +825,12 @@ namespace ZSE.Core.Simulation
             int raidsExtracted = SimpleJsonCodec.TryGetInt(obj, "raidsExtracted", out int parsedExtracted) ? Math.Max(0, parsedExtracted) : 0;
             int raidsDied = SimpleJsonCodec.TryGetInt(obj, "raidsDied", out int parsedDied) ? Math.Max(0, parsedDied) : 0;
             bool isInfected = SimpleJsonCodec.TryGetBool(obj, "isInfectedInHub", out bool parsedInfected) && parsedInfected;
-            int secureCap = SimpleJsonCodec.TryGetInt(obj, "secureContainerCapacity", out int parsedSecureCap) ? Math.Max(1, parsedSecureCap) : 2;
+            int parsedOrDefaultSecureCap = SimpleJsonCodec.TryGetInt(obj, "secureContainerCapacity", out int parsedSecureCap)
+                ? Math.Max(1, parsedSecureCap)
+                : 3;
+            int secureCap = schemaVersion < 8 && parsedOrDefaultSecureCap < 3
+                ? 3
+                : parsedOrDefaultSecureCap;
             int backpackW = SimpleJsonCodec.TryGetInt(obj, "backpackGridWidth", out int parsedBpW) ? Math.Max(2, parsedBpW) : 6;
             int backpackH = SimpleJsonCodec.TryGetInt(obj, "backpackGridHeight", out int parsedBpH) ? Math.Max(2, parsedBpH) : 5;
             int secureW = SimpleJsonCodec.TryGetInt(obj, "secureGridWidth", out int parsedSecW) ? Math.Max(1, parsedSecW) : 2;

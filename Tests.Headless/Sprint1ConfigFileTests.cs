@@ -122,7 +122,7 @@ namespace ZSE.Tests.Headless
             Assert.That(fuelCan.GridHeight, Is.EqualTo(2));
             Assert.That(fuelCan.WeightKg, Is.EqualTo(3.20f).Within(0.001f));
             Assert.That(config.StartingCredits, Is.EqualTo(450));
-            Assert.That(config.SecureContainerCapacity, Is.EqualTo(2));
+            Assert.That(config.SecureContainerCapacity, Is.EqualTo(3));
             Assert.That(config.BackpackGridWidth, Is.EqualTo(6));
             Assert.That(config.BackpackGridHeight, Is.EqualTo(5));
             Assert.That(config.SecureGridWidth, Is.EqualTo(2));

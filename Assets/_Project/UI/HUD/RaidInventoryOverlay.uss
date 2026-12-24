@@ -1,5 +1,5 @@
 /* ============================================================================
-ZSE — IN-RAID TETRIS INVENTORY OVERLAY STYLESHEET
+ZSE — IN-RAID WEIGHT-BASED LIST INVENTORY & MODDING OVERLAY STYLESHEET
 Clean-Gritty Civil-Defense Command Console (tokens from ZseDefaultTheme.tss)
 Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 ============================================================================ */
@@ -17,13 +17,14 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     background-color: var(--zse-bg-backdrop);
     justify-content: center;
     align-items: center;
-    padding: 20px 26px;
+    padding: 18px 24px;
 }
 
 .inv-modal {
-    width: 1120px;
+    width: 1180px;
     max-width: 100%;
-    max-height: 94%;
+    height: 94%;
+    max-height: 940px;
     background-color: var(--zse-surface-2);
     border-top-width: 3px;
     border-bottom-width: 1px;
@@ -34,7 +35,7 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     border-left-color: var(--zse-border-default);
     border-right-color: var(--zse-border-default);
     border-radius: var(--zse-radius-md);
-    padding: 14px 18px 16px 18px;
+    padding: 14px 18px 14px 18px;
     flex-direction: column;
 }
 
@@ -47,7 +48,7 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     justify-content: space-between;
     align-items: center;
     padding-bottom: 10px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     border-bottom-width: 1px;
     border-bottom-color: var(--zse-border-subtle);
     flex-shrink: 0;
@@ -135,13 +136,13 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 }
 
 /* ============================================================================
-   EQUIPMENT SLOTS STRIP
+   EQUIPMENT SLOTS STRIP (CLICKABLE & DRAG-DROP TARGETS)
    ============================================================================ */
 
 .inv-equip-strip {
     flex-direction: row;
     align-items: stretch;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     flex-shrink: 0;
 }
 
@@ -170,6 +171,18 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     border-top-color: var(--zse-border-strong);
     border-bottom-color: var(--zse-border-strong);
     border-right-color: var(--zse-border-strong);
+}
+
+.inv-equip-slot:focus {
+    border-color: var(--zse-amber);
+}
+
+.inv-equip-slot-selected {
+    background-color: var(--zse-amber-wash-strong);
+    border-top-color: var(--zse-amber);
+    border-bottom-color: var(--zse-amber);
+    border-left-color: var(--zse-amber-highlight);
+    border-right-color: var(--zse-amber);
 }
 
 .inv-equip-slot-last {
@@ -226,12 +239,14 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 
 .inv-equip-mods-row {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     margin-top: 3px;
 }
 
 .inv-mod-badge {
     margin-right: 4px;
+    margin-bottom: 1px;
     padding: 0 5px;
     border-radius: var(--zse-radius-xs);
     background-color: var(--zse-info-wash);
@@ -240,6 +255,7 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     color: var(--zse-info-text);
     font-size: 9px;
     -unity-font-style: bold;
+    white-space: nowrap;
 }
 
 .inv-mod-badge-stealth {
@@ -299,19 +315,21 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     border-radius: var(--zse-radius-md);
     padding: 12px 14px;
     flex-direction: column;
+    min-height: 0;
 }
 
 .inv-col-backpack {
-    width: 396px;
+    width: 424px;
     flex-shrink: 0;
-    margin-right: 14px;
+    margin-right: 12px;
 }
 
 .inv-col-middle {
-    width: 320px;
+    width: 318px;
     flex-shrink: 0;
-    margin-right: 14px;
+    margin-right: 12px;
     flex-direction: column;
+    min-height: 0;
 }
 
 .inv-col-inspector {
@@ -324,7 +342,7 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     flex-direction: row;
     justify-content: space-between;
     align-items: flex-start;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
     flex-shrink: 0;
 }
 
@@ -374,153 +392,255 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 }
 
 /* ============================================================================
-   TETRIS GRIDS & TILES
+   CARRY WEIGHT BAR (BACKPACK PANEL)
    ============================================================================ */
 
-.inv-grid-frame {
-    position: relative;
-    background-color: var(--zse-shadow-deep);
+.inv-weight-bar-panel {
+    background-color: var(--zse-overlay-88);
     border-width: 1px;
-    border-color: var(--zse-border-default);
-    align-self: center;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-sm);
+    padding: 7px 10px;
+    margin-bottom: 8px;
     flex-shrink: 0;
 }
 
-.inv-grid-frame-secure {
-    border-width: 2px;
-    border-color: var(--zse-amber);
-}
-
-.inv-grid-cells-layer {
-    position: absolute;
-    left: 0;
-    top: 0;
-    right: 0;
-    bottom: 0;
-}
-
-.inv-grid-items-layer {
-    position: absolute;
-    left: 0;
-    top: 0;
-    right: 0;
-    bottom: 0;
-}
-
-.inv-grid-cell {
-    position: absolute;
-    background-color: var(--zse-surface-0);
-    border-width: 1px;
-    border-color: var(--zse-line-16);
-    margin: 0;
-    padding: 0;
-    border-radius: 0;
-}
-
-.inv-grid-cell:hover {
-    background-color: var(--zse-amber-16);
-    border-color: var(--zse-amber-45);
-}
-
-.inv-item-tile {
-    position: absolute;
-    background-color: var(--zse-slate-mid);
-    border-top-width: 2px;
-    border-bottom-width: 1px;
-    border-left-width: 1px;
-    border-right-width: 1px;
-    border-top-color: var(--zse-plaster);
-    border-bottom-color: var(--zse-border-default);
-    border-left-color: var(--zse-border-default);
-    border-right-color: var(--zse-border-default);
-    border-radius: var(--zse-radius-sm);
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    justify-content: center;
+.inv-weight-bar-header {
+    flex-direction: row;
+    justify-content: space-between;
     align-items: center;
+    margin-bottom: 4px;
 }
 
-.inv-item-tile:hover {
-    background-color: var(--zse-slate-light);
-    border-color: var(--zse-border-amber);
+.inv-weight-bar-title {
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 0.7px;
 }
 
-.inv-item-tile:focus {
-    border-width: 2px;
-    border-color: var(--zse-amber-highlight);
+.inv-weight-bar-value {
+    font-size: var(--zse-font-sm);
+    -unity-font-style: bold;
 }
 
-.inv-item-tile-selected {
-    border-width: 2px;
-    border-color: var(--zse-amber);
-    background-color: var(--zse-amber-wash-strong);
+.inv-weight-bar-track {
+    position: relative;
+    height: 10px;
+    background-color: var(--zse-surface-track);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-xs);
+    overflow: hidden;
+    margin-bottom: 4px;
 }
 
-.inv-item-tile-selected:hover {
-    border-color: var(--zse-amber-highlight);
-}
-
-.inv-tile-cat-med {
-    border-top-color: var(--zse-red);
-}
-
-.inv-tile-cat-antidote {
-    border-top-color: var(--zse-amber);
-}
-
-.inv-tile-cat-consumable {
-    border-top-color: var(--zse-moss-bright);
-}
-
-.inv-tile-cat-ammo {
-    border-top-color: var(--zse-info);
-}
-
-.inv-tile-cat-weapon {
-    border-top-color: var(--zse-rust-soft);
-}
-
-.inv-tile-cat-mod {
-    border-top-color: var(--zse-ochre);
-}
-
-.inv-tile-icon {
+.inv-weight-bar-fill {
     position: absolute;
-    left: 3px;
-    right: 3px;
-    top: 13px;
-    bottom: 3px;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+}
+
+.inv-weight-fill-light {
+    background-color: var(--zse-moss-bright);
+}
+
+.inv-weight-fill-heavy {
+    background-color: var(--zse-amber);
+}
+
+.inv-weight-fill-overweight {
+    background-color: var(--zse-red);
+}
+
+.inv-weight-tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background-color: var(--zse-ink-60);
+    left: 40%;
+}
+
+.inv-weight-tick-heavy {
+    background-color: var(--zse-amber-highlight);
+    left: 67%;
+}
+
+.inv-weight-bar-effects {
+    color: var(--zse-text-dim);
+    font-size: var(--zse-font-xs);
+    white-space: normal;
+}
+
+/* ============================================================================
+   WEIGHT-BASED ITEM LISTS (BACKPACK SCROLL + SECURE 3-SLOT LIST)
+   ============================================================================ */
+
+.inv-list-scroll {
+    flex-grow: 1;
+    min-height: 0;
+    background-color: var(--zse-shadow-deep);
+    border-width: 1px;
+    border-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-sm);
+    padding: 4px;
+}
+
+.inv-item-list {
+    flex-direction: column;
+}
+
+.inv-secure-list {
+    background-color: var(--zse-shadow-deep);
+    border-width: 1px;
+    border-color: var(--zse-border-amber-soft);
+    border-radius: var(--zse-radius-sm);
+    padding: 4px;
+    min-height: 146px;
+}
+
+.inv-list-drop-valid {
+    border-width: 2px;
+    border-color: var(--zse-moss-bright);
+    background-color: var(--zse-moss-12);
+}
+
+.inv-list-drop-invalid {
+    border-width: 2px;
+    border-color: var(--zse-red-bright);
+    background-color: var(--zse-red-10);
+}
+
+.inv-list-row {
+    flex-direction: row;
+    align-items: center;
+    background-color: var(--zse-slate-mid);
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 3px;
+    border-right-width: 1px;
+    border-top-color: var(--zse-border-subtle);
+    border-bottom-color: var(--zse-border-subtle);
+    border-left-color: var(--zse-plaster);
+    border-right-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-sm);
+    padding: 5px 8px 5px 6px;
+    margin-left: 0;
+    margin-right: 0;
+    margin-top: 0;
+    margin-bottom: 4px;
+    min-height: 50px;
+    -unity-text-align: middle-left;
+}
+
+.inv-list-row:hover {
+    background-color: var(--zse-slate-light);
+    border-top-color: var(--zse-border-amber);
+    border-bottom-color: var(--zse-border-amber);
+    border-right-color: var(--zse-border-amber);
+}
+
+.inv-list-row:focus {
+    border-color: var(--zse-amber-highlight);
+}
+
+.inv-list-row-selected {
+    background-color: var(--zse-amber-wash-strong);
+    border-top-color: var(--zse-amber);
+    border-bottom-color: var(--zse-amber);
+    border-right-color: var(--zse-amber);
+    border-width: 2px;
+    border-left-width: 4px;
+}
+
+.inv-list-row-dragging {
+    opacity: 0.35;
+}
+
+.inv-list-row-compact {
+    min-height: 44px;
+    padding: 4px 6px;
+}
+
+.inv-cat-med {
+    border-left-color: var(--zse-red);
+}
+
+.inv-cat-antidote {
+    border-left-color: var(--zse-amber);
+}
+
+.inv-cat-consumable {
+    border-left-color: var(--zse-moss-bright);
+}
+
+.inv-cat-ammo {
+    border-left-color: var(--zse-info);
+}
+
+.inv-cat-weapon {
+    border-left-color: var(--zse-rust-soft);
+}
+
+.inv-cat-mod {
+    border-left-color: var(--zse-ochre);
+}
+
+.inv-row-icon {
+    width: 38px;
+    height: 38px;
+    background-color: var(--zse-overlay-95);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-xs);
+    margin-right: 8px;
+    flex-shrink: 0;
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
 }
 
-.inv-tile-name {
-    position: absolute;
-    left: 1px;
-    top: 1px;
-    right: 1px;
-    color: var(--zse-text-primary);
-    font-size: 9px;
-    -unity-font-style: bold;
-    background-color: var(--zse-overlay-88);
-    padding: 0 3px;
-    overflow: hidden;
-    white-space: nowrap;
-    border-radius: var(--zse-radius-xs);
-    -unity-text-align: middle-left;
+.inv-row-main {
+    flex-direction: column;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 8px;
 }
 
-.inv-tile-corners-bl {
-    position: absolute;
-    left: 2px;
-    bottom: 2px;
+.inv-row-title-line {
     flex-direction: row;
     align-items: center;
+    flex-wrap: wrap;
 }
 
-.inv-tile-hotkey {
+.inv-row-name {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-base);
+    -unity-font-style: bold;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-right: 5px;
+    flex-shrink: 1;
+}
+
+.inv-row-qty {
+    background-color: var(--zse-overlay-95);
+    border-width: 1px;
+    border-color: var(--zse-border-amber-soft);
+    color: var(--zse-amber-highlight);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    padding: 0 4px;
+    border-radius: var(--zse-radius-xs);
+    margin-right: 4px;
+    flex-shrink: 0;
+}
+
+.inv-row-hotkey {
     color: var(--zse-amber-highlight);
     font-size: 9px;
     -unity-font-style: bold;
@@ -528,60 +648,92 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     border-width: 1px;
     border-color: var(--zse-border-amber-soft);
     padding: 0 3px;
-    margin-right: 2px;
+    margin-right: 4px;
     border-radius: var(--zse-radius-xs);
-}
-
-.inv-tile-qty {
-    position: absolute;
-    right: 2px;
-    bottom: 2px;
-    color: var(--zse-amber-highlight);
-    font-size: var(--zse-font-xs);
-    -unity-font-style: bold;
-    background-color: var(--zse-overlay-95);
-    padding: 0 4px;
-    border-radius: var(--zse-radius-xs);
-}
-
-.inv-tile-rot {
-    color: var(--zse-info-text);
-    font-size: 9px;
-    -unity-font-style: bold;
-    background-color: var(--zse-overlay-95);
-    padding: 0 3px;
-    border-radius: var(--zse-radius-xs);
-}
-
-.inv-tile-rot-abs {
-    position: absolute;
-    left: 2px;
-    bottom: 2px;
+    flex-shrink: 0;
 }
 
 .inv-item-raid-only-badge {
-    position: absolute;
-    left: 1px;
-    right: 1px;
-    bottom: 1px;
     background-color: var(--zse-red-surface);
     color: var(--zse-amber-highlight);
-    border-top-width: 1px;
-    border-top-color: var(--zse-amber);
+    border-width: 1px;
+    border-color: var(--zse-amber);
     border-radius: var(--zse-radius-xs);
-    font-size: 7px;
+    font-size: 8px;
     -unity-font-style: bold;
-    padding: 0 2px;
-    -unity-text-align: middle-center;
-    overflow: hidden;
+    padding: 0 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.inv-row-meta-line {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 2px;
+}
+
+.inv-row-cat {
+    color: var(--zse-text-dim);
+    font-size: 9px;
+    -unity-font-style: bold;
+    margin-right: 5px;
     white-space: nowrap;
 }
 
+.inv-row-right {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.inv-row-weight {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    white-space: nowrap;
+}
+
+.inv-row-value {
+    color: var(--zse-amber);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    margin-top: 1px;
+    white-space: nowrap;
+}
+
+.inv-list-empty-state {
+    color: var(--zse-text-muted);
+    font-size: var(--zse-font-base);
+    -unity-text-align: middle-center;
+    padding: 18px 10px;
+}
+
+.inv-secure-empty-slot {
+    height: 44px;
+    border-width: 1px;
+    border-color: var(--zse-line-24);
+    background-color: var(--zse-surface-0);
+    border-radius: var(--zse-radius-sm);
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.inv-secure-empty-label {
+    color: var(--zse-text-muted);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+}
+
 .inv-grid-hint {
-    margin-top: 10px;
+    margin-top: 8px;
     color: var(--zse-text-secondary);
-    font-size: var(--zse-font-sm);
+    font-size: var(--zse-font-xs);
     white-space: normal;
+    flex-shrink: 0;
 }
 
 /* ============================================================================
@@ -589,20 +741,15 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
    ============================================================================ */
 
 .inv-secure-panel {
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     border-top-width: 2px;
     border-top-color: var(--zse-amber);
     flex-shrink: 0;
 }
 
-.inv-secure-grid-center {
-    align-items: center;
-    justify-content: center;
-    padding: 4px 0;
-}
-
 .inv-survival-panel {
     flex-grow: 1;
+    flex-shrink: 0;
 }
 
 .inv-survival-heading {
@@ -707,20 +854,31 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 }
 
 /* ============================================================================
-   RIGHT COLUMN: INSPECTOR & ACTIONS
+   RIGHT COLUMN: SCROLLABLE INSPECTOR, MODDING & FIXED ACTIONS
    ============================================================================ */
+
+.inv-inspector-eyebrow {
+    margin-bottom: 6px;
+    flex-shrink: 0;
+}
+
+.inv-inspect-scroll {
+    flex-grow: 1;
+    min-height: 0;
+    padding-right: 4px;
+    margin-bottom: 8px;
+}
 
 .inv-inspect-hero {
     flex-direction: row;
     align-items: center;
-    margin-top: 8px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     flex-shrink: 0;
 }
 
 .inv-inspect-icon {
-    width: 72px;
-    height: 72px;
+    width: 68px;
+    height: 68px;
     background-color: var(--zse-shadow-deep);
     border-width: 1px;
     border-color: var(--zse-border-default);
@@ -755,7 +913,7 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 
 .inv-inspect-metrics {
     flex-direction: row;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
     flex-shrink: 0;
 }
 
@@ -783,24 +941,25 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 
 .inv-metric-value {
     color: var(--zse-text-primary);
-    font-size: var(--zse-font-md);
+    font-size: var(--zse-font-base);
     -unity-font-style: bold;
     margin-top: 2px;
+    white-space: normal;
 }
 
 .inv-inspect-description {
     color: var(--zse-text-secondary);
     font-size: var(--zse-font-base);
     white-space: normal;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
 }
 
 .inv-inspect-effect {
     background-color: var(--zse-moss-wash);
     color: var(--zse-moss-pale);
-    font-size: var(--zse-font-base);
+    font-size: var(--zse-font-sm);
     -unity-font-style: bold;
-    padding: 6px 10px;
+    padding: 5px 9px;
     border-left-width: 3px;
     border-left-color: var(--zse-moss-bright);
     white-space: normal;
@@ -813,16 +972,202 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     border-left-color: var(--zse-amber);
 }
 
-.inv-flex-spacer {
-    flex-grow: 1;
+/* ============================================================================
+   IN-RAID WEAPON MODDING PANEL
+   ============================================================================ */
+
+.inv-modding-section {
+    flex-direction: column;
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top-width: 1px;
+    border-top-color: var(--zse-border-subtle);
 }
+
+.inv-modding-heading {
+    margin-bottom: 6px;
+}
+
+.inv-weapon-stats-box {
+    flex-direction: row;
+    flex-wrap: wrap;
+    background-color: var(--zse-overlay-88);
+    border-width: 1px;
+    border-color: var(--zse-line-16);
+    border-radius: var(--zse-radius-sm);
+    padding: 5px 6px;
+    margin-bottom: 8px;
+}
+
+.inv-wstat-cell {
+    flex-grow: 1;
+    flex-basis: 56px;
+    min-width: 52px;
+    margin-right: 4px;
+    margin-bottom: 2px;
+}
+
+.inv-wstat-cell-last {
+    margin-right: 0;
+}
+
+.inv-wstat-value {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    margin-top: 1px;
+}
+
+.inv-mod-lock-notice {
+    background-color: var(--zse-red-wash);
+    border-left-width: 3px;
+    border-left-color: var(--zse-red-bright);
+    color: var(--zse-red-soft);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    padding: 5px 8px;
+    margin-bottom: 6px;
+    white-space: normal;
+}
+
+.inv-quick-attach-btn {
+    margin-bottom: 8px;
+}
+
+.inv-mod-slots-list {
+    flex-direction: column;
+}
+
+.inv-mod-slot-card {
+    background-color: var(--zse-shadow-deep);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-sm);
+    padding: 6px 8px;
+    margin-bottom: 5px;
+    flex-direction: column;
+}
+
+.inv-mod-slot-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 3px;
+}
+
+.inv-mod-slot-title {
+    color: var(--zse-text-secondary);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.7px;
+}
+
+.inv-mod-slot-mounted-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 2px;
+}
+
+.inv-mod-slot-mounted-name {
+    color: var(--zse-moss-pale);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 6px;
+    white-space: normal;
+}
+
+.inv-mod-slot-option-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 3px;
+    padding-top: 3px;
+    border-top-width: 1px;
+    border-top-color: var(--zse-line-10);
+}
+
+.inv-mod-slot-option-label {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-xs);
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 6px;
+    white-space: normal;
+}
+
+.inv-mod-slot-empty-label {
+    color: var(--zse-text-muted);
+    font-size: var(--zse-font-xs);
+    margin-top: 2px;
+    white-space: normal;
+}
+
+.inv-mod-mini-btn {
+    height: 22px;
+    padding: 0 8px;
+    font-size: 9px;
+    -unity-font-style: bold;
+    border-width: 1px;
+    border-radius: var(--zse-radius-xs);
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.inv-mod-btn-attach {
+    background-color: var(--zse-moss-wash-strong);
+    border-color: var(--zse-moss-bright);
+    color: var(--zse-moss-pale);
+}
+
+.inv-mod-btn-attach:hover {
+    background-color: var(--zse-moss-bright);
+    color: var(--zse-text-dark);
+}
+
+.inv-mod-btn-attach:disabled {
+    background-color: var(--zse-surface-disabled);
+    border-color: var(--zse-border-subtle);
+    color: var(--zse-text-muted);
+}
+
+.inv-mod-btn-detach {
+    background-color: var(--zse-red-wash);
+    border-color: var(--zse-border-red);
+    color: var(--zse-red-soft);
+}
+
+.inv-mod-btn-detach:hover {
+    background-color: var(--zse-red);
+    color: var(--zse-white);
+}
+
+.inv-mod-btn-detach:disabled {
+    background-color: var(--zse-surface-disabled);
+    border-color: var(--zse-border-subtle);
+    color: var(--zse-text-muted);
+}
+
+.inv-compatible-weapons-box {
+    flex-direction: column;
+    margin-top: 4px;
+}
+
+/* ============================================================================
+   FIXED FOOTER ACTIONS
+   ============================================================================ */
 
 .inv-feedback-label {
     color: var(--zse-amber-highlight);
-    font-size: var(--zse-font-base);
+    font-size: var(--zse-font-sm);
     -unity-font-style: bold;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
     white-space: normal;
+    flex-shrink: 0;
 }
 
 .inv-actions-stack {
@@ -830,14 +1175,12 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     flex-shrink: 0;
 }
 
-.inv-actions-row {
-    flex-direction: row;
-    margin-top: 6px;
-    margin-bottom: 6px;
+.inv-action-spaced {
+    margin-top: 5px;
 }
 
 .inv-action-btn {
-    height: 34px;
+    height: 32px;
     background-color: var(--zse-slate-mid);
     color: var(--zse-text-primary);
     font-size: var(--zse-font-base);
@@ -879,16 +1222,6 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     opacity: 0.80;
 }
 
-.inv-action-half {
-    flex-grow: 1;
-    flex-basis: 0;
-    margin-right: 6px;
-}
-
-.inv-action-half-last {
-    margin-right: 0;
-}
-
 .inv-action-danger {
     background-color: var(--zse-red-wash-strong);
     color: var(--zse-red-soft);
@@ -912,35 +1245,51 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 }
 
 /* ============================================================================
-   DRAG & DROP GHOST & PREVIEW
+   FLOATING DRAG GHOST
    ============================================================================ */
-
-.inv-item-tile-dragging {
-    opacity: 0.32;
-}
-
-.inv-drop-preview {
-    position: absolute;
-    border-width: 2px;
-    border-radius: var(--zse-radius-xs);
-}
-
-.inv-drop-preview-valid {
-    background-color: var(--zse-moss-40);
-    border-color: var(--zse-moss-pale);
-}
-
-.inv-drop-preview-invalid {
-    background-color: var(--zse-red-35);
-    border-color: var(--zse-red-bright);
-}
 
 .inv-drag-ghost {
     position: absolute;
+    width: 240px;
+    height: 46px;
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 8px;
     background-color: var(--zse-surface-elevated);
     border-width: 2px;
     border-color: var(--zse-amber);
     border-radius: var(--zse-radius-sm);
-    opacity: 0.90;
+    opacity: 0.92;
     overflow: hidden;
+}
+
+.inv-drag-ghost-icon {
+    width: 34px;
+    height: 34px;
+    margin-right: 8px;
+    flex-shrink: 0;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.inv-drag-ghost-text {
+    flex-direction: column;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.inv-drag-ghost-name {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-sm);
+    -unity-font-style: bold;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.inv-drag-ghost-meta {
+    color: var(--zse-amber-highlight);
+    font-size: 9px;
+    -unity-font-style: bold;
 }

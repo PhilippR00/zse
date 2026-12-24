@@ -8,15 +8,16 @@ using ZSE.Core.Simulation;
 namespace ZSE.Game.Runtime
 {
     /// <summary>
-    /// UI Toolkit presentation controller for the Tarkov-inspired In-Raid 2D Tetris Inventory Overlay ([Tab] / [I]).
-    /// Thin presentation layer: reads Core.Simulation grids &amp; survival state, emits clean user intents.
+    /// UI Toolkit presentation controller for the In-Raid Weight-Based List Inventory &amp; Modding Overlay ([Tab] / [I]).
+    /// Thin presentation layer: reads Core.Simulation lists &amp; survival state, emits clean user intents.
     /// Zero static mutable or static readonly reference fields (Unity 6.7 LTS UAL0010/UAL0013 compliant).
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class RaidInventoryOverlayController : MonoBehaviour
     {
-        private const int CellPixelSize = 58;
         private const float DragStartThresholdPixels = 5.0f;
+        private const float DragGhostWidth = 240.0f;
+        private const float DragGhostHeight = 46.0f;
 
         [Header("Item Icons (optional graceful fallbacks if unset)")]
         [SerializeField] private Texture2D _iconCrowbar;
@@ -40,17 +41,20 @@ namespace ZSE.Game.Runtime
         private Label _usePill;
         private Button _closeButton;
 
+        private VisualElement _backpackPanel;
         private Label _backpackCellsLabel;
-        private VisualElement _backpackGridFrame;
-        private VisualElement _backpackCellsLayer;
-        private VisualElement _backpackDropPreview;
-        private VisualElement _backpackItemsLayer;
+        private ScrollView _backpackScroll;
+        private VisualElement _backpackList;
 
+        private Label _weightBarLabel;
+        private VisualElement _weightBarFill;
+        private VisualElement _weightTickComfort;
+        private VisualElement _weightTickHeavy;
+        private Label _weightBarEffects;
+
+        private VisualElement _securePanel;
         private Label _secureCellsLabel;
-        private VisualElement _secureGridFrame;
-        private VisualElement _secureCellsLayer;
-        private VisualElement _secureDropPreview;
-        private VisualElement _secureItemsLayer;
+        private VisualElement _secureList;
 
         private VisualElement _equipMeleeSlot;
         private VisualElement _equipMeleeIcon;
@@ -61,19 +65,18 @@ namespace ZSE.Game.Runtime
         private Label _equipFirearmName;
         private Label _equipFirearmMag;
         private Label _equipFirearmMeta;
-        private VisualElement _equipFirearmModsRow;
         private Label _equipModSd;
         private Label _equipModOpt;
         private Label _equipModMag;
         private Label _equipModLgt;
-        private WeaponAttachmentFlags _lastRenderedEquipModFlags;
-        private bool _hasRenderedEquipExtraModBadges;
+        private Label _equipModGrp;
+        private Label _equipModStk;
 
         private VisualElement _dragGhost;
         private VisualElement _dragGhostIcon;
         private Label _dragGhostName;
+        private Label _dragGhostMeta;
         private Label _dragGhostQty;
-        private Label _dragGhostRot;
 
         private Label _statHp;
         private VisualElement _barHpFill;
@@ -89,41 +92,59 @@ namespace ZSE.Game.Runtime
         private VisualElement _inspectIcon;
         private Label _inspectName;
         private Label _inspectCategory;
-        private Label _inspectSize;
+        private Label _inspectQtyCaption;
+        private Label _inspectQty;
         private Label _inspectWeight;
         private Label _inspectValue;
         private Label _inspectDescription;
         private Label _inspectEffect;
+
+        private VisualElement _moddingSection;
+        private Label _moddingHeading;
+        private VisualElement _weaponStatsBox;
+        private Label _wstatDmg;
+        private Label _wstatMag;
+        private Label _wstatReload;
+        private Label _wstatNoise;
+        private Label _wstatZoom;
+        private Label _modLockNotice;
+        private Button _btnQuickAttachMod;
+        private VisualElement _modSlotsList;
+        private VisualElement _compatibleWeaponsBox;
+
         private Label _feedbackLabel;
         private Button _btnUse;
-        private Button _btnRotate;
         private Button _btnTransfer;
         private Button _btnSplit;
         private Button _btnDrop;
 
-        private bool _isOpen;
-        private HubRaidSession _session;
-        private PlayerCombatState _combat;
-        private InfectionState _infection;
-        private PlayerSurvivalState _survival;
-        private string _selectedInstanceId = string.Empty;
-        private bool _selectedInSecure;
-        private string _feedbackMessage = string.Empty;
-        private bool _backpackCellsBuilt;
-        private bool _secureCellsBuilt;
-        private int _builtBpW;
-        private int _builtBpH;
-        private int _builtSecW;
-        private int _builtSecH;
+        private enum SelectionKind
+        {
+            None = 0,
+            BackpackItem = 1,
+            SecureItem = 2,
+            EquippedMelee = 3,
+            EquippedFirearm = 4
+        }
 
         private enum DragTargetKind
         {
             None = 0,
-            BackpackGrid = 1,
-            SecureGrid = 2,
+            BackpackList = 1,
+            SecureList = 2,
             EquipMeleeSlot = 3,
             EquipFirearmSlot = 4
         }
+
+        private bool _isOpen;
+        private bool _isDownedOrDead;
+        private HubRaidSession _session;
+        private PlayerCombatState _combat;
+        private InfectionState _infection;
+        private PlayerSurvivalState _survival;
+        private SelectionKind _selectionKind = SelectionKind.None;
+        private string _selectedInstanceId = string.Empty;
+        private string _feedbackMessage = string.Empty;
 
         private bool _dragPending;
         private bool _dragActive;
@@ -134,35 +155,31 @@ namespace ZSE.Game.Runtime
         private string _dragItemId = string.Empty;
         private int _dragQuantity;
         private bool _dragSourceInSecure;
-        private int _dragBaseW = 1;
-        private int _dragBaseH = 1;
-        private bool _dragRotated;
-        private int _dragGrabCellX;
-        private int _dragGrabCellY;
-        private VisualElement _dragSourceTile;
+        private WeaponAttachmentFlags _dragAttachments;
+        private VisualElement _dragSourceRow;
         private DragTargetKind _dragHoverTarget = DragTargetKind.None;
-        private int _dragHoverTargetX;
-        private int _dragHoverTargetY;
-        private bool _dragHoverIsMerge;
         private bool _dragHoverValid;
-        private bool _suppressNextTileClick;
+        private string _suppressClickInstanceId = string.Empty;
 
         public VisualElement Root { get; private set; }
         public bool IsOpen => _isOpen;
-        public string SelectedInstanceId => _selectedInstanceId;
-        public bool SelectedInSecureContainer => _selectedInSecure;
+        public string SelectedInstanceId => _selectionKind == SelectionKind.BackpackItem || _selectionKind == SelectionKind.SecureItem
+            ? _selectedInstanceId
+            : string.Empty;
+        public bool SelectedInSecureContainer => _selectionKind == SelectionKind.SecureItem;
+        public bool IsEquippedFirearmSelected => _selectionKind == SelectionKind.EquippedFirearm;
+        public bool IsEquippedMeleeSelected => _selectionKind == SelectionKind.EquippedMelee;
         public bool IsDragging => _dragActive;
-        public bool DragIsRotated => _dragRotated;
         public bool DragPreviewIsValid => _dragActive && _dragHoverTarget != DragTargetKind.None && _dragHoverValid;
 
         public event Action CloseRequested;
         public event Action<string, string, bool> UseItemRequested;
         public event Action<string, bool> EquipWeaponRequested;
-        public event Action<bool, string> RotateItemRequested;
-        public event Action<bool, string, int, int, bool> MoveItemRequested;
         public event Action<string, bool, int?, int?, bool?> TransferItemRequested;
         public event Action<bool, string, int?, int?, bool?, bool?> SplitItemRequested;
         public event Action<string, bool> DropItemRequested;
+        public event Action<RaidModWeaponTarget, string, string, string, bool?> AttachModRequested;
+        public event Action<RaidModWeaponTarget, string, WeaponAttachmentFlags> DetachModRequested;
 
         private void Awake()
         {
@@ -175,7 +192,7 @@ namespace ZSE.Game.Runtime
             if (_panelRenderer == null)
             {
                 _panelRenderer = GetComponent<PanelRenderer>();
-            if (_panelRenderer != null) _panelRenderer.sortingOrder = 40;
+                if (_panelRenderer != null) _panelRenderer.sortingOrder = 40;
             }
 
             if (_panelRenderer != null)
@@ -194,8 +211,6 @@ namespace ZSE.Game.Runtime
             UnbindButtons();
             Root = null;
             _backdrop = null;
-            _backpackCellsBuilt = false;
-            _secureCellsBuilt = false;
             _lastReloadVersion = -1;
         }
 
@@ -242,42 +257,54 @@ namespace ZSE.Game.Runtime
 
         public void SelectItem(string instanceId, bool inSecureContainer)
         {
-            _selectedInstanceId = instanceId ?? string.Empty;
-            _selectedInSecure = inSecureContainer;
+            _suppressClickInstanceId = string.Empty;
+            if (string.IsNullOrEmpty(instanceId))
+            {
+                _selectionKind = SelectionKind.None;
+                _selectedInstanceId = string.Empty;
+            }
+            else
+            {
+                _selectionKind = inSecureContainer ? SelectionKind.SecureItem : SelectionKind.BackpackItem;
+                _selectedInstanceId = instanceId;
+            }
+
             Render();
         }
 
+        public void SelectEquippedMelee()
+        {
+            _selectionKind = SelectionKind.EquippedMelee;
+            _selectedInstanceId = string.Empty;
+            Render();
+        }
+
+        public void SelectEquippedFirearm()
+        {
+            _selectionKind = SelectionKind.EquippedFirearm;
+            _selectedInstanceId = string.Empty;
+            Render();
+        }
+
+        /// <summary>
+        /// Kept as a no-op for legacy callers; weight-based list inventory has no item rotation.
+        /// </summary>
         public void TriggerRotateSelected()
         {
-            if (!_isOpen)
-            {
-                return;
-            }
-
-            if (_dragActive)
-            {
-                ToggleLiveDragRotation();
-                return;
-            }
-
-            if (string.IsNullOrEmpty(_selectedInstanceId))
-            {
-                return;
-            }
-
-            RotateItemRequested?.Invoke(_selectedInSecure, _selectedInstanceId);
         }
 
         public void ApplyState(
             HubRaidSession session,
             PlayerCombatState combat,
             InfectionState infection,
-            PlayerSurvivalState survival)
+            PlayerSurvivalState survival,
+            bool isDownedOrDead = false)
         {
             _session = session;
             _combat = combat;
             _infection = infection;
             _survival = survival;
+            _isDownedOrDead = isDownedOrDead;
             ValidateSelectionStillExists();
             Render();
         }
@@ -286,12 +313,14 @@ namespace ZSE.Game.Runtime
             HubRaidSession session,
             PlayerCombatState combat,
             InfectionState infection,
-            PlayerSurvivalState survival)
+            PlayerSurvivalState survival,
+            bool isDownedOrDead = false)
         {
             _session = session;
             _combat = combat;
             _infection = infection;
             _survival = survival;
+            _isDownedOrDead = isDownedOrDead;
             if (!_isOpen || Root == null || Root.panel == null)
             {
                 return;
@@ -299,8 +328,10 @@ namespace ZSE.Game.Runtime
 
             ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            WeaponCatalogConfig wCat = ResolveWeaponCatalog();
             RenderEquipmentSlots(raid, cfg);
-            RenderHeaderWeightAndUse(raid, cfg);
+            RenderHeaderWeightAndUse(raid, cfg, wCat);
+            RenderCarryWeightBar(raid, cfg, wCat);
             RenderSurvivalStats();
         }
 
@@ -313,8 +344,6 @@ namespace ZSE.Game.Runtime
 
             UnbindButtons();
             _lastReloadVersion = version;
-            _backpackCellsBuilt = false;
-            _secureCellsBuilt = false;
             Root = rootElement;
             if (Root == null)
             {
@@ -326,17 +355,20 @@ namespace ZSE.Game.Runtime
             _usePill = Root.Q<Label>("inv-use-pill");
             _closeButton = Root.Q<Button>("inv-btn-close");
 
+            _backpackPanel = Root.Q("inv-backpack-panel");
             _backpackCellsLabel = Root.Q<Label>("inv-backpack-cells");
-            _backpackGridFrame = Root.Q("inv-backpack-grid-frame");
-            _backpackCellsLayer = Root.Q("inv-backpack-cells-layer");
-            _backpackDropPreview = Root.Q("inv-backpack-drop-preview");
-            _backpackItemsLayer = Root.Q("inv-backpack-items-layer");
+            _backpackScroll = Root.Q<ScrollView>("inv-backpack-scroll");
+            _backpackList = Root.Q("inv-backpack-list");
 
+            _weightBarLabel = Root.Q<Label>("inv-weight-bar-label");
+            _weightBarFill = Root.Q("inv-weight-bar-fill");
+            _weightTickComfort = Root.Q("inv-weight-tick-comfort");
+            _weightTickHeavy = Root.Q("inv-weight-tick-heavy");
+            _weightBarEffects = Root.Q<Label>("inv-weight-bar-effects");
+
+            _securePanel = Root.Q("inv-secure-panel");
             _secureCellsLabel = Root.Q<Label>("inv-secure-cells");
-            _secureGridFrame = Root.Q("inv-secure-grid-frame");
-            _secureCellsLayer = Root.Q("inv-secure-cells-layer");
-            _secureDropPreview = Root.Q("inv-secure-drop-preview");
-            _secureItemsLayer = Root.Q("inv-secure-items-layer");
+            _secureList = Root.Q("inv-secure-list");
 
             _equipMeleeSlot = Root.Q("inv-equip-slot-melee");
             _equipMeleeIcon = Root.Q("inv-equip-melee-icon");
@@ -347,18 +379,18 @@ namespace ZSE.Game.Runtime
             _equipFirearmName = Root.Q<Label>("inv-equip-firearm-name");
             _equipFirearmMag = Root.Q<Label>("inv-equip-firearm-mag");
             _equipFirearmMeta = Root.Q<Label>("inv-equip-firearm-meta");
-            _equipFirearmModsRow = Root.Q("inv-equip-firearm-mods");
             _equipModSd = Root.Q<Label>("inv-equip-mod-sd");
             _equipModOpt = Root.Q<Label>("inv-equip-mod-opt");
             _equipModMag = Root.Q<Label>("inv-equip-mod-mag");
             _equipModLgt = Root.Q<Label>("inv-equip-mod-lgt");
-            _hasRenderedEquipExtraModBadges = false;
+            _equipModGrp = Root.Q<Label>("inv-equip-mod-grp");
+            _equipModStk = Root.Q<Label>("inv-equip-mod-stk");
 
             _dragGhost = Root.Q("inv-drag-ghost");
             _dragGhostIcon = Root.Q("inv-drag-ghost-icon");
             _dragGhostName = Root.Q<Label>("inv-drag-ghost-name");
+            _dragGhostMeta = Root.Q<Label>("inv-drag-ghost-meta");
             _dragGhostQty = Root.Q<Label>("inv-drag-ghost-qty");
-            _dragGhostRot = Root.Q<Label>("inv-drag-ghost-rot");
 
             _statHp = Root.Q<Label>("inv-stat-hp");
             _barHpFill = Root.Q("inv-bar-hp-fill");
@@ -374,15 +406,28 @@ namespace ZSE.Game.Runtime
             _inspectIcon = Root.Q("inv-inspect-icon");
             _inspectName = Root.Q<Label>("inv-inspect-name");
             _inspectCategory = Root.Q<Label>("inv-inspect-category");
-            _inspectSize = Root.Q<Label>("inv-inspect-size");
+            _inspectQtyCaption = Root.Q<Label>("inv-inspect-qty-caption");
+            _inspectQty = Root.Q<Label>("inv-inspect-qty");
             _inspectWeight = Root.Q<Label>("inv-inspect-weight");
             _inspectValue = Root.Q<Label>("inv-inspect-value");
             _inspectDescription = Root.Q<Label>("inv-inspect-description");
             _inspectEffect = Root.Q<Label>("inv-inspect-effect");
-            _feedbackLabel = Root.Q<Label>("inv-feedback-label");
 
+            _moddingSection = Root.Q("inv-modding-section");
+            _moddingHeading = Root.Q<Label>("inv-modding-heading");
+            _weaponStatsBox = Root.Q("inv-weapon-stats-box");
+            _wstatDmg = Root.Q<Label>("inv-wstat-dmg");
+            _wstatMag = Root.Q<Label>("inv-wstat-mag");
+            _wstatReload = Root.Q<Label>("inv-wstat-reload");
+            _wstatNoise = Root.Q<Label>("inv-wstat-noise");
+            _wstatZoom = Root.Q<Label>("inv-wstat-zoom");
+            _modLockNotice = Root.Q<Label>("inv-mod-lock-notice");
+            _btnQuickAttachMod = Root.Q<Button>("inv-btn-quick-attach-mod");
+            _modSlotsList = Root.Q("inv-mod-slots-list");
+            _compatibleWeaponsBox = Root.Q("inv-compatible-weapons-box");
+
+            _feedbackLabel = Root.Q<Label>("inv-feedback-label");
             _btnUse = Root.Q<Button>("inv-btn-use");
-            _btnRotate = Root.Q<Button>("inv-btn-rotate");
             _btnTransfer = Root.Q<Button>("inv-btn-transfer");
             _btnSplit = Root.Q<Button>("inv-btn-split");
             _btnDrop = Root.Q<Button>("inv-btn-drop");
@@ -395,10 +440,21 @@ namespace ZSE.Game.Runtime
         {
             if (_closeButton != null) _closeButton.clicked += HandleCloseClicked;
             if (_btnUse != null) _btnUse.clicked += HandleUseClicked;
-            if (_btnRotate != null) _btnRotate.clicked += HandleRotateClicked;
             if (_btnTransfer != null) _btnTransfer.clicked += HandleTransferClicked;
             if (_btnSplit != null) _btnSplit.clicked += HandleSplitClicked;
             if (_btnDrop != null) _btnDrop.clicked += HandleDropClicked;
+
+            if (_equipMeleeSlot != null)
+            {
+                _equipMeleeSlot.RegisterCallback<ClickEvent>(OnEquipMeleeSlotClicked);
+                _equipMeleeSlot.RegisterCallback<NavigationSubmitEvent>(OnEquipMeleeSlotSubmit);
+            }
+
+            if (_equipFirearmSlot != null)
+            {
+                _equipFirearmSlot.RegisterCallback<ClickEvent>(OnEquipFirearmSlotClicked);
+                _equipFirearmSlot.RegisterCallback<NavigationSubmitEvent>(OnEquipFirearmSlotSubmit);
+            }
 
             if (_backdrop != null)
             {
@@ -414,10 +470,21 @@ namespace ZSE.Game.Runtime
             CancelActiveDrag();
             if (_closeButton != null) _closeButton.clicked -= HandleCloseClicked;
             if (_btnUse != null) _btnUse.clicked -= HandleUseClicked;
-            if (_btnRotate != null) _btnRotate.clicked -= HandleRotateClicked;
             if (_btnTransfer != null) _btnTransfer.clicked -= HandleTransferClicked;
             if (_btnSplit != null) _btnSplit.clicked -= HandleSplitClicked;
             if (_btnDrop != null) _btnDrop.clicked -= HandleDropClicked;
+
+            if (_equipMeleeSlot != null)
+            {
+                _equipMeleeSlot.UnregisterCallback<ClickEvent>(OnEquipMeleeSlotClicked);
+                _equipMeleeSlot.UnregisterCallback<NavigationSubmitEvent>(OnEquipMeleeSlotSubmit);
+            }
+
+            if (_equipFirearmSlot != null)
+            {
+                _equipFirearmSlot.UnregisterCallback<ClickEvent>(OnEquipFirearmSlotClicked);
+                _equipFirearmSlot.UnregisterCallback<NavigationSubmitEvent>(OnEquipFirearmSlotSubmit);
+            }
 
             if (_backdrop != null)
             {
@@ -427,6 +494,26 @@ namespace ZSE.Game.Runtime
                 _backdrop.UnregisterCallback<KeyDownEvent>(OnBackdropKeyDown);
             }
         }
+
+        private void OnEquipMeleeSlotClicked(ClickEvent evt)
+        {
+            if (!_dragActive)
+            {
+                SelectEquippedMelee();
+            }
+        }
+
+        private void OnEquipMeleeSlotSubmit(NavigationSubmitEvent evt) => SelectEquippedMelee();
+
+        private void OnEquipFirearmSlotClicked(ClickEvent evt)
+        {
+            if (!_dragActive)
+            {
+                SelectEquippedFirearm();
+            }
+        }
+
+        private void OnEquipFirearmSlotSubmit(NavigationSubmitEvent evt) => SelectEquippedFirearm();
 
         private void HandleCloseClicked() => CloseRequested?.Invoke();
 
@@ -442,65 +529,34 @@ namespace ZSE.Game.Runtime
             if (cfg.TryGetItem(sel.ItemId, out ItemDefinition def) &&
                 (def.Category == ItemCategory.MeleeWeapon || def.Category == ItemCategory.Firearm))
             {
-                EquipWeaponRequested?.Invoke(sel.InstanceId, _selectedInSecure);
+                EquipWeaponRequested?.Invoke(sel.InstanceId, SelectedInSecureContainer);
                 return;
             }
 
-            UseItemRequested?.Invoke(sel.ItemId, sel.InstanceId, _selectedInSecure);
-        }
-
-        private void HandleRotateClicked()
-        {
-            if (!string.IsNullOrEmpty(_selectedInstanceId))
-            {
-                RotateItemRequested?.Invoke(_selectedInSecure, _selectedInstanceId);
-            }
+            UseItemRequested?.Invoke(sel.ItemId, sel.InstanceId, SelectedInSecureContainer);
         }
 
         private void HandleTransferClicked()
         {
-            if (!string.IsNullOrEmpty(_selectedInstanceId))
+            if (!string.IsNullOrEmpty(SelectedInstanceId))
             {
-                TransferItemRequested?.Invoke(_selectedInstanceId, _selectedInSecure, null, null, null);
+                TransferItemRequested?.Invoke(SelectedInstanceId, SelectedInSecureContainer, null, null, null);
             }
         }
 
         private void HandleSplitClicked()
         {
-            if (!string.IsNullOrEmpty(_selectedInstanceId))
+            if (!string.IsNullOrEmpty(SelectedInstanceId))
             {
-                SplitItemRequested?.Invoke(_selectedInSecure, _selectedInstanceId, null, null, null, null);
+                SplitItemRequested?.Invoke(SelectedInSecureContainer, SelectedInstanceId, null, null, null, null);
             }
         }
 
         private void HandleDropClicked()
         {
-            if (!string.IsNullOrEmpty(_selectedInstanceId))
+            if (!string.IsNullOrEmpty(SelectedInstanceId))
             {
-                DropItemRequested?.Invoke(_selectedInstanceId, _selectedInSecure);
-            }
-        }
-
-        private void HandleCellClicked(bool targetInSecure, int cellX, int cellY)
-        {
-            if (string.IsNullOrEmpty(_selectedInstanceId))
-            {
-                return;
-            }
-
-            GridItemPlacement sel = GetSelectedPlacement();
-            if (sel == null)
-            {
-                return;
-            }
-
-            if (targetInSecure == _selectedInSecure)
-            {
-                MoveItemRequested?.Invoke(targetInSecure, sel.InstanceId, cellX, cellY, sel.IsRotated);
-            }
-            else
-            {
-                TransferItemRequested?.Invoke(sel.InstanceId, _selectedInSecure, cellX, cellY, sel.IsRotated);
+                DropItemRequested?.Invoke(SelectedInstanceId, SelectedInSecureContainer);
             }
         }
 
@@ -519,43 +575,54 @@ namespace ZSE.Game.Runtime
 
             ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            WeaponCatalogConfig wCat = ResolveWeaponCatalog();
 
             if (raid != null)
             {
-                EnsureGridCellsBuilt(raid.BackpackGrid, isSecure: false);
-                EnsureGridCellsBuilt(raid.SecureGrid, isSecure: true);
-
-                RenderGridItems(raid.BackpackGrid, _backpackItemsLayer, cfg, isSecure: false);
-                RenderGridItems(raid.SecureGrid, _secureItemsLayer, cfg, isSecure: true);
+                RenderItemList(raid.BackpackGrid, _backpackList, cfg, wCat, isSecure: false);
+                RenderItemList(raid.SecureGrid, _secureList, cfg, wCat, isSecure: true);
 
                 if (_backpackCellsLabel != null)
                 {
+                    float bagWeightKg = raid.BackpackGrid.ComputeTotalWeightKg(cfg, wCat);
                     _backpackCellsLabel.text = string.Format(
                         CultureInfo.InvariantCulture,
-                        "{0} / {1} ZELLEN",
-                        raid.BackpackGrid.UsedCells,
-                        raid.BackpackGrid.TotalCells);
+                        "{0} POSTEN · {1:0.0} kg",
+                        raid.BackpackGrid.EntryCount,
+                        bagWeightKg);
                 }
 
                 if (_secureCellsLabel != null)
                 {
+                    int maxEntries = raid.SecureGrid.IsListMode ? raid.SecureGrid.MaxEntries : 3;
                     _secureCellsLabel.text = string.Format(
                         CultureInfo.InvariantCulture,
-                        "{0} / {1} ZELLEN",
-                        raid.SecureGrid.UsedCells,
-                        raid.SecureGrid.TotalCells);
+                        "{0} / {1} ITEMS",
+                        raid.SecureGrid.EntryCount,
+                        maxEntries);
                 }
             }
 
             RenderEquipmentSlots(raid, cfg);
-            RenderHeaderWeightAndUse(raid, cfg);
+            RenderHeaderWeightAndUse(raid, cfg, wCat);
+            RenderCarryWeightBar(raid, cfg, wCat);
             RenderSurvivalStats();
-            RenderInspector(cfg);
+            RenderInspector(raid, cfg, wCat);
             RenderFeedback();
         }
 
         private void RenderEquipmentSlots(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg)
         {
+            if (_equipMeleeSlot != null)
+            {
+                _equipMeleeSlot.EnableInClassList("inv-equip-slot-selected", _selectionKind == SelectionKind.EquippedMelee);
+            }
+
+            if (_equipFirearmSlot != null)
+            {
+                _equipFirearmSlot.EnableInClassList("inv-equip-slot-selected", _selectionKind == SelectionKind.EquippedFirearm);
+            }
+
             if (_equipMeleeName != null)
             {
                 bool hasMelee = raid != null && raid.HasMeleeWeapon;
@@ -568,7 +635,7 @@ namespace ZSE.Game.Runtime
                 }
                 if (_equipMeleeHint != null)
                 {
-                    _equipMeleeHint.text = hasMelee ? "Ziehen zum Tauschen" : "Waffe hierher ziehen";
+                    _equipMeleeHint.text = hasMelee ? "Klick / Ziehen" : "Waffe hierher ziehen";
                 }
             }
 
@@ -610,169 +677,107 @@ namespace ZSE.Game.Runtime
 
             if (_equipFirearmMeta != null)
             {
-                if (!hasGun)
-                {
-                    _equipFirearmMeta.text = "LEER";
-                }
-                else
-                {
-                    _equipFirearmMeta.text = WeaponUiFormatter.GetCaliberLabel(raid.AmmoItemId);
-                }
+                _equipFirearmMeta.text = !hasGun
+                    ? "LEER"
+                    : WeaponUiFormatter.GetCaliberLabel(raid.AmmoItemId);
             }
         }
 
-        private void EnsureGridCellsBuilt(InventoryGrid grid, bool isSecure)
+        private void RenderItemList(
+            InventoryGrid grid,
+            VisualElement listContainer,
+            ItemsAndLoadoutsConfig cfg,
+            WeaponCatalogConfig wCat,
+            bool isSecure)
         {
-            VisualElement frame = isSecure ? _secureGridFrame : _backpackGridFrame;
-            VisualElement cellsLayer = isSecure ? _secureCellsLayer : _backpackCellsLayer;
-            if (frame == null || cellsLayer == null || grid == null)
+            if (listContainer == null || grid == null)
             {
                 return;
             }
 
-            bool alreadyBuilt = isSecure
-                ? (_secureCellsBuilt && _builtSecW == grid.Width && _builtSecH == grid.Height)
-                : (_backpackCellsBuilt && _builtBpW == grid.Width && _builtBpH == grid.Height);
-            if (alreadyBuilt)
-            {
-                return;
-            }
-
-            frame.style.width = grid.Width * CellPixelSize;
-            frame.style.height = grid.Height * CellPixelSize;
-            cellsLayer.Clear();
-
-            string prefix = isSecure ? "sec-cell" : "bp-cell";
-            for (int y = 0; y < grid.Height; y++)
-            {
-                for (int x = 0; x < grid.Width; x++)
-                {
-                    int cx = x;
-                    int cy = y;
-                    bool targetSecure = isSecure;
-                    var cellBtn = new Button(() => HandleCellClicked(targetSecure, cx, cy));
-                    cellBtn.name = string.Format(CultureInfo.InvariantCulture, "{0}-{1}-{2}", prefix, x, y);
-                    cellBtn.AddToClassList("inv-grid-cell");
-                    cellBtn.style.left = x * CellPixelSize;
-                    cellBtn.style.top = y * CellPixelSize;
-                    cellBtn.style.width = CellPixelSize;
-                    cellBtn.style.height = CellPixelSize;
-                    cellsLayer.Add(cellBtn);
-                }
-            }
-
-            if (isSecure)
-            {
-                _secureCellsBuilt = true;
-                _builtSecW = grid.Width;
-                _builtSecH = grid.Height;
-            }
-            else
-            {
-                _backpackCellsBuilt = true;
-                _builtBpW = grid.Width;
-                _builtBpH = grid.Height;
-            }
-        }
-
-        private void RenderGridItems(InventoryGrid grid, VisualElement itemsLayer, ItemsAndLoadoutsConfig cfg, bool isSecure)
-        {
-            if (itemsLayer == null || grid == null)
-            {
-                return;
-            }
-
-            itemsLayer.Clear();
+            listContainer.Clear();
             IReadOnlyList<GridItemPlacement> placements = grid.Placements;
-            string prefix = isSecure ? "grid-item-sec-" : "grid-item-bp-";
+            string prefix = isSecure ? "list-item-sec-" : "list-item-bp-";
+
+            if (!isSecure && placements.Count == 0)
+            {
+                var emptyLbl = new Label("Rucksack ist leer — keine Gegenstände dabei.");
+                emptyLbl.AddToClassList("inv-list-empty-state");
+                listContainer.Add(emptyLbl);
+                return;
+            }
 
             for (int i = 0; i < placements.Count; i++)
             {
                 GridItemPlacement p = placements[i];
                 bool hasDef = cfg.TryGetItem(p.ItemId, out ItemDefinition def);
                 ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
-                bool isSelected = string.Equals(p.InstanceId, _selectedInstanceId, StringComparison.Ordinal) &&
-                                  isSecure == _selectedInSecure;
+                bool isSelected = ((isSecure && _selectionKind == SelectionKind.SecureItem) ||
+                                   (!isSecure && _selectionKind == SelectionKind.BackpackItem)) &&
+                                  string.Equals(p.InstanceId, _selectedInstanceId, StringComparison.Ordinal);
 
                 string capturedId = p.InstanceId;
                 bool capturedSec = isSecure;
                 string capturedItemId = p.ItemId;
                 int capturedQty = p.Quantity;
-                int capturedBaseW = p.BaseWidth;
-                int capturedBaseH = p.BaseHeight;
-                bool capturedRot = p.IsRotated;
-                int capturedW = p.Width;
-                int capturedH = p.Height;
+                WeaponAttachmentFlags capturedAttachments = p.Attachments;
 
-                var tile = new Button(() =>
+                var row = new Button(() =>
                 {
-                    if (_suppressNextTileClick)
+                    if (_dragActive)
                     {
-                        _suppressNextTileClick = false;
                         return;
                     }
 
-                    if (!string.IsNullOrEmpty(_selectedInstanceId) &&
-                        !(string.Equals(_selectedInstanceId, capturedId, StringComparison.Ordinal) && _selectedInSecure == capturedSec))
+                    if (!string.IsNullOrEmpty(_suppressClickInstanceId) &&
+                        string.Equals(_suppressClickInstanceId, capturedId, StringComparison.Ordinal))
                     {
-                        GridItemPlacement currentSel = GetSelectedPlacement();
-                        if (currentSel != null &&
-                            string.Equals(currentSel.ItemId, p.ItemId, StringComparison.Ordinal) &&
-                            hasDef && def.MaxStack > 1 && p.Quantity < def.MaxStack)
-                        {
-                            HandleCellClicked(capturedSec, p.X, p.Y);
-                            return;
-                        }
+                        _suppressClickInstanceId = string.Empty;
+                        return;
                     }
 
+                    _suppressClickInstanceId = string.Empty;
                     SelectItem(capturedId, capturedSec);
                 });
 
-                tile.RegisterCallback<PointerDownEvent>(evt =>
+                row.RegisterCallback<PointerDownEvent>(evt =>
                 {
                     if (evt.button != 0)
                     {
                         return;
                     }
 
-                    Vector2 localPos = evt.localPosition;
-                    int grabX = Mathf.Clamp(Mathf.FloorToInt(localPos.x / CellPixelSize), 0, Math.Max(0, capturedW - 1));
-                    int grabY = Mathf.Clamp(Mathf.FloorToInt(localPos.y / CellPixelSize), 0, Math.Max(0, capturedH - 1));
                     BeginPendingDrag(
                         evt.pointerId,
                         evt.position,
-                        tile,
+                        row,
                         capturedId,
                         capturedItemId,
                         capturedQty,
                         capturedSec,
-                        capturedBaseW,
-                        capturedBaseH,
-                        capturedRot,
-                        grabX,
-                        grabY);
+                        capturedAttachments);
                 }, TrickleDown.TrickleDown);
 
-                tile.name = prefix + p.InstanceId;
-                tile.AddToClassList("inv-item-tile");
-                string catClass = GetTileCategoryClass(cat);
+                row.name = prefix + p.InstanceId;
+                row.AddToClassList("inv-list-row");
+                if (isSecure)
+                {
+                    row.AddToClassList("inv-list-row-compact");
+                }
+
+                string catClass = GetCategoryAccentClass(cat);
                 if (!string.IsNullOrEmpty(catClass))
                 {
-                    tile.AddToClassList(catClass);
+                    row.AddToClassList(catClass);
                 }
 
                 if (isSelected)
                 {
-                    tile.AddToClassList("inv-item-tile-selected");
+                    row.AddToClassList("inv-list-row-selected");
                 }
 
-                tile.style.left = (p.X * CellPixelSize) + 2;
-                tile.style.top = (p.Y * CellPixelSize) + 2;
-                tile.style.width = (p.Width * CellPixelSize) - 4;
-                tile.style.height = (p.Height * CellPixelSize) - 4;
-
                 var iconEl = new VisualElement();
-                iconEl.AddToClassList("inv-tile-icon");
+                iconEl.AddToClassList("inv-row-icon");
                 iconEl.pickingMode = PickingMode.Ignore;
                 Texture2D iconTex = ResolveIcon(p.ItemId, cat);
                 if (iconTex != null)
@@ -780,96 +785,159 @@ namespace ZSE.Game.Runtime
                     iconEl.style.backgroundImage = new StyleBackground(iconTex);
                 }
 
-                var shortName = new Label(GetCompactTileLabel(p.ItemId, hasDef ? def.DisplayName : p.ItemId, p.Width, p.Height));
-                shortName.AddToClassList("inv-tile-name");
-                shortName.pickingMode = PickingMode.Ignore;
+                var mainCol = new VisualElement();
+                mainCol.AddToClassList("inv-row-main");
+                mainCol.pickingMode = PickingMode.Ignore;
 
-                tile.Add(iconEl);
-                tile.Add(shortName);
+                var titleLine = new VisualElement();
+                titleLine.AddToClassList("inv-row-title-line");
+                titleLine.pickingMode = PickingMode.Ignore;
 
-                string hotkeyBadge = GetTileHotkeyBadge(p.ItemId);
-                if (!string.IsNullOrEmpty(hotkeyBadge) && p.IsRotated)
-                {
-                    var cornerBl = new VisualElement();
-                    cornerBl.AddToClassList("inv-tile-corners-bl");
-                    cornerBl.pickingMode = PickingMode.Ignore;
-
-                    var hk = new Label(hotkeyBadge);
-                    hk.AddToClassList("inv-tile-hotkey");
-                    hk.pickingMode = PickingMode.Ignore;
-
-                    var rot = new Label("R");
-                    rot.AddToClassList("inv-tile-rot");
-                    rot.pickingMode = PickingMode.Ignore;
-
-                    cornerBl.Add(hk);
-                    cornerBl.Add(rot);
-                    tile.Add(cornerBl);
-                }
-                else if (!string.IsNullOrEmpty(hotkeyBadge))
-                {
-                    var cornerBl = new VisualElement();
-                    cornerBl.AddToClassList("inv-tile-corners-bl");
-                    cornerBl.pickingMode = PickingMode.Ignore;
-
-                    var hk = new Label(hotkeyBadge);
-                    hk.AddToClassList("inv-tile-hotkey");
-                    hk.pickingMode = PickingMode.Ignore;
-                    cornerBl.Add(hk);
-                    tile.Add(cornerBl);
-                }
-                else if (p.IsRotated)
-                {
-                    var rot = new Label("R");
-                    rot.AddToClassList("inv-tile-rot");
-                    rot.AddToClassList("inv-tile-rot-abs");
-                    rot.pickingMode = PickingMode.Ignore;
-                    tile.Add(rot);
-                }
+                var nameLbl = new Label(hasDef ? def.DisplayName : p.ItemId);
+                nameLbl.AddToClassList("inv-row-name");
+                nameLbl.pickingMode = PickingMode.Ignore;
+                titleLine.Add(nameLbl);
 
                 if (p.Quantity > 1)
                 {
-                    var qty = new Label(string.Format(CultureInfo.InvariantCulture, "x{0}", p.Quantity));
-                    qty.AddToClassList("inv-tile-qty");
-                    qty.pickingMode = PickingMode.Ignore;
-                    tile.Add(qty);
+                    var qtyLbl = new Label(string.Format(CultureInfo.InvariantCulture, "x{0}", p.Quantity));
+                    qtyLbl.AddToClassList("inv-row-qty");
+                    qtyLbl.pickingMode = PickingMode.Ignore;
+                    titleLine.Add(qtyLbl);
                 }
 
-                if (p.Attachments != WeaponAttachmentFlags.None)
+                string hotkeyBadge = GetTileHotkeyBadge(p.ItemId);
+                if (!string.IsNullOrEmpty(hotkeyBadge))
                 {
-                    var modTag = new Label(p.Width >= 2 ? WeaponUiFormatter.FormatAttachmentBadgesSummary(p.Attachments) : "MOD");
-                    modTag.name = "inv-tile-mods-" + p.InstanceId;
-                    modTag.AddToClassList("inv-mod-badge");
-                    modTag.style.position = Position.Absolute;
-                    modTag.style.right = 2;
-                    modTag.style.top = 2;
-                    modTag.style.marginRight = 0;
-                    modTag.style.fontSize = 8;
-                    modTag.pickingMode = PickingMode.Ignore;
-                    tile.Add(modTag);
+                    var hkLbl = new Label(hotkeyBadge);
+                    hkLbl.AddToClassList("inv-row-hotkey");
+                    hkLbl.pickingMode = PickingMode.Ignore;
+                    titleLine.Add(hkLbl);
                 }
 
                 if (hasDef && def.IsRaidOnlyItem)
                 {
-                    var raidOnlyBadge = new Label("NUR IN-RAID");
-                    raidOnlyBadge.name = "inv-raid-only-badge-" + p.InstanceId;
-                    raidOnlyBadge.AddToClassList("inv-item-raid-only-badge");
-                    raidOnlyBadge.pickingMode = PickingMode.Ignore;
-                    tile.Add(raidOnlyBadge);
+                    var roBadge = new Label("NUR IN-RAID");
+                    roBadge.name = "inv-raid-only-badge-" + p.InstanceId;
+                    roBadge.AddToClassList("inv-item-raid-only-badge");
+                    roBadge.pickingMode = PickingMode.Ignore;
+                    titleLine.Add(roBadge);
                 }
 
-                itemsLayer.Add(tile);
+                var metaLine = new VisualElement();
+                metaLine.AddToClassList("inv-row-meta-line");
+                metaLine.pickingMode = PickingMode.Ignore;
+
+                var catLbl = new Label(GetCategoryLabelDe(cat));
+                catLbl.AddToClassList("inv-row-cat");
+                catLbl.pickingMode = PickingMode.Ignore;
+                metaLine.Add(catLbl);
+
+                if (cat == ItemCategory.Firearm && p.Attachments != WeaponAttachmentFlags.None)
+                {
+                    AddModBadgesToRow(metaLine, p.Attachments, "inv-row-mod-" + p.InstanceId + "-");
+                }
+
+                mainCol.Add(titleLine);
+                mainCol.Add(metaLine);
+
+                var rightCol = new VisualElement();
+                rightCol.AddToClassList("inv-row-right");
+                rightCol.pickingMode = PickingMode.Ignore;
+
+                float unitWeight = hasDef ? def.WeightKg : 0f;
+                float modWeight = (cat == ItemCategory.Firearm && p.Attachments != WeaponAttachmentFlags.None)
+                    ? wCat.GetAttachmentWeightKg(p.Attachments, cfg)
+                    : 0f;
+                float totalWeight = (unitWeight * p.Quantity) + modWeight;
+                int totalValue = (hasDef ? def.ValueCredits : 0) * p.Quantity;
+
+                string weightText = p.Quantity > 1
+                    ? string.Format(CultureInfo.InvariantCulture, "{0:0.00} kg ({1:0.00})", totalWeight, unitWeight)
+                    : string.Format(CultureInfo.InvariantCulture, "{0:0.00} kg", totalWeight);
+                var weightLbl = new Label(weightText);
+                weightLbl.AddToClassList("inv-row-weight");
+                weightLbl.pickingMode = PickingMode.Ignore;
+
+                var valueLbl = new Label(string.Format(CultureInfo.InvariantCulture, "{0} CR", totalValue));
+                valueLbl.AddToClassList("inv-row-value");
+                valueLbl.pickingMode = PickingMode.Ignore;
+
+                rightCol.Add(weightLbl);
+                rightCol.Add(valueLbl);
+
+                row.Add(iconEl);
+                row.Add(mainCol);
+                row.Add(rightCol);
+                listContainer.Add(row);
+            }
+
+            if (isSecure)
+            {
+                int maxEntries = grid.IsListMode ? grid.MaxEntries : 3;
+                for (int slotIdx = placements.Count; slotIdx < maxEntries; slotIdx++)
+                {
+                    var emptySlot = new VisualElement();
+                    emptySlot.name = string.Format(CultureInfo.InvariantCulture, "sec-empty-slot-{0}", slotIdx);
+                    emptySlot.AddToClassList("inv-secure-empty-slot");
+                    var lbl = new Label(string.Format(CultureInfo.InvariantCulture, "FREIER SLOT {0} / {1}", slotIdx + 1, maxEntries));
+                    lbl.AddToClassList("inv-secure-empty-label");
+                    emptySlot.Add(lbl);
+                    listContainer.Add(emptySlot);
+                }
             }
         }
 
-        private void RenderHeaderWeightAndUse(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg)
+        private static void AddModBadgesToRow(VisualElement container, WeaponAttachmentFlags mods, string namePrefix)
+        {
+            WeaponAttachmentFlags[] orderedFlags =
+            {
+                (mods & WeaponAttachmentFlags.Suppressor) != 0 ? WeaponAttachmentFlags.Suppressor :
+                    ((mods & WeaponAttachmentFlags.MuzzleBrake) != 0 ? WeaponAttachmentFlags.MuzzleBrake : WeaponAttachmentFlags.None),
+                (mods & WeaponAttachmentFlags.Scope6x) != 0 ? WeaponAttachmentFlags.Scope6x :
+                    ((mods & WeaponAttachmentFlags.Scope3x) != 0 ? WeaponAttachmentFlags.Scope3x :
+                    ((mods & WeaponAttachmentFlags.Optic) != 0 ? WeaponAttachmentFlags.Optic : WeaponAttachmentFlags.None)),
+                (mods & WeaponAttachmentFlags.ExtendedMagazine) != 0 ? WeaponAttachmentFlags.ExtendedMagazine :
+                    ((mods & WeaponAttachmentFlags.QuickMag) != 0 ? WeaponAttachmentFlags.QuickMag : WeaponAttachmentFlags.None),
+                (mods & WeaponAttachmentFlags.TacticalLight) != 0 ? WeaponAttachmentFlags.TacticalLight :
+                    ((mods & WeaponAttachmentFlags.LaserSight) != 0 ? WeaponAttachmentFlags.LaserSight : WeaponAttachmentFlags.None),
+                (mods & WeaponAttachmentFlags.VerticalGrip) != 0 ? WeaponAttachmentFlags.VerticalGrip :
+                    ((mods & WeaponAttachmentFlags.Bipod) != 0 ? WeaponAttachmentFlags.Bipod : WeaponAttachmentFlags.None),
+                (mods & WeaponAttachmentFlags.TacticalStock) != 0 ? WeaponAttachmentFlags.TacticalStock : WeaponAttachmentFlags.None
+            };
+
+            for (int i = 0; i < orderedFlags.Length; i++)
+            {
+                WeaponAttachmentFlags flag = orderedFlags[i];
+                if (flag == WeaponAttachmentFlags.None)
+                {
+                    continue;
+                }
+
+                string tag = WeaponUiFormatter.GetAttachmentBadgeTag(flag);
+                if (string.IsNullOrEmpty(tag))
+                {
+                    continue;
+                }
+
+                var badge = new Label(tag);
+                badge.name = namePrefix + flag;
+                badge.AddToClassList("inv-mod-badge");
+                if (flag == WeaponAttachmentFlags.Suppressor)
+                {
+                    badge.AddToClassList("inv-mod-badge-stealth");
+                }
+                badge.pickingMode = PickingMode.Ignore;
+                container.Add(badge);
+            }
+        }
+
+        private void RenderHeaderWeightAndUse(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat)
         {
             if (_weightPill != null)
             {
-                float weightKg = _survival != null
-                    ? _survival.CurrentCarryWeightKg
-                    : (raid != null ? raid.ComputeTotalCarriedWeightKg(cfg) : 0f);
-                EncumbranceLevel level = _survival != null ? _survival.WeightLevel : EncumbranceLevel.Light;
+                float weightKg = ComputeDisplayedWeightKg(raid, cfg, wCat);
+                EncumbranceLevel level = ResolveWeightLevel(weightKg);
                 string tier = level switch
                 {
                     EncumbranceLevel.Overweight => "ÜBERLADEN",
@@ -899,6 +967,110 @@ namespace ZSE.Game.Runtime
                     _usePill.text = string.Format(CultureInfo.InvariantCulture, "ANWENDUNG: {0} ({1:0.0}s)", name, _survival.UseRemainingSeconds);
                 }
             }
+        }
+
+        private void RenderCarryWeightBar(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat)
+        {
+            float weightKg = ComputeDisplayedWeightKg(raid, cfg, wCat);
+            float comfortKg = _survival != null ? _survival.EffectiveComfortableWeightKg : 12.0f;
+            float heavyKg = _survival != null ? _survival.EffectiveHeavyWeightKg : 20.0f;
+            float overweightKg = _survival != null ? _survival.EffectiveOverweightMaxKg : 30.0f;
+            float bonusKg = _survival != null && _survival.ProgressionModifiers != null
+                ? _survival.ProgressionModifiers.CarryWeightBonusKg
+                : 0f;
+            float safeMaxKg = Math.Max(0.1f, overweightKg);
+
+            EncumbranceLevel level = ResolveWeightLevel(weightKg);
+            float moveMul = 1.0f;
+            float sprintMul = 1.0f;
+            if (_survival != null)
+            {
+                _survival.ComputeWeightModifiers(weightKg, out sprintMul, out moveMul);
+            }
+
+            if (_weightBarLabel != null)
+            {
+                string tier = level switch
+                {
+                    EncumbranceLevel.Overweight => "ÜBERLADEN",
+                    EncumbranceLevel.Heavy => "SCHWER",
+                    _ => "LEICHT"
+                };
+                _weightBarLabel.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0:0.0} / {1:0.0} kg · {2}",
+                    weightKg,
+                    overweightKg,
+                    tier);
+                ApplySeverityClass(_weightBarLabel, (int)level);
+            }
+
+            if (_weightBarFill != null)
+            {
+                float fillPct = Mathf.Clamp01(weightKg / safeMaxKg) * 100f;
+                _weightBarFill.style.width = new Length(fillPct, LengthUnit.Percent);
+                _weightBarFill.RemoveFromClassList("inv-weight-fill-light");
+                _weightBarFill.RemoveFromClassList("inv-weight-fill-heavy");
+                _weightBarFill.RemoveFromClassList("inv-weight-fill-overweight");
+                _weightBarFill.AddToClassList(level switch
+                {
+                    EncumbranceLevel.Overweight => "inv-weight-fill-overweight",
+                    EncumbranceLevel.Heavy => "inv-weight-fill-heavy",
+                    _ => "inv-weight-fill-light"
+                });
+            }
+
+            if (_weightTickComfort != null)
+            {
+                _weightTickComfort.style.left = new Length(Mathf.Clamp01(comfortKg / safeMaxKg) * 100f, LengthUnit.Percent);
+            }
+
+            if (_weightTickHeavy != null)
+            {
+                _weightTickHeavy.style.left = new Length(Mathf.Clamp01(heavyKg / safeMaxKg) * 100f, LengthUnit.Percent);
+            }
+
+            if (_weightBarEffects != null)
+            {
+                int tempoPct = Mathf.RoundToInt(moveMul * 100f);
+                int sprintPct = Mathf.RoundToInt(sprintMul * 100f);
+                string bonusSuffix = bonusKg > 0.05f
+                    ? string.Format(CultureInfo.InvariantCulture, " (+{0:0.0} kg Skill)", bonusKg)
+                    : string.Empty;
+                _weightBarEffects.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Tempo {0}% · Sprint-Beinausdauer {1}% (Arm-Ausdauer unberührt) · Schwellen {2:0}/{3:0}/{4:0} kg{5}",
+                    tempoPct,
+                    sprintPct,
+                    comfortKg,
+                    heavyKg,
+                    overweightKg,
+                    bonusSuffix);
+            }
+        }
+
+        private float ComputeDisplayedWeightKg(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat)
+        {
+            if (raid != null)
+            {
+                return raid.ComputeTotalCarriedWeightKg(cfg, wCat);
+            }
+
+            return _survival != null ? _survival.CurrentCarryWeightKg : 0f;
+        }
+
+        private EncumbranceLevel ResolveWeightLevel(float weightKg)
+        {
+            if (_survival != null)
+            {
+                if (weightKg >= _survival.EffectiveOverweightMaxKg) return EncumbranceLevel.Overweight;
+                if (weightKg >= _survival.EffectiveHeavyWeightKg) return EncumbranceLevel.Heavy;
+                return EncumbranceLevel.Light;
+            }
+
+            if (weightKg >= 30f) return EncumbranceLevel.Overweight;
+            if (weightKg >= 20f) return EncumbranceLevel.Heavy;
+            return EncumbranceLevel.Light;
         }
 
         private void RenderSurvivalStats()
@@ -1022,8 +1194,22 @@ namespace ZSE.Game.Runtime
             else if (severity == 1) fill.AddToClassList("inv-bar-warn");
         }
 
-        private void RenderInspector(ItemsAndLoadoutsConfig cfg)
+        private void RenderInspector(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat)
         {
+            HideModdingSection();
+
+            if (_selectionKind == SelectionKind.EquippedFirearm && raid != null && raid.HasFirearm)
+            {
+                RenderEquippedFirearmInspector(raid, cfg, wCat);
+                return;
+            }
+
+            if (_selectionKind == SelectionKind.EquippedMelee && raid != null && raid.HasMeleeWeapon)
+            {
+                RenderEquippedMeleeInspector(raid, cfg, wCat);
+                return;
+            }
+
             GridItemPlacement sel = GetSelectedPlacement();
             bool hasSelection = sel != null && cfg.TryGetItem(sel.ItemId, out _);
 
@@ -1031,16 +1217,16 @@ namespace ZSE.Game.Runtime
             {
                 if (_inspectIcon != null) _inspectIcon.style.backgroundImage = StyleKeyword.None;
                 if (_inspectName != null) _inspectName.text = "Kein Gegenstand gewählt";
-                if (_inspectCategory != null) _inspectCategory.text = "Wähle ein Item im Raster";
-                if (_inspectSize != null) _inspectSize.text = "—";
+                if (_inspectCategory != null) _inspectCategory.text = "Wähle ein Item oder einen Waffen-Slot";
+                if (_inspectQtyCaption != null) _inspectQtyCaption.text = "MENGE";
+                if (_inspectQty != null) _inspectQty.text = "—";
                 if (_inspectWeight != null) _inspectWeight.text = "—";
                 if (_inspectValue != null) _inspectValue.text = "—";
-                if (_inspectDescription != null) _inspectDescription.text = "Klicke auf einen Gegenstand im Rucksack oder Secure Container, um ihn zu benutzen, zu drehen [R], zu verschieben oder abzulegen.";
+                if (_inspectDescription != null) _inspectDescription.text = "Klicke auf einen Gegenstand in der Liste oder oben auf eine ausgerüstete Waffe, um Details anzuzeigen oder Mods direkt im Raid zu montieren.";
                 _inspectEffect?.RemoveFromClassList("inv-inspect-effect-raid-only");
                 SetVisible(_inspectEffect, false);
 
                 if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "BENUTZEN"; _btnUse.RemoveFromClassList("inv-action-equip"); }
-                if (_btnRotate != null) _btnRotate.SetEnabled(false);
                 if (_btnTransfer != null) { _btnTransfer.SetEnabled(false); _btnTransfer.text = "→ SECURE"; }
                 if (_btnSplit != null) { _btnSplit.SetEnabled(false); _btnSplit.text = "HALBIEREN"; }
                 if (_btnDrop != null) _btnDrop.SetEnabled(false);
@@ -1063,29 +1249,26 @@ namespace ZSE.Game.Runtime
 
             if (_inspectCategory != null)
             {
-                string where = _selectedInSecure ? "SECURE CONTAINER" : "RUCKSACK";
+                string where = SelectedInSecureContainer ? "SECURE CONTAINER" : "RUCKSACK";
                 _inspectCategory.text = string.Format(CultureInfo.InvariantCulture, "{0} · {1}", GetCategoryLabelDe(selectedDef.Category), where);
             }
 
-            if (_inspectSize != null)
+            if (_inspectQtyCaption != null) _inspectQtyCaption.text = "MENGE";
+            if (_inspectQty != null)
             {
-                _inspectSize.text = sel.IsRotated
-                    ? string.Format(CultureInfo.InvariantCulture, "{0}×{1} (R)", sel.Width, sel.Height)
-                    : string.Format(CultureInfo.InvariantCulture, "{0}×{1}", sel.Width, sel.Height);
+                int maxStack = Math.Max(1, selectedDef.MaxStack);
+                _inspectQty.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", sel.Quantity, maxStack);
             }
 
             if (_inspectWeight != null)
             {
-                float stackKg = selectedDef.WeightKg * sel.Quantity;
-                if (sel.Attachments != WeaponAttachmentFlags.None)
-                {
-                    WeaponCatalogConfig wCat = _session != null && _session.WeaponCatalog != null
-                        ? _session.WeaponCatalog
-                        : WeaponCatalogConfig.Default();
-                    stackKg += wCat.GetAttachmentWeightKg(sel.Attachments, cfg);
-                }
-
-                _inspectWeight.text = string.Format(CultureInfo.InvariantCulture, "{0:0.00} kg", stackKg);
+                float modKg = (selectedDef.Category == ItemCategory.Firearm && sel.Attachments != WeaponAttachmentFlags.None)
+                    ? wCat.GetAttachmentWeightKg(sel.Attachments, cfg)
+                    : 0f;
+                float totalKg = (selectedDef.WeightKg * sel.Quantity) + modKg;
+                _inspectWeight.text = sel.Quantity > 1
+                    ? string.Format(CultureInfo.InvariantCulture, "{0:0.00} kg ({1:0.00})", totalKg, selectedDef.WeightKg)
+                    : string.Format(CultureInfo.InvariantCulture, "{0:0.00} kg", totalKg);
             }
 
             if (_inspectValue != null)
@@ -1128,13 +1311,24 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            if (selectedDef.Category == ItemCategory.Firearm && raid != null)
+            {
+                RaidModWeaponTarget modTarget = SelectedInSecureContainer
+                    ? RaidModWeaponTarget.SecureItem
+                    : RaidModWeaponTarget.BackpackItem;
+                RenderFirearmModdingPanel(raid, cfg, wCat, modTarget, sel.InstanceId, selectedDef.Id, sel.Attachments);
+            }
+            else if (selectedDef.Category == ItemCategory.WeaponAttachment && raid != null)
+            {
+                RenderModItemQuickAttachPanel(raid, cfg, wCat, sel);
+            }
+
             if (_btnUse != null)
             {
                 _btnUse.RemoveFromClassList("inv-action-equip");
                 bool isWeapon = selectedDef.Category == ItemCategory.MeleeWeapon || selectedDef.Category == ItemCategory.Firearm;
                 if (isWeapon)
                 {
-                    ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
                     bool hasSlotWeapon = selectedDef.Category == ItemCategory.Firearm
                         ? (raid != null && raid.HasFirearm)
                         : (raid != null && raid.HasMeleeWeapon);
@@ -1152,15 +1346,32 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            if (_btnRotate != null) _btnRotate.SetEnabled(true);
-
             if (_btnTransfer != null)
             {
-                bool blockedRaidOnly = !_selectedInSecure && selectedDef.IsRaidOnlyItem;
-                _btnTransfer.SetEnabled(!blockedRaidOnly);
-                _btnTransfer.text = _selectedInSecure
-                    ? "→ RUCKSACK"
-                    : (blockedRaidOnly ? "NUR IN-RAID" : "→ SECURE");
+                bool blockedRaidOnly = !SelectedInSecureContainer && selectedDef.IsRaidOnlyItem;
+                bool secureFull = false;
+                if (!SelectedInSecureContainer && !blockedRaidOnly && raid != null)
+                {
+                    secureFull = !raid.SecureGrid.CanAutoAdd(sel.ItemId, sel.Quantity, cfg, sel.Attachments);
+                }
+
+                _btnTransfer.SetEnabled(!blockedRaidOnly && !secureFull);
+                if (SelectedInSecureContainer)
+                {
+                    _btnTransfer.text = "→ RUCKSACK";
+                }
+                else if (blockedRaidOnly)
+                {
+                    _btnTransfer.text = "NUR IN-RAID";
+                }
+                else if (secureFull)
+                {
+                    _btnTransfer.text = "SECURE VOLL (3/3)";
+                }
+                else
+                {
+                    _btnTransfer.text = "→ SECURE";
+                }
             }
 
             if (_btnSplit != null)
@@ -1187,6 +1398,552 @@ namespace ZSE.Game.Runtime
             if (_btnDrop != null) _btnDrop.SetEnabled(true);
         }
 
+        private void RenderEquippedFirearmInspector(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat)
+        {
+            string weaponId = raid.FirearmWeaponId;
+            cfg.TryGetItem(weaponId, out ItemDefinition def);
+            if (_inspectIcon != null)
+            {
+                Texture2D tex = ResolveIcon(weaponId, ItemCategory.Firearm);
+                _inspectIcon.style.backgroundImage = tex != null ? new StyleBackground(tex) : StyleKeyword.None;
+            }
+
+            if (_inspectName != null)
+            {
+                _inspectName.text = def != null ? def.DisplayName : WeaponUiFormatter.GetWeaponDisplayName(weaponId, cfg);
+            }
+
+            if (_inspectCategory != null)
+            {
+                _inspectCategory.text = "SCHUSSWAFFE · AKTIV [2]";
+            }
+
+            if (_inspectQtyCaption != null) _inspectQtyCaption.text = "KALIBER";
+            if (_inspectQty != null) _inspectQty.text = WeaponUiFormatter.GetCaliberLabel(raid.AmmoItemId);
+
+            if (_inspectWeight != null)
+            {
+                float totalKg = (def != null ? def.WeightKg : 0f) + wCat.GetAttachmentWeightKg(raid.FirearmAttachments, cfg);
+                _inspectWeight.text = string.Format(CultureInfo.InvariantCulture, "{0:0.00} kg", totalKg);
+            }
+
+            if (_inspectValue != null)
+            {
+                _inspectValue.text = def != null
+                    ? string.Format(CultureInfo.InvariantCulture, "{0} CR", def.ValueCredits)
+                    : "—";
+            }
+
+            if (_inspectDescription != null)
+            {
+                _inspectDescription.text = def != null && !string.IsNullOrWhiteSpace(def.Description)
+                    ? def.Description
+                    : "Aktive Schusswaffe im Feld-Slot [2]. Mods können hier live montiert oder abgelegt werden.";
+            }
+
+            string modsLine = "Mods: " + WeaponUiFormatter.FormatAttachmentBadgesSummary(raid.FirearmAttachments);
+            if (_inspectEffect != null)
+            {
+                _inspectEffect.RemoveFromClassList("inv-inspect-effect-raid-only");
+                _inspectEffect.text = modsLine;
+            }
+            SetVisible(_inspectEffect, true);
+
+            RenderFirearmModdingPanel(raid, cfg, wCat, RaidModWeaponTarget.EquippedFirearm, string.Empty, weaponId, raid.FirearmAttachments);
+
+            if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "AKTIV AUSGERÜSTET"; _btnUse.RemoveFromClassList("inv-action-equip"); }
+            if (_btnTransfer != null) { _btnTransfer.SetEnabled(false); _btnTransfer.text = "IM WAFFEN-SLOT"; }
+            if (_btnSplit != null) { _btnSplit.SetEnabled(false); _btnSplit.text = "HALBIEREN"; }
+            if (_btnDrop != null) _btnDrop.SetEnabled(false);
+        }
+
+        private void RenderEquippedMeleeInspector(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat)
+        {
+            string weaponId = raid.MeleeWeaponId;
+            cfg.TryGetItem(weaponId, out ItemDefinition def);
+            if (_inspectIcon != null)
+            {
+                Texture2D tex = ResolveIcon(weaponId, ItemCategory.MeleeWeapon);
+                _inspectIcon.style.backgroundImage = tex != null ? new StyleBackground(tex) : StyleKeyword.None;
+            }
+
+            if (_inspectName != null)
+            {
+                _inspectName.text = def != null ? def.DisplayName : WeaponUiFormatter.GetWeaponDisplayName(weaponId, cfg);
+            }
+
+            if (_inspectCategory != null)
+            {
+                _inspectCategory.text = "NAHKAMPFWAFFE · AKTIV [1]";
+            }
+
+            if (_inspectQtyCaption != null) _inspectQtyCaption.text = "SLOT";
+            if (_inspectQty != null) _inspectQty.text = "[1] AKTIV";
+
+            if (_inspectWeight != null)
+            {
+                _inspectWeight.text = def != null
+                    ? string.Format(CultureInfo.InvariantCulture, "{0:0.00} kg", def.WeightKg)
+                    : "—";
+            }
+
+            if (_inspectValue != null)
+            {
+                _inspectValue.text = def != null
+                    ? string.Format(CultureInfo.InvariantCulture, "{0} CR", def.ValueCredits)
+                    : "—";
+            }
+
+            if (_inspectDescription != null)
+            {
+                _inspectDescription.text = def != null && !string.IsNullOrWhiteSpace(def.Description)
+                    ? def.Description
+                    : "Aktive Nahkampfwaffe im Feld-Slot [1]. Zum Tauschen eine andere Nahkampfwaffe auswählen oder hierher ziehen.";
+            }
+
+            WeaponStatsSnapshot meleeStats = wCat.BuildWeaponStatsSnapshot(weaponId, WeaponAttachmentFlags.None);
+            string summary = WeaponUiFormatter.FormatMeleeProfileSummaryDe(meleeStats);
+            if (_inspectEffect != null)
+            {
+                _inspectEffect.RemoveFromClassList("inv-inspect-effect-raid-only");
+                _inspectEffect.text = summary;
+            }
+            SetVisible(_inspectEffect, !string.IsNullOrEmpty(summary));
+
+            if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "AKTIV AUSGERÜSTET"; _btnUse.RemoveFromClassList("inv-action-equip"); }
+            if (_btnTransfer != null) { _btnTransfer.SetEnabled(false); _btnTransfer.text = "IM WAFFEN-SLOT"; }
+            if (_btnSplit != null) { _btnSplit.SetEnabled(false); _btnSplit.text = "HALBIEREN"; }
+            if (_btnDrop != null) _btnDrop.SetEnabled(false);
+        }
+
+        private void HideModdingSection()
+        {
+            SetVisible(_moddingSection, false);
+            SetVisible(_weaponStatsBox, false);
+            SetVisible(_modLockNotice, false);
+            SetVisible(_btnQuickAttachMod, false);
+            SetVisible(_compatibleWeaponsBox, false);
+            _modSlotsList?.Clear();
+            _compatibleWeaponsBox?.Clear();
+            if (_btnQuickAttachMod != null)
+            {
+                _btnQuickAttachMod.clicked -= HandleQuickAttachActiveMod;
+            }
+        }
+
+        private string _quickAttachModItemId = string.Empty;
+        private string _quickAttachModInstanceId = string.Empty;
+        private bool _quickAttachModFromSecure;
+
+        private void HandleQuickAttachActiveMod()
+        {
+            if (string.IsNullOrEmpty(_quickAttachModItemId))
+            {
+                return;
+            }
+
+            AttachModRequested?.Invoke(
+                RaidModWeaponTarget.EquippedFirearm,
+                string.Empty,
+                _quickAttachModItemId,
+                _quickAttachModInstanceId,
+                _quickAttachModFromSecure);
+        }
+
+        private void RenderFirearmModdingPanel(
+            ActiveRaidLoadout raid,
+            ItemsAndLoadoutsConfig cfg,
+            WeaponCatalogConfig wCat,
+            RaidModWeaponTarget target,
+            string targetInstanceId,
+            string weaponId,
+            WeaponAttachmentFlags currentAttachments)
+        {
+            if (_moddingSection == null || !wCat.TryGetWeapon(weaponId, out WeaponDefinition weaponDef) ||
+                weaponDef.Slot != ActiveWeaponSlot.Firearm)
+            {
+                return;
+            }
+
+            SetVisible(_moddingSection, true);
+            SetVisible(_weaponStatsBox, true);
+            SetVisible(_btnQuickAttachMod, false);
+            SetVisible(_compatibleWeaponsBox, false);
+
+            if (_moddingHeading != null)
+            {
+                _moddingHeading.text = target == RaidModWeaponTarget.EquippedFirearm
+                    ? "WAFFEN-MODS · AKTIVE WAFFE"
+                    : "WAFFEN-MODS · IM INVENTAR";
+            }
+
+            PlayerProgressionModifiers progMods = target == RaidModWeaponTarget.EquippedFirearm && _combat != null
+                ? _combat.ProgressionModifiers
+                : PlayerProgressionModifiers.Identity;
+            WeaponStatsSnapshot stats = wCat.BuildWeaponStatsSnapshot(weaponId, currentAttachments, progMods);
+
+            if (_wstatDmg != null)
+            {
+                _wstatDmg.text = stats.PelletCount > 1
+                    ? string.Format(CultureInfo.InvariantCulture, "{0}×{1}", stats.Damage, stats.PelletCount)
+                    : stats.Damage.ToString(CultureInfo.InvariantCulture);
+            }
+
+            if (_wstatMag != null)
+            {
+                _wstatMag.text = string.Format(CultureInfo.InvariantCulture, "{0} Schuss", stats.MagazineCapacity);
+            }
+
+            if (_wstatReload != null)
+            {
+                _wstatReload.text = string.Format(CultureInfo.InvariantCulture, "{0:0.0} s", stats.ReloadSeconds);
+            }
+
+            if (_wstatNoise != null)
+            {
+                _wstatNoise.text = string.Format(CultureInfo.InvariantCulture, "{0:0} m", stats.EffectiveNoiseRadius);
+            }
+
+            if (_wstatZoom != null)
+            {
+                _wstatZoom.text = WeaponUiFormatter.GetZoomLabelDe(stats);
+            }
+
+            bool isDeadOrDowned = _isDownedOrDead || (_combat != null && _combat.IsDead);
+            bool blockedUsingItem = target == RaidModWeaponTarget.EquippedFirearm && _survival != null && _survival.IsUsingItem;
+            bool moddingBlocked = isDeadOrDowned || blockedUsingItem;
+
+            if (_modLockNotice != null)
+            {
+                if (isDeadOrDowned)
+                {
+                    _modLockNotice.text = "Modding im verletzten oder toten Zustand nicht möglich.";
+                    SetVisible(_modLockNotice, true);
+                }
+                else if (blockedUsingItem)
+                {
+                    _modLockNotice.text = "Aktive Waffe kann während einer laufenden Anwendung nicht modifiziert werden.";
+                    SetVisible(_modLockNotice, true);
+                }
+                else
+                {
+                    SetVisible(_modLockNotice, false);
+                }
+            }
+
+            if (_modSlotsList == null)
+            {
+                return;
+            }
+
+            _modSlotsList.Clear();
+            WeaponModSlot[] slots =
+            {
+                WeaponModSlot.Muzzle,
+                WeaponModSlot.Optic,
+                WeaponModSlot.Magazine,
+                WeaponModSlot.Rail,
+                WeaponModSlot.Underbarrel,
+                WeaponModSlot.Stock
+            };
+
+            for (int s = 0; s < slots.Length; s++)
+            {
+                WeaponModSlot slot = slots[s];
+                List<WeaponAttachmentDefinition> slotMods = wCat.GetAttachmentsForSlot(slot);
+                var supported = new List<WeaponAttachmentDefinition>(slotMods.Count);
+                for (int i = 0; i < slotMods.Count; i++)
+                {
+                    if (weaponDef.SupportsAttachment(slotMods[i].Flag))
+                    {
+                        supported.Add(slotMods[i]);
+                    }
+                }
+
+                if (supported.Count == 0)
+                {
+                    continue;
+                }
+
+                WeaponAttachmentFlags mountedFlag = wCat.GetMountedFlagInSlot(currentAttachments, slot);
+                var card = new VisualElement();
+                card.name = "inv-mod-slot-card-" + slot;
+                card.AddToClassList("inv-mod-slot-card");
+
+                var header = new VisualElement();
+                header.AddToClassList("inv-mod-slot-header");
+
+                var titleLbl = new Label(WeaponUiFormatter.GetSlotLabelDe(slot));
+                titleLbl.AddToClassList("inv-mod-slot-title");
+                header.Add(titleLbl);
+
+                string badgeText = mountedFlag != WeaponAttachmentFlags.None
+                    ? WeaponUiFormatter.GetAttachmentBadgeTag(mountedFlag)
+                    : "LEER";
+                var slotBadge = new Label(badgeText);
+                slotBadge.AddToClassList("inv-mod-badge");
+                if (mountedFlag == WeaponAttachmentFlags.Suppressor)
+                {
+                    slotBadge.AddToClassList("inv-mod-badge-stealth");
+                }
+                header.Add(slotBadge);
+                card.Add(header);
+
+                if (mountedFlag != WeaponAttachmentFlags.None &&
+                    wCat.TryGetAttachmentByFlag(mountedFlag, out WeaponAttachmentDefinition mountedDef))
+                {
+                    var mountedRow = new VisualElement();
+                    mountedRow.AddToClassList("inv-mod-slot-mounted-row");
+
+                    var mountedName = new Label(mountedDef.DisplayName);
+                    mountedName.AddToClassList("inv-mod-slot-mounted-name");
+                    mountedRow.Add(mountedName);
+
+                    WeaponAttachmentFlags capturedFlag = mountedFlag;
+                    var detachBtn = new Button(() =>
+                    {
+                        DetachModRequested?.Invoke(target, targetInstanceId, capturedFlag);
+                    });
+                    detachBtn.name = "inv-mod-detach-" + slot;
+                    detachBtn.text = "ABLEGEN";
+                    detachBtn.AddToClassList("inv-mod-mini-btn");
+                    detachBtn.AddToClassList("inv-mod-btn-detach");
+                    detachBtn.SetEnabled(!moddingBlocked);
+                    mountedRow.Add(detachBtn);
+                    card.Add(mountedRow);
+                }
+
+                int availableOptions = 0;
+                for (int i = 0; i < supported.Count; i++)
+                {
+                    WeaponAttachmentDefinition candidate = supported[i];
+                    if (candidate.Flag == mountedFlag)
+                    {
+                        continue;
+                    }
+
+                    int bpCount = raid.BackpackGrid.GetCount(candidate.ItemId);
+                    int secCount = raid.SecureGrid.GetCount(candidate.ItemId);
+                    int totalCount = bpCount + secCount;
+                    if (totalCount <= 0)
+                    {
+                        continue;
+                    }
+
+                    availableOptions++;
+                    var optRow = new VisualElement();
+                    optRow.AddToClassList("inv-mod-slot-option-row");
+
+                    string srcLabel = bpCount > 0 ? "RUCKSACK" : "SECURE";
+                    var optLbl = new Label(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0} (x{1} · {2})",
+                        candidate.DisplayName,
+                        totalCount,
+                        srcLabel));
+                    optLbl.AddToClassList("inv-mod-slot-option-label");
+                    optRow.Add(optLbl);
+
+                    string capturedModItemId = candidate.ItemId;
+                    var attachBtn = new Button(() =>
+                    {
+                        AttachModRequested?.Invoke(target, targetInstanceId, capturedModItemId, null, null);
+                    });
+                    attachBtn.name = "inv-mod-attach-" + slot + "-" + candidate.ItemId;
+                    attachBtn.text = mountedFlag != WeaponAttachmentFlags.None ? "TAUSCHEN" : "MONTIEREN";
+                    attachBtn.AddToClassList("inv-mod-mini-btn");
+                    attachBtn.AddToClassList("inv-mod-btn-attach");
+                    attachBtn.SetEnabled(!moddingBlocked);
+                    optRow.Add(attachBtn);
+                    card.Add(optRow);
+                }
+
+                if (mountedFlag == WeaponAttachmentFlags.None && availableOptions == 0)
+                {
+                    var emptyLbl = new Label("Leer · kein passender Mod im Inventar");
+                    emptyLbl.AddToClassList("inv-mod-slot-empty-label");
+                    card.Add(emptyLbl);
+                }
+
+                _modSlotsList.Add(card);
+            }
+        }
+
+        private void RenderModItemQuickAttachPanel(
+            ActiveRaidLoadout raid,
+            ItemsAndLoadoutsConfig cfg,
+            WeaponCatalogConfig wCat,
+            GridItemPlacement modPlacement)
+        {
+            if (_moddingSection == null || !wCat.TryGetAttachmentByItemId(modPlacement.ItemId, out WeaponAttachmentDefinition attDef))
+            {
+                return;
+            }
+
+            SetVisible(_moddingSection, true);
+            SetVisible(_weaponStatsBox, false);
+            _modSlotsList?.Clear();
+
+            if (_moddingHeading != null)
+            {
+                _moddingHeading.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "KOMPATIBLE WAFFEN · SLOT {0}",
+                    WeaponUiFormatter.GetSlotLabelDe(attDef.ModSlot));
+            }
+
+            bool isDeadOrDowned = _isDownedOrDead || (_combat != null && _combat.IsDead);
+            bool blockedUsingItem = _survival != null && _survival.IsUsingItem;
+
+            bool activeGunCompatible = false;
+            bool activeGunAlreadyHas = false;
+            bool activeGunWillReplace = false;
+            string activeGunName = string.Empty;
+            if (raid.HasFirearm && wCat.TryGetWeapon(raid.FirearmWeaponId, out WeaponDefinition activeDef))
+            {
+                activeGunName = activeDef.DisplayName;
+                activeGunCompatible = activeDef.SupportsAttachment(attDef.Flag);
+                activeGunAlreadyHas = (raid.FirearmAttachments & attDef.Flag) != 0;
+                WeaponAttachmentFlags mountedInSlot = wCat.GetMountedFlagInSlot(raid.FirearmAttachments, attDef.ModSlot);
+                activeGunWillReplace = mountedInSlot != WeaponAttachmentFlags.None && mountedInSlot != attDef.Flag;
+            }
+
+            _quickAttachModItemId = modPlacement.ItemId;
+            _quickAttachModInstanceId = modPlacement.InstanceId;
+            _quickAttachModFromSecure = SelectedInSecureContainer;
+
+            if (_btnQuickAttachMod != null)
+            {
+                _btnQuickAttachMod.clicked -= HandleQuickAttachActiveMod;
+                _btnQuickAttachMod.clicked += HandleQuickAttachActiveMod;
+
+                if (activeGunCompatible)
+                {
+                    bool canQuickAttach = !isDeadOrDowned && !blockedUsingItem && !activeGunAlreadyHas;
+                    _btnQuickAttachMod.SetEnabled(canQuickAttach);
+                    if (activeGunAlreadyHas)
+                    {
+                        _btnQuickAttachMod.text = "BEREITS AN AKTIVER WAFFE MONTIERT";
+                    }
+                    else if (activeGunWillReplace)
+                    {
+                        _btnQuickAttachMod.text = string.Format(CultureInfo.InvariantCulture, "AN {0} ERSETZEN", activeGunName.ToUpperInvariant());
+                    }
+                    else
+                    {
+                        _btnQuickAttachMod.text = "AN AKTIVER WAFFE MONTIEREN";
+                    }
+                    SetVisible(_btnQuickAttachMod, true);
+                }
+                else
+                {
+                    SetVisible(_btnQuickAttachMod, false);
+                }
+            }
+
+            if (_modLockNotice != null)
+            {
+                if (isDeadOrDowned)
+                {
+                    _modLockNotice.text = "Modding im verletzten oder toten Zustand nicht möglich.";
+                    SetVisible(_modLockNotice, true);
+                }
+                else if (blockedUsingItem && activeGunCompatible)
+                {
+                    _modLockNotice.text = "Aktive Waffe kann während einer laufenden Anwendung nicht modifiziert werden.";
+                    SetVisible(_modLockNotice, true);
+                }
+                else
+                {
+                    SetVisible(_modLockNotice, false);
+                }
+            }
+
+            if (_compatibleWeaponsBox == null)
+            {
+                return;
+            }
+
+            _compatibleWeaponsBox.Clear();
+            SetVisible(_compatibleWeaponsBox, true);
+
+            int compatibleCount = activeGunCompatible ? 1 : 0;
+            AddCompatibleWeaponRowsFromList(raid.BackpackGrid, false, wCat, cfg, attDef, modPlacement, isDeadOrDowned, ref compatibleCount);
+            AddCompatibleWeaponRowsFromList(raid.SecureGrid, true, wCat, cfg, attDef, modPlacement, isDeadOrDowned, ref compatibleCount);
+
+            if (compatibleCount == 0)
+            {
+                var noneLbl = new Label("Keine kompatible Schusswaffe ausgerüstet oder im Inventar.");
+                noneLbl.AddToClassList("inv-mod-slot-empty-label");
+                _compatibleWeaponsBox.Add(noneLbl);
+            }
+        }
+
+        private void AddCompatibleWeaponRowsFromList(
+            InventoryGrid grid,
+            bool inSecure,
+            WeaponCatalogConfig wCat,
+            ItemsAndLoadoutsConfig cfg,
+            WeaponAttachmentDefinition attDef,
+            GridItemPlacement modPlacement,
+            bool isDeadOrDowned,
+            ref int compatibleCount)
+        {
+            if (grid == null || _compatibleWeaponsBox == null)
+            {
+                return;
+            }
+
+            RaidModWeaponTarget target = inSecure ? RaidModWeaponTarget.SecureItem : RaidModWeaponTarget.BackpackItem;
+            string where = inSecure ? "SECURE" : "RUCKSACK";
+
+            for (int i = 0; i < grid.Placements.Count; i++)
+            {
+                GridItemPlacement p = grid.Placements[i];
+                if (!cfg.TryGetItem(p.ItemId, out ItemDefinition def) || def.Category != ItemCategory.Firearm)
+                {
+                    continue;
+                }
+
+                if (!wCat.TryGetWeapon(p.ItemId, out WeaponDefinition wDef) || !wDef.SupportsAttachment(attDef.Flag))
+                {
+                    continue;
+                }
+
+                compatibleCount++;
+                bool alreadyHas = (p.Attachments & attDef.Flag) != 0;
+                WeaponAttachmentFlags existingInSlot = wCat.GetMountedFlagInSlot(p.Attachments, attDef.ModSlot);
+
+                var card = new VisualElement();
+                card.AddToClassList("inv-mod-slot-card");
+
+                var row = new VisualElement();
+                row.AddToClassList("inv-mod-slot-mounted-row");
+
+                var lbl = new Label(string.Format(CultureInfo.InvariantCulture, "{0} · {1}", wDef.DisplayName, where));
+                lbl.AddToClassList("inv-mod-slot-option-label");
+                row.Add(lbl);
+
+                string capturedTargetId = p.InstanceId;
+                string capturedModItemId = modPlacement.ItemId;
+                string capturedModInstId = modPlacement.InstanceId;
+                bool capturedModFromSec = SelectedInSecureContainer;
+
+                var btn = new Button(() =>
+                {
+                    AttachModRequested?.Invoke(target, capturedTargetId, capturedModItemId, capturedModInstId, capturedModFromSec);
+                });
+                btn.name = "inv-compat-attach-" + p.InstanceId;
+                btn.text = alreadyHas ? "MONTIERT" : (existingInSlot != WeaponAttachmentFlags.None ? "TAUSCHEN" : "MONTIEREN");
+                btn.AddToClassList("inv-mod-mini-btn");
+                btn.AddToClassList("inv-mod-btn-attach");
+                btn.SetEnabled(!isDeadOrDowned && !alreadyHas);
+                row.Add(btn);
+                card.Add(row);
+                _compatibleWeaponsBox.Add(card);
+            }
+        }
+
         private void RenderFeedback()
         {
             if (_feedbackLabel == null)
@@ -1204,46 +1961,76 @@ namespace ZSE.Game.Runtime
 
         private void ValidateSelectionStillExists()
         {
-            if (string.IsNullOrEmpty(_selectedInstanceId) || _session == null || _session.CurrentRaid == null)
+            ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
+            if (raid == null)
             {
+                _selectionKind = SelectionKind.None;
                 _selectedInstanceId = string.Empty;
                 return;
             }
 
-            InventoryGrid grid = _selectedInSecure ? _session.CurrentRaid.SecureGrid : _session.CurrentRaid.BackpackGrid;
-            if (grid.FindByInstanceId(_selectedInstanceId) == null)
+            if (_selectionKind == SelectionKind.EquippedFirearm)
             {
-                _selectedInstanceId = string.Empty;
+                if (!raid.HasFirearm) _selectionKind = SelectionKind.None;
+                return;
+            }
+
+            if (_selectionKind == SelectionKind.EquippedMelee)
+            {
+                if (!raid.HasMeleeWeapon) _selectionKind = SelectionKind.None;
+                return;
+            }
+
+            if (_selectionKind == SelectionKind.BackpackItem || _selectionKind == SelectionKind.SecureItem)
+            {
+                if (string.IsNullOrEmpty(_selectedInstanceId))
+                {
+                    _selectionKind = SelectionKind.None;
+                    return;
+                }
+
+                InventoryGrid grid = _selectionKind == SelectionKind.SecureItem ? raid.SecureGrid : raid.BackpackGrid;
+                if (grid.FindByInstanceId(_selectedInstanceId) == null)
+                {
+                    _selectionKind = SelectionKind.None;
+                    _selectedInstanceId = string.Empty;
+                }
             }
         }
 
         private GridItemPlacement GetSelectedPlacement()
         {
-            if (string.IsNullOrEmpty(_selectedInstanceId) || _session == null || _session.CurrentRaid == null)
+            if ((_selectionKind != SelectionKind.BackpackItem && _selectionKind != SelectionKind.SecureItem) ||
+                string.IsNullOrEmpty(_selectedInstanceId) || _session == null || _session.CurrentRaid == null)
             {
                 return null;
             }
 
-            InventoryGrid grid = _selectedInSecure ? _session.CurrentRaid.SecureGrid : _session.CurrentRaid.BackpackGrid;
+            InventoryGrid grid = _selectionKind == SelectionKind.SecureItem
+                ? _session.CurrentRaid.SecureGrid
+                : _session.CurrentRaid.BackpackGrid;
             return grid.FindByInstanceId(_selectedInstanceId);
         }
 
-        private int CurrentDragWidth => _dragRotated ? _dragBaseH : _dragBaseW;
-        private int CurrentDragHeight => _dragRotated ? _dragBaseW : _dragBaseH;
+        private WeaponCatalogConfig ResolveWeaponCatalog()
+        {
+            if (_session != null && _session.WeaponCatalog != null)
+            {
+                return _session.WeaponCatalog;
+            }
+
+            return WeaponCatalogConfig.Default();
+        }
 
         private void BeginPendingDrag(
             int pointerId,
             Vector2 panelPos,
-            VisualElement sourceTile,
+            VisualElement sourceRow,
             string instanceId,
             string itemId,
             int quantity,
             bool sourceInSecure,
-            int baseW,
-            int baseH,
-            bool rotated,
-            int grabCellX,
-            int grabCellY)
+            WeaponAttachmentFlags attachments)
         {
             CancelActiveDrag();
             _dragPending = true;
@@ -1251,16 +2038,12 @@ namespace ZSE.Game.Runtime
             _dragPointerId = pointerId;
             _dragStartPanelPos = panelPos;
             _dragLastPanelPos = panelPos;
-            _dragSourceTile = sourceTile;
+            _dragSourceRow = sourceRow;
             _dragInstanceId = instanceId ?? string.Empty;
             _dragItemId = itemId ?? string.Empty;
             _dragQuantity = quantity;
             _dragSourceInSecure = sourceInSecure;
-            _dragBaseW = Math.Max(1, baseW);
-            _dragBaseH = Math.Max(1, baseH);
-            _dragRotated = rotated;
-            _dragGrabCellX = grabCellX;
-            _dragGrabCellY = grabCellY;
+            _dragAttachments = attachments;
         }
 
         private void OnBackdropPointerMove(PointerMoveEvent evt)
@@ -1320,53 +2103,34 @@ namespace ZSE.Game.Runtime
 
         private void OnBackdropKeyDown(KeyDownEvent evt)
         {
-            if (_dragActive && evt.keyCode == KeyCode.R)
-            {
-                ToggleLiveDragRotation();
-                evt.StopPropagation();
-            }
-            else if (_dragActive && evt.keyCode == KeyCode.Escape)
+            if (_dragActive && evt.keyCode == KeyCode.Escape)
             {
                 CancelActiveDrag();
                 evt.StopPropagation();
             }
         }
 
-        private void ToggleLiveDragRotation()
-        {
-            if (!_dragActive)
-            {
-                return;
-            }
-
-            _dragRotated = !_dragRotated;
-            int newW = CurrentDragWidth;
-            int newH = CurrentDragHeight;
-            _dragGrabCellX = Mathf.Clamp(_dragGrabCellX, 0, Math.Max(0, newW - 1));
-            _dragGrabCellY = Mathf.Clamp(_dragGrabCellY, 0, Math.Max(0, newH - 1));
-            RefreshDragGhostGeometry();
-            UpdateDragGhostAndDropPreview(_dragLastPanelPos);
-        }
-
         private void ActivateDragVisuals(int pointerId)
         {
             _dragPending = false;
             _dragActive = true;
-            _suppressNextTileClick = true;
+            _suppressClickInstanceId = _dragInstanceId;
 
             if (_backdrop != null && pointerId >= 0)
             {
                 _backdrop.CapturePointer(pointerId);
             }
 
+            _selectionKind = _dragSourceInSecure ? SelectionKind.SecureItem : SelectionKind.BackpackItem;
             _selectedInstanceId = _dragInstanceId;
-            _selectedInSecure = _dragSourceInSecure;
+            ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
-            RenderInspector(cfg);
+            WeaponCatalogConfig wCat = ResolveWeaponCatalog();
+            RenderInspector(raid, cfg, wCat);
 
-            if (_dragSourceTile != null)
+            if (_dragSourceRow != null)
             {
-                _dragSourceTile.AddToClassList("inv-item-tile-dragging");
+                _dragSourceRow.AddToClassList("inv-list-row-dragging");
             }
 
             if (_dragGhost != null)
@@ -1381,7 +2145,16 @@ namespace ZSE.Game.Runtime
 
                 if (_dragGhostName != null)
                 {
-                    _dragGhostName.text = GetCompactTileLabel(_dragItemId, hasDef ? def.DisplayName : _dragItemId, CurrentDragWidth, CurrentDragHeight);
+                    _dragGhostName.text = hasDef ? def.DisplayName : _dragItemId;
+                }
+
+                if (_dragGhostMeta != null)
+                {
+                    float totalKg = ((hasDef ? def.WeightKg : 0f) * _dragQuantity) +
+                                    (cat == ItemCategory.Firearm && _dragAttachments != WeaponAttachmentFlags.None
+                                        ? wCat.GetAttachmentWeightKg(_dragAttachments, cfg)
+                                        : 0f);
+                    _dragGhostMeta.text = string.Format(CultureInfo.InvariantCulture, "{0} · {1:0.00} kg", GetCategoryLabelDe(cat), totalKg);
                 }
 
                 if (_dragGhostQty != null)
@@ -1394,27 +2167,7 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
-                RefreshDragGhostGeometry();
                 SetVisible(_dragGhost, true);
-            }
-        }
-
-        private void RefreshDragGhostGeometry()
-        {
-            if (_dragGhost == null)
-            {
-                return;
-            }
-
-            int w = CurrentDragWidth;
-            int h = CurrentDragHeight;
-            _dragGhost.style.width = (w * CellPixelSize) - 4;
-            _dragGhost.style.height = (h * CellPixelSize) - 4;
-            SetVisible(_dragGhostRot, _dragRotated);
-            if (_dragGhostName != null)
-            {
-                ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
-                _dragGhostName.text = GetCompactTileLabel(_dragItemId, cfg.GetDisplayName(_dragItemId), w, h);
             }
         }
 
@@ -1428,10 +2181,8 @@ namespace ZSE.Game.Runtime
             if (_dragGhost != null && _backdrop != null)
             {
                 Rect backdropB = _backdrop.worldBound;
-                float ghostLeft = (panelPos.x - backdropB.xMin) - ((_dragGrabCellX + 0.5f) * CellPixelSize);
-                float ghostTop = (panelPos.y - backdropB.yMin) - ((_dragGrabCellY + 0.5f) * CellPixelSize);
-                _dragGhost.style.left = ghostLeft;
-                _dragGhost.style.top = ghostTop;
+                _dragGhost.style.left = (panelPos.x - backdropB.xMin) - (DragGhostWidth * 0.5f);
+                _dragGhost.style.top = (panelPos.y - backdropB.yMin) - (DragGhostHeight * 0.5f);
             }
 
             EvaluateDropTargetAtPanelPos(panelPos);
@@ -1442,9 +2193,6 @@ namespace ZSE.Game.Runtime
         {
             _dragHoverTarget = DragTargetKind.None;
             _dragHoverValid = false;
-            _dragHoverIsMerge = false;
-            _dragHoverTargetX = 0;
-            _dragHoverTargetY = 0;
 
             ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
@@ -1469,73 +2217,26 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (_backpackGridFrame != null && _backpackGridFrame.worldBound.Contains(panelPos))
+            if (_securePanel != null && _securePanel.worldBound.Contains(panelPos))
             {
-                EvaluateGridDropTarget(raid, cfg, draggedDef, isTargetSecure: false, _backpackGridFrame.worldBound, panelPos);
+                _dragHoverTarget = DragTargetKind.SecureList;
+                bool raidOnly = draggedDef != null && draggedDef.IsRaidOnlyItem;
+                _dragHoverValid = !_dragSourceInSecure &&
+                                  !raidOnly &&
+                                  raid.SecureGrid.CanAutoAdd(_dragItemId, _dragQuantity, cfg, _dragAttachments);
                 return;
             }
 
-            if (_secureGridFrame != null && _secureGridFrame.worldBound.Contains(panelPos))
+            if (_backpackPanel != null && _backpackPanel.worldBound.Contains(panelPos))
             {
-                EvaluateGridDropTarget(raid, cfg, draggedDef, isTargetSecure: true, _secureGridFrame.worldBound, panelPos);
+                _dragHoverTarget = DragTargetKind.BackpackList;
+                _dragHoverValid = _dragSourceInSecure;
             }
-        }
-
-        private void EvaluateGridDropTarget(
-            ActiveRaidLoadout raid,
-            ItemsAndLoadoutsConfig cfg,
-            ItemDefinition draggedDef,
-            bool isTargetSecure,
-            Rect frameBounds,
-            Vector2 panelPos)
-        {
-            InventoryGrid targetGrid = isTargetSecure ? raid.SecureGrid : raid.BackpackGrid;
-            if (targetGrid == null)
-            {
-                return;
-            }
-
-            _dragHoverTarget = isTargetSecure ? DragTargetKind.SecureGrid : DragTargetKind.BackpackGrid;
-            int hoverX = Mathf.Clamp(Mathf.FloorToInt((panelPos.x - frameBounds.xMin) / CellPixelSize), 0, targetGrid.Width - 1);
-            int hoverY = Mathf.Clamp(Mathf.FloorToInt((panelPos.y - frameBounds.yMin) / CellPixelSize), 0, targetGrid.Height - 1);
-
-            bool sameGrid = isTargetSecure == _dragSourceInSecure;
-
-            GridItemPlacement occupant = targetGrid.GetItemAtCell(hoverX, hoverY);
-            if (occupant != null &&
-                !(sameGrid && string.Equals(occupant.InstanceId, _dragInstanceId, StringComparison.Ordinal)) &&
-                string.Equals(occupant.ItemId, _dragItemId, StringComparison.Ordinal) &&
-                draggedDef != null && draggedDef.MaxStack > 1 &&
-                occupant.Quantity < draggedDef.MaxStack)
-            {
-                bool secureAllowed = !isTargetSecure || sameGrid || ((draggedDef == null || !draggedDef.IsRaidOnlyItem) && raid.SecureContainer.CanAdd(_dragItemId, _dragQuantity));
-                _dragHoverTargetX = occupant.X;
-                _dragHoverTargetY = occupant.Y;
-                _dragHoverIsMerge = true;
-                _dragHoverValid = secureAllowed;
-                return;
-            }
-
-            int targetX = hoverX - _dragGrabCellX;
-            int targetY = hoverY - _dragGrabCellY;
-            int w = CurrentDragWidth;
-            int h = CurrentDragHeight;
-
-            bool fitsRect = targetGrid.CanPlaceRect(targetX, targetY, w, h, ignoreInstanceId: sameGrid ? _dragInstanceId : null);
-            bool secureCapOk = !isTargetSecure || sameGrid || ((draggedDef == null || !draggedDef.IsRaidOnlyItem) && raid.SecureContainer.CanAdd(_dragItemId, _dragQuantity));
-
-            _dragHoverTargetX = targetX;
-            _dragHoverTargetY = targetY;
-            _dragHoverIsMerge = false;
-            _dragHoverValid = fitsRect && secureCapOk;
         }
 
         private void RenderDropPreviewVisuals()
         {
-            ClearSlotDropHighlights();
-            SetVisible(_backpackDropPreview, false);
-            SetVisible(_secureDropPreview, false);
-
+            ClearDropHighlights();
             if (!_dragActive || _dragHoverTarget == DragTargetKind.None)
             {
                 return;
@@ -1553,30 +2254,16 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            bool isSec = _dragHoverTarget == DragTargetKind.SecureGrid;
-            VisualElement preview = isSec ? _secureDropPreview : _backpackDropPreview;
-            ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
-            InventoryGrid grid = raid != null ? (isSec ? raid.SecureGrid : raid.BackpackGrid) : null;
-            if (preview == null || grid == null)
+            if (_dragHoverTarget == DragTargetKind.SecureList && _secureList != null)
             {
+                _secureList.AddToClassList(_dragHoverValid ? "inv-list-drop-valid" : "inv-list-drop-invalid");
                 return;
             }
 
-            int px = Mathf.Clamp(_dragHoverTargetX, 0, Math.Max(0, grid.Width - 1));
-            int py = Mathf.Clamp(_dragHoverTargetY, 0, Math.Max(0, grid.Height - 1));
-            int pw = _dragHoverIsMerge ? 1 : CurrentDragWidth;
-            int ph = _dragHoverIsMerge ? 1 : CurrentDragHeight;
-            int clampedW = Mathf.Clamp(pw, 1, Math.Max(1, grid.Width - px));
-            int clampedH = Mathf.Clamp(ph, 1, Math.Max(1, grid.Height - py));
-
-            preview.style.left = (px * CellPixelSize) + 1;
-            preview.style.top = (py * CellPixelSize) + 1;
-            preview.style.width = (clampedW * CellPixelSize) - 2;
-            preview.style.height = (clampedH * CellPixelSize) - 2;
-            preview.RemoveFromClassList("inv-drop-preview-valid");
-            preview.RemoveFromClassList("inv-drop-preview-invalid");
-            preview.AddToClassList(_dragHoverValid ? "inv-drop-preview-valid" : "inv-drop-preview-invalid");
-            SetVisible(preview, true);
+            if (_dragHoverTarget == DragTargetKind.BackpackList && _backpackScroll != null && _dragSourceInSecure)
+            {
+                _backpackScroll.AddToClassList(_dragHoverValid ? "inv-list-drop-valid" : "inv-list-drop-invalid");
+            }
         }
 
         private void CommitActiveDragDrop(bool splitHalfRequested = false)
@@ -1586,21 +2273,22 @@ namespace ZSE.Game.Runtime
             string instId = _dragInstanceId;
             string draggedItemId = _dragItemId;
             bool srcSecure = _dragSourceInSecure;
-            int tx = _dragHoverTargetX;
-            int ty = _dragHoverTargetY;
-            bool rot = _dragRotated;
             int qty = _dragQuantity;
 
             CancelActiveDrag();
 
             if (!valid || string.IsNullOrEmpty(instId))
             {
-                if (!valid && target == DragTargetKind.SecureGrid && !srcSecure && !string.IsNullOrEmpty(draggedItemId))
+                if (!valid && target == DragTargetKind.SecureList && !srcSecure && !string.IsNullOrEmpty(draggedItemId))
                 {
                     ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
                     if (cfg.TryGetItem(draggedItemId, out ItemDefinition draggedDef) && draggedDef.IsRaidOnlyItem)
                     {
                         SetFeedback("Nur In-Raid — kann nicht im Secure Container verstaut werden!");
+                    }
+                    else
+                    {
+                        SetFeedback("Secure Container voll (max. 3 Items)!");
                     }
                 }
 
@@ -1613,20 +2301,21 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (target == DragTargetKind.BackpackGrid || target == DragTargetKind.SecureGrid)
+            if (target == DragTargetKind.BackpackList || target == DragTargetKind.SecureList)
             {
-                bool destSecure = target == DragTargetKind.SecureGrid;
+                bool destSecure = target == DragTargetKind.SecureList;
+                if (destSecure == srcSecure)
+                {
+                    return;
+                }
+
                 if (splitHalfRequested && qty >= 2)
                 {
-                    SplitItemRequested?.Invoke(srcSecure, instId, tx, ty, rot, destSecure);
-                }
-                else if (destSecure == srcSecure)
-                {
-                    MoveItemRequested?.Invoke(destSecure, instId, tx, ty, rot);
+                    SplitItemRequested?.Invoke(srcSecure, instId, null, null, null, destSecure);
                 }
                 else
                 {
-                    TransferItemRequested?.Invoke(instId, srcSecure, tx, ty, rot);
+                    TransferItemRequested?.Invoke(instId, srcSecure, null, null, null);
                 }
             }
         }
@@ -1638,10 +2327,10 @@ namespace ZSE.Game.Runtime
                 _backdrop.ReleasePointer(_dragPointerId);
             }
 
-            if (_dragSourceTile != null)
+            if (_dragSourceRow != null)
             {
-                _dragSourceTile.RemoveFromClassList("inv-item-tile-dragging");
-                _dragSourceTile = null;
+                _dragSourceRow.RemoveFromClassList("inv-list-row-dragging");
+                _dragSourceRow = null;
             }
 
             _dragPending = false;
@@ -1649,15 +2338,12 @@ namespace ZSE.Game.Runtime
             _dragPointerId = -1;
             _dragHoverTarget = DragTargetKind.None;
             _dragHoverValid = false;
-            _dragHoverIsMerge = false;
 
             SetVisible(_dragGhost, false);
-            SetVisible(_backpackDropPreview, false);
-            SetVisible(_secureDropPreview, false);
-            ClearSlotDropHighlights();
+            ClearDropHighlights();
         }
 
-        private void ClearSlotDropHighlights()
+        private void ClearDropHighlights()
         {
             if (_equipMeleeSlot != null)
             {
@@ -1669,6 +2355,18 @@ namespace ZSE.Game.Runtime
             {
                 _equipFirearmSlot.RemoveFromClassList("inv-equip-slot-drop-valid");
                 _equipFirearmSlot.RemoveFromClassList("inv-equip-slot-drop-invalid");
+            }
+
+            if (_backpackScroll != null)
+            {
+                _backpackScroll.RemoveFromClassList("inv-list-drop-valid");
+                _backpackScroll.RemoveFromClassList("inv-list-drop-invalid");
+            }
+
+            if (_secureList != null)
+            {
+                _secureList.RemoveFromClassList("inv-list-drop-valid");
+                _secureList.RemoveFromClassList("inv-list-drop-invalid");
             }
         }
 
@@ -1693,17 +2391,17 @@ namespace ZSE.Game.Runtime
             return _iconLookup.Resolve(itemId, cat, serialized);
         }
 
-        private static string GetTileCategoryClass(ItemCategory cat)
+        private static string GetCategoryAccentClass(ItemCategory cat)
         {
             return cat switch
             {
-                ItemCategory.Medical => "inv-tile-cat-med",
-                ItemCategory.Antidote => "inv-tile-cat-antidote",
-                ItemCategory.Consumable => "inv-tile-cat-consumable",
-                ItemCategory.Ammo => "inv-tile-cat-ammo",
-                ItemCategory.MeleeWeapon => "inv-tile-cat-weapon",
-                ItemCategory.Firearm => "inv-tile-cat-weapon",
-                ItemCategory.WeaponAttachment => "inv-tile-cat-mod",
+                ItemCategory.Medical => "inv-cat-med",
+                ItemCategory.Antidote => "inv-cat-antidote",
+                ItemCategory.Consumable => "inv-cat-consumable",
+                ItemCategory.Ammo => "inv-cat-ammo",
+                ItemCategory.MeleeWeapon => "inv-cat-weapon",
+                ItemCategory.Firearm => "inv-cat-weapon",
+                ItemCategory.WeaponAttachment => "inv-cat-mod",
                 _ => string.Empty
             };
         }
@@ -1732,77 +2430,6 @@ namespace ZSE.Game.Runtime
                 ItemCategory.Consumable => "PROVIANT",
                 _ => "BERGUNGSGUT"
             };
-        }
-
-        public static string GetCompactTileLabel(string itemId, string displayName, int tileWidthCells, int tileHeightCells = 1)
-        {
-            bool wide = tileWidthCells >= 2;
-            bool extraWide = tileWidthCells >= 3;
-
-            switch (itemId)
-            {
-                case "melee_crowbar": return wide ? "Brechstange" : "Stange";
-                case "melee_combat_knife": return "Messer";
-                case "melee_police_baton": return wide ? "Schlagstock" : "Schlagst.";
-                case "melee_machete": return "Machete";
-                case "melee_pipe_wrench": return wide ? "Rohrzange" : "Rohrz.";
-                case "melee_baseball_bat": return "Schläger";
-                case "melee_fire_axe": return extraWide ? "Feueraxt" : "Axt";
-                case "melee_sledgehammer": return extraWide ? "Vorschlagh." : "V-Hammer";
-                case "gun_pistol_9mm": return wide ? "9mm Pistole" : "Pistole";
-                case "gun_smg_9mm": return wide ? "9mm MP" : "MP";
-                case "gun_shotgun_12g": return extraWide ? "12G Flinte" : (wide ? "12G Pump" : "12G");
-                case "gun_carbine_556": return extraWide ? "5.56 Kar." : "5.56";
-                case "gun_dmr_sks": return extraWide ? "7.62 SKS" : "SKS";
-                case "gun_sniper_308": return extraWide ? ".308 AWP" : "AWP";
-                case "ammo_9mm": return "9mm";
-                case "ammo_12g": return "12G";
-                case "ammo_556": return "5.56";
-                case "ammo_762": return "7.62";
-                case "ammo_308": return ".308";
-                case "mod_suppressor": return "SD";
-                case "mod_muzzle_brake": return "Bremse";
-                case "mod_red_dot": return "Optik";
-                case "mod_scope_3x": return "3× ZF";
-                case "mod_scope_6x": return "6× ZF";
-                case "mod_extended_mag": return "Mag+";
-                case "mod_quick_mag": return "S-Mag";
-                case "mod_tactical_light": return "Licht";
-                case "mod_laser_sight": return "Laser";
-                case "mod_vertical_grip": return "Griff";
-                case "mod_bipod": return "Zweibein";
-                case "mod_tactical_stock": return "Schaft";
-                case "med_antidote": return "Antidot";
-                case "med_bandage": return "Verband";
-                case "loot_med_kit": return wide ? "Medkit" : "Med";
-                case "loot_electronics": return wide ? "Elektronik" : "Elektr.";
-                case "loot_canned_food": return "Konserve";
-                case "loot_water_bottle": return wide ? "Wasserfl." : "Wasser";
-                case "loot_scrap_metal": return "Schrott";
-                case "loot_med_supplies": return "Chem.";
-                case "loot_vehicle_parts": return wide ? "KFZ-Teile" : "KFZ";
-                case "loot_fuel_canister": return wide ? "Kanister" : "Sprit";
-                case "key_raider_outpost": return wide ? "Außenposten" : "Schlüssel";
-            }
-
-            if (string.IsNullOrWhiteSpace(displayName))
-            {
-                return "?";
-            }
-
-            int maxChars = extraWide ? 14 : (wide ? 11 : 8);
-            if (displayName.Length <= maxChars)
-            {
-                return displayName;
-            }
-
-            int cut = displayName.LastIndexOf(' ', maxChars);
-            if (cut >= 3)
-            {
-                return displayName.Substring(0, cut);
-            }
-
-            return displayName.Substring(0, maxChars - 1) + "…";
         }
 
         private static string BuildEffectSummary(ItemDefinition def)
@@ -1866,55 +2493,19 @@ namespace ZSE.Game.Runtime
                 _equipModLgt.text = hasLight ? "[LGT]" : (hasLaser ? "[LSR]" : "[LGT]");
             }
 
-            if (_equipFirearmModsRow == null)
+            if (_equipModGrp != null)
             {
-                return;
+                bool hasGrip = (mods & WeaponAttachmentFlags.VerticalGrip) != 0;
+                bool hasBipod = (mods & WeaponAttachmentFlags.Bipod) != 0;
+                SetVisible(_equipModGrp, hasGrip || hasBipod);
+                _equipModGrp.text = hasGrip ? "[GRP]" : (hasBipod ? "[BIP]" : "[GRP]");
             }
 
-            WeaponAttachmentFlags extraFlags = mods & (WeaponAttachmentFlags.UnderbarrelSlotMask | WeaponAttachmentFlags.StockSlotMask);
-            if (_hasRenderedEquipExtraModBadges && _lastRenderedEquipModFlags == extraFlags)
+            if (_equipModStk != null)
             {
-                return;
-            }
-
-            _hasRenderedEquipExtraModBadges = true;
-            _lastRenderedEquipModFlags = extraFlags;
-
-            for (int i = _equipFirearmModsRow.childCount - 1; i >= 0; i--)
-            {
-                VisualElement child = _equipFirearmModsRow[i];
-                if (child != null && child.ClassListContains("inv-mod-badge-dyn"))
-                {
-                    _equipFirearmModsRow.RemoveAt(i);
-                }
-            }
-
-            if (extraFlags == WeaponAttachmentFlags.None)
-            {
-                return;
-            }
-
-            WeaponAttachmentFlags[] singleFlags = WeaponCatalogConfig.GetSingleFlags();
-            for (int i = 0; i < singleFlags.Length; i++)
-            {
-                WeaponAttachmentFlags flag = singleFlags[i];
-                if ((extraFlags & flag) == 0)
-                {
-                    continue;
-                }
-
-                string tag = WeaponUiFormatter.GetAttachmentBadgeTag(flag);
-                if (string.IsNullOrEmpty(tag))
-                {
-                    continue;
-                }
-
-                var badge = new Label(tag);
-                badge.name = "inv-equip-mod-dyn-" + flag;
-                badge.AddToClassList("inv-mod-badge");
-                badge.AddToClassList("inv-mod-badge-dyn");
-                badge.pickingMode = PickingMode.Ignore;
-                _equipFirearmModsRow.Add(badge);
+                bool hasStock = (mods & WeaponAttachmentFlags.TacticalStock) != 0;
+                SetVisible(_equipModStk, hasStock);
+                _equipModStk.text = "[STK]";
             }
         }
 

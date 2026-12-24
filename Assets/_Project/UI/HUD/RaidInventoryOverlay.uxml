@@ -6,7 +6,7 @@
             <!-- HEADER -->
             <ui:VisualElement class="inv-header">
                 <ui:VisualElement class="inv-header-left">
-                    <ui:Label text="FELD-INVENTAR · TETRIS-RASTER" class="inv-eyebrow" />
+                    <ui:Label text="FELD-INVENTAR · GEWICHTSLISTE" class="inv-eyebrow" />
                     <ui:Label text="AUSRÜSTUNG &amp; SURVIVAL-STATUS" class="inv-title" />
                 </ui:VisualElement>
 
@@ -17,18 +17,18 @@
                 </ui:VisualElement>
             </ui:VisualElement>
 
-            <!-- EQUIPMENT SLOTS STRIP (Active Melee & Firearm + Drag-Drop Targets + Mods + Loaded Mag) -->
+            <!-- EQUIPMENT SLOTS STRIP (Clickable + Drag-Drop Targets + 6 Mod Badges + Loaded Mag) -->
             <ui:VisualElement name="inv-equip-strip" class="inv-equip-strip">
-                <ui:VisualElement name="inv-equip-slot-melee" class="inv-equip-slot">
+                <ui:VisualElement name="inv-equip-slot-melee" class="inv-equip-slot" focusable="true">
                     <ui:VisualElement name="inv-equip-melee-icon" class="inv-equip-icon" picking-mode="Ignore" />
                     <ui:VisualElement class="inv-equip-text" picking-mode="Ignore">
                         <ui:Label text="[1] NAHKAMPF · AKTIV" class="inv-equip-eyebrow" picking-mode="Ignore" />
                         <ui:Label name="inv-equip-melee-name" text="Brechstange" class="inv-equip-name" picking-mode="Ignore" />
                     </ui:VisualElement>
-                    <ui:Label name="inv-equip-melee-hint" text="Ziehen zum Tauschen" class="inv-equip-hint" picking-mode="Ignore" />
+                    <ui:Label name="inv-equip-melee-hint" text="Klick / Ziehen" class="inv-equip-hint" picking-mode="Ignore" />
                 </ui:VisualElement>
 
-                <ui:VisualElement name="inv-equip-slot-firearm" class="inv-equip-slot inv-equip-slot-last">
+                <ui:VisualElement name="inv-equip-slot-firearm" class="inv-equip-slot inv-equip-slot-last" focusable="true">
                     <ui:VisualElement name="inv-equip-firearm-icon" class="inv-equip-icon" picking-mode="Ignore" />
                     <ui:VisualElement class="inv-equip-text" picking-mode="Ignore">
                         <ui:Label text="[2] SCHUSSWAFFE · AKTIV" class="inv-equip-eyebrow inv-eyebrow-secure" picking-mode="Ignore" />
@@ -38,6 +38,8 @@
                             <ui:Label name="inv-equip-mod-opt" text="[OPT]" class="inv-mod-badge hidden" picking-mode="Ignore" />
                             <ui:Label name="inv-equip-mod-mag" text="[MAG]" class="inv-mod-badge hidden" picking-mode="Ignore" />
                             <ui:Label name="inv-equip-mod-lgt" text="[LGT]" class="inv-mod-badge hidden" picking-mode="Ignore" />
+                            <ui:Label name="inv-equip-mod-grp" text="[GRP]" class="inv-mod-badge hidden" picking-mode="Ignore" />
+                            <ui:Label name="inv-equip-mod-stk" text="[STK]" class="inv-mod-badge hidden" picking-mode="Ignore" />
                         </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement class="inv-equip-firearm-right" picking-mode="Ignore">
@@ -47,29 +49,41 @@
                 </ui:VisualElement>
             </ui:VisualElement>
 
-            <!-- BODY: 3 COLUMNS (Backpack Grid | Secure Container + Survival | Inspector + Actions) -->
+            <!-- BODY: 3 COLUMNS (Backpack List + Weight Bar | Secure 3-Entry List + Survival | Scrollable Inspector + Fixed Actions) -->
             <ui:VisualElement class="inv-body">
 
-                <!-- COLUMN 1: BACKPACK 6x5 -->
+                <!-- COLUMN 1: WEIGHT-BASED BACKPACK LIST -->
                 <ui:VisualElement name="inv-backpack-panel" class="inv-panel inv-col-backpack">
                     <ui:VisualElement class="inv-panel-header">
                         <ui:VisualElement class="inv-panel-header-left">
                             <ui:Label text="TRAGBAR · VERLUST BEI TOD" class="inv-panel-eyebrow" />
-                            <ui:Label text="RUCKSACK (6×5)" class="inv-panel-title" />
+                            <ui:Label text="RUCKSACK" class="inv-panel-title" />
                         </ui:VisualElement>
-                        <ui:Label name="inv-backpack-cells" text="0 / 30 ZELLEN" class="inv-meta-badge" />
+                        <ui:Label name="inv-backpack-cells" text="0 POSTEN · 0.0 kg" class="inv-meta-badge" />
                     </ui:VisualElement>
 
-                    <ui:VisualElement name="inv-backpack-grid-frame" class="inv-grid-frame">
-                        <ui:VisualElement name="inv-backpack-cells-layer" class="inv-grid-cells-layer" />
-                        <ui:VisualElement name="inv-backpack-drop-preview" class="inv-drop-preview hidden" picking-mode="Ignore" />
-                        <ui:VisualElement name="inv-backpack-items-layer" class="inv-grid-items-layer" picking-mode="Ignore" />
+                    <!-- CARRY WEIGHT BAR -->
+                    <ui:VisualElement name="inv-weight-bar-panel" class="inv-weight-bar-panel">
+                        <ui:VisualElement class="inv-weight-bar-header">
+                            <ui:Label text="TRAGEGEWICHT" class="inv-weight-bar-title" />
+                            <ui:Label name="inv-weight-bar-label" text="0.0 / 30.0 kg · LEICHT" class="inv-weight-bar-value inv-val-ok" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="inv-weight-bar-track" class="inv-weight-bar-track">
+                            <ui:VisualElement name="inv-weight-bar-fill" class="inv-weight-bar-fill inv-weight-fill-light" />
+                            <ui:VisualElement name="inv-weight-tick-comfort" class="inv-weight-tick" />
+                            <ui:VisualElement name="inv-weight-tick-heavy" class="inv-weight-tick inv-weight-tick-heavy" />
+                        </ui:VisualElement>
+                        <ui:Label name="inv-weight-bar-effects" text="Tempo 100% · Sprint-Bein 100% · Arm-Ausdauer unberührt" class="inv-weight-bar-effects" />
                     </ui:VisualElement>
 
-                    <ui:Label name="inv-grid-hint" text="Ziehen (Drag &amp; Drop): Verschieben / Ausrüsten · [R]: Drehen (auch beim Ziehen)" class="inv-grid-hint" />
+                    <ui:ScrollView name="inv-backpack-scroll" mode="Vertical" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden" class="inv-list-scroll">
+                        <ui:VisualElement name="inv-backpack-list" class="inv-item-list" />
+                    </ui:ScrollView>
+
+                    <ui:Label name="inv-grid-hint" text="Klick: Auswählen / Modden · Ziehen: Ausrüsten oder zwischen Rucksack &amp; Secure verschieben" class="inv-grid-hint" />
                 </ui:VisualElement>
 
-                <!-- COLUMN 2: SECURE CONTAINER 2x2 + SURVIVAL VITALS -->
+                <!-- COLUMN 2: SECURE CONTAINER (3 ITEMS) + SURVIVAL VITALS -->
                 <ui:VisualElement name="inv-middle-col" class="inv-col-middle">
 
                     <!-- SECURE CONTAINER -->
@@ -77,18 +91,12 @@
                         <ui:VisualElement class="inv-panel-header">
                             <ui:VisualElement class="inv-panel-header-left">
                                 <ui:Label text="GESCHÜTZT · BLEIBT BEI TOD" class="inv-panel-eyebrow inv-eyebrow-secure" />
-                                <ui:Label text="SECURE CONTAINER (2×2)" class="inv-panel-title" />
+                                <ui:Label text="SECURE CONTAINER" class="inv-panel-title" />
                             </ui:VisualElement>
-                            <ui:Label name="inv-secure-cells" text="1 / 4 ZELLEN" class="inv-meta-badge inv-meta-secure" />
+                            <ui:Label name="inv-secure-cells" text="0 / 3 ITEMS" class="inv-meta-badge inv-meta-secure" />
                         </ui:VisualElement>
 
-                        <ui:VisualElement class="inv-secure-grid-center">
-                            <ui:VisualElement name="inv-secure-grid-frame" class="inv-grid-frame inv-grid-frame-secure">
-                                <ui:VisualElement name="inv-secure-cells-layer" class="inv-grid-cells-layer" />
-                                <ui:VisualElement name="inv-secure-drop-preview" class="inv-drop-preview hidden" picking-mode="Ignore" />
-                                <ui:VisualElement name="inv-secure-items-layer" class="inv-grid-items-layer" picking-mode="Ignore" />
-                            </ui:VisualElement>
-                        </ui:VisualElement>
+                        <ui:VisualElement name="inv-secure-list" class="inv-item-list inv-secure-list" />
                     </ui:VisualElement>
 
                     <!-- SURVIVAL STATUS CARD (MUST keep exactly 6 .inv-stat-row elements for Pass3UiLayoutPlayModeTests) -->
@@ -136,49 +144,81 @@
 
                 </ui:VisualElement>
 
-                <!-- COLUMN 3: ITEM INSPECTOR & ACTIONS -->
+                <!-- COLUMN 3: ITEM INSPECTOR, WEAPON MODDING & FIXED ACTIONS -->
                 <ui:VisualElement name="inv-inspector-panel" class="inv-panel inv-col-inspector">
-                    <ui:Label text="GEGENSTAND-DETAILS" class="inv-panel-eyebrow" />
+                    <ui:Label text="GEGENSTAND-DETAILS" class="inv-panel-eyebrow inv-inspector-eyebrow" />
 
-                    <ui:VisualElement class="inv-inspect-hero">
-                        <ui:VisualElement name="inv-inspect-icon" class="inv-inspect-icon" />
-                        <ui:VisualElement class="inv-inspect-heading">
-                            <ui:Label name="inv-inspect-name" text="Kein Gegenstand gewählt" class="inv-inspect-name" />
-                            <ui:Label name="inv-inspect-category" text="Wähle ein Item im Raster" class="inv-inspect-category" />
+                    <ui:ScrollView name="inv-inspect-scroll" mode="Vertical" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden" class="inv-inspect-scroll">
+                        <ui:VisualElement class="inv-inspect-hero">
+                            <ui:VisualElement name="inv-inspect-icon" class="inv-inspect-icon" />
+                            <ui:VisualElement class="inv-inspect-heading">
+                                <ui:Label name="inv-inspect-name" text="Kein Gegenstand gewählt" class="inv-inspect-name" />
+                                <ui:Label name="inv-inspect-category" text="Wähle ein Item oder einen Waffen-Slot" class="inv-inspect-category" />
+                            </ui:VisualElement>
                         </ui:VisualElement>
-                    </ui:VisualElement>
 
-                    <ui:VisualElement class="inv-inspect-metrics">
-                        <ui:VisualElement class="inv-metric-box">
-                            <ui:Label text="GRÖSSE" class="inv-metric-caption" />
-                            <ui:Label name="inv-inspect-size" text="—" class="inv-metric-value" />
+                        <ui:VisualElement class="inv-inspect-metrics">
+                            <ui:VisualElement class="inv-metric-box">
+                                <ui:Label name="inv-inspect-qty-caption" text="MENGE" class="inv-metric-caption" />
+                                <ui:Label name="inv-inspect-qty" text="—" class="inv-metric-value" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="inv-metric-box">
+                                <ui:Label text="GEWICHT" class="inv-metric-caption" />
+                                <ui:Label name="inv-inspect-weight" text="—" class="inv-metric-value" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="inv-metric-box inv-metric-box-last">
+                                <ui:Label text="WERT" class="inv-metric-caption" />
+                                <ui:Label name="inv-inspect-value" text="—" class="inv-metric-value" />
+                            </ui:VisualElement>
                         </ui:VisualElement>
-                        <ui:VisualElement class="inv-metric-box">
-                            <ui:Label text="GEWICHT" class="inv-metric-caption" />
-                            <ui:Label name="inv-inspect-weight" text="—" class="inv-metric-value" />
-                        </ui:VisualElement>
-                        <ui:VisualElement class="inv-metric-box inv-metric-box-last">
-                            <ui:Label text="WERT" class="inv-metric-caption" />
-                            <ui:Label name="inv-inspect-value" text="—" class="inv-metric-value" />
-                        </ui:VisualElement>
-                    </ui:VisualElement>
 
-                    <ui:Label name="inv-inspect-description" text="Klicke auf einen Gegenstand im Rucksack oder Secure Container, um ihn zu benutzen, zu drehen, zu verschieben oder abzulegen." class="inv-inspect-description" />
-                    <ui:Label name="inv-inspect-effect" text="" class="inv-inspect-effect hidden" />
+                        <ui:Label name="inv-inspect-description" text="Klicke auf einen Gegenstand in der Liste oder oben auf eine ausgerüstete Waffe, um Details anzuzeigen oder Mods direkt im Raid zu montieren." class="inv-inspect-description" />
+                        <ui:Label name="inv-inspect-effect" text="" class="inv-inspect-effect hidden" />
 
-                    <ui:VisualElement class="inv-flex-spacer" />
+                        <!-- IN-RAID WEAPON STATS & MODDING SECTION -->
+                        <ui:VisualElement name="inv-modding-section" class="inv-modding-section hidden">
+                            <ui:Label name="inv-modding-heading" text="WAFFEN-MODS · IN-RAID" class="inv-panel-eyebrow inv-eyebrow-secure inv-modding-heading" />
+
+                            <ui:VisualElement name="inv-weapon-stats-box" class="inv-weapon-stats-box hidden">
+                                <ui:VisualElement class="inv-wstat-cell">
+                                    <ui:Label text="SCHADEN" class="inv-metric-caption" />
+                                    <ui:Label name="inv-wstat-dmg" text="—" class="inv-wstat-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="inv-wstat-cell">
+                                    <ui:Label text="MAGAZIN" class="inv-metric-caption" />
+                                    <ui:Label name="inv-wstat-mag" text="—" class="inv-wstat-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="inv-wstat-cell">
+                                    <ui:Label text="RELOAD" class="inv-metric-caption" />
+                                    <ui:Label name="inv-wstat-reload" text="—" class="inv-wstat-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="inv-wstat-cell">
+                                    <ui:Label text="LÄRM" class="inv-metric-caption" />
+                                    <ui:Label name="inv-wstat-noise" text="—" class="inv-wstat-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="inv-wstat-cell inv-wstat-cell-last">
+                                    <ui:Label text="OPTIK" class="inv-metric-caption" />
+                                    <ui:Label name="inv-wstat-zoom" text="—" class="inv-wstat-value" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+
+                            <ui:Label name="inv-mod-lock-notice" text="" class="inv-mod-lock-notice hidden" />
+
+                            <ui:Button name="inv-btn-quick-attach-mod" text="AN AKTIVER WAFFE MONTIEREN" class="inv-action-btn inv-action-equip inv-quick-attach-btn hidden" />
+
+                            <ui:VisualElement name="inv-mod-slots-list" class="inv-mod-slots-list" />
+                            <ui:VisualElement name="inv-compatible-weapons-box" class="inv-compatible-weapons-box hidden" />
+                        </ui:VisualElement>
+                    </ui:ScrollView>
 
                     <ui:Label name="inv-feedback-label" text="" class="inv-feedback-label hidden" />
 
-                    <!-- ACTION BUTTONS -->
+                    <!-- ACTION BUTTONS (FIXED FOOTER — NEVER CLIPPED) -->
                     <ui:VisualElement class="inv-actions-stack">
                         <ui:Button name="inv-btn-use" text="BENUTZEN" class="inv-action-btn inv-action-primary" />
-                        <ui:VisualElement class="inv-actions-row">
-                            <ui:Button name="inv-btn-rotate" text="DREHEN [R]" class="inv-action-btn inv-action-half" />
-                            <ui:Button name="inv-btn-transfer" text="→ SECURE" class="inv-action-btn inv-action-half inv-action-half-last" />
-                        </ui:VisualElement>
-                        <ui:Button name="inv-btn-split" text="HALBIEREN" class="inv-action-btn" />
-                        <ui:Button name="inv-btn-drop" text="ABLEGEN / DROPPEN" class="inv-action-btn inv-action-danger" />
+                        <ui:Button name="inv-btn-transfer" text="→ SECURE" class="inv-action-btn inv-action-spaced" />
+                        <ui:Button name="inv-btn-split" text="HALBIEREN" class="inv-action-btn inv-action-spaced" />
+                        <ui:Button name="inv-btn-drop" text="ABLEGEN / DROPPEN" class="inv-action-btn inv-action-danger inv-action-spaced" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
@@ -188,10 +228,12 @@
 
         <!-- FLOATING DRAG GHOST -->
         <ui:VisualElement name="inv-drag-ghost" class="inv-drag-ghost hidden" picking-mode="Ignore">
-            <ui:VisualElement name="inv-drag-ghost-icon" class="inv-tile-icon" picking-mode="Ignore" />
-            <ui:Label name="inv-drag-ghost-name" text="" class="inv-tile-name" picking-mode="Ignore" />
-            <ui:Label name="inv-drag-ghost-qty" text="" class="inv-tile-qty hidden" picking-mode="Ignore" />
-            <ui:Label name="inv-drag-ghost-rot" text="R" class="inv-tile-rot hidden" picking-mode="Ignore" />
+            <ui:VisualElement name="inv-drag-ghost-icon" class="inv-drag-ghost-icon" picking-mode="Ignore" />
+            <ui:VisualElement class="inv-drag-ghost-text" picking-mode="Ignore">
+                <ui:Label name="inv-drag-ghost-name" text="" class="inv-drag-ghost-name" picking-mode="Ignore" />
+                <ui:Label name="inv-drag-ghost-meta" text="" class="inv-drag-ghost-meta" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="inv-drag-ghost-qty" text="" class="inv-row-qty hidden" picking-mode="Ignore" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

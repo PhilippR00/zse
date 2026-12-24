@@ -174,11 +174,13 @@ namespace ZSE.Tests.EditMode
             Assert.That(cfg.TryGetItem("loot_scrap_metal", out ItemDefinition def), Is.True);
             Assert.That(def.MaxStack, Is.EqualTo(5));
 
-            // Dragging the whole aggregated stash stack (9) onto ONE backpack cell may only move one full stack (5).
+            // In weight-based list mode (Issue #112), packing 9 scrap (maxStack = 5) ignores 2D cell coordinates
+            // and cleanly creates 2 list entries (5 + 4) with zero overflow loss.
             Assert.That(profile.TryPackItemFromStashToLoadout("loot_scrap_metal", 9, toSecureContainer: false, targetX: 0, targetY: 0, targetRotated: false), Is.True);
-            Assert.That(profile.LoadoutBackpackGrid.GetCount("loot_scrap_metal"), Is.EqualTo(5));
-            Assert.That(profile.Stash.GetCount("loot_scrap_metal"), Is.EqualTo(4), "Overflow (4) must remain in the stash instead of being destroyed.");
-            Assert.That(profile.StashGrid.GetCount("loot_scrap_metal"), Is.EqualTo(4));
+            Assert.That(profile.LoadoutBackpackGrid.GetCount("loot_scrap_metal"), Is.EqualTo(9));
+            Assert.That(profile.LoadoutBackpackGrid.EntryCount, Is.EqualTo(2));
+            Assert.That(profile.Stash.GetCount("loot_scrap_metal"), Is.EqualTo(0));
+            Assert.That(profile.StashGrid.GetCount("loot_scrap_metal"), Is.EqualTo(0));
         }
 
         [Test]

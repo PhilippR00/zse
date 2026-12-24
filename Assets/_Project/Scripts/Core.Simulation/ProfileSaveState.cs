@@ -11,7 +11,7 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class ProfileSaveRecord
     {
-        public const int CurrentSchemaVersion = 7;
+        public const int CurrentSchemaVersion = 8;
         public const int CurrentSkillTreeVersion = 2;
         public const string DefaultSectorId = "sector_01_lindenstrasse";
 
@@ -26,7 +26,7 @@ namespace ZSE.Core.Simulation
         public int RaidsExtracted { get; set; }
         public int RaidsDied { get; set; }
         public bool IsInfectedInHub { get; set; }
-        public int SecureContainerCapacity { get; set; } = 2;
+        public int SecureContainerCapacity { get; set; } = 3;
         public int BackpackGridWidth { get; set; } = 6;
         public int BackpackGridHeight { get; set; } = 5;
         public int SecureGridWidth { get; set; } = 2;

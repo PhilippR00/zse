@@ -4,8 +4,15 @@ using System.Globalization;
 
 namespace ZSE.Core.Simulation
 {
+    public enum InventoryStorageMode
+    {
+        Grid2D = 0,
+        UnlimitedList = 1,
+        FixedEntryList = 2
+    }
+
     /// <summary>
-    /// Serializable snapshot of a single placed stack inside a 2D Tetris inventory grid.
+    /// Serializable snapshot of a single placed stack inside a 2D Tetris inventory grid or list inventory.
     /// </summary>
     public readonly struct GridPlacementSaveData : IEquatable<GridPlacementSaveData>
     {
@@ -114,18 +121,26 @@ namespace ZSE.Core.Simulation
     }
 
     /// <summary>
-    /// Deterministic 2D Tetris inventory grid supporting item dimensions (1x1, 1x2, 2x1, 2x2, ...),
-    /// 90-degree rotation, stacking up to MaxStack, auto-placement, move/merge, transfer, and weight calculation.
-    /// Pure C# with zero UnityEngine dependencies.
+    /// Deterministic 2D Tetris inventory grid or weight-based list inventory (unlimited backpack list or
+    /// fixed-entry secure container list). Pure C# with zero UnityEngine dependencies.
     /// </summary>
     public sealed class InventoryGrid
     {
         private readonly List<GridItemPlacement> _placements = new List<GridItemPlacement>();
         private int _nextInstanceNumber = 1;
 
+        public InventoryStorageMode StorageMode { get; }
+        public bool IsListMode => StorageMode != InventoryStorageMode.Grid2D;
+        public bool IsUnlimitedList => StorageMode == InventoryStorageMode.UnlimitedList;
+        public int MaxEntries { get; }
+        public int EntryCount => _placements.Count;
+        public int FreeEntries => StorageMode == InventoryStorageMode.FixedEntryList
+            ? Math.Max(0, MaxEntries - _placements.Count)
+            : int.MaxValue;
+
         public int Width { get; }
         public int Height { get; }
-        public int TotalCells => Width * Height;
+        public int TotalCells => IsListMode ? MaxEntries : Width * Height;
         public IReadOnlyList<GridItemPlacement> Placements => _placements;
         public bool IsEmpty => _placements.Count == 0;
 
@@ -133,6 +148,11 @@ namespace ZSE.Core.Simulation
         {
             get
             {
+                if (IsListMode)
+                {
+                    return _placements.Count;
+                }
+
                 int sum = 0;
                 for (int i = 0; i < _placements.Count; i++)
                 {
@@ -143,7 +163,7 @@ namespace ZSE.Core.Simulation
             }
         }
 
-        public int FreeCells => Math.Max(0, TotalCells - UsedCells);
+        public int FreeCells => IsListMode ? FreeEntries : Math.Max(0, TotalCells - UsedCells);
 
         public int DistinctItemCount
         {
@@ -171,8 +191,29 @@ namespace ZSE.Core.Simulation
                 throw new ArgumentOutOfRangeException(nameof(height), "Grid height must be >= 1.");
             }
 
+            StorageMode = InventoryStorageMode.Grid2D;
             Width = width;
             Height = height;
+            MaxEntries = 0;
+        }
+
+        private InventoryGrid(InventoryStorageMode storageMode, int width, int height, int maxEntries)
+        {
+            StorageMode = storageMode;
+            Width = Math.Max(1, width);
+            Height = Math.Max(1, height);
+            MaxEntries = maxEntries;
+        }
+
+        public static InventoryGrid CreateUnlimitedList()
+        {
+            return new InventoryGrid(InventoryStorageMode.UnlimitedList, 1, 1, int.MaxValue);
+        }
+
+        public static InventoryGrid CreateFixedEntryList(int maxEntries = 3)
+        {
+            int safeMax = Math.Max(1, maxEntries);
+            return new InventoryGrid(InventoryStorageMode.FixedEntryList, 1, safeMax, safeMax);
         }
 
         public GridItemPlacement FindByInstanceId(string instanceId)
@@ -196,6 +237,11 @@ namespace ZSE.Core.Simulation
 
         public GridItemPlacement GetItemAtCell(int x, int y)
         {
+            if (IsListMode)
+            {
+                return x == 0 && y >= 0 && y < _placements.Count ? _placements[y] : null;
+            }
+
             if (x < 0 || y < 0 || x >= Width || y >= Height)
             {
                 return null;
@@ -265,6 +311,16 @@ namespace ZSE.Core.Simulation
 
         public bool CanPlaceRect(int x, int y, int w, int h, string ignoreInstanceId = null)
         {
+            if (IsListMode)
+            {
+                if (IsUnlimitedList)
+                {
+                    return true;
+                }
+
+                return !string.IsNullOrEmpty(ignoreInstanceId) || _placements.Count < MaxEntries;
+            }
+
             if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > Width || y + h > Height)
             {
                 return false;
@@ -294,6 +350,11 @@ namespace ZSE.Core.Simulation
 
         public bool CanPlaceAt(string itemId, int x, int y, bool rotated, ItemsAndLoadoutsConfig config, string ignoreInstanceId = null)
         {
+            if (IsListMode)
+            {
+                return IsUnlimitedList || !string.IsNullOrEmpty(ignoreInstanceId) || _placements.Count < MaxEntries;
+            }
+
             GetItemDimensions(itemId, config, out int baseW, out int baseH, out _);
             int w = rotated ? baseH : baseW;
             int h = rotated ? baseW : baseH;
@@ -308,28 +369,57 @@ namespace ZSE.Core.Simulation
             out bool foundRotated,
             string ignoreInstanceId = null)
         {
+            if (IsListMode)
+            {
+                foundRotated = false;
+                if (IsUnlimitedList || !string.IsNullOrEmpty(ignoreInstanceId) || _placements.Count < MaxEntries)
+                {
+                    foundX = 0;
+                    foundY = _placements.Count;
+                    return true;
+                }
+
+                foundX = 0;
+                foundY = 0;
+                return false;
+            }
+
             GetItemDimensions(itemId, config, out int baseW, out int baseH, out _);
             return TryFindFreePlacementForRect(baseW, baseH, out foundX, out foundY, out foundRotated, ignoreInstanceId);
         }
 
-        public bool CanAutoAdd(string itemId, int quantity, ItemsAndLoadoutsConfig config)
+        public bool CanAutoAdd(
+            string itemId,
+            int quantity,
+            ItemsAndLoadoutsConfig config,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
             {
                 return false;
             }
 
+            if (IsUnlimitedList)
+            {
+                return true;
+            }
+
             string normalized = itemId.Trim();
             GetItemDimensions(normalized, config, out int baseW, out int baseH, out int maxStack);
 
             int remaining = quantity;
-            for (int i = 0; i < _placements.Count && remaining > 0; i++)
+            if (attachments == WeaponAttachmentFlags.None && maxStack > 1)
             {
-                GridItemPlacement p = _placements[i];
-                if (string.Equals(p.ItemId, normalized, StringComparison.Ordinal) && p.Quantity < maxStack)
+                for (int i = 0; i < _placements.Count && remaining > 0; i++)
                 {
-                    int room = maxStack - p.Quantity;
-                    remaining -= Math.Min(room, remaining);
+                    GridItemPlacement p = _placements[i];
+                    if (string.Equals(p.ItemId, normalized, StringComparison.Ordinal) &&
+                        p.Attachments == WeaponAttachmentFlags.None &&
+                        p.Quantity < maxStack)
+                    {
+                        int room = maxStack - p.Quantity;
+                        remaining -= Math.Min(room, remaining);
+                    }
                 }
             }
 
@@ -339,6 +429,11 @@ namespace ZSE.Core.Simulation
             }
 
             int stacksNeeded = (remaining + maxStack - 1) / maxStack;
+            if (StorageMode == InventoryStorageMode.FixedEntryList)
+            {
+                return _placements.Count + stacksNeeded <= MaxEntries;
+            }
+
             bool[,] occupied = BuildOccupancyMatrix();
 
             for (int s = 0; s < stacksNeeded; s++)
@@ -362,11 +457,20 @@ namespace ZSE.Core.Simulation
                 return true;
             }
 
-            bool[,] occupied = BuildOccupancyMatrix();
+            if (IsUnlimitedList)
+            {
+                return true;
+            }
+
             var simulatedRemainingCapacity = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int i = 0; i < _placements.Count; i++)
             {
                 GridItemPlacement p = _placements[i];
+                if (p.Attachments != WeaponAttachmentFlags.None)
+                {
+                    continue;
+                }
+
                 GetItemDimensions(p.ItemId, config, out _, out _, out int maxStack);
                 int room = Math.Max(0, maxStack - p.Quantity);
                 if (room > 0)
@@ -375,6 +479,52 @@ namespace ZSE.Core.Simulation
                         (simulatedRemainingCapacity.TryGetValue(p.ItemId, out int cur) ? cur : 0) + room;
                 }
             }
+
+            if (StorageMode == InventoryStorageMode.FixedEntryList)
+            {
+                int simulatedEntries = _placements.Count;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    ItemStack stack = items[i];
+                    if (string.IsNullOrWhiteSpace(stack.ItemId) || stack.Quantity <= 0)
+                    {
+                        continue;
+                    }
+
+                    string normalized = stack.ItemId.Trim();
+                    GetItemDimensions(normalized, config, out _, out _, out int maxStack);
+
+                    int remaining = stack.Quantity;
+                    if (maxStack > 1 && simulatedRemainingCapacity.TryGetValue(normalized, out int availRoom) && availRoom > 0)
+                    {
+                        int usedRoom = Math.Min(availRoom, remaining);
+                        remaining -= usedRoom;
+                        simulatedRemainingCapacity[normalized] = availRoom - usedRoom;
+                    }
+
+                    if (remaining > 0)
+                    {
+                        int newEntries = (remaining + maxStack - 1) / maxStack;
+                        simulatedEntries += newEntries;
+                        if (simulatedEntries > MaxEntries)
+                        {
+                            return false;
+                        }
+
+                        int lastChunk = remaining - ((newEntries - 1) * maxStack);
+                        int newRoom = maxStack - lastChunk;
+                        if (newRoom > 0)
+                        {
+                            simulatedRemainingCapacity[normalized] =
+                                (simulatedRemainingCapacity.TryGetValue(normalized, out int cur) ? cur : 0) + newRoom;
+                        }
+                    }
+                }
+
+                return simulatedEntries <= MaxEntries;
+            }
+
+            bool[,] occupied = BuildOccupancyMatrix();
 
             for (int i = 0; i < items.Count; i++)
             {
@@ -415,6 +565,8 @@ namespace ZSE.Core.Simulation
 
             return true;
         }
+
+        /// <summary>
         /// Returns false with zero mutations if the full quantity cannot fit.
         /// </summary>
         public bool TryAutoAdd(
@@ -423,7 +575,7 @@ namespace ZSE.Core.Simulation
             ItemsAndLoadoutsConfig config,
             WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
-            if (!CanAutoAdd(itemId, quantity, config))
+            if (!CanAutoAdd(itemId, quantity, config, attachments))
             {
                 return false;
             }
@@ -432,7 +584,7 @@ namespace ZSE.Core.Simulation
             GetItemDimensions(normalized, config, out int baseW, out int baseH, out int maxStack);
 
             int remaining = quantity;
-            if (attachments == WeaponAttachmentFlags.None)
+            if (attachments == WeaponAttachmentFlags.None && maxStack > 1)
             {
                 for (int i = 0; i < _placements.Count && remaining > 0; i++)
                 {
@@ -451,22 +603,44 @@ namespace ZSE.Core.Simulation
             while (remaining > 0)
             {
                 int chunk = Math.Min(maxStack, remaining);
-                if (!TryFindFreePlacementForRect(baseW, baseH, out int fx, out int fy, out bool fRot, ignoreInstanceId: null))
+                if (IsListMode)
                 {
-                    return false;
+                    _placements.Add(new GridItemPlacement(
+                        AllocateInstanceId(),
+                        normalized,
+                        chunk,
+                        0,
+                        _placements.Count,
+                        baseW,
+                        baseH,
+                        false,
+                        attachments));
+                }
+                else
+                {
+                    if (!TryFindFreePlacementForRect(baseW, baseH, out int fx, out int fy, out bool fRot, ignoreInstanceId: null))
+                    {
+                        return false;
+                    }
+
+                    _placements.Add(new GridItemPlacement(
+                        AllocateInstanceId(),
+                        normalized,
+                        chunk,
+                        fx,
+                        fy,
+                        baseW,
+                        baseH,
+                        fRot,
+                        attachments));
                 }
 
-                _placements.Add(new GridItemPlacement(
-                    AllocateInstanceId(),
-                    normalized,
-                    chunk,
-                    fx,
-                    fy,
-                    baseW,
-                    baseH,
-                    fRot,
-                    attachments));
                 remaining -= chunk;
+            }
+
+            if (IsListMode)
+            {
+                ReindexListPlacements();
             }
 
             return true;
@@ -491,6 +665,19 @@ namespace ZSE.Core.Simulation
             string normalized = itemId.Trim();
             GetItemDimensions(normalized, config, out int baseW, out int baseH, out int maxStack);
             int clampedQty = Math.Min(quantity, maxStack);
+
+            if (IsListMode)
+            {
+                if (StorageMode == InventoryStorageMode.FixedEntryList && _placements.Count >= MaxEntries)
+                {
+                    return false;
+                }
+
+                placed = new GridItemPlacement(AllocateInstanceId(), normalized, clampedQty, 0, _placements.Count, baseW, baseH, false, attachments);
+                _placements.Add(placed);
+                return true;
+            }
+
             int w = rotated ? baseH : baseW;
             int h = rotated ? baseW : baseH;
             if (!CanPlaceRect(x, y, w, h))
@@ -505,9 +692,15 @@ namespace ZSE.Core.Simulation
 
         /// <summary>
         /// Moves an item to (targetX, targetY) with optional rotation, or merges into a matching stack at (targetX, targetY).
+        /// Returns false in list mode.
         /// </summary>
         public bool TryMove(string instanceId, int targetX, int targetY, bool targetRotated, ItemsAndLoadoutsConfig config)
         {
+            if (IsListMode)
+            {
+                return false;
+            }
+
             GridItemPlacement item = FindByInstanceId(instanceId);
             if (item == null)
             {
@@ -560,9 +753,15 @@ namespace ZSE.Core.Simulation
         /// Rotates an item 90 degrees in-place. For non-square items near the right/bottom edge,
         /// clamps coordinates by at most the dimension delta so rotating near borders stays ergonomic.
         /// Square items (1x1, 2x2) toggle IsRotated cleanly if desired, returning false only if not found.
+        /// Returns false in list mode.
         /// </summary>
         public bool TryRotateInPlace(string instanceId, ItemsAndLoadoutsConfig config)
         {
+            if (IsListMode)
+            {
+                return false;
+            }
+
             GridItemPlacement item = FindByInstanceId(instanceId);
             if (item == null)
             {
@@ -619,6 +818,27 @@ namespace ZSE.Core.Simulation
             int moveQty = explicitSplitQuantity.HasValue
                 ? Math.Clamp(explicitSplitQuantity.Value, 1, source.Quantity - 1)
                 : Math.Max(1, source.Quantity / 2);
+
+            if (IsListMode)
+            {
+                if (StorageMode == InventoryStorageMode.FixedEntryList && _placements.Count >= MaxEntries)
+                {
+                    return false;
+                }
+
+                source.Quantity -= moveQty;
+                splitStack = new GridItemPlacement(
+                    AllocateInstanceId(),
+                    source.ItemId,
+                    moveQty,
+                    0,
+                    _placements.Count,
+                    source.BaseWidth,
+                    source.BaseHeight,
+                    false);
+                _placements.Add(splitStack);
+                return true;
+            }
 
             int destX;
             int destY;
@@ -688,6 +908,10 @@ namespace ZSE.Core.Simulation
             if (item.Quantity <= 0)
             {
                 _placements.Remove(item);
+                if (IsListMode)
+                {
+                    ReindexListPlacements();
+                }
             }
 
             return true;
@@ -762,6 +986,11 @@ namespace ZSE.Core.Simulation
                 removedCombinedAttachments |= fallbackAttachments;
             }
 
+            if (IsListMode)
+            {
+                ReindexListPlacements();
+            }
+
             return remaining == 0;
         }
 
@@ -817,6 +1046,11 @@ namespace ZSE.Core.Simulation
                 {
                     _placements.RemoveAt(i);
                 }
+            }
+
+            if (IsListMode && remaining != maxQuantity)
+            {
+                ReindexListPlacements();
             }
 
             return maxQuantity - remaining;
@@ -904,6 +1138,22 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
+            if (destination.IsListMode)
+            {
+                if (!destination.TryAutoAdd(item.ItemId, item.Quantity, config, item.Attachments))
+                {
+                    return false;
+                }
+
+                source._placements.Remove(item);
+                if (source.IsListMode)
+                {
+                    source.ReindexListPlacements();
+                }
+
+                return true;
+            }
+
             if (targetX.HasValue && targetY.HasValue)
             {
                 bool rot = targetRotated ?? item.IsRotated;
@@ -924,6 +1174,10 @@ namespace ZSE.Core.Simulation
                     if (item.Quantity <= 0)
                     {
                         source._placements.Remove(item);
+                        if (source.IsListMode)
+                        {
+                            source.ReindexListPlacements();
+                        }
                     }
 
                     return true;
@@ -935,6 +1189,11 @@ namespace ZSE.Core.Simulation
                 }
 
                 source._placements.Remove(item);
+                if (source.IsListMode)
+                {
+                    source.ReindexListPlacements();
+                }
+
                 return true;
             }
 
@@ -944,6 +1203,11 @@ namespace ZSE.Core.Simulation
             }
 
             source._placements.Remove(item);
+            if (source.IsListMode)
+            {
+                source.ReindexListPlacements();
+            }
+
             return true;
         }
 
@@ -967,6 +1231,18 @@ namespace ZSE.Core.Simulation
         public List<GridPlacementSaveData> ExportPlacements()
         {
             var list = new List<GridPlacementSaveData>(_placements.Count);
+            if (IsListMode)
+            {
+                ReindexListPlacements();
+                for (int i = 0; i < _placements.Count; i++)
+                {
+                    GridItemPlacement p = _placements[i];
+                    list.Add(new GridPlacementSaveData(p.ItemId, p.Quantity, 0, i, false, p.Attachments));
+                }
+
+                return list;
+            }
+
             for (int i = 0; i < _placements.Count; i++)
             {
                 list.Add(_placements[i].ToSaveData());
@@ -986,6 +1262,7 @@ namespace ZSE.Core.Simulation
 
         /// <summary>
         /// Restores grid placements deterministically. Falls back to auto-packing legacy stacks if saved placements are absent.
+        /// In list mode, re-indexes entries deterministically to X = 0, Y = i, IsRotated = false.
         /// </summary>
         public void ImportPlacements(
             IReadOnlyList<GridPlacementSaveData> savedPlacements,
@@ -997,6 +1274,45 @@ namespace ZSE.Core.Simulation
 
             if (savedPlacements != null && savedPlacements.Count > 0)
             {
+                if (IsListMode)
+                {
+                    for (int i = 0; i < savedPlacements.Count; i++)
+                    {
+                        GridPlacementSaveData entry = savedPlacements[i];
+                        if (string.IsNullOrWhiteSpace(entry.ItemId) || entry.Quantity <= 0)
+                        {
+                            continue;
+                        }
+
+                        string normalized = entry.ItemId.Trim();
+                        GetItemDimensions(normalized, effective, out int baseW, out int baseH, out int maxStack);
+                        int remaining = entry.Quantity;
+                        while (remaining > 0)
+                        {
+                            if (StorageMode == InventoryStorageMode.FixedEntryList && _placements.Count >= MaxEntries)
+                            {
+                                break;
+                            }
+
+                            int chunk = Math.Min(maxStack, remaining);
+                            _placements.Add(new GridItemPlacement(
+                                AllocateInstanceId(),
+                                normalized,
+                                chunk,
+                                0,
+                                _placements.Count,
+                                baseW,
+                                baseH,
+                                false,
+                                entry.Attachments));
+                            remaining -= chunk;
+                        }
+                    }
+
+                    ReindexListPlacements();
+                    return;
+                }
+
                 for (int i = 0; i < savedPlacements.Count; i++)
                 {
                     GridPlacementSaveData entry = savedPlacements[i];
@@ -1024,6 +1340,16 @@ namespace ZSE.Core.Simulation
                         TryAutoAdd(stack.ItemId, stack.Quantity, effective);
                     }
                 }
+            }
+        }
+
+        private void ReindexListPlacements()
+        {
+            for (int i = 0; i < _placements.Count; i++)
+            {
+                _placements[i].X = 0;
+                _placements[i].Y = i;
+                _placements[i].IsRotated = false;
             }
         }
 

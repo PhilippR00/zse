@@ -211,9 +211,29 @@ namespace ZSE.Core.Simulation
             FirearmAttachments = HasFirearm ? firearmAttachments : WeaponAttachmentFlags.None;
             CarriedItems = new InventoryContainer();
             SecureContainer = new InventoryContainer(Math.Max(1, secureContainerCapacity));
-            BackpackGrid = new InventoryGrid(Math.Max(2, backpackWidth), Math.Max(2, backpackHeight));
-            SecureGrid = new InventoryGrid(Math.Max(1, secureWidth), Math.Max(1, secureHeight));
+            BackpackGrid = InventoryGrid.CreateUnlimitedList();
+            SecureGrid = InventoryGrid.CreateFixedEntryList(Math.Max(1, secureContainerCapacity));
             FoundLootUnits = 0;
+        }
+
+        public void SetFirearmAttachments(WeaponAttachmentFlags attachments)
+        {
+            FirearmAttachments = HasFirearm ? attachments : WeaponAttachmentFlags.None;
+        }
+
+        internal void EnsureBackpackAmmoAtLeast(string ammoItemId, int minimumCount)
+        {
+            if (string.IsNullOrWhiteSpace(ammoItemId) || minimumCount <= 0)
+            {
+                return;
+            }
+
+            int current = BackpackGrid.GetCount(ammoItemId);
+            if (current < minimumCount)
+            {
+                BackpackGrid.TryAutoAdd(ammoItemId, minimumCount - current, _config);
+                SyncLegacyMirrors();
+            }
         }
 
         public bool TryAddInitialBackpackItem(string itemId, int quantity)
@@ -244,7 +264,7 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            if (!SecureContainer.CanAdd(itemId, quantity) || !SecureGrid.TryAutoAdd(itemId, quantity, _config))
+            if (!SecureGrid.TryAutoAdd(itemId, quantity, _config))
             {
                 return false;
             }
@@ -265,9 +285,7 @@ namespace ZSE.Core.Simulation
             }
 
             bool allowSecure = preferSecureContainer && !IsRaidOnlyItem(itemId);
-            if (allowSecure &&
-                SecureContainer.CanAdd(itemId, quantity) &&
-                SecureGrid.TryAutoAdd(itemId, quantity, _config, attachments))
+            if (allowSecure && SecureGrid.TryAutoAdd(itemId, quantity, _config, attachments))
             {
                 FoundLootUnits += quantity;
                 SyncLegacyMirrors();
@@ -403,9 +421,21 @@ namespace ZSE.Core.Simulation
                 ? Math.Clamp(explicitSplitQuantity.Value, 1, source.Quantity - 1)
                 : Math.Max(1, source.Quantity / 2);
 
-            if (destSecure && (IsRaidOnlyItem(source.ItemId) || !SecureContainer.CanAdd(source.ItemId, moveQty)))
+            if (destSecure && (IsRaidOnlyItem(source.ItemId) || destGrid.EntryCount >= destGrid.MaxEntries))
             {
                 return false;
+            }
+
+            if (destGrid.IsListMode)
+            {
+                if (!destGrid.TryPlaceNew(source.ItemId, moveQty, 0, 0, false, _config, out splitStack))
+                {
+                    return false;
+                }
+
+                source.Quantity -= moveQty;
+                SyncLegacyMirrors();
+                return true;
             }
 
             int destX;
@@ -531,10 +561,13 @@ namespace ZSE.Core.Simulation
                 bool placed = false;
                 if (!fromSecureContainer)
                 {
-                    // Prefer the exact cells just freed by the newly equipped weapon (both orientations).
-                    if (BackpackGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, freedRot, _config, out _, prevWeaponBoundAttachments) ||
-                        BackpackGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, !freedRot, _config, out _, prevWeaponBoundAttachments) ||
-                        BackpackGrid.TryAutoAdd(oldWeaponId, 1, _config, prevWeaponBoundAttachments))
+                    if (BackpackGrid.IsListMode)
+                    {
+                        placed = BackpackGrid.TryAutoAdd(oldWeaponId, 1, _config, prevWeaponBoundAttachments);
+                    }
+                    else if (BackpackGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, freedRot, _config, out _, prevWeaponBoundAttachments) ||
+                             BackpackGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, !freedRot, _config, out _, prevWeaponBoundAttachments) ||
+                             BackpackGrid.TryAutoAdd(oldWeaponId, 1, _config, prevWeaponBoundAttachments))
                     {
                         placed = true;
                     }
@@ -545,10 +578,12 @@ namespace ZSE.Core.Simulation
                     {
                         placed = true;
                     }
-                    else if (SecureContainer.CanAdd(oldWeaponId, 1) &&
-                             (SecureGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, freedRot, _config, out _, prevWeaponBoundAttachments) ||
-                              SecureGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, !freedRot, _config, out _, prevWeaponBoundAttachments) ||
-                              SecureGrid.TryAutoAdd(oldWeaponId, 1, _config, prevWeaponBoundAttachments)))
+                    else if (SecureGrid.CanAutoAdd(oldWeaponId, 1, _config, prevWeaponBoundAttachments) &&
+                             (SecureGrid.IsListMode
+                                 ? SecureGrid.TryAutoAdd(oldWeaponId, 1, _config, prevWeaponBoundAttachments)
+                                 : (SecureGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, freedRot, _config, out _, prevWeaponBoundAttachments) ||
+                                    SecureGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, !freedRot, _config, out _, prevWeaponBoundAttachments) ||
+                                    SecureGrid.TryAutoAdd(oldWeaponId, 1, _config, prevWeaponBoundAttachments))))
                     {
                         placed = true;
                     }
@@ -690,7 +725,7 @@ namespace ZSE.Core.Simulation
                 GridItemPlacement candidate = source.FindByInstanceId(instanceId);
                 if (candidate == null ||
                     IsRaidOnlyItem(candidate.ItemId) ||
-                    !SecureContainer.CanAdd(candidate.ItemId, candidate.Quantity))
+                    !SecureGrid.CanAutoAdd(candidate.ItemId, candidate.Quantity, _config, candidate.Attachments))
                 {
                     return false;
                 }
@@ -1012,6 +1047,50 @@ namespace ZSE.Core.Simulation
         public WeaponModdingActionResult TryDetachMod(WeaponAttachmentFlags flag)
         {
             return WeaponModdingService.TryDetachMod(this, flag, WeaponCatalog);
+        }
+
+        public RaidWeaponModdingActionResult TryAttachModInRaid(
+            RaidModWeaponTarget target,
+            string targetWeaponInstanceId,
+            string modItemId,
+            PlayerCombatState combatState = null,
+            PlayerSurvivalState survivalState = null,
+            bool isDownedOrDead = false,
+            string preferredModInstanceId = null,
+            bool? preferredModFromSecure = null,
+            WeaponCatalogConfig weaponCatalogOverride = null)
+        {
+            return WeaponModdingService.TryAttachModInRaid(
+                this,
+                target,
+                targetWeaponInstanceId,
+                modItemId,
+                combatState,
+                survivalState,
+                isDownedOrDead,
+                preferredModInstanceId,
+                preferredModFromSecure,
+                weaponCatalogOverride ?? WeaponCatalog);
+        }
+
+        public RaidWeaponModdingActionResult TryDetachModInRaid(
+            RaidModWeaponTarget target,
+            string targetWeaponInstanceId,
+            WeaponAttachmentFlags flag,
+            PlayerCombatState combatState = null,
+            PlayerSurvivalState survivalState = null,
+            bool isDownedOrDead = false,
+            WeaponCatalogConfig weaponCatalogOverride = null)
+        {
+            return WeaponModdingService.TryDetachModInRaid(
+                this,
+                target,
+                targetWeaponInstanceId,
+                flag,
+                combatState,
+                survivalState,
+                isDownedOrDead,
+                weaponCatalogOverride ?? WeaponCatalog);
         }
 
         public WeaponModdingActionResult TrySelectWeapon(ActiveWeaponSlot slot, string weaponId)
@@ -1723,8 +1802,8 @@ namespace ZSE.Core.Simulation
         public void BuildLoadoutPreviewGrids(LoadoutSelection selection, out InventoryGrid backpackPreview, out InventoryGrid securePreview)
         {
             Profile.ReconcileStashGridWithLegacyContainer();
-            backpackPreview = new InventoryGrid(Profile.BackpackGridWidth, Profile.BackpackGridHeight);
-            securePreview = new InventoryGrid(Profile.SecureGridWidth, Profile.SecureGridHeight);
+            backpackPreview = InventoryGrid.CreateUnlimitedList();
+            securePreview = InventoryGrid.CreateFixedEntryList(Math.Max(1, Profile.SecureContainerCapacity));
 
             if (Profile.HasPackedHubLoadoutItems)
             {

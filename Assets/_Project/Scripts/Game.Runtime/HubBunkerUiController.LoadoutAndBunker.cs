@@ -9,9 +9,6 @@ namespace ZSE.Game.Runtime
 {
     public sealed partial class HubBunkerUiController
     {
-        private const int LoadoutBackpackCellPx = 27;
-        private const int LoadoutSecureCellPx = 32;
-
         private void RenderLoadoutView()
         {
             RenderStashFilterPills();
@@ -274,33 +271,8 @@ namespace ZSE.Game.Runtime
                 _statWeightValue.text = string.Format(CultureInfo.InvariantCulture, "{0:0.0} kg", totalWeightKg);
             }
 
-            if (_hubLoadoutWeightPill != null)
-            {
-                SurvivalConfig survCfg = SurvivalConfig.Default();
-                EncumbranceLevel level = totalWeightKg >= survCfg.OverweightMaxKg
-                    ? EncumbranceLevel.Overweight
-                    : (totalWeightKg >= survCfg.HeavyWeightKg ? EncumbranceLevel.Heavy : EncumbranceLevel.Light);
-                string tierDe = level switch
-                {
-                    EncumbranceLevel.Overweight => "ÜBERLADEN",
-                    EncumbranceLevel.Heavy => "SCHWER",
-                    _ => "LEICHT"
-                };
-                _hubLoadoutWeightPill.text = string.Format(
-                    CultureInfo.InvariantCulture,
-                    "{0:0.0} / {1:0.0} kg · {2}",
-                    totalWeightKg,
-                    survCfg.HeavyWeightKg,
-                    tierDe);
-                _hubLoadoutWeightPill.RemoveFromClassList("micro-pill-amber");
-                _hubLoadoutWeightPill.RemoveFromClassList("micro-pill-danger");
-                _hubLoadoutWeightPill.RemoveFromClassList("micro-pill-moss");
-                _hubLoadoutWeightPill.AddToClassList(
-                    level == EncumbranceLevel.Overweight ? "micro-pill-danger"
-                    : (level == EncumbranceLevel.Heavy ? "micro-pill-amber" : "micro-pill-moss"));
-            }
-
-            RenderLoadoutPreviewGrids(cfg);
+            RenderLoadoutWeightSummary(totalWeightKg, progMods);
+            RenderLoadoutPreviewLists(cfg, wCfg);
 
             if (_statNoiseValue != null)
             {
@@ -406,7 +378,7 @@ namespace ZSE.Game.Runtime
             }
 
             int srcKind = slot == ActiveWeaponSlot.Melee ? 4 : 5;
-            BeginHubItemDrag(evt, srcKind, weaponId, string.Empty, quantity: 1, rotated: false, splitMode: false);
+            BeginHubItemDrag(evt, srcKind, weaponId, string.Empty, quantity: 1, splitMode: false);
             evt.StopPropagation();
         }
 
@@ -1063,7 +1035,9 @@ namespace ZSE.Game.Runtime
                 }
 
                 int unitValue = hasDef ? def.ValueCredits : 0;
-                string dimText = hasDef ? string.Format(CultureInfo.InvariantCulture, "{0}×{1}", def.GridWidth, def.GridHeight) : "1×1";
+                string dimSegment = hasDef
+                    ? string.Format(CultureInfo.InvariantCulture, " · {0}×{1}", def.GridWidth, def.GridHeight)
+                    : string.Empty;
                 float stackWeight = hasDef ? def.WeightKg * stack.Quantity : 0.25f * stack.Quantity;
                 string metaText;
                 if ((cat == ItemCategory.MeleeWeapon || cat == ItemCategory.Firearm) && wCfg.TryGetWeapon(stack.ItemId, out WeaponDefinition stashWeaponDef))
@@ -1073,10 +1047,10 @@ namespace ZSE.Game.Runtime
                     {
                         metaText = string.Format(
                             CultureInfo.InvariantCulture,
-                            "{0} DMG · {1} · {2} · {3:0.0} kg · {4} CR",
+                            "{0} DMG · {1}{2} · {3:0.0} kg · {4} CR",
                             stashStats.Damage,
                             WeaponUiFormatter.FormatMeleeProfileSummaryDe(stashStats),
-                            dimText,
+                            dimSegment,
                             stackWeight,
                             unitValue);
                     }
@@ -1084,9 +1058,9 @@ namespace ZSE.Game.Runtime
                     {
                         metaText = string.Format(
                             CultureInfo.InvariantCulture,
-                            "Schusswaffe · {0} · {1} · {2:0.0} kg · {3} CR",
+                            "Schusswaffe · {0}{1} · {2:0.0} kg · {3} CR",
                             WeaponUiFormatter.FormatSupportedFireModesDe(stashStats.SupportedFireModes),
-                            dimText,
+                            dimSegment,
                             stackWeight,
                             unitValue);
                     }
@@ -1095,9 +1069,9 @@ namespace ZSE.Game.Runtime
                 {
                     metaText = string.Format(
                         CultureInfo.InvariantCulture,
-                        "{0} · {1} · {2:0.0} kg · {3} CR",
+                        "{0}{1} · {2:0.0} kg · {3} CR",
                         GetCategoryGermanLabel(stack.ItemId, cat),
-                        dimText,
+                        dimSegment,
                         stackWeight,
                         unitValue);
                 }
@@ -1174,7 +1148,7 @@ namespace ZSE.Game.Runtime
                         ? StackTransferRules.HalfQuantity(capturedQty)
                         : (partialCapable ? capturedQty : 1);
                     dragQty = Math.Min(dragQty, maxPerCell);
-                    BeginHubItemDrag(evt, sourceKind: 0, itemId: capturedItemId, instanceId: string.Empty, quantity: dragQty, rotated: false, splitMode: split);
+                    BeginHubItemDrag(evt, sourceKind: 0, itemId: capturedItemId, instanceId: string.Empty, quantity: dragQty, splitMode: split);
                 });
 
                 _stashList.Add(card);
@@ -1235,7 +1209,120 @@ namespace ZSE.Game.Runtime
             parent.Add(row);
         }
 
-        private void RenderLoadoutPreviewGrids(ItemsAndLoadoutsConfig cfg)
+        private void RenderLoadoutWeightSummary(float totalWeightKg, PlayerProgressionModifiers progMods)
+        {
+            SurvivalConfig survCfg = SurvivalConfig.Default();
+            var weightPreview = new PlayerSurvivalState(survCfg);
+            weightPreview.ApplyProgressionModifiers(progMods ?? PlayerProgressionModifiers.Identity);
+            weightPreview.UpdateCarryWeight(totalWeightKg);
+
+            float comfortKg = weightPreview.EffectiveComfortableWeightKg;
+            float heavyKg = weightPreview.EffectiveHeavyWeightKg;
+            float overweightKg = weightPreview.EffectiveOverweightMaxKg;
+            float bonusKg = weightPreview.ProgressionModifiers.CarryWeightBonusKg;
+            EncumbranceLevel level = weightPreview.WeightLevel;
+            float speedPct = weightPreview.CurrentMoveSpeedMultiplier * 100f;
+            float sprintMul = weightPreview.CurrentSprintStaminaMultiplier;
+
+            string tierDe = level switch
+            {
+                EncumbranceLevel.Overweight => "ÜBERLADEN",
+                EncumbranceLevel.Heavy => "SCHWER",
+                _ => "LEICHT"
+            };
+
+            if (_hubLoadoutWeightPill != null)
+            {
+                _hubLoadoutWeightPill.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0:0.0} / {1:0.0} kg · {2}",
+                    totalWeightKg,
+                    overweightKg,
+                    tierDe);
+                _hubLoadoutWeightPill.RemoveFromClassList("micro-pill-amber");
+                _hubLoadoutWeightPill.RemoveFromClassList("micro-pill-danger");
+                _hubLoadoutWeightPill.RemoveFromClassList("micro-pill-moss");
+                _hubLoadoutWeightPill.AddToClassList(
+                    level == EncumbranceLevel.Overweight ? "micro-pill-danger"
+                    : (level == EncumbranceLevel.Heavy ? "micro-pill-amber" : "micro-pill-moss"));
+            }
+
+            if (_hubWeightSummaryValue != null)
+            {
+                _hubWeightSummaryValue.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0:0.0} kg · {1}",
+                    totalWeightKg,
+                    tierDe);
+                _hubWeightSummaryValue.RemoveFromClassList("stat-moss");
+                _hubWeightSummaryValue.RemoveFromClassList("stat-amber");
+                _hubWeightSummaryValue.RemoveFromClassList("stat-red");
+                _hubWeightSummaryValue.AddToClassList(
+                    level == EncumbranceLevel.Overweight ? "stat-red"
+                    : (level == EncumbranceLevel.Heavy ? "stat-amber" : "stat-moss"));
+            }
+
+            if (_hubWeightBonusPill != null)
+            {
+                bool hasBonus = bonusKg > 0.01f;
+                SetVisible(_hubWeightBonusPill, hasBonus);
+                if (hasBonus && _hubWeightBonusPill is Label bonusLabel)
+                {
+                    bonusLabel.text = string.Format(CultureInfo.InvariantCulture, "+{0:0.0} kg SKILL", bonusKg);
+                }
+            }
+
+            float scaleMaxKg = Mathf.Max(0.1f, overweightKg);
+            if (_hubWeightBarFill != null)
+            {
+                float fillPct = Mathf.Clamp01(totalWeightKg / scaleMaxKg) * 100f;
+                _hubWeightBarFill.style.width = Length.Percent(fillPct);
+                _hubWeightBarFill.RemoveFromClassList("hub-weight-fill-light");
+                _hubWeightBarFill.RemoveFromClassList("hub-weight-fill-heavy");
+                _hubWeightBarFill.RemoveFromClassList("hub-weight-fill-overweight");
+                _hubWeightBarFill.AddToClassList(
+                    level == EncumbranceLevel.Overweight ? "hub-weight-fill-overweight"
+                    : (level == EncumbranceLevel.Heavy ? "hub-weight-fill-heavy" : "hub-weight-fill-light"));
+            }
+
+            if (_hubWeightMarkerComfort != null)
+            {
+                float comfortPct = Mathf.Clamp((comfortKg / scaleMaxKg) * 100f, 4f, 92f);
+                _hubWeightMarkerComfort.style.left = Length.Percent(comfortPct);
+            }
+
+            if (_hubWeightMarkerHeavy != null)
+            {
+                float heavyPct = Mathf.Clamp((heavyKg / scaleMaxKg) * 100f, 8f, 96f);
+                _hubWeightMarkerHeavy.style.left = Length.Percent(heavyPct);
+            }
+
+            if (_hubWeightThresholdComfort != null)
+            {
+                _hubWeightThresholdComfort.text = string.Format(CultureInfo.InvariantCulture, "Leicht ≤ {0:0.0} kg", comfortKg);
+            }
+
+            if (_hubWeightThresholdHeavy != null)
+            {
+                _hubWeightThresholdHeavy.text = string.Format(CultureInfo.InvariantCulture, "Schwer {0:0.0} kg", heavyKg);
+            }
+
+            if (_hubWeightThresholdOverweight != null)
+            {
+                _hubWeightThresholdOverweight.text = string.Format(CultureInfo.InvariantCulture, "Überladen {0:0.0} kg", overweightKg);
+            }
+
+            if (_hubWeightImpactLabel != null)
+            {
+                _hubWeightImpactLabel.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Lauftempo: {0:0} % · Sprint-Beinausdauer: {1:0.00}× · Arm-Ausdauer unberührt",
+                    speedPct,
+                    sprintMul);
+            }
+        }
+
+        private void RenderLoadoutPreviewLists(ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCfg)
         {
             if (_session == null)
             {
@@ -1244,163 +1331,197 @@ namespace ZSE.Game.Runtime
 
             InventoryGrid bpGrid = _session.Profile.LoadoutBackpackGrid;
             InventoryGrid secGrid = _session.Profile.LoadoutSecureGrid;
-            bool isLivePacked = _session.Profile.HasPackedHubLoadoutItems;
-
-            if (!isLivePacked)
-            {
-                // Still show empty live grids cleanly so the player clearly sees what is packed in Backpack/Secure.
-                // (Legacy non-packed preview only if needed by older callers, but Issue #8 makes live grids the source of truth.)
-            }
+            float bpWeightKg = bpGrid.ComputeTotalWeightKg(cfg, wCfg);
 
             if (_hubBackpackCellsValue != null)
             {
-                _hubBackpackCellsValue.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", bpGrid.UsedCells, bpGrid.TotalCells);
+                _hubBackpackCellsValue.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} POSTEN · {1:0.0} kg",
+                    bpGrid.EntryCount,
+                    bpWeightKg);
             }
 
             if (_hubSecureCellsValue != null)
             {
-                _hubSecureCellsValue.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", secGrid.UsedCells, secGrid.TotalCells);
+                int secMax = secGrid.MaxEntries > 0 ? secGrid.MaxEntries : Math.Max(1, _session.Profile.SecureContainerCapacity);
+                _hubSecureCellsValue.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} / {1} ITEMS",
+                    secGrid.EntryCount,
+                    secMax);
             }
 
-            // Issue #21: 27px backpack (25px inner tile so subpixel DPI rounding never drops below 24px) / 32px secure grid cells
-            // paired with zero-margin 8px corner qty pill (keeps 1x1 icons crisp while keeping the 4-slot modding panel 100% in viewport!)
-            RenderInteractiveGrid(_hubBackpackGridFrame, bpGrid, cfg, cellSizePx: LoadoutBackpackCellPx, maxRowsToDisplay: bpGrid.Height, gridKind: 2);
-            RenderInteractiveGrid(_hubSecureGridFrame, secGrid, cfg, cellSizePx: LoadoutSecureCellPx, maxRowsToDisplay: secGrid.Height, gridKind: 3);
+            RenderLoadoutList(_hubBackpackList, bpGrid, cfg, wCfg, listKind: 2);
+            RenderLoadoutList(_hubSecureList, secGrid, cfg, wCfg, listKind: 3);
             RenderSelectedLoadoutTileBar(cfg);
         }
 
         /// <summary>
-        /// Renders a Stash (gridKind=1), Loadout Backpack (gridKind=2), or Loadout Secure (gridKind=3)
-        /// interactive 2D Tetris grid with drag-and-drop, right-click quick unpack, and tile selection.
+        /// Renders the vertical weight-based Backpack list (listKind=2) or the 3-entry Secure Container list (listKind=3)
+        /// with Nano-Banana icons, mod badges, drag-and-drop, right-click quick unpack, and inline selection.
         /// </summary>
-        private void RenderInteractiveGrid(
-            VisualElement frame,
+        private void RenderLoadoutList(
+            VisualElement listContainer,
             InventoryGrid grid,
             ItemsAndLoadoutsConfig cfg,
-            int cellSizePx,
-            int maxRowsToDisplay,
-            int gridKind)
+            WeaponCatalogConfig wCfg,
+            int listKind)
         {
-            if (frame == null || grid == null)
+            if (listContainer == null || grid == null)
             {
                 return;
             }
 
-            int visibleRows = Math.Clamp(maxRowsToDisplay, 1, grid.Height);
-            frame.style.width = grid.Width * cellSizePx;
-            frame.style.height = visibleRows * cellSizePx;
-
-            int layoutKey = (grid.Width * 10000) + (visibleRows * 100) + cellSizePx;
-            VisualElement cellsLayer = frame.Q("hub-mini-cells-layer");
-            VisualElement itemsLayer = frame.Q("hub-mini-items-layer");
-            bool needsCellRebuild = cellsLayer == null || itemsLayer == null || !(frame.userData is int prevKey) || prevKey != layoutKey;
-
-            if (needsCellRebuild)
-            {
-                frame.Clear();
-                cellsLayer = new VisualElement { name = "hub-mini-cells-layer", pickingMode = PickingMode.Ignore };
-                cellsLayer.style.position = Position.Absolute;
-                cellsLayer.style.left = 0;
-                cellsLayer.style.top = 0;
-                cellsLayer.style.right = 0;
-                cellsLayer.style.bottom = 0;
-
-                for (int y = 0; y < visibleRows; y++)
-                {
-                    for (int x = 0; x < grid.Width; x++)
-                    {
-                        var cell = new VisualElement();
-                        cell.AddToClassList("hub-mini-cell");
-                        cell.pickingMode = PickingMode.Ignore;
-                        cell.style.left = x * cellSizePx;
-                        cell.style.top = y * cellSizePx;
-                        cell.style.width = cellSizePx;
-                        cell.style.height = cellSizePx;
-                        cellsLayer.Add(cell);
-                    }
-                }
-
-                itemsLayer = new VisualElement { name = "hub-mini-items-layer", pickingMode = PickingMode.Ignore };
-                itemsLayer.style.position = Position.Absolute;
-                itemsLayer.style.left = 0;
-                itemsLayer.style.top = 0;
-                itemsLayer.style.right = 0;
-                itemsLayer.style.bottom = 0;
-
-                frame.Add(cellsLayer);
-                frame.Add(itemsLayer);
-                frame.userData = layoutKey;
-            }
-            else
-            {
-                itemsLayer.Clear();
-            }
-
+            listContainer.Clear();
             IReadOnlyList<GridItemPlacement> placements = grid.Placements;
+            bool isSecure = listKind == 3;
+            int maxEntries = isSecure
+                ? (grid.MaxEntries > 0 ? grid.MaxEntries : Math.Max(1, _session.Profile.SecureContainerCapacity))
+                : 0;
+
+            if (!isSecure && placements.Count == 0)
+            {
+                var emptyLbl = new Label("Rucksack ist leer · Items aus dem Lager hinzufügen oder hierhin ziehen.");
+                emptyLbl.name = "hub-backpack-empty-hint";
+                emptyLbl.AddToClassList("hub-loadout-empty-row");
+                listContainer.Add(emptyLbl);
+                return;
+            }
+
             for (int i = 0; i < placements.Count; i++)
             {
                 GridItemPlacement p = placements[i];
-                if (p.Y >= visibleRows)
-                {
-                    continue;
-                }
-
-                int drawH = Math.Min(p.Height, visibleRows - p.Y);
                 bool hasDef = cfg.TryGetItem(p.ItemId, out ItemDefinition def);
                 ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
+                bool isLastItem = i == placements.Count - 1 && (!isSecure || placements.Count >= maxEntries);
 
-                var tile = new VisualElement();
-                tile.name = $"hub-tile-{gridKind}-{p.InstanceId}";
-                tile.AddToClassList("hub-mini-tile");
-                if (cat == ItemCategory.Medical) tile.AddToClassList("hub-mini-tile-med");
-                else if (cat == ItemCategory.Antidote) tile.AddToClassList("hub-mini-tile-antidote");
-                else if (cat == ItemCategory.Consumable) tile.AddToClassList("hub-mini-tile-consumable");
-                else if (cat == ItemCategory.Ammo) tile.AddToClassList("hub-mini-tile-ammo");
+                var row = new VisualElement();
+                row.name = $"hub-loadout-row-{listKind}-{p.InstanceId}";
+                row.AddToClassList("hub-loadout-row");
+                if (cat == ItemCategory.Medical) row.AddToClassList("hub-loadout-row-med");
+                else if (cat == ItemCategory.Antidote) row.AddToClassList("hub-loadout-row-antidote");
+                else if (cat == ItemCategory.Consumable) row.AddToClassList("hub-loadout-row-consumable");
+                else if (cat == ItemCategory.Ammo) row.AddToClassList("hub-loadout-row-ammo");
+                else if (cat == ItemCategory.Firearm || cat == ItemCategory.MeleeWeapon) row.AddToClassList("hub-loadout-row-weapon");
 
-                bool isSelected = gridKind >= 2 &&
-                                  !string.IsNullOrEmpty(_selectedLoadoutTileId) &&
-                                  string.Equals(_selectedLoadoutTileId, p.InstanceId, StringComparison.Ordinal) &&
-                                  _selectedLoadoutTileInSecure == (gridKind == 3);
-                if (isSelected)
+                if (isLastItem)
                 {
-                    tile.AddToClassList("hub-mini-tile-selected");
+                    row.AddToClassList("hub-loadout-row-last");
                 }
 
-                tile.style.left = (p.X * cellSizePx) + 1;
-                tile.style.top = (p.Y * cellSizePx) + 1;
-                tile.style.width = (p.Width * cellSizePx) - 2;
-                tile.style.height = (drawH * cellSizePx) - 2;
+                bool isSelected = !string.IsNullOrEmpty(_selectedLoadoutTileId) &&
+                                  string.Equals(_selectedLoadoutTileId, p.InstanceId, StringComparison.Ordinal) &&
+                                  _selectedLoadoutTileInSecure == isSecure;
+                if (isSelected)
+                {
+                    row.AddToClassList("hub-loadout-row-selected");
+                }
 
                 var icon = new VisualElement { pickingMode = PickingMode.Ignore };
-                icon.AddToClassList("hub-mini-tile-icon");
+                icon.AddToClassList("hub-loadout-row-icon");
                 Texture2D tex = ResolveItemIcon(p.ItemId, cat);
                 if (tex != null)
                 {
                     icon.style.backgroundImage = new StyleBackground(tex);
                 }
-                tile.Add(icon);
-
-                if (p.Quantity > 1)
+                else
                 {
-                    var qty = new Label(string.Format(CultureInfo.InvariantCulture, "x{0}", p.Quantity))
-                    {
-                        pickingMode = PickingMode.Ignore
-                    };
-                    qty.AddToClassList("hub-mini-tile-qty");
-                    tile.Add(qty);
+                    var fallback = new Label(GetCategoryShortTag(cat)) { pickingMode = PickingMode.Ignore };
+                    fallback.AddToClassList("stash-item-icon-fallback");
+                    icon.Add(fallback);
                 }
+
+                var copy = new VisualElement { pickingMode = PickingMode.Ignore };
+                copy.AddToClassList("hub-loadout-row-copy");
+
+                var nameRow = new VisualElement { pickingMode = PickingMode.Ignore };
+                nameRow.AddToClassList("hub-loadout-row-name-row");
+
+                string displayName = hasDef ? def.DisplayName : p.ItemId;
+                var nameLabel = new Label(displayName) { pickingMode = PickingMode.Ignore };
+                nameLabel.AddToClassList("hub-loadout-row-name");
+                nameRow.Add(nameLabel);
+
+                if (p.Attachments != WeaponAttachmentFlags.None && (cat == ItemCategory.Firearm || wCfg.TryGetWeapon(p.ItemId, out _)))
+                {
+                    string modSummary = WeaponUiFormatter.FormatAttachmentBadgesSummary(p.Attachments);
+                    if (!string.IsNullOrWhiteSpace(modSummary) && !string.Equals(modSummary, "SERIE", StringComparison.Ordinal))
+                    {
+                        var modRow = new VisualElement { pickingMode = PickingMode.Ignore };
+                        modRow.AddToClassList("hub-row-mod-badges");
+                        string[] tags = modSummary.Split(' ');
+                        for (int t = 0; t < tags.Length; t++)
+                        {
+                            if (string.IsNullOrWhiteSpace(tags[t])) continue;
+                            var badge = new Label(tags[t]) { pickingMode = PickingMode.Ignore };
+                            badge.AddToClassList("hub-row-mod-tag");
+                            modRow.Add(badge);
+                        }
+                        nameRow.Add(modRow);
+                    }
+                }
+
+                float unitWeightKg = cfg.GetUnitWeightKg(p.ItemId);
+                float attWeightKg = p.Attachments != WeaponAttachmentFlags.None
+                    ? wCfg.GetAttachmentWeightKg(p.Attachments, cfg)
+                    : 0f;
+                float totalRowWeightKg = (unitWeightKg * p.Quantity) + attWeightKg;
+                int unitValueCr = hasDef ? def.ValueCredits : 0;
+                int totalRowValueCr = unitValueCr * p.Quantity;
+
+                string metaText = p.Quantity > 1
+                    ? string.Format(CultureInfo.InvariantCulture, "{0} · {1:0.00} kg/Stk", GetCategoryGermanLabel(p.ItemId, cat), unitWeightKg)
+                    : GetCategoryGermanLabel(p.ItemId, cat);
+                var metaLabel = new Label(metaText) { pickingMode = PickingMode.Ignore };
+                metaLabel.AddToClassList("hub-loadout-row-meta");
+
+                copy.Add(nameRow);
+                copy.Add(metaLabel);
+
+                var metrics = new VisualElement { pickingMode = PickingMode.Ignore };
+                metrics.AddToClassList("hub-loadout-row-metrics");
+
+                var qtyLbl = new Label(string.Format(CultureInfo.InvariantCulture, "x{0}", p.Quantity))
+                {
+                    pickingMode = PickingMode.Ignore
+                };
+                qtyLbl.AddToClassList("hub-loadout-row-qty");
+
+                var valuesCol = new VisualElement { pickingMode = PickingMode.Ignore };
+                valuesCol.AddToClassList("hub-loadout-row-values");
+
+                var weightLbl = new Label(string.Format(CultureInfo.InvariantCulture, "{0:0.00} kg", totalRowWeightKg))
+                {
+                    pickingMode = PickingMode.Ignore
+                };
+                weightLbl.AddToClassList("hub-loadout-row-weight");
+
+                var creditsLbl = new Label(string.Format(CultureInfo.InvariantCulture, "{0} CR", totalRowValueCr))
+                {
+                    pickingMode = PickingMode.Ignore
+                };
+                creditsLbl.AddToClassList("hub-loadout-row-credits");
+
+                valuesCol.Add(weightLbl);
+                valuesCol.Add(creditsLbl);
+
+                metrics.Add(qtyLbl);
+                metrics.Add(valuesCol);
+
+                row.Add(icon);
+                row.Add(copy);
+                row.Add(metrics);
 
                 string capturedInstanceId = p.InstanceId;
                 string capturedItemId = p.ItemId;
                 int capturedQty = p.Quantity;
-                bool capturedRot = p.IsRotated;
-                int capturedKind = gridKind;
+                int capturedKind = listKind;
 
-                tile.RegisterCallback<PointerDownEvent>(evt =>
+                row.RegisterCallback<PointerDownEvent>(evt =>
                 {
-                    if (evt.button == 1 && capturedKind >= 2)
+                    if (evt.button == 1)
                     {
-                        // Right-click in Loadout Backpack or Secure -> instant return to Stash!
                         EmitClickFeedback();
                         _selectedLoadoutTileId = string.Empty;
                         UnpackLoadoutInstanceRequested?.Invoke(capturedInstanceId, capturedKind == 3, null, null, null, null);
@@ -1410,20 +1531,66 @@ namespace ZSE.Game.Runtime
 
                     if (evt.button != 0) return;
 
-                    if (capturedKind >= 2)
-                    {
-                        _selectedLoadoutTileId = capturedInstanceId;
-                        _selectedLoadoutTileInSecure = (capturedKind == 3);
-                        RenderSelectedLoadoutTileBar(cfg);
-                    }
+                    _selectedLoadoutTileId = capturedInstanceId;
+                    _selectedLoadoutTileInSecure = (capturedKind == 3);
+                    UpdateLoadoutRowSelectionClasses();
+                    RenderSelectedLoadoutTileBar(cfg);
 
                     bool split = (evt.ctrlKey || evt.commandKey) && capturedQty >= 2;
                     int dragQty = split ? Math.Max(1, capturedQty / 2) : capturedQty;
-                    BeginHubItemDrag(evt, capturedKind, capturedItemId, capturedInstanceId, dragQty, capturedRot, split);
+                    BeginHubItemDrag(evt, capturedKind, capturedItemId, capturedInstanceId, dragQty, split);
                     evt.StopPropagation();
                 });
 
-                itemsLayer.Add(tile);
+                listContainer.Add(row);
+            }
+
+            if (isSecure)
+            {
+                for (int slotIdx = placements.Count; slotIdx < maxEntries; slotIdx++)
+                {
+                    var emptySlot = new VisualElement { pickingMode = PickingMode.Ignore };
+                    emptySlot.name = $"hub-secure-empty-slot-{slotIdx}";
+                    emptySlot.AddToClassList("hub-secure-empty-slot");
+                    if (slotIdx == maxEntries - 1)
+                    {
+                        emptySlot.AddToClassList("hub-secure-empty-slot-last");
+                    }
+
+                    var slotLbl = new Label(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "FREIER SLOT {0} / {1} · Item hierhin ziehen",
+                        slotIdx + 1,
+                        maxEntries))
+                    {
+                        pickingMode = PickingMode.Ignore
+                    };
+                    slotLbl.AddToClassList("hub-secure-empty-slot-label");
+                    emptySlot.Add(slotLbl);
+                    listContainer.Add(emptySlot);
+                }
+            }
+        }
+
+        private void UpdateLoadoutRowSelectionClasses()
+        {
+            UpdateListSelectionClasses(_hubBackpackList, isSecureList: false);
+            UpdateListSelectionClasses(_hubSecureList, isSecureList: true);
+        }
+
+        private void UpdateListSelectionClasses(VisualElement listContainer, bool isSecureList)
+        {
+            if (listContainer == null) return;
+            string prefix = isSecureList ? "hub-loadout-row-3-" : "hub-loadout-row-2-";
+            string targetName = !string.IsNullOrEmpty(_selectedLoadoutTileId) && _selectedLoadoutTileInSecure == isSecureList
+                ? prefix + _selectedLoadoutTileId
+                : string.Empty;
+
+            for (int i = 0; i < listContainer.childCount; i++)
+            {
+                VisualElement child = listContainer[i];
+                if (child == null || !child.ClassListContains("hub-loadout-row")) continue;
+                child.EnableInClassList("hub-loadout-row-selected", !string.IsNullOrEmpty(targetName) && string.Equals(child.name, targetName, StringComparison.Ordinal));
             }
         }
 
@@ -1483,14 +1650,9 @@ namespace ZSE.Game.Runtime
                 _hubTileUnpackHalfBtn.SetEnabled(selPartial && StackTransferRules.HalfQuantity(sel.Quantity) > 1);
             }
 
-            if (_hubTileRotateBtn != null)
-            {
-                _hubTileRotateBtn.SetEnabled(sel.BaseWidth != sel.BaseHeight);
-            }
-
             if (_hubTileTransferBtn != null)
             {
-                _hubTileTransferBtn.text = _selectedLoadoutTileInSecure ? "→ RUCKSACK" : "→ SECURE";
+                _hubTileTransferBtn.text = _selectedLoadoutTileInSecure ? "↔ RUCKSACK" : "↔ SECURE";
             }
         }
 
@@ -1539,13 +1701,6 @@ namespace ZSE.Game.Runtime
             SplitLoadoutItemRequested?.Invoke(_selectedLoadoutTileInSecure, _selectedLoadoutTileId, null, null, null, null, null);
         }
 
-        private void HandleSelectedLoadoutTileRotate()
-        {
-            if (string.IsNullOrEmpty(_selectedLoadoutTileId)) return;
-            EmitClickFeedback();
-            RotateLoadoutItemRequested?.Invoke(_selectedLoadoutTileInSecure, _selectedLoadoutTileId);
-        }
-
         private void HandleSelectedLoadoutTileTransfer()
         {
             if (string.IsNullOrEmpty(_selectedLoadoutTileId)) return;
@@ -1562,7 +1717,6 @@ namespace ZSE.Game.Runtime
             string itemId,
             string instanceId,
             int quantity,
-            bool rotated,
             bool splitMode)
         {
             if (Root == null || string.IsNullOrWhiteSpace(itemId)) return;
@@ -1574,31 +1728,28 @@ namespace ZSE.Game.Runtime
             _hubDragItemId = itemId;
             _hubDragInstanceId = instanceId ?? string.Empty;
             _hubDragQuantity = Math.Max(1, quantity);
-            _hubDragRotated = rotated;
             _hubDragSplitMode = splitMode;
 
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
             bool hasDef = cfg.TryGetItem(itemId, out ItemDefinition def);
-            int bw = hasDef ? def.GridWidth : 1;
-            int bh = hasDef ? def.GridHeight : 1;
-            int w = rotated ? bh : bw;
-            int h = rotated ? bw : bh;
 
             _hubDragGhost = new VisualElement { name = "hub-drag-ghost", pickingMode = PickingMode.Ignore };
             _hubDragGhost.AddToClassList("hub-drag-ghost");
-            _hubDragGhost.style.width = w * 26;
-            _hubDragGhost.style.height = h * 26;
 
             var gIcon = new VisualElement { pickingMode = PickingMode.Ignore };
-            gIcon.AddToClassList("hub-mini-tile-icon");
+            gIcon.AddToClassList("hub-drag-ghost-icon");
             Texture2D tex = ResolveItemIcon(itemId, hasDef ? def.Category : ItemCategory.Loot);
             if (tex != null) gIcon.style.backgroundImage = new StyleBackground(tex);
             _hubDragGhost.Add(gIcon);
 
+            var nameLbl = new Label(hasDef ? def.DisplayName : itemId) { pickingMode = PickingMode.Ignore };
+            nameLbl.AddToClassList("hub-drag-ghost-label");
+            _hubDragGhost.Add(nameLbl);
+
             if (_hubDragQuantity > 1)
             {
                 var qLbl = new Label(string.Format(CultureInfo.InvariantCulture, "x{0}", _hubDragQuantity)) { pickingMode = PickingMode.Ignore };
-                qLbl.AddToClassList("hub-mini-tile-qty");
+                qLbl.AddToClassList("hub-drag-ghost-qty");
                 _hubDragGhost.Add(qLbl);
             }
 
@@ -1618,19 +1769,7 @@ namespace ZSE.Game.Runtime
         private void OnHubDragKeyDown(KeyDownEvent evt)
         {
             if (!_isDraggingHubItem || evt == null) return;
-            if (evt.keyCode == KeyCode.R)
-            {
-                _hubDragRotated = !_hubDragRotated;
-                if (_hubDragGhost != null && _session != null && _session.Config.TryGetItem(_hubDragItemId, out ItemDefinition def))
-                {
-                    int w = _hubDragRotated ? def.GridHeight : def.GridWidth;
-                    int h = _hubDragRotated ? def.GridWidth : def.GridHeight;
-                    _hubDragGhost.style.width = w * 26;
-                    _hubDragGhost.style.height = h * 26;
-                }
-                evt.StopPropagation();
-            }
-            else if (evt.keyCode == KeyCode.Escape)
+            if (evt.keyCode == KeyCode.Escape)
             {
                 CancelHubItemDrag();
                 evt.StopPropagation();
@@ -1646,7 +1785,6 @@ namespace ZSE.Game.Runtime
             string itemId = _hubDragItemId;
             string instId = _hubDragInstanceId;
             int qty = _hubDragQuantity;
-            bool rot = _hubDragRotated;
             bool split = _hubDragSplitMode;
 
             CancelHubItemDrag();
@@ -1718,74 +1856,60 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // Check drop on Backpack grid
-            if (TryGetGridCellAtPointer(_hubBackpackGridFrame, _session.Profile.LoadoutBackpackGrid, LoadoutBackpackCellPx, pointerPos, out int bpX, out int bpY))
+            // Check drop on Backpack list
+            if (IsPointerInsideElement(_hubBackpackListScroll, pointerPos) || IsPointerInsideElement(_hubBackpackList, pointerPos))
             {
                 if (srcKind == 0)
                 {
-                    PackItemToLoadoutRequested?.Invoke(itemId, qty, false, bpX, bpY, rot);
+                    PackItemToLoadoutRequested?.Invoke(itemId, qty, false, null, null, null);
                 }
                 else if (srcKind == 1)
                 {
-                    PackStashInstanceToLoadoutRequested?.Invoke(instId, false, split ? qty : (int?)null, bpX, bpY, rot);
+                    PackStashInstanceToLoadoutRequested?.Invoke(instId, false, split ? qty : (int?)null, null, null, null);
                 }
-                else if (srcKind == 2)
+                else if (srcKind == 2 && split)
                 {
-                    if (split)
-                    {
-                        SplitLoadoutItemRequested?.Invoke(false, instId, qty, bpX, bpY, rot, false);
-                    }
-                    else
-                    {
-                        MoveLoadoutItemRequested?.Invoke(false, instId, bpX, bpY, rot);
-                    }
+                    SplitLoadoutItemRequested?.Invoke(false, instId, qty, null, null, null, false);
                 }
                 else if (srcKind == 3)
                 {
                     if (split)
                     {
-                        SplitLoadoutItemRequested?.Invoke(true, instId, qty, bpX, bpY, rot, false);
+                        SplitLoadoutItemRequested?.Invoke(true, instId, qty, null, null, null, false);
                     }
                     else
                     {
-                        TransferLoadoutItemRequested?.Invoke(instId, true, bpX, bpY, rot);
+                        TransferLoadoutItemRequested?.Invoke(instId, true, null, null, null);
                     }
                 }
                 return;
             }
 
-            // Check drop on Secure grid
-            if (TryGetGridCellAtPointer(_hubSecureGridFrame, _session.Profile.LoadoutSecureGrid, LoadoutSecureCellPx, pointerPos, out int secX, out int secY))
+            // Check drop on Secure list
+            if (IsPointerInsideElement(_hubSecureList, pointerPos))
             {
                 if (srcKind == 0)
                 {
-                    PackItemToLoadoutRequested?.Invoke(itemId, qty, true, secX, secY, rot);
+                    PackItemToLoadoutRequested?.Invoke(itemId, qty, true, null, null, null);
                 }
                 else if (srcKind == 1)
                 {
-                    PackStashInstanceToLoadoutRequested?.Invoke(instId, true, split ? qty : (int?)null, secX, secY, rot);
+                    PackStashInstanceToLoadoutRequested?.Invoke(instId, true, split ? qty : (int?)null, null, null, null);
                 }
                 else if (srcKind == 2)
                 {
                     if (split)
                     {
-                        SplitLoadoutItemRequested?.Invoke(false, instId, qty, secX, secY, rot, true);
+                        SplitLoadoutItemRequested?.Invoke(false, instId, qty, null, null, null, true);
                     }
                     else
                     {
-                        TransferLoadoutItemRequested?.Invoke(instId, false, secX, secY, rot);
+                        TransferLoadoutItemRequested?.Invoke(instId, false, null, null, null);
                     }
                 }
-                else if (srcKind == 3)
+                else if (srcKind == 3 && split)
                 {
-                    if (split)
-                    {
-                        SplitLoadoutItemRequested?.Invoke(true, instId, qty, secX, secY, rot, true);
-                    }
-                    else
-                    {
-                        MoveLoadoutItemRequested?.Invoke(true, instId, secX, secY, rot);
-                    }
+                    SplitLoadoutItemRequested?.Invoke(true, instId, qty, null, null, null, true);
                 }
                 return;
             }
@@ -1801,8 +1925,8 @@ namespace ZSE.Game.Runtime
         {
             if (_hubDragGhost == null || Root == null) return;
             Rect rootRect = Root.worldBound;
-            float gw = _hubDragGhost.resolvedStyle.width > 4f ? _hubDragGhost.resolvedStyle.width : 26f;
-            float gh = _hubDragGhost.resolvedStyle.height > 4f ? _hubDragGhost.resolvedStyle.height : 26f;
+            float gw = _hubDragGhost.resolvedStyle.width > 4f ? _hubDragGhost.resolvedStyle.width : 120f;
+            float gh = _hubDragGhost.resolvedStyle.height > 4f ? _hubDragGhost.resolvedStyle.height : 32f;
             _hubDragGhost.style.left = (pointerPos.x - rootRect.xMin) - gw * 0.5f;
             _hubDragGhost.style.top = (pointerPos.y - rootRect.yMin) - gh * 0.5f;
         }
@@ -1810,14 +1934,39 @@ namespace ZSE.Game.Runtime
         private void UpdateHubDropHoverVisual(Vector2 pointerPos)
         {
             bool draggingFromWeaponSlot = _hubDragSourceKind == 4 || _hubDragSourceKind == 5;
-            if (_hubBackpackGridFrame != null)
+            bool overBp = !draggingFromWeaponSlot &&
+                          (IsPointerInsideElement(_hubBackpackListScroll, pointerPos) || IsPointerInsideElement(_hubBackpackList, pointerPos));
+            if (_hubBackpackList != null)
             {
-                _hubBackpackGridFrame.EnableInClassList("hub-drop-grid-hover", !draggingFromWeaponSlot && _hubBackpackGridFrame.worldBound.Contains(pointerPos));
+                _hubBackpackList.EnableInClassList("hub-drop-list-hover", overBp);
             }
-            if (_hubSecureGridFrame != null)
+
+            bool overSec = !draggingFromWeaponSlot && IsPointerInsideElement(_hubSecureList, pointerPos);
+            if (_hubSecureList != null)
             {
-                _hubSecureGridFrame.EnableInClassList("hub-drop-grid-hover", !draggingFromWeaponSlot && _hubSecureGridFrame.worldBound.Contains(pointerPos));
+                bool secCanAccept = false;
+                if (overSec && _session != null && _session.Profile != null)
+                {
+                    if (_hubDragSourceKind == 3)
+                    {
+                        secCanAccept = _hubDragSplitMode && _session.Profile.LoadoutSecureGrid.FreeEntries > 0;
+                    }
+                    else
+                    {
+                        WeaponAttachmentFlags dragAtt = WeaponAttachmentFlags.None;
+                        if (_hubDragSourceKind == 2 && !string.IsNullOrWhiteSpace(_hubDragInstanceId))
+                        {
+                            GridItemPlacement srcP = _session.Profile.LoadoutBackpackGrid.FindByInstanceId(_hubDragInstanceId);
+                            if (srcP != null) dragAtt = srcP.Attachments;
+                        }
+                        secCanAccept = _session.Profile.CanLoadoutSecureAccept(_hubDragItemId, _hubDragQuantity, dragAtt);
+                    }
+                }
+
+                _hubSecureList.EnableInClassList("hub-drop-list-hover", overSec && secCanAccept);
+                _hubSecureList.EnableInClassList("hub-drop-list-invalid", overSec && !secCanAccept);
             }
+
             if (_hubStashPanel != null)
             {
                 _hubStashPanel.EnableInClassList("stash-panel-drop-hover", _hubDragSourceKind >= 2 && _hubStashPanel.worldBound.Contains(pointerPos));
@@ -1844,22 +1993,9 @@ namespace ZSE.Game.Runtime
             slotElement.EnableInClassList("loadout-drop-slot-dim", !isSourceSlot && !compatible && !isOver);
         }
 
-        private static bool TryGetGridCellAtPointer(
-            VisualElement frame,
-            InventoryGrid grid,
-            int cellSizePx,
-            Vector2 pointerPos,
-            out int cellX,
-            out int cellY)
+        private static bool IsPointerInsideElement(VisualElement element, Vector2 pointerPos)
         {
-            cellX = -1;
-            cellY = -1;
-            if (frame == null || grid == null) return false;
-            Rect r = frame.worldBound;
-            if (!r.Contains(pointerPos)) return false;
-            cellX = Mathf.Clamp(Mathf.FloorToInt((pointerPos.x - r.xMin) / cellSizePx), 0, grid.Width - 1);
-            cellY = Mathf.Clamp(Mathf.FloorToInt((pointerPos.y - r.yMin) / cellSizePx), 0, grid.Height - 1);
-            return true;
+            return element != null && element.worldBound.Contains(pointerPos);
         }
 
         private void CancelHubItemDrag()
@@ -1879,13 +2015,12 @@ namespace ZSE.Game.Runtime
                 _hubDragGhost.RemoveFromHierarchy();
                 _hubDragGhost = null;
             }
-            if (_hubDropPreviewTile != null)
+            if (_hubBackpackList != null) _hubBackpackList.RemoveFromClassList("hub-drop-list-hover");
+            if (_hubSecureList != null)
             {
-                _hubDropPreviewTile.RemoveFromHierarchy();
-                _hubDropPreviewTile = null;
+                _hubSecureList.RemoveFromClassList("hub-drop-list-hover");
+                _hubSecureList.RemoveFromClassList("hub-drop-list-invalid");
             }
-            if (_hubBackpackGridFrame != null) _hubBackpackGridFrame.RemoveFromClassList("hub-drop-grid-hover");
-            if (_hubSecureGridFrame != null) _hubSecureGridFrame.RemoveFromClassList("hub-drop-grid-hover");
             if (_hubStashPanel != null) _hubStashPanel.RemoveFromClassList("stash-panel-drop-hover");
             ClearWeaponSlotHoverVisual(_loadoutMeleeDropSlot);
             ClearWeaponSlotHoverVisual(_loadoutFirearmDropSlot);

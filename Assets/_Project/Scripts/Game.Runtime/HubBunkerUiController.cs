@@ -200,9 +200,19 @@ namespace ZSE.Game.Runtime
         private readonly Dictionary<StashFilterCategory, Button> _stashFilterButtons = new Dictionary<StashFilterCategory, Button>(5);
         private readonly Dictionary<StashFilterCategory, Action> _stashFilterHandlers = new Dictionary<StashFilterCategory, Action>(5);
         private VisualElement _stashList;
-        private VisualElement _hubBackpackGridFrame;
+        private VisualElement _hubWeightBonusPill;
+        private Label _hubWeightSummaryValue;
+        private VisualElement _hubWeightBarFill;
+        private VisualElement _hubWeightMarkerComfort;
+        private VisualElement _hubWeightMarkerHeavy;
+        private Label _hubWeightThresholdComfort;
+        private Label _hubWeightThresholdHeavy;
+        private Label _hubWeightThresholdOverweight;
+        private Label _hubWeightImpactLabel;
+        private ScrollView _hubBackpackListScroll;
+        private VisualElement _hubBackpackList;
         private Label _hubBackpackCellsValue;
-        private VisualElement _hubSecureGridFrame;
+        private VisualElement _hubSecureList;
         private Label _hubSecureCellsValue;
         private Label _hubLoadoutWeightPill;
         private VisualElement _hubLoadoutTileBar;
@@ -211,7 +221,6 @@ namespace ZSE.Game.Runtime
         private Button _hubTileUnpackOneBtn;
         private Button _hubTileUnpackHalfBtn;
         private Button _hubTileSplitBtn;
-        private Button _hubTileRotateBtn;
         private Button _hubTileTransferBtn;
         private VisualElement _hubStashPanel;
         private string _selectedLoadoutTileId = string.Empty;
@@ -222,10 +231,8 @@ namespace ZSE.Game.Runtime
         private string _hubDragItemId = string.Empty;
         private string _hubDragInstanceId = string.Empty;
         private int _hubDragQuantity;
-        private bool _hubDragRotated;
         private bool _hubDragSplitMode;
         private VisualElement _hubDragGhost;
-        private VisualElement _hubDropPreviewTile;
         private VisualElement _slotMelee;
         private VisualElement _slotMeleeIcon;
         private Label _slotMeleeValue;
@@ -556,8 +563,6 @@ namespace ZSE.Game.Runtime
         public event Action<string, int, bool, int?, int?, bool?> PackItemToLoadoutRequested;
         public event Action<string, bool, int?, int?, int?, bool?> PackStashInstanceToLoadoutRequested;
         public event Action<string, bool, int?, int?, int?, bool?> UnpackLoadoutInstanceRequested;
-        public event Action<bool, string, int, int, bool> MoveLoadoutItemRequested;
-        public event Action<bool, string> RotateLoadoutItemRequested;
         public event Action<string, bool, int?, int?, bool?> TransferLoadoutItemRequested;
         public event Action<bool, string, int?, int?, int?, bool?, bool?> SplitLoadoutItemRequested;
         public event Action<ActiveWeaponSlot, string> WeaponSelectRequested;
@@ -1335,9 +1340,19 @@ namespace ZSE.Game.Runtime
             RegisterFilterButton(StashFilterCategory.Loot, "stash-filter-loot");
             _stashList = Root.Q("stash-list");
             _hubStashPanel = Root.Q("stash-panel");
-            _hubBackpackGridFrame = Root.Q("hub-backpack-grid-frame");
+            _hubWeightBonusPill = Root.Q("hub-weight-bonus-pill");
+            _hubWeightSummaryValue = Root.Q<Label>("hub-weight-summary-value");
+            _hubWeightBarFill = Root.Q("hub-weight-bar-fill");
+            _hubWeightMarkerComfort = Root.Q("hub-weight-marker-comfort");
+            _hubWeightMarkerHeavy = Root.Q("hub-weight-marker-heavy");
+            _hubWeightThresholdComfort = Root.Q<Label>("hub-weight-threshold-comfort");
+            _hubWeightThresholdHeavy = Root.Q<Label>("hub-weight-threshold-heavy");
+            _hubWeightThresholdOverweight = Root.Q<Label>("hub-weight-threshold-overweight");
+            _hubWeightImpactLabel = Root.Q<Label>("hub-weight-impact-label");
+            _hubBackpackListScroll = Root.Q<ScrollView>("hub-backpack-list-scroll");
+            _hubBackpackList = Root.Q("hub-backpack-list");
             _hubBackpackCellsValue = Root.Q<Label>("hub-backpack-cells-value");
-            _hubSecureGridFrame = Root.Q("hub-secure-grid-frame");
+            _hubSecureList = Root.Q("hub-secure-list");
             _hubSecureCellsValue = Root.Q<Label>("hub-secure-cells-value");
             _hubLoadoutWeightPill = Root.Q<Label>("hub-loadout-weight-pill");
             _hubLoadoutTileBar = Root.Q("hub-loadout-tile-bar");
@@ -1346,7 +1361,6 @@ namespace ZSE.Game.Runtime
             _hubTileUnpackOneBtn = Root.Q<Button>("hub-tile-unpack-one-btn");
             _hubTileUnpackHalfBtn = Root.Q<Button>("hub-tile-unpack-half-btn");
             _hubTileSplitBtn = Root.Q<Button>("hub-tile-split-btn");
-            _hubTileRotateBtn = Root.Q<Button>("hub-tile-rotate-btn");
             _hubTileTransferBtn = Root.Q<Button>("hub-tile-transfer-btn");
             _slotMelee = Root.Q("slot-melee");
             _slotMeleeIcon = Root.Q("slot-melee-icon");
@@ -1653,7 +1667,6 @@ namespace ZSE.Game.Runtime
             if (_hubTileUnpackOneBtn != null) _hubTileUnpackOneBtn.clicked += HandleSelectedLoadoutTileUnpackOne;
             if (_hubTileUnpackHalfBtn != null) _hubTileUnpackHalfBtn.clicked += HandleSelectedLoadoutTileUnpackHalf;
             if (_hubTileSplitBtn != null) _hubTileSplitBtn.clicked += HandleSelectedLoadoutTileSplit;
-            if (_hubTileRotateBtn != null) _hubTileRotateBtn.clicked += HandleSelectedLoadoutTileRotate;
             if (_hubTileTransferBtn != null) _hubTileTransferBtn.clicked += HandleSelectedLoadoutTileTransfer;
             if (Root != null)
             {
@@ -1785,7 +1798,6 @@ namespace ZSE.Game.Runtime
             if (_hubTileUnpackOneBtn != null) _hubTileUnpackOneBtn.clicked -= HandleSelectedLoadoutTileUnpackOne;
             if (_hubTileUnpackHalfBtn != null) _hubTileUnpackHalfBtn.clicked -= HandleSelectedLoadoutTileUnpackHalf;
             if (_hubTileSplitBtn != null) _hubTileSplitBtn.clicked -= HandleSelectedLoadoutTileSplit;
-            if (_hubTileRotateBtn != null) _hubTileRotateBtn.clicked -= HandleSelectedLoadoutTileRotate;
             if (_hubTileTransferBtn != null) _hubTileTransferBtn.clicked -= HandleSelectedLoadoutTileTransfer;
             if (Root != null)
             {

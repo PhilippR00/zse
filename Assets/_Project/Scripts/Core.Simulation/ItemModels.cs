@@ -50,7 +50,7 @@ namespace ZSE.Core.Simulation
     {
         public int credits = 450;
         public int xp = 0;
-        public int secureContainerCapacity = 2;
+        public int secureContainerCapacity = 3;
         public int backpackGridWidth = 6;
         public int backpackGridHeight = 5;
         public int secureGridWidth = 2;
@@ -216,10 +216,10 @@ namespace ZSE.Core.Simulation
             return definition != null && quantity >= 2 && !IsWeaponCategory(definition.Category);
         }
 
-        /// <summary>Secure container (2x2 grid) only accepts items that physically fit into it and are not raid-only.</summary>
+        /// <summary>Secure container accepts all non-raid-only items up to the configured entry limit (no 2D size cap).</summary>
         public static bool FitsSecureContainer(ItemDefinition definition)
         {
-            return definition != null && !definition.IsRaidOnlyItem && definition.GridWidth <= 2 && definition.GridHeight <= 2;
+            return definition != null && !definition.IsRaidOnlyItem;
         }
 
         public static int HalfQuantity(int quantity)
@@ -706,7 +706,7 @@ namespace ZSE.Core.Simulation
                 {
                     credits = 450,
                     xp = 0,
-                    secureContainerCapacity = 2,
+                    secureContainerCapacity = 3,
                     backpackGridWidth = 6,
                     backpackGridHeight = 5,
                     secureGridWidth = 2,

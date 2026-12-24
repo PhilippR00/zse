@@ -190,17 +190,17 @@ namespace ZSE.Game.Runtime
                 snap.ThirstPct = raid.Survival.ThirstPercent;
                 snap.IsBleeding = raid.Survival.IsBleeding;
                 snap.CarryWeightKg = raid.Survival.CurrentCarryWeightKg;
-                snap.MaxWeightKg = raid.Survival.Config != null ? raid.Survival.Config.OverweightMaxKg : 0f;
+                snap.MaxWeightKg = raid.Survival.Config != null ? raid.Survival.EffectiveOverweightMaxKg : 0f;
                 snap.EncumbranceTier = raid.Survival.WeightLevel.ToString();
             }
 
             if (raid.Session != null && raid.Session.CurrentRaid != null)
             {
                 snap.BackpackItemCount = raid.Session.CurrentRaid.BackpackGrid != null
-                    ? raid.Session.CurrentRaid.BackpackGrid.Placements.Count
+                    ? raid.Session.CurrentRaid.BackpackGrid.EntryCount
                     : 0;
                 snap.SecureItemCount = raid.Session.CurrentRaid.SecureGrid != null
-                    ? raid.Session.CurrentRaid.SecureGrid.Placements.Count
+                    ? raid.Session.CurrentRaid.SecureGrid.EntryCount
                     : 0;
             }
 
