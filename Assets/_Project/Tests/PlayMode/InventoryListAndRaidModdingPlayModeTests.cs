@@ -352,6 +352,7 @@ namespace ZSE.Tests.PlayMode
             }
 
             coord.Session.Profile.AddToStash("gun_carbine_556", 1);
+            coord.Session.Profile.AddToStash("ammo_556", 60);
             var sel = new LoadoutSelection(
                 takeMelee: true,
                 takeFirearm: true,

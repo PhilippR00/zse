@@ -138,7 +138,9 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.CurrentRaid.SecureGrid.GetCount("med_bandage"), Is.EqualTo(2));
 
             // 3. Drag Bandage stack back from Secure list -> Backpack list
-            Button bSecRow = rootVisualElement.Q<Button>("list-item-sec-" + bandages.InstanceId);
+            GridItemPlacement secBandages = FindInGrid(session.CurrentRaid.SecureGrid, "med_bandage");
+            Assert.That(secBandages, Is.Not.Null);
+            Button bSecRow = rootVisualElement.Q<Button>("list-item-sec-" + secBandages.InstanceId);
             Assert.That(bSecRow, Is.Not.Null);
             DispatchPointerDown(bSecRow, bSecRow.worldBound.center, new Vector2(12f, 12f));
             DispatchPointerMove(backdrop, bpPanel.worldBound.center);
