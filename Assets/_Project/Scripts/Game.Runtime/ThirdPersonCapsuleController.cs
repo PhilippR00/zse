@@ -1,3 +1,4 @@
+using System;
 using Unity.Cinemachine;
 using Unity.Cinemachine.TargetTracking;
 using UnityEngine;
@@ -79,6 +80,20 @@ namespace ZSE.Game.Runtime
         private InputHoldToggleMode _sprintMode = InputHoldToggleMode.Hold;
         private InputHoldToggleMode _crouchMode = InputHoldToggleMode.Hold;
         private InputHoldToggleMode _adsMode = InputHoldToggleMode.Hold;
+        private InputHoldToggleMode _leanMode = InputHoldToggleMode.Hold;
+        private readonly PlayerLeanState _leanState = new PlayerLeanState();
+        private readonly RaycastHit[] _leanWallHits = new RaycastHit[16];
+        private bool _isItemUseActive;
+        private bool _isSpectatorModeActive;
+        private bool _hasInteractableTargetInRange;
+        private bool _interactionTriggeredByEThisFrame;
+        private bool _isSprintCancelRequestedThisFrame;
+        private bool _hasLeanInputOverride;
+        private bool? _leanQHeldOverride;
+        private bool? _leanQPressedOverride;
+        private bool? _leanEHeldOverride;
+        private bool? _leanEPressedOverride;
+        private bool? _leanEReleasedOverride;
         private bool _sprintToggleActive;
         private bool _crouchToggleActive;
         private bool _isCrouching;
@@ -105,7 +120,76 @@ namespace ZSE.Game.Runtime
         public InputHoldToggleMode SprintMode => _sprintMode;
         public InputHoldToggleMode CrouchMode => _crouchMode;
         public InputHoldToggleMode AdsMode => _adsMode;
+        public InputHoldToggleMode LeanMode => _leanMode;
+        public PlayerLeanState LeanState => _leanState;
+        public float CurrentLeanNormalized => _leanState.EffectiveLean;
+        public sbyte QuantizedLeanNormalized => _leanState.QuantizedNetworkValue;
+        public bool IsLeaning => _leanState.IsLeaning;
+        public bool IsItemUseActive => _isItemUseActive;
+        public bool IsSprintCancelRequestedThisFrame => _isSprintCancelRequestedThisFrame;
+        public bool SuppressFireThisFrame { get; set; }
         public float CameraBobIntensity => _cameraBobIntensity;
+
+        public event Action<ItemUseCancelReason> ItemUseCancelRequested;
+
+        public void SetItemUseActive(bool isUsingItem)
+        {
+            _isItemUseActive = isUsingItem;
+            if (!isUsingItem)
+            {
+                _isSprintCancelRequestedThisFrame = false;
+            }
+        }
+
+        public void SetSpectatorModeActive(bool isSpectating)
+        {
+            _isSpectatorModeActive = isSpectating;
+            if (isSpectating)
+            {
+                _leanState.Reset();
+            }
+        }
+
+        public void SetInteractableTargetInRange(bool hasTarget)
+        {
+            _hasInteractableTargetInRange = hasTarget;
+        }
+
+        public void NotifyInteractionTriggeredByEThisFrame()
+        {
+            _interactionTriggeredByEThisFrame = true;
+        }
+
+        public void SetLeanInputOverrideForTests(bool? qHeld, bool? qPressed, bool? eHeld, bool? ePressed, bool? eReleased)
+        {
+            _hasLeanInputOverride = qHeld.HasValue || qPressed.HasValue || eHeld.HasValue || ePressed.HasValue || eReleased.HasValue;
+            _leanQHeldOverride = qHeld;
+            _leanQPressedOverride = qPressed;
+            _leanEHeldOverride = eHeld;
+            _leanEPressedOverride = ePressed;
+            _leanEReleasedOverride = eReleased;
+        }
+
+        public void ClearLeanInputOverrideForTests()
+        {
+            _hasLeanInputOverride = false;
+            _leanQHeldOverride = null;
+            _leanQPressedOverride = null;
+            _leanEHeldOverride = null;
+            _leanEPressedOverride = null;
+            _leanEReleasedOverride = null;
+        }
+
+        public void StepLeanForTests(float dt)
+        {
+            bool uiModalBlocked = _inventoryOverlayOpen ||
+                                  AlphaBugReportController.IsAnyModalOpenOrCapturing ||
+                                  AlphaBugReportController.DidConsumeEscapeThisFrame;
+            bool isAlive = _cameraLifeState == PlayerLifeState.Alive;
+            StepLean(dt, uiModalBlocked, isAlive, wantsSprint: false, jumpedThisFrame: false);
+            ApplyAliveCameraTargetLocalPosition();
+            ApplyCameraRigRotation();
+        }
 
         /// <summary>Issue #38: Raw local sprint request (moving + sprint held), sent to the Host as Co-op intent.</summary>
         public bool IsSprintRequested { get; private set; }
@@ -242,6 +326,7 @@ namespace ZSE.Game.Runtime
 
             ResetExternalKnockback();
             ResetJumpAndAirborneState(resetGroundSample: true, suppressNextLanding: true);
+            ResetTransientInteractionAndLeanState();
         }
 
         public void SyncLookFromTransform()
@@ -286,6 +371,7 @@ namespace ZSE.Game.Runtime
             ResetJumpAndAirborneState(resetGroundSample: true, suppressNextLanding: true);
             ResetCameraKick();
             ResetExternalKnockback();
+            ResetTransientInteractionAndLeanState();
             ApplyLifeStateCameraPose(PlayerLifeState.Alive, 0f, immediate: true);
             EnsureFirstPersonCinemachineAlignment(invalidatePreviousState: true);
         }
@@ -312,6 +398,7 @@ namespace ZSE.Game.Runtime
             _cameraLifeState = lifeState;
             if (lifeState != PlayerLifeState.Alive)
             {
+                _leanState.Reset();
                 ResetCameraKick();
                 if (wasAlive || _coyoteTimeRemaining > 0f || _jumpBufferRemaining > 0f || _isAirborne || _simulatedJumpRequested)
                 {
@@ -382,8 +469,10 @@ namespace ZSE.Game.Runtime
                 _sprintMode = settings.Controls.SprintMode;
                 _crouchMode = settings.Controls.CrouchMode;
                 _adsMode = settings.Controls.AdsMode;
+                _leanMode = settings.Controls.LeanMode;
                 if (_sprintMode == InputHoldToggleMode.Hold) _sprintToggleActive = false;
                 if (_crouchMode == InputHoldToggleMode.Hold) _crouchToggleActive = false;
+                if (_leanMode == InputHoldToggleMode.Hold) _leanState.Reset();
             }
 
             if (settings.Gameplay != null)
@@ -535,10 +624,13 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            _isSprintCancelRequestedThisFrame = false;
+
             bool uiModalBlocked = _inventoryOverlayOpen ||
                                   AlphaBugReportController.IsAnyModalOpenOrCapturing ||
                                   AlphaBugReportController.DidConsumeEscapeThisFrame;
             bool isAlive = _cameraLifeState == PlayerLifeState.Alive;
+            bool isAdsActive = _combatBridge != null && _combatBridge.IsAimingDownSights;
 
             bool consumedClickForRelock = false;
             if (!_useSimulatedInput && !uiModalBlocked)
@@ -581,11 +673,14 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            if (uiModalBlocked || !isAlive)
+            if (uiModalBlocked || !isAlive || ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive))
             {
                 jumpPressedThisFrame = false;
                 _jumpBufferRemaining = 0f;
-                _coyoteTimeRemaining = 0f;
+                if (uiModalBlocked || !isAlive)
+                {
+                    _coyoteTimeRemaining = 0f;
+                }
             }
 
             bool desiredCrouch;
@@ -602,7 +697,7 @@ namespace ZSE.Game.Runtime
                     _crouchToggleActive = !_crouchToggleActive;
                 }
 
-                if (sprintPressedThisFrame)
+                if (sprintPressedThisFrame && !isAdsActive && !_isItemUseActive)
                 {
                     _crouchToggleActive = false;
                 }
@@ -619,10 +714,30 @@ namespace ZSE.Game.Runtime
             _isCrouching = desiredCrouch || (_isCrouching && !HasStandingHeadroom());
             ApplyCapsulePosture(_isCrouching);
 
-            bool wantsSprint;
-            if (uiModalBlocked || _isCrouching)
+            bool rawSprintPressedOrHeld = sprintPressedThisFrame || sprintHeld || (_useSimulatedInput && _simulatedSprint);
+            if (_isItemUseActive && !uiModalBlocked && isAlive)
             {
-                _sprintToggleActive = false;
+                ItemUseCancelDecision sprintCancelDecision = ItemUseMovementRules.EvaluateCancelInput(
+                    isUsingItem: true,
+                    isMoving: isMoving,
+                    sprintPressedOrHeld: rawSprintPressedOrHeld,
+                    firePressedThisFrame: false,
+                    weaponSwitchPressedThisFrame: false);
+                if (sprintCancelDecision.ShouldCancel && sprintCancelDecision.Reason == ItemUseCancelReason.Sprint)
+                {
+                    _isSprintCancelRequestedThisFrame = true;
+                    ItemUseCancelRequested?.Invoke(ItemUseCancelReason.Sprint);
+                }
+            }
+
+            bool wantsSprint;
+            if (uiModalBlocked || _isCrouching || isAdsActive || _isItemUseActive)
+            {
+                if (!isAdsActive)
+                {
+                    _sprintToggleActive = false;
+                }
+
                 wantsSprint = false;
             }
             else if (_useSimulatedInput)
@@ -723,6 +838,9 @@ namespace ZSE.Game.Runtime
 
             IsSprinting = actuallySprinting;
 
+            float prevEffectiveLean = _leanState.EffectiveLean;
+            StepLean(dt, uiModalBlocked, isAlive, actuallySprinting, jumpedThisFrame);
+
             // Classic over-the-shoulder WASD strafe & forward/back relative to facing yaw
             Vector3 moveDirection = ComputeFacingRelativeDirection(moveInput);
             float crouchSpeedMul = (_combatBridge != null && _combatBridge.CombatState != null && _combatBridge.CombatState.ProgressionModifiers != null)
@@ -732,7 +850,9 @@ namespace ZSE.Game.Runtime
             float slowMul = (_combatBridge != null && _combatBridge.CombatState != null)
                 ? _combatBridge.CombatState.ActiveMoveSlowMultiplier
                 : 1.0f;
-            float speed = (actuallySprinting ? _sprintSpeed : _walkSpeed) * _moveSpeedMultiplier * postureSpeedMul * slowMul;
+            float leanSpeedMul = _leanState.MoveSpeedMultiplier;
+            float itemUseSpeedMul = ItemUseMovementRules.GetMoveSpeedMultiplier(_isItemUseActive);
+            float speed = (actuallySprinting ? _sprintSpeed : _walkSpeed) * _moveSpeedMultiplier * postureSpeedMul * slowMul * leanSpeedMul * itemUseSpeedMul;
 
             if (!jumpedThisFrame)
             {
@@ -795,11 +915,21 @@ namespace ZSE.Game.Runtime
             _isAirborne = !groundedAfterMove;
 
             UpdateAliveCameraPostureAndBob(dt, isMoving, actuallySprinting);
+            bool leanChanged = Mathf.Abs(_leanState.EffectiveLean - prevEffectiveLean) > 0.0001f;
+            bool kickUpdated = HasActiveCameraKick();
             UpdateCameraKickSpring(dt);
+            if (!kickUpdated && _cameraLifeState == PlayerLifeState.Alive && (leanChanged || _leanState.IsLeaning))
+            {
+                ApplyCameraRigRotation();
+            }
 
             if (!_useSimulatedInput && !uiModalBlocked && !consumedClickForRelock)
             {
                 HandleCombatInputs();
+            }
+            else
+            {
+                SuppressFireThisFrame = false;
             }
         }
 
@@ -853,21 +983,50 @@ namespace ZSE.Game.Runtime
         {
             if (_combatBridge == null)
             {
+                SuppressFireThisFrame = false;
                 return;
             }
 
             Keyboard kb = Keyboard.current;
+            bool switchMeleePressed = kb != null && kb.digit1Key.wasPressedThisFrame;
+            bool switchFirearmPressed = kb != null && kb.digit2Key.wasPressedThisFrame;
+            bool weaponSwitchPressed = switchMeleePressed || switchFirearmPressed;
+
+            bool attackPressed = (_attackAction != null && _attackAction.WasPressedThisFrame()) ||
+                                 (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
+            bool attackHeld = (_attackAction != null && _attackAction.IsPressed()) ||
+                              (Mouse.current != null && Mouse.current.leftButton.isPressed);
+
+            if (_isItemUseActive)
+            {
+                ItemUseCancelDecision cancelDecision = ItemUseMovementRules.EvaluateCancelInput(
+                    isUsingItem: true,
+                    isMoving: false,
+                    sprintPressedOrHeld: false,
+                    firePressedThisFrame: attackPressed,
+                    weaponSwitchPressedThisFrame: weaponSwitchPressed);
+                if (cancelDecision.ShouldCancel)
+                {
+                    if (cancelDecision.SuppressFireThisFrame)
+                    {
+                        SuppressFireThisFrame = true;
+                    }
+
+                    ItemUseCancelRequested?.Invoke(cancelDecision.Reason);
+                }
+            }
+
+            if (switchMeleePressed)
+            {
+                _combatBridge.RequestSwitchWeapon(ActiveWeaponSlot.Melee, animateDraw: true);
+            }
+            else if (switchFirearmPressed)
+            {
+                _combatBridge.RequestSwitchWeapon(ActiveWeaponSlot.Firearm, animateDraw: true);
+            }
+
             if (kb != null)
             {
-                if (kb.digit1Key.wasPressedThisFrame)
-                {
-                    _combatBridge.RequestSwitchWeapon(ActiveWeaponSlot.Melee);
-                }
-                else if (kb.digit2Key.wasPressedThisFrame)
-                {
-                    _combatBridge.RequestSwitchWeapon(ActiveWeaponSlot.Firearm);
-                }
-
                 if (kb.rKey.wasPressedThisFrame)
                 {
                     _combatBridge.RequestReload();
@@ -879,10 +1038,13 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            bool attackPressed = (_attackAction != null && _attackAction.WasPressedThisFrame()) ||
-                                 (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
-            bool attackHeld = (_attackAction != null && _attackAction.IsPressed()) ||
-                              (Mouse.current != null && Mouse.current.leftButton.isPressed);
+            if (SuppressFireThisFrame)
+            {
+                SuppressFireThisFrame = false;
+                attackPressed = false;
+                attackHeld = false;
+            }
+
             _combatBridge.HandleAttackInput(ComputeCrosshairAimDirection(), attackPressed, attackHeld);
         }
 
@@ -924,7 +1086,151 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            _cameraTarget.localPosition = _standingCameraTargetLocalPos + new Vector3(0f, _crouchCameraOffsetY + _currentCameraBobOffsetY, 0f);
+            ApplyAliveCameraTargetLocalPosition();
+        }
+
+        private void ApplyAliveCameraTargetLocalPosition()
+        {
+            if (_cameraTarget == null || _cameraLifeState != PlayerLifeState.Alive)
+            {
+                return;
+            }
+
+            CaptureStandingCameraPosIfNeeded();
+            if (!_hasCapturedStandingCameraPos)
+            {
+                return;
+            }
+
+            _cameraTarget.localPosition = _standingCameraTargetLocalPos + new Vector3(
+                _leanState.LateralOffsetMeters,
+                _crouchCameraOffsetY + _currentCameraBobOffsetY,
+                0f);
+        }
+
+        private void StepLean(float dt, bool uiModalBlocked, bool isAlive, bool wantsSprint, bool jumpedThisFrame)
+        {
+            bool qHeld = false;
+            bool qPressed = false;
+            bool eHeld = false;
+            bool ePressed = false;
+            bool eReleased = false;
+
+            if (_hasLeanInputOverride)
+            {
+                qHeld = _leanQHeldOverride ?? false;
+                qPressed = _leanQPressedOverride ?? false;
+                eHeld = _leanEHeldOverride ?? false;
+                ePressed = _leanEPressedOverride ?? false;
+                eReleased = _leanEReleasedOverride ?? false;
+            }
+            else if (!_useSimulatedInput && !uiModalBlocked && isAlive && !_isSpectatorModeActive)
+            {
+                Keyboard kb = Keyboard.current;
+                if (kb != null)
+                {
+                    qHeld = kb.qKey.isPressed;
+                    qPressed = kb.qKey.wasPressedThisFrame;
+                    eHeld = kb.eKey.isPressed;
+                    ePressed = kb.eKey.wasPressedThisFrame;
+                    eReleased = kb.eKey.wasReleasedThisFrame;
+                }
+            }
+
+            bool isAdsActive = _combatBridge != null && _combatBridge.IsAimingDownSights;
+            bool forceReset = uiModalBlocked ||
+                              !isAlive ||
+                              _isSpectatorModeActive ||
+                              _isItemUseActive ||
+                              wantsSprint ||
+                              jumpedThisFrame ||
+                              _isAirborne;
+
+            float maxAllowedLeft01 = 1f;
+            float maxAllowedRight01 = 1f;
+            bool shouldProbeWalls = !forceReset && (
+                qHeld || eHeld || qPressed || ePressed ||
+                _leanState.LeanTarget != 0 ||
+                Mathf.Abs(_leanState.CurrentLean) > 0.001f ||
+                _hasLeanInputOverride);
+            if (shouldProbeWalls)
+            {
+                CaptureStandingCameraPosIfNeeded();
+                Vector3 unleanedLocal = _standingCameraTargetLocalPos + new Vector3(0f, _crouchCameraOffsetY + _currentCameraBobOffsetY, 0f);
+                Vector3 headCenterWorld = transform.TransformPoint(unleanedLocal);
+                maxAllowedLeft01 = ComputeMaxAllowedLean01(headCenterWorld, -transform.right);
+                maxAllowedRight01 = ComputeMaxAllowedLean01(headCenterWorld, transform.right);
+            }
+
+            _leanState.Step(
+                dt,
+                _leanMode,
+                qHeld,
+                qPressed,
+                eHeld,
+                ePressed,
+                eReleased,
+                isAdsActive,
+                _hasInteractableTargetInRange,
+                _interactionTriggeredByEThisFrame,
+                forceReset,
+                maxAllowedLeft01,
+                maxAllowedRight01);
+            _interactionTriggeredByEThisFrame = false;
+        }
+
+        private float ComputeMaxAllowedLean01(Vector3 headCenterWorld, Vector3 sideDirWorld)
+        {
+            float maxProbeDist = PlayerLeanState.MaxLateralOffsetMeters + PlayerLeanState.WallSafetyMarginMeters;
+            int hitCount = Physics.SphereCastNonAlloc(
+                headCenterWorld,
+                PlayerLeanState.CollisionProbeRadiusMeters,
+                sideDirWorld,
+                _leanWallHits,
+                maxProbeDist,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+
+            float minHitDist = float.MaxValue;
+            for (int i = 0; i < hitCount; i++)
+            {
+                RaycastHit hit = _leanWallHits[i];
+                Collider col = hit.collider;
+                if (col == null || col.isTrigger)
+                {
+                    continue;
+                }
+
+                Transform ht = col.transform;
+                if (ht == transform || ht.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                if (hit.distance < minHitDist)
+                {
+                    minHitDist = hit.distance;
+                }
+            }
+
+            if (minHitDist == float.MaxValue)
+            {
+                return 1f;
+            }
+
+            float safeDist = Mathf.Max(0f, minHitDist - PlayerLeanState.WallSafetyMarginMeters);
+            return Mathf.Clamp01(safeDist / PlayerLeanState.MaxLateralOffsetMeters);
+        }
+
+        private void ResetTransientInteractionAndLeanState()
+        {
+            _leanState.Reset();
+            _isItemUseActive = false;
+            _isSpectatorModeActive = false;
+            _hasInteractableTargetInRange = false;
+            _interactionTriggeredByEThisFrame = false;
+            _isSprintCancelRequestedThisFrame = false;
+            SuppressFireThisFrame = false;
         }
 
         private void EnsureFirstPersonCinemachineAlignment(bool invalidatePreviousState)
@@ -1186,7 +1492,7 @@ namespace ZSE.Game.Runtime
                     _cameraTarget.localRotation = Quaternion.Euler(
                         _pitchDegrees + _cameraKickOffset.x,
                         _cameraKickOffset.y,
-                        _cameraRollDegrees + _cameraKickOffset.z);
+                        _cameraRollDegrees + _cameraKickOffset.z + _leanState.RollDegrees);
                 }
                 else
                 {

@@ -20,6 +20,14 @@ namespace ZSE.Core.Simulation
         WeaponNotEquipped = 6
     }
 
+    public enum ShotgunReloadPhase
+    {
+        None = 0,
+        Start = 1,
+        InsertShell = 2,
+        EndPump = 3
+    }
+
     [Serializable]
     public sealed class MeleeWeaponConfigData
     {
@@ -405,6 +413,13 @@ namespace ZSE.Core.Simulation
     public sealed class PlayerCombatState
     {
         public const float AirborneSpreadMultiplier = 1.40f;
+        public const float BaseShotgunReloadSeconds = 2.45f;
+        public const float ShotgunReloadStartSeconds = 0.28f;
+        public const float ShotgunReloadInsertShellSeconds = 0.42f;
+        public const float ShotgunReloadEndPumpSeconds = 0.34f;
+        public const float MagazineReloadMagOutThreshold01 = 0.18f;
+        public const float MagazineReloadMagInThreshold01 = 0.62f;
+        public const float MagazineReloadBoltRackThreshold01 = 0.88f;
 
         private const int UnarmedFallbackDamage = 14;
         private const float UnarmedFallbackRange = 1.9f;
@@ -426,6 +441,15 @@ namespace ZSE.Core.Simulation
         private int _burstShotsRemaining;
         private float _currentSpreadBloomDegrees;
         private float _moveSlowMultiplier = 1.0f;
+        private float _shotgunPhaseDurationSeconds;
+        private float _shotgunPhaseRemainingSeconds;
+        private float _shotgunReloadScale = 1.0f;
+        private bool _magOutEmitted;
+        private bool _magInEmitted;
+        private bool _boltRackEmitted;
+        private int _reloadStageVariantCounter;
+
+        public event Action<WeaponReloadFoleyStage, int> ReloadStageTriggered;
 
         public CombatAndNoiseConfig Config { get; }
         public int MaxHp => Config.PlayerMaxHp + ProgressionModifiers.MaxHpBonus;
@@ -465,7 +489,23 @@ namespace ZSE.Core.Simulation
         public int AmmoInReserve { get; private set; }
         public int TotalAmmo => AmmoInMagazine + AmmoInReserve;
         public bool IsReloading { get; private set; }
+        public bool IsShotgunShellReload { get; private set; }
+        public ShotgunReloadPhase ActiveShotgunReloadPhase { get; private set; }
+        public float ReloadTotalDurationSeconds { get; private set; }
         public float ReloadRemainingSeconds { get; private set; }
+        public float ReloadProgress01 => IsReloading && ReloadTotalDurationSeconds > 0.0001f
+            ? Math.Clamp(1f - (ReloadRemainingSeconds / ReloadTotalDurationSeconds), 0f, 1f)
+            : 0f;
+        public float ShotgunShellStageProgress01 => IsReloading && IsShotgunShellReload && _shotgunPhaseDurationSeconds > 0.0001f
+            ? Math.Clamp(1f - (_shotgunPhaseRemainingSeconds / _shotgunPhaseDurationSeconds), 0f, 1f)
+            : 0f;
+        public int ShotgunShellsInsertedThisReload { get; private set; }
+        public bool CanInterruptReloadToFire =>
+            IsReloading &&
+            IsShotgunShellReload &&
+            ActiveSlot == ActiveWeaponSlot.Firearm &&
+            HasFirearm &&
+            AmmoInMagazine >= 1;
         public float AttackCooldownRemaining { get; private set; }
 
         public double ElapsedTimeSeconds { get; private set; }
@@ -526,8 +566,8 @@ namespace ZSE.Core.Simulation
                 AmmoInReserve = clampedAmmo;
             }
 
-            IsReloading = false;
-            ReloadRemainingSeconds = 0f;
+            ClearReloadState();
+            _reloadStageVariantCounter = 0;
             AttackCooldownRemaining = 0f;
 
             if (hasMelee)
@@ -1011,6 +1051,11 @@ namespace ZSE.Core.Simulation
                     return false;
                 }
 
+                if (ActiveSlot != ActiveWeaponSlot.Firearm)
+                {
+                    CancelReload();
+                }
+
                 ActiveSlot = ActiveWeaponSlot.Firearm;
                 _burstShotsRemaining = 0;
                 return true;
@@ -1055,7 +1100,7 @@ namespace ZSE.Core.Simulation
 
         public bool ShouldAttemptFire(bool triggerPressedThisFrame, bool triggerHeld)
         {
-            if (IsDead || IsReloading)
+            if (IsDead || (IsReloading && !CanInterruptReloadToFire))
             {
                 return false;
             }
@@ -1282,10 +1327,22 @@ namespace ZSE.Core.Simulation
             if (IsReloading)
             {
                 _burstShotsRemaining = 0;
-                ReloadRemainingSeconds -= dt;
-                if (ReloadRemainingSeconds <= 0f)
+                if (IsShotgunShellReload)
                 {
-                    CompleteReload();
+                    AdvanceShotgunReload(dt);
+                }
+                else
+                {
+                    ReloadRemainingSeconds -= dt;
+                    float progress = ReloadTotalDurationSeconds > 0.0001f
+                        ? Math.Clamp(1f - (ReloadRemainingSeconds / ReloadTotalDurationSeconds), 0f, 1f)
+                        : 1f;
+                    EmitPendingMagazineReloadStages(progress);
+                    if (ReloadRemainingSeconds <= 0f)
+                    {
+                        EmitPendingMagazineReloadStages(1f);
+                        CompleteReload();
+                    }
                 }
             }
 
@@ -1423,7 +1480,17 @@ namespace ZSE.Core.Simulation
 
             if (IsReloading)
             {
-                return FailedAttack(AttackFailureReason.Reloading);
+                if (!CanInterruptReloadToFire)
+                {
+                    return FailedAttack(AttackFailureReason.Reloading);
+                }
+
+                if (AttackCooldownRemaining > 0f)
+                {
+                    return FailedAttack(AttackFailureReason.Cooldown);
+                }
+
+                CancelReload();
             }
 
             if (AttackCooldownRemaining > 0f)
@@ -1559,9 +1626,33 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
+            ClearReloadState();
             IsReloading = true;
             _burstShotsRemaining = 0;
-            ReloadRemainingSeconds = Math.Max(0.25f, _firearmStats.ReloadSeconds);
+
+            if (IsActiveFirearmShotgun())
+            {
+                IsShotgunShellReload = true;
+                _shotgunReloadScale = ComputeShotgunReloadScale();
+                int shellsNeeded = Math.Max(1, Math.Min(ActiveFirearmMagazineCapacity - AmmoInMagazine, AmmoInReserve));
+                float startDur = ShotgunReloadStartSeconds * _shotgunReloadScale;
+                float insertDur = ShotgunReloadInsertShellSeconds * _shotgunReloadScale;
+                float pumpDur = ShotgunReloadEndPumpSeconds * _shotgunReloadScale;
+
+                ActiveShotgunReloadPhase = ShotgunReloadPhase.Start;
+                _shotgunPhaseDurationSeconds = startDur;
+                _shotgunPhaseRemainingSeconds = startDur;
+                ReloadTotalDurationSeconds = startDur + (shellsNeeded * insertDur) + pumpDur;
+                ReloadRemainingSeconds = ReloadTotalDurationSeconds;
+            }
+            else
+            {
+                IsShotgunShellReload = false;
+                ActiveShotgunReloadPhase = ShotgunReloadPhase.None;
+                ReloadTotalDurationSeconds = Math.Max(0.25f, _firearmStats.ReloadSeconds);
+                ReloadRemainingSeconds = ReloadTotalDurationSeconds;
+            }
+
             return true;
         }
 
@@ -1579,6 +1670,10 @@ namespace ZSE.Core.Simulation
             if (IsReloading && AmmoInReserve <= 0)
             {
                 CancelReload();
+            }
+            else if (IsReloading && IsShotgunShellReload)
+            {
+                RecomputeShotgunReloadRemaining();
             }
         }
 
@@ -1789,10 +1884,153 @@ namespace ZSE.Core.Simulation
             return current;
         }
 
+        private bool IsActiveFirearmShotgun()
+        {
+            return _firearmStats.WeaponClass == WeaponClass.Shotgun ||
+                   string.Equals(_firearmStats.WeaponId, "gun_shotgun_12g", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private float ComputeShotgunReloadScale()
+        {
+            float effectiveReload = Math.Max(0.25f, _firearmStats.ReloadSeconds);
+            return Math.Clamp(effectiveReload / BaseShotgunReloadSeconds, 0.20f, 4.0f);
+        }
+
+        private void EmitPendingMagazineReloadStages(float progress01)
+        {
+            if (!_magOutEmitted && progress01 >= MagazineReloadMagOutThreshold01)
+            {
+                _magOutEmitted = true;
+                EmitReloadStage(WeaponReloadFoleyStage.MagOut);
+            }
+
+            if (!_magInEmitted && progress01 >= MagazineReloadMagInThreshold01)
+            {
+                _magInEmitted = true;
+                EmitReloadStage(WeaponReloadFoleyStage.MagIn);
+            }
+
+            if (!_boltRackEmitted && progress01 >= MagazineReloadBoltRackThreshold01)
+            {
+                _boltRackEmitted = true;
+                EmitReloadStage(WeaponReloadFoleyStage.BoltRack);
+            }
+        }
+
+        private void AdvanceShotgunReload(float dt)
+        {
+            float remainingDt = Math.Max(0f, dt);
+            float insertDur = ShotgunReloadInsertShellSeconds * _shotgunReloadScale;
+            float pumpDur = ShotgunReloadEndPumpSeconds * _shotgunReloadScale;
+            int guard = 0;
+
+            while (IsReloading && IsShotgunShellReload && guard++ < 64)
+            {
+                if (_shotgunPhaseRemainingSeconds <= remainingDt + 1e-6f)
+                {
+                    float consumed = Math.Max(0f, _shotgunPhaseRemainingSeconds);
+                    remainingDt = Math.Max(0f, remainingDt - consumed);
+                    _shotgunPhaseRemainingSeconds = 0f;
+
+                    if (ActiveShotgunReloadPhase == ShotgunReloadPhase.Start)
+                    {
+                        if (AmmoInMagazine < ActiveFirearmMagazineCapacity && AmmoInReserve > 0)
+                        {
+                            ActiveShotgunReloadPhase = ShotgunReloadPhase.InsertShell;
+                            _shotgunPhaseDurationSeconds = insertDur;
+                            _shotgunPhaseRemainingSeconds = insertDur;
+                        }
+                        else
+                        {
+                            ActiveShotgunReloadPhase = ShotgunReloadPhase.EndPump;
+                            _shotgunPhaseDurationSeconds = pumpDur;
+                            _shotgunPhaseRemainingSeconds = pumpDur;
+                        }
+                    }
+                    else if (ActiveShotgunReloadPhase == ShotgunReloadPhase.InsertShell)
+                    {
+                        if (AmmoInMagazine < ActiveFirearmMagazineCapacity && AmmoInReserve > 0)
+                        {
+                            AmmoInMagazine++;
+                            AmmoInReserve--;
+                            ShotgunShellsInsertedThisReload++;
+                            EmitReloadStage(WeaponReloadFoleyStage.ShotgunShell);
+                        }
+
+                        if (AmmoInMagazine < ActiveFirearmMagazineCapacity && AmmoInReserve > 0)
+                        {
+                            ActiveShotgunReloadPhase = ShotgunReloadPhase.InsertShell;
+                            _shotgunPhaseDurationSeconds = insertDur;
+                            _shotgunPhaseRemainingSeconds = insertDur;
+                        }
+                        else
+                        {
+                            ActiveShotgunReloadPhase = ShotgunReloadPhase.EndPump;
+                            _shotgunPhaseDurationSeconds = pumpDur;
+                            _shotgunPhaseRemainingSeconds = pumpDur;
+                        }
+                    }
+                    else if (ActiveShotgunReloadPhase == ShotgunReloadPhase.EndPump)
+                    {
+                        EmitReloadStage(WeaponReloadFoleyStage.ShotgunPump);
+                        ClearReloadState();
+                        return;
+                    }
+
+                    if (remainingDt <= 1e-6f)
+                    {
+                        break;
+                    }
+                }
+                else
+                {
+                    _shotgunPhaseRemainingSeconds -= remainingDt;
+                    remainingDt = 0f;
+                    break;
+                }
+            }
+
+            if (IsReloading && IsShotgunShellReload)
+            {
+                RecomputeShotgunReloadRemaining();
+            }
+        }
+
+        private void RecomputeShotgunReloadRemaining()
+        {
+            float insertDur = ShotgunReloadInsertShellSeconds * _shotgunReloadScale;
+            float pumpDur = ShotgunReloadEndPumpSeconds * _shotgunReloadScale;
+            int remainingShells = Math.Max(0, Math.Min(ActiveFirearmMagazineCapacity - AmmoInMagazine, AmmoInReserve));
+
+            if (ActiveShotgunReloadPhase == ShotgunReloadPhase.Start)
+            {
+                ReloadRemainingSeconds = _shotgunPhaseRemainingSeconds + (remainingShells * insertDur) + pumpDur;
+            }
+            else if (ActiveShotgunReloadPhase == ShotgunReloadPhase.InsertShell)
+            {
+                int extraFullShells = Math.Max(0, remainingShells - 1);
+                ReloadRemainingSeconds = _shotgunPhaseRemainingSeconds + (extraFullShells * insertDur) + pumpDur;
+            }
+            else if (ActiveShotgunReloadPhase == ShotgunReloadPhase.EndPump)
+            {
+                ReloadRemainingSeconds = _shotgunPhaseRemainingSeconds;
+            }
+            else
+            {
+                ReloadRemainingSeconds = 0f;
+            }
+        }
+
+        private void EmitReloadStage(WeaponReloadFoleyStage stage)
+        {
+            int variant = _reloadStageVariantCounter;
+            _reloadStageVariantCounter = (_reloadStageVariantCounter + 1) & 0x7FFFFFFF;
+            ReloadStageTriggered?.Invoke(stage, variant);
+        }
+
         private void CompleteReload()
         {
-            IsReloading = false;
-            ReloadRemainingSeconds = 0f;
+            ClearReloadState();
 
             int needed = ActiveFirearmMagazineCapacity - AmmoInMagazine;
             int loaded = Math.Min(needed, AmmoInReserve);
@@ -1802,9 +2040,24 @@ namespace ZSE.Core.Simulation
 
         private void CancelReload()
         {
-            IsReloading = false;
-            ReloadRemainingSeconds = 0f;
+            ClearReloadState();
             _burstShotsRemaining = 0;
+        }
+
+        private void ClearReloadState()
+        {
+            IsReloading = false;
+            IsShotgunShellReload = false;
+            ActiveShotgunReloadPhase = ShotgunReloadPhase.None;
+            ReloadTotalDurationSeconds = 0f;
+            ReloadRemainingSeconds = 0f;
+            _shotgunPhaseDurationSeconds = 0f;
+            _shotgunPhaseRemainingSeconds = 0f;
+            _shotgunReloadScale = 1.0f;
+            ShotgunShellsInsertedThisReload = 0;
+            _magOutEmitted = false;
+            _magInEmitted = false;
+            _boltRackEmitted = false;
         }
 
         private NoiseEvent EmitNoise(

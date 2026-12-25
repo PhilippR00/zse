@@ -366,6 +366,29 @@ namespace ZSE.Core.Simulation
         }
     }
 
+    public readonly struct CoopParticipantReloadStageEvent
+    {
+        public ulong ClientId { get; }
+        public WeaponReloadFoleyStage Stage { get; }
+        public int VariantIndex { get; }
+        public int AmmoInMagAfter { get; }
+        public int AmmoReserveAfter { get; }
+
+        public CoopParticipantReloadStageEvent(
+            ulong clientId,
+            WeaponReloadFoleyStage stage,
+            int variantIndex,
+            int ammoInMagAfter,
+            int ammoReserveAfter)
+        {
+            ClientId = clientId;
+            Stage = stage;
+            VariantIndex = variantIndex;
+            AmmoInMagAfter = ammoInMagAfter;
+            AmmoReserveAfter = ammoReserveAfter;
+        }
+    }
+
     /// <summary>
     /// Host-authoritative state container for a single Co-op participant (up to 4 slots).
     /// </summary>
@@ -408,6 +431,31 @@ namespace ZSE.Core.Simulation
         public int BurstShotsRemaining { get; internal set; }
         public int AmmoInMag { get; internal set; }
         public int AmmoReserve { get; internal set; }
+        public bool IsReloading { get; internal set; }
+        public bool IsShotgunShellReload { get; internal set; }
+        public ShotgunReloadPhase ActiveShotgunReloadPhase { get; internal set; }
+        public float ReloadTotalDurationSeconds { get; internal set; }
+        public float ReloadRemainingSeconds { get; internal set; }
+        public float ReloadProgress01 => IsReloading && ReloadTotalDurationSeconds > 0.0001f
+            ? Math.Clamp(1f - (ReloadRemainingSeconds / ReloadTotalDurationSeconds), 0f, 1f)
+            : 0f;
+        public float ShotgunPhaseDurationSeconds { get; internal set; }
+        public float ShotgunPhaseRemainingSeconds { get; internal set; }
+        public float ShotgunReloadScale { get; internal set; } = 1.0f;
+        public int ShotgunShellsInsertedThisReload { get; internal set; }
+        internal bool ReloadMagOutEmitted { get; set; }
+        internal bool ReloadMagInEmitted { get; set; }
+        internal bool ReloadBoltRackEmitted { get; set; }
+        internal int ReloadStageVariantCounter { get; set; }
+
+        public bool IsUsingItem { get; internal set; }
+        public string UsingItemId { get; internal set; } = string.Empty;
+        public float UseDurationSeconds { get; internal set; }
+        public float UseRemainingSeconds { get; internal set; }
+        public float UseProgress01 => IsUsingItem && UseDurationSeconds > 0.0001f
+            ? Math.Clamp(1f - (UseRemainingSeconds / UseDurationSeconds), 0f, 1f)
+            : 0f;
+
         public int Kills { get; internal set; }
 
         public PlayerSurvivalState Survival { get; }
@@ -745,32 +793,13 @@ namespace ZSE.Core.Simulation
         {
             feedbackDe = string.Empty;
             CoopRaidParticipantState p = GetParticipant(clientId);
-            if (p == null || !p.CanMoveAndAct || p.Loadout == null)
+            if (!TryValidateConsumableItem(p, itemId, out ItemDefinition def, out feedbackDe))
             {
-                feedbackDe = "Aktion nicht möglich.";
-                return false;
-            }
-
-            if (string.IsNullOrWhiteSpace(itemId) || !_itemsConfig.TryGetItem(itemId.Trim(), out ItemDefinition def) || !def.IsUsableInRaid)
-            {
-                feedbackDe = "Gegenstand ist im Raid nicht direkt benutzbar.";
-                return false;
-            }
-
-            if (p.Loadout.GetTotalCount(def.Id) <= 0)
-            {
-                feedbackDe = $"Kein {def.DisplayName} im Inventar.";
                 return false;
             }
 
             if (def.CuresInfection)
             {
-                if (p.Infection == null || !p.Infection.IsInfected)
-                {
-                    feedbackDe = "Keine aktive Infektion vorhanden.";
-                    return false;
-                }
-
                 if (!p.Loadout.TryConsumeItemFromAnyContainer(def.Id, 1))
                 {
                     feedbackDe = $"Kein {def.DisplayName} im Inventar.";
@@ -797,38 +826,7 @@ namespace ZSE.Core.Simulation
             }
 
             PlayerProgressionModifiers mods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
-            bool isBleeding = p.Survival != null && p.Survival.IsBleeding;
             bool effectiveStopsBleeding = def.StopsBleeding || (mods.MedkitCuresBleeding && def.Category == ItemCategory.Medical && def.HealHp > 0);
-            bool canHeal = def.HealHp > 0 && p.Health < p.MaxHealth - 0.01f;
-            bool canEat = def.RestoreHunger > 0f && p.Survival != null && p.Survival.Hunger < p.Survival.Config.MaxHunger - 0.5f;
-            bool canDrink = def.RestoreThirst > 0f && p.Survival != null && p.Survival.Thirst < p.Survival.Config.MaxThirst - 0.5f;
-            bool useful = (effectiveStopsBleeding && isBleeding) || canHeal || canEat || canDrink;
-
-            if (!useful)
-            {
-                if (effectiveStopsBleeding && !isBleeding && def.HealHp <= 0)
-                {
-                    feedbackDe = "Keine aktive Blutung.";
-                }
-                else if (def.HealHp > 0)
-                {
-                    feedbackDe = "Gesundheit ist bereits am Maximum.";
-                }
-                else if (def.RestoreHunger > 0f)
-                {
-                    feedbackDe = "Du bist bereits satt.";
-                }
-                else if (def.RestoreThirst > 0f)
-                {
-                    feedbackDe = "Kein Durst vorhanden.";
-                }
-                else
-                {
-                    feedbackDe = "Aktuell nicht erforderlich.";
-                }
-
-                return false;
-            }
 
             if (!p.Loadout.TryConsumeItemFromAnyContainer(def.Id, 1))
             {
@@ -884,6 +882,165 @@ namespace ZSE.Core.Simulation
             else
             {
                 feedbackDe = $"{def.DisplayName} verwendet.";
+            }
+
+            return true;
+        }
+
+        public bool TryStartTimedConsumableItem(ulong clientId, string itemId, out string feedbackDe)
+        {
+            feedbackDe = string.Empty;
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p != null && p.IsUsingItem)
+            {
+                feedbackDe = "Anwendung läuft bereits...";
+                return false;
+            }
+
+            if (!TryValidateConsumableItem(p, itemId, out ItemDefinition def, out feedbackDe))
+            {
+                return false;
+            }
+
+            PlayerProgressionModifiers mods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
+            float effectiveDuration = def.UseDurationSeconds * mods.ItemUseDurationMultiplier;
+            if (effectiveDuration <= 0.001f)
+            {
+                return TryUseConsumableItem(clientId, def.Id, out feedbackDe);
+            }
+
+            ClearParticipantReloadState(p);
+            p.IsUsingItem = true;
+            p.UsingItemId = def.Id;
+            p.UseDurationSeconds = effectiveDuration;
+            p.UseRemainingSeconds = effectiveDuration;
+            feedbackDe = $"{def.DisplayName} wird angewendet...";
+            return true;
+        }
+
+        public bool CancelActiveItemUse(ulong clientId)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || !p.IsUsingItem)
+            {
+                return false;
+            }
+
+            ClearParticipantItemUseState(p);
+            return true;
+        }
+
+        public int TickParticipantItemUses(double deltaSeconds, List<string> completedFeedbackOut = null)
+        {
+            completedFeedbackOut?.Clear();
+            double safeDt = SimMath.SanitizeDelta(deltaSeconds);
+            if (safeDt <= 0.0)
+            {
+                return 0;
+            }
+
+            float dt = (float)safeDt;
+            int completed = 0;
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                CoopRaidParticipantState p = _participants[i];
+                if (p == null || !p.IsUsingItem)
+                {
+                    continue;
+                }
+
+                if (!p.CanMoveAndAct)
+                {
+                    ClearParticipantItemUseState(p);
+                    continue;
+                }
+
+                p.UseRemainingSeconds = Math.Max(0f, p.UseRemainingSeconds - dt);
+                if (p.UseRemainingSeconds <= 0f)
+                {
+                    string itemId = p.UsingItemId;
+                    ClearParticipantItemUseState(p);
+                    if (TryUseConsumableItem(p.ClientId, itemId, out string fb))
+                    {
+                        completed++;
+                        completedFeedbackOut?.Add(fb);
+                    }
+                }
+            }
+
+            return completed;
+        }
+
+        private bool TryValidateConsumableItem(
+            CoopRaidParticipantState p,
+            string itemId,
+            out ItemDefinition def,
+            out string feedbackDe)
+        {
+            def = null;
+            feedbackDe = string.Empty;
+
+            if (p == null || !p.CanMoveAndAct || p.Loadout == null)
+            {
+                feedbackDe = "Aktion nicht möglich.";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(itemId) || !_itemsConfig.TryGetItem(itemId.Trim(), out def) || !def.IsUsableInRaid)
+            {
+                feedbackDe = "Gegenstand ist im Raid nicht direkt benutzbar.";
+                return false;
+            }
+
+            if (p.Loadout.GetTotalCount(def.Id) <= 0)
+            {
+                feedbackDe = $"Kein {def.DisplayName} im Inventar.";
+                return false;
+            }
+
+            if (def.CuresInfection)
+            {
+                if (p.Infection == null || !p.Infection.IsInfected)
+                {
+                    feedbackDe = "Keine aktive Infektion vorhanden.";
+                    return false;
+                }
+
+                return true;
+            }
+
+            PlayerProgressionModifiers mods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
+            bool isBleeding = p.Survival != null && p.Survival.IsBleeding;
+            bool effectiveStopsBleeding = def.StopsBleeding || (mods.MedkitCuresBleeding && def.Category == ItemCategory.Medical && def.HealHp > 0);
+            bool canHeal = def.HealHp > 0 && p.Health < p.MaxHealth - 0.01f;
+            bool canEat = def.RestoreHunger > 0f && p.Survival != null && p.Survival.Hunger < p.Survival.Config.MaxHunger - 0.5f;
+            bool canDrink = def.RestoreThirst > 0f && p.Survival != null && p.Survival.Thirst < p.Survival.Config.MaxThirst - 0.5f;
+            bool useful = (effectiveStopsBleeding && isBleeding) || canHeal || canEat || canDrink;
+
+            if (!useful)
+            {
+                if (effectiveStopsBleeding && !isBleeding && def.HealHp <= 0)
+                {
+                    feedbackDe = "Keine aktive Blutung.";
+                }
+                else if (def.HealHp > 0)
+                {
+                    feedbackDe = "Gesundheit ist bereits am Maximum.";
+                }
+                else if (def.RestoreHunger > 0f)
+                {
+                    feedbackDe = "Du bist bereits satt.";
+                }
+                else if (def.RestoreThirst > 0f)
+                {
+                    feedbackDe = "Kein Durst vorhanden.";
+                }
+                else
+                {
+                    feedbackDe = "Aktuell nicht erforderlich.";
+                }
+
+                return false;
             }
 
             return true;
@@ -1006,6 +1163,8 @@ namespace ZSE.Core.Simulation
 
             p.Health = 0f;
             CancelReviveForRescuer(clientId);
+            ClearParticipantReloadState(p);
+            ClearParticipantItemUseState(p);
 
             if (IsSoloSession)
             {
@@ -1789,6 +1948,8 @@ namespace ZSE.Core.Simulation
             }
 
             CancelReviveForRescuer(clientId);
+            ClearParticipantReloadState(p);
+            ClearParticipantItemUseState(p);
             p.ExtractionState?.CancelExtraction();
             p.LifeState = PlayerLifeState.Extracted;
             p.BleedoutRemainingSeconds = 0f;
@@ -1814,6 +1975,8 @@ namespace ZSE.Core.Simulation
             }
 
             CancelReviveForRescuer(clientId);
+            ClearParticipantReloadState(p);
+            ClearParticipantItemUseState(p);
             p.ExtractionState?.CancelExtraction();
             p.Health = 0f;
             p.LifeState = PlayerLifeState.Dead;
@@ -1838,6 +2001,8 @@ namespace ZSE.Core.Simulation
             }
 
             CancelReviveForRescuer(clientId);
+            ClearParticipantReloadState(p);
+            ClearParticipantItemUseState(p);
             if (!p.IsFinished)
             {
                 p.Health = 0f;
@@ -1887,12 +2052,14 @@ namespace ZSE.Core.Simulation
 
             if (!string.Equals(prevFirearm, p.ActiveFirearmWeaponId, StringComparison.Ordinal))
             {
+                ClearParticipantReloadState(p);
                 p.ActiveFireMode = ResolveDefaultFireMode(p.ActiveFirearmWeaponId, weaponCatalog);
                 p.NextAllowedAttackTimeSeconds = 0.0;
                 p.BurstShotsRemaining = 0;
             }
             else if (prevSlot != equippedWeaponIndex)
             {
+                ClearParticipantReloadState(p);
                 p.BurstShotsRemaining = 0;
             }
 
@@ -2101,6 +2268,307 @@ namespace ZSE.Core.Simulation
             }
 
             return WeaponFireMode.Semi;
+        }
+
+        public bool TryStartParticipantReload(ulong clientId, WeaponCatalogConfig weaponCatalog = null)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || !p.CanMoveAndAct || p.EquippedWeaponIndex != 1 || p.IsReloading || p.IsUsingItem || p.AmmoReserve <= 0)
+            {
+                return false;
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+            WeaponStatsSnapshot snap = catalog.BuildWeaponStatsSnapshot(
+                p.ActiveFirearmWeaponId,
+                p.ActiveAttachments,
+                p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity);
+            int magCap = Math.Max(1, snap.MagazineCapacity);
+            if (p.AmmoInMag >= magCap)
+            {
+                return false;
+            }
+
+            ClearParticipantReloadState(p);
+            p.IsReloading = true;
+            p.BurstShotsRemaining = 0;
+
+            bool isShotgun = snap.WeaponClass == WeaponClass.Shotgun ||
+                             string.Equals(snap.WeaponId, "gun_shotgun_12g", StringComparison.OrdinalIgnoreCase);
+            if (isShotgun)
+            {
+                float scale = Math.Clamp(Math.Max(0.25f, snap.ReloadSeconds) / PlayerCombatState.BaseShotgunReloadSeconds, 0.20f, 4.0f);
+                int shellsNeeded = Math.Max(1, Math.Min(magCap - p.AmmoInMag, p.AmmoReserve));
+                float startDur = PlayerCombatState.ShotgunReloadStartSeconds * scale;
+                float insertDur = PlayerCombatState.ShotgunReloadInsertShellSeconds * scale;
+                float pumpDur = PlayerCombatState.ShotgunReloadEndPumpSeconds * scale;
+
+                p.IsShotgunShellReload = true;
+                p.ShotgunReloadScale = scale;
+                p.ActiveShotgunReloadPhase = ShotgunReloadPhase.Start;
+                p.ShotgunPhaseDurationSeconds = startDur;
+                p.ShotgunPhaseRemainingSeconds = startDur;
+                p.ReloadTotalDurationSeconds = startDur + (shellsNeeded * insertDur) + pumpDur;
+                p.ReloadRemainingSeconds = p.ReloadTotalDurationSeconds;
+            }
+            else
+            {
+                p.IsShotgunShellReload = false;
+                p.ActiveShotgunReloadPhase = ShotgunReloadPhase.None;
+                p.ReloadTotalDurationSeconds = Math.Max(0.25f, snap.ReloadSeconds);
+                p.ReloadRemainingSeconds = p.ReloadTotalDurationSeconds;
+            }
+
+            return true;
+        }
+
+        public bool CancelParticipantReload(ulong clientId)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || !p.IsReloading)
+            {
+                return false;
+            }
+
+            ClearParticipantReloadState(p);
+            p.BurstShotsRemaining = 0;
+            return true;
+        }
+
+        public bool TryInterruptParticipantShotgunReloadForFire(ulong clientId)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || !p.CanMoveAndAct || !p.IsReloading || !p.IsShotgunShellReload || p.EquippedWeaponIndex != 1 || p.AmmoInMag < 1)
+            {
+                return false;
+            }
+
+            ClearParticipantReloadState(p);
+            p.BurstShotsRemaining = 0;
+            return true;
+        }
+
+        public int TickParticipantReloads(
+            double deltaSeconds,
+            WeaponCatalogConfig weaponCatalog = null,
+            List<CoopParticipantReloadStageEvent> stageEventsOut = null)
+        {
+            stageEventsOut?.Clear();
+            double safeDt = SimMath.SanitizeDelta(deltaSeconds);
+            if (safeDt <= 0.0)
+            {
+                return 0;
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+            float dt = (float)safeDt;
+            int completed = 0;
+
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                CoopRaidParticipantState p = _participants[i];
+                if (p == null || !p.IsReloading)
+                {
+                    continue;
+                }
+
+                if (!p.CanMoveAndAct || p.EquippedWeaponIndex != 1)
+                {
+                    ClearParticipantReloadState(p);
+                    continue;
+                }
+
+                WeaponStatsSnapshot snap = catalog.BuildWeaponStatsSnapshot(
+                    p.ActiveFirearmWeaponId,
+                    p.ActiveAttachments,
+                    p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity);
+                int magCap = Math.Max(1, snap.MagazineCapacity);
+
+                if (p.IsShotgunShellReload)
+                {
+                    if (AdvanceParticipantShotgunReload(p, magCap, dt, stageEventsOut))
+                    {
+                        completed++;
+                    }
+                }
+                else
+                {
+                    p.ReloadRemainingSeconds -= dt;
+                    float progress = p.ReloadTotalDurationSeconds > 0.0001f
+                        ? Math.Clamp(1f - (p.ReloadRemainingSeconds / p.ReloadTotalDurationSeconds), 0f, 1f)
+                        : 1f;
+                    EmitPendingParticipantMagStages(p, progress, stageEventsOut);
+
+                    if (p.ReloadRemainingSeconds <= 0f)
+                    {
+                        EmitPendingParticipantMagStages(p, 1f, stageEventsOut);
+                        int needed = Math.Max(0, magCap - p.AmmoInMag);
+                        int loaded = Math.Min(needed, p.AmmoReserve);
+                        p.AmmoInMag += loaded;
+                        p.AmmoReserve -= loaded;
+                        ClearParticipantReloadState(p);
+                        completed++;
+                    }
+                }
+            }
+
+            return completed;
+        }
+
+        private static bool AdvanceParticipantShotgunReload(
+            CoopRaidParticipantState p,
+            int magCap,
+            float dt,
+            List<CoopParticipantReloadStageEvent> stageEventsOut)
+        {
+            float remainingDt = Math.Max(0f, dt);
+            float insertDur = PlayerCombatState.ShotgunReloadInsertShellSeconds * p.ShotgunReloadScale;
+            float pumpDur = PlayerCombatState.ShotgunReloadEndPumpSeconds * p.ShotgunReloadScale;
+            int guard = 0;
+
+            while (p.IsReloading && p.IsShotgunShellReload && guard++ < 64)
+            {
+                if (p.ShotgunPhaseRemainingSeconds <= remainingDt + 1e-6f)
+                {
+                    float consumed = Math.Max(0f, p.ShotgunPhaseRemainingSeconds);
+                    remainingDt = Math.Max(0f, remainingDt - consumed);
+                    p.ShotgunPhaseRemainingSeconds = 0f;
+
+                    if (p.ActiveShotgunReloadPhase == ShotgunReloadPhase.Start)
+                    {
+                        if (p.AmmoInMag < magCap && p.AmmoReserve > 0)
+                        {
+                            p.ActiveShotgunReloadPhase = ShotgunReloadPhase.InsertShell;
+                            p.ShotgunPhaseDurationSeconds = insertDur;
+                            p.ShotgunPhaseRemainingSeconds = insertDur;
+                        }
+                        else
+                        {
+                            p.ActiveShotgunReloadPhase = ShotgunReloadPhase.EndPump;
+                            p.ShotgunPhaseDurationSeconds = pumpDur;
+                            p.ShotgunPhaseRemainingSeconds = pumpDur;
+                        }
+                    }
+                    else if (p.ActiveShotgunReloadPhase == ShotgunReloadPhase.InsertShell)
+                    {
+                        if (p.AmmoInMag < magCap && p.AmmoReserve > 0)
+                        {
+                            p.AmmoInMag++;
+                            p.AmmoReserve--;
+                            p.ShotgunShellsInsertedThisReload++;
+                            EmitParticipantReloadStage(p, WeaponReloadFoleyStage.ShotgunShell, stageEventsOut);
+                        }
+
+                        if (p.AmmoInMag < magCap && p.AmmoReserve > 0)
+                        {
+                            p.ActiveShotgunReloadPhase = ShotgunReloadPhase.InsertShell;
+                            p.ShotgunPhaseDurationSeconds = insertDur;
+                            p.ShotgunPhaseRemainingSeconds = insertDur;
+                        }
+                        else
+                        {
+                            p.ActiveShotgunReloadPhase = ShotgunReloadPhase.EndPump;
+                            p.ShotgunPhaseDurationSeconds = pumpDur;
+                            p.ShotgunPhaseRemainingSeconds = pumpDur;
+                        }
+                    }
+                    else if (p.ActiveShotgunReloadPhase == ShotgunReloadPhase.EndPump)
+                    {
+                        EmitParticipantReloadStage(p, WeaponReloadFoleyStage.ShotgunPump, stageEventsOut);
+                        ClearParticipantReloadState(p);
+                        return true;
+                    }
+
+                    if (remainingDt <= 1e-6f)
+                    {
+                        break;
+                    }
+                }
+                else
+                {
+                    p.ShotgunPhaseRemainingSeconds -= remainingDt;
+                    remainingDt = 0f;
+                    break;
+                }
+            }
+
+            if (p.IsReloading && p.IsShotgunShellReload)
+            {
+                int remainingShells = Math.Max(0, Math.Min(magCap - p.AmmoInMag, p.AmmoReserve));
+                if (p.ActiveShotgunReloadPhase == ShotgunReloadPhase.Start)
+                {
+                    p.ReloadRemainingSeconds = p.ShotgunPhaseRemainingSeconds + (remainingShells * insertDur) + pumpDur;
+                }
+                else if (p.ActiveShotgunReloadPhase == ShotgunReloadPhase.InsertShell)
+                {
+                    int extraFullShells = Math.Max(0, remainingShells - 1);
+                    p.ReloadRemainingSeconds = p.ShotgunPhaseRemainingSeconds + (extraFullShells * insertDur) + pumpDur;
+                }
+                else if (p.ActiveShotgunReloadPhase == ShotgunReloadPhase.EndPump)
+                {
+                    p.ReloadRemainingSeconds = p.ShotgunPhaseRemainingSeconds;
+                }
+            }
+
+            return false;
+        }
+
+        private static void EmitPendingParticipantMagStages(
+            CoopRaidParticipantState p,
+            float progress01,
+            List<CoopParticipantReloadStageEvent> stageEventsOut)
+        {
+            if (!p.ReloadMagOutEmitted && progress01 >= PlayerCombatState.MagazineReloadMagOutThreshold01)
+            {
+                p.ReloadMagOutEmitted = true;
+                EmitParticipantReloadStage(p, WeaponReloadFoleyStage.MagOut, stageEventsOut);
+            }
+
+            if (!p.ReloadMagInEmitted && progress01 >= PlayerCombatState.MagazineReloadMagInThreshold01)
+            {
+                p.ReloadMagInEmitted = true;
+                EmitParticipantReloadStage(p, WeaponReloadFoleyStage.MagIn, stageEventsOut);
+            }
+
+            if (!p.ReloadBoltRackEmitted && progress01 >= PlayerCombatState.MagazineReloadBoltRackThreshold01)
+            {
+                p.ReloadBoltRackEmitted = true;
+                EmitParticipantReloadStage(p, WeaponReloadFoleyStage.BoltRack, stageEventsOut);
+            }
+        }
+
+        private static void EmitParticipantReloadStage(
+            CoopRaidParticipantState p,
+            WeaponReloadFoleyStage stage,
+            List<CoopParticipantReloadStageEvent> stageEventsOut)
+        {
+            int variant = p.ReloadStageVariantCounter;
+            p.ReloadStageVariantCounter = (p.ReloadStageVariantCounter + 1) & 0x7FFFFFFF;
+            stageEventsOut?.Add(new CoopParticipantReloadStageEvent(p.ClientId, stage, variant, p.AmmoInMag, p.AmmoReserve));
+        }
+
+        private static void ClearParticipantReloadState(CoopRaidParticipantState p)
+        {
+            p.IsReloading = false;
+            p.IsShotgunShellReload = false;
+            p.ActiveShotgunReloadPhase = ShotgunReloadPhase.None;
+            p.ReloadTotalDurationSeconds = 0f;
+            p.ReloadRemainingSeconds = 0f;
+            p.ShotgunPhaseDurationSeconds = 0f;
+            p.ShotgunPhaseRemainingSeconds = 0f;
+            p.ShotgunReloadScale = 1.0f;
+            p.ShotgunShellsInsertedThisReload = 0;
+            p.ReloadMagOutEmitted = false;
+            p.ReloadMagInEmitted = false;
+            p.ReloadBoltRackEmitted = false;
+        }
+
+        private static void ClearParticipantItemUseState(CoopRaidParticipantState p)
+        {
+            p.IsUsingItem = false;
+            p.UsingItemId = string.Empty;
+            p.UseDurationSeconds = 0f;
+            p.UseRemainingSeconds = 0f;
         }
 
         public bool UpdateAmmoAndSurvival(

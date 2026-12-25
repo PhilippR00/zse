@@ -158,6 +158,7 @@
                 <ui:VisualElement name="controls-help-panel" class="hud-card controls-help-panel hidden" picking-mode="Ignore">
                     <ui:Label text="STEUERUNG · [F1] AUSBLENDEN" class="hud-caption controls-help-title" />
                     <ui:Label text="WASD Laufen · SHIFT Sprint · SPACE Springen · C Ducken" class="control-line" />
+                    <ui:Label text="Q / E Lehnen · RMB Zielen · SHIFT (ADS) Atem" class="control-line" />
                     <ui:Label text="1 Nahkampf · 2 Waffe · R Laden · X Feuermodus · LMB" class="control-line" />
                     <ui:Label text="TAB / I Inventar · J Aufträge · E Looten · F Lampe" class="control-line" />
                     <ui:Label text="B Verband · V Medkit · H Gegenmittel" class="control-line" />
@@ -172,8 +173,23 @@
             <ui:VisualElement name="squad-status-list" class="squad-status-list" picking-mode="Ignore" />
         </ui:VisualElement>
 
-        <!-- CENTER CROSSHAIR, HITMARKER & MELEE RANGE INDICATOR -->
+        <!-- CENTER CROSSHAIR, DIRECTIONAL DAMAGE, HITMARKER & MELEE RANGE INDICATOR -->
         <ui:VisualElement name="crosshair-overlay" class="crosshair-overlay" picking-mode="Ignore">
+            <ui:VisualElement name="damage-indicator-0" class="damage-indicator-slot hidden" picking-mode="Ignore">
+                <ui:VisualElement class="damage-indicator-glow" picking-mode="Ignore" />
+                <ui:VisualElement class="damage-indicator-arc" picking-mode="Ignore" />
+                <ui:VisualElement class="damage-indicator-pip" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="damage-indicator-1" class="damage-indicator-slot hidden" picking-mode="Ignore">
+                <ui:VisualElement class="damage-indicator-glow" picking-mode="Ignore" />
+                <ui:VisualElement class="damage-indicator-arc" picking-mode="Ignore" />
+                <ui:VisualElement class="damage-indicator-pip" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="damage-indicator-2" class="damage-indicator-slot hidden" picking-mode="Ignore">
+                <ui:VisualElement class="damage-indicator-glow" picking-mode="Ignore" />
+                <ui:VisualElement class="damage-indicator-arc" picking-mode="Ignore" />
+                <ui:VisualElement class="damage-indicator-pip" picking-mode="Ignore" />
+            </ui:VisualElement>
             <ui:VisualElement name="crosshair-reticle" class="crosshair-reticle" picking-mode="Ignore">
                 <ui:VisualElement name="crosshair-top" class="crosshair-tick crosshair-tick-v crosshair-top" picking-mode="Ignore" />
                 <ui:VisualElement name="crosshair-bottom" class="crosshair-tick crosshair-tick-v crosshair-bottom" picking-mode="Ignore" />
@@ -196,6 +212,12 @@
             </ui:VisualElement>
             <ui:Label name="melee-range-badge" text="NAHKAMPF-TREFFERBEREICH" class="melee-range-badge hidden" picking-mode="Ignore" />
             <ui:Label name="scope-zoom-indicator" text="" class="scope-zoom-indicator hidden" picking-mode="Ignore" />
+            <ui:VisualElement name="breath-hold-container" class="breath-hold-container hidden" picking-mode="Ignore">
+                <ui:Label name="breath-hold-label" text="[SHIFT] ATEM" class="breath-hold-label" picking-mode="Ignore" />
+                <ui:VisualElement name="breath-hold-bar-track" class="breath-hold-bar-track" picking-mode="Ignore">
+                    <ui:VisualElement name="breath-hold-bar-fill" class="breath-hold-bar-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <!-- BOTTOM BAR: Vitals & Survival (Left) + Weapon & Ammo (Right) -->

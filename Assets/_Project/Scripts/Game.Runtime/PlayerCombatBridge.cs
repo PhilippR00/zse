@@ -99,6 +99,15 @@ namespace ZSE.Game.Runtime
         private float _activeRecoilScale = 1.0f;
         private ZseCombatAndWorldVfx _cachedVfx;
         private ZseProceduralAudio _cachedAudio;
+        private ZseAmbientAndFoleyController _cachedAmbientAndFoley;
+        private readonly FpWeaponMotionState _weaponMotionState = new FpWeaponMotionState();
+        private readonly WeaponSwayAndBreathState _swayState = new WeaponSwayAndBreathState();
+        private WeaponSwayStepResult _lastSwayResult = new WeaponSwayStepResult(0f, 0f, 0f, 1f, false, false, false, false, false);
+        private float _itemUseLowerBlend01;
+        private bool _isItemUseActive;
+        private bool? _breathHoldOverrideForTests;
+        private bool _externalIsBleeding;
+        private float _externalHpRatio01 = 1f;
         private float _bobPhase;
         private bool _isMovingForBob;
         private bool _isSprintingForBob;
@@ -237,6 +246,87 @@ namespace ZSE.Game.Runtime
 
         public Transform ActiveWeaponPivot => _weaponPivot;
         public FpWeaponArmsController FpArmsController => _fpArmsController;
+        public FpWeaponMotionState WeaponMotionState => _weaponMotionState;
+        public bool IsDrawingWeapon => _weaponMotionState.IsDrawing;
+        public bool EnforceDrawFireGuard
+        {
+            get => _weaponMotionState.EnforceDrawFireGuard;
+            set => _weaponMotionState.EnforceDrawFireGuard = value;
+        }
+        public float ItemUseLowerBlend01 => _itemUseLowerBlend01;
+        public bool IsItemUseActive => _isItemUseActive;
+        public WeaponSwayAndBreathState SwayAndBreathState => _swayState;
+        public WeaponSwayStepResult LastSwayResult => _lastSwayResult;
+        public bool IsHoldingBreath => _lastSwayResult.IsHoldingBreath;
+        public bool IsBreathExhausted => _lastSwayResult.IsExhaustedRecovering;
+        public float BreathRatio01 => _lastSwayResult.BreathRatio01;
+        public bool ShouldShowBreathHud => _lastSwayResult.ShouldShowBreathHud;
+        public int ReloadStageAudioPlayCount { get; private set; }
+        public WeaponReloadFoleyStage LastPlayedReloadStage { get; private set; }
+
+        public void CompleteWeaponDrawImmediately()
+        {
+            bool needsSwap = _weaponMotionState.IsDrawing && !_weaponMotionState.HasSwappedVisualModelThisSwitch;
+            _weaponMotionState.Reset();
+            if (needsSwap)
+            {
+                SyncWeaponVisuals();
+            }
+        }
+
+        public void SetItemUseActive(bool isUsingItem)
+        {
+            _isItemUseActive = isUsingItem;
+            if (isUsingItem)
+            {
+                _adsBlend01 = 0f;
+                _isAdsActive = false;
+                _adsToggleActive = false;
+                _clientBurstShotsRemaining = 0;
+            }
+        }
+
+        public void SetBreathHoldInputOverrideForTests(bool? holdBreath)
+        {
+            _breathHoldOverrideForTests = holdBreath;
+        }
+
+        public void SetExternalSwayContext(bool isBleeding, float hpRatio01)
+        {
+            _externalIsBleeding = isBleeding;
+            _externalHpRatio01 = (float.IsNaN(hpRatio01) || float.IsInfinity(hpRatio01))
+                ? 1f
+                : Mathf.Clamp01(hpRatio01);
+        }
+
+        public void PlayReloadStageAudioFromNetwork(WeaponReloadFoleyStage stage, int variantIndex = 0)
+        {
+            PlayReloadStageAudioInternal(stage, variantIndex);
+        }
+
+        public Vector3 ApplySwayToAimDirection(Vector3 baseAimDirection)
+        {
+            Vector3 dir = baseAimDirection.sqrMagnitude > 0.0001f ? baseAimDirection.normalized : transform.forward;
+            if (_adsBlend01 <= 0.001f ||
+                _combatState == null ||
+                _combatState.ActiveSlot != ActiveWeaponSlot.Firearm ||
+                !_combatState.HasFirearm)
+            {
+                return dir;
+            }
+
+            float pitch = _lastSwayResult.PitchOffsetDegrees;
+            float yaw = _lastSwayResult.YawOffsetDegrees;
+            if (Mathf.Abs(pitch) <= 0.0001f && Mathf.Abs(yaw) <= 0.0001f)
+            {
+                return dir;
+            }
+
+            Transform basis = _weaponPivot != null && _weaponPivot.parent != null ? _weaponPivot.parent : transform;
+            Vector3 localDir = basis.InverseTransformDirection(dir);
+            Vector3 swayedLocal = Quaternion.Euler(pitch, yaw, 0f) * localDir;
+            return basis.TransformDirection(swayedLocal).normalized;
+        }
 
         /// <summary>
         /// BUG-066: Hides or restores both the active weapon pivot and the First-Person arms rig
@@ -464,7 +554,26 @@ namespace ZSE.Game.Runtime
                 _afterSmokeTimer = 0f;
             }
 
+            _weaponMotionState.Tick(dt);
+            if (_weaponMotionState.ShouldSwapVisualModel)
+            {
+                _weaponMotionState.ConsumeSwapSignal();
+                SyncWeaponVisuals();
+                ZseAmbientAndFoleyController foley = ResolveAmbientAndFoley();
+                if (foley != null)
+                {
+                    foley.PlayWeaponEquip(_weaponMotionState.IsCurrentSwitchHeavy);
+                }
+                else
+                {
+                    ResolveAudio()?.PlayReloadClick();
+                }
+            }
+
+            _itemUseLowerBlend01 = ItemUseMovementRules.StepWeaponLowerBlend(_itemUseLowerBlend01, _isItemUseActive, dt);
+
             UpdateAimDownSights(dt);
+            StepWeaponSwayAndBreath(dt);
             UpdateWeaponAnimation(dt);
             if (_fpArmsController != null && _fpArmsController.IsArmsVisible)
             {
@@ -716,6 +825,7 @@ namespace ZSE.Game.Runtime
             }
 
             _combatState.SwapActiveWeaponInRaid(loadout, swappedSlot, _weaponCatalog, switchToSwappedSlot);
+            _weaponMotionState.Reset();
             _clientBurstShotsRemaining = 0;
             _clientAutoFireCooldown = 0f;
             _hasPendingClientFireMode = false;
@@ -781,6 +891,11 @@ namespace ZSE.Game.Runtime
         public bool TryRequestJump()
         {
             EnsureInitialized();
+            if (ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive))
+            {
+                return false;
+            }
+
             Vector3 footPos = ResolveFootWorldPosition();
 
             if (!IsAuthority)
@@ -941,6 +1056,12 @@ namespace ZSE.Game.Runtime
         public void HandleAttackInput(Vector3 aimDirection, bool triggerPressedThisFrame, bool triggerHeld)
         {
             EnsureInitialized();
+            if (ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive) || !_weaponMotionState.CanFireOrAds)
+            {
+                _clientBurstShotsRemaining = 0;
+                return;
+            }
+
             if (IsAuthority)
             {
                 if (_combatState.ShouldAttemptFire(triggerPressedThisFrame, triggerHeld))
@@ -951,7 +1072,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (_combatState.IsDead || _combatState.IsReloading)
+            if (_combatState.IsDead || (_combatState.IsReloading && !_combatState.CanInterruptReloadToFire))
             {
                 _clientBurstShotsRemaining = 0;
                 return;
@@ -1023,9 +1144,10 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        public bool RequestSwitchWeapon(ActiveWeaponSlot slot)
+        public bool RequestSwitchWeapon(ActiveWeaponSlot slot, bool animateDraw = false)
         {
             EnsureInitialized();
+            ActiveWeaponSlot previousSlot = _combatState.ActiveSlot;
             if (!IsAuthority)
             {
                 RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
@@ -1045,8 +1167,21 @@ namespace ZSE.Game.Runtime
                         {
                             _adsBlend01 = 0f;
                             _isAdsActive = false;
+                            _adsToggleActive = false;
                         }
-                        SyncWeaponVisuals();
+
+                        ActiveWeaponSlot resolvedClientSlot = _combatState.ActiveSlot;
+                        if (animateDraw && previousSlot != resolvedClientSlot)
+                        {
+                            BeginWeaponSwitchAnimation(previousSlot, resolvedClientSlot);
+                            WeaponStateChanged?.Invoke();
+                        }
+                        else
+                        {
+                            _weaponMotionState.Reset();
+                            SyncWeaponVisuals();
+                        }
+
                         return true;
                     }
                 }
@@ -1060,17 +1195,51 @@ namespace ZSE.Game.Runtime
                 {
                     _adsBlend01 = 0f;
                     _isAdsActive = false;
+                    _adsToggleActive = false;
                 }
 
-                SyncWeaponVisuals();
+                ActiveWeaponSlot resolvedHostSlot = _combatState.ActiveSlot;
+                if (animateDraw && previousSlot != resolvedHostSlot)
+                {
+                    BeginWeaponSwitchAnimation(previousSlot, resolvedHostSlot);
+                    WeaponStateChanged?.Invoke();
+                }
+                else
+                {
+                    _weaponMotionState.Reset();
+                    SyncWeaponVisuals();
+                }
             }
 
             return switched;
         }
 
+        private void BeginWeaponSwitchAnimation(ActiveWeaponSlot fromSlot, ActiveWeaponSlot toSlot)
+        {
+            _meleeSwingTimer = 0f;
+            _meleeHitStopRemaining = 0f;
+            _recoilTimer = 0f;
+
+            string targetWeaponId = toSlot == ActiveWeaponSlot.Firearm
+                ? _combatState.ActiveFirearmWeaponId
+                : (toSlot == ActiveWeaponSlot.Melee ? _combatState.ActiveMeleeWeaponId : string.Empty);
+            WeaponStatsSnapshot targetStats = toSlot == ActiveWeaponSlot.Firearm
+                ? ActiveFirearmStats
+                : ActiveMeleeStats;
+            WeaponClass targetClass = toSlot == ActiveWeaponSlot.Unarmed ? WeaponClass.None : targetStats.WeaponClass;
+            float targetWeightKg = toSlot == ActiveWeaponSlot.Unarmed ? 0.5f : targetStats.WeightKg;
+
+            _weaponMotionState.BeginWeaponSwitch(fromSlot, toSlot, targetWeaponId, targetClass, targetWeightKg);
+        }
+
         public bool RequestReload()
         {
             EnsureInitialized();
+            if (ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive) || !_weaponMotionState.CanFireOrAds)
+            {
+                return false;
+            }
+
             if (!IsAuthority)
             {
                 RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
@@ -1081,6 +1250,7 @@ namespace ZSE.Game.Runtime
                     _clientAutoFireCooldown = 0f;
                     _adsBlend01 = 0f;
                     _isAdsActive = false;
+                    _adsToggleActive = false;
                     return true;
                 }
                 return false;
@@ -1091,6 +1261,11 @@ namespace ZSE.Game.Runtime
             {
                 _adsBlend01 = 0f;
                 _isAdsActive = false;
+                _adsToggleActive = false;
+                if (ResolveAmbientAndFoley() == null)
+                {
+                    ResolveAudio()?.PlayReloadClick();
+                }
             }
 
             return started;
@@ -1281,15 +1456,23 @@ namespace ZSE.Game.Runtime
         public AttackAttemptResult RequestAttack(Vector3 aimDirection)
         {
             EnsureInitialized();
+            if (ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive) || !_weaponMotionState.CanFireOrAds)
+            {
+                return new AttackAttemptResult(false, _combatState.ActiveSlot, 0, 0f, default, AttackFailureReason.WeaponNotEquipped);
+            }
+
             if (!IsAuthority)
             {
                 RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
                 if (netAuth != null && netAuth.IsSpawned)
                 {
                     Vector3 clientDir = aimDirection.sqrMagnitude > 0.0001f ? aimDirection.normalized : transform.forward;
-                    Vector3 clientOrigin = _attackOriginOverride != null
-                        ? _attackOriginOverride.position
-                        : transform.position + (Vector3.up * _muzzleHeight);
+                    if (_combatState.ActiveSlot == ActiveWeaponSlot.Firearm && _combatState.HasFirearm)
+                    {
+                        clientDir = ApplySwayToAimDirection(clientDir);
+                    }
+
+                    Vector3 clientOrigin = ResolveAttackOriginWorldPosition();
                     byte slotIdx = _combatState.ActiveSlot == ActiveWeaponSlot.Firearm ? (byte)1 : (byte)0;
                     netAuth.RequestClientAttackServerRpc(clientOrigin, clientDir, slotIdx);
                     return new AttackAttemptResult(true, _combatState.ActiveSlot, 0, ActiveWeaponStats.RangeMeters, default, AttackFailureReason.None);
@@ -1299,9 +1482,12 @@ namespace ZSE.Game.Runtime
             }
 
             Vector3 dir = aimDirection.sqrMagnitude > 0.0001f ? aimDirection.normalized : transform.forward;
-            Vector3 origin = _attackOriginOverride != null
-                ? _attackOriginOverride.position
-                : transform.position + (Vector3.up * _muzzleHeight);
+            if (_combatState.ActiveSlot == ActiveWeaponSlot.Firearm && _combatState.HasFirearm)
+            {
+                dir = ApplySwayToAimDirection(dir);
+            }
+
+            Vector3 origin = ResolveAttackOriginWorldPosition();
             var simOrigin = new SimVector3(origin.x, origin.y, origin.z);
 
             bool isCrouching = IsCrouchingForCombat;
@@ -2827,6 +3013,26 @@ namespace ZSE.Game.Runtime
             return true;
         }
 
+        private Vector3 ResolveAttackOriginWorldPosition()
+        {
+            if (_attackOriginOverride != null)
+            {
+                return _attackOriginOverride.position;
+            }
+
+            if (_cachedPlayerController == null && !_searchedUiRefs)
+            {
+                _cachedPlayerController = GetComponent<ThirdPersonCapsuleController>();
+            }
+
+            if (_cachedPlayerController != null && _cachedPlayerController.IsLeaning && _weaponPivot != null && _weaponPivot.parent != null)
+            {
+                return _weaponPivot.parent.position;
+            }
+
+            return transform.position + (Vector3.up * _muzzleHeight);
+        }
+
         private Vector3 ResolveMuzzleWorldPosition()
         {
             if (_activeMuzzleTip != null)
@@ -2842,6 +3048,12 @@ namespace ZSE.Game.Runtime
             if (_attackOriginOverride != null)
             {
                 return _attackOriginOverride.position + (transform.right * 0.18f) - (Vector3.up * 0.12f);
+            }
+
+            if (_weaponPivot != null && _weaponPivot.parent != null)
+            {
+                Transform camTarget = _weaponPivot.parent;
+                return camTarget.position + (camTarget.right * 0.18f) - (camTarget.up * 0.12f);
             }
 
             return transform.position + (Vector3.up * _muzzleHeight) + (transform.right * 0.18f);
@@ -2883,6 +3095,8 @@ namespace ZSE.Game.Runtime
                           _combatState.HasFirearm &&
                           _combatState.ActiveSlot == ActiveWeaponSlot.Firearm &&
                           !_combatState.IsReloading &&
+                          !ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive) &&
+                          _weaponMotionState.CanFireOrAds &&
                           (_cachedInventoryOverlay == null || !_cachedInventoryOverlay.IsOpen);
 
             bool wantsAds = false;
@@ -3013,12 +3227,111 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private void StepWeaponSwayAndBreath(float dt)
+        {
+            bool isFirearmActive = _combatState != null &&
+                                   !_combatState.IsDead &&
+                                   _combatState.HasFirearm &&
+                                   _combatState.ActiveSlot == ActiveWeaponSlot.Firearm;
+
+            bool wantsHoldBreath = false;
+            if (_isAdsActive && isFirearmActive && !ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive))
+            {
+                if (_breathHoldOverrideForTests.HasValue)
+                {
+                    wantsHoldBreath = _breathHoldOverrideForTests.Value;
+                }
+                else
+                {
+                    Keyboard kb = Keyboard.current;
+                    bool playerDisabled = _cachedPlayerController != null && !_cachedPlayerController.enabled;
+                    wantsHoldBreath = kb != null && !playerDisabled && kb.leftShiftKey.isPressed;
+                }
+            }
+
+            float armStaminaRatio01 = 1f;
+            if (_combatState != null && _combatState.EffectiveMaxCombatStamina > 0.001f)
+            {
+                armStaminaRatio01 = Mathf.Clamp01(_combatState.CurrentCombatStamina / _combatState.EffectiveMaxCombatStamina);
+            }
+
+            float hpRatio01 = _externalHpRatio01;
+            if (_combatState != null)
+            {
+                int maxHp = _combatState.EffectiveMaxHp > 0 ? _combatState.EffectiveMaxHp : _combatState.MaxHp;
+                if (maxHp > 0)
+                {
+                    float combatHpRatio = Mathf.Clamp01((float)_combatState.CurrentHp / maxHp);
+                    hpRatio01 = Mathf.Min(hpRatio01, combatHpRatio);
+                }
+            }
+
+            _lastSwayResult = _swayState.Step(
+                dt,
+                _adsBlend01,
+                isFirearmActive ? ActiveFirearmAttachments : WeaponAttachmentFlags.None,
+                isFirearmActive,
+                IsCrouchingForCombat,
+                wantsHoldBreath,
+                armStaminaRatio01,
+                _externalIsBleeding,
+                hpRatio01);
+
+            if (_lastSwayResult.BreathHoldStartedThisStep)
+            {
+                ResolveAmbientAndFoley()?.PlayBreathHold(inhale: true);
+            }
+            else if (_lastSwayResult.BreathHoldEndedThisStep)
+            {
+                ResolveAmbientAndFoley()?.PlayBreathHold(inhale: false);
+            }
+        }
+
         private void UpdateWeaponAnimation(float dt)
         {
             if (_weaponPivot == null)
             {
                 return;
             }
+
+            FpWeaponPoseOffset switchPose = _weaponMotionState.EvaluateCurrentSwitchPose();
+            FpWeaponPoseOffset reloadPose = (_combatState != null && _combatState.IsReloading)
+                ? FpWeaponMotionCurves.EvaluateReloadPose(
+                    _combatState.IsShotgunShellReload,
+                    _combatState.ActiveShotgunReloadPhase,
+                    _combatState.ReloadProgress01,
+                    _combatState.ShotgunShellStageProgress01)
+                : FpWeaponPoseOffset.Zero;
+            FpWeaponPoseOffset itemUsePose = FpWeaponMotionCurves.EvaluateItemUseLowerPose(_itemUseLowerBlend01);
+
+            if (_fpArmsController != null)
+            {
+                float lhBlend = reloadPose.LeftHandIkBlend01;
+                Vector3 lhOffset = lhBlend > 0.0001f
+                    ? new Vector3(reloadPose.LeftHandLocalOffsetX, reloadPose.LeftHandLocalOffsetY, reloadPose.LeftHandLocalOffsetZ)
+                    : Vector3.zero;
+                _fpArmsController.SetReloadLeftHandOverride(lhBlend, lhOffset);
+            }
+
+            Vector3 motionPos = new Vector3(
+                switchPose.PosX + reloadPose.PosX + itemUsePose.PosX,
+                switchPose.PosY + reloadPose.PosY + itemUsePose.PosY,
+                Mathf.Max(FpWeaponMotionCurves.MinSafePosZ, switchPose.PosZ + reloadPose.PosZ + itemUsePose.PosZ));
+            Vector3 motionEuler = new Vector3(
+                switchPose.PitchDeg + reloadPose.PitchDeg + itemUsePose.PitchDeg,
+                switchPose.YawDeg + reloadPose.YawDeg + itemUsePose.YawDeg,
+                switchPose.RollDeg + reloadPose.RollDeg + itemUsePose.RollDeg);
+            Quaternion motionRot = motionEuler.sqrMagnitude > 0.000001f
+                ? Quaternion.Euler(motionEuler)
+                : Quaternion.identity;
+
+            Quaternion swayRot = (_adsBlend01 > 0.001f &&
+                _combatState != null &&
+                _combatState.ActiveSlot == ActiveWeaponSlot.Firearm &&
+                _combatState.HasFirearm &&
+                (Mathf.Abs(_lastSwayResult.PitchOffsetDegrees) > 0.0001f || Mathf.Abs(_lastSwayResult.YawOffsetDegrees) > 0.0001f))
+                ? Quaternion.Euler(_lastSwayResult.PitchOffsetDegrees, _lastSwayResult.YawOffsetDegrees, 0f)
+                : Quaternion.identity;
 
             Vector3 adsPos = _hasComputedAdsPivotLocalPos ? _computedAdsPivotLocalPos : _weaponPivotAdsLocalPos;
             if (!_hasComputedAdsPivotLocalPos && _combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Firearm && ActiveFirearmStats.HasOptic)
@@ -3052,8 +3365,8 @@ namespace ZSE.Game.Runtime
                 // Local viewmodel-only hit-stop (never modifies global Time.timeScale for Co-op NGO safety).
                 _meleeHitStopRemaining = Mathf.Max(0f, _meleeHitStopRemaining - dt);
                 float jitter = Mathf.Sin(Time.unscaledTime * 190f) * 0.008f;
-                _weaponPivot.localPosition = restingPos + bobOffset + _meleeSwingFrozenOffset + new Vector3(jitter, jitter * 0.6f, 0f);
-                _weaponPivot.localRotation = restingRot * _meleeSwingFrozenRot;
+                _weaponPivot.localPosition = restingPos + bobOffset + motionPos + _meleeSwingFrozenOffset + new Vector3(jitter, jitter * 0.6f, 0f);
+                _weaponPivot.localRotation = restingRot * swayRot * motionRot * _meleeSwingFrozenRot;
                 return;
             }
 
@@ -3073,8 +3386,8 @@ namespace ZSE.Game.Runtime
 
                 _meleeSwingFrozenOffset = swingOffset;
                 _meleeSwingFrozenRot = swingRot;
-                _weaponPivot.localPosition = restingPos + bobOffset + swingOffset;
-                _weaponPivot.localRotation = restingRot * swingRot;
+                _weaponPivot.localPosition = restingPos + bobOffset + motionPos + swingOffset;
+                _weaponPivot.localRotation = restingRot * swayRot * motionRot * swingRot;
                 return;
             }
 
@@ -3086,13 +3399,13 @@ namespace ZSE.Game.Runtime
                 float kickY = 0.020f * _activeRecoilScale * kick;
                 float kickPitch = -13f * _activeRecoilScale * kick;
 
-                _weaponPivot.localPosition = restingPos + bobOffset + new Vector3(0f, kickY, kickZ);
-                _weaponPivot.localRotation = restingRot * Quaternion.Euler(kickPitch, 0f, 0f);
+                _weaponPivot.localPosition = restingPos + bobOffset + motionPos + new Vector3(0f, kickY, kickZ);
+                _weaponPivot.localRotation = restingRot * swayRot * motionRot * Quaternion.Euler(kickPitch, 0f, 0f);
                 return;
             }
 
-            _weaponPivot.localPosition = restingPos + bobOffset;
-            _weaponPivot.localRotation = restingRot;
+            _weaponPivot.localPosition = restingPos + bobOffset + motionPos;
+            _weaponPivot.localRotation = restingRot * swayRot * motionRot;
         }
 
         private void ResetTransientCombatTimers()
@@ -3112,6 +3425,14 @@ namespace ZSE.Game.Runtime
             _recoilTimer = 0f;
             _adsBlend01 = 0f;
             _isAdsActive = false;
+            _adsToggleActive = false;
+            _weaponMotionState.Reset();
+            _swayState.Reset();
+            _lastSwayResult = new WeaponSwayStepResult(0f, 0f, 0f, 1f, false, false, false, false, false);
+            _itemUseLowerBlend01 = 0f;
+            _isItemUseActive = false;
+            _externalIsBleeding = false;
+            _externalHpRatio01 = 1f;
             _hasPendingClientFireMode = false;
             _clientAutoFireCooldown = 0f;
             _clientBurstShotsRemaining = 0;
@@ -3144,6 +3465,7 @@ namespace ZSE.Game.Runtime
             if (_combatState == null)
             {
                 _combatState = new PlayerCombatState(_config);
+                _combatState.ReloadStageTriggered += HandleReloadStageTriggered;
             }
 
             if (_noiseBus == null)
@@ -3154,6 +3476,11 @@ namespace ZSE.Game.Runtime
 
         private void OnDestroy()
         {
+            if (_combatState != null)
+            {
+                _combatState.ReloadStageTriggered -= HandleReloadStageTriggered;
+            }
+
             for (int i = 0; i < _tracerPool.Length; i++)
             {
                 _tracerPool[i]?.Dispose();
@@ -3398,6 +3725,35 @@ namespace ZSE.Game.Runtime
             IDamageableTarget target)
         {
             return ResolveMeleeContactPoint(origin, direction, rangeMeters, target, null, null, out _);
+        }
+
+        private void HandleReloadStageTriggered(WeaponReloadFoleyStage stage, int variantIndex)
+        {
+            PlayReloadStageAudioInternal(stage, variantIndex);
+        }
+
+        private void PlayReloadStageAudioInternal(WeaponReloadFoleyStage stage, int variantIndex)
+        {
+            LastPlayedReloadStage = stage;
+            ReloadStageAudioPlayCount++;
+
+            ZseAmbientAndFoleyController foley = ResolveAmbientAndFoley();
+            if (foley != null && foley.PlayReloadStage(stage, variantIndex))
+            {
+                return;
+            }
+
+            ResolveAudio()?.PlayReloadClick();
+        }
+
+        private ZseAmbientAndFoleyController ResolveAmbientAndFoley()
+        {
+            if (_cachedAmbientAndFoley == null)
+            {
+                _cachedAmbientAndFoley = FindAnyObjectByType<ZseAmbientAndFoleyController>();
+            }
+
+            return _cachedAmbientAndFoley;
         }
 
         private ZseProceduralAudio ResolveAudio()

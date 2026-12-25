@@ -209,8 +209,17 @@ namespace ZSE.Tests.PlayMode
 
             coordinator.ParticipantSystem.UpdateAmmoAndSurvival(mateId, 1, 10, mateState.LegStamina, mateState.ArmStamina);
             coordinator.ApplyClientWeaponSwitchOnHost(mateId, 1);
+            int mateReserveBefore = mateState.AmmoReserve;
             coordinator.ApplyClientReloadOnHost(mateId);
+            Assert.That(mateState.IsReloading, Is.True, "gun_shotgun_12g reload must start authoritatively on host.");
+            Assert.That(mateState.IsShotgunShellReload, Is.True, "gun_shotgun_12g reload must run shell-by-shell on host.");
+            float reloadDeadline = Time.realtimeSinceStartup + 2.5f;
+            while (mateState.AmmoInMag <= 1 && Time.realtimeSinceStartup < reloadDeadline)
+            {
+                yield return null;
+            }
             Assert.That(mateState.AmmoInMag, Is.GreaterThan(1));
+            Assert.That(mateState.AmmoReserve, Is.LessThan(mateReserveBefore));
             Assert.That(hostState.AmmoInMag, Is.EqualTo(hostAmmoBefore));
             Assert.That(hostState.AmmoReserve, Is.EqualTo(hostReserveBefore));
 
