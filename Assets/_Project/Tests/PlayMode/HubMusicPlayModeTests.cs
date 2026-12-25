@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using ZSE.Core.Simulation;
@@ -32,6 +33,7 @@ namespace ZSE.Tests.PlayMode
             ZseGameApp.DestroySingletonForTests();
             yield return PlayModeSceneTestHelper.ShutdownNetworkManagers();
             AudioListener.volume = 1f;
+            AudioSettingsApplier.Apply(GameSettingsState.CreateDefault(), isApplicationFocused: true);
 
             if (!string.IsNullOrWhiteSpace(_tempSaveRoot) && Directory.Exists(_tempSaveRoot))
             {
@@ -96,27 +98,46 @@ namespace ZSE.Tests.PlayMode
             Assert.That(ctrl.CurrentFadeEnvelope01, Is.GreaterThan(0.1f), "Fade envelope must advance above 0.1.");
 
             float baseVolume = ctrl.Config.BaseHubMusicVolume;
+            AudioMixer masterMixer = app.MasterMixer ?? AudioSettingsApplier.LoadMasterMixer();
+            Assert.That(masterMixer, Is.Not.Null, "Master AudioMixer must be available in Hub_Bunker.");
+            Assert.That(ctrl.MusicAudioSource.outputAudioMixerGroup, Is.Not.Null,
+                "HubMusicController.MusicAudioSource must route to the Music AudioMixerGroup.");
+            Assert.That(ctrl.MusicAudioSource.outputAudioMixerGroup.name, Is.EqualTo(AudioMixerRoutingRules.MusicGroupName));
 
             app.SetAudioSettings(1.0f, 1.0f, 1.0f);
-            float expectedFull = baseVolume * ctrl.CurrentFadeEnvelope01;
-            Assert.That(ctrl.CurrentSourceVolume, Is.EqualTo(expectedFull).Within(0.01f));
-            Assert.That(ctrl.MusicAudioSource.volume, Is.EqualTo(expectedFull).Within(0.01f));
+            float expectedBase = baseVolume * ctrl.CurrentFadeEnvelope01;
+            Assert.That(ctrl.CurrentSourceVolume, Is.EqualTo(expectedBase).Within(0.01f));
+            Assert.That(ctrl.MusicAudioSource.volume, Is.EqualTo(expectedBase).Within(0.01f));
+            Assert.That(masterMixer.GetFloat(AudioMixerRoutingRules.MusicVolumeParam, out float dbFull), Is.True);
+            Assert.That(dbFull, Is.EqualTo(0f).Within(0.15f));
 
             app.SetAudioSettings(1.0f, 1.0f, 0.25f);
-            float expectedQuarter = 0.25f * baseVolume * ctrl.CurrentFadeEnvelope01;
-            Assert.That(ctrl.CurrentSourceVolume, Is.EqualTo(expectedQuarter).Within(0.01f));
-            Assert.That(ctrl.MusicAudioSource.volume, Is.EqualTo(expectedQuarter).Within(0.01f));
+            expectedBase = baseVolume * ctrl.CurrentFadeEnvelope01;
+            Assert.That(ctrl.CurrentSourceVolume, Is.EqualTo(expectedBase).Within(0.01f),
+                "Routed HubMusic source volume must carry pure Base * FadeEnvelope (no MusicVolume double-scaling).");
+            Assert.That(ctrl.MusicAudioSource.volume, Is.EqualTo(expectedBase).Within(0.01f),
+                "Routed HubMusic AudioSource.volume must carry pure Base * FadeEnvelope (no MusicVolume double-scaling).");
+            Assert.That(masterMixer.GetFloat(AudioMixerRoutingRules.MusicVolumeParam, out float dbQuarter), Is.True);
+            Assert.That(dbQuarter, Is.EqualTo(AudioMixerRoutingRules.LinearGainToDecibels(0.25f)).Within(0.15f));
 
             app.SetAudioSettings(1.0f, 1.0f, 0.0f);
-            Assert.That(ctrl.CurrentSourceVolume, Is.EqualTo(0f).Within(0.0001f));
-            Assert.That(ctrl.MusicAudioSource.volume, Is.EqualTo(0f).Within(0.0001f));
+            expectedBase = baseVolume * ctrl.CurrentFadeEnvelope01;
+            Assert.That(ctrl.CurrentSourceVolume, Is.EqualTo(expectedBase).Within(0.01f),
+                "Routed HubMusic source volume must remain unscaled while MusicVolumeDb mutes the Music bus.");
+            Assert.That(ctrl.MusicAudioSource.volume, Is.EqualTo(expectedBase).Within(0.01f));
+            Assert.That(masterMixer.GetFloat(AudioMixerRoutingRules.MusicVolumeParam, out float dbZero), Is.True);
+            Assert.That(dbZero, Is.EqualTo(AudioMixerRoutingRules.MinDecibels).Within(0.15f));
 
             GameSettingsState mutedSettings = app.GameSettings.Clone();
             mutedSettings.Audio.MusicVolume = 1.0f;
             mutedSettings.Audio.Muted = true;
             app.ApplyAndSaveGameSettings(mutedSettings);
-            Assert.That(ctrl.CurrentSourceVolume, Is.EqualTo(0f).Within(0.0001f));
-            Assert.That(ctrl.MusicAudioSource.volume, Is.EqualTo(0f).Within(0.0001f));
+            expectedBase = baseVolume * ctrl.CurrentFadeEnvelope01;
+            Assert.That(AudioListener.volume, Is.EqualTo(0f).Within(0.001f));
+            Assert.That(ctrl.CurrentSourceVolume, Is.EqualTo(expectedBase).Within(0.01f));
+            Assert.That(ctrl.MusicAudioSource.volume, Is.EqualTo(expectedBase).Within(0.01f));
+            Assert.That(masterMixer.GetFloat(AudioMixerRoutingRules.MusicVolumeParam, out float dbMuted), Is.True);
+            Assert.That(dbMuted, Is.EqualTo(AudioMixerRoutingRules.MinDecibels).Within(0.15f));
 
             app.SetAudioSettings(0.5f, 1.0f, 1.0f);
             float expectedNoDoubleScale = baseVolume * ctrl.CurrentFadeEnvelope01;
@@ -125,6 +146,8 @@ namespace ZSE.Tests.PlayMode
                 "Hub music source volume must not double-scale with MasterVolume.");
             Assert.That(ctrl.MusicAudioSource.volume, Is.EqualTo(expectedNoDoubleScale).Within(0.01f),
                 "AudioSource.volume must not double-scale with MasterVolume.");
+            Assert.That(masterMixer.GetFloat(AudioMixerRoutingRules.MusicVolumeParam, out float dbMasterHalf), Is.True);
+            Assert.That(dbMasterHalf, Is.EqualTo(0f).Within(0.15f));
         }
 
         [UnityTest]

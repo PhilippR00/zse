@@ -422,6 +422,9 @@ namespace ZSE.Game.Runtime
                 _inventoryOverlay.DropItemRequested += HandleInventoryDropItemRequested;
                 _inventoryOverlay.AttachModRequested += HandleInventoryAttachModRequested;
                 _inventoryOverlay.DetachModRequested += HandleInventoryDetachModRequested;
+                _inventoryOverlay.UiClickFeedbackRequested += HandleUiClickFeedback;
+                _inventoryOverlay.UiConfirmFeedbackRequested += HandleUiConfirmFeedback;
+                _inventoryOverlay.UiErrorFeedbackRequested += HandleUiErrorFeedback;
             }
 
             if (_optionsModal != null)
@@ -430,6 +433,9 @@ namespace ZSE.Game.Runtime
                 _optionsModal.SettingsChanged += HandleRaidOptionsSettingsChanged;
                 _optionsModal.QuitGameRequested += HandleRaidOptionsQuitGameRequested;
                 _optionsModal.Closed += HandleRaidOptionsClosed;
+                _optionsModal.UiClickFeedbackRequested += HandleUiClickFeedback;
+                _optionsModal.UiConfirmFeedbackRequested += HandleUiConfirmFeedback;
+                _optionsModal.UiErrorFeedbackRequested += HandleUiErrorFeedback;
             }
 
             if (_atmosphere != null && _raidHud != null)
@@ -606,6 +612,9 @@ namespace ZSE.Game.Runtime
                 _inventoryOverlay.DropItemRequested -= HandleInventoryDropItemRequested;
                 _inventoryOverlay.AttachModRequested -= HandleInventoryAttachModRequested;
                 _inventoryOverlay.DetachModRequested -= HandleInventoryDetachModRequested;
+                _inventoryOverlay.UiClickFeedbackRequested -= HandleUiClickFeedback;
+                _inventoryOverlay.UiConfirmFeedbackRequested -= HandleUiConfirmFeedback;
+                _inventoryOverlay.UiErrorFeedbackRequested -= HandleUiErrorFeedback;
             }
 
             if (_optionsModal != null)
@@ -614,6 +623,9 @@ namespace ZSE.Game.Runtime
                 _optionsModal.SettingsChanged -= HandleRaidOptionsSettingsChanged;
                 _optionsModal.QuitGameRequested -= HandleRaidOptionsQuitGameRequested;
                 _optionsModal.Closed -= HandleRaidOptionsClosed;
+                _optionsModal.UiClickFeedbackRequested -= HandleUiClickFeedback;
+                _optionsModal.UiConfirmFeedbackRequested -= HandleUiConfirmFeedback;
+                _optionsModal.UiErrorFeedbackRequested -= HandleUiErrorFeedback;
             }
 
             if (_combatBridge != null)
@@ -878,6 +890,21 @@ namespace ZSE.Game.Runtime
             }
 
             return _session != null ? _session.Config.AmmoItemId : "ammo_9mm";
+        }
+
+        private void HandleUiClickFeedback()
+        {
+            _proceduralAudio?.PlayUiClick();
+        }
+
+        private void HandleUiConfirmFeedback()
+        {
+            _proceduralAudio?.PlayUiConfirm();
+        }
+
+        private void HandleUiErrorFeedback()
+        {
+            _proceduralAudio?.PlayUiError();
         }
 
         private void SyncTacticalLightToAtmosphere()

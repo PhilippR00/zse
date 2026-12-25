@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for the ZSE CC0-1.0 zombie & footstep audio bank and its auditor."""
+"""Unit tests for the ZSE CC0-1.0 audio bank (zombies, footsteps, ambience, foley, UI) and its auditor."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ if str(TOOLS_AUDIO_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_AUDIO_DIR))
 
 import audit_audio_bank  # noqa: E402
+import build_ambience_and_foley_audio_bank  # noqa: E402
 import build_zombie_audio_bank  # noqa: E402
 
 
@@ -35,18 +36,18 @@ def _write_test_wav(path: Path, data: np.ndarray, sr: int = 44100, channels: int
 
 
 class TestAudioBank(unittest.TestCase):
-    def test_real_bank_passes_full_audit_and_has_177_clips(self) -> None:
+    def test_real_bank_passes_full_audit_and_has_215_clips(self) -> None:
         report = audit_audio_bank.audit_bank(REPO_ROOT)
         self.assertTrue(report.ok, f"Audit failed with errors: {report.errors[:10]}")
-        self.assertEqual(report.checked_clips, 177)
-        self.assertEqual(report.passed_clips, 177)
+        self.assertEqual(report.checked_clips, 215)
+        self.assertEqual(report.passed_clips, 215)
         self.assertLess(report.estimated_vorbis_mb_96k, 6.0)
 
     def test_manifest_counts_and_canonical_paths_match_spec(self) -> None:
         manifest_path = REPO_ROOT / "Tools" / "Audio" / "audio_manifest.json"
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
         entries = data["entries"]
-        self.assertEqual(len(entries), 177)
+        self.assertEqual(len(entries), 215)
         paths = {e["relativePath"] for e in entries}
 
         for surf in ("ConcreteAsphalt", "Wood", "DirtFoliage", "Metal"):
@@ -72,8 +73,57 @@ class TestAudioBank(unittest.TestCase):
                 for i in range(1, cnt + 1):
                     self.assertIn(f"Assets/_Project/Resources/Audio/Zombies/{arch}/{kind}_{i:02d}.wav", paths)
 
-        # Verify zero orphaned .meta files and 1:1 .wav.meta parity once Unity has imported the bank
-        for sub in ("Zombies", "Footsteps"):
+        expected_ambience = (
+            "amb_day_gust_foliage_01.wav",
+            "amb_day_gust_foliage_02.wav",
+            "amb_day_metal_rattle_01.wav",
+            "amb_day_metal_rattle_02.wav",
+            "amb_day_branch_creak_01.wav",
+            "amb_day_branch_creak_02.wav",
+            "amb_night_gate_creak_01.wav",
+            "amb_night_gate_creak_02.wav",
+            "amb_night_distant_thud_01.wav",
+            "amb_night_distant_thud_02.wav",
+            "amb_night_draft_hush_01.wav",
+            "amb_night_draft_hush_02.wav",
+        )
+        for name in expected_ambience:
+            self.assertIn(f"Assets/_Project/Resources/Audio/Ambience/{name}", paths)
+
+        expected_foley = (
+            "heartbeat_pulse_01.wav",
+            "heartbeat_pulse_02.wav",
+            "breath_heavy_01.wav",
+            "breath_heavy_02.wav",
+            "breath_hold_in.wav",
+            "breath_hold_out.wav",
+            "use_bandage_01.wav",
+            "use_bandage_02.wav",
+            "use_medkit_01.wav",
+            "use_medkit_02.wav",
+            "use_antidote.wav",
+            "use_food_01.wav",
+            "use_food_02.wav",
+            "use_drink_01.wav",
+            "use_drink_02.wav",
+            "weapon_equip_light.wav",
+            "weapon_equip_heavy.wav",
+            "reload_mag_out.wav",
+            "reload_mag_in.wav",
+            "reload_bolt_rack.wav",
+            "reload_shotgun_shell_01.wav",
+            "reload_shotgun_shell_02.wav",
+            "reload_shotgun_pump.wav",
+        )
+        for name in expected_foley:
+            self.assertIn(f"Assets/_Project/Resources/Audio/Foley/{name}", paths)
+
+        expected_ui = ("ui_click.wav", "ui_confirm.wav", "ui_error.wav")
+        for name in expected_ui:
+            self.assertIn(f"Assets/_Project/Resources/Audio/UI/{name}", paths)
+
+        # Verify zero orphaned .meta files and 1:1 .wav.meta parity once Unity has imported each folder
+        for sub in ("Zombies", "Footsteps", "Ambience", "Foley", "UI"):
             sub_dir = REPO_ROOT / "Assets/_Project/Resources/Audio" / sub
             metas = list(sub_dir.rglob("*.meta"))
             for meta in metas:
@@ -109,6 +159,91 @@ class TestAudioBank(unittest.TestCase):
         # Riot vocal energy is strongly concentrated inside the gas-mask band (280-1650 Hz)
         self.assertGreater(band_energy_ratio(riot_aggro, 260, 1700), 0.78)
         self.assertLess(band_energy_ratio(riot_aggro, 2200, 12000), 0.05)
+
+    def test_ambience_foley_ui_acoustic_signatures_differ_meaningfully(self) -> None:
+        """Smoke-test distinct spectral traits and non-identical siblings across Ambience, Foley & UI."""
+        def load_mono(rel: str) -> np.ndarray:
+            with wave.open(str(REPO_ROOT / rel), "rb") as wf:
+                return np.frombuffer(wf.readframes(wf.getnframes()), dtype="<i2").astype(np.float64) / 32768.0
+
+        def band_energy_ratio(x: np.ndarray, lo: float, hi: float) -> float:
+            spec = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2
+            freqs = np.fft.rfftfreq(len(x), d=1.0 / 44100.0)
+            return float(np.sum(spec[(freqs >= lo) & (freqs <= hi)]) / (np.sum(spec) + 1e-24))
+
+        def spectral_centroid_hz(x: np.ndarray) -> float:
+            spec = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2
+            freqs = np.fft.rfftfreq(len(x), d=1.0 / 44100.0)
+            return float(np.sum(freqs * spec) / (np.sum(spec) + 1e-24))
+
+        thud = load_mono("Assets/_Project/Resources/Audio/Ambience/amb_night_distant_thud_01.wav")
+        draft = load_mono("Assets/_Project/Resources/Audio/Ambience/amb_night_draft_hush_01.wav")
+        gust = load_mono("Assets/_Project/Resources/Audio/Ambience/amb_day_gust_foliage_01.wav")
+        heart = load_mono("Assets/_Project/Resources/Audio/Foley/heartbeat_pulse_01.wav")
+        ui_click = load_mono("Assets/_Project/Resources/Audio/UI/ui_click.wav")
+        ui_confirm = load_mono("Assets/_Project/Resources/Audio/UI/ui_confirm.wav")
+        ui_error = load_mono("Assets/_Project/Resources/Audio/UI/ui_error.wav")
+
+        # Distant night thud lives strongly in 40-260 Hz vs daytime foliage gust
+        self.assertGreater(band_energy_ratio(thud, 40, 260), 0.80)
+        self.assertGreater(band_energy_ratio(gust, 800, 4000), band_energy_ratio(draft, 800, 4000) * 3.0)
+
+        # Night draft hush stays softly low-passed (minimal harsh energy > 1.2 kHz)
+        self.assertLess(band_energy_ratio(draft, 1200, 12000), 0.03)
+
+        # Heartbeat is deep chest-thump energy, while UI click is much crisper & shorter
+        self.assertGreater(band_energy_ratio(heart, 40, 160), 0.70)
+        self.assertGreater(spectral_centroid_hz(ui_click), spectral_centroid_hz(heart) * 5.0)
+        self.assertLess(spectral_centroid_hz(ui_error), spectral_centroid_hz(ui_confirm) * 0.65)
+
+        # Sibling _01 vs _02 files must not be bit-identical
+        sibling_pairs = (
+            ("Ambience/amb_day_gust_foliage_01.wav", "Ambience/amb_day_gust_foliage_02.wav"),
+            ("Ambience/amb_day_metal_rattle_01.wav", "Ambience/amb_day_metal_rattle_02.wav"),
+            ("Ambience/amb_day_branch_creak_01.wav", "Ambience/amb_day_branch_creak_02.wav"),
+            ("Ambience/amb_night_gate_creak_01.wav", "Ambience/amb_night_gate_creak_02.wav"),
+            ("Ambience/amb_night_distant_thud_01.wav", "Ambience/amb_night_distant_thud_02.wav"),
+            ("Ambience/amb_night_draft_hush_01.wav", "Ambience/amb_night_draft_hush_02.wav"),
+            ("Foley/heartbeat_pulse_01.wav", "Foley/heartbeat_pulse_02.wav"),
+            ("Foley/breath_heavy_01.wav", "Foley/breath_heavy_02.wav"),
+            ("Foley/use_bandage_01.wav", "Foley/use_bandage_02.wav"),
+            ("Foley/use_medkit_01.wav", "Foley/use_medkit_02.wav"),
+            ("Foley/use_food_01.wav", "Foley/use_food_02.wav"),
+            ("Foley/use_drink_01.wav", "Foley/use_drink_02.wav"),
+            ("Foley/reload_shotgun_shell_01.wav", "Foley/reload_shotgun_shell_02.wav"),
+        )
+        base = REPO_ROOT / "Assets/_Project/Resources/Audio"
+        for a, b in sibling_pairs:
+            ha = hashlib.sha256((base / a).read_bytes()).hexdigest()
+            hb = hashlib.sha256((base / b).read_bytes()).hexdigest()
+            self.assertNotEqual(ha, hb, f"Bit-identical siblings: {a} and {b}")
+
+    def test_ambience_and_foley_deterministic_seed_and_rebuild_hash(self) -> None:
+        specs = {s.clip_id: s for s in build_ambience_and_foley_audio_bank.build_catalog()}
+        self.assertEqual(len(specs), 38)
+        for cid in ("Night.amb_night_gate_creak_01", "Weapon.reload_shotgun_pump", "UI.ui_confirm"):
+            spec = specs[cid]
+            rng_a = np.random.default_rng(build_ambience_and_foley_audio_bank.stable_seed(spec.clip_id))
+            rng_b = np.random.default_rng(build_ambience_and_foley_audio_bank.stable_seed(spec.clip_id))
+            wav_a = build_ambience_and_foley_audio_bank.finalize_clip(
+                spec.generator(rng_a, spec.variant),
+                spec.target_rms,
+                hp_cutoff_hz=spec.hp_cutoff_hz,
+                fade_in_sec=spec.fade_in_sec,
+                fade_out_sec=spec.fade_out_sec,
+            )
+            wav_b = build_ambience_and_foley_audio_bank.finalize_clip(
+                spec.generator(rng_b, spec.variant),
+                spec.target_rms,
+                hp_cutoff_hz=spec.hp_cutoff_hz,
+                fade_in_sec=spec.fade_in_sec,
+                fade_out_sec=spec.fade_out_sec,
+            )
+            self.assertEqual(
+                hashlib.sha256(wav_a.tobytes()).hexdigest(),
+                hashlib.sha256(wav_b.tobytes()).hexdigest(),
+                f"Non-deterministic output for {cid}",
+            )
 
     def _make_single_entry_temp_bank(self, tmpdir: Path, rel: str, **overrides: object) -> Path:
         entry = {

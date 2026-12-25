@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Audio;
 using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
@@ -118,6 +119,7 @@ namespace ZSE.Game.Runtime
         private float _lastClientObservedHp = -1f;
         private RaidAuthorityNetworkState _cachedNetAuth;
         private ZseSpatialAudioPool _spatialPool;
+        private ZseAmbientAndFoleyController _ambientAndFoley;
         private ZseAudioClipLibrary _clipLibrary;
         private ZombieAudioDirector _audioDirector;
         private ZombieAudioConfig _zombieAudioConfig;
@@ -129,6 +131,7 @@ namespace ZSE.Game.Runtime
         public int FootstepClipCount => _clipFootsteps != null ? _clipFootsteps.Length : 0;
         public AudioClip JumpTakeoffClip => _clipJumpTakeoff;
         public int LandClipCount => _clipLands != null ? _clipLands.Length : 0;
+        public AudioSource[] SfxPoolSourcesForTests => _sfxPool;
         public ZseSpatialAudioPool SpatialAudioPool
         {
             get
@@ -136,6 +139,24 @@ namespace ZSE.Game.Runtime
                 EnsureSpatialSystemsInitialized();
                 return _spatialPool;
             }
+        }
+        public ZseAmbientAndFoleyController AmbientAndFoleyController
+        {
+            get
+            {
+                EnsureSpatialSystemsInitialized();
+                return _ambientAndFoley;
+            }
+        }
+
+        public AudioSource GetSfxPoolSource(int index)
+        {
+            if (_sfxPool == null || index < 0 || index >= _sfxPool.Length)
+            {
+                return null;
+            }
+
+            return _sfxPool[index];
         }
         public ZseAudioClipLibrary AudioClipLibrary
         {
@@ -199,7 +220,10 @@ namespace ZSE.Game.Runtime
                 {
                     if (_sfxPool[i] != null)
                     {
-                        _sfxPool[i].volume = BaseSfxSourceVolume * _effectsGain;
+                        _sfxPool[i].volume = AudioMixerRoutingRules.ComputeSourceVolume(
+                            BaseSfxSourceVolume,
+                            _effectsGain,
+                            _sfxPool[i].outputAudioMixerGroup != null);
                     }
                 }
             }
@@ -210,8 +234,39 @@ namespace ZSE.Game.Runtime
                 _spatialPool.SetEffectsGain(_effectsGain);
             }
 
+            if (_ambientAndFoley != null)
+            {
+                _ambientAndFoley.ApplyAudioSettings(settings);
+            }
+
             // Continuous procedural wind-noise ambience loop was removed (Issue #137);
             // keep _ambientGain tracked for OptionsModal & GameSettings parity.
+        }
+
+        public void RefreshMixerRouting(AudioMixer mixerOverride = null)
+        {
+            AudioMixerGroup effectsGroup = AudioSettingsApplier.ResolveMixerGroup(
+                AudioMixerRoutingRules.EffectsGroupName,
+                mixerOverride);
+
+            if (_sfxPool != null)
+            {
+                bool isRouted = effectsGroup != null;
+                for (int i = 0; i < _sfxPool.Length; i++)
+                {
+                    if (_sfxPool[i] != null)
+                    {
+                        _sfxPool[i].outputAudioMixerGroup = effectsGroup;
+                        _sfxPool[i].volume = AudioMixerRoutingRules.ComputeSourceVolume(
+                            BaseSfxSourceVolume,
+                            _effectsGain,
+                            isRouted);
+                    }
+                }
+            }
+
+            _spatialPool?.RefreshMixerRouting(mixerOverride);
+            _ambientAndFoley?.RefreshMixerRouting(mixerOverride);
         }
 
         public void SetZombieAudioConfig(ZombieAudioConfig config)
@@ -259,10 +314,35 @@ namespace ZSE.Game.Runtime
                 _spatialPool = poolGo.AddComponent<ZseSpatialAudioPool>();
                 _spatialPool.Initialize(_audioDirector, _effectsGain);
             }
+
+            if (_ambientAndFoley == null)
+            {
+                // Managed sibling GameObject keeps ZseProceduralAudio's direct child AudioSource count at 6 (Issue #137)
+                // while ensuring zero cross-scene leaks via cleanup in OnDestroy().
+                var afGo = new GameObject("ZSE_AmbientAndFoleyController");
+                if (transform.parent != null)
+                {
+                    afGo.transform.SetParent(transform.parent, worldPositionStays: false);
+                }
+                else if (gameObject.scene.IsValid() && afGo.scene != gameObject.scene)
+                {
+                    UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(afGo, gameObject.scene);
+                }
+
+                _ambientAndFoley = afGo.AddComponent<ZseAmbientAndFoleyController>();
+                ZseGameApp app = ZseGameApp.Instance;
+                _ambientAndFoley.Initialize(
+                    enableRaidAmbience: true,
+                    enableSurvivalFoley: true,
+                    initialSettings: app != null ? app.GameSettings : null,
+                    mixerOverride: app != null ? app.MasterMixer : null);
+            }
         }
 
         private void Awake()
         {
+            AudioMixerGroup effectsGroup = AudioSettingsApplier.ResolveMixerGroup(AudioMixerRoutingRules.EffectsGroupName);
+            bool isRouted = effectsGroup != null;
             _sfxPool = new AudioSource[SfxPoolSize];
             for (int i = 0; i < SfxPoolSize; i++)
             {
@@ -270,12 +350,18 @@ namespace ZSE.Game.Runtime
                 src.playOnAwake = false;
                 src.loop = false;
                 src.spatialBlend = 0f;
-                src.volume = 0.72f;
+                src.outputAudioMixerGroup = effectsGroup;
+                src.volume = AudioMixerRoutingRules.ComputeSourceVolume(BaseSfxSourceVolume, _effectsGain, isRouted);
                 _sfxPool[i] = src;
             }
 
             BuildAllClips();
             EnsureSpatialSystemsInitialized();
+        }
+
+        private void Start()
+        {
+            RefreshMixerRouting();
         }
 
         private void OnEnable()
@@ -334,6 +420,11 @@ namespace ZSE.Game.Runtime
             {
                 _spatialPool.StopAll();
             }
+
+            if (_ambientAndFoley != null)
+            {
+                _ambientAndFoley.StopAll();
+            }
         }
 
         private void OnDestroy()
@@ -342,6 +433,12 @@ namespace ZSE.Game.Runtime
             {
                 Destroy(_spatialPool.gameObject);
                 _spatialPool = null;
+            }
+
+            if (_ambientAndFoley != null)
+            {
+                Destroy(_ambientAndFoley.gameObject);
+                _ambientAndFoley = null;
             }
 
             DestroyClip(ref _clipGunshot);
@@ -565,16 +662,25 @@ namespace ZSE.Game.Runtime
 
         public void PlayUiClick()
         {
+            ZseAmbientAndFoleyController af = AmbientAndFoleyController;
+            if (af != null && af.PlayUiClick())
+            {
+                LastPlayedClipName = af.LastPlayedUiClipName;
+                LastPlayedVolume = af.LastPlayedUiVolume;
+                return;
+            }
+
             if (_clipFlashlightClick == null)
             {
                 return;
             }
 
-            float scaledGain = _effectsGain > 0.001f ? (_uiGain / _effectsGain) : 0f;
+            bool isRouted = _sfxPool != null && _sfxPool.Length > 0 && _sfxPool[0] != null && _sfxPool[0].outputAudioMixerGroup != null;
+            float computedVol = AudioMixerRoutingRules.ComputeSourceVolume(0.36f, _uiGain, isRouted);
             LastPlayedClipName = _clipFlashlightClick.name;
-            LastPlayedVolume = 0.36f * _uiGain;
+            LastPlayedVolume = computedVol;
 
-            if (_sfxPool == null || _sfxPool.Length == 0 || Application.isBatchMode || _uiGain <= 0.001f)
+            if (_sfxPool == null || _sfxPool.Length == 0 || Application.isBatchMode)
             {
                 return;
             }
@@ -587,7 +693,27 @@ namespace ZSE.Game.Runtime
             }
 
             src.pitch = 1.08f;
-            src.PlayOneShot(_clipFlashlightClick, 0.36f * Mathf.Clamp(scaledGain, 0f, 1.5f));
+            src.PlayOneShot(_clipFlashlightClick, 0.36f);
+        }
+
+        public void PlayUiConfirm()
+        {
+            ZseAmbientAndFoleyController af = AmbientAndFoleyController;
+            if (af != null && af.PlayUiConfirm())
+            {
+                LastPlayedClipName = af.LastPlayedUiClipName;
+                LastPlayedVolume = af.LastPlayedUiVolume;
+            }
+        }
+
+        public void PlayUiError()
+        {
+            ZseAmbientAndFoleyController af = AmbientAndFoleyController;
+            if (af != null && af.PlayUiError())
+            {
+                LastPlayedClipName = af.LastPlayedUiClipName;
+                LastPlayedVolume = af.LastPlayedUiVolume;
+            }
         }
 
         public void PlayFlashlightClick() => PlayOneShotSafe(_clipFlashlightClick, 0.45f, 1.0f);
@@ -1451,8 +1577,9 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            bool isRouted = _sfxPool != null && _sfxPool.Length > 0 && _sfxPool[0] != null && _sfxPool[0].outputAudioMixerGroup != null;
             LastPlayedClipName = clip.name;
-            LastPlayedVolume = volume * _effectsGain;
+            LastPlayedVolume = AudioMixerRoutingRules.ComputeSourceVolume(volume, _effectsGain, isRouted);
 
             if (_sfxPool == null || _sfxPool.Length == 0 || Application.isBatchMode)
             {

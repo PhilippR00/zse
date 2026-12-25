@@ -5,7 +5,7 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Configures Unity AudioImporter settings across the ZSE zombie vocal, footstep, and foley WAV bank.
+/// Configures Unity AudioImporter settings across the ZSE audio bank (Zombies, Footsteps, Ambience, Foley, UI).
 /// Usage:
 ///   unity command script run --project-path C:\Atlas\code\zse --file Tools/UnityBuilders/AudioBankImporterEditor.cs --entry AudioBankImporterEditor.ConfigureAudioBankImporters
 /// </summary>
@@ -13,6 +13,9 @@ public static class AudioBankImporterEditor
 {
     private const string ZombiesFolder = "Assets/_Project/Resources/Audio/Zombies";
     private const string FootstepsFolder = "Assets/_Project/Resources/Audio/Footsteps";
+    private const string AmbienceFolder = "Assets/_Project/Resources/Audio/Ambience";
+    private const string FoleyFolder = "Assets/_Project/Resources/Audio/Foley";
+    private const string UiFolder = "Assets/_Project/Resources/Audio/UI";
     private const float DecompressOnLoadMaxDurationSec = 0.6f;
     private const float VorbisQuality = 0.65f;
 
@@ -24,7 +27,7 @@ public static class AudioBankImporterEditor
         int compressedInMemoryCount = 0;
         int failedCount = 0;
 
-        string[] roots = { ZombiesFolder, FootstepsFolder };
+        string[] roots = { ZombiesFolder, FootstepsFolder, AmbienceFolder, FoleyFolder, UiFolder };
         for (int r = 0; r < roots.Length; r++)
         {
             string rootAssetPath = roots[r];

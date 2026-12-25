@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 using ZSE.Core.Simulation;
 
@@ -41,6 +42,11 @@ namespace ZSE.Game.Runtime
             EnsureAudioSource();
         }
 
+        private void Start()
+        {
+            RefreshMixerRouting(_app != null ? _app.MasterMixer : null);
+        }
+
         private void OnEnable()
         {
             SubscribeSceneEvents();
@@ -74,6 +80,7 @@ namespace ZSE.Game.Runtime
 
             EnsureStateMachine();
             EnsureAudioSource();
+            RefreshMixerRouting(_app != null ? _app.MasterMixer : null);
             SubscribeSceneEvents();
             SubscribeAppSettings();
 
@@ -131,6 +138,19 @@ namespace ZSE.Game.Runtime
             {
                 ApplyComputedVolumeImmediate();
             }
+        }
+
+        public void RefreshMixerRouting(AudioMixer mixerOverride = null)
+        {
+            AudioSource source = EnsureAudioSource();
+            if (source != null)
+            {
+                source.outputAudioMixerGroup = AudioSettingsApplier.ResolveMixerGroup(
+                    AudioMixerRoutingRules.MusicGroupName,
+                    mixerOverride);
+            }
+
+            ApplyComputedVolumeImmediate();
         }
 
         public void ApplyAudioSettings(GameSettingsState settings)
@@ -209,7 +229,8 @@ namespace ZSE.Game.Runtime
             }
 
             HubMusicTickCommand command = sm.Step(dt, clipLength, playbackTime, isPlaying);
-            float effectiveVolume = sm.ComputeEffectiveSourceVolume(EnsureAudioSettings());
+            bool isRouted = _musicAudioSource != null && _musicAudioSource.outputAudioMixerGroup != null;
+            float effectiveVolume = sm.ComputeEffectiveSourceVolume(EnsureAudioSettings(), isRouted);
 
             switch (command)
             {
@@ -276,7 +297,8 @@ namespace ZSE.Game.Runtime
 
         private void ApplyComputedVolumeImmediate()
         {
-            float effectiveVolume = EnsureStateMachine().ComputeEffectiveSourceVolume(EnsureAudioSettings());
+            bool isRouted = _musicAudioSource != null && _musicAudioSource.outputAudioMixerGroup != null;
+            float effectiveVolume = EnsureStateMachine().ComputeEffectiveSourceVolume(EnsureAudioSettings(), isRouted);
             CurrentSourceVolume = effectiveVolume;
             if (_musicAudioSource != null)
             {
@@ -340,6 +362,9 @@ namespace ZSE.Game.Runtime
             source.volume = 0f;
 
             _musicAudioSource = source;
+            _musicAudioSource.outputAudioMixerGroup = AudioSettingsApplier.ResolveMixerGroup(
+                AudioMixerRoutingRules.MusicGroupName,
+                _app != null ? _app.MasterMixer : null);
             return _musicAudioSource;
         }
 

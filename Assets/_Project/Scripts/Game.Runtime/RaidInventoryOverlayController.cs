@@ -180,6 +180,9 @@ namespace ZSE.Game.Runtime
         public event Action<string, bool> DropItemRequested;
         public event Action<RaidModWeaponTarget, string, string, string, bool?> AttachModRequested;
         public event Action<RaidModWeaponTarget, string, WeaponAttachmentFlags> DetachModRequested;
+        public event Action UiClickFeedbackRequested;
+        public event Action UiConfirmFeedbackRequested;
+        public event Action UiErrorFeedbackRequested;
 
         private void Awake()
         {
@@ -499,23 +502,37 @@ namespace ZSE.Game.Runtime
         {
             if (!_dragActive)
             {
+                UiClickFeedbackRequested?.Invoke();
                 SelectEquippedMelee();
             }
         }
 
-        private void OnEquipMeleeSlotSubmit(NavigationSubmitEvent evt) => SelectEquippedMelee();
+        private void OnEquipMeleeSlotSubmit(NavigationSubmitEvent evt)
+        {
+            UiClickFeedbackRequested?.Invoke();
+            SelectEquippedMelee();
+        }
 
         private void OnEquipFirearmSlotClicked(ClickEvent evt)
         {
             if (!_dragActive)
             {
+                UiClickFeedbackRequested?.Invoke();
                 SelectEquippedFirearm();
             }
         }
 
-        private void OnEquipFirearmSlotSubmit(NavigationSubmitEvent evt) => SelectEquippedFirearm();
+        private void OnEquipFirearmSlotSubmit(NavigationSubmitEvent evt)
+        {
+            UiClickFeedbackRequested?.Invoke();
+            SelectEquippedFirearm();
+        }
 
-        private void HandleCloseClicked() => CloseRequested?.Invoke();
+        private void HandleCloseClicked()
+        {
+            UiClickFeedbackRequested?.Invoke();
+            CloseRequested?.Invoke();
+        }
 
         private void HandleUseClicked()
         {
@@ -737,6 +754,7 @@ namespace ZSE.Game.Runtime
                     }
 
                     _suppressClickInstanceId = string.Empty;
+                    UiClickFeedbackRequested?.Invoke();
                     SelectItem(capturedId, capturedSec);
                 });
 
@@ -2281,6 +2299,7 @@ namespace ZSE.Game.Runtime
             {
                 if (!valid && target == DragTargetKind.SecureList && !srcSecure && !string.IsNullOrEmpty(draggedItemId))
                 {
+                    UiErrorFeedbackRequested?.Invoke();
                     ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
                     if (cfg.TryGetItem(draggedItemId, out ItemDefinition draggedDef) && draggedDef.IsRaidOnlyItem)
                     {
@@ -2291,12 +2310,17 @@ namespace ZSE.Game.Runtime
                         SetFeedback("Secure Container voll (max. 3 Items)!");
                     }
                 }
+                else if (!valid && target != DragTargetKind.None)
+                {
+                    UiErrorFeedbackRequested?.Invoke();
+                }
 
                 return;
             }
 
             if (target == DragTargetKind.EquipMeleeSlot || target == DragTargetKind.EquipFirearmSlot)
             {
+                UiConfirmFeedbackRequested?.Invoke();
                 EquipWeaponRequested?.Invoke(instId, srcSecure);
                 return;
             }
@@ -2309,6 +2333,7 @@ namespace ZSE.Game.Runtime
                     return;
                 }
 
+                UiConfirmFeedbackRequested?.Invoke();
                 if (splitHalfRequested && qty >= 2)
                 {
                     SplitItemRequested?.Invoke(srcSecure, instId, null, null, null, destSecure);

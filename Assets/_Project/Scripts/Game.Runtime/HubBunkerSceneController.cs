@@ -123,6 +123,7 @@ namespace ZSE.Game.Runtime
         private bool _loadoutModFocusActive;
         private Light _garageFocusWorkLight;
         private CharacterFacialExpressionController _survivorFacialController;
+        private ZseAmbientAndFoleyController _hubUiAudio;
         private readonly System.Collections.Generic.Dictionary<string, Vector2> _projectedSectorBuffer =
             new System.Collections.Generic.Dictionary<string, Vector2>(8, StringComparer.Ordinal);
         private readonly Vector2[] _projectedCoopLampBuffer = new Vector2[4];
@@ -132,6 +133,7 @@ namespace ZSE.Game.Runtime
         public HubBunkerLiveStageController LiveStage => _liveStage;
         public Camera HubCamera => _hubCamera;
         public ZseGameApp GameApp => _app;
+        public ZseAmbientAndFoleyController HubUiAudioController => _hubUiAudio;
         public Transform SurvivorRoot => _survivorRoot;
         public SurvivorAppearanceRig SurvivorAppearance => _survivorAppearance;
         public CharacterFacialExpressionController SurvivorFacialController => _survivorFacialController;
@@ -196,6 +198,43 @@ namespace ZSE.Game.Runtime
             }
 
             EnsureGarageFocusWorkLight();
+            EnsureHubUiAudio();
+        }
+
+        private ZseAmbientAndFoleyController EnsureHubUiAudio()
+        {
+            if (_hubUiAudio != null)
+            {
+                return _hubUiAudio;
+            }
+
+            var audioGo = new GameObject("ZSE_HubUiAudioController");
+            if (transform.parent != null)
+            {
+                audioGo.transform.SetParent(transform.parent, worldPositionStays: false);
+            }
+            else if (gameObject.scene.IsValid() && audioGo.scene != gameObject.scene)
+            {
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(audioGo, gameObject.scene);
+            }
+
+            _hubUiAudio = audioGo.AddComponent<ZseAmbientAndFoleyController>();
+            ZseGameApp app = EnsureGameApp();
+            _hubUiAudio.Initialize(
+                enableRaidAmbience: false,
+                enableSurvivalFoley: false,
+                initialSettings: app != null ? app.GameSettings : null,
+                mixerOverride: app != null ? app.MasterMixer : null);
+            return _hubUiAudio;
+        }
+
+        private void OnDestroy()
+        {
+            if (_hubUiAudio != null)
+            {
+                Destroy(_hubUiAudio.gameObject);
+                _hubUiAudio = null;
+            }
         }
 
         private void EnsureHubSurvivorFacialController()
@@ -251,10 +290,13 @@ namespace ZSE.Game.Runtime
             if (_app != null)
             {
                 _app.StateChanged += HandleAppStateChanged;
+                _app.SettingsChanged += HandleAppSettingsChanged;
                 CoopSessionController coop = _app.EnsureCoopSession();
                 coop.LobbyChanged += HandleCoopLobbyChanged;
                 coop.ExternalInviteAccepted += HandleCoopExternalInviteAccepted;
             }
+
+            EnsureHubUiAudio()?.ApplyAudioSettings(_app != null ? _app.GameSettings : null);
 
             if (_optionsModal == null)
             {
@@ -266,10 +308,14 @@ namespace ZSE.Game.Runtime
                 _optionsModal.DisplayModeSelected += HandleOptionsDisplayModeSelected;
                 _optionsModal.SettingsChanged += HandleOptionsSettingsChanged;
                 _optionsModal.QuitGameRequested += HandleQuitGameRequested;
+                _optionsModal.UiClickFeedbackRequested += HandleUiClickFeedback;
+                _optionsModal.UiConfirmFeedbackRequested += HandleUiConfirmFeedback;
+                _optionsModal.UiErrorFeedbackRequested += HandleUiErrorFeedback;
             }
 
             if (_uiController != null)
             {
+                _uiController.UiClickFeedbackRequested += HandleUiClickFeedback;
                 _uiController.ProfileCreateRequested += HandleProfileCreateRequested;
                 _uiController.ProfileSelectRequested += HandleProfileSelectRequested;
                 _uiController.ProfileDeleteRequested += HandleProfileDeleteRequested;
@@ -395,6 +441,7 @@ namespace ZSE.Game.Runtime
             if (_app != null)
             {
                 _app.StateChanged -= HandleAppStateChanged;
+                _app.SettingsChanged -= HandleAppSettingsChanged;
                 CoopSessionController existingCoop = _app.CoopSessionOrNull;
                 if (existingCoop != null)
                 {
@@ -408,10 +455,14 @@ namespace ZSE.Game.Runtime
                 _optionsModal.DisplayModeSelected -= HandleOptionsDisplayModeSelected;
                 _optionsModal.SettingsChanged -= HandleOptionsSettingsChanged;
                 _optionsModal.QuitGameRequested -= HandleQuitGameRequested;
+                _optionsModal.UiClickFeedbackRequested -= HandleUiClickFeedback;
+                _optionsModal.UiConfirmFeedbackRequested -= HandleUiConfirmFeedback;
+                _optionsModal.UiErrorFeedbackRequested -= HandleUiErrorFeedback;
             }
 
             if (_uiController != null)
             {
+                _uiController.UiClickFeedbackRequested -= HandleUiClickFeedback;
                 _uiController.ProfileCreateRequested -= HandleProfileCreateRequested;
                 _uiController.ProfileSelectRequested -= HandleProfileSelectRequested;
                 _uiController.ProfileDeleteRequested -= HandleProfileDeleteRequested;
@@ -637,6 +688,26 @@ namespace ZSE.Game.Runtime
             PushStateToUi();
         }
 
+        private void HandleAppSettingsChanged(GameSettingsState settings)
+        {
+            _hubUiAudio?.ApplyAudioSettings(settings);
+        }
+
+        private void HandleUiClickFeedback()
+        {
+            EnsureHubUiAudio()?.PlayUiClick();
+        }
+
+        private void HandleUiConfirmFeedback()
+        {
+            EnsureHubUiAudio()?.PlayUiConfirm();
+        }
+
+        private void HandleUiErrorFeedback()
+        {
+            EnsureHubUiAudio()?.PlayUiError();
+        }
+
         private void HandleProfileCreateRequested(string displayName)
         {
             if (_app == null) return;
@@ -710,6 +781,12 @@ namespace ZSE.Game.Runtime
                     _optionsModal.SettingsChanged += HandleOptionsSettingsChanged;
                     _optionsModal.QuitGameRequested -= HandleQuitGameRequested;
                     _optionsModal.QuitGameRequested += HandleQuitGameRequested;
+                    _optionsModal.UiClickFeedbackRequested -= HandleUiClickFeedback;
+                    _optionsModal.UiClickFeedbackRequested += HandleUiClickFeedback;
+                    _optionsModal.UiConfirmFeedbackRequested -= HandleUiConfirmFeedback;
+                    _optionsModal.UiConfirmFeedbackRequested += HandleUiConfirmFeedback;
+                    _optionsModal.UiErrorFeedbackRequested -= HandleUiErrorFeedback;
+                    _optionsModal.UiErrorFeedbackRequested += HandleUiErrorFeedback;
                 }
             }
 
@@ -954,9 +1031,17 @@ namespace ZSE.Game.Runtime
         private void HandleHubTreatmentRequested()
         {
             if (_app == null) return;
-            if (!_app.TryPayHubTreatment() && _uiController != null)
+            if (_app.TryPayHubTreatment())
             {
-                _uiController.SetSaveStatusText("NICHT GENUG CREDITS FÜR BEHANDLUNG", isWarning: true);
+                EnsureHubUiAudio()?.PlayUiConfirm();
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
+                if (_uiController != null)
+                {
+                    _uiController.SetSaveStatusText("NICHT GENUG CREDITS FÜR BEHANDLUNG", isWarning: true);
+                }
             }
         }
 
@@ -964,6 +1049,14 @@ namespace ZSE.Game.Runtime
         {
             if (_app == null) return;
             TradeTransactionResult result = _app.TryBuyFromTrader(traderId, offerId);
+            if (result.Succeeded)
+            {
+                EnsureHubUiAudio()?.PlayUiConfirm();
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
+            }
             if (_uiController != null)
             {
                 _uiController.SetTraderFeedback(result.MessageDe, isWarning: !result.Succeeded);
@@ -982,6 +1075,14 @@ namespace ZSE.Game.Runtime
         {
             if (_app == null) return;
             TradeTransactionResult result = _app.TrySellToTrader(traderId, itemId, quantity);
+            if (result.Succeeded)
+            {
+                EnsureHubUiAudio()?.PlayUiConfirm();
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
+            }
             if (_uiController != null)
             {
                 _uiController.SetTraderFeedback(result.MessageDe, isWarning: !result.Succeeded);
@@ -1000,10 +1101,13 @@ namespace ZSE.Game.Runtime
         {
             if (_app == null) return;
             ContractActionResult result = _app.TryAcceptContract(contractId);
-            ZseProceduralAudio audio = FindAnyObjectByType<ZseProceduralAudio>();
             if (result.Succeeded)
             {
-                audio?.PlayUiClick();
+                EnsureHubUiAudio()?.PlayUiConfirm();
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
             }
             if (_uiController != null)
             {
@@ -1019,10 +1123,13 @@ namespace ZSE.Game.Runtime
         {
             if (_app == null) return;
             ContractActionResult result = _app.TryAbandonContract(contractId);
-            ZseProceduralAudio audio = FindAnyObjectByType<ZseProceduralAudio>();
             if (result.Succeeded)
             {
-                audio?.PlayUiClick();
+                EnsureHubUiAudio()?.PlayUiConfirm();
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
             }
             if (_uiController != null)
             {
@@ -1040,12 +1147,15 @@ namespace ZSE.Game.Runtime
             ContractActionResult result = _app.TryClaimContract(contractId);
             if (result.Succeeded)
             {
-                ZseProceduralAudio audio = FindAnyObjectByType<ZseProceduralAudio>();
-                audio?.PlayLootPickup();
+                EnsureHubUiAudio()?.PlayUiConfirm();
                 if (_liveStage != null)
                 {
                     _liveStage.TriggerTradePulse();
                 }
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
             }
             if (_uiController != null)
             {
@@ -1063,7 +1173,12 @@ namespace ZSE.Game.Runtime
             BunkerActionResult result = _app.TryUpgradeBunkerStation(stationType);
             if (result.Succeeded)
             {
+                EnsureHubUiAudio()?.PlayUiConfirm();
                 SetBunkerCameraFocus(stationType);
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
             }
             if (_uiController != null)
             {
@@ -1081,7 +1196,12 @@ namespace ZSE.Game.Runtime
             BunkerActionResult result = _app.TryUnlockVehicle();
             if (result.Succeeded)
             {
+                EnsureHubUiAudio()?.PlayUiConfirm();
                 SetBunkerCameraFocus(BunkerStationType.Garage);
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
             }
             if (_uiController != null)
             {
@@ -1097,9 +1217,17 @@ namespace ZSE.Game.Runtime
         {
             if (_app == null) return;
             CraftExecutionResult result = _app.TryCraftRecipe(recipeId);
-            if (result.Succeeded && _liveStage != null)
+            if (result.Succeeded)
             {
-                _liveStage.TriggerCraftingPulse();
+                EnsureHubUiAudio()?.PlayUiConfirm();
+                if (_liveStage != null)
+                {
+                    _liveStage.TriggerCraftingPulse();
+                }
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
             }
             if (_uiController != null)
             {
@@ -1335,6 +1463,7 @@ namespace ZSE.Game.Runtime
             if (_app == null) return;
             if (!_app.DeployToSelectedSector(loadScene: true))
             {
+                EnsureHubUiAudio()?.PlayUiError();
                 CoopSessionController coop = _app.EnsureCoopSession();
                 SectorDeployCheck check = _app.EvaluateSelectedSectorDeployment();
                 CoopStartCheck coopCheck = coop.EvaluateCoopDeployReadiness(check);
@@ -1359,6 +1488,7 @@ namespace ZSE.Game.Runtime
 
             if (!_app.DeployToSelectedSector(loadScene: true))
             {
+                EnsureHubUiAudio()?.PlayUiError();
                 SectorDeployCheck check = _app.EvaluateSelectedSectorDeployment();
                 if (_uiController != null)
                 {
