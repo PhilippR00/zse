@@ -53,6 +53,11 @@ namespace ZSE.Game.Runtime
         private Transform _cachedMeleeHeadBone;
         private Transform _cachedMeleeNeckBone;
         private ZseCombatAndWorldVfx _cachedVfx;
+        private ZseProceduralAudio _cachedAudio;
+        private readonly GroundSurfaceProbe _surfaceProbe = new GroundSurfaceProbe();
+        private float _audioGaitPhase;
+        private int _lastAudioFootIndex = -1;
+        private const float RaiderStrideCycleMeters = 1.65f;
         private Vector3 _knockbackVelocity;
         private float _knockbackRemaining;
         private float _flinchRemaining;
@@ -449,9 +454,14 @@ namespace ZSE.Game.Runtime
                 _lodTickAccumulator += dt;
                 if (_lodTickAccumulator < tickInterval)
                 {
+                    float lodSpeed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+                    if (_currentAiLodTier != EnemyAiLodTier.Far && lodSpeed > 0.25f)
+                    {
+                        TickAudioFootsteps(lodSpeed, dt);
+                    }
+
                     if (HasActiveAnimator)
                     {
-                        float lodSpeed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
                         UpdateAnimatorLocomotion(lodSpeed, false, dt);
                         UpdateTurnBanking(lodSpeed, dt);
                     }
@@ -504,12 +514,13 @@ namespace ZSE.Game.Runtime
             }
 
             ApplyNavigationDecision(decision);
+            float moveSpeed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+            TickAudioFootsteps(moveSpeed, dt);
             if (HasActiveAnimator)
             {
-                float speed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
                 bool aiming = decision.State == RaiderAiState.HoldDistance || decision.State == RaiderAiState.Engage;
-                UpdateAnimatorLocomotion(speed, aiming, dt);
-                UpdateTurnBanking(speed, dt);
+                UpdateAnimatorLocomotion(moveSpeed, aiming, dt);
+                UpdateTurnBanking(moveSpeed, dt);
             }
             else
             {
@@ -684,6 +695,9 @@ namespace ZSE.Game.Runtime
             HasActiveSpotLight = false;
             IsFlashlightLit = false;
             UpdateFlashlightLightToggle();
+            _audioGaitPhase = 0f;
+            _lastAudioFootIndex = -1;
+            _surfaceProbe.Reset();
             _lodTickAccumulator = 0f;
             _hasSnappedRoamWaypoint = false;
             _lastRawRoamWaypoint = Vector3.zero;
@@ -1969,6 +1983,9 @@ namespace ZSE.Game.Runtime
             _boneHitboxRig?.SetCollidersEnabled(false);
             _isDeadCorpseSettling = true;
             _deadCorpseElapsed = 0f;
+            _audioGaitPhase = 0f;
+            _lastAudioFootIndex = -1;
+            _surfaceProbe.Reset();
             IsFlashlightLit = false;
             HasActiveSpotLight = false;
             UpdateFlashlightLightToggle();
@@ -2598,9 +2615,58 @@ namespace ZSE.Game.Runtime
 
             if (!_clientReplicatedDead)
             {
+                TickAudioFootsteps(_clientReplicatedSpeed, dt);
                 UpdateAnimatorLocomotion(_clientReplicatedSpeed, _clientReplicatedAiming, dt);
                 UpdateTurnBanking(_clientReplicatedSpeed, dt);
             }
+        }
+
+        private void TickAudioFootsteps(float speed, float dt)
+        {
+            if (dt <= 0f || !IsAlive || !gameObject.activeInHierarchy || speed <= 0.25f)
+            {
+                return;
+            }
+
+            _audioGaitPhase += (dt * speed) / RaiderStrideCycleMeters;
+            if (_audioGaitPhase >= 1f)
+            {
+                _audioGaitPhase -= Mathf.Floor(_audioGaitPhase);
+            }
+
+            int footIndex = _audioGaitPhase < 0.5f ? 0 : 1;
+            if (_lastAudioFootIndex >= 0 && footIndex != _lastAudioFootIndex)
+            {
+                Vector3 pos = transform.position;
+                CombatSurfaceType surface = _surfaceProbe.SampleSurface(pos, transform, Time.timeAsDouble);
+                ResolveProceduralAudio()?.PlayWorldFootstep3D(
+                    _raiderId,
+                    FootstepGaitProfile.RaiderBoot,
+                    surface,
+                    pos,
+                    isCharging: false,
+                    isLeftFoot: footIndex == 0,
+                    volumeScale: 1f,
+                    ignoredRoot: transform);
+            }
+
+            _lastAudioFootIndex = footIndex;
+        }
+
+        private ZseProceduralAudio ResolveProceduralAudio()
+        {
+            if (_coordinator != null && _coordinator.ProceduralAudio != null)
+            {
+                _cachedAudio = _coordinator.ProceduralAudio;
+                return _cachedAudio;
+            }
+
+            if (_cachedAudio == null)
+            {
+                _cachedAudio = FindAnyObjectByType<ZseProceduralAudio>();
+            }
+
+            return _cachedAudio;
         }
 
         private void InitializeState(int seed)
@@ -3272,6 +3338,9 @@ namespace ZSE.Game.Runtime
 
         private void OnDestroy()
         {
+            ZseProceduralAudio audio = _cachedAudio != null ? _cachedAudio : (_coordinator != null ? _coordinator.ProceduralAudio : null);
+            audio?.NotifyEntityRemoved(_raiderId);
+
             _tracerPresenter.Dispose();
 
             if (_runtimeBagMat != null) { Destroy(_runtimeBagMat); _runtimeBagMat = null; }

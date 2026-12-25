@@ -65,6 +65,10 @@ namespace ZSE.Game.Runtime
             LoadConfig<CoopRaidConfigData, CoopRaidConfig>(
                 configAsset, "coop_raid.json", CoopRaidConfig.FromData, CoopRaidConfig.Default);
 
+        public static ZombieAudioConfig LoadZombieAudio(TextAsset configAsset) =>
+            LoadConfig<ZombieAudioConfigData, ZombieAudioConfig>(
+                configAsset, "zombie_audio.json", ZombieAudioConfig.FromData, ZombieAudioConfig.Default);
+
         private static TConfig LoadConfig<TData, TConfig>(
             TextAsset configAsset,
             string fileName,
