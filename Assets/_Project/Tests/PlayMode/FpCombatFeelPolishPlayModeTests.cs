@@ -587,9 +587,9 @@ namespace ZSE.Tests.PlayMode
 
             // 4. [E] loot priority outside ADS vs lean priority inside ADS
             player.LeanState.Reset();
-            player.SetInteractableTargetInRange(true);
             combat.SetAimDownSightsInput(false);
             yield return null;
+            player.SetInteractableTargetInRange(true);
             player.SetLeanInputOverrideForTests(false, false, true, true, false);
             for (int i = 0; i < 25; i++) player.StepLeanForTests(0.02f);
             Assert.That(Mathf.Abs(player.LeanState.EffectiveLean), Is.LessThan(0.01f),
@@ -598,6 +598,7 @@ namespace ZSE.Tests.PlayMode
             combat.SetAimDownSightsInput(true);
             yield return null;
             yield return null;
+            player.SetInteractableTargetInRange(true);
             for (int i = 0; i < 35; i++) player.StepLeanForTests(0.02f);
             Assert.That(player.LeanState.EffectiveLean, Is.GreaterThan(0.75f),
                 "[E] must always lean right while aiming down sights even if an interactable is in range.");
@@ -771,6 +772,7 @@ namespace ZSE.Tests.PlayMode
                     leanNormalized: (sbyte)100);
                 yield return null;
             }
+            yield return new WaitForEndOfFrame();
             Assert.That(avatar.CurrentLeanNormalized, Is.GreaterThan(0.6f),
                 "CoopRemotePlayerAvatar must smooth replicated leanNormalized toward +1.0f.");
             if (spineBone != null)

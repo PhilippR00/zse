@@ -1160,7 +1160,11 @@ namespace ZSE.Game.Runtime
 
                 if (_visualModelTransform != null)
                 {
-                    _visualModelTransform.localRotation = Quaternion.Euler(0f, 0f, _smoothedBankDegrees);
+                    ResolveTorsoBonesIfNeeded();
+                    float fallbackLeanDeg = (_spineBone == null && _chestBone == null)
+                        ? (-_smoothedLeanNormalized * MaxRemoteSpineLeanRollDegrees)
+                        : 0f;
+                    _visualModelTransform.localRotation = Quaternion.Euler(0f, 0f, _smoothedBankDegrees + fallbackLeanDeg);
                 }
 
                 if (HasActiveAnimator)
