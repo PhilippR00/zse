@@ -150,7 +150,7 @@ namespace ZSE.Game.Runtime
                         break;
                     }
 
-                    float crawlerDrop = _activeArchetype == EnemyArchetype.Crawler ? -0.32f : -0.16f;
+                    float crawlerDrop = _activeArchetype == EnemyArchetype.Crawler ? -0.28f : -0.16f;
                     targetPos = new Vector3(
                         baseLocalPos.x,
                         baseLocalPos.y + crawlerDrop,
@@ -174,7 +174,7 @@ namespace ZSE.Game.Runtime
                     {
                         targetPos = new Vector3(
                             baseLocalPos.x,
-                            baseLocalPos.y - 0.32f,
+                            baseLocalPos.y - 0.28f,
                             baseLocalPos.z);
                     }
                     else if (_activeUseCrouchedBase)
@@ -231,24 +231,24 @@ namespace ZSE.Game.Runtime
             {
                 if (_spineBone != null)
                 {
-                    _spineBone.rotation = Quaternion.AngleAxis(38f, charRight) * _spineBone.rotation;
+                    _spineBone.rotation = Quaternion.AngleAxis(34f, charRight) * _spineBone.rotation;
                 }
-                _headBone.rotation = Quaternion.AngleAxis(-26f, charRight) * _headBone.rotation;
+                _headBone.rotation = Quaternion.AngleAxis(-24f, charRight) * _headBone.rotation;
                 if (_leftUpperLegBone != null)
                 {
-                    _leftUpperLegBone.rotation = Quaternion.AngleAxis(-42f, charRight) * _leftUpperLegBone.rotation;
+                    _leftUpperLegBone.rotation = Quaternion.AngleAxis(-38f, charRight) * _leftUpperLegBone.rotation;
                 }
                 if (_rightUpperLegBone != null)
                 {
-                    _rightUpperLegBone.rotation = Quaternion.AngleAxis(-42f, charRight) * _rightUpperLegBone.rotation;
+                    _rightUpperLegBone.rotation = Quaternion.AngleAxis(-38f, charRight) * _rightUpperLegBone.rotation;
                 }
                 if (_leftLowerLegBone != null)
                 {
-                    _leftLowerLegBone.rotation = Quaternion.AngleAxis(52f, charRight) * _leftLowerLegBone.rotation;
+                    _leftLowerLegBone.rotation = Quaternion.AngleAxis(48f, charRight) * _leftLowerLegBone.rotation;
                 }
                 if (_rightLowerLegBone != null)
                 {
-                    _rightLowerLegBone.rotation = Quaternion.AngleAxis(52f, charRight) * _rightLowerLegBone.rotation;
+                    _rightLowerLegBone.rotation = Quaternion.AngleAxis(48f, charRight) * _rightLowerLegBone.rotation;
                 }
                 return;
             }

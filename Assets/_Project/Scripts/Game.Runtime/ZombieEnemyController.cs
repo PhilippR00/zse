@@ -22,6 +22,8 @@ namespace ZSE.Game.Runtime
         private NavMeshAgent _agent;
         private Collider[] _colliders;
         private CapsuleCollider _bodyCollider;
+        private float _baseTorsoCapsuleHeight;
+        private float _baseTorsoCapsuleRadius;
         private SphereCollider _headHitboxCollider;
         private RaidGameCoordinator _coordinator;
         private PlayerCombatBridge _playerCombat;
@@ -2009,9 +2011,39 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            Vector3 headCenter = ComputeHeadHitboxWorldCenter();
             Transform ht = _headHitboxCollider.transform;
             ht.localScale = Vector3.one;
-            ht.position = ComputeHeadHitboxWorldCenter();
+            ht.position = headCenter;
+
+            if (_archetype == EnemyArchetype.Crawler && _bodyCollider != null)
+            {
+                bool isDead = IsAuthority ? (_state != null && _state.IsDead) : _clientReplicatedDead;
+                if (!isDead)
+                {
+                    float scaleY = Mathf.Max(0.1f, Mathf.Abs(transform.lossyScale.y));
+                    float baseHeight = _baseTorsoCapsuleHeight > 0.1f ? _baseTorsoCapsuleHeight : _bodyCollider.height;
+                    float baseRadius = _baseTorsoCapsuleRadius > 0.05f ? _baseTorsoCapsuleRadius : _bodyCollider.radius;
+                    float headCenterAboveFeet = (headCenter.y - transform.position.y) / scaleY;
+                    float headBoneAboveFeet = _cachedHeadBone != null
+                        ? ((_cachedHeadBone.position.y - transform.position.y) / scaleY)
+                        : (headCenterAboveFeet - 0.09f);
+                    float maxAllowedHeight = Mathf.Clamp(
+                        Mathf.Min(headCenterAboveFeet - 0.14f, headBoneAboveFeet - 0.08f),
+                        0.36f,
+                        baseHeight);
+                    // Unity expands CapsuleCollider bounds to at least 2 * radius; clamp radius proportionally
+                    // so bounds.max.y strictly tracks maxAllowedHeight below the crouched Crawler skull center.
+                    float maxAllowedRadius = Mathf.Min(baseRadius, maxAllowedHeight * 0.5f);
+                    if (Mathf.Abs(_bodyCollider.height - maxAllowedHeight) > 0.005f ||
+                        Mathf.Abs(_bodyCollider.radius - maxAllowedRadius) > 0.005f)
+                    {
+                        _bodyCollider.radius = maxAllowedRadius;
+                        _bodyCollider.height = maxAllowedHeight;
+                        _bodyCollider.center = new Vector3(_bodyCollider.center.x, maxAllowedHeight * 0.5f, _bodyCollider.center.z);
+                    }
+                }
+            }
         }
 
         private static Vector3 ResolveLosTargetPoint(Vector3 targetPos, Transform targetTransform)
@@ -2805,18 +2837,24 @@ namespace ZSE.Game.Runtime
                 _bodyCollider.radius = ActiveVisualProfile.ColliderRadiusMeters;
                 _bodyCollider.height = torsoHeight;
                 _bodyCollider.center = new Vector3(0f, torsoHeight * 0.5f, 0f);
+                _baseTorsoCapsuleRadius = ActiveVisualProfile.ColliderRadiusMeters;
+                _baseTorsoCapsuleHeight = torsoHeight;
             }
             else if (_archetype == EnemyArchetype.Runner)
             {
                 _bodyCollider.radius = 0.28f;
                 _bodyCollider.height = 1.26f;
                 _bodyCollider.center = new Vector3(0f, 0.63f, 0f);
+                _baseTorsoCapsuleRadius = 0.28f;
+                _baseTorsoCapsuleHeight = 1.26f;
             }
             else
             {
                 _bodyCollider.radius = 0.30f;
                 _bodyCollider.height = 1.36f;
                 _bodyCollider.center = new Vector3(0f, 0.68f, 0f);
+                _baseTorsoCapsuleRadius = 0.30f;
+                _baseTorsoCapsuleHeight = 1.36f;
             }
         }
 

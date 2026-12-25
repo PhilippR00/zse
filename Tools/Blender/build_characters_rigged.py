@@ -2048,13 +2048,18 @@ def _build_raider_anchors(rig, flashlight_bone, lens_front_pos, include_weapon_t
     lh_parent_world = (rig.matrix_world @ lh.matrix_local) @ Matrix.Translation((0.0, lh.length, 0.0))
     anc_l.matrix_basis = lh_parent_world.inverted() @ Matrix.Translation(Vector(lh.tail_local))
 
+    bx, by, _bz, _palm_center = _compute_hand_palm_hollow(rig)
+    want_fwd = (by * 0.96 - bx * 0.28).normalized()
+    want_up = (bx * 0.96 + by * 0.28).normalized()
+
     muzzle = bpy.data.objects.new("MuzzleAnchor", None)
     muzzle.empty_display_type = "PLAIN_AXES"
     muzzle.empty_display_size = 0.04
     bpy.context.collection.objects.link(muzzle)
     muzzle.parent = anc_r
     muzzle.matrix_parent_inverse = Matrix.Identity(4)
-    muzzle.location = Vector((0.0, 0.04, 0.36))
+    # Anchor_Hand_R has Matrix.Identity(4) in Blender world, so local offset = world offset along forearm/palm axis!
+    muzzle.location = want_fwd * 0.36 + want_up * 0.04
 
     anchors = [anc_r, anc_l, muzzle]
     if include_weapon_tip:
@@ -2064,7 +2069,7 @@ def _build_raider_anchors(rig, flashlight_bone, lens_front_pos, include_weapon_t
         bpy.context.collection.objects.link(tip)
         tip.parent = anc_r
         tip.matrix_parent_inverse = Matrix.Identity(4)
-        tip.location = Vector((0.0, 0.02, 0.48))
+        tip.location = want_fwd * 0.48 + want_up * 0.02
         anchors.append(tip)
 
     fl_pos = lens_front_pos if lens_front_pos is not None else (
