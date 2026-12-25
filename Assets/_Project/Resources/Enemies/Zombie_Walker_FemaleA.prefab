@@ -44,6 +44,7 @@ GameObject:
   - component: {fileID: 5095343180492383176}
   - component: {fileID: 7427151978905489491}
   - component: {fileID: 4008178142421477008}
+  - component: {fileID: 5024016824550752124}
   m_Layer: 0
   m_Name: Zombie_Walker_FemaleA
   m_TagString: Untagged
@@ -130,6 +131,23 @@ MonoBehaviour:
   _visualRoot: {fileID: 4462476311301568324}
   _animator: {fileID: 4295230623567289484}
   _eyeHeight: 1.38
+--- !u!114 &5024016824550752124
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8065725066928204930}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9416fbcf77b80e54c8df88c42f4d7770, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.CharacterFacialExpressionController
+  _role: 2
+  _visualRoot: {fileID: 4462476311301568324}
+  _animator: {fileID: 4295230623567289484}
+  _seed: 3
+  _overrideIgnoreLodAndDistance: 0
 --- !u!1001 &7705989740442099997
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -1,8 +1,9 @@
-# ZSE Adobe Mixamo Animation Library (Säule 3 — Character-Pipeline v2)
+# ZSE Adobe Mixamo Animation Library (Säule 3 — Character-Pipeline v2 + v3)
 
-Stand: 2026-12-17 · Quelle: **Adobe Mixamo** (`https://www.mixamo.com`, Royalty-Free, kommerziell nutzbar, keine Credits-Pflicht)
+Stand: 2026-12-25 · Quelle: **Adobe Mixamo** (`https://www.mixamo.com`, Royalty-Free, kommerziell nutzbar, keine Credits-Pflicht)
 Charakter-Rig beim Export: **X Bot** (Standard-Humanoid, 1:1 Retargeting auf ZSE `mixamo_unity` 64-Bone-Rig)
-Verbindliche Export-Einstellungen (alle 27 Dateien):
+Verbindliche Export-Einstellungen (alle 27 v2-Dateien + alle 12 optionalen v3-Dateien):
+- **Charakter:** `X Bot`
 - **Format:** `FBX for Unity (.fbx)`
 - **Skin:** `Without Skin`
 - **Frames per Second:** `30`
@@ -50,11 +51,48 @@ Verbindliche Export-Einstellungen (alle 27 Dateien):
 | 26 | `MX_Raider_Pistol_Shoot.fbx` | `Aim_Fire_Pistol` | Shooting (Firing A Gun) | `Shooting` | Nein | AUS |
 | 27 | `MX_Raider_Melee_Slash.fbx` | `Attack_Melee` | Standing Melee Attack Downward (Downward Attack With Axe) | `Standing Melee Attack Downward` | Nein | AUS |
 
+## Mixamo-Pack v3 — Optionale Rollen- & Spezial-Clips (12 Clips, Paket 4)
+
+Verbindliche Mixamo-Exporteinstellungen (identisch zu v2): **Charakter:** `X Bot` · **Format:** `FBX for Unity (.fbx)` · **Skin:** `Without Skin` · **FPS:** `30` · **Keyframe Reduction:** `None`.
+
+*(Fallback-Regel: Solange einzelne `.fbx`-Dateien des v3-Packs noch nicht unter `Assets/_Project/Art/Animations/Mixamo/` liegen, verdrahtet `CharacterOverhaulBuilder.cs` deterministisch den angegebenen bestehenden Mixamo-v2-Clip als Fallback — 100 % unter `Mixamo/`, 0 eingebettete Charakter-FBX-Clips, 0 Warnings/Errors — und protokolliert fehlende optionale v3-Clips in genau einer `Debug.Log("[ZSE Mixamo v3] ...")`-Meldung. Für `MX_Raider_Rifle_Shoot.fbx` wird bewusst der eigene Key `Raider_Rifle_Aim_Fire` genutzt, damit `AC_Survivor_Coop`'s bestehender `Rifle_Aim_Fire`-Key nicht überschrieben wird.)*
+
+| # | Zieldatei (`Assets/_Project/Art/Animations/Mixamo/...`) | ZSE-Clip-Name | Mixamo-Suchbegriff | Loop | In Place | Fallback-Clip (v2) | Ziel-Controller / Verwendung |
+|---:|---|---|---|---:|---:|---|---|
+| 1 | `Zombies/MX_Zombie_Crawler_Idle.fbx` | `Crawler_Idle` | `Zombie Crawl` / `Crouched Idle` | Ja | AUS | `Idle_Twitch` | `AC_Zombie_Crawler` (Idle / Ambush) |
+| 2 | `Zombies/MX_Zombie_Crawler_Crawl.fbx` | `Crawler_Crawl` | `Zombie Crawl` (Running Crawl / Crawling) | Ja | AN | `Walk_Stalk` | `AC_Zombie_Crawler` (Locomotion; schaltet Steh-Hack & Collider-Clamp frei) |
+| 3 | `Zombies/MX_Zombie_Crawler_Attack.fbx` | `Crawler_Attack` | `Zombie Biting` / `Low Swipe` | Nein | AUS | `Attack_Bite` | `AC_Zombie_Crawler` (Attack) |
+| 4 | `Zombies/MX_Zombie_Howler_Scream.fbx` | `Howler_Scream` | `Zombie Scream` | Nein | AUS | `Attack_Slash` | `AC_Zombie_Howler` (`Scream` / Windup-Call) |
+| 5 | `Zombies/MX_Zombie_Bruiser_Walk.fbx` | `Bruiser_Walk` | `Mutant Walking` / `Heavy Zombie Walk` | Ja | AN | `Walk_Shamble` | `AC_Zombie_Bruiser` (Locomotion Walk) |
+| 6 | `Zombies/MX_Zombie_Bruiser_Charge.fbx` | `Bruiser_Charge` | `Mutant Run` / `Brute Charge` | Ja | AN | `Chase` | `AC_Zombie_Bruiser` (`Bruiser_Charge` / Locomotion Charge) |
+| 7 | `Zombies/MX_Zombie_Bruiser_Attack.fbx` | `Bruiser_Smash` | `Mutant Swiping` / `Heavy Punch` | Nein | AUS | `Attack_Bite` | `AC_Zombie_Bruiser` (`Bruiser_Smash` Melee) |
+| 8 | `Raiders/MX_Raider_Rifle_Idle.fbx` | `Rifle_Idle_Combat` | `Rifle Aiming Idle` | Ja | AUS | `Rifle_Idle` | `AC_Raider_Rifle` (Locomotion Idle) |
+| 9 | `Raiders/MX_Raider_Rifle_Walk.fbx` | `Rifle_Walk_Patrol` | `Walk With Rifle` | Ja | AN | `Rifle_Walk` | `AC_Raider_Rifle` (Locomotion Patrol) |
+| 10 | `Raiders/MX_Raider_Rifle_Run.fbx` | `Rifle_Run_Flank` | `Rifle Run` | Ja | AN | `Rifle_Run` | `AC_Raider_Rifle` (Locomotion Flank) |
+| 11 | `Raiders/MX_Raider_Rifle_Shoot.fbx` | `Raider_Rifle_Aim_Fire` | `Firing Rifle` | Nein | AUS | `Rifle_Aim_Fire` | `AC_Raider_Rifle` (`Aim_Fire_Rifle`; eigener Key schützt `AC_Survivor_Coop`) |
+| 12 | `Raiders/MX_Raider_Reload.fbx` | `Raider_Reload` | `Reloading` | Nein | AUS | `Idle_Combat` (Firearm) / `Rifle_Idle` (Rifle) | `AC_Raider_Firearm` & `AC_Raider_Rifle` (`Reload` Konterfenster) |
+
 ## Unity-Import & Kalibrierung
 
-`CharacterOverhaulBuilder.cs` konfiguriert alle 27 Mixamo-FBXs verbindlich auf:
+`CharacterOverhaulBuilder.cs` konfiguriert alle 27 verbindlichen Mixamo-v2-FBXs sowie alle vorhandenen optionalen Mixamo-v3-FBXs identisch auf:
 - `ModelImporterAnimationType.Human`, `avatarSetup = CreateFromThisModel`
 - `lockRootRotation = true`, `lockRootHeightY = true`, `lockRootPositionXZ = true`
 - `keepOriginalOrientation = true`, `keepOriginalPositionY = true`, `keepOriginalPositionXZ = true`
-- `loopTime` + `loopPose` exakt gemäß obiger Tabelle
-- `state.iKOnFeet = true` auf allen Locomotion- & Combat-States aller 6 Animator-Controller (`AC_Survivor_Hub`, `AC_Survivor_Coop`, `AC_Zombie_Walker`, `AC_Zombie_Runner`, `AC_Raider_Firearm`, `AC_Raider_Melee`).
+- `loopTime` + `loopPose` exakt gemäß obigen Tabellen
+- Base Layer `iKPass = true` und `state.iKOnFeet = true` auf allen Locomotion- & Combat-States
+- Layer 1 `UpperBody_Combat` (Override, Weight `1.0`) mit rollenspezifischer `AvatarMask` (wo benötigt)
+
+## Übersicht aller 10 Animator-Controller (`Assets/_Project/Art/Animations/`)
+
+| # | Controller | Ziel-Prefabs / Szenen | Layer 1 (`UpperBody_Combat`) & AvatarMask | Besondere Parameter / States |
+|---:|---|---|---|---|
+| 1 | `AC_Survivor_Hub` | `HubSurvivorHero` (`Hub_Bunker.unity`) | — | `Speed`; `Idle_Alert`, `Walk`, `Run` |
+| 2 | `AC_Survivor_Coop` | Remote Co-op Survivor (`RaidAuthorityNetworkState`) | `Mask_Survivor_UpperBody.mask` | `WeaponStance`, `IsAiming`, `Fire`, `AttackMelee`, `Hit`, `IsDowned`, `IsDead`; `Locomotion`, `Locomotion_Rifle`, `Aim_Pistol`, `Aim_Rifle`, `Fire_Pistol`, `Fire_Rifle`, `Melee_Swing`, `Hit_React`, `Downed_Idle`, `Death` |
+| 3 | `AC_Zombie_Walker` | `Zombie_Walker*`, `Zombie_Riot` | `Mask_Zombie_UpperBody.mask` | `Speed`, `MoveAnimSpeed`, `CycleOffset`, `MirrorGait`, `IsChasing`, `Attack`, `Hit`, `IsDead`; `Attack_Bite`, `Hit_React`, `Death` |
+| 4 | `AC_Zombie_Runner` | `Zombie_Runner*` | `Mask_Zombie_UpperBody.mask` | wie Walker; `Idle_Twitch`, `Walk_Stalk`, `Sprint_Aggressive`, `Attack_Slash`, `Hit_React`, `Death` |
+| 5 | `AC_Zombie_Crawler` | `Zombie_Crawler` | `Mask_Zombie_UpperBody.mask` | wie Walker; 1D `Locomotion` (`Crawler_Idle` 0.0 / `Crawler_Crawl` 1.25), `Crawler_Attack`, `Hit_React`, `Death` |
+| 6 | `AC_Zombie_Howler` | `Zombie_Howler` | `Mask_Zombie_UpperBody.mask` | + `IsScreaming` (Bool), `Scream` (Trigger); `Scream` (`Howler_Scream`), `Attack_Slash`, `Hit_React`, `Death` |
+| 7 | `AC_Zombie_Bruiser` | `Zombie_Bruiser` | `Mask_Zombie_UpperBody.mask` | + `IsCharging` (Bool); 1D `Locomotion` (`Idle` 0.0 / `Bruiser_Walk` 1.05 / `Bruiser_Charge` 3.8), `Bruiser_Charge`, `Bruiser_Smash`, `Hit_React`, `Death` |
+| 8 | `AC_Raider_Firearm` | `Raider_Scout`, `Raider_Hostile` (Firearm) | `Mask_Raider_UpperBody.mask` | bestehende Params/States + `IsReloading` (Bool), `Reload` (Trigger), `ReloadSpeed` (Float 1.0); `Aim_Fire_Pistol`, `Attack_Melee`, `Hit_React`, **`Reload`** |
+| 9 | `AC_Raider_Melee` | `Raider_Hostile` (Melee), `Raider_Breacher` (Fallback) | `Mask_Raider_UpperBody.mask` | `Speed`, `MoveAnimSpeed`, `IsAiming`, `Fire`, `AttackMelee`, `Hit`, `IsDead`; `Aim_Fire_Pistol`, `Attack_Melee`, `Hit_React`, `Death` |
+| 10 | `AC_Raider_Rifle` | `Raider_Breacher`, `Raider_Marksman`, `Raider_Leader` | `Mask_Raider_UpperBody.mask` | identisch zu `AC_Raider_Firearm` inkl. `IsReloading`/`Reload`/`ReloadSpeed`; 1D `Locomotion` (`Rifle_Idle_Combat` 0.0 / `Rifle_Walk_Patrol` 1.9 / `Rifle_Run_Flank` 4.0), `Aim_Fire_Rifle`, `Attack_Melee`, `Hit_React`, **`Reload`**, `Death` |

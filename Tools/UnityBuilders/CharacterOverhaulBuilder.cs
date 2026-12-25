@@ -43,8 +43,12 @@ public static class CharacterOverhaulBuilder
     private const string RaidCorePrefabPath = "Assets/_Project/Prefabs/Core/RaidCoreSystems.prefab";
     private const string WalkerControllerPath = AnimRoot + "/AC_Zombie_Walker.controller";
     private const string RunnerControllerPath = AnimRoot + "/AC_Zombie_Runner.controller";
+    private const string CrawlerControllerPath = AnimRoot + "/AC_Zombie_Crawler.controller";
+    private const string HowlerControllerPath = AnimRoot + "/AC_Zombie_Howler.controller";
+    private const string BruiserControllerPath = AnimRoot + "/AC_Zombie_Bruiser.controller";
     private const string RaiderFirearmControllerPath = AnimRoot + "/AC_Raider_Firearm.controller";
     private const string RaiderMeleeControllerPath = AnimRoot + "/AC_Raider_Melee.controller";
+    private const string RaiderRifleControllerPath = AnimRoot + "/AC_Raider_Rifle.controller";
 
     private const string WalkerPrefabPath = PrefabEnemiesRoot + "/Zombie_Walker.prefab";
     private const string WalkerMaleAPrefabPath = PrefabEnemiesRoot + "/Zombie_Walker_MaleA.prefab";
@@ -71,6 +75,15 @@ public static class CharacterOverhaulBuilder
     private const string Map05ScenePath = "Assets/_Project/Scenes/Map05_Bahnhof.unity";
     private const string Map06ScenePath = "Assets/_Project/Scenes/Map06_Chemiepark.unity";
 
+    private enum ZombieAnimatorKind
+    {
+        Walker,
+        Runner,
+        Crawler,
+        Howler,
+        Bruiser
+    }
+
     private struct ZombieV3VariantSpec
     {
         public string ShortName;
@@ -78,7 +91,7 @@ public static class CharacterOverhaulBuilder
         public string FbxPath;
         public EnemyArchetype Archetype;
         public int VariantIndex;
-        public bool IsRunnerAc;
+        public ZombieAnimatorKind AnimatorKind;
         public float NavRadius;
         public float NavHeight;
         public float Speed;
@@ -92,15 +105,15 @@ public static class CharacterOverhaulBuilder
     {
         return new[]
         {
-            new ZombieV3VariantSpec { ShortName = "WalkerM_A", PrefabName = "Zombie_Walker_MaleA", FbxPath = WalkerMaleAFbxPath, Archetype = EnemyArchetype.Walker, VariantIndex = 0, IsRunnerAc = false, NavRadius = 0.45f, NavHeight = 1.80f, Speed = 1.1f, Accel = 6f, EyeHeight = 1.45f, AngularSpeed = 175f, DefaultEnemyId = 2 },
-            new ZombieV3VariantSpec { ShortName = "WalkerF_A", PrefabName = "Zombie_Walker_FemaleA", FbxPath = WalkerFemaleAFbxPath, Archetype = EnemyArchetype.Walker, VariantIndex = 1, IsRunnerAc = false, NavRadius = 0.42f, NavHeight = 1.68f, Speed = 1.1f, Accel = 6f, EyeHeight = 1.38f, AngularSpeed = 175f, DefaultEnemyId = 3 },
-            new ZombieV3VariantSpec { ShortName = "WalkerM_B", PrefabName = "Zombie_Walker_MaleB", FbxPath = WalkerMaleBFbxPath, Archetype = EnemyArchetype.Walker, VariantIndex = 2, IsRunnerAc = false, NavRadius = 0.45f, NavHeight = 1.77f, Speed = 1.1f, Accel = 6f, EyeHeight = 1.43f, AngularSpeed = 175f, DefaultEnemyId = 4 },
-            new ZombieV3VariantSpec { ShortName = "RunnerM", PrefabName = "Zombie_Runner_Male", FbxPath = RunnerMaleFbxPath, Archetype = EnemyArchetype.Runner, VariantIndex = 0, IsRunnerAc = true, NavRadius = 0.38f, NavHeight = 1.75f, Speed = 1.9f, Accel = 12f, EyeHeight = 1.40f, AngularSpeed = 290f, DefaultEnemyId = 6 },
-            new ZombieV3VariantSpec { ShortName = "RunnerF", PrefabName = "Zombie_Runner_Female", FbxPath = RunnerFemaleFbxPath, Archetype = EnemyArchetype.Runner, VariantIndex = 1, IsRunnerAc = true, NavRadius = 0.36f, NavHeight = 1.66f, Speed = 1.9f, Accel = 12f, EyeHeight = 1.35f, AngularSpeed = 290f, DefaultEnemyId = 7 },
-            new ZombieV3VariantSpec { ShortName = "Howler", PrefabName = "Zombie_Howler", FbxPath = HowlerFbxPath, Archetype = EnemyArchetype.Howler, VariantIndex = 0, IsRunnerAc = true, NavRadius = 0.36f, NavHeight = 1.72f, Speed = 1.5f, Accel = 9f, EyeHeight = 1.45f, AngularSpeed = 290f, DefaultEnemyId = 10 },
-            new ZombieV3VariantSpec { ShortName = "Riot", PrefabName = "Zombie_Riot", FbxPath = RiotFbxPath, Archetype = EnemyArchetype.Riot, VariantIndex = 0, IsRunnerAc = false, NavRadius = 0.45f, NavHeight = 1.84f, Speed = 1.0f, Accel = 6f, EyeHeight = 1.45f, AngularSpeed = 175f, DefaultEnemyId = 11 },
-            new ZombieV3VariantSpec { ShortName = "Crawler", PrefabName = "Zombie_Crawler", FbxPath = CrawlerFbxPath, Archetype = EnemyArchetype.Crawler, VariantIndex = 0, IsRunnerAc = true, NavRadius = 0.38f, NavHeight = 1.08f, Speed = 0.9f, Accel = 10f, EyeHeight = 0.85f, AngularSpeed = 220f, DefaultEnemyId = 12 },
-            new ZombieV3VariantSpec { ShortName = "Bruiser", PrefabName = "Zombie_Bruiser", FbxPath = BruiserFbxPath, Archetype = EnemyArchetype.Bruiser, VariantIndex = 0, IsRunnerAc = false, NavRadius = 0.50f, NavHeight = 2.02f, Speed = 1.0f, Accel = 5.5f, EyeHeight = 1.68f, AngularSpeed = 160f, DefaultEnemyId = 13 }
+            new ZombieV3VariantSpec { ShortName = "WalkerM_A", PrefabName = "Zombie_Walker_MaleA", FbxPath = WalkerMaleAFbxPath, Archetype = EnemyArchetype.Walker, VariantIndex = 0, AnimatorKind = ZombieAnimatorKind.Walker, NavRadius = 0.45f, NavHeight = 1.80f, Speed = 1.1f, Accel = 6f, EyeHeight = 1.45f, AngularSpeed = 175f, DefaultEnemyId = 2 },
+            new ZombieV3VariantSpec { ShortName = "WalkerF_A", PrefabName = "Zombie_Walker_FemaleA", FbxPath = WalkerFemaleAFbxPath, Archetype = EnemyArchetype.Walker, VariantIndex = 1, AnimatorKind = ZombieAnimatorKind.Walker, NavRadius = 0.42f, NavHeight = 1.68f, Speed = 1.1f, Accel = 6f, EyeHeight = 1.38f, AngularSpeed = 175f, DefaultEnemyId = 3 },
+            new ZombieV3VariantSpec { ShortName = "WalkerM_B", PrefabName = "Zombie_Walker_MaleB", FbxPath = WalkerMaleBFbxPath, Archetype = EnemyArchetype.Walker, VariantIndex = 2, AnimatorKind = ZombieAnimatorKind.Walker, NavRadius = 0.45f, NavHeight = 1.77f, Speed = 1.1f, Accel = 6f, EyeHeight = 1.43f, AngularSpeed = 175f, DefaultEnemyId = 4 },
+            new ZombieV3VariantSpec { ShortName = "RunnerM", PrefabName = "Zombie_Runner_Male", FbxPath = RunnerMaleFbxPath, Archetype = EnemyArchetype.Runner, VariantIndex = 0, AnimatorKind = ZombieAnimatorKind.Runner, NavRadius = 0.38f, NavHeight = 1.75f, Speed = 1.9f, Accel = 12f, EyeHeight = 1.40f, AngularSpeed = 290f, DefaultEnemyId = 6 },
+            new ZombieV3VariantSpec { ShortName = "RunnerF", PrefabName = "Zombie_Runner_Female", FbxPath = RunnerFemaleFbxPath, Archetype = EnemyArchetype.Runner, VariantIndex = 1, AnimatorKind = ZombieAnimatorKind.Runner, NavRadius = 0.36f, NavHeight = 1.66f, Speed = 1.9f, Accel = 12f, EyeHeight = 1.35f, AngularSpeed = 290f, DefaultEnemyId = 7 },
+            new ZombieV3VariantSpec { ShortName = "Howler", PrefabName = "Zombie_Howler", FbxPath = HowlerFbxPath, Archetype = EnemyArchetype.Howler, VariantIndex = 0, AnimatorKind = ZombieAnimatorKind.Howler, NavRadius = 0.36f, NavHeight = 1.72f, Speed = 1.5f, Accel = 9f, EyeHeight = 1.45f, AngularSpeed = 290f, DefaultEnemyId = 10 },
+            new ZombieV3VariantSpec { ShortName = "Riot", PrefabName = "Zombie_Riot", FbxPath = RiotFbxPath, Archetype = EnemyArchetype.Riot, VariantIndex = 0, AnimatorKind = ZombieAnimatorKind.Walker, NavRadius = 0.45f, NavHeight = 1.84f, Speed = 1.0f, Accel = 6f, EyeHeight = 1.45f, AngularSpeed = 175f, DefaultEnemyId = 11 },
+            new ZombieV3VariantSpec { ShortName = "Crawler", PrefabName = "Zombie_Crawler", FbxPath = CrawlerFbxPath, Archetype = EnemyArchetype.Crawler, VariantIndex = 0, AnimatorKind = ZombieAnimatorKind.Crawler, NavRadius = 0.38f, NavHeight = 1.08f, Speed = 0.9f, Accel = 10f, EyeHeight = 0.85f, AngularSpeed = 220f, DefaultEnemyId = 12 },
+            new ZombieV3VariantSpec { ShortName = "Bruiser", PrefabName = "Zombie_Bruiser", FbxPath = BruiserFbxPath, Archetype = EnemyArchetype.Bruiser, VariantIndex = 0, AnimatorKind = ZombieAnimatorKind.Bruiser, NavRadius = 0.50f, NavHeight = 2.02f, Speed = 1.0f, Accel = 5.5f, EyeHeight = 1.68f, AngularSpeed = 160f, DefaultEnemyId = 13 }
         };
     }
 
@@ -227,18 +240,28 @@ public static class CharacterOverhaulBuilder
         for (int i = 0; i < specs.Length; i++)
         {
             zombieFbxPaths[i] = specs[i].FbxPath;
+            bool useRunnerLoops = specs[i].AnimatorKind == ZombieAnimatorKind.Runner ||
+                                  specs[i].AnimatorKind == ZombieAnimatorKind.Howler ||
+                                  specs[i].AnimatorKind == ZombieAnimatorKind.Crawler;
             ConfigureHumanoidCharacterFbx(
                 specs[i].FbxPath,
                 zombieMats,
-                specs[i].IsRunnerAc ? runnerLoopFlags : walkerLoopFlags);
+                useRunnerLoops ? runnerLoopFlags : walkerLoopFlags);
         }
 
         VerifyZeroPlasterNormalOnAssets(zombieFbxPaths);
 
+        Dictionary<string, AnimationClip> baseClips = ConfigureAndLoadAllMixamoClips();
+        Dictionary<string, AnimationClip> v3Clips = ConfigureAndLoadOptionalMixamoV3Clips(baseClips, out HashSet<string> nativeV3Clips, out _);
+        bool hasDedicatedCrawl = nativeV3Clips.Contains("Crawler_Crawl");
+
         AnimatorController walkerAc = CreateOrUpdateZombieAnimatorController(WalkerMaleAFbxPath, WalkerControllerPath, isRunner: false);
         AnimatorController runnerAc = CreateOrUpdateZombieAnimatorController(RunnerMaleFbxPath, RunnerControllerPath, isRunner: true);
+        AnimatorController crawlerAc = CreateOrUpdateCrawlerAnimatorController(v3Clips, nativeV3Clips);
+        AnimatorController howlerAc = CreateOrUpdateHowlerAnimatorController(v3Clips, nativeV3Clips);
+        AnimatorController bruiserAc = CreateOrUpdateBruiserAnimatorController(v3Clips, nativeV3Clips);
 
-        RebuildAllElevenZombiePrefabs(walkerAc, runnerAc, zombieMats);
+        RebuildAllElevenZombiePrefabs(walkerAc, runnerAc, crawlerAc, howlerAc, bruiserAc, zombieMats, hasDedicatedCrawl);
 
         int scenesSynced = 0;
         int zombiesReplaced = 0;
@@ -282,12 +305,14 @@ public static class CharacterOverhaulBuilder
 
         VerifyZeroPlasterNormalOnAssets(raiderFbxPaths);
 
-        AnimatorController raiderFirearmAc = AssetDatabase.LoadAssetAtPath<AnimatorController>(RaiderFirearmControllerPath)
-            ?? CreateOrUpdateRaiderAnimatorController(RaiderScoutFbxPath, RaiderFirearmControllerPath, isFirearm: true);
-        AnimatorController raiderMeleeAc = AssetDatabase.LoadAssetAtPath<AnimatorController>(RaiderMeleeControllerPath)
-            ?? CreateOrUpdateRaiderAnimatorController(RaiderBreacherFbxPath, RaiderMeleeControllerPath, isFirearm: false);
+        Dictionary<string, AnimationClip> baseClips = ConfigureAndLoadAllMixamoClips();
+        Dictionary<string, AnimationClip> v3Clips = ConfigureAndLoadOptionalMixamoV3Clips(baseClips, out HashSet<string> nativeV3Clips, out _);
 
-        RebuildAllFourRaiderRolePrefabs(raiderMats, raiderFirearmAc, raiderMeleeAc);
+        AnimatorController raiderFirearmAc = CreateOrUpdateRaiderAnimatorController(RaiderScoutFbxPath, RaiderFirearmControllerPath, isFirearm: true, v3Clips, nativeV3Clips);
+        AnimatorController raiderMeleeAc = CreateOrUpdateRaiderAnimatorController(RaiderBreacherFbxPath, RaiderMeleeControllerPath, isFirearm: false, v3Clips, nativeV3Clips);
+        AnimatorController raiderRifleAc = CreateOrUpdateRaiderRifleAnimatorController(v3Clips, nativeV3Clips);
+
+        RebuildAllFourRaiderRolePrefabs(raiderMats, raiderFirearmAc, raiderMeleeAc, raiderRifleAc);
         RebuildRaiderHostilePrefab(raiderMats, raiderFirearmAc, raiderMeleeAc);
 
         int scenesSynced = 0;
@@ -363,22 +388,101 @@ public static class CharacterOverhaulBuilder
         };
     }
 
+    public static string BuildMixamoV3AndFacialMimic()
+    {
+        EnsureFolder(AnimRoot);
+        EnsureFolder(MixamoAnimRoot + "/Survivor");
+        EnsureFolder(MixamoAnimRoot + "/Zombies");
+        EnsureFolder(MixamoAnimRoot + "/Raiders");
+        EnsureFolder(PrefabEnemiesRoot);
+        EnsureFolder(ResourcesEnemiesRoot);
+
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+        Dictionary<string, AnimationClip> baseClips = ConfigureAndLoadAllMixamoClips();
+        Dictionary<string, AnimationClip> v3Clips = ConfigureAndLoadOptionalMixamoV3Clips(
+            baseClips,
+            out HashSet<string> nativeV3Clips,
+            out List<string> missingV3Paths);
+        bool hasDedicatedCrawl = nativeV3Clips.Contains("Crawler_Crawl");
+
+        Dictionary<string, Material> charMats = LoadExistingCharacterMaterials();
+
+        AnimatorController walkerAc = AssetDatabase.LoadAssetAtPath<AnimatorController>(WalkerControllerPath)
+            ?? CreateOrUpdateZombieAnimatorController(WalkerMaleAFbxPath, WalkerControllerPath, isRunner: false);
+        AnimatorController runnerAc = AssetDatabase.LoadAssetAtPath<AnimatorController>(RunnerControllerPath)
+            ?? CreateOrUpdateZombieAnimatorController(RunnerMaleFbxPath, RunnerControllerPath, isRunner: true);
+        AnimatorController meleeAc = AssetDatabase.LoadAssetAtPath<AnimatorController>(RaiderMeleeControllerPath)
+            ?? CreateOrUpdateRaiderAnimatorController(RaiderBreacherFbxPath, RaiderMeleeControllerPath, isFirearm: false, v3Clips, nativeV3Clips);
+
+        AnimatorController crawlerAc = CreateOrUpdateCrawlerAnimatorController(v3Clips, nativeV3Clips);
+        AnimatorController howlerAc = CreateOrUpdateHowlerAnimatorController(v3Clips, nativeV3Clips);
+        AnimatorController bruiserAc = CreateOrUpdateBruiserAnimatorController(v3Clips, nativeV3Clips);
+        AnimatorController raiderFirearmAc = CreateOrUpdateRaiderAnimatorController(RaiderScoutFbxPath, RaiderFirearmControllerPath, isFirearm: true, v3Clips, nativeV3Clips);
+        AnimatorController raiderRifleAc = CreateOrUpdateRaiderRifleAnimatorController(v3Clips, nativeV3Clips);
+
+        RebuildAllElevenZombiePrefabs(walkerAc, runnerAc, crawlerAc, howlerAc, bruiserAc, charMats, hasDedicatedCrawl);
+        RebuildAllFourRaiderRolePrefabs(charMats, raiderFirearmAc, meleeAc, raiderRifleAc);
+        RebuildRaiderHostilePrefab(charMats, raiderFirearmAc, meleeAc);
+
+        bool hubUpdated = EnsureHubSurvivorFacialController();
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        return $"BuildMixamoV3AndFacialMimic OK: {nativeV3Clips.Count}/12 Mixamo v3 clips native ({missingV3Paths.Count} fallback, hasDedicatedCrawl={hasDedicatedCrawl}), 5 controllers updated (Crawler/Howler/Bruiser/Raider_Firearm/Raider_Rifle), 11 zombie prefabs + 4 raider role prefabs + Raider_Hostile rebuilt ({PrefabEnemiesRoot} + {ResourcesEnemiesRoot}), HubSurvivorHero facial controller updated={hubUpdated}.";
+    }
+
+    private static Dictionary<string, Material> LoadExistingCharacterMaterials()
+    {
+        var dict = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
+        if (!AssetDatabase.IsValidFolder(CharMatRoot))
+        {
+            return dict;
+        }
+
+        string[] matGuids = AssetDatabase.FindAssets("t:Material", new[] { CharMatRoot });
+        for (int i = 0; i < matGuids.Length; i++)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(matGuids[i]);
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat != null)
+            {
+                dict[Path.GetFileNameWithoutExtension(path)] = mat;
+            }
+        }
+
+        return dict;
+    }
+
     private static void RebuildAllElevenZombiePrefabs(
         AnimatorController walkerAc,
         AnimatorController runnerAc,
-        Dictionary<string, Material> charMats)
+        AnimatorController crawlerAc,
+        AnimatorController howlerAc,
+        AnimatorController bruiserAc,
+        Dictionary<string, Material> charMats,
+        bool hasDedicatedCrawlAnimation)
     {
         ZombieV3VariantSpec[] specs = GetZombieV3VariantSpecs();
         for (int i = 0; i < specs.Length; i++)
         {
             ZombieV3VariantSpec s = specs[i];
+            AnimatorController ac = s.AnimatorKind switch
+            {
+                ZombieAnimatorKind.Runner => runnerAc,
+                ZombieAnimatorKind.Crawler => crawlerAc,
+                ZombieAnimatorKind.Howler => howlerAc,
+                ZombieAnimatorKind.Bruiser => bruiserAc,
+                _ => walkerAc
+            };
             RebuildZombiePrefab(
                 $"{PrefabEnemiesRoot}/{s.PrefabName}.prefab",
                 s.PrefabName,
                 s.Archetype,
                 s.VariantIndex,
                 s.FbxPath,
-                s.IsRunnerAc ? runnerAc : walkerAc,
+                ac,
                 charMats,
                 s.NavRadius,
                 s.NavHeight,
@@ -386,12 +490,13 @@ public static class CharacterOverhaulBuilder
                 s.Accel,
                 s.EyeHeight,
                 s.AngularSpeed,
-                s.DefaultEnemyId);
+                s.DefaultEnemyId,
+                hasDedicatedCrawlAnimation);
         }
 
         // Back-compat aliases backed by primary v3 variants (MaleA / Male).
-        RebuildZombiePrefab(WalkerPrefabPath, "Zombie_Walker", EnemyArchetype.Walker, 0, WalkerMaleAFbxPath, walkerAc, charMats, 0.45f, 1.80f, 1.1f, 6f, 1.45f, 175f, 2);
-        RebuildZombiePrefab(RunnerPrefabPath, "Zombie_Runner", EnemyArchetype.Runner, 0, RunnerMaleFbxPath, runnerAc, charMats, 0.38f, 1.75f, 1.9f, 12f, 1.40f, 290f, 6);
+        RebuildZombiePrefab(WalkerPrefabPath, "Zombie_Walker", EnemyArchetype.Walker, 0, WalkerMaleAFbxPath, walkerAc, charMats, 0.45f, 1.80f, 1.1f, 6f, 1.45f, 175f, 2, hasDedicatedCrawlAnimation);
+        RebuildZombiePrefab(RunnerPrefabPath, "Zombie_Runner", EnemyArchetype.Runner, 0, RunnerMaleFbxPath, runnerAc, charMats, 0.38f, 1.75f, 1.9f, 12f, 1.40f, 290f, 6, hasDedicatedCrawlAnimation);
     }
 
     private static void ConfigureCharacterTextureImporters()
@@ -1315,8 +1420,218 @@ public static class CharacterOverhaulBuilder
         return controller;
     }
 
-    /// <summary>
-    /// Builds dedicated AC_Survivor_Coop.controller using 100% Adobe Mixamo Humanoid clips:
+    private static AnimatorController CreateOrUpdateCrawlerAnimatorController(
+        Dictionary<string, AnimationClip> v3Clips,
+        HashSet<string> nativeV3Clips)
+    {
+        AvatarMask upperBodyMask = CreateOrUpdateUpperBodyMask("Mask_Zombie_UpperBody.mask");
+        AnimatorController controller = LoadOrResetAnimatorController(CrawlerControllerPath);
+        AddStandardZombieParameters(controller);
+
+        AnimatorControllerLayer[] baseLayers = controller.layers;
+        baseLayers[0].iKPass = true;
+        controller.layers = baseLayers;
+
+        AnimatorStateMachine sm = controller.layers[0].stateMachine;
+        AnimatorState stLocomotion = controller.CreateBlendTreeInController("Locomotion", out BlendTree locoTree, 0);
+        locoTree.blendType = BlendTreeType.Simple1D;
+        locoTree.blendParameter = "Speed";
+        locoTree.useAutomaticThresholds = false;
+        locoTree.AddChild(ResolveMixamoV3Clip(v3Clips, nativeV3Clips, "Crawler_Idle", "Idle_Twitch"), 0.0f);
+        locoTree.AddChild(ResolveMixamoV3Clip(v3Clips, nativeV3Clips, "Crawler_Crawl", "Walk_Stalk"), 1.25f);
+
+        ConfigureZombieLocomotionState(stLocomotion);
+        sm.defaultState = stLocomotion;
+
+        AnimatorState stAttack = sm.AddState("Crawler_Attack");
+        stAttack.motion = ResolveMixamoV3Clip(v3Clips, nativeV3Clips, "Crawler_Attack", "Attack_Bite");
+        stAttack.iKOnFeet = true;
+        stAttack.mirrorParameterActive = true;
+        stAttack.mirrorParameter = "MirrorGait";
+
+        AnimatorState stDeath = sm.AddState("Death");
+        stDeath.motion = RequireMixamoClip(v3Clips, "Death");
+        stDeath.speed = 1.75f;
+        stDeath.mirrorParameterActive = true;
+        stDeath.mirrorParameter = "MirrorGait";
+
+        AddAnyTransition(sm, stAttack, 0.12f, ("Attack", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransition(sm, stDeath, 0.14f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddExitTransition(stAttack, stLocomotion, 0.16f);
+        AddTransition(stDeath, stLocomotion, 0.18f, ("IsDead", AnimatorConditionMode.IfNot, 0f));
+
+        AddZombieUpperBodyHitLayer(controller, upperBodyMask, RequireMixamoClip(v3Clips, "Hit_React"));
+
+        EditorUtility.SetDirty(controller);
+        AssetDatabase.SaveAssets();
+        return controller;
+    }
+
+    private static AnimatorController CreateOrUpdateHowlerAnimatorController(
+        Dictionary<string, AnimationClip> v3Clips,
+        HashSet<string> nativeV3Clips)
+    {
+        AvatarMask upperBodyMask = CreateOrUpdateUpperBodyMask("Mask_Zombie_UpperBody.mask");
+        AnimatorController controller = LoadOrResetAnimatorController(HowlerControllerPath);
+        AddStandardZombieParameters(controller);
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsScreaming", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+        controller.AddParameter(new AnimatorControllerParameter { name = "Scream", type = AnimatorControllerParameterType.Trigger });
+
+        AnimatorControllerLayer[] baseLayers = controller.layers;
+        baseLayers[0].iKPass = true;
+        controller.layers = baseLayers;
+
+        AnimatorStateMachine sm = controller.layers[0].stateMachine;
+        AnimatorState stLocomotion = controller.CreateBlendTreeInController("Locomotion", out BlendTree locoTree, 0);
+        locoTree.blendType = BlendTreeType.Simple1D;
+        locoTree.blendParameter = "Speed";
+        locoTree.useAutomaticThresholds = false;
+        locoTree.AddChild(RequireMixamoClip(v3Clips, "Idle_Twitch"), 0.0f);
+        locoTree.AddChild(RequireMixamoClip(v3Clips, "Walk_Stalk"), 1.90f);
+        locoTree.AddChild(RequireMixamoClip(v3Clips, "Sprint_Aggressive"), 5.20f);
+
+        ConfigureZombieLocomotionState(stLocomotion);
+        sm.defaultState = stLocomotion;
+
+        AnimatorState stScream = sm.AddState("Scream");
+        stScream.motion = ResolveMixamoV3Clip(v3Clips, nativeV3Clips, "Howler_Scream", "Attack_Slash");
+        stScream.iKOnFeet = true;
+        stScream.mirrorParameterActive = true;
+        stScream.mirrorParameter = "MirrorGait";
+
+        AnimatorState stAttack = sm.AddState("Attack_Slash");
+        stAttack.motion = RequireMixamoClip(v3Clips, "Attack_Slash");
+        stAttack.iKOnFeet = true;
+        stAttack.mirrorParameterActive = true;
+        stAttack.mirrorParameter = "MirrorGait";
+
+        AnimatorState stDeath = sm.AddState("Death");
+        stDeath.motion = RequireMixamoClip(v3Clips, "Death");
+        stDeath.speed = 1.75f;
+        stDeath.mirrorParameterActive = true;
+        stDeath.mirrorParameter = "MirrorGait";
+
+        AddAnyTransitionAllowSelf(sm, stScream, 0.08f, ("Scream", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddTransition(stLocomotion, stScream, 0.10f, ("IsScreaming", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddTransition(stScream, stLocomotion, 0.14f, ("IsScreaming", AnimatorConditionMode.IfNot, 0f));
+        AddExitTransitionWithCondition(stScream, stLocomotion, 0.14f, 0.90f, ("IsScreaming", AnimatorConditionMode.IfNot, 0f));
+
+        AddAnyTransition(sm, stAttack, 0.12f, ("Attack", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransition(sm, stDeath, 0.14f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddExitTransition(stAttack, stLocomotion, 0.16f);
+        AddTransition(stDeath, stLocomotion, 0.18f, ("IsDead", AnimatorConditionMode.IfNot, 0f));
+
+        AddZombieUpperBodyHitLayer(controller, upperBodyMask, RequireMixamoClip(v3Clips, "Hit_React"));
+
+        EditorUtility.SetDirty(controller);
+        AssetDatabase.SaveAssets();
+        return controller;
+    }
+
+    private static AnimatorController CreateOrUpdateBruiserAnimatorController(
+        Dictionary<string, AnimationClip> v3Clips,
+        HashSet<string> nativeV3Clips)
+    {
+        AvatarMask upperBodyMask = CreateOrUpdateUpperBodyMask("Mask_Zombie_UpperBody.mask");
+        AnimatorController controller = LoadOrResetAnimatorController(BruiserControllerPath);
+        AddStandardZombieParameters(controller);
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsCharging", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+
+        AnimatorControllerLayer[] baseLayers = controller.layers;
+        baseLayers[0].iKPass = true;
+        controller.layers = baseLayers;
+
+        AnimatorStateMachine sm = controller.layers[0].stateMachine;
+        AnimatorState stLocomotion = controller.CreateBlendTreeInController("Locomotion", out BlendTree locoTree, 0);
+        locoTree.blendType = BlendTreeType.Simple1D;
+        locoTree.blendParameter = "Speed";
+        locoTree.useAutomaticThresholds = false;
+        locoTree.AddChild(RequireMixamoClip(v3Clips, "Idle"), 0.0f);
+        locoTree.AddChild(ResolveMixamoV3Clip(v3Clips, nativeV3Clips, "Bruiser_Walk", "Walk_Shamble"), 1.05f);
+        locoTree.AddChild(ResolveMixamoV3Clip(v3Clips, nativeV3Clips, "Bruiser_Charge", "Chase"), 3.80f);
+
+        ConfigureZombieLocomotionState(stLocomotion);
+        sm.defaultState = stLocomotion;
+
+        AnimatorState stCharge = sm.AddState("Bruiser_Charge");
+        stCharge.motion = ResolveMixamoV3Clip(v3Clips, nativeV3Clips, "Bruiser_Charge", "Chase");
+        ConfigureZombieLocomotionState(stCharge);
+
+        AnimatorState stSmash = sm.AddState("Bruiser_Smash");
+        stSmash.motion = ResolveMixamoV3Clip(v3Clips, nativeV3Clips, "Bruiser_Smash", "Attack_Bite");
+        stSmash.iKOnFeet = true;
+        stSmash.mirrorParameterActive = true;
+        stSmash.mirrorParameter = "MirrorGait";
+
+        AnimatorState stDeath = sm.AddState("Death");
+        stDeath.motion = RequireMixamoClip(v3Clips, "Death");
+        stDeath.speed = 1.75f;
+        stDeath.mirrorParameterActive = true;
+        stDeath.mirrorParameter = "MirrorGait";
+
+        AddTransition(stLocomotion, stCharge, 0.12f, ("IsCharging", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddTransition(stCharge, stLocomotion, 0.14f, ("IsCharging", AnimatorConditionMode.IfNot, 0f));
+
+        AddAnyTransition(sm, stSmash, 0.12f, ("Attack", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransition(sm, stDeath, 0.14f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddExitTransition(stSmash, stLocomotion, 0.16f);
+        AddTransition(stDeath, stLocomotion, 0.18f, ("IsDead", AnimatorConditionMode.IfNot, 0f));
+
+        AddZombieUpperBodyHitLayer(controller, upperBodyMask, RequireMixamoClip(v3Clips, "Hit_React"));
+
+        EditorUtility.SetDirty(controller);
+        AssetDatabase.SaveAssets();
+        return controller;
+    }
+
+    private static void AddStandardZombieParameters(AnimatorController controller)
+    {
+        controller.AddParameter(new AnimatorControllerParameter { name = "Speed", type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
+        controller.AddParameter(new AnimatorControllerParameter { name = "MoveAnimSpeed", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+        controller.AddParameter(new AnimatorControllerParameter { name = "CycleOffset", type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
+        controller.AddParameter(new AnimatorControllerParameter { name = "MirrorGait", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsChasing", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+        controller.AddParameter(new AnimatorControllerParameter { name = "Attack", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "Hit", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsDead", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+    }
+
+    private static void ConfigureZombieLocomotionState(AnimatorState state)
+    {
+        state.iKOnFeet = true;
+        state.speedParameterActive = true;
+        state.speedParameter = "MoveAnimSpeed";
+        state.cycleOffsetParameterActive = true;
+        state.cycleOffsetParameter = "CycleOffset";
+        state.mirrorParameterActive = true;
+        state.mirrorParameter = "MirrorGait";
+    }
+
+    private static void AddZombieUpperBodyHitLayer(AnimatorController controller, AvatarMask upperBodyMask, AnimationClip hitReactClip)
+    {
+        controller.AddLayer("UpperBody_Combat");
+        AnimatorControllerLayer[] layers = controller.layers;
+        layers[1].avatarMask = upperBodyMask;
+        layers[1].defaultWeight = 1f;
+        layers[1].blendingMode = AnimatorLayerBlendingMode.Override;
+        layers[1].iKPass = false;
+        controller.layers = layers;
+
+        AnimatorStateMachine upperSm = controller.layers[1].stateMachine;
+        AnimatorState stUpperEmpty = upperSm.AddState("UpperBody_Empty");
+        stUpperEmpty.motion = null;
+        upperSm.defaultState = stUpperEmpty;
+
+        AnimatorState stUpperHit = upperSm.AddState("Hit_React");
+        stUpperHit.motion = hitReactClip;
+        stUpperHit.iKOnFeet = true;
+        stUpperHit.mirrorParameterActive = true;
+        stUpperHit.mirrorParameter = "MirrorGait";
+
+        AddAnyTransitionAllowSelf(upperSm, stUpperHit, 0.06f, ("Hit", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddExitTransition(stUpperHit, stUpperEmpty, 0.14f);
+        AddTransition(stUpperHit, stUpperEmpty, 0.05f, ("IsDead", AnimatorConditionMode.If, 0f));
+    }
     /// Base Layer (iKPass=true): 1D Locomotion BlendTree + 1D Locomotion_Rifle BlendTree + Downed_Idle + Death.
     /// Layer 1 UpperBody_Combat (Mask_Survivor_UpperBody.mask, Override): Aim_Pistol, Aim_Rifle,
     /// Fire_Pistol, Fire_Rifle, Melee_Swing, Hit_React — cleanly cleared on Downed/Dead.
@@ -1544,9 +1859,14 @@ public static class CharacterOverhaulBuilder
         return controller;
     }
 
-    private static AnimatorController CreateOrUpdateRaiderAnimatorController(string fbxPath, string controllerPath, bool isFirearm)
+    private static AnimatorController CreateOrUpdateRaiderAnimatorController(
+        string fbxPath,
+        string controllerPath,
+        bool isFirearm,
+        Dictionary<string, AnimationClip> v3Clips = null,
+        HashSet<string> nativeV3Clips = null)
     {
-        Dictionary<string, AnimationClip> clips = ConfigureAndLoadAllMixamoClips();
+        Dictionary<string, AnimationClip> clips = v3Clips ?? ConfigureAndLoadAllMixamoClips();
         AvatarMask upperBodyMask = CreateOrUpdateUpperBodyMask("Mask_Raider_UpperBody.mask");
         AnimatorController controller = LoadOrResetAnimatorController(controllerPath);
         controller.AddParameter(new AnimatorControllerParameter { name = "Speed", type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
@@ -1556,6 +1876,12 @@ public static class CharacterOverhaulBuilder
         controller.AddParameter(new AnimatorControllerParameter { name = "AttackMelee", type = AnimatorControllerParameterType.Trigger });
         controller.AddParameter(new AnimatorControllerParameter { name = "Hit", type = AnimatorControllerParameterType.Trigger });
         controller.AddParameter(new AnimatorControllerParameter { name = "IsDead", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+        if (isFirearm)
+        {
+            controller.AddParameter(new AnimatorControllerParameter { name = "IsReloading", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+            controller.AddParameter(new AnimatorControllerParameter { name = "Reload", type = AnimatorControllerParameterType.Trigger });
+            controller.AddParameter(new AnimatorControllerParameter { name = "ReloadSpeed", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+        }
 
         // Base Layer (iKPass = true) with 1D Stride-Matched Locomotion BlendTree + Death
         AnimatorControllerLayer[] baseLayers = controller.layers;
@@ -1624,6 +1950,9 @@ public static class CharacterOverhaulBuilder
                 ("IsAiming", AnimatorConditionMode.If, 0f),
                 ("IsDead", AnimatorConditionMode.IfNot, 0f));
             AddTransition(stAimFire, stUpperEmpty, 0.12f, ("IsAiming", AnimatorConditionMode.IfNot, 0f));
+
+            AnimationClip reloadClip = ResolveMixamoV3Clip(clips, nativeV3Clips, "Raider_Reload", "Idle_Combat");
+            AddRaiderReloadState(upperSm, stUpperEmpty, stAimFire, reloadClip);
         }
 
         AddAnyTransitionAllowSelf(upperSm, stAimFire, 0.05f, ("Fire", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
@@ -1641,6 +1970,122 @@ public static class CharacterOverhaulBuilder
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
         return controller;
+    }
+
+    private static AnimatorController CreateOrUpdateRaiderRifleAnimatorController(
+        Dictionary<string, AnimationClip> v3Clips,
+        HashSet<string> nativeV3Clips)
+    {
+        AvatarMask upperBodyMask = CreateOrUpdateUpperBodyMask("Mask_Raider_UpperBody.mask");
+        AnimatorController controller = LoadOrResetAnimatorController(RaiderRifleControllerPath);
+        controller.AddParameter(new AnimatorControllerParameter { name = "Speed", type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
+        controller.AddParameter(new AnimatorControllerParameter { name = "MoveAnimSpeed", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsAiming", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+        controller.AddParameter(new AnimatorControllerParameter { name = "Fire", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "AttackMelee", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "Hit", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsDead", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsReloading", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+        controller.AddParameter(new AnimatorControllerParameter { name = "Reload", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "ReloadSpeed", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+
+        AnimatorControllerLayer[] baseLayers = controller.layers;
+        baseLayers[0].iKPass = true;
+        controller.layers = baseLayers;
+
+        AnimatorStateMachine sm = controller.layers[0].stateMachine;
+        AnimatorState stLocomotion = controller.CreateBlendTreeInController("Locomotion", out BlendTree locoTree, 0);
+        locoTree.blendType = BlendTreeType.Simple1D;
+        locoTree.blendParameter = "Speed";
+        locoTree.useAutomaticThresholds = false;
+        locoTree.AddChild(ResolveMixamoV3Clip(v3Clips, nativeV3Clips, "Rifle_Idle_Combat", "Rifle_Idle"), 0.0f);
+        locoTree.AddChild(ResolveMixamoV3Clip(v3Clips, nativeV3Clips, "Rifle_Walk_Patrol", "Rifle_Walk"), 1.9f);
+        locoTree.AddChild(ResolveMixamoV3Clip(v3Clips, nativeV3Clips, "Rifle_Run_Flank", "Rifle_Run"), 4.0f);
+        stLocomotion.iKOnFeet = true;
+        stLocomotion.speedParameterActive = true;
+        stLocomotion.speedParameter = "MoveAnimSpeed";
+        sm.defaultState = stLocomotion;
+
+        AnimatorState stDeath = sm.AddState("Death");
+        stDeath.motion = RequireMixamoClip(v3Clips, "Death");
+        stDeath.speed = 1.75f;
+
+        AddAnyTransition(sm, stDeath, 0.12f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddTransition(stDeath, stLocomotion, 0.15f, ("IsDead", AnimatorConditionMode.IfNot, 0f));
+
+        controller.AddLayer("UpperBody_Combat");
+        AnimatorControllerLayer[] layers = controller.layers;
+        layers[1].avatarMask = upperBodyMask;
+        layers[1].defaultWeight = 1f;
+        layers[1].blendingMode = AnimatorLayerBlendingMode.Override;
+        layers[1].iKPass = false;
+        controller.layers = layers;
+
+        AnimatorStateMachine upperSm = controller.layers[1].stateMachine;
+        AnimatorState stUpperEmpty = upperSm.AddState("UpperBody_Empty");
+        stUpperEmpty.motion = null;
+        upperSm.defaultState = stUpperEmpty;
+
+        AnimatorState stAimFireRifle = upperSm.AddState("Aim_Fire_Rifle");
+        stAimFireRifle.motion = ResolveMixamoV3Clip(v3Clips, nativeV3Clips, "Raider_Rifle_Aim_Fire", "Rifle_Aim_Fire");
+        stAimFireRifle.iKOnFeet = true;
+
+        AnimatorState stAttackMelee = upperSm.AddState("Attack_Melee");
+        stAttackMelee.motion = RequireMixamoClip(v3Clips, "Attack_Melee");
+        stAttackMelee.iKOnFeet = true;
+
+        AnimatorState stHitReact = upperSm.AddState("Hit_React");
+        stHitReact.motion = RequireMixamoClip(v3Clips, "Hit_React");
+        stHitReact.iKOnFeet = true;
+
+        AddTransition(stUpperEmpty, stAimFireRifle, 0.10f,
+            ("IsAiming", AnimatorConditionMode.If, 0f),
+            ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddTransition(stAimFireRifle, stUpperEmpty, 0.12f, ("IsAiming", AnimatorConditionMode.IfNot, 0f));
+
+        AnimationClip reloadClip = ResolveMixamoV3Clip(v3Clips, nativeV3Clips, "Raider_Reload", "Rifle_Idle");
+        AddRaiderReloadState(upperSm, stUpperEmpty, stAimFireRifle, reloadClip);
+
+        AddAnyTransitionAllowSelf(upperSm, stAimFireRifle, 0.05f, ("Fire", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransitionAllowSelf(upperSm, stAttackMelee, 0.05f, ("AttackMelee", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransitionAllowSelf(upperSm, stHitReact, 0.04f, ("Hit", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+
+        AddExitTransition(stAimFireRifle, stUpperEmpty, 0.10f);
+        AddExitTransition(stAttackMelee, stUpperEmpty, 0.12f);
+        AddExitTransition(stHitReact, stUpperEmpty, 0.10f);
+
+        AddTransition(stAimFireRifle, stUpperEmpty, 0.05f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddTransition(stAttackMelee, stUpperEmpty, 0.05f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddTransition(stHitReact, stUpperEmpty, 0.05f, ("IsDead", AnimatorConditionMode.If, 0f));
+
+        EditorUtility.SetDirty(controller);
+        AssetDatabase.SaveAssets();
+        return controller;
+    }
+
+    private static void AddRaiderReloadState(
+        AnimatorStateMachine upperSm,
+        AnimatorState stUpperEmpty,
+        AnimatorState stAimFire,
+        AnimationClip reloadClip)
+    {
+        AnimatorState stReload = upperSm.AddState("Reload");
+        stReload.motion = reloadClip;
+        stReload.iKOnFeet = true;
+        stReload.speedParameterActive = true;
+        stReload.speedParameter = "ReloadSpeed";
+
+        AddTransition(stUpperEmpty, stReload, 0.08f, ("IsReloading", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddTransition(stAimFire, stReload, 0.08f, ("IsReloading", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransitionAllowSelf(upperSm, stReload, 0.06f, ("Reload", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+
+        AddTransition(stReload, stAimFire, 0.10f,
+            ("IsReloading", AnimatorConditionMode.IfNot, 0f),
+            ("IsAiming", AnimatorConditionMode.If, 0f),
+            ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddTransition(stReload, stUpperEmpty, 0.14f, ("IsReloading", AnimatorConditionMode.IfNot, 0f));
+        AddExitTransitionWithCondition(stReload, stUpperEmpty, 0.12f, 0.90f, ("IsReloading", AnimatorConditionMode.IfNot, 0f));
+        AddTransition(stReload, stUpperEmpty, 0.05f, ("IsDead", AnimatorConditionMode.If, 0f));
     }
 
     private static void AddAnyTransitionAllowSelf(
@@ -1698,6 +2143,23 @@ public static class CharacterOverhaulBuilder
         tr.duration = duration;
     }
 
+    private static void AddExitTransitionWithCondition(
+        AnimatorState from,
+        AnimatorState to,
+        float duration,
+        float exitTime,
+        params (string param, AnimatorConditionMode mode, float threshold)[] conditions)
+    {
+        AnimatorStateTransition tr = from.AddTransition(to);
+        tr.hasExitTime = true;
+        tr.exitTime = exitTime;
+        tr.duration = duration;
+        for (int i = 0; i < conditions.Length; i++)
+        {
+            tr.AddCondition(conditions[i].mode, conditions[i].threshold, conditions[i].param);
+        }
+    }
+
     private static void RebuildZombiePrefab(
         string prefabPath,
         string rootName,
@@ -1712,7 +2174,8 @@ public static class CharacterOverhaulBuilder
         float accel,
         float eyeHeight,
         float angularSpeed,
-        int defaultEnemyId)
+        int defaultEnemyId,
+        bool hasDedicatedCrawlAnimation = false)
     {
         GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
         Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(fbxPath).OfType<Avatar>().FirstOrDefault();
@@ -1774,13 +2237,20 @@ public static class CharacterOverhaulBuilder
                 ZombieSpawnContext.OutdoorStreet,
                 overrideVariantIndex: variantIndex);
             float torsoScale = archetype == EnemyArchetype.Runner ? 0.72f : 0.777f;
-            float torsoHeight = Mathf.Clamp(hitboxProfile.ColliderHeightMeters * torsoScale, 0.75f, 1.60f);
+            bool useCrawlHeightClamp = archetype == EnemyArchetype.Crawler && hasDedicatedCrawlAnimation;
+            float torsoHeight = useCrawlHeightClamp
+                ? Mathf.Clamp(hitboxProfile.ColliderHeightMeters * torsoScale, 0.35f, 0.85f)
+                : Mathf.Clamp(hitboxProfile.ColliderHeightMeters * torsoScale, 0.75f, 1.60f);
             radius = hitboxProfile.ColliderRadiusMeters;
             Transform headBone = anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
             if (headBone != null)
             {
                 float headAboveFeet = headBone.position.y - root.transform.position.y;
-                if (headAboveFeet > 0.65f)
+                if (useCrawlHeightClamp && headAboveFeet > 0.35f)
+                {
+                    torsoHeight = Mathf.Min(torsoHeight, Mathf.Clamp(headAboveFeet - 0.08f, 0.35f, 0.85f));
+                }
+                else if (headAboveFeet > 0.65f)
                 {
                     torsoHeight = Mathf.Min(torsoHeight, Mathf.Max(0.75f, headAboveFeet - 0.10f));
                 }
@@ -1801,6 +2271,11 @@ public static class CharacterOverhaulBuilder
             so.FindProperty("_eyeHeight").floatValue = eyeHeight;
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            FacialExpressionRole facialRole = archetype == EnemyArchetype.Howler
+                ? FacialExpressionRole.Howler
+                : (archetype == EnemyArchetype.Bruiser ? FacialExpressionRole.Bruiser : FacialExpressionRole.Zombie);
+            EnsureFacialExpressionController(root, facialRole, visualRoot.transform, anim, defaultEnemyId);
+
             PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
 
             EnsureFolder(ResourcesEnemiesRoot);
@@ -1816,12 +2291,13 @@ public static class CharacterOverhaulBuilder
     private static void RebuildAllFourRaiderRolePrefabs(
         Dictionary<string, Material> charMats,
         AnimatorController firearmAc,
-        AnimatorController meleeAc)
+        AnimatorController meleeAc,
+        AnimatorController raiderRifleAc)
     {
         RebuildRaiderRolePrefab(RaiderScoutPrefabPath, "Raider_Scout", RaiderRole.Scout, RaiderScoutFbxPath, firearmAc, meleeAc: firearmAc, charMats, navRadius: 0.42f, navHeight: 1.84f, eyeHeight: 1.52f, defaultRaiderId: 2101);
-        RebuildRaiderRolePrefab(RaiderBreacherPrefabPath, "Raider_Breacher", RaiderRole.Breacher, RaiderBreacherFbxPath, firearmAc, meleeAc: meleeAc, charMats, navRadius: 0.42f, navHeight: 1.84f, eyeHeight: 1.54f, defaultRaiderId: 2102);
-        RebuildRaiderRolePrefab(RaiderMarksmanPrefabPath, "Raider_Marksman", RaiderRole.Marksman, RaiderMarksmanFbxPath, firearmAc, meleeAc: firearmAc, charMats, navRadius: 0.42f, navHeight: 1.84f, eyeHeight: 1.56f, defaultRaiderId: 2103);
-        RebuildRaiderRolePrefab(RaiderLeaderPrefabPath, "Raider_Leader", RaiderRole.Leader, RaiderLeaderFbxPath, firearmAc, meleeAc: firearmAc, charMats, navRadius: 0.46f, navHeight: 1.92f, eyeHeight: 1.62f, defaultRaiderId: 2104);
+        RebuildRaiderRolePrefab(RaiderBreacherPrefabPath, "Raider_Breacher", RaiderRole.Breacher, RaiderBreacherFbxPath, raiderRifleAc, meleeAc: meleeAc, charMats, navRadius: 0.42f, navHeight: 1.84f, eyeHeight: 1.54f, defaultRaiderId: 2102);
+        RebuildRaiderRolePrefab(RaiderMarksmanPrefabPath, "Raider_Marksman", RaiderRole.Marksman, RaiderMarksmanFbxPath, raiderRifleAc, meleeAc: raiderRifleAc, charMats, navRadius: 0.42f, navHeight: 1.84f, eyeHeight: 1.56f, defaultRaiderId: 2103);
+        RebuildRaiderRolePrefab(RaiderLeaderPrefabPath, "Raider_Leader", RaiderRole.Leader, RaiderLeaderFbxPath, raiderRifleAc, meleeAc: raiderRifleAc, charMats, navRadius: 0.46f, navHeight: 1.92f, eyeHeight: 1.62f, defaultRaiderId: 2104);
     }
 
     private static void RebuildRaiderRolePrefab(
@@ -1938,6 +2414,8 @@ public static class CharacterOverhaulBuilder
             so.FindProperty("_eyeHeight").floatValue = eyeHeight;
             so.FindProperty("_dropLootOnDeath").boolValue = true;
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            EnsureFacialExpressionController(root, FacialExpressionRole.Raider, visual.transform, anim, defaultRaiderId);
 
             PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
 
@@ -2066,6 +2544,8 @@ public static class CharacterOverhaulBuilder
             so.FindProperty("_eyeHeight").floatValue = 1.52f;
             so.FindProperty("_dropLootOnDeath").boolValue = true;
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            EnsureFacialExpressionController(root, FacialExpressionRole.Raider, visual.transform, firearmAnim, 2001);
 
             PrefabUtility.SaveAsPrefabAsset(root, RaiderPrefabPath);
 
@@ -2465,6 +2945,37 @@ public static class CharacterOverhaulBuilder
         public float RotationOffsetY = 0f;
     }
 
+    private sealed class MixamoV3ClipSpec
+    {
+        public string RelativeFbxPath;
+        public string TargetClipName;
+        public bool Loop;
+        public string FallbackClipName;
+        public float RotationOffsetY = 0f;
+    }
+
+    private static MixamoV3ClipSpec[] GetAllMixamoV3ClipSpecs()
+    {
+        return new[]
+        {
+            // Zombies v3 (7 clips)
+            new MixamoV3ClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Crawler_Idle.fbx", TargetClipName = "Crawler_Idle", Loop = true, FallbackClipName = "Idle_Twitch" },
+            new MixamoV3ClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Crawler_Crawl.fbx", TargetClipName = "Crawler_Crawl", Loop = true, FallbackClipName = "Walk_Stalk" },
+            new MixamoV3ClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Crawler_Attack.fbx", TargetClipName = "Crawler_Attack", Loop = false, FallbackClipName = "Attack_Bite" },
+            new MixamoV3ClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Howler_Scream.fbx", TargetClipName = "Howler_Scream", Loop = false, FallbackClipName = "Attack_Slash" },
+            new MixamoV3ClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Bruiser_Walk.fbx", TargetClipName = "Bruiser_Walk", Loop = true, FallbackClipName = "Walk_Shamble" },
+            new MixamoV3ClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Bruiser_Charge.fbx", TargetClipName = "Bruiser_Charge", Loop = true, FallbackClipName = "Chase" },
+            new MixamoV3ClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Bruiser_Attack.fbx", TargetClipName = "Bruiser_Smash", Loop = false, FallbackClipName = "Attack_Bite" },
+
+            // Raiders v3 (5 clips — separate Raider_Rifle_Aim_Fire key preserves AC_Survivor_Coop's Rifle_Aim_Fire!)
+            new MixamoV3ClipSpec { RelativeFbxPath = "Raiders/MX_Raider_Rifle_Idle.fbx", TargetClipName = "Rifle_Idle_Combat", Loop = true, FallbackClipName = "Rifle_Idle" },
+            new MixamoV3ClipSpec { RelativeFbxPath = "Raiders/MX_Raider_Rifle_Walk.fbx", TargetClipName = "Rifle_Walk_Patrol", Loop = true, FallbackClipName = "Rifle_Walk" },
+            new MixamoV3ClipSpec { RelativeFbxPath = "Raiders/MX_Raider_Rifle_Run.fbx", TargetClipName = "Rifle_Run_Flank", Loop = true, FallbackClipName = "Rifle_Run" },
+            new MixamoV3ClipSpec { RelativeFbxPath = "Raiders/MX_Raider_Rifle_Shoot.fbx", TargetClipName = "Raider_Rifle_Aim_Fire", Loop = false, FallbackClipName = "Rifle_Aim_Fire" },
+            new MixamoV3ClipSpec { RelativeFbxPath = "Raiders/MX_Raider_Reload.fbx", TargetClipName = "Raider_Reload", Loop = false, FallbackClipName = "Idle_Combat" },
+        };
+    }
+
     private static MixamoClipSpec[] GetAllMixamoClipSpecs()
     {
         return new[]
@@ -2507,10 +3018,31 @@ public static class CharacterOverhaulBuilder
     private static AnimationClip ConfigureAndLoadMixamoClip(MixamoClipSpec spec)
     {
         string fullPath = MixamoAnimRoot + "/" + spec.RelativeFbxPath;
+        return ConfigureMixamoImporterAndLoadClip(fullPath, spec.TargetClipName, spec.Loop, spec.RotationOffsetY, mandatory: true);
+    }
+
+    private static AnimationClip ConfigureMixamoImporterAndLoadClip(
+        string fullPath,
+        string targetClipName,
+        bool loop,
+        float rotationOffsetY,
+        bool mandatory)
+    {
         var importer = AssetImporter.GetAtPath(fullPath) as ModelImporter;
+        if (importer == null && File.Exists(fullPath))
+        {
+            AssetDatabase.ImportAsset(fullPath, ImportAssetOptions.ForceSynchronousImport);
+            importer = AssetImporter.GetAtPath(fullPath) as ModelImporter;
+        }
+
         if (importer == null)
         {
-            throw new Exception($"Missing mandatory Mixamo FBX at {fullPath}. Run Mixamo import before building animators.");
+            if (mandatory)
+            {
+                throw new Exception($"Missing mandatory Mixamo FBX at {fullPath}. Run Mixamo import before building animators.");
+            }
+
+            return null;
         }
 
         bool dirty = false;
@@ -2534,8 +3066,8 @@ public static class CharacterOverhaulBuilder
             importer.SaveAndReimport();
         }
 
-        bool keepOrigOrient = Mathf.Abs(spec.RotationOffsetY) <= 0.01f;
-        float desiredRotOffsetY = keepOrigOrient ? 0f : spec.RotationOffsetY;
+        bool keepOrigOrient = Mathf.Abs(rotationOffsetY) <= 0.01f;
+        float desiredRotOffsetY = keepOrigOrient ? 0f : rotationOffsetY;
 
         ModelImporterClipAnimation[] defaults = importer.defaultClipAnimations;
         if (defaults == null || defaults.Length == 0)
@@ -2545,9 +3077,9 @@ public static class CharacterOverhaulBuilder
 
         ModelImporterClipAnimation[] existing = importer.clipAnimations;
         bool needsClipReimport = existing == null || existing.Length != defaults.Length
-            || !string.Equals(existing[0].name, spec.TargetClipName, StringComparison.Ordinal)
-            || existing[0].loopTime != spec.Loop
-            || existing[0].loopPose != spec.Loop
+            || !string.Equals(existing[0].name, targetClipName, StringComparison.Ordinal)
+            || existing[0].loopTime != loop
+            || existing[0].loopPose != loop
             || !existing[0].lockRootRotation
             || !existing[0].lockRootHeightY
             || !existing[0].lockRootPositionXZ
@@ -2560,9 +3092,9 @@ public static class CharacterOverhaulBuilder
         {
             for (int i = 0; i < defaults.Length; i++)
             {
-                if (i == 0) defaults[i].name = spec.TargetClipName;
-                defaults[i].loopTime = spec.Loop;
-                defaults[i].loopPose = spec.Loop;
+                if (i == 0) defaults[i].name = targetClipName;
+                defaults[i].loopTime = loop;
+                defaults[i].loopPose = loop;
                 defaults[i].lockRootRotation = true;
                 defaults[i].lockRootHeightY = true;
                 defaults[i].lockRootPositionXZ = true;
@@ -2590,6 +3122,68 @@ public static class CharacterOverhaulBuilder
         }
 
         return clip;
+    }
+
+    private static Dictionary<string, AnimationClip> ConfigureAndLoadOptionalMixamoV3Clips(
+        Dictionary<string, AnimationClip> baseClips,
+        out HashSet<string> nativeV3ClipNames,
+        out List<string> missingRelativePaths)
+    {
+        MixamoV3ClipSpec[] specs = GetAllMixamoV3ClipSpecs();
+        var merged = new Dictionary<string, AnimationClip>(baseClips, StringComparer.OrdinalIgnoreCase);
+        nativeV3ClipNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        missingRelativePaths = new List<string>(specs.Length);
+        var missingSummary = new List<string>(specs.Length);
+
+        for (int i = 0; i < specs.Length; i++)
+        {
+            MixamoV3ClipSpec spec = specs[i];
+            string fullPath = MixamoAnimRoot + "/" + spec.RelativeFbxPath;
+            AnimationClip nativeClip = File.Exists(fullPath)
+                ? ConfigureMixamoImporterAndLoadClip(fullPath, spec.TargetClipName, spec.Loop, spec.RotationOffsetY, mandatory: false)
+                : null;
+
+            if (nativeClip != null)
+            {
+                merged[spec.TargetClipName] = nativeClip;
+                nativeV3ClipNames.Add(spec.TargetClipName);
+            }
+            else
+            {
+                missingRelativePaths.Add(spec.RelativeFbxPath);
+                missingSummary.Add($"{spec.TargetClipName}->{spec.FallbackClipName}");
+                merged[spec.TargetClipName] = RequireMixamoClip(baseClips, spec.FallbackClipName);
+            }
+        }
+
+        if (missingRelativePaths.Count > 0)
+        {
+            Debug.Log($"[ZSE Mixamo v3] Loaded {nativeV3ClipNames.Count}/{specs.Length} native v3 clips; using Mixamo v2 fallbacks for {missingRelativePaths.Count} optional clips: {string.Join(", ", missingSummary)}");
+        }
+        else
+        {
+            Debug.Log($"[ZSE Mixamo v3] Loaded {nativeV3ClipNames.Count}/{specs.Length} native v3 clips (0 fallbacks).");
+        }
+
+        return merged;
+    }
+
+    private static AnimationClip ResolveMixamoV3Clip(
+        Dictionary<string, AnimationClip> clips,
+        HashSet<string> nativeV3ClipNames,
+        string v3ClipName,
+        string fallbackClipName)
+    {
+        if (nativeV3ClipNames != null &&
+            nativeV3ClipNames.Contains(v3ClipName) &&
+            clips != null &&
+            clips.TryGetValue(v3ClipName, out AnimationClip nativeClip) &&
+            nativeClip != null)
+        {
+            return nativeClip;
+        }
+
+        return RequireMixamoClip(clips, fallbackClipName);
     }
 
     private static Dictionary<string, AnimationClip> ConfigureAndLoadAllMixamoClips()
@@ -2719,6 +3313,7 @@ public static class CharacterOverhaulBuilder
         appearance.SyncBlendShapesFromCurrentLayerStates();
         ConfigureCharacterLodGroup(survivorInst);
         EditorUtility.SetDirty(appearance);
+        EnsureFacialExpressionController(survivorInst, FacialExpressionRole.SurvivorViktor, survivorInst.transform, anim, 1);
 
         // Tune Hub fill lights so Viktor's face, field jacket, cargo pants, laced boots & backpack read crisply without blown-out skin or crushed blacks
         UpdateLight("Light_SurvivorFillFront", new Vector3(0.82f, 1.65f, -1.78f), 2.8f, 6.2f, new Color(0.96f, 0.93f, 0.90f, 1f));
@@ -2755,6 +3350,536 @@ public static class CharacterOverhaulBuilder
 
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         EditorSceneManager.SaveOpenScenes();
+    }
+
+    private static bool EnsureFacialExpressionController(
+        GameObject host,
+        FacialExpressionRole role,
+        Transform visualRoot,
+        Animator animator,
+        int seed)
+    {
+        if (host == null) return false;
+
+        CharacterFacialExpressionController facial = host.GetComponent<CharacterFacialExpressionController>();
+        bool added = facial == null;
+        if (added)
+        {
+            facial = host.AddComponent<CharacterFacialExpressionController>();
+        }
+
+        bool changed = added;
+        var so = new SerializedObject(facial);
+        SerializedProperty roleProp = so.FindProperty("_role");
+        SerializedProperty visualProp = so.FindProperty("_visualRoot");
+        SerializedProperty animProp = so.FindProperty("_animator");
+        SerializedProperty seedProp = so.FindProperty("_seed");
+
+        if (roleProp != null && roleProp.enumValueIndex != (int)role)
+        {
+            roleProp.enumValueIndex = (int)role;
+            changed = true;
+        }
+        if (visualProp != null && visualProp.objectReferenceValue != visualRoot)
+        {
+            visualProp.objectReferenceValue = visualRoot;
+            changed = true;
+        }
+        if (animProp != null && animProp.objectReferenceValue != animator)
+        {
+            animProp.objectReferenceValue = animator;
+            changed = true;
+        }
+        if (seedProp != null && seedProp.intValue != seed)
+        {
+            seedProp.intValue = seed;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        facial.Configure(role, visualRoot, animator, seed);
+        if (changed)
+        {
+            EditorUtility.SetDirty(facial);
+        }
+
+        return changed;
+    }
+
+    private static bool EnsureHubSurvivorFacialController()
+    {
+        UnityEngine.SceneManagement.Scene active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        bool alreadyCleanHub = active.IsValid() && active.isLoaded && !active.isDirty &&
+                               UnityEngine.SceneManagement.SceneManager.sceneCount == 1 &&
+                               string.Equals(active.path, HubBunkerScenePath, StringComparison.OrdinalIgnoreCase);
+
+        UnityEngine.SceneManagement.Scene hubScene = alreadyCleanHub
+            ? active
+            : EditorSceneManager.OpenScene(HubBunkerScenePath, OpenSceneMode.Single);
+
+        GameObject hero = FindObjectInSceneByName(hubScene, "HubSurvivorHero");
+        if (hero == null)
+        {
+            throw new Exception($"EnsureHubSurvivorFacialController: Missing 'HubSurvivorHero' in {HubBunkerScenePath}.");
+        }
+
+        Animator anim = hero.GetComponent<Animator>() ?? hero.GetComponentInChildren<Animator>(true);
+        bool changed = EnsureFacialExpressionController(hero, FacialExpressionRole.SurvivorViktor, hero.transform, anim, 1);
+        if (changed)
+        {
+            EditorSceneManager.MarkSceneDirty(hubScene);
+            EditorSceneManager.SaveOpenScenes();
+        }
+
+        return changed;
+    }
+
+    public static string CaptureMixamoV3MotionVerifyShots()
+    {
+        const string outDir = "Docs/Art/Characters/V3/MotionVerify";
+        Directory.CreateDirectory(outDir);
+
+        var writtenFiles = new List<string>(8);
+        var tempMaterials = new List<Material>(4);
+        var diagnostics = new List<string>(6);
+        RenderTexture prevActiveRt = RenderTexture.active;
+
+        UnityEngine.SceneManagement.Scene prevScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        bool prevSceneWasCleanHub = prevScene.IsValid() && prevScene.isLoaded && !prevScene.isDirty &&
+                                    UnityEngine.SceneManagement.SceneManager.sceneCount == 1 &&
+                                    string.Equals(prevScene.path, HubBunkerScenePath, StringComparison.OrdinalIgnoreCase);
+
+        try
+        {
+            // Shots 1-6 in isolated studio preview scene (zero scene dirtying!).
+            UnityEngine.SceneManagement.Scene studioScene = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                SetupCharVerifyStudio(studioScene, tempMaterials);
+                GameObject camGo = new GameObject("MotionVerifyCam");
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(camGo, studioScene);
+                Camera cam = camGo.AddComponent<Camera>();
+                ConfigureCharVerifyCamera(cam, studioScene, fov: 36f);
+
+                // 1. motion_crawler_crawl.png
+                GameObject crawler = InstantiateMotionPreviewPrefab(CrawlerPrefabPath, studioScene, "Preview_Crawler");
+                try
+                {
+                    Animator anim = crawler.GetComponentInChildren<Animator>(true);
+                    if (anim != null && anim.runtimeAnimatorController != null)
+                    {
+                        SetAnimatorFloatIfPresent(anim, "Speed", 1.6f);
+                        SetAnimatorFloatIfPresent(anim, "MoveAnimSpeed", 1.0f);
+                        SetAnimatorBoolIfPresent(anim, "IsChasing", true);
+                        SampleAnimatorLayerState(anim, 0, "Locomotion", 0.25f);
+                    }
+
+                    ForceRefreshSkinnedMeshes(crawler);
+
+                    CapsuleCollider col = crawler.GetComponent<CapsuleCollider>();
+                    Transform headHitboxT = FindDescendantByName(crawler.transform, "HeadHitbox");
+                    Collider headCol = headHitboxT != null ? headHitboxT.GetComponent<Collider>() : null;
+                    Transform headBone = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+                    string colInfo = col != null
+                        ? $"Capsule(r={col.radius:F3}, h={col.height:F3}, centerY={col.center.y:F3}, maxY={col.bounds.max.y:F3})"
+                        : "Capsule=null";
+                    string headInfo = headCol != null
+                        ? $"HeadHitbox(centerY={headCol.bounds.center.y:F3}, minY={headCol.bounds.min.y:F3}, maxY={headCol.bounds.max.y:F3})"
+                        : "HeadHitbox=missing";
+                    float headBoneY = headBone != null ? headBone.position.y : -1f;
+                    diagnostics.Add($"Crawler[{colInfo}, {headInfo}, headBoneY={headBoneY:F3}]");
+
+                    Vector3 cFocus = crawler.transform.position + Vector3.up * 0.72f;
+                    cam.fieldOfView = 38f;
+                    cam.transform.position = cFocus + new Vector3(2.35f, 0.52f, 2.25f);
+                    cam.transform.LookAt(cFocus, Vector3.up);
+                    string shotCrawler = Path.Combine(outDir, "motion_crawler_crawl.png");
+                    RenderVerifyCameraToPng(cam, 1280, 960, shotCrawler);
+                    writtenFiles.Add(shotCrawler);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(crawler);
+                }
+
+                // 2. motion_howler_scream.png (tight face closeup so teeth/tongue are visible)
+                GameObject howler = InstantiateMotionPreviewPrefab(HowlerPrefabPath, studioScene, "Preview_Howler");
+                try
+                {
+                    Animator anim = howler.GetComponentInChildren<Animator>(true);
+                    if (anim != null && anim.runtimeAnimatorController != null)
+                    {
+                        SetAnimatorBoolIfPresent(anim, "IsScreaming", true);
+                        SampleAnimatorLayerState(anim, 0, "Scream", 0.35f);
+                    }
+
+                    ApplyMotionVerifyExpression(howler, FacialExpressionRole.Howler, 0f, 1f, 1f, 10, diagnostics, "Howler");
+                    ForceRefreshSkinnedMeshes(howler);
+
+                    Vector3 hHead = GetHeadWorldFocus(howler, 1.50f);
+                    Vector3 hFwd = howler.transform.forward;
+                    hFwd.y = 0f;
+                    hFwd = hFwd.sqrMagnitude > 1e-4f ? hFwd.normalized : Vector3.forward;
+                    cam.fieldOfView = 26f;
+                    cam.transform.position = hHead + (hFwd * 0.62f) + (howler.transform.right * 0.14f) - (Vector3.up * 0.04f);
+                    cam.transform.LookAt(hHead - (Vector3.up * 0.06f), Vector3.up);
+                    string shotHowler = Path.Combine(outDir, "motion_howler_scream.png");
+                    RenderVerifyCameraToPng(cam, 1280, 960, shotHowler);
+                    writtenFiles.Add(shotHowler);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(howler);
+                }
+
+                // 3 & 4. motion_bruiser_charge.png + motion_bruiser_smash.png
+                GameObject bruiser = InstantiateMotionPreviewPrefab(BruiserPrefabPath, studioScene, "Preview_Bruiser");
+                try
+                {
+                    Animator anim = bruiser.GetComponentInChildren<Animator>(true);
+                    if (anim != null && anim.runtimeAnimatorController != null)
+                    {
+                        SetAnimatorBoolIfPresent(anim, "IsCharging", true);
+                        SetAnimatorFloatIfPresent(anim, "Speed", 3.8f);
+                        SampleAnimatorLayerState(anim, 0, "Bruiser_Charge", 0.30f);
+                    }
+
+                    ApplyMotionVerifyExpression(bruiser, FacialExpressionRole.Bruiser, 0f, 0.75f, 1f, 13, diagnostics, "Bruiser");
+                    ForceRefreshSkinnedMeshes(bruiser);
+
+                    Vector3 bFocus = bruiser.transform.position + Vector3.up * 1.10f;
+                    cam.fieldOfView = 38f;
+                    cam.transform.position = bFocus + new Vector3(1.55f, 0.35f, 3.05f);
+                    cam.transform.LookAt(bFocus, Vector3.up);
+                    string shotCharge = Path.Combine(outDir, "motion_bruiser_charge.png");
+                    RenderVerifyCameraToPng(cam, 1280, 960, shotCharge);
+                    writtenFiles.Add(shotCharge);
+
+                    if (anim != null && anim.runtimeAnimatorController != null)
+                    {
+                        SetAnimatorBoolIfPresent(anim, "IsCharging", false);
+                        SampleAnimatorLayerState(anim, 0, "Bruiser_Smash", 0.38f);
+                    }
+
+                    ApplyMotionVerifyExpression(bruiser, FacialExpressionRole.Bruiser, 0f, 0.75f, 1f, 13, diagnostics, null);
+                    ForceRefreshSkinnedMeshes(bruiser);
+
+                    cam.fieldOfView = 38f;
+                    cam.transform.position = bFocus + new Vector3(-1.45f, 0.32f, 3.15f);
+                    cam.transform.LookAt(bFocus, Vector3.up);
+                    string shotSmash = Path.Combine(outDir, "motion_bruiser_smash.png");
+                    RenderVerifyCameraToPng(cam, 1280, 960, shotSmash);
+                    writtenFiles.Add(shotSmash);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(bruiser);
+                }
+
+                // 5. motion_raider_marksman_rifle.png
+                GameObject marksman = InstantiateMotionPreviewPrefab(RaiderMarksmanPrefabPath, studioScene, "Preview_Marksman");
+                try
+                {
+                    AttachPreviewRoleWeapon(marksman, "Weapons/World/WP_DmrSks_World", "Weapons/World/WP_Carbine556_World");
+                    Animator anim = marksman.GetComponentInChildren<Animator>(true);
+                    if (anim != null && anim.runtimeAnimatorController != null)
+                    {
+                        SetAnimatorFloatIfPresent(anim, "Speed", 0f);
+                        SetAnimatorBoolIfPresent(anim, "IsAiming", true);
+                        SampleAnimatorLayerState(anim, 0, "Locomotion", 0.20f);
+                        SampleAnimatorLayerState(anim, 1, "Aim_Fire_Rifle", 0.35f);
+                    }
+
+                    ApplyMotionVerifyExpression(marksman, FacialExpressionRole.Raider, 0f, 0f, 1f, 2103, diagnostics, "Marksman");
+                    ForceRefreshSkinnedMeshes(marksman);
+
+                    Vector3 mFocus = marksman.transform.position + Vector3.up * 1.18f;
+                    cam.fieldOfView = 36f;
+                    cam.transform.position = mFocus + new Vector3(1.15f, 0.22f, 2.35f);
+                    cam.transform.LookAt(mFocus, Vector3.up);
+                    string shotMarksman = Path.Combine(outDir, "motion_raider_marksman_rifle.png");
+                    RenderVerifyCameraToPng(cam, 1280, 960, shotMarksman);
+                    writtenFiles.Add(shotMarksman);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(marksman);
+                }
+
+                // 6. motion_raider_leader_reload.png
+                GameObject leader = InstantiateMotionPreviewPrefab(RaiderLeaderPrefabPath, studioScene, "Preview_Leader");
+                try
+                {
+                    AttachPreviewRoleWeapon(leader, "Weapons/World/WP_Carbine556_World", null);
+                    Animator anim = leader.GetComponentInChildren<Animator>(true);
+                    if (anim != null && anim.runtimeAnimatorController != null)
+                    {
+                        SetAnimatorFloatIfPresent(anim, "Speed", 0f);
+                        SetAnimatorFloatIfPresent(anim, "ReloadSpeed", 1.0f);
+                        SetAnimatorBoolIfPresent(anim, "IsReloading", true);
+                        SampleAnimatorLayerState(anim, 0, "Locomotion", 0.20f);
+                        SampleAnimatorLayerState(anim, 1, "Reload", 0.35f);
+                    }
+
+                    ApplyMotionVerifyExpression(leader, FacialExpressionRole.Raider, 0f, 0f, 1f, 2104, diagnostics, "Leader");
+                    ForceRefreshSkinnedMeshes(leader);
+
+                    Vector3 lFocus = leader.transform.position + Vector3.up * 1.22f;
+                    cam.fieldOfView = 36f;
+                    cam.transform.position = lFocus + new Vector3(-1.10f, 0.24f, 2.35f);
+                    cam.transform.LookAt(lFocus, Vector3.up);
+                    string shotLeader = Path.Combine(outDir, "motion_raider_leader_reload.png");
+                    RenderVerifyCameraToPng(cam, 1280, 960, shotLeader);
+                    writtenFiles.Add(shotLeader);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(leader);
+                }
+            }
+            finally
+            {
+                if (studioScene.IsValid()) EditorSceneManager.ClosePreviewScene(studioScene);
+            }
+
+            // Shots 7 & 8: Viktor Hub neutral & blink in clean Hub_Bunker.unity (zero dirtying/saving!)
+            UnityEngine.SceneManagement.Scene hubScene = prevSceneWasCleanHub
+                ? prevScene
+                : EditorSceneManager.OpenScene(HubBunkerScenePath, OpenSceneMode.Single);
+
+            GameObject hero = FindObjectInSceneByName(hubScene, "HubSurvivorHero");
+            if (hero == null)
+            {
+                throw new Exception($"CaptureMixamoV3MotionVerifyShots: Missing 'HubSurvivorHero' in {HubBunkerScenePath}.");
+            }
+
+            LODGroup heroLod = hero.GetComponent<LODGroup>() ?? hero.GetComponentInChildren<LODGroup>(true);
+            CharacterFacialExpressionController heroFacial = hero.GetComponent<CharacterFacialExpressionController>();
+            Camera mainCam = Camera.main ?? FindFirstCameraInScene(hubScene);
+            GameObject hubCamGo = new GameObject("TempMotionVerifyHubCam") { hideFlags = HideFlags.HideAndDontSave };
+            Camera hubCam = hubCamGo.AddComponent<Camera>();
+            hubCam.clearFlags = mainCam != null ? mainCam.clearFlags : CameraClearFlags.SolidColor;
+            hubCam.backgroundColor = mainCam != null ? mainCam.backgroundColor : new Color(0.08f, 0.09f, 0.11f, 1f);
+            hubCam.cullingMask = mainCam != null ? mainCam.cullingMask : ~0;
+            hubCam.allowHDR = true;
+            hubCam.nearClipPlane = 0.05f;
+            hubCam.farClipPlane = 80f;
+
+            var hubUrp = hubCamGo.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            if (mainCam != null)
+            {
+                var mainUrp = mainCam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+                hubUrp.renderPostProcessing = mainUrp != null && mainUrp.renderPostProcessing;
+            }
+
+            try
+            {
+                if (heroLod != null) heroLod.ForceLOD(0);
+
+                Animator heroAnim = hero.GetComponent<Animator>() ?? hero.GetComponentInChildren<Animator>(true);
+                Transform headBone = heroAnim != null && heroAnim.isHuman
+                    ? heroAnim.GetBoneTransform(HumanBodyBones.Head)
+                    : null;
+                Vector3 heroFwd = hero.transform.forward;
+                heroFwd.y = 0f;
+                heroFwd = heroFwd.sqrMagnitude > 1e-4f ? heroFwd.normalized : Vector3.back;
+                Vector3 faceFocus = headBone != null
+                    ? headBone.position + (Vector3.up * 0.03f)
+                    : hero.transform.position + (Vector3.up * 1.62f);
+
+                Vector3 closeDir = Quaternion.AngleAxis(16f, Vector3.up) * heroFwd;
+                hubCam.fieldOfView = 30f;
+                hubCam.transform.position = faceFocus + (closeDir * 0.72f) + (Vector3.up * 0.01f);
+                hubCam.transform.LookAt(faceFocus - (Vector3.up * 0.04f), Vector3.up);
+
+                if (heroFacial != null)
+                {
+                    heroFacial.SetExpressionImmediate(0f, 0f, 0f);
+                    if (heroFacial.TryGetCachedBlendShapeCounts(out int rc, out int bc, out int jc, out int brc))
+                    {
+                        diagnostics.Add($"ViktorFacial(smr={rc}, blink={bc}, jaw={jc}, brow={brc})");
+                    }
+                }
+                else
+                {
+                    SetBlendShapeWeightAll(hero, "Blink", 0f);
+                    diagnostics.Add("ViktorFacial=missing");
+                }
+                ForceRefreshSkinnedMeshes(hero);
+                string shotNeutral = Path.Combine(outDir, "motion_viktor_hub_neutral.png");
+                RenderVerifyCameraToPng(hubCam, 1280, 960, shotNeutral);
+                writtenFiles.Add(shotNeutral);
+
+                if (heroFacial != null)
+                {
+                    heroFacial.SetExpressionImmediate(1f, 0f, 0f);
+                }
+                else
+                {
+                    SetBlendShapeWeightAll(hero, "Blink", 100f);
+                }
+                ForceRefreshSkinnedMeshes(hero);
+                string shotBlink = Path.Combine(outDir, "motion_viktor_hub_blink.png");
+                RenderVerifyCameraToPng(hubCam, 1280, 960, shotBlink);
+                writtenFiles.Add(shotBlink);
+            }
+            finally
+            {
+                if (heroFacial != null)
+                {
+                    heroFacial.ResetExpressions();
+                }
+                else
+                {
+                    SetBlendShapeWeightAll(hero, "Blink", 0f);
+                }
+                if (heroLod != null) heroLod.ForceLOD(-1);
+                UnityEngine.Object.DestroyImmediate(hubCamGo);
+            }
+
+            var sb = new System.Text.StringBuilder(512);
+            sb.Append($"CaptureMixamoV3MotionVerifyShots OK: {writtenFiles.Count} PNGs -> {outDir}/ (Hub isDirty={hubScene.isDirty})");
+            for (int i = 0; i < writtenFiles.Count; i++)
+            {
+                long len = File.Exists(writtenFiles[i]) ? new FileInfo(writtenFiles[i]).Length : 0;
+                sb.Append($" | {Path.GetFileName(writtenFiles[i])} ({len / 1024} KB)");
+            }
+            if (diagnostics.Count > 0)
+            {
+                sb.Append($" || {string.Join(" ; ", diagnostics)}");
+            }
+
+            string result = sb.ToString();
+            Debug.Log("[ZSE] " + result);
+            return result;
+        }
+        finally
+        {
+            RenderTexture.active = prevActiveRt;
+            for (int i = 0; i < tempMaterials.Count; i++)
+            {
+                if (tempMaterials[i] != null) UnityEngine.Object.DestroyImmediate(tempMaterials[i]);
+            }
+        }
+    }
+
+    private static GameObject InstantiateMotionPreviewPrefab(string prefabPath, UnityEngine.SceneManagement.Scene targetScene, string name)
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        if (prefab == null)
+        {
+            throw new Exception($"CaptureMixamoV3MotionVerifyShots: Missing prefab '{prefabPath}'.");
+        }
+
+        GameObject inst = UnityEngine.Object.Instantiate(prefab, Vector3.zero, Quaternion.identity);
+        inst.name = name;
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(inst, targetScene);
+        DisableNavAgentForPreview(inst);
+        ForceLodZeroOnHierarchy(inst);
+        return inst;
+    }
+
+    private static void AttachPreviewRoleWeapon(GameObject raiderInst, string primaryResourcePath, string fallbackResourcePath)
+    {
+        Transform handAnchor = FindDescendantByName(raiderInst.transform, "Anchor_Hand_R");
+        if (handAnchor == null) return;
+
+        GameObject weaponPrefab = !string.IsNullOrEmpty(primaryResourcePath) ? Resources.Load<GameObject>(primaryResourcePath) : null;
+        if (weaponPrefab == null && !string.IsNullOrEmpty(fallbackResourcePath))
+        {
+            weaponPrefab = Resources.Load<GameObject>(fallbackResourcePath);
+        }
+        if (weaponPrefab == null) return;
+
+        GameObject wInst = UnityEngine.Object.Instantiate(weaponPrefab, handAnchor, false);
+        wInst.name = "MotionVerifyWeapon";
+        wInst.transform.localPosition = new Vector3(0.02f, 0.02f, 0.08f);
+        wInst.transform.localRotation = Quaternion.identity;
+        wInst.transform.localScale = Vector3.one;
+        Collider[] wCols = wInst.GetComponentsInChildren<Collider>(true);
+        for (int c = 0; c < wCols.Length; c++)
+        {
+            if (wCols[c] != null) UnityEngine.Object.DestroyImmediate(wCols[c]);
+        }
+        ZseRenderingLayers.ApplyRendererLayerMask(wInst.transform, ZseRenderingLayers.CharacterMask);
+    }
+
+    private static void ApplyMotionVerifyExpression(
+        GameObject inst,
+        FacialExpressionRole role,
+        float blink01,
+        float jawOpen01,
+        float browAngry01,
+        int seed,
+        List<string> diagnostics,
+        string label)
+    {
+        CharacterFacialExpressionController facial = inst.GetComponent<CharacterFacialExpressionController>();
+        if (facial == null)
+        {
+            Transform vRoot = inst.transform.Find("VisualRoot") ?? inst.transform.Find("Visual") ?? inst.transform;
+            Animator anim = inst.GetComponentInChildren<Animator>(true);
+            facial = inst.AddComponent<CharacterFacialExpressionController>();
+            facial.Configure(role, vRoot, anim, seed);
+        }
+
+        facial.SetExpressionImmediate(blink01, jawOpen01, browAngry01);
+        if (!string.IsNullOrEmpty(label) && diagnostics != null)
+        {
+            if (facial.TryGetCachedBlendShapeCounts(out int rc, out int bc, out int jc, out int brc))
+            {
+                diagnostics.Add($"{label}Facial(smr={rc}, blink={bc}, jaw={jc}, brow={brc})");
+            }
+        }
+    }
+
+    private static bool AnimatorHasParameter(Animator anim, string paramName)
+    {
+        if (anim == null || string.IsNullOrEmpty(paramName)) return false;
+        AnimatorControllerParameter[] parameters = anim.parameters;
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            if (string.Equals(parameters[i].name, paramName, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void SetAnimatorFloatIfPresent(Animator anim, string paramName, float value)
+    {
+        if (AnimatorHasParameter(anim, paramName))
+        {
+            anim.SetFloat(paramName, value);
+        }
+    }
+
+    private static void SetAnimatorBoolIfPresent(Animator anim, string paramName, bool value)
+    {
+        if (AnimatorHasParameter(anim, paramName))
+        {
+            anim.SetBool(paramName, value);
+        }
+    }
+
+    private static void SampleAnimatorLayerState(Animator anim, int layerIndex, string stateName, float normalizedTime)
+    {
+        if (anim == null || layerIndex < 0 || layerIndex >= anim.layerCount) return;
+        anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        anim.Update(0f);
+        int stateHash = Animator.StringToHash(stateName);
+        if (anim.HasState(layerIndex, stateHash))
+        {
+            anim.Play(stateHash, layerIndex, normalizedTime);
+        }
+
+        anim.Update(0.05f);
     }
 
     private static void UpdateLight(string lightName, Vector3 localPos, float intensity, float range, Color? color = null)

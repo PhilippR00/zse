@@ -109,6 +109,8 @@ namespace ZSE.Game.Runtime
 
         private MaterialPropertyBlock _callsignMpb;
         private int _callsignSlotIndex;
+        private CharacterFacialExpressionController _facialController;
+        private float _facialCombatPulseTimer;
 
         public ulong ClientId => _clientId;
         public string DisplayName => _displayName;
@@ -305,6 +307,9 @@ namespace ZSE.Game.Runtime
                 _appearanceRig = model.GetComponent<SurvivorAppearanceRig>() ?? model.AddComponent<SurvivorAppearanceRig>();
                 _appearanceRig.AutoResolveReferencesIfNeeded();
                 _appearanceRig.ConfigureAnimator();
+                _facialController = model.GetComponent<CharacterFacialExpressionController>()
+                    ?? model.AddComponent<CharacterFacialExpressionController>();
+                _facialController.Configure(FacialExpressionRole.SurvivorViktor, model.transform, _animator, unchecked((int)_clientId));
                 ConfigureLodGroupIfPresent(model);
                 ZseRenderingLayers.ApplyRendererLayerMask(model.transform, ZseRenderingLayers.CharacterMask);
                 ApplyCallsignSlot(CoopPlayerCallsignPalette.ResolveSlotIndex(clientId));
@@ -599,6 +604,7 @@ namespace ZSE.Game.Runtime
                     // BUG-064: Play distance-attenuated Co-op teammate weapon shots & melee swings
                     if (actionEventKind == 1)
                     {
+                        _facialCombatPulseTimer = 0.65f;
                         if ((Time.unscaledTime - _lastExplicitVfxTime) > 0.06f)
                         {
                             PlayRemoteMuzzleVfx(Vector3.zero, hasExplicitImpact: false);
@@ -609,6 +615,7 @@ namespace ZSE.Game.Runtime
                     }
                     else if (actionEventKind == 2)
                     {
+                        _facialCombatPulseTimer = 0.65f;
                         ResolveProceduralAudio()?.PlayWorldMeleeSwing(_meleeWeaponId, transform.position);
                     }
                 }
@@ -619,6 +626,13 @@ namespace ZSE.Game.Runtime
 
         private void UpdateLifeStatePose(bool lifeStateChanged)
         {
+            if (_facialController != null)
+            {
+                bool isDeadNow = _lifeState == PlayerLifeState.Dead;
+                bool isCombatAngry = _lifeState == PlayerLifeState.Alive && (_isAiming || _facialCombatPulseTimer > 0f);
+                _facialController.SetCombatState(false, false, false, false, isCombatAngry, isDeadNow);
+            }
+
             transform.localScale = Vector3.one;
             bool extractedHidden = _lifeState == PlayerLifeState.Extracted;
             if (_visualModelTransform != null && _visualModelTransform.gameObject.activeSelf != !extractedHidden)
@@ -978,6 +992,17 @@ namespace ZSE.Game.Runtime
         private void Update()
         {
             float dt = Mathf.Max(0.0001f, Time.deltaTime);
+            if (_facialCombatPulseTimer > 0f)
+            {
+                _facialCombatPulseTimer = Mathf.Max(0f, _facialCombatPulseTimer - dt);
+            }
+
+            if (_facialController != null)
+            {
+                bool isCombatAngry = _lifeState == PlayerLifeState.Alive && (_isAiming || _facialCombatPulseTimer > 0f);
+                _facialController.SetCombatState(false, false, false, false, isCombatAngry, _lifeState == PlayerLifeState.Dead);
+            }
+
             if (_barrelHeat01 > 0f)
             {
                 _barrelHeat01 = CombatImpactRules.StepBarrelHeat(_barrelHeat01, dt, 0, 0f, out bool emitAfterSmoke);

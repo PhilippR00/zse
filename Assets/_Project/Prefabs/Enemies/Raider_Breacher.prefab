@@ -44,6 +44,7 @@ GameObject:
   - component: {fileID: 8527686038457222386}
   - component: {fileID: 528070546749744410}
   - component: {fileID: 9104619769372273372}
+  - component: {fileID: 787164813351715495}
   m_Layer: 0
   m_Name: Raider_Breacher
   m_TagString: Untagged
@@ -135,12 +136,29 @@ MonoBehaviour:
   _meleeVisualModel: {fileID: 9021835985475995583}
   _firearmAnimator: {fileID: 2350875154779703167}
   _meleeAnimator: {fileID: 2350875154779703167}
-  _firearmController: {fileID: 9100000, guid: 29e9d32f24b09904d952cd2649442f98, type: 2}
+  _firearmController: {fileID: 9100000, guid: 028eba094384bcb4cbd3f8720adf4efc, type: 2}
   _meleeController: {fileID: 9100000, guid: 8717cff92a0498348bf7267e2f82d683, type: 2}
   _firearmMuzzleAnchor: {fileID: 5344083952589667332}
   _meleeWeaponAnchor: {fileID: 9014856456229558075}
   _eyeHeight: 1.54
   _dropLootOnDeath: 1
+--- !u!114 &787164813351715495
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4972568054975386334}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9416fbcf77b80e54c8df88c42f4d7770, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.CharacterFacialExpressionController
+  _role: 1
+  _visualRoot: {fileID: 670239363336116441}
+  _animator: {fileID: 2350875154779703167}
+  _seed: 2102
+  _overrideIgnoreLodAndDistance: 0
 --- !u!1001 &8211585865910008558
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -260,7 +278,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: 5eaf2f80adb125c45bfe7a604dea33f8, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: 29e9d32f24b09904d952cd2649442f98, type: 2}
+      objectReference: {fileID: 9100000, guid: 028eba094384bcb4cbd3f8720adf4efc, type: 2}
     - target: {fileID: 5866666021909216657, guid: 5eaf2f80adb125c45bfe7a604dea33f8, type: 3}
       propertyPath: m_ApplyRootMotion
       value: 0

@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 9185806912145827067}
   - component: {fileID: 6818232023278755965}
   - component: {fileID: 2647320600186823711}
+  - component: {fileID: 5492781509791702166}
   m_Layer: 0
   m_Name: Zombie_Walker_MaleA
   m_TagString: Untagged
@@ -98,6 +99,23 @@ MonoBehaviour:
   _visualRoot: {fileID: 6966513746010882561}
   _animator: {fileID: 2687069284027781263}
   _eyeHeight: 1.45
+--- !u!114 &5492781509791702166
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5643746473694170629}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9416fbcf77b80e54c8df88c42f4d7770, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.CharacterFacialExpressionController
+  _role: 2
+  _visualRoot: {fileID: 6966513746010882561}
+  _animator: {fileID: 2687069284027781263}
+  _seed: 2
+  _overrideIgnoreLodAndDistance: 0
 --- !u!1 &7765037427223071659
 GameObject:
   m_ObjectHideFlags: 0

@@ -92,7 +92,13 @@ namespace ZSE.Game.Runtime
             ApplyTintPropertyBlocks(profile, visualRenderers);
         }
 
-        public void ApplySpecialPostureVisual(EnemySpecialPhase phase, float timeSeconds, Vector3 baseLocalPos, Transform visualRoot)
+        public void ApplySpecialPostureVisual(
+            EnemySpecialPhase phase,
+            float timeSeconds,
+            Vector3 baseLocalPos,
+            Transform visualRoot,
+            bool hasDedicatedCrawlAnimation = false,
+            bool hasDedicatedScreamAnimation = false)
         {
             if (_disposed || visualRoot == null)
             {
@@ -104,6 +110,12 @@ namespace ZSE.Game.Runtime
             {
                 case EnemySpecialPhase.HowlerWindup:
                 {
+                    if (hasDedicatedScreamAnimation)
+                    {
+                        targetPos = baseLocalPos;
+                        break;
+                    }
+
                     float tremorX = Mathf.Sin(timeSeconds * 44f) * 0.022f;
                     float tremorZ = Mathf.Cos(timeSeconds * 37f) * 0.015f;
                     targetPos = new Vector3(
@@ -125,6 +137,12 @@ namespace ZSE.Game.Runtime
 
                 case EnemySpecialPhase.CrawlerAmbushCrouch:
                 {
+                    if (hasDedicatedCrawlAnimation)
+                    {
+                        targetPos = baseLocalPos;
+                        break;
+                    }
+
                     targetPos = new Vector3(
                         baseLocalPos.x,
                         baseLocalPos.y - 0.16f,
@@ -179,7 +197,11 @@ namespace ZSE.Game.Runtime
         /// Applies subtle world-axis bone posture offsets in <c>LateUpdate</c> after Animator evaluation.
         /// Works consistently across Mixamo and MPFB2 bone local-axis conventions.
         /// </summary>
-        public void ApplyPostureBoneOverlay(EnemySpecialPhase phase, float timeSeconds, Transform visualRoot)
+        public void ApplyPostureBoneOverlay(
+            EnemySpecialPhase phase,
+            float timeSeconds,
+            Transform visualRoot,
+            bool hasDedicatedScreamAnimation = false)
         {
             if (_disposed || visualRoot == null || _headBone == null)
             {
@@ -191,6 +213,11 @@ namespace ZSE.Game.Runtime
             {
                 case EnemySpecialPhase.HowlerWindup:
                 {
+                    if (hasDedicatedScreamAnimation)
+                    {
+                        break;
+                    }
+
                     float headShake = Mathf.Sin(timeSeconds * 32f) * 4.5f;
                     Quaternion tilt = Quaternion.AngleAxis(-34f, charRight) * Quaternion.AngleAxis(headShake, visualRoot.forward);
                     _headBone.rotation = tilt * _headBone.rotation;

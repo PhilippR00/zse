@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 4648653819013081168}
   - component: {fileID: 4863526923468262097}
   - component: {fileID: 6824799759723587478}
+  - component: {fileID: 3690518759805200545}
   m_Layer: 0
   m_Name: Zombie_Runner
   m_TagString: Untagged
@@ -98,6 +99,23 @@ MonoBehaviour:
   _visualRoot: {fileID: 8925886095597966502}
   _animator: {fileID: 7957510465331519487}
   _eyeHeight: 1.4
+--- !u!114 &3690518759805200545
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2474886488191484598}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9416fbcf77b80e54c8df88c42f4d7770, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.CharacterFacialExpressionController
+  _role: 2
+  _visualRoot: {fileID: 8925886095597966502}
+  _animator: {fileID: 7957510465331519487}
+  _seed: 6
+  _overrideIgnoreLodAndDistance: 0
 --- !u!1 &7748806779713789012
 GameObject:
   m_ObjectHideFlags: 0

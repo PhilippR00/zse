@@ -44,6 +44,7 @@ GameObject:
   - component: {fileID: 4893278380203418621}
   - component: {fileID: 2943863648911306568}
   - component: {fileID: 3798202864285757505}
+  - component: {fileID: 5815396098280205577}
   m_Layer: 0
   m_Name: Zombie_Crawler
   m_TagString: Untagged
@@ -130,6 +131,23 @@ MonoBehaviour:
   _visualRoot: {fileID: 1532040202543710499}
   _animator: {fileID: 1320472757184084316}
   _eyeHeight: 0.85
+--- !u!114 &5815396098280205577
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8513996437320675952}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9416fbcf77b80e54c8df88c42f4d7770, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.CharacterFacialExpressionController
+  _role: 2
+  _visualRoot: {fileID: 1532040202543710499}
+  _animator: {fileID: 1320472757184084316}
+  _seed: 12
+  _overrideIgnoreLodAndDistance: 0
 --- !u!1001 &4844139612815819981
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -249,7 +267,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: 5105d9bca7093ba4ea79a7e5305b0854, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: 60fc5e9fb99d407449c8f2487f2b61ea, type: 2}
+      objectReference: {fileID: 9100000, guid: 1fd4b992a93bf374dbaa02bf74b6e56e, type: 2}
     - target: {fileID: 5866666021909216657, guid: 5105d9bca7093ba4ea79a7e5305b0854, type: 3}
       propertyPath: m_ApplyRootMotion
       value: 0

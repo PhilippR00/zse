@@ -47,6 +47,26 @@ namespace ZSE.Game.Runtime
         private int _hashAttack;
         private int _hashHit;
         private int _hashIsDead;
+        private int _hashIsScreaming;
+        private int _hashScream;
+        private int _hashIsCharging;
+        private bool _hasParamIsScreaming;
+        private bool _hasParamScream;
+        private bool _hasParamIsCharging;
+        private bool _hasDedicatedCrawlClip;
+        private bool _hasDedicatedScreamClip;
+        private RuntimeAnimatorController _cachedParamsController;
+        private bool _paramsCacheValidWhenActive;
+        private CharacterFacialExpressionController _facialController;
+        private FacialExpressionRole _boundFacialRole = (FacialExpressionRole)(-1);
+        private Transform _boundFacialVisualRoot;
+        private Animator _boundFacialAnimator;
+        private int _boundFacialSeed = int.MinValue;
+        private float _attackFacialPulseTimer;
+        private float _replicaScreamPulseTimer;
+        private float _replicaRoarPulseTimer;
+        private bool _isScreamingAnimActive;
+        private bool _isChargingAnimActive;
         private float _cycleOffset;
         private bool _mirrorGait;
         private float _cadenceScale = 1f;
@@ -178,6 +198,9 @@ namespace ZSE.Game.Runtime
         public float CurrentMoveAnimSpeed => _currentMoveAnimSpeed;
         public Vector3 LastKnockbackImpulse { get; private set; }
         public float FlinchRemaining => _flinchRemaining;
+        public CharacterFacialExpressionController FacialController => _facialController;
+        public bool HasDedicatedCrawlClip => _hasDedicatedCrawlClip;
+        public bool HasDedicatedScreamClip => _hasDedicatedScreamClip;
 
         public void ConfigureDynamicEnemyId(int enemyId)
         {
@@ -364,6 +387,12 @@ namespace ZSE.Game.Runtime
             _flinchRemaining = 0f;
             _lastSpecialPhase = EnemySpecialPhase.None;
             _isFrenziedVisual = false;
+            _attackFacialPulseTimer = 0f;
+            _replicaScreamPulseTimer = 0f;
+            _replicaRoarPulseTimer = 0f;
+            _isScreamingAnimActive = false;
+            _isChargingAnimActive = false;
+            _facialController?.ResetExpressions();
             LastHitWasMitigatedByArmor = false;
             _audioGaitPhase = 0f;
             _lastAudioFootIndex = -1;
@@ -459,6 +488,9 @@ namespace ZSE.Game.Runtime
             _hashAttack = Animator.StringToHash("Attack");
             _hashHit = Animator.StringToHash("Hit");
             _hashIsDead = Animator.StringToHash("IsDead");
+            _hashIsScreaming = Animator.StringToHash("IsScreaming");
+            _hashScream = Animator.StringToHash("Scream");
+            _hashIsCharging = Animator.StringToHash("IsCharging");
 
             if (_animator == null)
             {
@@ -470,6 +502,7 @@ namespace ZSE.Game.Runtime
             if (_animator != null)
             {
                 _animator.applyRootMotion = false;
+                CacheOptionalAnimatorParametersAndClips();
                 EnsureAnimatorIkRelay();
                 ResolveHeadBone();
             }
@@ -511,6 +544,11 @@ namespace ZSE.Game.Runtime
                 _flinchRemaining = Mathf.Max(0f, _flinchRemaining - dt);
             }
 
+            if (_attackFacialPulseTimer > 0f)
+            {
+                _attackFacialPulseTimer = Mathf.Max(0f, _attackFacialPulseTimer - dt);
+            }
+
             if (!IsAuthority)
             {
                 UpdateClientReplicatedPresentation(dt);
@@ -519,6 +557,7 @@ namespace ZSE.Game.Runtime
 
             if (_state == null || _state.IsDead)
             {
+                UpdateFacialExpressions();
                 return;
             }
 
@@ -542,6 +581,7 @@ namespace ZSE.Game.Runtime
                 _hasLookAtTarget = false;
                 UpdateAnimatorLocomotion(0f, false, dt);
                 UpdateTurnBanking(0f, dt);
+                UpdateFacialExpressions();
                 return;
             }
 
@@ -579,13 +619,20 @@ namespace ZSE.Game.Runtime
                     {
                         UpdateAnimatorLocomotion(lodSpeed, false, _isFrenziedVisual, dt);
                         UpdateTurnBanking(lodSpeed, dt);
-                        _variationPresenter?.ApplySpecialPostureVisual(_lastSpecialPhase, Time.time, _initialVisualLocalPos, _visualRoot);
+                        _variationPresenter?.ApplySpecialPostureVisual(
+                            _lastSpecialPhase,
+                            Time.time,
+                            _initialVisualLocalPos,
+                            _visualRoot,
+                            _hasDedicatedCrawlClip,
+                            _hasDedicatedScreamClip);
                     }
                     else
                     {
                         UpdateProceduralLocomotionMotion(dt);
                     }
 
+                    UpdateFacialExpressions();
                     return;
                 }
 
@@ -659,6 +706,11 @@ namespace ZSE.Game.Runtime
                 _lastSpecialPhase != EnemySpecialPhase.HowlerWindup)
             {
                 audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.HowlerWindup, selfPos, isNight, 1f, transform);
+                EnsureOptionalParamsCached();
+                if (HasActiveAnimator && _hasParamScream)
+                {
+                    _animator.SetTrigger(_hashScream);
+                }
             }
 
             if (decision.EmittedHowlerScreamThisTick)
@@ -692,6 +744,23 @@ namespace ZSE.Game.Runtime
             _lastAudioAiState = decision.State;
             _lastSpecialPhase = decision.SpecialPhase;
             _isFrenziedVisual = decision.IsFrenzied;
+            _isScreamingAnimActive = decision.SpecialPhase == EnemySpecialPhase.HowlerWindup ||
+                                     decision.SpecialPhase == EnemySpecialPhase.HowlerScreamEmit;
+            _isChargingAnimActive = decision.SpecialPhase == EnemySpecialPhase.BruiserCharging;
+
+            EnsureOptionalParamsCached();
+            if (HasActiveAnimator)
+            {
+                if (_hasParamIsScreaming)
+                {
+                    _animator.SetBool(_hashIsScreaming, _isScreamingAnimActive);
+                }
+
+                if (_hasParamIsCharging)
+                {
+                    _animator.SetBool(_hashIsCharging, _isChargingAnimActive);
+                }
+            }
 
             UpdateLookAtTargetFromDecision(decision, playerAlive);
             ApplyNavigationDecision(decision, stepDt);
@@ -703,7 +772,13 @@ namespace ZSE.Game.Runtime
                 bool chasing = decision.State == EnemyAiState.Chase || decision.State == EnemyAiState.Attack;
                 UpdateAnimatorLocomotion(moveSpeed, chasing, decision.IsFrenzied, dt);
                 UpdateTurnBanking(moveSpeed, dt);
-                _variationPresenter?.ApplySpecialPostureVisual(decision.SpecialPhase, Time.time, _initialVisualLocalPos, _visualRoot);
+                _variationPresenter?.ApplySpecialPostureVisual(
+                    decision.SpecialPhase,
+                    Time.time,
+                    _initialVisualLocalPos,
+                    _visualRoot,
+                    _hasDedicatedCrawlClip,
+                    _hasDedicatedScreamClip);
             }
             else
             {
@@ -757,6 +832,8 @@ namespace ZSE.Game.Runtime
                         _enemyId);
                 }
             }
+
+            UpdateFacialExpressions();
         }
 
         public ArmorMitigationResult EvaluateArmorMitigation(
@@ -914,6 +991,11 @@ namespace ZSE.Game.Runtime
             _currentAiLodTier = EnemyAiLodTier.Near;
             _lastSpecialPhase = _state.ActiveSpecialPhase;
             _isFrenziedVisual = false;
+            _attackFacialPulseTimer = 0f;
+            _replicaScreamPulseTimer = 0f;
+            _replicaRoarPulseTimer = 0f;
+            _isScreamingAnimActive = false;
+            _isChargingAnimActive = false;
             LastHitWasMitigatedByArmor = false;
             _audioGaitPhase = 0f;
             _lastAudioFootIndex = -1;
@@ -943,6 +1025,7 @@ namespace ZSE.Game.Runtime
             if (HasActiveAnimator)
             {
                 _animator.Rebind();
+                CacheOptionalAnimatorParametersAndClips();
                 _animator.SetBool(_hashIsDead, false);
                 _animator.SetBool(_hashIsChasing, false);
                 _animator.SetFloat(_hashSpeed, 0f);
@@ -951,11 +1034,15 @@ namespace ZSE.Game.Runtime
                 _animator.SetBool(_hashMirrorGait, _mirrorGait);
                 _animator.ResetTrigger(_hashAttack);
                 _animator.ResetTrigger(_hashHit);
+                if (_hasParamIsScreaming) _animator.SetBool(_hashIsScreaming, false);
+                if (_hasParamIsCharging) _animator.SetBool(_hashIsCharging, false);
+                if (_hasParamScream) _animator.ResetTrigger(_hashScream);
                 _animator.Update(0f);
                 ResolveHeadBone();
             }
 
             ApplyVisualProfileAndHitboxes();
+            _facialController?.ResetExpressions();
 
             _nextNavMeshRebindTime = 0f;
             _nextSurfaceWatchdogTime = Time.time + ((Mathf.Abs(_enemyId) % 5) * 0.1f);
@@ -1584,14 +1671,23 @@ namespace ZSE.Game.Runtime
             _isDeadCorpseSettling = true;
             _deadCorpseElapsed = 0f;
             _pendingBodyFallTimer = BodyFallDelaySeconds;
+            _attackFacialPulseTimer = 0f;
+            _replicaScreamPulseTimer = 0f;
+            _replicaRoarPulseTimer = 0f;
+            _isScreamingAnimActive = false;
+            _isChargingAnimActive = false;
             EnableSkinnedMeshOffscreenBounds();
 
             ResolveProceduralAudio()?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.Death, transform.position, IsNightNow(), 1f, transform);
 
             if (HasActiveAnimator)
             {
+                EnsureOptionalParamsCached();
                 _animator.SetFloat(_hashSpeed, 0f);
                 _animator.SetBool(_hashIsChasing, false);
+                if (_hasParamIsScreaming) _animator.SetBool(_hashIsScreaming, false);
+                if (_hasParamIsCharging) _animator.SetBool(_hashIsCharging, false);
+                if (_hasParamScream) _animator.ResetTrigger(_hashScream);
                 _animator.SetBool(_hashIsDead, true);
             }
             else if (_visualRoot != null)
@@ -1600,6 +1696,8 @@ namespace ZSE.Game.Runtime
                     transform, _visualRoot, null, _initialVisualLocalPos,
                     DeadCorpseFallDuration, DeadCorpseFallDuration, _ikFootHitsBuffer);
             }
+
+            _facialController?.SetCombatState(false, false, false, false, false, isDead: true);
 
             if (IsAuthority)
             {
@@ -1614,7 +1712,7 @@ namespace ZSE.Game.Runtime
             {
                 if (HasActiveAnimator && HasValidHumanoidAnimator)
                 {
-                    _variationPresenter?.ApplyPostureBoneOverlay(ActiveSpecialPhase, Time.time, _visualRoot);
+                    _variationPresenter?.ApplyPostureBoneOverlay(ActiveSpecialPhase, Time.time, _visualRoot, _hasDedicatedScreamClip);
                 }
 
                 SyncHeadHitboxTransform();
@@ -1915,6 +2013,7 @@ namespace ZSE.Game.Runtime
 
         private void TriggerAttackAnimation()
         {
+            _attackFacialPulseTimer = 0.55f;
             if (HasActiveAnimator)
             {
                 _animator.SetTrigger(_hashAttack);
@@ -2039,8 +2138,11 @@ namespace ZSE.Game.Runtime
             float blend = dt > 0f ? (1f - Mathf.Exp(-9f * dt)) : 1f;
             _smoothedBankDegrees = Mathf.Lerp(_smoothedBankDegrees, targetBank, blend);
             float flinchFactor = ComputeFlinchFactor();
-            float posturePitch = _variationPresenter != null
-                ? _variationPresenter.GetPosturePitchOffsetDegrees(ActiveSpecialPhase, Time.time)
+            EnemySpecialPhase activePhase = ActiveSpecialPhase;
+            bool suppressPosturePitch = (_hasDedicatedCrawlClip && activePhase == EnemySpecialPhase.CrawlerAmbushCrouch) ||
+                                        (_hasDedicatedScreamClip && activePhase == EnemySpecialPhase.HowlerWindup);
+            float posturePitch = (!suppressPosturePitch && _variationPresenter != null)
+                ? _variationPresenter.GetPosturePitchOffsetDegrees(activePhase, Time.time)
                 : 0f;
             _visualRoot.localRotation = Quaternion.Euler(
                 posturePitch + (_flinchPitchDegrees * flinchFactor),
@@ -2329,9 +2431,16 @@ namespace ZSE.Game.Runtime
             {
                 _clientReplicatedDead = false;
                 _pendingBodyFallTimer = -1f;
+                _attackFacialPulseTimer = 0f;
+                _replicaScreamPulseTimer = 0f;
+                _replicaRoarPulseTimer = 0f;
                 if (HasActiveAnimator)
                 {
+                    EnsureOptionalParamsCached();
                     _animator.SetBool(_hashIsDead, false);
+                    if (_hasParamIsScreaming) _animator.SetBool(_hashIsScreaming, false);
+                    if (_hasParamIsCharging) _animator.SetBool(_hashIsCharging, false);
+                    if (_hasParamScream) _animator.ResetTrigger(_hashScream);
                 }
             }
 
@@ -2343,6 +2452,7 @@ namespace ZSE.Game.Runtime
                 switch (eventKind)
                 {
                     case 1:
+                        _attackFacialPulseTimer = 0.55f;
                         if (HasActiveAnimator)
                         {
                             _animator.SetTrigger(_hashAttack);
@@ -2366,10 +2476,18 @@ namespace ZSE.Game.Runtime
                         break;
 
                     case 5:
+                        EnsureOptionalParamsCached();
+                        if (HasActiveAnimator && _hasParamScream)
+                        {
+                            _animator.SetTrigger(_hashScream);
+                        }
+
+                        _replicaScreamPulseTimer = 1.6f;
                         audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.HowlerScream, transform.position, isNight, 1f, transform);
                         break;
 
                     case 6:
+                        _replicaRoarPulseTimer = 1.4f;
                         audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.BruiserRoar, transform.position, isNight, 1f, transform);
                         break;
 
@@ -2386,8 +2504,19 @@ namespace ZSE.Game.Runtime
 
         private void UpdateClientReplicatedPresentation(float dt)
         {
+            if (_replicaScreamPulseTimer > 0f)
+            {
+                _replicaScreamPulseTimer = Mathf.Max(0f, _replicaScreamPulseTimer - dt);
+            }
+
+            if (_replicaRoarPulseTimer > 0f)
+            {
+                _replicaRoarPulseTimer = Mathf.Max(0f, _replicaRoarPulseTimer - dt);
+            }
+
             if (!_hasClientReplicaState)
             {
+                UpdateFacialExpressions();
                 return;
             }
 
@@ -2407,14 +2536,30 @@ namespace ZSE.Game.Runtime
                     _hasLookAtTarget = false;
                 }
 
+                if (HasActiveAnimator)
+                {
+                    EnsureOptionalParamsCached();
+                    if (_hasParamIsScreaming)
+                    {
+                        _animator.SetBool(_hashIsScreaming, _replicaScreamPulseTimer > 0f);
+                    }
+
+                    if (_hasParamIsCharging)
+                    {
+                        _animator.SetBool(_hashIsCharging, _replicaRoarPulseTimer > 0f);
+                    }
+                }
+
                 ZseProceduralAudio audio = ResolveProceduralAudio();
-                TickAudioFootsteps(_clientReplicatedSpeed, isCharging: false, dt, audio);
+                TickAudioFootsteps(_clientReplicatedSpeed, isCharging: _replicaRoarPulseTimer > 0f, dt, audio);
                 EnemyAiState replicaState = _clientReplicatedChasing ? EnemyAiState.Chase : EnemyAiState.IdlePatrol;
                 TickPeriodicAmbientVocals(replicaState, EnemySpecialPhase.None, transform.position, IsNightNow(), dt, audio);
 
                 UpdateAnimatorLocomotion(_clientReplicatedSpeed, _clientReplicatedChasing, dt);
                 UpdateTurnBanking(_clientReplicatedSpeed, dt);
             }
+
+            UpdateFacialExpressions();
         }
 
         private void UpdateProceduralLocomotionMotion(float dt)
@@ -2538,6 +2683,7 @@ namespace ZSE.Game.Runtime
             }
 
             _eyeHeight = ActiveVisualProfile.EyeHeightMeters;
+            CacheOptionalAnimatorParametersAndClips();
             _variationPresenter.ApplyProfile(
                 ActiveVisualProfile,
                 _visualRoot,
@@ -2567,6 +2713,7 @@ namespace ZSE.Game.Runtime
                 _boneHitboxRig.Sync(_animator, ComputeVisualScaleFactor());
             }
 
+            EnsureFacialExpressionController();
             SyncHeadHitboxTransform();
         }
 
@@ -2582,11 +2729,21 @@ namespace ZSE.Game.Runtime
                 // Keep body capsule strictly torso-only so headshots against HeadHitbox are never swallowed.
                 float fullHeight = ActiveVisualProfile.ColliderHeightMeters;
                 float torsoScale = _archetype == EnemyArchetype.Runner ? 0.72f : 0.777f;
-                float torsoHeight = Mathf.Clamp(fullHeight * torsoScale, 0.75f, 1.60f);
+                bool dedicatedCrawler = _archetype == EnemyArchetype.Crawler && _hasDedicatedCrawlClip;
+                float minTorso = dedicatedCrawler ? 0.35f : 0.75f;
+                float maxTorso = dedicatedCrawler ? 0.85f : 1.60f;
+                float torsoHeight = Mathf.Clamp(fullHeight * torsoScale, minTorso, maxTorso);
                 if (_cachedHeadBone != null)
                 {
                     float headAboveFeet = _cachedHeadBone.position.y - transform.position.y;
-                    if (headAboveFeet > 0.65f)
+                    if (dedicatedCrawler)
+                    {
+                        if (headAboveFeet > 0.35f)
+                        {
+                            torsoHeight = Mathf.Clamp(headAboveFeet - 0.08f, 0.35f, 0.85f);
+                        }
+                    }
+                    else if (headAboveFeet > 0.65f)
                     {
                         torsoHeight = Mathf.Min(torsoHeight, Mathf.Max(0.75f, headAboveFeet - 0.10f));
                     }
@@ -2734,6 +2891,151 @@ namespace ZSE.Game.Runtime
             }
 
             return _cachedAudio;
+        }
+
+        private void EnsureOptionalParamsCached()
+        {
+            RuntimeAnimatorController ctrl = _animator != null ? _animator.runtimeAnimatorController : null;
+            bool activeNow = _animator != null && _animator.enabled && _animator.gameObject.activeInHierarchy;
+            if (_cachedParamsController != ctrl || (activeNow && !_paramsCacheValidWhenActive))
+            {
+                CacheOptionalAnimatorParametersAndClips();
+            }
+        }
+
+        private void CacheOptionalAnimatorParametersAndClips()
+        {
+            _hasParamIsScreaming = false;
+            _hasParamScream = false;
+            _hasParamIsCharging = false;
+            _hasDedicatedCrawlClip = false;
+            _hasDedicatedScreamClip = false;
+            _cachedParamsController = _animator != null ? _animator.runtimeAnimatorController : null;
+            _paramsCacheValidWhenActive = false;
+
+            if (_animator == null || _cachedParamsController == null)
+            {
+                return;
+            }
+
+            DetectDedicatedAnimationClips(_cachedParamsController);
+
+            if (!_animator.enabled || !_animator.gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            _paramsCacheValidWhenActive = true;
+            AnimatorControllerParameter[] parameters = _animator.parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                int hash = parameters[i].nameHash;
+                if (hash == _hashIsScreaming) _hasParamIsScreaming = true;
+                else if (hash == _hashScream) _hasParamScream = true;
+                else if (hash == _hashIsCharging) _hasParamIsCharging = true;
+            }
+        }
+
+        private void DetectDedicatedAnimationClips(RuntimeAnimatorController controller)
+        {
+            if (controller == null)
+            {
+                return;
+            }
+
+            AnimationClip[] clips = controller.animationClips;
+            if (clips == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < clips.Length; i++)
+            {
+                AnimationClip clip = clips[i];
+                if (clip == null)
+                {
+                    continue;
+                }
+
+                if (string.Equals(clip.name, "Crawler_Crawl", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    _hasDedicatedCrawlClip = true;
+                }
+                else if (string.Equals(clip.name, "Howler_Scream", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    _hasDedicatedScreamClip = true;
+                }
+            }
+        }
+
+        private FacialExpressionRole ResolveFacialExpressionRole()
+        {
+            switch (_archetype)
+            {
+                case EnemyArchetype.Howler: return FacialExpressionRole.Howler;
+                case EnemyArchetype.Bruiser: return FacialExpressionRole.Bruiser;
+                default: return FacialExpressionRole.Zombie;
+            }
+        }
+
+        private void EnsureFacialExpressionController()
+        {
+            if (_facialController == null)
+            {
+                _facialController = GetComponent<CharacterFacialExpressionController>();
+                if (_facialController == null)
+                {
+                    _facialController = gameObject.AddComponent<CharacterFacialExpressionController>();
+                }
+            }
+
+            FacialExpressionRole role = ResolveFacialExpressionRole();
+            Transform targetVisualRoot = _visualRoot != null ? _visualRoot : transform;
+            if (_boundFacialRole != role ||
+                _boundFacialVisualRoot != targetVisualRoot ||
+                _boundFacialAnimator != _animator ||
+                _boundFacialSeed != _enemyId)
+            {
+                _boundFacialRole = role;
+                _boundFacialVisualRoot = targetVisualRoot;
+                _boundFacialAnimator = _animator;
+                _boundFacialSeed = _enemyId;
+                _facialController.Configure(role, targetVisualRoot, _animator, _enemyId);
+            }
+        }
+
+        private void UpdateFacialExpressions()
+        {
+            if (_facialController == null)
+            {
+                return;
+            }
+
+            bool isDead;
+            bool isChasing;
+            bool isAttacking;
+            bool isScreaming;
+            bool isCharging;
+
+            if (IsAuthority)
+            {
+                isDead = _state == null || _state.IsDead;
+                isChasing = !isDead && (_state.State == EnemyAiState.Chase || _state.State == EnemyAiState.Attack);
+                isAttacking = !isDead && _attackFacialPulseTimer > 0f;
+                isScreaming = !isDead && (_lastSpecialPhase == EnemySpecialPhase.HowlerWindup || _lastSpecialPhase == EnemySpecialPhase.HowlerScreamEmit);
+                isCharging = !isDead && (_lastSpecialPhase == EnemySpecialPhase.BruiserCharging || _lastSpecialPhase == EnemySpecialPhase.BruiserChargeWindup);
+            }
+            else
+            {
+                isDead = _clientReplicatedDead;
+                isChasing = !isDead && _clientReplicatedChasing;
+                isAttacking = !isDead && _attackFacialPulseTimer > 0f;
+                isScreaming = !isDead && _replicaScreamPulseTimer > 0f;
+                isCharging = !isDead && _replicaRoarPulseTimer > 0f;
+            }
+
+            bool isCombatAngry = isChasing || isAttacking || isScreaming || isCharging;
+            _facialController.SetCombatState(isChasing, isAttacking, isScreaming, isCharging, isCombatAngry, isDead);
         }
 
         private void EnsureInitialized()

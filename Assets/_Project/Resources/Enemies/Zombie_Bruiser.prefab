@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 8555504882577715113}
   - component: {fileID: 8410331473768920067}
   - component: {fileID: 5606334836480641699}
+  - component: {fileID: 7751513472841431212}
   m_Layer: 0
   m_Name: Zombie_Bruiser
   m_TagString: Untagged
@@ -98,6 +99,23 @@ MonoBehaviour:
   _visualRoot: {fileID: 5722946053967536321}
   _animator: {fileID: 6768404156483359749}
   _eyeHeight: 1.68
+--- !u!114 &7751513472841431212
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2366873243464957102}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9416fbcf77b80e54c8df88c42f4d7770, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.CharacterFacialExpressionController
+  _role: 4
+  _visualRoot: {fileID: 5722946053967536321}
+  _animator: {fileID: 6768404156483359749}
+  _seed: 13
+  _overrideIgnoreLodAndDistance: 0
 --- !u!1 &5464271439825252409
 GameObject:
   m_ObjectHideFlags: 0
@@ -233,7 +251,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: a171cb62beeb4004582189580ade3620, type: 2}
+      objectReference: {fileID: 9100000, guid: 4f6e61f6aac5ddf4ea09a8d1dc9ccbb2, type: 2}
     - target: {fileID: 5866666021909216657, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
       propertyPath: m_ApplyRootMotion
       value: 0

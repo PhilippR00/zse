@@ -77,6 +77,21 @@ namespace ZSE.Game.Runtime
         private int _hashAttackMelee;
         private int _hashHit;
         private int _hashIsDead;
+        private int _hashIsReloading;
+        private int _hashReload;
+        private int _hashReloadSpeed;
+        private bool _hasParamIsReloading;
+        private bool _hasParamReload;
+        private bool _hasParamReloadSpeed;
+        private float _cachedReloadClipDurationSeconds = 2.4f;
+        private float _clientReloadRemaining;
+        private Animator _cachedParamsAnimator;
+        private RuntimeAnimatorController _cachedParamsController;
+        private bool _paramsCacheValidWhenActive;
+        private CharacterFacialExpressionController _facialController;
+        private Transform _boundFacialVisualRoot;
+        private Animator _boundFacialAnimator;
+        private int _boundFacialSeed = int.MinValue;
         private float _smoothedSpeed;
         private float _currentMoveAnimSpeed = 1f;
         private float _previousYawDegrees;
@@ -158,6 +173,8 @@ namespace ZSE.Game.Runtime
         public bool IsFlashlightLit { get; private set; }
         public bool HasActiveSpotLight { get; private set; }
         public bool IsReloading => _state != null && _state.IsReloading;
+        public float ClientReloadRemaining => _clientReloadRemaining;
+        public CharacterFacialExpressionController FacialController => _facialController;
         public bool LastHitWasMitigatedByArmor { get; private set; }
         public bool IsDynamicLivingWorldRaider { get; private set; }
         public bool IsOutpostRaider { get; private set; }
@@ -338,6 +355,9 @@ namespace ZSE.Game.Runtime
             _hashAttackMelee = Animator.StringToHash("AttackMelee");
             _hashHit = Animator.StringToHash("Hit");
             _hashIsDead = Animator.StringToHash("IsDead");
+            _hashIsReloading = Animator.StringToHash("IsReloading");
+            _hashReload = Animator.StringToHash("Reload");
+            _hashReloadSpeed = Animator.StringToHash("ReloadSpeed");
 
             _animPhase = _raiderId * 1.13f;
             _previousYawDegrees = transform.eulerAngles.y;
@@ -405,6 +425,7 @@ namespace ZSE.Game.Runtime
             {
                 IsFlashlightLit = false;
                 UpdateFlashlightLightToggle();
+                UpdateFacialExpressions();
                 return;
             }
 
@@ -430,6 +451,7 @@ namespace ZSE.Game.Runtime
                 UpdateAnimatorLocomotion(0f, false, dt);
                 UpdateTurnBanking(0f, dt);
                 UpdateFlashlightVisuals(dt, default);
+                UpdateFacialExpressions();
                 return;
             }
 
@@ -467,6 +489,7 @@ namespace ZSE.Game.Runtime
                     }
 
                     UpdateFlashlightVisuals(dt, default);
+                    UpdateFacialExpressions();
                     return;
                 }
 
@@ -498,6 +521,7 @@ namespace ZSE.Game.Runtime
             {
                 ZseProceduralAudio reloadAudio = _coordinator != null ? _coordinator.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
                 reloadAudio?.PlayRaiderReload(selfPos);
+                TriggerReloadAnimation();
                 RecordAnimEvent(5);
             }
 
@@ -533,6 +557,8 @@ namespace ZSE.Game.Runtime
             {
                 ExecuteHostAttack(decision, selfPos);
             }
+
+            UpdateFacialExpressions();
         }
 
         public bool ApplyHostDamage(int damage, Vector3 hitPoint)
@@ -721,8 +747,11 @@ namespace ZSE.Game.Runtime
             _previousYawDegrees = _spawnRotation.eulerAngles.y;
             _isDeadCorpseSettling = false;
             _deadCorpseElapsed = 0f;
+            _clientReloadRemaining = 0f;
             ResetAnimatorInstance(_firearmAnimator);
             ResetAnimatorInstance(_meleeAnimator);
+            CacheOptionalAnimatorParametersAndReloadClip(ActiveAnimator);
+            _facialController?.ResetExpressions();
             ResolveHeadBones();
             SyncHeadHitboxTransform();
 
@@ -1983,6 +2012,7 @@ namespace ZSE.Game.Runtime
             _boneHitboxRig?.SetCollidersEnabled(false);
             _isDeadCorpseSettling = true;
             _deadCorpseElapsed = 0f;
+            _clientReloadRemaining = 0f;
             _audioGaitPhase = 0f;
             _lastAudioFootIndex = -1;
             _surfaceProbe.Reset();
@@ -1993,8 +2023,11 @@ namespace ZSE.Game.Runtime
 
             if (HasActiveAnimator)
             {
+                EnsureActiveAnimatorOptionalParamsCached();
                 ActiveAnimator.SetFloat(_hashSpeed, 0f);
                 ActiveAnimator.SetBool(_hashIsAiming, false);
+                if (_hasParamIsReloading) ActiveAnimator.SetBool(_hashIsReloading, false);
+                if (_hasParamReload) ActiveAnimator.ResetTrigger(_hashReload);
                 ActiveAnimator.SetBool(_hashIsDead, true);
                 RecordAnimEvent(3);
             }
@@ -2004,6 +2037,8 @@ namespace ZSE.Game.Runtime
                     transform, _visualRoot, null, _initialVisualLocalPos,
                     DeadCorpseFallDuration, DeadCorpseFallDuration, _corpseGroundHitsBuffer);
             }
+
+            _facialController?.SetCombatState(false, false, false, false, false, isDead: true);
         }
 
         private void LateUpdate()
@@ -2355,9 +2390,15 @@ namespace ZSE.Game.Runtime
             _smoothedSpeed = Mathf.Lerp(_smoothedSpeed, speed, smoothBlend);
             _currentMoveAnimSpeed = ComputeStrideMatchedAnimSpeed(_smoothedSpeed);
 
+            EnsureActiveAnimatorOptionalParamsCached();
             ActiveAnimator.SetFloat(_hashSpeed, _smoothedSpeed, 0.12f, dt);
             ActiveAnimator.SetFloat(_hashMoveAnimSpeed, _currentMoveAnimSpeed);
             ActiveAnimator.SetBool(_hashIsAiming, isAiming);
+            if (_hasParamIsReloading)
+            {
+                bool reloadingNow = IsAuthority ? IsReloading : (_clientReloadRemaining > 0f);
+                ActiveAnimator.SetBool(_hashIsReloading, reloadingNow);
+            }
         }
 
         private static float ComputeStrideMatchedAnimSpeed(float actualSpeed)
@@ -2416,6 +2457,7 @@ namespace ZSE.Game.Runtime
             anim.applyRootMotion = false;
             if (anim.gameObject.activeInHierarchy)
             {
+                CacheOptionalAnimatorParametersAndReloadClip(anim);
                 anim.Rebind();
                 anim.SetBool(_hashIsDead, false);
                 anim.SetBool(_hashIsAiming, false);
@@ -2424,6 +2466,9 @@ namespace ZSE.Game.Runtime
                 anim.ResetTrigger(_hashFire);
                 anim.ResetTrigger(_hashAttackMelee);
                 anim.ResetTrigger(_hashHit);
+                if (_hasParamIsReloading) anim.SetBool(_hashIsReloading, false);
+                if (_hasParamReload) anim.ResetTrigger(_hashReload);
+                if (_hasParamReloadSpeed) anim.SetFloat(_hashReloadSpeed, 1f);
                 anim.Update(0f);
             }
         }
@@ -2593,6 +2638,7 @@ namespace ZSE.Game.Runtime
                 {
                     ZseProceduralAudio audio = _coordinator != null ? _coordinator.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
                     audio?.PlayRaiderReload(transform.position);
+                    _clientReloadRemaining = TriggerReloadAnimation();
                 }
                 else if (eventKind == 6)
                 {
@@ -2604,8 +2650,14 @@ namespace ZSE.Game.Runtime
 
         private void UpdateClientReplicatedPresentation(float dt)
         {
+            if (_clientReloadRemaining > 0f)
+            {
+                _clientReloadRemaining = Mathf.Max(0f, _clientReloadRemaining - dt);
+            }
+
             if (!_hasClientReplicaState)
             {
+                UpdateFacialExpressions();
                 return;
             }
 
@@ -2619,6 +2671,8 @@ namespace ZSE.Game.Runtime
                 UpdateAnimatorLocomotion(_clientReplicatedSpeed, _clientReplicatedAiming, dt);
                 UpdateTurnBanking(_clientReplicatedSpeed, dt);
             }
+
+            UpdateFacialExpressions();
         }
 
         private void TickAudioFootsteps(float speed, float dt)
@@ -2817,6 +2871,9 @@ namespace ZSE.Game.Runtime
                 ReattachFlashlightRigToActiveAnchor();
                 ZseRenderingLayers.ApplyRendererLayerMask(transform, ZseRenderingLayers.CharacterMask);
             }
+
+            CacheOptionalAnimatorParametersAndReloadClip(ActiveAnimator);
+            EnsureFacialExpressionController();
         }
 
         private static string ResolveWeaponIdForRole(RaiderRole role, RaiderCombatStyle style)
@@ -3318,6 +3375,163 @@ namespace ZSE.Game.Runtime
             }
 
             ReattachFlashlightRigToActiveAnchor();
+            CacheOptionalAnimatorParametersAndReloadClip(ActiveAnimator);
+            EnsureFacialExpressionController();
+        }
+
+        private void EnsureActiveAnimatorOptionalParamsCached()
+        {
+            Animator anim = ActiveAnimator;
+            RuntimeAnimatorController ctrl = anim != null ? anim.runtimeAnimatorController : null;
+            bool activeNow = anim != null && anim.enabled && anim.gameObject.activeInHierarchy;
+            if (_cachedParamsAnimator != anim || _cachedParamsController != ctrl || (activeNow && !_paramsCacheValidWhenActive))
+            {
+                CacheOptionalAnimatorParametersAndReloadClip(anim);
+            }
+        }
+
+        private void CacheOptionalAnimatorParametersAndReloadClip(Animator anim)
+        {
+            _hasParamIsReloading = false;
+            _hasParamReload = false;
+            _hasParamReloadSpeed = false;
+            _cachedReloadClipDurationSeconds = 2.4f;
+            _cachedParamsAnimator = anim;
+            _cachedParamsController = anim != null ? anim.runtimeAnimatorController : null;
+            _paramsCacheValidWhenActive = false;
+
+            if (anim == null || _cachedParamsController == null)
+            {
+                return;
+            }
+
+            AnimationClip[] clips = _cachedParamsController.animationClips;
+            if (clips != null)
+            {
+                float fallbackMatchLength = 0f;
+                for (int i = 0; i < clips.Length; i++)
+                {
+                    AnimationClip clip = clips[i];
+                    if (clip == null || clip.length <= 0.1f)
+                    {
+                        continue;
+                    }
+
+                    if (string.Equals(clip.name, "Raider_Reload", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _cachedReloadClipDurationSeconds = clip.length;
+                        fallbackMatchLength = 0f;
+                        break;
+                    }
+
+                    if (fallbackMatchLength <= 0f &&
+                        clip.name.IndexOf("Reload", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        fallbackMatchLength = clip.length;
+                    }
+                }
+
+                if (fallbackMatchLength > 0.1f)
+                {
+                    _cachedReloadClipDurationSeconds = fallbackMatchLength;
+                }
+            }
+
+            if (!anim.enabled || !anim.gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            _paramsCacheValidWhenActive = true;
+            AnimatorControllerParameter[] parameters = anim.parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                int hash = parameters[i].nameHash;
+                if (hash == _hashIsReloading) _hasParamIsReloading = true;
+                else if (hash == _hashReload) _hasParamReload = true;
+                else if (hash == _hashReloadSpeed) _hasParamReloadSpeed = true;
+            }
+        }
+
+        private float ResolveReloadDurationSeconds()
+        {
+            if (IsAuthority && _state != null && _state.Config != null && _state.Config.ReloadDurationSeconds > 0f)
+            {
+                return _state.Config.ReloadDurationSeconds;
+            }
+
+            if (_enemiesConfig != null)
+            {
+                RaiderStyleConfig cfg = _enemiesConfig.GetRaiderByRole(ActiveRole);
+                if (cfg != null && cfg.ReloadDurationSeconds > 0f)
+                {
+                    return cfg.ReloadDurationSeconds;
+                }
+            }
+
+            return 2.4f;
+        }
+
+        private float TriggerReloadAnimation()
+        {
+            float reloadDuration = ResolveReloadDurationSeconds();
+            EnsureActiveAnimatorOptionalParamsCached();
+            if (HasActiveAnimator)
+            {
+                float speed = Mathf.Clamp(_cachedReloadClipDurationSeconds / Mathf.Max(0.5f, reloadDuration), 0.35f, 2.5f);
+                if (_hasParamReloadSpeed)
+                {
+                    ActiveAnimator.SetFloat(_hashReloadSpeed, speed);
+                }
+
+                if (_hasParamIsReloading)
+                {
+                    ActiveAnimator.SetBool(_hashIsReloading, true);
+                }
+
+                if (_hasParamReload)
+                {
+                    ActiveAnimator.SetTrigger(_hashReload);
+                }
+            }
+
+            return reloadDuration;
+        }
+
+        private void EnsureFacialExpressionController()
+        {
+            if (_facialController == null)
+            {
+                _facialController = GetComponent<CharacterFacialExpressionController>();
+                if (_facialController == null)
+                {
+                    _facialController = gameObject.AddComponent<CharacterFacialExpressionController>();
+                }
+            }
+
+            Transform targetVisualRoot = _visualRoot != null ? _visualRoot : transform;
+            Animator activeAnim = ActiveAnimator;
+            if (_boundFacialVisualRoot != targetVisualRoot ||
+                _boundFacialAnimator != activeAnim ||
+                _boundFacialSeed != _raiderId)
+            {
+                _boundFacialVisualRoot = targetVisualRoot;
+                _boundFacialAnimator = activeAnim;
+                _boundFacialSeed = _raiderId;
+                _facialController.Configure(FacialExpressionRole.Raider, targetVisualRoot, activeAnim, _raiderId);
+            }
+        }
+
+        private void UpdateFacialExpressions()
+        {
+            if (_facialController == null)
+            {
+                return;
+            }
+
+            bool isDead = !IsAlive;
+            bool isCombatAngry = !isDead && (IsAimingOrEngaging || IsReloading || _clientReplicatedAiming || _clientReloadRemaining > 0f);
+            _facialController.SetCombatState(false, false, false, false, isCombatAngry, isDead);
         }
 
         private static Transform FindNamedDescendant(Transform root, string targetName)

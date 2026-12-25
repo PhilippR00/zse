@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 3201214743971647226}
   - component: {fileID: 4771614244031808517}
   - component: {fileID: 9217873917375790564}
+  - component: {fileID: 2874878599037315788}
   m_Layer: 0
   m_Name: Zombie_Howler
   m_TagString: Untagged
@@ -98,6 +99,23 @@ MonoBehaviour:
   _visualRoot: {fileID: 5229951322339306351}
   _animator: {fileID: 762791785580139791}
   _eyeHeight: 1.45
+--- !u!114 &2874878599037315788
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4289556578643323062}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9416fbcf77b80e54c8df88c42f4d7770, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.CharacterFacialExpressionController
+  _role: 3
+  _visualRoot: {fileID: 5229951322339306351}
+  _animator: {fileID: 762791785580139791}
+  _seed: 10
+  _overrideIgnoreLodAndDistance: 0
 --- !u!1 &5643071213533091709
 GameObject:
   m_ObjectHideFlags: 0
@@ -261,7 +279,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: ef86b12c7084c6248bfa8bec9782d006, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: 60fc5e9fb99d407449c8f2487f2b61ea, type: 2}
+      objectReference: {fileID: 9100000, guid: ecca41d6a4695fb4297d026f90f20ce2, type: 2}
     - target: {fileID: 5866666021909216657, guid: ef86b12c7084c6248bfa8bec9782d006, type: 3}
       propertyPath: m_ApplyRootMotion
       value: 0
