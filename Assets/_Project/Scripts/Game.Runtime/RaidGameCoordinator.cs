@@ -23,6 +23,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private TextAsset _crewAndSkillsConfigJson;
         [SerializeField] private TextAsset _weaponsConfigJson;
         [SerializeField] private TextAsset _coopRaidConfigJson;
+        [SerializeField] private TextAsset _zombieAudioConfigJson;
         [SerializeField] private HubOverlayController _hubOverlay;
         [SerializeField] private RaidHudController _raidHud;
         [SerializeField] private RaidInventoryOverlayController _inventoryOverlay;
@@ -67,6 +68,8 @@ namespace ZSE.Game.Runtime
         private ExtractionConfig _baseExtractionConfig;
         private WeaponCatalogConfig _weaponCatalog;
         private CoopRaidConfig _coopRaidConfig;
+        private ZombieAudioConfig _zombieAudioConfig;
+        private ZseProceduralAudio _lastConfiguredAudio;
         private CoopRaidParticipantSystem _participantSystem;
         private CoopRaidParticipantSystem _clientSpectatorMirror;
         private readonly CoopSpectatorState _spectatorState = new CoopSpectatorState();
@@ -328,6 +331,12 @@ namespace ZSE.Game.Runtime
             SurvivalConfig survivalCfg = JsonConfigLoader.LoadSurvival(_survivalConfigJson);
             _survival = new PlayerSurvivalState(survivalCfg);
             _coopRaidConfig = JsonConfigLoader.LoadCoopRaidConfig(_coopRaidConfigJson);
+            _zombieAudioConfig = JsonConfigLoader.LoadZombieAudio(_zombieAudioConfigJson);
+            if (_proceduralAudio != null)
+            {
+                _proceduralAudio.SetZombieAudioConfig(_zombieAudioConfig);
+                _lastConfiguredAudio = _proceduralAudio;
+            }
             _participantSystem = new CoopRaidParticipantSystem(_coopRaidConfig, survivalCfg, infectionCfg, config);
             _noiseBus = new NoiseEventBus();
             _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
@@ -368,6 +377,11 @@ namespace ZSE.Game.Runtime
             if (_combatBridge == null) _combatBridge = FindAnyObjectByType<PlayerCombatBridge>();
             if (_atmosphereController == null) _atmosphereController = FindAnyObjectByType<SuburbAtmosphereController>();
             if (_proceduralAudio == null) _proceduralAudio = FindAnyObjectByType<ZseProceduralAudio>();
+            if (_proceduralAudio != null && _proceduralAudio != _lastConfiguredAudio)
+            {
+                _proceduralAudio.SetZombieAudioConfig(_zombieAudioConfig ?? JsonConfigLoader.LoadZombieAudio(_zombieAudioConfigJson));
+                _lastConfiguredAudio = _proceduralAudio;
+            }
             if (_atmosphereController != null && _atmosphere != null)
             {
                 _atmosphereController.BindState(_atmosphere, this);

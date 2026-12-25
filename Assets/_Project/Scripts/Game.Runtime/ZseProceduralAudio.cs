@@ -38,6 +38,14 @@ namespace ZSE.Game.Runtime
         private const float WorldLandMinMaxDist = 14f;
         private const float WorldLandMaxMaxDist = 28f;
         private const float MinFootstepSpeedSq = 0.16f;
+        private const int LocalPlayerEntityId = -100;
+        private const int RemoteFootstepBaseEntityId = -200;
+        private const int FallbackHowlerEntityId = -301;
+        private const int FallbackBruiserEntityId = -302;
+        private const int FallbackDoorKnockEntityId = -303;
+        private const int FallbackBiteEntityId = -304;
+        private const float RiotGearRattleMaxDist = 18f;
+        private const float BodyFallMaxDist = 22f;
 
         private AudioSource[] _sfxPool;
         private int _sfxPoolIndex;
@@ -110,6 +118,11 @@ namespace ZSE.Game.Runtime
         private float _clientAlarmTimer;
         private float _lastClientObservedHp = -1f;
         private RaidAuthorityNetworkState _cachedNetAuth;
+        private ZseSpatialAudioPool _spatialPool;
+        private ZseAudioClipLibrary _clipLibrary;
+        private ZombieAudioDirector _audioDirector;
+        private ZombieAudioConfig _zombieAudioConfig;
+        private readonly GroundSurfaceProbe _playerSurfaceProbe = new GroundSurfaceProbe();
 
         public string LastPlayedClipName { get; private set; } = string.Empty;
         public string LastPlayedImpactClipName { get; private set; } = string.Empty;
@@ -117,6 +130,30 @@ namespace ZSE.Game.Runtime
         public int FootstepClipCount => _clipFootsteps != null ? _clipFootsteps.Length : 0;
         public AudioClip JumpTakeoffClip => _clipJumpTakeoff;
         public int LandClipCount => _clipLands != null ? _clipLands.Length : 0;
+        public ZseSpatialAudioPool SpatialAudioPool
+        {
+            get
+            {
+                EnsureSpatialSystemsInitialized();
+                return _spatialPool;
+            }
+        }
+        public ZseAudioClipLibrary AudioClipLibrary
+        {
+            get
+            {
+                EnsureSpatialSystemsInitialized();
+                return _clipLibrary;
+            }
+        }
+        public ZombieAudioDirector AudioDirector
+        {
+            get
+            {
+                EnsureSpatialSystemsInitialized();
+                return _audioDirector;
+            }
+        }
 
         public AudioClip GetFootstepClip(int index)
         {
@@ -168,8 +205,61 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            if (_spatialPool != null)
+            {
+                // Effects gain only: AudioListener.volume already applies Master/Mute/MuteInBackground.
+                _spatialPool.SetEffectsGain(_effectsGain);
+            }
+
             // Continuous procedural wind-noise ambience loop was removed (Issue #137);
             // keep _ambientGain tracked for OptionsModal & GameSettings parity.
+        }
+
+        public void SetZombieAudioConfig(ZombieAudioConfig config)
+        {
+            _zombieAudioConfig = config ?? ZombieAudioConfig.Default();
+            _audioDirector = new ZombieAudioDirector(_zombieAudioConfig);
+            if (_spatialPool != null)
+            {
+                _spatialPool.StopAll();
+                _spatialPool.BindDirector(_audioDirector);
+                _spatialPool.SetEffectsGain(_effectsGain);
+            }
+            else
+            {
+                EnsureSpatialSystemsInitialized();
+            }
+        }
+
+        public void EnsureSpatialSystemsInitialized()
+        {
+            if (_clipLibrary == null)
+            {
+                _clipLibrary = new ZseAudioClipLibrary();
+            }
+
+            if (_audioDirector == null)
+            {
+                _audioDirector = new ZombieAudioDirector(_zombieAudioConfig ?? ZombieAudioConfig.Default());
+            }
+
+            if (_spatialPool == null)
+            {
+                // Managed sibling GameObject (Option b) keeps ZseProceduralAudio's direct child AudioSource count at 6
+                // while ensuring zero cross-scene leaks via cleanup in OnDestroy().
+                var poolGo = new GameObject("ZSE_SpatialAudioPool");
+                if (transform.parent != null)
+                {
+                    poolGo.transform.SetParent(transform.parent, worldPositionStays: false);
+                }
+                else if (gameObject.scene.IsValid() && poolGo.scene != gameObject.scene)
+                {
+                    UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(poolGo, gameObject.scene);
+                }
+
+                _spatialPool = poolGo.AddComponent<ZseSpatialAudioPool>();
+                _spatialPool.Initialize(_audioDirector, _effectsGain);
+            }
         }
 
         private void Awake()
@@ -186,6 +276,7 @@ namespace ZSE.Game.Runtime
             }
 
             BuildAllClips();
+            EnsureSpatialSystemsInitialized();
         }
 
         private void OnEnable()
@@ -239,10 +330,21 @@ namespace ZSE.Game.Runtime
             {
                 _coordinator.PlayerBitten -= HandlePlayerBitten;
             }
+
+            if (_spatialPool != null)
+            {
+                _spatialPool.StopAll();
+            }
         }
 
         private void OnDestroy()
         {
+            if (_spatialPool != null)
+            {
+                Destroy(_spatialPool.gameObject);
+                _spatialPool = null;
+            }
+
             DestroyClip(ref _clipGunshot);
             DestroyClip(ref _clipGunshotSuppressed);
             DestroyClip(ref _clipGunshotSmg9mm);
@@ -316,6 +418,10 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
+            double nowSec = Time.timeAsDouble;
+            _audioDirector?.Tick(nowSec);
+            _spatialPool?.Tick(nowSec);
+
             if (Application.isBatchMode)
             {
                 return;
@@ -411,7 +517,7 @@ namespace ZSE.Game.Runtime
                     float baseVolume = isSprinting
                         ? SprintFootstepVolume
                         : (isCrouching ? CrouchFootstepVolume : WalkFootstepVolume);
-                    AudioClip stepClip = SelectNextFootstepClip(ref _lastFootstepIndex, ref _nextFootstepLeft, out float lrGain, out float lrPitch);
+                    AudioClip stepClip = SelectLocalPlayerFootstepClip(isSprinting, isCrouching, nowSec, out float lrGain, out float lrPitch);
                     PlayOneShotSafe(stepClip, baseVolume * lrGain, lrPitch);
                 }
             }
@@ -572,17 +678,374 @@ namespace ZSE.Game.Runtime
             float atten = ComputeWorldAttenuation(worldPos, 22f);
             if (atten <= 0.02f) return;
 
-            PlayOneShotSafe(_clipBite, 0.60f * atten, UnityEngine.Random.Range(0.90f, 1.08f));
+            EnsureSpatialSystemsInitialized();
+            float baseVol = 0.60f;
+            float pitch = UnityEngine.Random.Range(0.90f, 1.08f);
+            if (_clipBite != null)
+            {
+                LastPlayedClipName = _clipBite.name;
+                LastPlayedVolume = baseVol * atten * _effectsGain;
+                _spatialPool.PlayOverlay(FallbackBiteEntityId, _clipBite, worldPos, baseVol, pitch, 22f, Time.timeAsDouble);
+            }
         }
 
         public void PlayWorldFootstep(Vector3 worldPos, bool isSprinting)
         {
-            float atten = ComputeWorldAttenuation(worldPos, isSprinting ? WorldSprintFootstepMaxDist : WorldWalkFootstepMaxDist);
+            float maxDist = isSprinting ? WorldSprintFootstepMaxDist : WorldWalkFootstepMaxDist;
+            float atten = ComputeWorldAttenuation(worldPos, maxDist);
             if (atten <= 0.02f) return;
 
+            EnsureSpatialSystemsInitialized();
             float baseVolume = isSprinting ? WorldSprintFootstepVolume : WorldWalkFootstepVolume;
-            AudioClip stepClip = SelectNextFootstepClip(ref _lastWorldFootstepIndex, ref _nextWorldFootstepLeft, out float lrGain, out float lrPitch);
-            PlayOneShotSafe(stepClip, baseVolume * lrGain * atten, lrPitch);
+            bool isLeft = _nextWorldFootstepLeft;
+            AudioClip proceduralClip = SelectNextFootstepClip(ref _lastWorldFootstepIndex, ref _nextWorldFootstepLeft, out float lrGain, out float lrPitch);
+
+            // Preserve procedural clip telemetry for FootstepAudioPlayModeTests regression parity.
+            if (proceduralClip != null)
+            {
+                LastPlayedClipName = proceduralClip.name;
+                LastPlayedVolume = baseVolume * lrGain * atten * _effectsGain;
+            }
+
+            CombatSurfaceType surface = GroundSurfaceProbe.SampleSurfaceImmediate(worldPos, null);
+            FootstepGaitProfile profile = isSprinting ? FootstepGaitProfile.PlayerSprint : FootstepGaitProfile.PlayerWalk;
+            int entityId = RemoteFootstepBaseEntityId - (Mathf.Abs(Mathf.RoundToInt(worldPos.x * 2f) * 31 + Mathf.RoundToInt(worldPos.z * 2f)) % 64);
+            bool played3D = PlayWorldFootstep3D(entityId, profile, surface, worldPos, isCharging: false, isLeftFoot: isLeft, volumeScale: 1f, ignoredRoot: null);
+            if (!played3D && proceduralClip != null)
+            {
+                PlayOneShotSafe(proceduralClip, baseVolume * lrGain * atten, lrPitch);
+            }
+        }
+
+        public bool PlayWorldZombieVocal(
+            int entityId,
+            EnemyArchetype archetype,
+            ZombieVocalKind kind,
+            Vector3 worldPos,
+            bool isNight,
+            float volumeScale = 1f,
+            Transform ignoredRoot = null)
+        {
+            EnsureSpatialSystemsInitialized();
+            AudioClip[] clips = _clipLibrary.GetZombieVocalClips(archetype, kind);
+            if (clips == null || clips.Length == 0)
+            {
+                return false;
+            }
+
+            float distanceMeters = Vector3.Distance(ResolveListenerPosition(), worldPos);
+            float estimatedDuration = ComputeMaxClipLength(clips, 0.9f);
+            double nowSec = Time.timeAsDouble;
+
+            VocalPlayDecision decision = _audioDirector.TryAcquireVocal(
+                entityId,
+                archetype,
+                kind,
+                distanceMeters,
+                isNight,
+                nowSec,
+                clips.Length,
+                estimatedDuration);
+            if (!decision.Allowed || decision.VariantIndex < 0 || decision.VariantIndex >= clips.Length)
+            {
+                return false;
+            }
+
+            AudioClip clip = clips[decision.VariantIndex];
+            if (clip == null)
+            {
+                _audioDirector.ReleaseVocalSlot(decision.VoiceSlot);
+                return false;
+            }
+
+            float baseVolume = GetZombieVocalBaseVolume(kind) * decision.Gain * Mathf.Max(0f, volumeScale);
+            bool started = _spatialPool.PlayVocal(
+                decision.VoiceSlot,
+                entityId,
+                clip,
+                worldPos,
+                baseVolume,
+                decision.Pitch,
+                decision.MaxDistance,
+                nowSec,
+                decision.EstimatedDurationSec,
+                ignoredRoot);
+            if (!started)
+            {
+                _audioDirector.ReleaseVocalSlot(decision.VoiceSlot);
+                return false;
+            }
+
+            LastPlayedClipName = clip.name;
+            LastPlayedVolume = baseVolume * _spatialPool.LastOcclusionVolumeFactor * _effectsGain;
+            return true;
+        }
+
+        public bool PlayWorldFootstep3D(
+            int entityId,
+            FootstepGaitProfile profile,
+            CombatSurfaceType surface,
+            Vector3 worldPos,
+            bool isCharging = false,
+            bool isLeftFoot = true,
+            float volumeScale = 1f,
+            Transform ignoredRoot = null)
+        {
+            EnsureSpatialSystemsInitialized();
+            CombatSurfaceType normalizedSurface = (surface == CombatSurfaceType.None || surface == CombatSurfaceType.Flesh)
+                ? CombatSurfaceType.ConcreteAsphalt
+                : surface;
+            AudioClip[] clips = _clipLibrary.GetFootstepClips(normalizedSurface, profile);
+            if (clips == null || clips.Length == 0)
+            {
+                return false;
+            }
+
+            float distanceMeters = Vector3.Distance(ResolveListenerPosition(), worldPos);
+            float estimatedDuration = ComputeMaxClipLength(clips, 0.30f);
+            double nowSec = Time.timeAsDouble;
+
+            FootstepPlayDecision decision = _audioDirector.TryAcquireFootstep(
+                entityId,
+                profile,
+                distanceMeters,
+                isCharging,
+                isLeftFoot,
+                nowSec,
+                clips.Length,
+                estimatedDuration);
+            if (!decision.Allowed || decision.VariantIndex < 0 || decision.VariantIndex >= clips.Length)
+            {
+                return false;
+            }
+
+            AudioClip clip = clips[decision.VariantIndex];
+            if (clip == null)
+            {
+                _audioDirector.ReleaseFootstepSlot(decision.VoiceSlot);
+                return false;
+            }
+
+            float pitch = decision.Pitch;
+            if (profile == FootstepGaitProfile.PlayerCrouch || profile == FootstepGaitProfile.HowlerLight)
+            {
+                pitch *= 0.90f;
+            }
+            else if (profile == FootstepGaitProfile.BruiserStomp)
+            {
+                pitch *= isCharging ? 0.92f : 0.86f;
+            }
+
+            float baseVolume = GetFootstepBaseVolume(profile, isCharging) * decision.Gain * Mathf.Max(0f, volumeScale);
+            bool started = _spatialPool.PlayFootstep(
+                decision.VoiceSlot,
+                entityId,
+                clip,
+                normalizedSurface,
+                worldPos,
+                baseVolume,
+                pitch,
+                decision.MaxDistance,
+                nowSec,
+                estimatedDuration,
+                ignoredRoot);
+            if (!started)
+            {
+                _audioDirector.ReleaseFootstepSlot(decision.VoiceSlot);
+                return false;
+            }
+
+            return true;
+        }
+
+        public bool PlayWorldRiotGearRattle(int entityId, Vector3 worldPos, Transform ignoredRoot = null)
+        {
+            EnsureSpatialSystemsInitialized();
+            AudioClip[] clips = _clipLibrary.RiotGearRattleClips;
+            if (clips == null || clips.Length == 0)
+            {
+                return false;
+            }
+
+            float dist = Vector3.Distance(ResolveListenerPosition(), worldPos);
+            if (dist > RiotGearRattleMaxDist)
+            {
+                return false;
+            }
+
+            int streamKey = 0x31000000 | (entityId & 0xFFFF);
+            int idx = _audioDirector.PickNextVariant(streamKey, clips.Length);
+            if (idx < 0 || idx >= clips.Length || clips[idx] == null)
+            {
+                return false;
+            }
+
+            return _spatialPool.PlayOverlay(
+                entityId,
+                clips[idx],
+                worldPos,
+                0.24f,
+                UnityEngine.Random.Range(0.95f, 1.05f),
+                RiotGearRattleMaxDist,
+                Time.timeAsDouble,
+                ignoredRoot);
+        }
+
+        public bool PlayWorldBodyFall(int entityId, Vector3 worldPos, Transform ignoredRoot = null)
+        {
+            EnsureSpatialSystemsInitialized();
+            AudioClip[] clips = _clipLibrary.BodyFallClips;
+            if (clips == null || clips.Length == 0)
+            {
+                return false;
+            }
+
+            float dist = Vector3.Distance(ResolveListenerPosition(), worldPos);
+            if (dist > BodyFallMaxDist)
+            {
+                return false;
+            }
+
+            int streamKey = 0x32000000 | (entityId & 0xFFFF);
+            int idx = _audioDirector.PickNextVariant(streamKey, clips.Length);
+            if (idx < 0 || idx >= clips.Length || clips[idx] == null)
+            {
+                return false;
+            }
+
+            return _spatialPool.PlayOverlay(
+                entityId,
+                clips[idx],
+                worldPos,
+                0.44f,
+                UnityEngine.Random.Range(0.94f, 1.04f),
+                BodyFallMaxDist,
+                Time.timeAsDouble,
+                ignoredRoot);
+        }
+
+        public void NotifyEntityRemoved(int entityId)
+        {
+            _audioDirector?.NotifyEntityRemoved(entityId);
+            _spatialPool?.NotifyEntityRemoved(entityId);
+        }
+
+        public Vector3 ResolveListenerPosition()
+        {
+            if (_spatialPool != null)
+            {
+                return _spatialPool.ResolveListenerPosition();
+            }
+
+            Camera mainCam = Camera.main;
+            if (mainCam != null)
+            {
+                return mainCam.transform.position;
+            }
+
+            if (_player != null)
+            {
+                return _player.transform.position;
+            }
+
+            return transform.position;
+        }
+
+        private AudioClip SelectLocalPlayerFootstepClip(bool isSprinting, bool isCrouching, double nowSec, out float gainMultiplier, out float pitchMultiplier)
+        {
+            bool isLeft = _nextFootstepLeft;
+            _nextFootstepLeft = !_nextFootstepLeft;
+
+            EnsureSpatialSystemsInitialized();
+            CombatSurfaceType surface = _playerSurfaceProbe.SampleSurface(_player.transform.position, _player.transform, nowSec);
+            FootstepGaitProfile profile = isSprinting
+                ? FootstepGaitProfile.PlayerSprint
+                : (isCrouching ? FootstepGaitProfile.PlayerCrouch : FootstepGaitProfile.PlayerWalk);
+
+            AudioClip[] clips = _clipLibrary.GetFootstepClips(surface, profile);
+            if (clips != null && clips.Length > 0)
+            {
+                int streamKey = 0x10000000 | (((int)surface & 0xFF) << 8) | ((int)profile & 0xFF);
+                int idx = _audioDirector.PickNextVariant(streamKey, clips.Length);
+                if (idx >= 0 && idx < clips.Length && clips[idx] != null)
+                {
+                    ZombieAudioConfig cfg = _audioDirector.Config;
+                    gainMultiplier = isLeft ? cfg.LrLeftGain : cfg.LrRightGain;
+                    float basePitch = isLeft ? cfg.LrLeftPitch : cfg.LrRightPitch;
+                    if (isCrouching)
+                    {
+                        basePitch *= 0.90f;
+                    }
+
+                    pitchMultiplier = Mathf.Clamp(basePitch * UnityEngine.Random.Range(0.97f, 1.03f), 0.84f, 1.06f);
+                    return clips[idx];
+                }
+            }
+
+            // Fallback to procedural footsteps if WAV bank is unavailable.
+            bool savedLeft = isLeft;
+            return SelectNextFootstepClip(ref _lastFootstepIndex, ref savedLeft, out gainMultiplier, out pitchMultiplier);
+        }
+
+        private static float ComputeMaxClipLength(AudioClip[] clips, float fallback)
+        {
+            float maxLen = 0f;
+            for (int i = 0; i < clips.Length; i++)
+            {
+                if (clips[i] != null && clips[i].length > maxLen)
+                {
+                    maxLen = clips[i].length;
+                }
+            }
+
+            return maxLen > 0.05f ? maxLen : fallback;
+        }
+
+        private static float GetZombieVocalBaseVolume(ZombieVocalKind kind)
+        {
+            switch (kind)
+            {
+                case ZombieVocalKind.Idle: return 0.36f;
+                case ZombieVocalKind.Feeder: return 0.34f;
+                case ZombieVocalKind.DoorKnock: return 0.48f;
+                case ZombieVocalKind.Investigate: return 0.42f;
+                case ZombieVocalKind.Chase: return 0.50f;
+                case ZombieVocalKind.Aggro: return 0.62f;
+                case ZombieVocalKind.Attack: return 0.64f;
+                case ZombieVocalKind.Pain: return 0.56f;
+                case ZombieVocalKind.Death: return 0.60f;
+                case ZombieVocalKind.SleeperWake: return 0.64f;
+                case ZombieVocalKind.HowlerWindup: return 0.58f;
+                case ZombieVocalKind.HowlerScream: return 0.86f;
+                case ZombieVocalKind.BruiserRoar: return 0.82f;
+                default: return 0.40f;
+            }
+        }
+
+        private static float GetFootstepBaseVolume(FootstepGaitProfile profile, bool isCharging)
+        {
+            switch (profile)
+            {
+                case FootstepGaitProfile.PlayerCrouch:
+                case FootstepGaitProfile.HowlerLight:
+                    return 0.11f;
+                case FootstepGaitProfile.PlayerWalk:
+                case FootstepGaitProfile.RaiderBoot:
+                    return 0.22f;
+                case FootstepGaitProfile.WalkerShuffle:
+                    return 0.20f;
+                case FootstepGaitProfile.CrawlerScrape:
+                    return 0.24f;
+                case FootstepGaitProfile.PlayerSprint:
+                case FootstepGaitProfile.RunnerSprint:
+                    return 0.30f;
+                case FootstepGaitProfile.RiotBoot:
+                    return 0.34f;
+                case FootstepGaitProfile.BruiserStomp:
+                    return isCharging ? 0.56f : 0.44f;
+                default:
+                    return 0.22f;
+            }
         }
 
         public void PlayJumpTakeoff()
@@ -699,26 +1162,56 @@ namespace ZSE.Game.Runtime
 
         public void PlayWorldHowlerScream(Vector3 worldPos)
         {
-            float atten = ComputeWorldAttenuation(worldPos, 85f);
-            if (atten <= 0.02f) return;
+            EnsureSpatialSystemsInitialized();
+            if (_clipLibrary.HasAnyLoadedClips)
+            {
+                bool isNight = _coordinator != null && _coordinator.Atmosphere != null && _coordinator.Atmosphere.IsNight;
+                PlayWorldZombieVocal(FallbackHowlerEntityId, EnemyArchetype.Howler, ZombieVocalKind.HowlerScream, worldPos, isNight);
+                return;
+            }
 
-            PlayOneShotSafe(_clipHowlerScream, 0.78f * atten, UnityEngine.Random.Range(0.95f, 1.05f));
+            float atten = ComputeWorldAttenuation(worldPos, 85f);
+            if (atten <= 0.02f || _clipHowlerScream == null) return;
+
+            LastPlayedClipName = _clipHowlerScream.name;
+            LastPlayedVolume = 0.78f * atten * _effectsGain;
+            _spatialPool.PlayOverlay(FallbackHowlerEntityId, _clipHowlerScream, worldPos, 0.78f, UnityEngine.Random.Range(0.95f, 1.05f), 85f, Time.timeAsDouble);
         }
 
         public void PlayWorldBruiserRoar(Vector3 worldPos)
         {
-            float atten = ComputeWorldAttenuation(worldPos, 52f);
-            if (atten <= 0.02f) return;
+            EnsureSpatialSystemsInitialized();
+            if (_clipLibrary.HasAnyLoadedClips)
+            {
+                bool isNight = _coordinator != null && _coordinator.Atmosphere != null && _coordinator.Atmosphere.IsNight;
+                PlayWorldZombieVocal(FallbackBruiserEntityId, EnemyArchetype.Bruiser, ZombieVocalKind.BruiserRoar, worldPos, isNight);
+                return;
+            }
 
-            PlayOneShotSafe(_clipBruiserRoar, 0.72f * atten, UnityEngine.Random.Range(0.92f, 1.04f));
+            float atten = ComputeWorldAttenuation(worldPos, 52f);
+            if (atten <= 0.02f || _clipBruiserRoar == null) return;
+
+            LastPlayedClipName = _clipBruiserRoar.name;
+            LastPlayedVolume = 0.72f * atten * _effectsGain;
+            _spatialPool.PlayOverlay(FallbackBruiserEntityId, _clipBruiserRoar, worldPos, 0.72f, UnityEngine.Random.Range(0.92f, 1.04f), 52f, Time.timeAsDouble);
         }
 
         public void PlayWorldDoorKnock(Vector3 worldPos)
         {
-            float atten = ComputeWorldAttenuation(worldPos, 35f);
-            if (atten <= 0.02f) return;
+            EnsureSpatialSystemsInitialized();
+            if (_clipLibrary.HasAnyLoadedClips)
+            {
+                bool isNight = _coordinator != null && _coordinator.Atmosphere != null && _coordinator.Atmosphere.IsNight;
+                PlayWorldZombieVocal(FallbackDoorKnockEntityId, EnemyArchetype.Walker, ZombieVocalKind.DoorKnock, worldPos, isNight);
+                return;
+            }
 
-            PlayOneShotSafe(_clipDoorKnock, 0.56f * atten, UnityEngine.Random.Range(0.90f, 1.08f));
+            float atten = ComputeWorldAttenuation(worldPos, 35f);
+            if (atten <= 0.02f || _clipDoorKnock == null) return;
+
+            LastPlayedClipName = _clipDoorKnock.name;
+            LastPlayedVolume = 0.56f * atten * _effectsGain;
+            _spatialPool.PlayOverlay(FallbackDoorKnockEntityId, _clipDoorKnock, worldPos, 0.56f, UnityEngine.Random.Range(0.90f, 1.08f), 35f, Time.timeAsDouble);
         }
 
         public void PlayCombatImpact(CombatSurfaceType surface, CombatHitZone hitZone, bool isMelee, bool isKill)

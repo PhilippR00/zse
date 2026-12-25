@@ -122,10 +122,18 @@ namespace ZSE.Game.Runtime
         private bool _isFrenziedVisual;
         private ZseProceduralAudio _cachedAudio;
         private ZseCombatAndWorldVfx _cachedVfx;
+        private readonly GroundSurfaceProbe _surfaceProbe = new GroundSurfaceProbe();
+        private float _audioGaitPhase;
+        private int _lastAudioFootIndex = -1;
+        private int _riotGearStepCounter;
+        private float _pendingBodyFallTimer = -1f;
+        private EnemyAiState _lastAudioAiState = EnemyAiState.IdlePatrol;
+        private float _ambientVocalAttemptTimer;
+        private const float AmbientVocalAttemptIntervalSec = 0.45f;
         private const float ArmorMitigatedKnockbackMultiplier = 0.45f;
         private const float ArmorMitigatedStaggerMultiplier = 0.50f;
         private const float FrenzyAnimSpeedMultiplier = 1.12f;
-        private const float DoorKnockAudibleRangeSq = 35f * 35f;
+        private const float BodyFallDelaySeconds = 0.42f;
 
         public int EnemyId => _enemyId;
         public EnemyArchetype Archetype => _archetype;
@@ -337,6 +345,13 @@ namespace ZSE.Game.Runtime
             _lastSpecialPhase = EnemySpecialPhase.None;
             _isFrenziedVisual = false;
             LastHitWasMitigatedByArmor = false;
+            _audioGaitPhase = 0f;
+            _lastAudioFootIndex = -1;
+            _riotGearStepCounter = 0;
+            _pendingBodyFallTimer = -1f;
+            _lastAudioAiState = EnemyAiState.IdlePatrol;
+            _surfaceProbe.Reset();
+            NotifyAudioEntityRemoved();
             _wanderingPackIndex = -1;
             _wanderingMemberSlot = -1;
             gameObject.SetActive(false);
@@ -391,6 +406,8 @@ namespace ZSE.Game.Runtime
 
         private void OnDestroy()
         {
+            _pendingBodyFallTimer = -1f;
+            NotifyAudioEntityRemoved();
             _variationPresenter?.Dispose();
             _variationPresenter = null;
         }
@@ -438,6 +455,7 @@ namespace ZSE.Game.Runtime
             }
 
             _animPhase = _enemyId * 1.37f;
+            _ambientVocalAttemptTimer = ((Mathf.Abs(_enemyId) * 37) % 100) * 0.015f;
             _previousYawDegrees = transform.eulerAngles.y;
             ComputeDeterministicGaitIdentity();
             InitializeState();
@@ -458,6 +476,16 @@ namespace ZSE.Game.Runtime
         private void Update()
         {
             float dt = Time.deltaTime;
+            if (_pendingBodyFallTimer > 0f)
+            {
+                _pendingBodyFallTimer -= dt;
+                if (_pendingBodyFallTimer <= 0f)
+                {
+                    _pendingBodyFallTimer = -1f;
+                    ResolveProceduralAudio()?.PlayWorldBodyFall(_enemyId, transform.position, transform);
+                }
+            }
+
             if (_flinchRemaining > 0f)
             {
                 _flinchRemaining = Mathf.Max(0f, _flinchRemaining - dt);
@@ -521,9 +549,14 @@ namespace ZSE.Game.Runtime
                 _lodTickAccumulator += dt;
                 if (_lodTickAccumulator < tickInterval)
                 {
+                    float lodSpeed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+                    if (_currentAiLodTier != EnemyAiLodTier.Far && lodSpeed > 0.25f)
+                    {
+                        TickAudioFootsteps(lodSpeed, isCharging: false, dt, ResolveProceduralAudio());
+                    }
+
                     if (HasActiveAnimator)
                     {
-                        float lodSpeed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
                         UpdateAnimatorLocomotion(lodSpeed, false, _isFrenziedVisual, dt);
                         UpdateTurnBanking(lodSpeed, dt);
                         _variationPresenter?.ApplySpecialPostureVisual(_lastSpecialPhase, Time.time, _initialVisualLocalPos, _visualRoot);
@@ -586,34 +619,70 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            ZseProceduralAudio audio = ResolveProceduralAudio();
+            bool isNight = IsNightNow();
+
+            if (_lastSpecialPhase == EnemySpecialPhase.DormantResting &&
+                decision.SpecialPhase != EnemySpecialPhase.DormantResting)
+            {
+                audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.SleeperWake, selfPos, isNight, 1f, transform);
+                RecordAnimEvent(8);
+            }
+
+            if (decision.EmittedDoorKnockThisTick)
+            {
+                audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.DoorKnock, selfPos, isNight, 1f, transform);
+                RecordAnimEvent(7);
+            }
+
+            if (decision.SpecialPhase == EnemySpecialPhase.HowlerWindup &&
+                _lastSpecialPhase != EnemySpecialPhase.HowlerWindup)
+            {
+                audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.HowlerWindup, selfPos, isNight, 1f, transform);
+            }
+
             if (decision.EmittedHowlerScreamThisTick)
             {
-                ResolveProceduralAudio()?.PlayWorldHowlerScream(selfPos);
+                audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.HowlerScream, selfPos, isNight, 1f, transform);
                 ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx)?.PlayHowlerScreamRing(selfPos);
+                RecordAnimEvent(5);
             }
 
             if (decision.SpecialPhase == EnemySpecialPhase.BruiserChargeWindup &&
                 _lastSpecialPhase != EnemySpecialPhase.BruiserChargeWindup)
             {
-                ResolveProceduralAudio()?.PlayWorldBruiserRoar(selfPos);
+                audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.BruiserRoar, selfPos, isNight, 1f, transform);
+                RecordAnimEvent(6);
             }
 
-            if (decision.EmittedDoorKnockThisTick && minPlayerDistSq <= DoorKnockAudibleRangeSq)
+            if (decision.State == EnemyAiState.InvestigateNoise &&
+                _lastAudioAiState != EnemyAiState.InvestigateNoise)
             {
-                ResolveProceduralAudio()?.PlayWorldDoorKnock(selfPos);
+                audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.Investigate, selfPos, isNight, 1f, transform);
             }
 
+            if (decision.EnteredChaseThisTick)
+            {
+                audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.Aggro, selfPos, isNight, 1f, transform);
+                RecordAnimEvent(4);
+            }
+
+            TickPeriodicAmbientVocals(decision.State, decision.SpecialPhase, selfPos, isNight, dt, audio);
+
+            _lastAudioAiState = decision.State;
             _lastSpecialPhase = decision.SpecialPhase;
             _isFrenziedVisual = decision.IsFrenzied;
 
             UpdateLookAtTargetFromDecision(decision, playerAlive);
             ApplyNavigationDecision(decision, stepDt);
+            float moveSpeed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+            bool isBruiserCharging = decision.SpecialPhase == EnemySpecialPhase.BruiserCharging;
+            TickAudioFootsteps(moveSpeed, isBruiserCharging, dt, audio);
             if (HasActiveAnimator)
             {
-                float speed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
                 bool chasing = decision.State == EnemyAiState.Chase || decision.State == EnemyAiState.Attack;
-                UpdateAnimatorLocomotion(speed, chasing, decision.IsFrenzied, dt);
-                UpdateTurnBanking(speed, dt);
+                UpdateAnimatorLocomotion(moveSpeed, chasing, decision.IsFrenzied, dt);
+                UpdateTurnBanking(moveSpeed, dt);
                 _variationPresenter?.ApplySpecialPostureVisual(decision.SpecialPhase, Time.time, _initialVisualLocalPos, _visualRoot);
             }
             else
@@ -826,6 +895,13 @@ namespace ZSE.Game.Runtime
             _lastSpecialPhase = _state.ActiveSpecialPhase;
             _isFrenziedVisual = false;
             LastHitWasMitigatedByArmor = false;
+            _audioGaitPhase = 0f;
+            _lastAudioFootIndex = -1;
+            _riotGearStepCounter = 0;
+            _pendingBodyFallTimer = -1f;
+            _lastAudioAiState = EnemyAiState.IdlePatrol;
+            _ambientVocalAttemptTimer = ((Mathf.Abs(_enemyId) * 37) % 100) * 0.015f;
+            _surfaceProbe.Reset();
             _staggerRemaining = 0f;
             _knockbackVelocity = Vector3.zero;
             _knockbackRemaining = 0f;
@@ -1487,20 +1563,27 @@ namespace ZSE.Game.Runtime
             _boneHitboxRig?.SetCollidersEnabled(false);
             _isDeadCorpseSettling = true;
             _deadCorpseElapsed = 0f;
+            _pendingBodyFallTimer = BodyFallDelaySeconds;
             EnableSkinnedMeshOffscreenBounds();
+
+            ResolveProceduralAudio()?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.Death, transform.position, IsNightNow(), 1f, transform);
 
             if (HasActiveAnimator)
             {
                 _animator.SetFloat(_hashSpeed, 0f);
                 _animator.SetBool(_hashIsChasing, false);
                 _animator.SetBool(_hashIsDead, true);
-                RecordAnimEvent(3);
             }
             else if (_visualRoot != null)
             {
                 EnemyCorpseGroundingHelper.ApplyDeadCorpseGrounding(
                     transform, _visualRoot, null, _initialVisualLocalPos,
                     DeadCorpseFallDuration, DeadCorpseFallDuration, _ikFootHitsBuffer);
+            }
+
+            if (IsAuthority)
+            {
+                RecordAnimEvent(3);
             }
         }
 
@@ -1571,7 +1654,12 @@ namespace ZSE.Game.Runtime
                 _animator.SetTrigger(_hashHit);
             }
 
-            RecordAnimEvent(2);
+            ResolveProceduralAudio()?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.Pain, transform.position, IsNightNow(), 1f, transform);
+
+            if (IsAuthority)
+            {
+                RecordAnimEvent(2);
+            }
         }
 
         private Vector3 ComputeKnockbackImpulse(Vector3 attackDirection, float knockbackImpulseMeters, CombatHitZone hitZone)
@@ -1812,6 +1900,7 @@ namespace ZSE.Game.Runtime
                 _animator.SetTrigger(_hashAttack);
             }
 
+            ResolveProceduralAudio()?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.Attack, transform.position, IsNightNow(), 1f, transform);
             RecordAnimEvent(1);
         }
 
@@ -2213,11 +2302,13 @@ namespace ZSE.Game.Runtime
             if (isDead && !_clientReplicatedDead)
             {
                 _clientReplicatedDead = true;
+                _lastAppliedClientEventSeq = eventSeq;
                 EnterDeadPresentation();
             }
             else if (!isDead && _clientReplicatedDead)
             {
                 _clientReplicatedDead = false;
+                _pendingBodyFallTimer = -1f;
                 if (HasActiveAnimator)
                 {
                     _animator.SetBool(_hashIsDead, false);
@@ -2227,20 +2318,48 @@ namespace ZSE.Game.Runtime
             if (!isDead && eventSeq != _lastAppliedClientEventSeq)
             {
                 _lastAppliedClientEventSeq = eventSeq;
-                if (eventKind == 1)
+                ZseProceduralAudio audio = ResolveProceduralAudio();
+                bool isNight = IsNightNow();
+                switch (eventKind)
                 {
-                    if (HasActiveAnimator)
-                    {
-                        _animator.SetTrigger(_hashAttack);
-                    }
+                    case 1:
+                        if (HasActiveAnimator)
+                        {
+                            _animator.SetTrigger(_hashAttack);
+                        }
 
-                    // BUG-064: Replicate distance-attenuated zombie bite/attack audio on Co-op Clients
-                    ZseProceduralAudio audio = _coordinator != null ? _coordinator.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
-                    audio?.PlayWorldBite(transform.position);
-                }
-                else if (eventKind == 2)
-                {
-                    TriggerHitReaction(-transform.forward, DefaultHitKnockbackMeters, CombatHitZone.Body);
+                        if (audio != null && !audio.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.Attack, transform.position, isNight, 1f, transform))
+                        {
+                            if (!audio.AudioClipLibrary.HasAnyLoadedClips)
+                            {
+                                audio.PlayWorldBite(transform.position);
+                            }
+                        }
+                        break;
+
+                    case 2:
+                        TriggerHitReaction(-transform.forward, DefaultHitKnockbackMeters, CombatHitZone.Body);
+                        break;
+
+                    case 4:
+                        audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.Aggro, transform.position, isNight, 1f, transform);
+                        break;
+
+                    case 5:
+                        audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.HowlerScream, transform.position, isNight, 1f, transform);
+                        break;
+
+                    case 6:
+                        audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.BruiserRoar, transform.position, isNight, 1f, transform);
+                        break;
+
+                    case 7:
+                        audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.DoorKnock, transform.position, isNight, 1f, transform);
+                        break;
+
+                    case 8:
+                        audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.SleeperWake, transform.position, isNight, 1f, transform);
+                        break;
                 }
             }
         }
@@ -2267,6 +2386,11 @@ namespace ZSE.Game.Runtime
                 {
                     _hasLookAtTarget = false;
                 }
+
+                ZseProceduralAudio audio = ResolveProceduralAudio();
+                TickAudioFootsteps(_clientReplicatedSpeed, isCharging: false, dt, audio);
+                EnemyAiState replicaState = _clientReplicatedChasing ? EnemyAiState.Chase : EnemyAiState.IdlePatrol;
+                TickPeriodicAmbientVocals(replicaState, EnemySpecialPhase.None, transform.position, IsNightNow(), dt, audio);
 
                 UpdateAnimatorLocomotion(_clientReplicatedSpeed, _clientReplicatedChasing, dt);
                 UpdateTurnBanking(_clientReplicatedSpeed, dt);
@@ -2464,11 +2588,122 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private bool IsNightNow()
+        {
+            return _coordinator != null && _coordinator.Atmosphere != null && _coordinator.Atmosphere.IsNight;
+        }
+
+        private void NotifyAudioEntityRemoved()
+        {
+            ZseProceduralAudio audio = _cachedAudio != null ? _cachedAudio : (_coordinator != null ? _coordinator.ProceduralAudio : null);
+            audio?.NotifyEntityRemoved(_enemyId);
+        }
+
+        private FootstepGaitProfile ResolveFootstepProfile()
+        {
+            switch (_archetype)
+            {
+                case EnemyArchetype.Runner: return FootstepGaitProfile.RunnerSprint;
+                case EnemyArchetype.Riot: return FootstepGaitProfile.RiotBoot;
+                case EnemyArchetype.Bruiser: return FootstepGaitProfile.BruiserStomp;
+                case EnemyArchetype.Crawler: return FootstepGaitProfile.CrawlerScrape;
+                case EnemyArchetype.Howler: return FootstepGaitProfile.HowlerLight;
+                default: return FootstepGaitProfile.WalkerShuffle;
+            }
+        }
+
+        private float ResolveStrideCycleMeters(bool isCharging)
+        {
+            switch (_archetype)
+            {
+                case EnemyArchetype.Runner: return 2.35f;
+                case EnemyArchetype.Howler: return 1.95f;
+                case EnemyArchetype.Riot: return 1.70f;
+                case EnemyArchetype.Bruiser: return isCharging ? 2.15f : 1.95f;
+                case EnemyArchetype.Crawler: return 1.20f;
+                default: return 1.55f;
+            }
+        }
+
+        private void TickAudioFootsteps(float speed, bool isCharging, float dt, ZseProceduralAudio audio)
+        {
+            if (audio == null || dt <= 0f || !IsAlive || !gameObject.activeInHierarchy || speed <= 0.25f)
+            {
+                return;
+            }
+
+            if (ActiveSpecialPhase == EnemySpecialPhase.DormantResting)
+            {
+                return;
+            }
+
+            float strideCycleMeters = ResolveStrideCycleMeters(isCharging);
+            _audioGaitPhase += (dt * speed) / strideCycleMeters;
+            if (_audioGaitPhase >= 1f)
+            {
+                _audioGaitPhase -= Mathf.Floor(_audioGaitPhase);
+            }
+
+            int footIndex = _audioGaitPhase < 0.5f ? 0 : 1;
+            if (_lastAudioFootIndex >= 0 && footIndex != _lastAudioFootIndex)
+            {
+                bool isLeftFoot = footIndex == 0;
+                Vector3 pos = transform.position;
+                CombatSurfaceType surface = _surfaceProbe.SampleSurface(pos, transform, Time.timeAsDouble);
+                audio.PlayWorldFootstep3D(_enemyId, ResolveFootstepProfile(), surface, pos, isCharging, isLeftFoot, 1f, transform);
+
+                if (_archetype == EnemyArchetype.Riot)
+                {
+                    _riotGearStepCounter++;
+                    if ((_riotGearStepCounter & 1) == 0)
+                    {
+                        audio.PlayWorldRiotGearRattle(_enemyId, pos, transform);
+                    }
+                }
+            }
+
+            _lastAudioFootIndex = footIndex;
+        }
+
+        private void TickPeriodicAmbientVocals(
+            EnemyAiState aiState,
+            EnemySpecialPhase specialPhase,
+            Vector3 worldPos,
+            bool isNight,
+            float dt,
+            ZseProceduralAudio audio)
+        {
+            if (audio == null || dt <= 0f || !IsAlive || specialPhase == EnemySpecialPhase.DormantResting)
+            {
+                return;
+            }
+
+            _ambientVocalAttemptTimer -= dt;
+            if (_ambientVocalAttemptTimer > 0f)
+            {
+                return;
+            }
+
+            _ambientVocalAttemptTimer = AmbientVocalAttemptIntervalSec;
+            if (aiState == EnemyAiState.Chase)
+            {
+                audio.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.Chase, worldPos, isNight, 1f, transform);
+            }
+            else if (aiState == EnemyAiState.IdlePatrol && ActiveAmbientTrait != ZombieAmbientTrait.DoorKnocker)
+            {
+                ZombieVocalKind idleKind = ActiveAmbientTrait == ZombieAmbientTrait.Feeder
+                    ? ZombieVocalKind.Feeder
+                    : ZombieVocalKind.Idle;
+                audio.PlayWorldZombieVocal(_enemyId, _archetype, idleKind, worldPos, isNight, 1f, transform);
+            }
+        }
+
         private ZseProceduralAudio ResolveProceduralAudio()
         {
             if (_coordinator != null && _coordinator.ProceduralAudio != null)
             {
-                return _coordinator.ProceduralAudio;
+                _cachedAudio = _coordinator.ProceduralAudio;
+                return _cachedAudio;
             }
 
             if (_cachedAudio == null)
