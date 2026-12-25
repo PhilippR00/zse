@@ -667,10 +667,10 @@ namespace ZSE.Tests.Headless
             string v7JsonA = ProfileSaveSerializer.SerializeProfile(catalog.FindById("legacy_v6_vet"));
             string v7JsonB = ProfileSaveSerializer.SerializeProfile(catalog.FindById("legacy_v6_vet"));
             Assert.That(v7JsonA, Is.EqualTo(v7JsonB));
-            Assert.That(v7JsonA, Does.Contain("\"schemaVersion\": 7"));
+            Assert.That(v7JsonA, Does.Contain("\"schemaVersion\": 8"));
 
             Assert.That(ProfileSaveSerializer.TryDeserializeProfile(v7JsonA, out ProfileSaveRecord reloaded, out string err2), Is.True, err2);
-            Assert.That(reloaded.SchemaVersion, Is.EqualTo(7));
+            Assert.That(reloaded.SchemaVersion, Is.EqualTo(8));
             Assert.That(reloaded.ActiveContracts.Count, Is.EqualTo(2));
             Assert.That(reloaded.CompletedStoryContractIds, Does.Contain("contract_qm_01"));
             Assert.That(reloaded.OfferedRepeatableContracts.Count, Is.EqualTo(6));

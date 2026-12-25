@@ -274,68 +274,89 @@ namespace ZSE.Tests.PlayMode
 
             // Select an item with a long description to trigger worst-case inspector intrinsic text width
             GridItemPlacement vp = session.CurrentRaid.BackpackGrid.Placements[0];
-            Button tile = rootVisualElement.Q<Button>("grid-item-bp-" + vp.InstanceId);
-            Assert.That(tile, Is.Not.Null);
+            Button row = rootVisualElement.Q<Button>("list-item-bp-" + vp.InstanceId);
+            Assert.That(row, Is.Not.Null);
             using (var evt = NavigationSubmitEvent.GetPooled())
             {
-                evt.target = tile;
-                tile.SendEvent(evt);
+                evt.target = row;
+                row.SendEvent(evt);
             }
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
 
             VisualElement modal = rootVisualElement.Q<VisualElement>("raid-inventory-modal");
             VisualElement bpPanel = rootVisualElement.Q<VisualElement>("inv-backpack-panel");
-            VisualElement bpGrid = rootVisualElement.Q<VisualElement>("inv-backpack-grid-frame");
+            VisualElement bpScroll = rootVisualElement.Q<VisualElement>("inv-backpack-scroll");
+            VisualElement weightBar = rootVisualElement.Q<VisualElement>("inv-weight-bar-panel");
             VisualElement midCol = rootVisualElement.Q<VisualElement>("inv-middle-col");
             VisualElement secPanel = rootVisualElement.Q<VisualElement>("inv-secure-panel");
-            VisualElement secGrid = rootVisualElement.Q<VisualElement>("inv-secure-grid-frame");
+            VisualElement secList = rootVisualElement.Q<VisualElement>("inv-secure-list");
             VisualElement survPanel = rootVisualElement.Q<VisualElement>("inv-survival-panel");
             VisualElement inspPanel = rootVisualElement.Q<VisualElement>("inv-inspector-panel");
+            VisualElement inspScroll = rootVisualElement.Q<VisualElement>("inv-inspect-scroll");
+            VisualElement actionsStack = rootVisualElement.Q<VisualElement>(className: "inv-actions-stack");
+            Label bpBadge = rootVisualElement.Q<Label>("inv-backpack-cells");
             Label secCells = rootVisualElement.Q<Label>("inv-secure-cells");
             Label encVal = rootVisualElement.Q<Label>("inv-stat-encumbrance");
 
             Assert.That(modal, Is.Not.Null);
             Assert.That(bpPanel, Is.Not.Null);
-            Assert.That(bpGrid, Is.Not.Null);
+            Assert.That(bpScroll, Is.Not.Null);
+            Assert.That(weightBar, Is.Not.Null);
             Assert.That(midCol, Is.Not.Null);
             Assert.That(secPanel, Is.Not.Null);
-            Assert.That(secGrid, Is.Not.Null);
+            Assert.That(secList, Is.Not.Null);
             Assert.That(survPanel, Is.Not.Null);
             Assert.That(inspPanel, Is.Not.Null);
+            Assert.That(inspScroll, Is.Not.Null);
+            Assert.That(actionsStack, Is.Not.Null);
+            Assert.That(bpBadge, Is.Not.Null);
             Assert.That(secCells, Is.Not.Null);
             Assert.That(encVal, Is.Not.Null);
 
+            // UI Hygiene: zero legacy Tetris labels or rotate controls remain
+            Assert.That(rootVisualElement.Q("inv-btn-rotate"), Is.Null);
+            Assert.That(rootVisualElement.Q("inv-inspect-size"), Is.Null);
+            Assert.That(bpBadge.text, Does.Contain("POSTEN"));
+            Assert.That(bpBadge.text, Does.Contain("kg"));
+            Assert.That(bpBadge.text, Does.Not.Contain("ZELLEN"));
+            Assert.That(secCells.text, Does.Contain("/ 3 ITEMS"));
+            Assert.That(secCells.text, Does.Not.Contain("ZELLEN"));
+
             Rect modalB = modal.worldBound;
             Rect bpPanelB = bpPanel.worldBound;
-            Rect bpGridB = bpGrid.worldBound;
+            Rect bpScrollB = bpScroll.worldBound;
             Rect midColB = midCol.worldBound;
             Rect secPanelB = secPanel.worldBound;
-            Rect secGridB = secGrid.worldBound;
+            Rect secListB = secList.worldBound;
             Rect survPanelB = survPanel.worldBound;
             Rect inspPanelB = inspPanel.worldBound;
+            Rect actionsB = actionsStack.worldBound;
 
-            // 1. Backpack 6x5 grid strictly contained inside backpack panel & modal
-            Assert.That(bpGridB.width, Is.GreaterThanOrEqualTo(340f), "6x5 grid width unexpectedly shrunk.");
-            Assert.That(bpGridB.xMin, Is.GreaterThanOrEqualTo(bpPanelB.xMin + 2f),
-                $"Backpack grid overflows left of its panel ({bpGridB.xMin:F1} < {bpPanelB.xMin:F1}).");
-            Assert.That(bpGridB.xMax, Is.LessThanOrEqualTo(bpPanelB.xMax - 2f),
-                $"Backpack grid overflows right of its panel ({bpGridB.xMax:F1} > {bpPanelB.xMax:F1}).");
-            Assert.That(bpGridB.yMax, Is.LessThanOrEqualTo(bpPanelB.yMax),
-                $"Backpack grid overflows bottom of its panel ({bpGridB.yMax:F1} > {bpPanelB.yMax:F1}).");
+            // 1. Backpack scrollable list strictly contained inside backpack panel & modal
+            Assert.That(bpScrollB.width, Is.GreaterThanOrEqualTo(340f), "Backpack list width unexpectedly shrunk.");
+            Assert.That(bpScrollB.height, Is.GreaterThanOrEqualTo(120f), "Backpack scroll view must have usable vertical height.");
+            Assert.That(bpScrollB.xMin, Is.GreaterThanOrEqualTo(bpPanelB.xMin + 2f),
+                $"Backpack list overflows left of its panel ({bpScrollB.xMin:F1} < {bpPanelB.xMin:F1}).");
+            Assert.That(bpScrollB.xMax, Is.LessThanOrEqualTo(bpPanelB.xMax - 2f),
+                $"Backpack list overflows right of its panel ({bpScrollB.xMax:F1} > {bpPanelB.xMax:F1}).");
+            Assert.That(bpScrollB.yMax, Is.LessThanOrEqualTo(bpPanelB.yMax),
+                $"Backpack list overflows bottom of its panel ({bpScrollB.yMax:F1} > {bpPanelB.yMax:F1}).");
 
-            // 2. Three columns strictly non-overlapping and inside modal
+            // 2. Three columns strictly non-overlapping and inside modal; inspector action buttons never clipped
             Assert.That(bpPanelB.xMax, Is.LessThanOrEqualTo(midColB.xMin + 0.5f),
                 $"Backpack column overlaps middle column ({bpPanelB.xMax:F1} > {midColB.xMin:F1}).");
             Assert.That(midColB.xMax, Is.LessThanOrEqualTo(inspPanelB.xMin + 0.5f),
                 $"Middle column overlaps inspector column ({midColB.xMax:F1} > {inspPanelB.xMin:F1}).");
             Assert.That(inspPanelB.xMax, Is.LessThanOrEqualTo(modalB.xMax + 0.5f),
                 $"Inspector column overflows modal right edge ({inspPanelB.xMax:F1} > {modalB.xMax:F1}).");
-            Assert.That(inspPanelB.width, Is.GreaterThanOrEqualTo(240f),
+            Assert.That(inspPanelB.width, Is.GreaterThanOrEqualTo(260f),
                 $"Inspector column too narrow ({inspPanelB.width:F1}px).");
+            Assert.That(actionsB.yMax, Is.LessThanOrEqualTo(inspPanelB.yMax + 0.5f),
+                $"Inspector action buttons clipped at bottom ({actionsB.yMax:F1} > {inspPanelB.yMax:F1}).");
 
-            // 3. Secure container 2x2 grid strictly inside secure panel, and header text does not overlap badge
-            Assert.That(secGridB.xMin, Is.GreaterThanOrEqualTo(secPanelB.xMin + 2f));
-            Assert.That(secGridB.xMax, Is.LessThanOrEqualTo(secPanelB.xMax - 2f));
+            // 3. Secure container 3-slot list strictly inside secure panel, and header text does not overlap badge
+            Assert.That(secListB.xMin, Is.GreaterThanOrEqualTo(secPanelB.xMin + 2f));
+            Assert.That(secListB.xMax, Is.LessThanOrEqualTo(secPanelB.xMax - 2f));
 
             VisualElement secHeaderLeft = secPanel.Q<VisualElement>(className: "inv-panel-header-left");
             Assert.That(secHeaderLeft, Is.Not.Null);

@@ -259,8 +259,6 @@ namespace ZSE.Game.Runtime
                 _uiController.PackItemToLoadoutRequested += HandlePackItemToLoadoutRequested;
                 _uiController.PackStashInstanceToLoadoutRequested += HandlePackStashInstanceToLoadoutRequested;
                 _uiController.UnpackLoadoutInstanceRequested += HandleUnpackLoadoutInstanceRequested;
-                _uiController.MoveLoadoutItemRequested += HandleMoveLoadoutItemRequested;
-                _uiController.RotateLoadoutItemRequested += HandleRotateLoadoutItemRequested;
                 _uiController.TransferLoadoutItemRequested += HandleTransferLoadoutItemRequested;
                 _uiController.SplitLoadoutItemRequested += HandleSplitLoadoutItemRequested;
                 _uiController.WeaponSelectRequested += HandleWeaponSelectRequested;
@@ -403,8 +401,6 @@ namespace ZSE.Game.Runtime
                 _uiController.PackItemToLoadoutRequested -= HandlePackItemToLoadoutRequested;
                 _uiController.PackStashInstanceToLoadoutRequested -= HandlePackStashInstanceToLoadoutRequested;
                 _uiController.UnpackLoadoutInstanceRequested -= HandleUnpackLoadoutInstanceRequested;
-                _uiController.MoveLoadoutItemRequested -= HandleMoveLoadoutItemRequested;
-                _uiController.RotateLoadoutItemRequested -= HandleRotateLoadoutItemRequested;
                 _uiController.TransferLoadoutItemRequested -= HandleTransferLoadoutItemRequested;
                 _uiController.SplitLoadoutItemRequested -= HandleSplitLoadoutItemRequested;
                 _uiController.WeaponSelectRequested -= HandleWeaponSelectRequested;
@@ -812,7 +808,7 @@ namespace ZSE.Game.Runtime
             if (!ok && _uiController != null)
             {
                 _uiController.SetLoadoutModFeedback(
-                    toSecure ? "Kein Platz im Secure Container (2×2)." : "Kein Platz im Einsatz-Rucksack (6×5).",
+                    toSecure ? "Secure Container voll (max. 3 Einträge) oder Item nicht zulässig." : "Gegenstand konnte nicht in den Einsatz-Rucksack gepackt werden.",
                     isWarning: true);
             }
         }
@@ -824,7 +820,7 @@ namespace ZSE.Game.Runtime
             if (!ok && _uiController != null)
             {
                 _uiController.SetLoadoutModFeedback(
-                    toSecure ? "Passt nicht in den Secure Container." : "Kein Platz im Einsatz-Rucksack.",
+                    toSecure ? "Secure Container voll (max. 3 Einträge) oder Item nicht zulässig." : "Gegenstand konnte nicht in den Einsatz-Rucksack gepackt werden.",
                     isWarning: true);
             }
         }
@@ -839,28 +835,13 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void HandleMoveLoadoutItemRequested(bool inSecure, string instanceId, int targetX, int targetY, bool targetRot)
-        {
-            if (_app == null) return;
-            _app.TryMoveHubLoadoutItem(inSecure, instanceId, targetX, targetY, targetRot);
-        }
-
-        private void HandleRotateLoadoutItemRequested(bool inSecure, string instanceId)
-        {
-            if (_app == null) return;
-            if (!_app.TryRotateHubLoadoutItem(inSecure, instanceId) && _uiController != null)
-            {
-                _uiController.SetLoadoutModFeedback("Drehen an dieser Position nicht möglich.", isWarning: true);
-            }
-        }
-
         private void HandleTransferLoadoutItemRequested(string instanceId, bool fromSecure, int? targetX, int? targetY, bool? targetRot)
         {
             if (_app == null) return;
             if (!_app.TryTransferHubLoadoutItem(instanceId, fromSecure, targetX, targetY, targetRot) && _uiController != null)
             {
                 _uiController.SetLoadoutModFeedback(
-                    fromSecure ? "Kein Platz im Einsatz-Rucksack." : "Kein Platz im Secure Container.",
+                    fromSecure ? "Übertragung in den Einsatz-Rucksack fehlgeschlagen." : "Secure Container voll (max. 3 Einträge) oder Item nicht zulässig.",
                     isWarning: true);
             }
         }
@@ -870,7 +851,7 @@ namespace ZSE.Game.Runtime
             if (_app == null) return;
             if (!_app.TrySplitHubLoadoutItem(inSecure, instanceId, qty, targetX, targetY, targetRot, targetInSecure) && _uiController != null)
             {
-                _uiController.SetLoadoutModFeedback("Stapel konnte nicht halbiert werden (kein freier Platz).", isWarning: true);
+                _uiController.SetLoadoutModFeedback("Stapel konnte nicht halbiert werden (Limit erreicht).", isWarning: true);
             }
         }
 

@@ -486,7 +486,7 @@
   "startingProfile": {
     "credits": 450,
     "xp": 0,
-    "secureContainerCapacity": 2,
+    "secureContainerCapacity": 3,
     "backpackGridWidth": 6,
     "backpackGridHeight": 5,
     "secureGridWidth": 2,

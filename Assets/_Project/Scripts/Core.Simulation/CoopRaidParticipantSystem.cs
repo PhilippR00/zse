@@ -1899,6 +1899,81 @@ namespace ZSE.Core.Simulation
             return true;
         }
 
+        /// <summary>
+        /// Issue #111: Host-authoritative validation and application of in-raid firearm attachment updates
+        /// sent by a Co-op client. Enforces weapon compatibility and single-mod-per-slot exclusivity.
+        /// </summary>
+        public bool TryApplyClientFirearmAttachmentsUpdate(
+            ulong clientId,
+            WeaponAttachmentFlags requestedAttachments,
+            int reportedBackpackAmmoTotal,
+            WeaponCatalogConfig weaponCatalog,
+            out WeaponAttachmentFlags validatedAttachments,
+            out int newMagCapacity,
+            out int newAmmoInMag,
+            out int newAmmoReserve)
+        {
+            validatedAttachments = WeaponAttachmentFlags.None;
+            newMagCapacity = 0;
+            newAmmoInMag = 0;
+            newAmmoReserve = 0;
+
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || p.LifeState != PlayerLifeState.Alive || string.IsNullOrWhiteSpace(p.ActiveFirearmWeaponId))
+            {
+                return false;
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+            if (!catalog.TryGetWeapon(p.ActiveFirearmWeaponId, out WeaponDefinition firearmDef) ||
+                firearmDef.Slot != ActiveWeaponSlot.Firearm)
+            {
+                return false;
+            }
+
+            validatedAttachments = catalog.SanitizeAttachmentsForWeapon(p.ActiveFirearmWeaponId, requestedAttachments);
+            p.ActiveAttachments = validatedAttachments;
+            p.Loadout?.SetFirearmAttachments(validatedAttachments);
+
+            WeaponStatsSnapshot snap = catalog.BuildWeaponStatsSnapshot(
+                p.ActiveFirearmWeaponId,
+                validatedAttachments,
+                p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity);
+            newMagCapacity = Math.Max(1, snap.MagazineCapacity);
+
+            if (p.AmmoInMag > newMagCapacity)
+            {
+                int overflow = p.AmmoInMag - newMagCapacity;
+                p.AmmoInMag = newMagCapacity;
+                p.AmmoReserve += overflow;
+            }
+
+            int effectiveTotal = reportedBackpackAmmoTotal >= 0
+                ? reportedBackpackAmmoTotal
+                : (p.AmmoInMag + p.AmmoReserve);
+            if (p.AmmoInMag > effectiveTotal)
+            {
+                p.AmmoInMag = effectiveTotal;
+            }
+
+            p.AmmoReserve = Math.Max(0, effectiveTotal - p.AmmoInMag);
+
+            if (p.Loadout != null)
+            {
+                string ammoId = !string.IsNullOrWhiteSpace(firearmDef.AmmoItemId)
+                    ? firearmDef.AmmoItemId
+                    : p.Loadout.AmmoItemId;
+                if (!string.IsNullOrWhiteSpace(ammoId))
+                {
+                    p.Loadout.SyncAmmoCount(ammoId, p.AmmoInMag + p.AmmoReserve);
+                }
+            }
+
+            newAmmoInMag = p.AmmoInMag;
+            newAmmoReserve = p.AmmoReserve;
+            return true;
+        }
+
         public bool TryCycleFireMode(ulong clientId, WeaponCatalogConfig weaponCatalog, out WeaponFireMode newMode)
         {
             newMode = WeaponFireMode.Semi;

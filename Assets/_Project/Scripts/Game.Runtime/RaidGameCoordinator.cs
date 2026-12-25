@@ -403,11 +403,11 @@ namespace ZSE.Game.Runtime
                 _inventoryOverlay.CloseRequested += HandleInventoryCloseRequested;
                 _inventoryOverlay.UseItemRequested += HandleInventoryUseItemRequested;
                 _inventoryOverlay.EquipWeaponRequested += HandleInventoryEquipWeaponRequested;
-                _inventoryOverlay.RotateItemRequested += HandleInventoryRotateItemRequested;
-                _inventoryOverlay.MoveItemRequested += HandleInventoryMoveItemRequested;
                 _inventoryOverlay.TransferItemRequested += HandleInventoryTransferItemRequested;
                 _inventoryOverlay.SplitItemRequested += HandleInventorySplitItemRequested;
                 _inventoryOverlay.DropItemRequested += HandleInventoryDropItemRequested;
+                _inventoryOverlay.AttachModRequested += HandleInventoryAttachModRequested;
+                _inventoryOverlay.DetachModRequested += HandleInventoryDetachModRequested;
             }
 
             if (_optionsModal != null)
@@ -587,11 +587,11 @@ namespace ZSE.Game.Runtime
                 _inventoryOverlay.CloseRequested -= HandleInventoryCloseRequested;
                 _inventoryOverlay.UseItemRequested -= HandleInventoryUseItemRequested;
                 _inventoryOverlay.EquipWeaponRequested -= HandleInventoryEquipWeaponRequested;
-                _inventoryOverlay.RotateItemRequested -= HandleInventoryRotateItemRequested;
-                _inventoryOverlay.MoveItemRequested -= HandleInventoryMoveItemRequested;
                 _inventoryOverlay.TransferItemRequested -= HandleInventoryTransferItemRequested;
                 _inventoryOverlay.SplitItemRequested -= HandleInventorySplitItemRequested;
                 _inventoryOverlay.DropItemRequested -= HandleInventoryDropItemRequested;
+                _inventoryOverlay.AttachModRequested -= HandleInventoryAttachModRequested;
+                _inventoryOverlay.DetachModRequested -= HandleInventoryDetachModRequested;
             }
 
             if (_optionsModal != null)
@@ -760,6 +760,11 @@ namespace ZSE.Game.Runtime
                 {
                     _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, activeAmmoId);
                 }
+            }
+
+            if (added && _survival != null && _session.CurrentRaid != null)
+            {
+                _survival.UpdateCarryWeight(_session.CurrentRaid.ComputeTotalCarriedWeightKg(_session.Config, _weaponCatalog ?? _session.WeaponCatalog));
             }
 
             RefreshRaidHud();

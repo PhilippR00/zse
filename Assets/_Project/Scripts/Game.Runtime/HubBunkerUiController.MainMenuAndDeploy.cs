@@ -917,15 +917,19 @@ namespace ZSE.Game.Runtime
                     parts.Add(string.Format(CultureInfo.InvariantCulture, "{0} Schuss", packedAmmo));
                 }
 
-                int bpItems = profile.LoadoutBackpackGrid.Placements.Count;
-                int secItems = profile.LoadoutSecureGrid.Placements.Count;
+                int bpItems = profile.LoadoutBackpackGrid.EntryCount;
+                float bpWeightKg = profile.LoadoutBackpackGrid.ComputeTotalWeightKg(cfg, _session != null ? _session.WeaponCatalog : null);
+                int secItems = profile.LoadoutSecureGrid.EntryCount;
+                int secMax = profile.LoadoutSecureGrid.MaxEntries > 0
+                    ? profile.LoadoutSecureGrid.MaxEntries
+                    : Math.Max(1, profile.SecureContainerCapacity);
                 if (bpItems > 0)
                 {
-                    parts.Add(string.Format(CultureInfo.InvariantCulture, "Rucksack: {0} Posten", bpItems));
+                    parts.Add(string.Format(CultureInfo.InvariantCulture, "Rucksack: {0} Posten ({1:0.0} kg)", bpItems, bpWeightKg));
                 }
                 if (secItems > 0)
                 {
-                    parts.Add(string.Format(CultureInfo.InvariantCulture, "Secure: {0}", secItems));
+                    parts.Add(string.Format(CultureInfo.InvariantCulture, "Secure: {0}/{1}", secItems, secMax));
                 }
             }
             else

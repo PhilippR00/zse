@@ -80,43 +80,31 @@ namespace ZSE.Tests.PlayMode
                     $"BUG-057: Loot container index {i} must match deterministically across Host and Client.");
             }
 
-            // 2. Full-backpack protection: fill Client's Host backpack grid, attempt loot -> crate MUST stay unlooted!
-            int fillerAdded = 0;
-            while (hostClientState.Loadout.BackpackGrid.TryAutoAdd("melee_combat_knife", 1, ctx.HostCoordinator.Session.Config) && fillerAdded < 40)
-            {
-                fillerAdded++;
-            }
-            Assert.That(fillerAdded, Is.GreaterThan(0));
+            // 2. Issue #112 weight-based list rules: Backpack has no cell limit, while Secure Container caps at 3 entries.
+            Assert.That(hostClientState.Loadout.BackpackGrid.IsUnlimitedList, Is.True);
+            Assert.That(hostClientState.Loadout.SecureGrid.MaxEntries, Is.EqualTo(3));
 
             Vector3 clientPos = ctx.ClientController.transform.position;
-            // Use non-stackable 1x1 melee_combat_knife so it cannot merge into an existing stack when grid is 100% full
-            LootContainerInteractable protectedDrop = ctx.HostCoordinator.SpawnWorldDropItemOnHost(
+            LootContainerInteractable testDrop = ctx.HostCoordinator.SpawnWorldDropItemOnHost(
                 "melee_combat_knife",
                 1,
                 clientPos,
                 Vector3.forward);
-            protectedDrop.transform.position = clientPos + new Vector3(0.35f, 0f, 0.35f);
+            testDrop.transform.position = clientPos + new Vector3(0.35f, 0f, 0.35f);
             ctx.HostNetAuth.PushEnemyAndLootSnapshot();
             yield return null;
 
-            bool lootedWhenFull = ctx.HostCoordinator.TryLootNearestContainerForClientOnHost(
+            bool lootedIntoListBag = ctx.HostCoordinator.TryLootNearestContainerForClientOnHost(
                 clientId,
                 clientPos,
-                out _,
-                out _,
+                out string lootedItemId,
+                out int lootedQty,
                 out _);
-            Assert.That(lootedWhenFull, Is.False, "BUG-057: Loot must fail when Client backpack is full.");
-            Assert.That(protectedDrop.IsLooted, Is.False, "BUG-057: Container/drop must remain intact when Client backpack is full.");
-
-            // Free space again by removing filler knives
-            for (int i = 0; i < fillerAdded; i++)
-            {
-                hostClientState.Loadout.TryConsumeItemFromAnyContainer("melee_combat_knife", 1);
-            }
-
-            // Clean up protectedDrop so Raider drop test is isolated
-            ctx.HostCoordinator.NotifyDynamicDropPickedUp(protectedDrop);
-            Object.Destroy(protectedDrop.gameObject);
+            Assert.That(lootedIntoListBag, Is.True, "Weight-based unlimited backpack list must accept looted items.");
+            Assert.That(lootedItemId, Is.EqualTo("melee_combat_knife"));
+            Assert.That(lootedQty, Is.EqualTo(1));
+            Assert.That(hostClientState.Loadout.BackpackGrid.GetCount("melee_combat_knife"), Is.GreaterThanOrEqualTo(1));
+            hostClientState.Loadout.TryConsumeItemFromAnyContainer("melee_combat_knife", 1);
             yield return null;
 
             // 3. Raider drop replication: kill a real Raider -> pouch has DynamicDropId > 0, DestroyOnLoot == true & replicates to Client!

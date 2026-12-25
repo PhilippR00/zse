@@ -426,31 +426,58 @@
                                     </ui:VisualElement>
                                 </ui:VisualElement>
 
-                                <!-- Interactive Raid Backpack & Secure Container Tetris Grids (Issue #8 — immediately visible above fold for Drag & Drop!) -->
+                                <!-- Interactive Weight-Based Backpack List & 3-Slot Secure Container (vertical stack) -->
                                 <ui:VisualElement name="hub-loadout-pack-header" class="hub-loadout-pack-header">
-                                    <ui:Label text="RAID-INVENTAR · ZIEHE ITEMS &amp; MUNITION AUS DEM LAGER" class="section-eyebrow" />
-                                    <ui:Label name="hub-loadout-weight-pill" text="8.4 / 28.0 kg" class="micro-pill micro-pill-amber" />
-                                </ui:VisualElement>
-                                <ui:VisualElement name="hub-loadout-grids-row" class="hub-loadout-grids-row">
-                                    <ui:VisualElement class="hub-grid-preview-card hub-grid-preview-card-bp">
-                                        <ui:VisualElement class="capacity-header-row">
-                                            <ui:Label text="RUCKSACK (6×5)" class="micro-label" />
-                                            <ui:Label name="hub-backpack-cells-value" text="0 / 30" class="capacity-value" />
-                                        </ui:VisualElement>
-                                        <ui:VisualElement name="hub-backpack-grid-frame" class="hub-mini-grid-frame hub-drop-grid" />
-                                    </ui:VisualElement>
-
-                                    <ui:VisualElement class="hub-grid-preview-card hub-grid-preview-card-secure">
-                                        <ui:VisualElement class="capacity-header-row">
-                                            <ui:Label text="SECURE (2×2)" class="micro-label secure-title" />
-                                            <ui:Label name="hub-secure-cells-value" text="0 / 4" class="capacity-value" />
-                                        </ui:VisualElement>
-                                        <ui:VisualElement name="hub-secure-grid-frame" class="hub-mini-grid-frame hub-mini-grid-secure hub-drop-grid" />
-                                        <ui:Label text="Bleibt bei Tod erhalten" class="hub-grid-micro-hint" />
-                                    </ui:VisualElement>
+                                    <ui:Label text="RAID-INVENTAR · GEWICHTSLISTE &amp; SECURE" class="section-eyebrow" />
+                                    <ui:Label name="hub-loadout-weight-pill" text="8.4 / 28.0 kg · LEICHT" class="micro-pill micro-pill-moss" />
                                 </ui:VisualElement>
 
-                                <!-- Selected Loadout Tile Quick Actions (Split / Rotate / Transfer / Unpack) -->
+                                <ui:VisualElement name="hub-loadout-lists-stack" class="hub-loadout-lists-stack">
+                                    <!-- 1. Prominent Carry Weight Visualization & Threshold Card -->
+                                    <ui:VisualElement name="hub-loadout-weight-card" class="hub-loadout-weight-card">
+                                        <ui:VisualElement class="hub-weight-header-row">
+                                            <ui:Label text="TRAGEGEWICHT" class="micro-label" />
+                                            <ui:VisualElement class="hub-weight-header-right">
+                                                <ui:Label name="hub-weight-bonus-pill" text="" class="hub-weight-bonus-pill hidden" />
+                                                <ui:Label name="hub-weight-summary-value" text="8.4 kg · LEICHT" class="hub-weight-summary-value" />
+                                            </ui:VisualElement>
+                                        </ui:VisualElement>
+                                        <ui:VisualElement name="hub-weight-bar-track" class="hub-weight-bar-track">
+                                            <ui:VisualElement name="hub-weight-bar-fill" class="hub-weight-bar-fill hub-weight-fill-light" />
+                                            <ui:VisualElement name="hub-weight-marker-comfort" class="hub-weight-marker hub-weight-marker-comfort" picking-mode="Ignore" />
+                                            <ui:VisualElement name="hub-weight-marker-heavy" class="hub-weight-marker hub-weight-marker-heavy" picking-mode="Ignore" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement class="hub-weight-thresholds-row">
+                                            <ui:Label name="hub-weight-threshold-comfort" text="Leicht ≤ 10.0 kg" class="hub-weight-threshold-label" />
+                                            <ui:Label name="hub-weight-threshold-heavy" text="Schwer 18.0 kg" class="hub-weight-threshold-label" />
+                                            <ui:Label name="hub-weight-threshold-overweight" text="Überladen 28.0 kg" class="hub-weight-threshold-label hub-weight-threshold-label-end" />
+                                        </ui:VisualElement>
+                                        <ui:Label name="hub-weight-impact-label" text="Lauftempo: 100 % · Sprint-Beinausdauer: 1.00× · Arm-Ausdauer unberührt" class="hub-weight-impact-label" />
+                                    </ui:VisualElement>
+
+                                    <!-- 2. Unlimited Weight-Based Backpack List -->
+                                    <ui:VisualElement name="hub-backpack-section" class="hub-loadout-list-card">
+                                        <ui:VisualElement class="capacity-header-row">
+                                            <ui:Label text="RUCKSACK" class="micro-label" />
+                                            <ui:Label name="hub-backpack-cells-value" text="0 POSTEN · 0.0 kg" class="capacity-value" />
+                                        </ui:VisualElement>
+                                        <ui:ScrollView name="hub-backpack-list-scroll" class="hub-backpack-list-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
+                                            <ui:VisualElement name="hub-backpack-list" class="hub-loadout-list hub-drop-list" />
+                                        </ui:ScrollView>
+                                    </ui:VisualElement>
+
+                                    <!-- 3. Secure Container (Fixed 3-Entry Limit) -->
+                                    <ui:VisualElement name="hub-secure-section" class="hub-loadout-list-card hub-loadout-list-card-secure">
+                                        <ui:VisualElement class="capacity-header-row">
+                                            <ui:Label text="SECURE CONTAINER" class="micro-label secure-title" />
+                                            <ui:Label name="hub-secure-cells-value" text="0 / 3 ITEMS" class="capacity-value" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement name="hub-secure-list" class="hub-loadout-list hub-secure-list hub-drop-list" />
+                                        <ui:Label text="Max. 3 Einträge · Bleibt bei Tod erhalten" class="hub-list-micro-hint" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+
+                                <!-- Selected Loadout Entry Quick Actions (Split / Transfer / Unpack) -->
                                 <ui:VisualElement name="hub-loadout-tile-bar" class="hub-loadout-tile-bar hidden">
                                     <ui:Label name="hub-loadout-tile-label" text="" class="hub-tile-bar-label" />
                                     <ui:VisualElement class="hub-tile-bar-actions">
@@ -458,11 +485,10 @@
                                         <ui:Button name="hub-tile-unpack-one-btn" text="← 1" class="ghost-button hub-tile-action-btn hub-tile-action-btn-narrow" />
                                         <ui:Button name="hub-tile-unpack-half-btn" text="← ½" class="ghost-button hub-tile-action-btn hub-tile-action-btn-narrow" />
                                         <ui:Button name="hub-tile-split-btn" text="HALBIEREN" class="ghost-button hub-tile-action-btn" />
-                                        <ui:Button name="hub-tile-rotate-btn" text="DREHEN [R]" class="ghost-button hub-tile-action-btn" />
                                         <ui:Button name="hub-tile-transfer-btn" text="↔ SECURE" class="ghost-button hub-tile-action-btn hub-tile-action-btn-last" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
-                                <ui:Label text="Tipp: Waffen aus dem Lager oben in die Slots ziehen (×, Rausziehen oder Rechtsklick legt ab) · +1 / +½ / ALLE packen in BP / SEC · Strg+Drag halbiert · [R] dreht · Rechtsklick legt ins Lager zurück." class="hub-pack-hint" />
+                                <ui:Label text="Tipp: Waffen aus Lager oder Rucksack oben in die Slots ziehen (×, Rausziehen oder Rechtsklick legt ab) · +1 / +½ / ALLE packen in BP / SEC · Strg+Drag halbiert · Rechtsklick legt ins Lager zurück." class="hub-pack-hint" />
 
                                 <!-- Interactive 6-Slot Firearm Modding + Live Stats & Ballistics -->
                                 <ui:VisualElement name="loadout-modding-panel" class="loadout-modding-panel">

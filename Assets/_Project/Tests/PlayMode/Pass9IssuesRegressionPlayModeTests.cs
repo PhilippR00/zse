@@ -78,22 +78,32 @@ namespace ZSE.Tests.PlayMode
             Assert.That(summary.text, Does.Not.Contain("Schuss"));
             Assert.That(summary.text, Does.Not.Contain("Gegenmittel"));
 
-            // Issue #21: Hub Loadout Backpack grid tile icon is clearly readable with compact zero-margin corner qty badge
+            // Issue #21 / #112: Hub Loadout uses vertical weight-based Backpack list & 3-entry Secure Container (no legacy 2D grid/rotate UI)
             ClickButton(hubUi.Root.Q<Button>("tab-loadout"));
             sceneCtrl.PushStateToUi();
             yield return null;
-            VisualElement grid = hubUi.Root.Q("hub-backpack-grid-frame");
-            Assert.That(grid, Is.Not.Null, "Missing #hub-backpack-grid-frame (Issue #21).");
-            VisualElement tile = grid.Q(className: "hub-mini-tile");
-            Assert.That(tile, Is.Not.Null, "Expected packed 9mm ammo tile in #hub-backpack-grid-frame (Issue #21).");
-            Assert.That(tile.resolvedStyle.width, Is.GreaterThanOrEqualTo(24f),
-                $"Loadout grid tile too cramped ({tile.resolvedStyle.width:F1}px < 24px — Issue #21).");
-            Assert.That(tile.resolvedStyle.height, Is.GreaterThanOrEqualTo(24f),
-                $"Loadout grid tile too short ({tile.resolvedStyle.height:F1}px < 24px — Issue #21).");
-            Label qtyLbl = tile.Q<Label>(className: "hub-mini-tile-qty");
-            Assert.That(qtyLbl, Is.Not.Null, "Missing compact qty pill on packed ammo tile (Issue #21).");
-            Assert.That(qtyLbl.resolvedStyle.height, Is.LessThan(tile.resolvedStyle.height * 0.65f),
-                $"Qty pill must stay compact in bottom-right corner and never cover full tile ({qtyLbl.resolvedStyle.height:F1}px vs {tile.resolvedStyle.height:F1}px — Issue #21).");
+            Assert.That(hubUi.Root.Q("hub-backpack-grid-frame"), Is.Null, "Legacy #hub-backpack-grid-frame must be removed.");
+            Assert.That(hubUi.Root.Q("hub-secure-grid-frame"), Is.Null, "Legacy #hub-secure-grid-frame must be removed.");
+            Assert.That(hubUi.Root.Q("hub-tile-rotate-btn"), Is.Null, "Legacy #hub-tile-rotate-btn must be removed.");
+            Assert.That(hubUi.Root.Q("hub-loadout-weight-card"), Is.Not.Null, "Missing #hub-loadout-weight-card.");
+
+            VisualElement bpList = hubUi.Root.Q("hub-backpack-list");
+            Assert.That(bpList, Is.Not.Null, "Missing #hub-backpack-list.");
+            Assert.That(hubUi.Root.Q("hub-secure-list"), Is.Not.Null, "Missing #hub-secure-list.");
+            VisualElement row = bpList.Q(className: "hub-loadout-row");
+            Assert.That(row, Is.Not.Null, "Expected packed 9mm ammo row in #hub-backpack-list.");
+            Assert.That(row.resolvedStyle.height, Is.GreaterThanOrEqualTo(32f),
+                $"Loadout list row too cramped ({row.resolvedStyle.height:F1}px < 32px).");
+            Label qtyLbl = row.Q<Label>(className: "hub-loadout-row-qty");
+            Assert.That(qtyLbl, Is.Not.Null, "Missing qty badge on packed ammo row.");
+            Assert.That(qtyLbl.text, Is.EqualTo("x35"));
+
+            Label bpBadge = hubUi.Root.Q<Label>("hub-backpack-cells-value");
+            Label secBadge = hubUi.Root.Q<Label>("hub-secure-cells-value");
+            Assert.That(bpBadge != null && bpBadge.text.Contains("POSTEN") && !bpBadge.text.Contains("/ 30"), Is.True,
+                $"Expected weight-list backpack badge, got '{bpBadge?.text}'.");
+            Assert.That(secBadge != null && secBadge.text.Contains("0 / 3 ITEMS") && !secBadge.text.Contains("/ 4"), Is.True,
+                $"Expected 3-entry secure badge, got '{secBadge?.text}'.");
         }
 
         [UnityTest]

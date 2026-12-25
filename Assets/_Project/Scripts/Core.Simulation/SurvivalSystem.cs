@@ -319,6 +319,14 @@ namespace ZSE.Core.Simulation
             ProgressionModifiers = modifiers ?? PlayerProgressionModifiers.Identity;
         }
 
+        public void UpdateCarryWeight(float totalWeightKg)
+        {
+            CurrentCarryWeightKg = Math.Max(0f, SimMath.SanitizeFinite(totalWeightKg, 0f));
+            ComputeWeightModifiers(CurrentCarryWeightKg, out float sprintMul, out float speedMul);
+            CurrentSprintStaminaMultiplier = sprintMul;
+            CurrentMoveSpeedMultiplier = speedMul;
+        }
+
         public bool ApplyBiteBleedDeterministic(float? bleedChanceOverride = null)
         {
             float baseChance = bleedChanceOverride.HasValue
@@ -645,7 +653,7 @@ namespace ZSE.Core.Simulation
         {
             InfectionStage stage = infection != null ? infection.Stage : InfectionStage.Clean;
             float weightKg = session != null && session.CurrentRaid != null
-                ? session.CurrentRaid.ComputeTotalCarriedWeightKg(session.Config)
+                ? session.CurrentRaid.ComputeTotalCarriedWeightKg(session.Config, session.WeaponCatalog)
                 : CurrentCarryWeightKg;
 
             if (double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) || deltaSeconds <= 0.0)
@@ -701,7 +709,7 @@ namespace ZSE.Core.Simulation
                                 completedFeedback = useRes.FeedbackDe;
                                 stage = infection != null ? infection.Stage : InfectionStage.Clean;
                                 weightKg = session.CurrentRaid != null
-                                    ? session.CurrentRaid.ComputeTotalCarriedWeightKg(session.Config)
+                                    ? session.CurrentRaid.ComputeTotalCarriedWeightKg(session.Config, session.WeaponCatalog)
                                     : weightKg;
                             }
                         }
@@ -857,7 +865,7 @@ namespace ZSE.Core.Simulation
                 RecalculateDerivedStats(
                     combat != null ? combat.Config : null,
                     infection.Stage,
-                    session.CurrentRaid != null ? session.CurrentRaid.ComputeTotalCarriedWeightKg(session.Config) : CurrentCarryWeightKg);
+                    session.CurrentRaid != null ? session.CurrentRaid.ComputeTotalCarriedWeightKg(session.Config, session.WeaponCatalog) : CurrentCarryWeightKg);
                 PushModifiersToCombat(combat);
 
                 int antidoteHealed = 0;
@@ -908,7 +916,7 @@ namespace ZSE.Core.Simulation
             // Recalculate caps BEFORE healing so eating food can lift HP cap first if combined
             InfectionStage stage = infection != null ? infection.Stage : InfectionStage.Clean;
             float newWeight = session.CurrentRaid != null
-                ? session.CurrentRaid.ComputeTotalCarriedWeightKg(session.Config)
+                ? session.CurrentRaid.ComputeTotalCarriedWeightKg(session.Config, session.WeaponCatalog)
                 : CurrentCarryWeightKg;
             RecalculateDerivedStats(combat != null ? combat.Config : null, stage, newWeight);
             PushModifiersToCombat(combat);

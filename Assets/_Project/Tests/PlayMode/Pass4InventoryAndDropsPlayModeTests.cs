@@ -74,18 +74,18 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.TryStartRaid(new LoadoutSelection(true, true, 12, false, 0, 0, 0, 0)), Is.True);
             // Clear backpack to place deterministic test items
             session.CurrentRaid.BackpackGrid.Clear();
-            Assert.That(session.CurrentRaid.BackpackGrid.TryPlaceNew("gun_shotgun_12g", 1, 0, 0, false, cfg, out GridItemPlacement sg), Is.True);
-            Assert.That(session.CurrentRaid.BackpackGrid.TryPlaceNew("melee_fire_axe", 1, 0, 2, false, cfg, out GridItemPlacement axe), Is.True);
-            Assert.That(session.CurrentRaid.BackpackGrid.TryPlaceNew("med_bandage", 1, 3, 2, false, cfg, out GridItemPlacement b1), Is.True);
-            Assert.That(session.CurrentRaid.BackpackGrid.TryPlaceNew("med_bandage", 1, 4, 2, false, cfg, out GridItemPlacement b2), Is.True);
+            Assert.That(session.CurrentRaid.BackpackGrid.TryAutoAdd("gun_shotgun_12g", 1, cfg), Is.True);
+            Assert.That(session.CurrentRaid.BackpackGrid.TryAutoAdd("melee_fire_axe", 1, cfg), Is.True);
+            Assert.That(session.CurrentRaid.BackpackGrid.TryAutoAdd("med_bandage", 2, cfg), Is.True);
+            GridItemPlacement sg = FindInGrid(session.CurrentRaid.BackpackGrid, "gun_shotgun_12g");
+            GridItemPlacement axe = FindInGrid(session.CurrentRaid.BackpackGrid, "melee_fire_axe");
+            GridItemPlacement bandages = FindInGrid(session.CurrentRaid.BackpackGrid, "med_bandage");
+            Assert.That(sg, Is.Not.Null);
+            Assert.That(axe, Is.Not.Null);
+            Assert.That(bandages, Is.Not.Null);
             session.CurrentRaid.SyncLegacyMirrors();
             combat.ResetFromRaidLoadout(session.CurrentRaid, session.CurrentRaid.AmmoItemId, wCat);
 
-            overlay.MoveItemRequested += (inSec, instId, tx, ty, rot) =>
-            {
-                session.TryMoveRaidItem(inSec, instId, tx, ty, rot);
-                overlay.ApplyState(session, combat, infection, survival);
-            };
             overlay.TransferItemRequested += (instId, fromSec, tx, ty, rot) =>
             {
                 session.TryTransferRaidItem(instId, fromSec, tx, ty, rot);
@@ -106,16 +106,17 @@ namespace ZSE.Tests.PlayMode
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
 
             VisualElement backdrop = rootVisualElement.Q("raid-inventory-backdrop");
-            VisualElement bpFrame = rootVisualElement.Q("inv-backpack-grid-frame");
-            VisualElement secFrame = rootVisualElement.Q("inv-secure-grid-frame");
+            VisualElement bpPanel = rootVisualElement.Q("inv-backpack-panel");
+            VisualElement secPanel = rootVisualElement.Q("inv-secure-panel");
             VisualElement equipMeleeSlot = rootVisualElement.Q("inv-equip-slot-melee");
             VisualElement equipFirearmSlot = rootVisualElement.Q("inv-equip-slot-firearm");
             Button btnUse = rootVisualElement.Q<Button>("inv-btn-use");
             Assert.That(backdrop, Is.Not.Null);
-            Assert.That(bpFrame, Is.Not.Null);
-            Assert.That(secFrame, Is.Not.Null);
+            Assert.That(bpPanel, Is.Not.Null);
+            Assert.That(secPanel, Is.Not.Null);
             Assert.That(equipMeleeSlot, Is.Not.Null);
             Assert.That(equipFirearmSlot, Is.Not.Null);
+            Assert.That(rootVisualElement.Q("inv-btn-rotate"), Is.Null);
 
             // 1. Selecting 12G Shotgun enables AUSRÜSTEN / TAUSCHEN (BUG-045, no NICHT BENUTZBAR!)
             overlay.SelectItem(sg.InstanceId, false);
@@ -123,72 +124,37 @@ namespace ZSE.Tests.PlayMode
             Assert.That(btnUse.enabledSelf, Is.True);
             Assert.That(btnUse.text, Is.EqualTo("AUSRÜSTEN / TAUSCHEN"));
 
-            // 2. Drag 3x1 Shotgun 1 cell right (0,0 -> 1,0 overlapping own old footprint!)
-            Button sgTile = rootVisualElement.Q<Button>("grid-item-bp-" + sg.InstanceId);
-            Assert.That(sgTile, Is.Not.Null);
-            Vector2 sgGrabPos = new Vector2(bpFrame.worldBound.xMin + 29f, bpFrame.worldBound.yMin + 29f);
-            Vector2 sgDropSelfOverlapPos = new Vector2(bpFrame.worldBound.xMin + 58f + 29f, bpFrame.worldBound.yMin + 29f);
-
-            DispatchPointerDown(sgTile, sgGrabPos, new Vector2(29f, 29f));
-            DispatchPointerMove(backdrop, sgDropSelfOverlapPos);
+            // 2. Drag Bandage stack from Backpack list -> Secure list (Transfer!)
+            Button bRow = rootVisualElement.Q<Button>("list-item-bp-" + bandages.InstanceId);
+            Assert.That(bRow, Is.Not.Null);
+            Vector2 bCenter = bRow.worldBound.center;
+            DispatchPointerDown(bRow, bCenter, new Vector2(12f, 12f));
+            DispatchPointerMove(backdrop, secPanel.worldBound.center);
             simulate.FrameUpdate();
-            Assert.That(overlay.IsDragging, Is.True, "Dragging >= 5px must activate Tarkov drag ghost.");
-            Assert.That(overlay.DragPreviewIsValid, Is.True, "Self-overlapping move (0,0 -> 1,0) must show valid green preview.");
-            DispatchPointerUp(backdrop, sgDropSelfOverlapPos);
-            simulate.FrameUpdate();
-
-            Assert.That(overlay.IsDragging, Is.False);
-            Assert.That(sg.X, Is.EqualTo(1));
-            Assert.That(sg.Y, Is.EqualTo(0));
-
-            // 3. Drag 3x1 Shotgun with LIVE [R] rotation during drag -> vertical 1x3 at (5,0)!
-            sgTile = rootVisualElement.Q<Button>("grid-item-bp-" + sg.InstanceId);
-            Vector2 sgGrab2 = new Vector2(bpFrame.worldBound.xMin + 58f + 29f, bpFrame.worldBound.yMin + 29f);
-            Vector2 col5Top = new Vector2(bpFrame.worldBound.xMin + (5 * 58f) + 29f, bpFrame.worldBound.yMin + 29f);
-            DispatchPointerDown(sgTile, sgGrab2, new Vector2(29f, 29f));
-            DispatchPointerMove(backdrop, col5Top);
-            simulate.FrameUpdate();
-            Assert.That(overlay.IsDragging, Is.True);
-            Assert.That(overlay.DragIsRotated, Is.False);
-
-            overlay.TriggerRotateSelected(); // [R] during drag!
-            simulate.FrameUpdate();
-            Assert.That(overlay.DragIsRotated, Is.True, "Pressing [R] during drag must rotate ghost live.");
-            Assert.That(overlay.DragPreviewIsValid, Is.True);
-            DispatchPointerUp(backdrop, col5Top);
-            simulate.FrameUpdate();
-
-            Assert.That(sg.X, Is.EqualTo(5));
-            Assert.That(sg.Y, Is.EqualTo(0));
-            Assert.That(sg.IsRotated, Is.True);
-
-            // 4. Drag Bandage b1 onto Bandage b2 -> Stack Merge!
-            Button b1Tile = rootVisualElement.Q<Button>("grid-item-bp-" + b1.InstanceId);
-            Vector2 b1Pos = new Vector2(bpFrame.worldBound.xMin + (3 * 58f) + 29f, bpFrame.worldBound.yMin + (2 * 58f) + 29f);
-            Vector2 b2Pos = new Vector2(bpFrame.worldBound.xMin + (4 * 58f) + 29f, bpFrame.worldBound.yMin + (2 * 58f) + 29f);
-            DispatchPointerDown(b1Tile, b1Pos, new Vector2(29f, 29f));
-            DispatchPointerMove(backdrop, b2Pos);
-            simulate.FrameUpdate();
-            Assert.That(overlay.DragPreviewIsValid, Is.True, "Dropping bandage onto matching bandage stack must preview valid merge.");
-            DispatchPointerUp(backdrop, b2Pos);
-            simulate.FrameUpdate();
-            Assert.That(b2.Quantity, Is.EqualTo(2));
-
-            // 5. Drag merged Bandage stack into Secure Container (0,0) -> Transfer!
-            Button b2Tile = rootVisualElement.Q<Button>("grid-item-bp-" + b2.InstanceId);
-            Vector2 secCell00 = new Vector2(secFrame.worldBound.xMin + 29f, secFrame.worldBound.yMin + 29f);
-            DispatchPointerDown(b2Tile, b2Pos, new Vector2(29f, 29f));
-            DispatchPointerMove(backdrop, secCell00);
-            simulate.FrameUpdate();
-            Assert.That(overlay.DragPreviewIsValid, Is.True);
-            DispatchPointerUp(backdrop, secCell00);
+            Assert.That(overlay.IsDragging, Is.True, "Dragging >= 5px must activate list drag ghost.");
+            Assert.That(overlay.DragPreviewIsValid, Is.True, "Dragging bandage into 3-slot Secure Container must preview valid.");
+            DispatchPointerUp(backdrop, secPanel.worldBound.center);
             simulate.FrameUpdate();
             Assert.That(session.CurrentRaid.SecureGrid.GetCount("med_bandage"), Is.EqualTo(2));
 
-            // 6. Drag Fire Axe onto Firearm slot (invalid red) then onto Melee slot (valid green -> equips Fire Axe!)
-            Button axeTile = rootVisualElement.Q<Button>("grid-item-bp-" + axe.InstanceId);
-            Vector2 axePos = new Vector2(bpFrame.worldBound.xMin + 29f, bpFrame.worldBound.yMin + (2 * 58f) + 29f);
-            DispatchPointerDown(axeTile, axePos, new Vector2(29f, 29f));
+            // 3. Drag Bandage stack back from Secure list -> Backpack list
+            GridItemPlacement secBandages = FindInGrid(session.CurrentRaid.SecureGrid, "med_bandage");
+            Assert.That(secBandages, Is.Not.Null);
+            Button bSecRow = rootVisualElement.Q<Button>("list-item-sec-" + secBandages.InstanceId);
+            Assert.That(bSecRow, Is.Not.Null);
+            DispatchPointerDown(bSecRow, bSecRow.worldBound.center, new Vector2(12f, 12f));
+            DispatchPointerMove(backdrop, bpPanel.worldBound.center);
+            simulate.FrameUpdate();
+            Assert.That(overlay.DragPreviewIsValid, Is.True, "Dragging from Secure back to Backpack must preview valid.");
+            DispatchPointerUp(backdrop, bpPanel.worldBound.center);
+            simulate.FrameUpdate();
+            Assert.That(session.CurrentRaid.BackpackGrid.GetCount("med_bandage"), Is.EqualTo(2));
+            Assert.That(session.CurrentRaid.SecureGrid.GetCount("med_bandage"), Is.EqualTo(0));
+
+            // 4. Drag Fire Axe onto Firearm slot (invalid red) then onto Melee slot (valid green -> equips Fire Axe!)
+            Button axeRow = rootVisualElement.Q<Button>("list-item-bp-" + axe.InstanceId);
+            Assert.That(axeRow, Is.Not.Null);
+            DispatchPointerDown(axeRow, axeRow.worldBound.center, new Vector2(12f, 12f));
             DispatchPointerMove(backdrop, equipFirearmSlot.worldBound.center);
             simulate.FrameUpdate();
             Assert.That(overlay.DragPreviewIsValid, Is.False, "Dragging Melee weapon over Firearm slot must preview invalid (red).");
@@ -202,9 +168,10 @@ namespace ZSE.Tests.PlayMode
             Assert.That(combat.ActiveMeleeWeaponId, Is.EqualTo("melee_fire_axe"));
             Assert.That(rootVisualElement.Q<Label>("inv-equip-melee-name").text, Is.EqualTo("Feuerwehraxt"));
 
-            // 7. Drag 12G Shotgun onto Firearm slot -> equips Shotgun & puts Pistol in backpack!
-            sgTile = rootVisualElement.Q<Button>("grid-item-bp-" + sg.InstanceId);
-            DispatchPointerDown(sgTile, col5Top, new Vector2(29f, 29f));
+            // 5. Drag 12G Shotgun onto Firearm slot -> equips Shotgun & puts Pistol in backpack!
+            Button sgRow = rootVisualElement.Q<Button>("list-item-bp-" + sg.InstanceId);
+            Assert.That(sgRow, Is.Not.Null);
+            DispatchPointerDown(sgRow, sgRow.worldBound.center, new Vector2(12f, 12f));
             DispatchPointerMove(backdrop, equipFirearmSlot.worldBound.center);
             simulate.FrameUpdate();
             Assert.That(overlay.DragPreviewIsValid, Is.True);
@@ -214,6 +181,15 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.CurrentRaid.FirearmWeaponId, Is.EqualTo("gun_shotgun_12g"));
             Assert.That(combat.ActiveFirearmWeaponId, Is.EqualTo("gun_shotgun_12g"));
             Assert.That(rootVisualElement.Q<Label>("inv-equip-firearm-name").text, Does.Contain("Schrotflinte"));
+        }
+
+        private static GridItemPlacement FindInGrid(InventoryGrid grid, string itemId)
+        {
+            for (int i = 0; i < grid.Placements.Count; i++)
+            {
+                if (grid.Placements[i].ItemId == itemId) return grid.Placements[i];
+            }
+            return null;
         }
 
         private static void DispatchPointerDown(VisualElement target, Vector2 panelPos, Vector2 localPos)

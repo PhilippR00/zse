@@ -43,6 +43,7 @@
     <Compile Include="WeaponModPreservationTests.cs" />
     <Compile Include="AlphaPassRaiderAndSpawnTests.cs" />
     <Compile Include="AlphaPass118To126Tests.cs" />
+    <Compile Include="InventoryListAndRaidModdingTests.cs" />
   </ItemGroup>
 
 </Project>

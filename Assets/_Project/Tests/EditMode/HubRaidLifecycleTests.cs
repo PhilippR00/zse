@@ -161,13 +161,15 @@ namespace ZSE.Tests.EditMode
             var session = new HubRaidSession(config);
 
             Assert.That(session.TryStartRaid(new LoadoutSelection(false, false, 0, putAntidoteInSecureContainer: true)), Is.True);
-            // Slot 1: med_antidote. Slot 2: loot_med_kit. Slot 3 should overflow into CarriedItems.
+            // Entry 1: med_antidote. Entry 2: loot_med_kit. Entry 3: loot_electronics. Entry 4 overflows into CarriedItems.
             Assert.That(session.TryAddRaidLoot("loot_med_kit", 1, preferSecureContainer: true), Is.True);
             Assert.That(session.TryAddRaidLoot("loot_electronics", 1, preferSecureContainer: true), Is.True);
+            Assert.That(session.TryAddRaidLoot("loot_vehicle_parts", 1, preferSecureContainer: true), Is.True);
 
-            Assert.That(session.CurrentRaid.SecureContainer.DistinctItemCount, Is.EqualTo(2));
-            Assert.That(session.CurrentRaid.SecureContainer.GetCount("loot_electronics"), Is.EqualTo(0));
-            Assert.That(session.CurrentRaid.CarriedItems.GetCount("loot_electronics"), Is.EqualTo(1));
+            Assert.That(session.CurrentRaid.SecureGrid.EntryCount, Is.EqualTo(3));
+            Assert.That(session.CurrentRaid.SecureContainer.GetCount("loot_electronics"), Is.EqualTo(1));
+            Assert.That(session.CurrentRaid.SecureContainer.GetCount("loot_vehicle_parts"), Is.EqualTo(0));
+            Assert.That(session.CurrentRaid.CarriedItems.GetCount("loot_vehicle_parts"), Is.EqualTo(1));
         }
 
         [Test]

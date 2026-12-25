@@ -153,37 +153,25 @@ namespace ZSE.Tests.PlayMode
                 Assert.That(mountedSuppressor, Is.Not.Null, "Re-equipped SKS must remount its suppressor visual.");
             }
 
-            // 6. Overflow drop test: fill backpack around 2x1 pistol so 4x1 modded SKS overflows onto ground with mods!
+            // 6. List-mode backpack swap preservation: swapping to pistol with many items in backpack still stows modded SKS cleanly!
             coord.Session.CurrentRaid.BackpackGrid.Clear();
             ItemsAndLoadoutsConfig cfg = coord.Session.Config;
-            Assert.That(coord.Session.CurrentRaid.BackpackGrid.TryPlaceNew("gun_pistol_9mm", 1, 0, 0, false, cfg, out GridItemPlacement pistol), Is.True);
-            for (int y = 0; y < coord.Session.CurrentRaid.BackpackGrid.Height; y++)
+            Assert.That(coord.Session.CurrentRaid.BackpackGrid.IsUnlimitedList, Is.True);
+            Assert.That(coord.Session.CurrentRaid.BackpackGrid.TryAutoAdd("gun_pistol_9mm", 1, cfg), Is.True);
+            for (int i = 0; i < 30; i++)
             {
-                for (int x = 0; x < coord.Session.CurrentRaid.BackpackGrid.Width; x++)
-                {
-                    if (coord.Session.CurrentRaid.BackpackGrid.GetItemAtCell(x, y) == null)
-                    {
-                        Assert.That(coord.Session.CurrentRaid.BackpackGrid.TryPlaceNew("loot_bandage", 1, x, y, false, cfg, out _), Is.True);
-                    }
-                }
+                Assert.That(coord.Session.CurrentRaid.BackpackGrid.TryAutoAdd("loot_bandage", 1, cfg), Is.True);
             }
             coord.Session.CurrentRaid.SyncLegacyMirrors();
+            GridItemPlacement pistol = FindPlacement(coord.Session.CurrentRaid.BackpackGrid, "gun_pistol_9mm", WeaponAttachmentFlags.None);
+            Assert.That(pistol, Is.Not.Null);
 
-            WeaponEquipSwapResult overflowRes = coord.RequestEquipRaidWeapon(pistol.InstanceId, false, allowOverflowDrop: true);
+            WeaponEquipSwapResult swapBackRes = coord.RequestEquipRaidWeapon(pistol.InstanceId, false, allowOverflowDrop: true);
             yield return null;
-            Assert.That(overflowRes.Succeeded, Is.True);
-            Assert.That(overflowRes.PreviousWeaponPlacedInGrid, Is.False);
-
-            LootContainerInteractable overflowDrop = FindDynamicDrop(coord, "gun_dmr_sks");
-            Assert.That(overflowDrop, Is.Not.Null, "Overflow swap must spawn a World-Drop for the previous modded SKS.");
-            Assert.That(overflowDrop.Attachments, Is.EqualTo(SksTestMods), "Overflow World-Drop must retain bound mods.");
-
-            // Pick up overflow drop and verify Co-op replicated drop also preserves attachments.
-            coord.Session.CurrentRaid.BackpackGrid.Clear();
-            coord.Session.CurrentRaid.SyncLegacyMirrors();
-            Assert.That(overflowDrop.TryLoot(coord), Is.True);
-            yield return null;
-            Assert.That(FindPlacement(coord.Session.CurrentRaid.BackpackGrid, "gun_dmr_sks", SksTestMods), Is.Not.Null);
+            Assert.That(swapBackRes.Succeeded, Is.True);
+            Assert.That(swapBackRes.PreviousWeaponPlacedInGrid, Is.True);
+            Assert.That(FindPlacement(coord.Session.CurrentRaid.BackpackGrid, "gun_dmr_sks", SksTestMods), Is.Not.Null,
+                "Modded SKS stowed into unlimited weight-based backpack list must retain all bound mods.");
 
             LootContainerInteractable replicaDrop = coord.SpawnClientReplicatedWorldDrop(
                 9001,

@@ -341,7 +341,7 @@
                                 </ui:VisualElement>
                                 <ui:VisualElement class="options-keybind-item">
                                     <ui:Label text="R" class="options-key-badge" />
-                                    <ui:Label text="Nachladen / Drehen" class="options-key-action" />
+                                    <ui:Label text="Nachladen" class="options-key-action" />
                                 </ui:VisualElement>
                                 <ui:VisualElement class="options-keybind-item">
                                     <ui:Label text="E" class="options-key-badge" />

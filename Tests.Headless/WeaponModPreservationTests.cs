@@ -142,40 +142,31 @@ namespace ZSE.Core.Simulation.Tests
             HubRaidSession session = StartRaidWithModdedSks(wCat, ammo762: 20);
             ItemsAndLoadoutsConfig cfg = session.Config;
 
-            // Clear backpack and place a 2x1 pistol, then fill every single remaining cell so 4x1 SKS MUST overflow-drop.
+            // With unlimited list backpack (Issue #112), adding many items never blocks swapping out the modded SKS.
             session.CurrentRaid.BackpackGrid.Clear();
             Assert.That(session.CurrentRaid.BackpackGrid.TryPlaceNew("gun_pistol_9mm", 1, 0, 0, false, cfg, out GridItemPlacement pistol), Is.True);
-            for (int y = 0; y < session.CurrentRaid.BackpackGrid.Height; y++)
+            for (int i = 0; i < 30; i++)
             {
-                for (int x = 0; x < session.CurrentRaid.BackpackGrid.Width; x++)
-                {
-                    if (session.CurrentRaid.BackpackGrid.GetItemAtCell(x, y) == null)
-                    {
-                        Assert.That(session.CurrentRaid.BackpackGrid.TryPlaceNew("loot_bandage", 1, x, y, false, cfg, out _), Is.True);
-                    }
-                }
+                Assert.That(session.CurrentRaid.BackpackGrid.TryPlaceNew("loot_bandage", 1, 0, 0, false, cfg, out _), Is.True);
             }
 
-            Assert.That(session.CurrentRaid.BackpackGrid.FreeCells, Is.EqualTo(0));
+            Assert.That(session.CurrentRaid.BackpackGrid.IsUnlimitedList, Is.True);
+            Assert.That(session.CurrentRaid.BackpackGrid.EntryCount, Is.EqualTo(31));
 
-            WeaponEquipSwapResult swapOverflow = session.TryEquipRaidWeapon(
+            WeaponEquipSwapResult swap = session.TryEquipRaidWeapon(
                 pistol.InstanceId,
                 fromSecureContainer: false,
                 out GridItemPlacement overflowDrop,
                 allowOverflowPreviousWeaponDrop: true);
-            Assert.That(swapOverflow.Succeeded, Is.True);
-            Assert.That(swapOverflow.PreviousWeaponPlacedInGrid, Is.False);
-            Assert.That(overflowDrop, Is.Not.Null);
-            Assert.That(overflowDrop.ItemId, Is.EqualTo("gun_dmr_sks"));
-            Assert.That(overflowDrop.Attachments, Is.EqualTo(SksFullMods));
+            Assert.That(swap.Succeeded, Is.True);
+            Assert.That(swap.PreviousWeaponPlacedInGrid, Is.True);
+            Assert.That(overflowDrop, Is.Null);
 
-            // Make space for the dropped 4x1 SKS, pick it up, and re-equip it.
-            session.CurrentRaid.BackpackGrid.Clear();
-            Assert.That(session.TryAddRaidLoot(overflowDrop.ItemId, overflowDrop.Quantity, false, overflowDrop.Attachments), Is.True);
-            GridItemPlacement pickedSks = FindPlacement(session.CurrentRaid.BackpackGrid, "gun_dmr_sks", SksFullMods);
-            Assert.That(pickedSks, Is.Not.Null);
+            GridItemPlacement stowedSks = FindPlacement(session.CurrentRaid.BackpackGrid, "gun_dmr_sks", SksFullMods);
+            Assert.That(stowedSks, Is.Not.Null);
+            Assert.That(stowedSks.Attachments, Is.EqualTo(SksFullMods));
 
-            WeaponEquipSwapResult reEquip = session.TryEquipRaidWeapon(pickedSks.InstanceId, false, out _);
+            WeaponEquipSwapResult reEquip = session.TryEquipRaidWeapon(stowedSks.InstanceId, false, out _);
             Assert.That(reEquip.Succeeded, Is.True);
             Assert.That(session.CurrentRaid.FirearmWeaponId, Is.EqualTo("gun_dmr_sks"));
             Assert.That(session.CurrentRaid.FirearmAttachments, Is.EqualTo(SksFullMods));
@@ -207,11 +198,11 @@ namespace ZSE.Core.Simulation.Tests
             GridItemPlacement bpSks = FindPlacement(session.CurrentRaid.BackpackGrid, "gun_dmr_sks", SksFullMods);
             Assert.That(bpSks, Is.Not.Null);
 
-            // Transfer into Secure Container -> rotate -> transfer back -> transfer to Secure again -> equip directly from Secure
+            // Transfer into Secure Container (list mode: no rotation allowed) -> transfer back -> transfer to Secure again -> equip directly from Secure
             Assert.That(session.TryTransferRaidItem(bpSks.InstanceId, fromSecureContainer: false), Is.True);
             GridItemPlacement secSks = FindPlacement(session.CurrentRaid.SecureGrid, "gun_dmr_sks", SksFullMods);
             Assert.That(secSks, Is.Not.Null);
-            Assert.That(session.TryRotateRaidItem(inSecureContainer: true, secSks.InstanceId), Is.True);
+            Assert.That(session.TryRotateRaidItem(inSecureContainer: true, secSks.InstanceId), Is.False);
             Assert.That(secSks.Attachments, Is.EqualTo(SksFullMods));
 
             Assert.That(session.TryTransferRaidItem(secSks.InstanceId, fromSecureContainer: true), Is.True);

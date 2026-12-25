@@ -82,8 +82,8 @@ namespace ZSE.Core.Simulation
             SecureGridHeight = config.SecureGridHeight;
             Stash = new InventoryContainer();
             StashGrid = new InventoryGrid(config.StashGridWidth, config.StashGridHeight);
-            LoadoutBackpackGrid = new InventoryGrid(config.BackpackGridWidth, config.BackpackGridHeight);
-            LoadoutSecureGrid = new InventoryGrid(config.SecureGridWidth, config.SecureGridHeight);
+            LoadoutBackpackGrid = InventoryGrid.CreateUnlimitedList();
+            LoadoutSecureGrid = InventoryGrid.CreateFixedEntryList(Math.Max(1, SecureContainerCapacity));
             SelectedMeleeWeaponId = config.MeleeWeaponId;
             SelectedFirearmWeaponId = config.FirearmWeaponId;
             SelectedAmmoItemId = config.AmmoItemId;
@@ -429,9 +429,30 @@ namespace ZSE.Core.Simulation
             }
 
             InventoryGrid dest = toSecureContainer ? LoadoutSecureGrid : LoadoutBackpackGrid;
-            if (toSecureContainer && !CanLoadoutSecureAccept(def.Id))
+            if (toSecureContainer && !CanLoadoutSecureAccept(def.Id, quantity))
             {
                 return false;
+            }
+
+            if (dest.IsListMode)
+            {
+                if (!dest.CanAutoAdd(def.Id, quantity, _config))
+                {
+                    return false;
+                }
+
+                if (!TryRemoveFromStash(def.Id, quantity))
+                {
+                    return false;
+                }
+
+                if (!dest.TryAutoAdd(def.Id, quantity, _config))
+                {
+                    AddToStash(def.Id, quantity);
+                    return false;
+                }
+
+                return true;
             }
 
             if (targetX.HasValue && targetY.HasValue)
@@ -501,26 +522,33 @@ namespace ZSE.Core.Simulation
                 : src.Quantity;
 
             InventoryGrid dest = toSecureContainer ? LoadoutSecureGrid : LoadoutBackpackGrid;
-            if (toSecureContainer && !CanLoadoutSecureAccept(src.ItemId))
+            WeaponAttachmentFlags boundAtt = moveQty == src.Quantity ? src.Attachments : WeaponAttachmentFlags.None;
+            if (toSecureContainer && !CanLoadoutSecureAccept(src.ItemId, moveQty, boundAtt))
             {
                 return false;
             }
 
             bool rot = targetRotated ?? src.IsRotated;
-            if (targetX.HasValue && targetY.HasValue)
+            if (dest.IsListMode)
+            {
+                if (!dest.CanAutoAdd(src.ItemId, moveQty, _config, boundAtt))
+                {
+                    return false;
+                }
+            }
+            else if (targetX.HasValue && targetY.HasValue)
             {
                 if (!CanPlaceOrMergeInGrid(dest, src.ItemId, moveQty, targetX.Value, targetY.Value, rot))
                 {
                     return false;
                 }
             }
-            else if (!dest.CanAutoAdd(src.ItemId, moveQty, _config))
+            else if (!dest.CanAutoAdd(src.ItemId, moveQty, _config, boundAtt))
             {
                 return false;
             }
 
             string itemId = src.ItemId;
-            WeaponAttachmentFlags boundAtt = moveQty == src.Quantity ? src.Attachments : WeaponAttachmentFlags.None;
             if (!StashGrid.TryRemoveInstance(stashInstanceId, moveQty, out _))
             {
                 return false;
@@ -528,7 +556,7 @@ namespace ZSE.Core.Simulation
 
             Stash.TryRemove(itemId, moveQty);
 
-            bool placed = (targetX.HasValue && targetY.HasValue)
+            bool placed = !dest.IsListMode && targetX.HasValue && targetY.HasValue
                 ? TryPlaceOrMergeIntoGrid(dest, itemId, moveQty, targetX.Value, targetY.Value, rot, boundAtt)
                 : dest.TryAutoAdd(itemId, moveQty, _config, boundAtt);
 
@@ -630,15 +658,20 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            // Try swapping the previously equipped weapon into the freed loadout cells (preserving its bound mods).
+            // Try swapping the previously equipped weapon into the freed loadout cells / list (preserving its bound mods).
             if (prevPlacement != null)
             {
                 string prevId = prevPlacement.ItemId;
-                bool canPutInSource = !fromSecureContainer || CanLoadoutSecureAccept(prevId);
-                bool placedInSrc = canPutInSource &&
-                                   (srcGrid.TryPlaceNew(prevId, 1, freedX, freedY, freedRot, _config, out _, prevBoundMods) ||
-                                    srcGrid.TryPlaceNew(prevId, 1, freedX, freedY, !freedRot, _config, out _, prevBoundMods) ||
-                                    srcGrid.TryAutoAdd(prevId, 1, _config, prevBoundMods));
+                bool canPutInSource = !fromSecureContainer || CanLoadoutSecureAccept(prevId, 1, prevBoundMods);
+                bool placedInSrc = false;
+                if (canPutInSource)
+                {
+                    placedInSrc = srcGrid.IsListMode
+                        ? srcGrid.TryAutoAdd(prevId, 1, _config, prevBoundMods)
+                        : (srcGrid.TryPlaceNew(prevId, 1, freedX, freedY, freedRot, _config, out _, prevBoundMods) ||
+                           srcGrid.TryPlaceNew(prevId, 1, freedX, freedY, !freedRot, _config, out _, prevBoundMods) ||
+                           srcGrid.TryAutoAdd(prevId, 1, _config, prevBoundMods));
+                }
 
                 bool placedInFallbackBp = false;
                 if (!placedInSrc && fromSecureContainer)
@@ -657,10 +690,13 @@ namespace ZSE.Core.Simulation
                     {
                         LoadoutBackpackGrid.ImportPlacements(bpSnap, null, _config);
                         LoadoutSecureGrid.ImportPlacements(secSnap, null, _config);
-                        GridItemPlacement restoredTarget = srcGrid.GetItemAtCell(freedX, freedY);
-                        if (restoredTarget != null && string.Equals(restoredTarget.ItemId, weaponDef.WeaponId, StringComparison.Ordinal))
+                        if (!srcGrid.IsListMode)
                         {
-                            srcGrid.TryRemoveInstance(restoredTarget.InstanceId, 1, out _);
+                            GridItemPlacement restoredTarget = srcGrid.GetItemAtCell(freedX, freedY);
+                            if (restoredTarget != null && string.Equals(restoredTarget.ItemId, weaponDef.WeaponId, StringComparison.Ordinal))
+                            {
+                                srcGrid.TryRemoveInstance(restoredTarget.InstanceId, 1, out _);
+                            }
                         }
                     }
                 }
@@ -814,7 +850,7 @@ namespace ZSE.Core.Simulation
             if (!fromSecureContainer)
             {
                 GridItemPlacement cand = src.FindByInstanceId(instanceId);
-                if (cand == null || !CanLoadoutSecureAccept(cand.ItemId))
+                if (cand == null || !CanLoadoutSecureAccept(cand.ItemId, cand.Quantity, cand.Attachments))
                 {
                     return false;
                 }
@@ -849,14 +885,35 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            if (destSecure && !CanLoadoutSecureAccept(source.ItemId))
+            int moveQty = explicitSplitQuantity.HasValue
+                ? Math.Clamp(explicitSplitQuantity.Value, 1, source.Quantity - 1)
+                : Math.Max(1, source.Quantity / 2);
+
+            if (destSecure && (!_config.TryGetItem(source.ItemId, out ItemDefinition splitDef) || splitDef.IsRaidOnlyItem))
             {
                 return false;
             }
 
-            int moveQty = explicitSplitQuantity.HasValue
-                ? Math.Clamp(explicitSplitQuantity.Value, 1, source.Quantity - 1)
-                : Math.Max(1, source.Quantity / 2);
+            if (destGrid.IsListMode)
+            {
+                if (destGrid.StorageMode == InventoryStorageMode.FixedEntryList && destGrid.EntryCount >= destGrid.MaxEntries)
+                {
+                    return false;
+                }
+
+                if (!destGrid.TryPlaceNew(source.ItemId, moveQty, 0, 0, false, _config, out splitStack))
+                {
+                    return false;
+                }
+
+                source.Quantity -= moveQty;
+                return true;
+            }
+
+            if (destSecure && !CanLoadoutSecureAccept(source.ItemId, moveQty))
+            {
+                return false;
+            }
 
             int destX;
             int destY;
@@ -910,19 +967,22 @@ namespace ZSE.Core.Simulation
             return LoadoutBackpackGrid.GetCount(itemId) + LoadoutSecureGrid.GetCount(itemId);
         }
 
-        private bool CanLoadoutSecureAccept(string itemId)
+        public bool CanLoadoutSecureAccept(
+            string itemId,
+            int quantity = 1,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
-            if (string.IsNullOrWhiteSpace(itemId))
+            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
             {
                 return false;
             }
 
-            if (LoadoutSecureGrid.GetCount(itemId) > 0)
+            if (!_config.TryGetItem(itemId, out ItemDefinition def) || def.IsRaidOnlyItem)
             {
-                return true;
+                return false;
             }
 
-            return LoadoutSecureGrid.DistinctItemCount < Math.Max(1, SecureContainerCapacity);
+            return LoadoutSecureGrid.CanAutoAdd(def.Id, quantity, _config, attachments);
         }
 
         private bool CanPlaceOrMergeInGrid(InventoryGrid grid, string itemId, int quantity, int x, int y, bool rotated)
@@ -1604,8 +1664,8 @@ namespace ZSE.Core.Simulation
                 StashGrid = new InventoryGrid(targetStashW, targetStashH);
             }
 
-            LoadoutBackpackGrid = new InventoryGrid(BackpackGridWidth, BackpackGridHeight);
-            LoadoutSecureGrid = new InventoryGrid(SecureGridWidth, SecureGridHeight);
+            LoadoutBackpackGrid = InventoryGrid.CreateUnlimitedList();
+            LoadoutSecureGrid = InventoryGrid.CreateFixedEntryList(Math.Max(1, SecureContainerCapacity));
 
             Stash.Clear();
             if (stash != null)
@@ -1645,6 +1705,10 @@ namespace ZSE.Core.Simulation
                 throw new ArgumentNullException(nameof(record));
             }
 
+            int migratedSecureCapacity = record.SchemaVersion < 8 && record.SecureContainerCapacity < 3
+                ? Math.Max(3, _config.SecureContainerCapacity)
+                : Math.Max(1, record.SecureContainerCapacity);
+
             RestoreFromSave(
                 record.Credits,
                 record.Xp,
@@ -1652,7 +1716,7 @@ namespace ZSE.Core.Simulation
                 record.RaidsExtracted,
                 record.RaidsDied,
                 record.IsInfectedInHub,
-                record.SecureContainerCapacity,
+                migratedSecureCapacity,
                 record.Stash,
                 record.StashGridPlacements,
                 record.BackpackGridWidth,
@@ -1816,7 +1880,33 @@ namespace ZSE.Core.Simulation
 
             if (record.LoadoutSecurePlacements != null && record.LoadoutSecurePlacements.Count > 0)
             {
-                LoadoutSecureGrid.ImportPlacements(record.LoadoutSecurePlacements, null, _config);
+                LoadoutSecureGrid.Clear();
+                for (int i = 0; i < record.LoadoutSecurePlacements.Count; i++)
+                {
+                    GridPlacementSaveData entry = record.LoadoutSecurePlacements[i];
+                    if (string.IsNullOrWhiteSpace(entry.ItemId) || entry.Quantity <= 0)
+                    {
+                        continue;
+                    }
+
+                    string itemId = entry.ItemId.Trim();
+                    bool isRaidOnly = _config.TryGetItem(itemId, out ItemDefinition entryDef) && entryDef.IsRaidOnlyItem;
+                    int maxStack = entryDef != null ? Math.Max(1, entryDef.MaxStack) : 1;
+                    int remaining = entry.Quantity;
+                    while (remaining > 0)
+                    {
+                        int chunk = Math.Min(maxStack, remaining);
+                        if (!isRaidOnly &&
+                            LoadoutSecureGrid.TryPlaceNew(itemId, chunk, 0, 0, false, _config, out _, entry.Attachments))
+                        {
+                            remaining -= chunk;
+                            continue;
+                        }
+
+                        LoadoutBackpackGrid.TryAutoAdd(itemId, chunk, _config, entry.Attachments);
+                        remaining -= chunk;
+                    }
+                }
             }
 
             SetSelectedMeleeWeapon(record.LastLoadout.MeleeWeaponId);

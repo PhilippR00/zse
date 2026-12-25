@@ -57,11 +57,6 @@ namespace ZSE.Tests.PlayMode
             survival.SetVitalsForTesting(hunger: 35f, thirst: 30f, bleedStacks: 1);
             survival.Tick(0.1, session, combat, infection);
 
-            overlay.RotateItemRequested += (inSec, instId) =>
-            {
-                session.TryRotateRaidItem(inSec, instId);
-                overlay.ApplyState(session, combat, infection, survival);
-            };
             overlay.TransferItemRequested += (instId, fromSec, tx, ty, rot) =>
             {
                 session.TryTransferRaidItem(instId, fromSec, tx, ty, rot);
@@ -83,38 +78,31 @@ namespace ZSE.Tests.PlayMode
             overlay.ApplyState(session, combat, infection, survival);
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
 
-            // 1. Find loot_med_kit (2x1) in backpack, select & rotate via UI button -> becomes 1x2!
+            // 1. Find loot_med_kit in weight-based list backpack and confirm legacy rotate/size elements are removed.
             GridItemPlacement medkit = FindPlacement(session.CurrentRaid.BackpackGrid, "loot_med_kit");
             Assert.That(medkit, Is.Not.Null);
-            Assert.That(medkit.Width, Is.EqualTo(2));
-            Assert.That(medkit.Height, Is.EqualTo(1));
+            Assert.That(rootVisualElement.Q("inv-btn-rotate"), Is.Null);
+            Assert.That(rootVisualElement.Q("inv-inspect-size"), Is.Null);
+            Assert.That(rootVisualElement.Q<Label>("inv-inspect-qty"), Is.Not.Null);
 
-            Button medkitTile = rootVisualElement.Q<Button>("grid-item-bp-" + medkit.InstanceId);
-            Assert.That(medkitTile, Is.Not.Null);
-            Assert.That(medkitTile.layout.width, Is.GreaterThan(0f));
-            ClickButton(medkitTile);
+            Button medkitRow = rootVisualElement.Q<Button>("list-item-bp-" + medkit.InstanceId);
+            Assert.That(medkitRow, Is.Not.Null);
+            Assert.That(medkitRow.layout.width, Is.GreaterThan(0f));
+            ClickButton(medkitRow);
             simulate.FrameUpdate();
 
-            Button rotateBtn = rootVisualElement.Q<Button>("inv-btn-rotate");
-            Assert.That(rotateBtn.enabledSelf, Is.True);
-            ClickButton(rotateBtn);
-            simulate.FrameUpdate();
-
-            Assert.That(medkit.IsRotated, Is.True);
-            Assert.That(medkit.Width, Is.EqualTo(1));
-            Assert.That(medkit.Height, Is.EqualTo(2));
-
-            // 2. Transfer medkit into 2x2 Secure Container (already holds 1x1 antidote -> 1x2 fits!)
+            // 2. Transfer medkit into 3-entry Secure Container (already holds antidote -> 2 / 3 ITEMS!)
             Button transferBtn = rootVisualElement.Q<Button>("inv-btn-transfer");
             ClickButton(transferBtn);
             simulate.FrameUpdate();
             Assert.That(session.CurrentRaid.SecureGrid.GetCount("loot_med_kit"), Is.EqualTo(1));
             Assert.That(session.CurrentRaid.BackpackGrid.GetCount("loot_med_kit"), Is.EqualTo(0));
+            Assert.That(rootVisualElement.Q<Label>("inv-secure-cells").text, Does.Contain("2 / 3 ITEMS"));
 
             // 3. Use bandage from backpack -> stops bleeding!
             GridItemPlacement bandage = FindPlacement(session.CurrentRaid.BackpackGrid, "med_bandage");
             Assert.That(bandage, Is.Not.Null);
-            ClickButton(rootVisualElement.Q<Button>("grid-item-bp-" + bandage.InstanceId));
+            ClickButton(rootVisualElement.Q<Button>("list-item-bp-" + bandage.InstanceId));
             simulate.FrameUpdate();
             Assert.That(survival.IsBleeding, Is.True);
 
@@ -126,7 +114,7 @@ namespace ZSE.Tests.PlayMode
             float hungerBefore = survival.Hunger;
             GridItemPlacement food = FindPlacement(session.CurrentRaid.BackpackGrid, "loot_canned_food");
             Assert.That(food, Is.Not.Null);
-            ClickButton(rootVisualElement.Q<Button>("grid-item-bp-" + food.InstanceId));
+            ClickButton(rootVisualElement.Q<Button>("list-item-bp-" + food.InstanceId));
             simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("inv-btn-use"));
             simulate.FrameUpdate();
@@ -136,7 +124,7 @@ namespace ZSE.Tests.PlayMode
             float weightBeforeDrop = survival.CurrentCarryWeightKg;
             GridItemPlacement water = FindPlacement(session.CurrentRaid.BackpackGrid, "loot_water_bottle");
             Assert.That(water, Is.Not.Null);
-            ClickButton(rootVisualElement.Q<Button>("grid-item-bp-" + water.InstanceId));
+            ClickButton(rootVisualElement.Q<Button>("list-item-bp-" + water.InstanceId));
             simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("inv-btn-drop"));
             simulate.FrameUpdate();
@@ -296,15 +284,17 @@ namespace ZSE.Tests.PlayMode
 
             ScrollView stashScroll = hubUi.Root.Q<ScrollView>("stash-scroll");
             VisualElement stashList = hubUi.Root.Q("stash-list");
-            VisualElement bpGrid = hubUi.Root.Q("hub-backpack-grid-frame");
-            VisualElement secGrid = hubUi.Root.Q("hub-secure-grid-frame");
+            VisualElement bpList = hubUi.Root.Q("hub-backpack-list");
+            VisualElement secList = hubUi.Root.Q("hub-secure-list");
             Assert.That(stashScroll, Is.Not.Null, "Stash scroll view must remain present (Issue #41).");
             Assert.That(stashList, Is.Not.Null, "Stash item list must remain present (Issue #41).");
             Assert.That(stashList.childCount, Is.GreaterThan(0), "Stash item list must render item cards (Issue #41).");
-            Assert.That(bpGrid, Is.Not.Null);
-            Assert.That(secGrid, Is.Not.Null);
-            Assert.That(bpGrid.childCount, Is.GreaterThan(0), "Hub Backpack grid preview must render cells & items.");
-            Assert.That(secGrid.childCount, Is.GreaterThan(0), "Hub Secure Container grid preview must render cells & items.");
+            Assert.That(hubUi.Root.Q("hub-backpack-grid-frame"), Is.Null, "Legacy Hub Backpack 2D grid must be removed (Issue #112).");
+            Assert.That(hubUi.Root.Q("hub-secure-grid-frame"), Is.Null, "Legacy Hub Secure 2D grid must be removed (Issue #112).");
+            Assert.That(bpList, Is.Not.Null, "Hub Backpack vertical list must exist (Issue #112).");
+            Assert.That(secList, Is.Not.Null, "Hub Secure vertical list must exist (Issue #112).");
+            Assert.That(bpList.childCount, Is.GreaterThan(0), "Hub Backpack list must render entries/placeholder.");
+            Assert.That(secList.childCount, Is.GreaterThan(0), "Hub Secure Container list must render 3-slot entries.");
             Assert.That(GameObject.Find("HubSurvivorHero"), Is.Not.Null, "3D Survivor Showcase must stay intact.");
 
             // 2. Deploy to Map01_Lindenstrasse via EINSATZ tab (Issue #13: single deploy button) -> verify InventoryOverlay, Survival, and 10-building loot pool coverage

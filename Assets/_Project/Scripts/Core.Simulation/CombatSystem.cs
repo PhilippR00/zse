@@ -726,6 +726,73 @@ namespace ZSE.Core.Simulation
             }
         }
 
+        /// <summary>
+        /// Issue #111: Live in-raid weapon attachment update on the active firearm without resetting HP,
+        /// stamina, timers, or active weapon slot. Cancels active reloads if magazine capacity or slot changes,
+        /// returns overflow rounds losslessly to reserve/backpack, and syncs ammo against BackpackGrid.
+        /// </summary>
+        public void UpdateActiveFirearmAttachmentsInRaid(
+            ActiveRaidLoadout loadout,
+            WeaponCatalogConfig weaponCatalog,
+            out int magOverflowRounds,
+            out bool reloadCancelled)
+        {
+            magOverflowRounds = 0;
+            reloadCancelled = false;
+
+            if (loadout == null || !loadout.HasFirearm)
+            {
+                return;
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalog ?? _weaponCatalog ?? WeaponCatalogConfig.Default();
+            int oldMagCap = ActiveFirearmMagazineCapacity;
+            WeaponAttachmentFlags oldMagSlotFlag = catalog.GetMountedFlagInSlot(_baseFirearmStats.Attachments, WeaponModSlot.Magazine);
+
+            if (catalog.TryGetWeapon(loadout.FirearmWeaponId, out WeaponDefinition firearmDef))
+            {
+                _weaponCatalog = catalog;
+                _firearmFromCatalog = true;
+                _baseFirearmStats = catalog.BuildWeaponStatsSnapshot(firearmDef.WeaponId, loadout.FirearmAttachments);
+                _firearmDisplayName = firearmDef.DisplayName;
+            }
+            else
+            {
+                _firearmFromCatalog = false;
+                _baseFirearmStats = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Firearm, loadout.FirearmAttachments);
+                _firearmDisplayName = Config.FirearmDisplayName;
+            }
+
+            RebuildEffectiveWeaponStats();
+
+            int newMagCap = ActiveFirearmMagazineCapacity;
+            WeaponAttachmentFlags newMagSlotFlag = catalog.GetMountedFlagInSlot(_baseFirearmStats.Attachments, WeaponModSlot.Magazine);
+            bool magChanged = newMagCap != oldMagCap || newMagSlotFlag != oldMagSlotFlag;
+
+            if (magChanged && IsReloading)
+            {
+                CancelReload();
+                reloadCancelled = true;
+            }
+
+            if (AmmoInMagazine > newMagCap)
+            {
+                magOverflowRounds = AmmoInMagazine - newMagCap;
+                AmmoInMagazine = newMagCap;
+                AmmoInReserve += magOverflowRounds;
+            }
+
+            if (!string.IsNullOrWhiteSpace(ActiveAmmoItemId))
+            {
+                if (magOverflowRounds > 0)
+                {
+                    loadout.EnsureBackpackAmmoAtLeast(ActiveAmmoItemId, TotalAmmo);
+                }
+
+                SyncAmmoFromBackpackCount(loadout.BackpackGrid.GetCount(ActiveAmmoItemId));
+            }
+        }
+
         public WeaponStatsSnapshot GetWeaponStatsSnapshot(ActiveWeaponSlot slot)
         {
             return slot == ActiveWeaponSlot.Firearm ? _firearmStats : _meleeStats;

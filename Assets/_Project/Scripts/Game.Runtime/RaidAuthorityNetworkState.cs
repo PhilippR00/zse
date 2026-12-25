@@ -2813,6 +2813,24 @@ namespace ZSE.Game.Runtime
                 previousWeaponPlacedInGrid);
         }
 
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientUpdateFirearmAttachmentsServerRpc(
+            ushort attachmentFlags,
+            int totalBackpackAmmo,
+            RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (_coordinator == null || (NetworkManager != null && senderId == NetworkManager.LocalClientId))
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientFirearmAttachmentsUpdateOnHost(
+                senderId,
+                (WeaponAttachmentFlags)attachmentFlags,
+                totalBackpackAmmo);
+        }
+
         public bool ValidateClientLootRequestOnServer(ulong senderId, Vector3 claimedPosition, out Vector3 authoritativePos)
         {
             authoritativePos = Vector3.zero;

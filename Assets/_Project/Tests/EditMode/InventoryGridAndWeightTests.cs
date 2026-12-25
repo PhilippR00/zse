@@ -105,10 +105,9 @@ namespace ZSE.Tests.EditMode
 
             Assert.That(session.TryStartRaid(loadout), Is.True);
             ActiveRaidLoadout raid = session.CurrentRaid;
-            Assert.That(raid.BackpackGrid.Width, Is.EqualTo(6));
-            Assert.That(raid.BackpackGrid.Height, Is.EqualTo(5));
-            Assert.That(raid.SecureGrid.Width, Is.EqualTo(2));
-            Assert.That(raid.SecureGrid.Height, Is.EqualTo(2));
+            Assert.That(raid.BackpackGrid.StorageMode, Is.EqualTo(InventoryStorageMode.UnlimitedList));
+            Assert.That(raid.SecureGrid.StorageMode, Is.EqualTo(InventoryStorageMode.FixedEntryList));
+            Assert.That(raid.SecureGrid.MaxEntries, Is.EqualTo(3));
 
             float startWeight = raid.ComputeTotalCarriedWeightKg(cfg);
             // 4.2 base + 1.80 crowbar + 1.15 pistol + 24*0.015 (0.36) + 0.25 antidote + 0.15 bandage + 0.45 food + 0.65 water = 9.01 kg

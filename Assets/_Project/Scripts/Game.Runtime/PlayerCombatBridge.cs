@@ -724,6 +724,21 @@ namespace ZSE.Game.Runtime
             SyncWeaponVisuals();
         }
 
+        /// <summary>
+        /// Issue #111: Forces full 3D attachment, ADS sight-pivot, VerticalGrip-IK, muzzle tip,
+        /// tactical light, and HUD refresh after attaching/detaching/swapping a mod on the active firearm
+        /// (even when the FirearmWeaponId itself did not change).
+        /// </summary>
+        public void RefreshActiveFirearmAttachmentsAfterModding()
+        {
+            EnsureInitialized();
+            _hasComputedAdsPivotLocalPos = false;
+            _clientBurstShotsRemaining = 0;
+            ClearMountedAttachments();
+            SyncWeaponVisuals();
+            UpdateAimDownSights(0f);
+        }
+
         public void ApplyProgressionModifiers(PlayerProgressionModifiers modifiers)
         {
             EnsureInitialized();
