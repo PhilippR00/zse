@@ -2953,9 +2953,9 @@ namespace ZSE.Game.Runtime
             if (usePistolHandPose)
             {
                 // MX_Raider_Pistol_Shoot (AC_Raider_Firearm / Scout) on world-aligned T-pose Anchor_Hand_R:
-                // Anchor_Hand_R already faces +Z forward during the pistol shoot pose.
+                // Measured barrel +Z -> (0, 0, +1.00) and top rail +Y -> (0, +1.00, 0) at Euler(103.2, 0, 0).
                 handPos = Vector3.zero;
-                handEuler = Vector3.zero;
+                handEuler = new Vector3(103.2f, 0.0f, 0.0f);
             }
             else
             {
