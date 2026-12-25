@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_Char_V3_RaiderLeader_Head
+  m_Shader: {fileID: 4800000, guid: 70e58a4d2ab86a64c81be88074550821, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _CHAR_MODE_SKIN
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: d99071930fcc7c94bb1671509fa12b45, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: e8a50b078155bb0468a77d98b9caa481, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailBumpMap:
+        m_Texture: {fileID: 2800000, guid: 11aee4fba7f65f34bb5df25d53e1ea6e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EmissionMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 79bad4a06c5758d44902ebd50e06a867, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ZoneMaskMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlbedoGain: 1.08
+    - _BloodAmount: 0
+    - _BumpScale: 0.45
+    - _Cull: 2
+    - _Cutoff: 0.25
+    - _DetailBumpScale: 0.09
+    - _DetailTiling: 24
+    - _DirtAmount: 0
+    - _HairRootShadow: 0.35
+    - _HairSpecStrength: 0.32
+    - _MetallicScale: 1
+    - _OcclusionStrength: 0.52
+    - _SheenStrength: 0.32
+    - _SmoothnessScale: 1
+    - _SssStrength: 0.42
+    - _UseZoneMask: 0
+    m_Colors:
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _BloodColor: {r: 0.23999995, g: 0.022, b: 0.018, a: 1}
+    - _DirtColor: {r: 0.19999996, g: 0.16999996, b: 0.13999996, a: 1}
+    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _PatchColor: {r: 1, g: 1, b: 1, a: 1}
+    - _SecondaryTint: {r: 1, g: 1, b: 1, a: 1}
+    - _SheenColor: {r: 0.74, g: 0.72, b: 0.68, a: 1}
+    - _SssColor: {r: 0.86, g: 0.31, b: 0.19, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

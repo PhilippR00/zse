@@ -57,6 +57,11 @@ _FONT_5X7 = {
     " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"],
     "/": ["00001", "00010", "00010", "00100", "01000", "01000", "10000"],
     "-": ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
+    "+": ["00000", "00100", "00100", "11111", "00100", "00100", "00000"],
+    "_": ["00000", "00000", "00000", "00000", "00000", "00000", "11111"],
+    "(": ["00010", "00100", "01000", "01000", "01000", "00100", "00010"],
+    ")": ["01000", "00100", "00010", "00010", "00010", "00100", "01000"],
+    "|": ["00100", "00100", "00100", "00100", "00100", "00100", "00100"],
     ".": ["00000", "00000", "00000", "00000", "00000", "01100", "01100"],
     ":": ["00000", "01100", "01100", "00000", "01100", "01100", "00000"],
 }
@@ -381,8 +386,8 @@ def render_character_lookdev_sheet(
     return rendered_paths
 
 
-def _wire_imported_zombie_materials_for_lookdev(tex_dir):
-    """Wires baked v3 PNG textures onto imported FBX materials so Cycles LookDev matches Unity URP."""
+def _wire_imported_v3_materials_for_lookdev(tex_dir):
+    """Wires baked v3 PNG textures onto imported FBX materials (Viktor, Zombies, Raiders) so Cycles LookDev matches Unity URP."""
     def _load_img(p, cs):
         if not p or not os.path.isfile(p):
             return None
@@ -399,7 +404,7 @@ def _wire_imported_zombie_materials_for_lookdev(tex_dir):
 
     for mat in list(bpy.data.materials):
         mname = mat.name.split(".")[0]
-        if not mname.startswith("Mat_Char_V3_"):
+        if not (mname.startswith("Mat_Char_V3_") or mname == "Mat_Char_LampEmissive"):
             continue
         mat.use_nodes = True
         nt = mat.node_tree
@@ -411,6 +416,15 @@ def _wire_imported_zombie_materials_for_lookdev(tex_dir):
 
         if mname == "Mat_Char_V3_Zombie_Eye":
             im = _load_img(os.path.join(tex_dir, "T_Char_Eye_Zombie_Albedo.png"), "sRGB")
+            if im:
+                t = nt.nodes.new("ShaderNodeTexImage")
+                t.image = im
+                nt.links.new(tc.outputs["UV"], t.inputs["Vector"])
+                nt.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = 0.08
+            continue
+        if mname in ("Mat_Char_V3_Raider_Eye", "Mat_Char_V3_Viktor_Eye"):
+            im = _load_img(os.path.join(tex_dir, "T_Char_Eye_Viktor_Albedo.png"), "sRGB")
             if im:
                 t = nt.nodes.new("ShaderNodeTexImage")
                 t.image = im
@@ -433,6 +447,24 @@ def _wire_imported_zombie_materials_for_lookdev(tex_dir):
             bsdf.inputs["Alpha"].default_value = 0.30
             if "IOR" in bsdf.inputs:
                 bsdf.inputs["IOR"].default_value = 1.58
+            continue
+        if mname == "Mat_Char_V3_RaiderLens":
+            bsdf.inputs["Base Color"].default_value = (0.08, 0.11, 0.14, 1.0)
+            bsdf.inputs["Metallic"].default_value = 0.22
+            bsdf.inputs["Roughness"].default_value = 0.09
+            bsdf.inputs["Alpha"].default_value = 0.54
+            if "IOR" in bsdf.inputs:
+                bsdf.inputs["IOR"].default_value = 1.56
+            if "Coat Weight" in bsdf.inputs:
+                bsdf.inputs["Coat Weight"].default_value = 0.65
+            continue
+        if mname in ("Mat_Char_V3_RaiderLamp", "Mat_Char_LampEmissive"):
+            bsdf.inputs["Base Color"].default_value = (1.0, 0.90, 0.68, 1.0)
+            bsdf.inputs["Roughness"].default_value = 0.08
+            if "Emission Color" in bsdf.inputs:
+                bsdf.inputs["Emission Color"].default_value = (1.0, 0.88, 0.62, 1.0)
+            if "Emission Strength" in bsdf.inputs:
+                bsdf.inputs["Emission Strength"].default_value = 8.5
             continue
 
         # Mat_Char_V3_<Short>_{Head,Outfit,Hair}
@@ -482,6 +514,11 @@ def _wire_imported_zombie_materials_for_lookdev(tex_dir):
             nm.inputs["Strength"].default_value = 0.92 if mname.endswith("_Head") else 1.08
             nt.links.new(t_n.outputs["Color"], nm.inputs["Color"])
             nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+def _wire_imported_zombie_materials_for_lookdev(tex_dir):
+    """Backwards-compatible alias forwarding to _wire_imported_v3_materials_for_lookdev."""
+    return _wire_imported_v3_materials_for_lookdev(tex_dir)
 
 
 def render_zombies_v3_lookdev_lineup(fbx_dir, out_png, tex_dir=None, samples=28):
@@ -727,3 +764,450 @@ def render_zombies_v3_lookdev_lineup(fbx_dir, out_png, tex_dir=None, samples=28)
 def render_zombies_v3_lineup(fbx_dir, out_png, samples=28):
     """Public alias invoking read-only render_zombies_v3_lookdev_lineup."""
     return render_zombies_v3_lookdev_lineup(fbx_dir, out_png, samples=samples)
+
+
+def render_raiders_v3_lookdev_lineup(fbx_dir, out_png, tex_dir=None, samples=28):
+    """
+    Read-only studio LookDev showcase importing all 4 exported Raiders v3 FBXs:
+      - Row 0: All 4 Raiders Front (Scout 1.72m, Breacher 1.81m, Marksman 1.83m, Leader 1.88m)
+      - Row 1: All 4 Raiders 3/4 view
+      - Row 2: All 4 Raiders Back view
+      - Row 3: All 4 Face/Gear close-ups (Cap+HalfMask, FM12 GasMask, Cap+Goggles+Beard+Scarf, FASTHelmet+Balaclava+Radio)
+      - Row 4: LOD0/LOD1/LOD2 strip for Breacher & Leader (plus tri labels)
+    Strictly read-only (ZERO export calls!).
+    """
+    abs_fbx_dir = os.path.abspath(fbx_dir)
+    abs_out_png = os.path.abspath(out_png)
+    os.makedirs(os.path.dirname(abs_out_png), exist_ok=True)
+    if tex_dir is None:
+        tex_dir = os.path.abspath(os.path.join(abs_fbx_dir, "..", "..", "Textures", "Characters"))
+
+    roster = [
+        ("Scout",    "Char_Raider_Scout.fbx",    1.72, "CAP+HALFMASK"),
+        ("Breacher", "Char_Raider_Breacher.fbx", 1.81, "FM12 GASMASK"),
+        ("Marksman", "Char_Raider_Marksman.fbx", 1.83, "CAP+GOGGLES+BEARD+SCARF"),
+        ("Leader",   "Char_Raider_Leader.fbx",   1.88, "FAST+BALACLAVA+RADIO"),
+    ]
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    temp_objs, world, fmat, cam_obj, cam_data, prev_state = _setup_studio_lighting(scene)
+    scene.cycles.samples = int(samples)
+
+    floor = bpy.data.objects.get("_V3StudioFloor")
+    if floor is not None:
+        floor.scale = (3.4, 2.2, 1.0)
+
+    loaded = []
+    spacing = 1.38
+    x_start = -0.5 * (len(roster) - 1) * spacing
+
+    for idx, (short, fbx_file, h_m, gear_lbl) in enumerate(roster):
+        fp = os.path.join(abs_fbx_dir, fbx_file)
+        if not os.path.isfile(fp):
+            print(f"[LOOKDEV WARN] Missing {fp}")
+            continue
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.fbx(filepath=fp)
+        added = [o for o in bpy.data.objects if o not in before]
+        root_x = x_start + idx * spacing
+
+        rig = next((o for o in added if o.type == "ARMATURE"), None)
+        meshes = [o for o in added if o.type == "MESH"]
+        lod0 = [m for m in meshes if "_LOD1" not in m.name and "_LOD2" not in m.name]
+        lod1 = next((m for m in meshes if "_LOD1" in m.name), None)
+        lod2 = next((m for m in meshes if "_LOD2" in m.name), None)
+
+        for o in added:
+            if o.parent is None:
+                o.location.x += root_x
+        if rig is None:
+            for m in meshes:
+                m.location.x += root_x
+
+        loaded.append({
+            "short": short,
+            "height": h_m,
+            "gear_lbl": gear_lbl,
+            "x": root_x,
+            "rig": rig,
+            "lod0": lod0,
+            "lod1": lod1,
+            "lod2": lod2,
+            "all_meshes": meshes,
+        })
+
+    _wire_imported_v3_materials_for_lookdev(tex_dir)
+    bpy.context.view_layer.update()
+
+    def _set_vis(item, mode):
+        for m in item["lod0"]:
+            m.hide_render = mode not in ("LOD0",)
+        if item["lod1"] is not None:
+            item["lod1"].hide_render = (mode != "LOD1")
+        if item["lod2"] is not None:
+            item["lod2"].hide_render = (mode != "LOD2")
+
+    def _solo(target_item):
+        for other in loaded:
+            for m in other["all_meshes"]:
+                m.hide_render = (other is not target_item)
+
+    def _show_all_lod0():
+        for it in loaded:
+            _set_vis(it, "LOD0")
+
+    def _set_expr(item, angry=0.0):
+        for m in item["lod0"]:
+            if m.data.shape_keys and "BrowAngry" in m.data.shape_keys.key_blocks:
+                m.data.shape_keys.key_blocks["BrowAngry"].value = float(angry)
+
+    tmp_dir = os.path.join(os.path.dirname(abs_out_png), "_tmp_raiders_lineup")
+    os.makedirs(tmp_dir, exist_ok=True)
+    tmp_files = []
+
+    def _render_tile(tag, loc, target, lens, rx, ry):
+        scene.render.resolution_x = rx
+        scene.render.resolution_y = ry
+        cam_data.lens = lens
+        cam_obj.location = Vector(loc)
+        cam_obj.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+        p = os.path.join(tmp_dir, f"{tag}.png")
+        scene.render.filepath = p
+        bpy.ops.render.render(write_still=True)
+        tmp_files.append(p)
+        return _load_and_fit(p, rx, ry)
+
+    sheet_w = 2400
+    row0_h = 780
+    row1_h = 560
+    row2_h = 560
+    row3_h = 460
+    row4_h = 480
+    sheet_h = row0_h + row1_h + row2_h + row3_h + row4_h
+    sheet = np.empty((sheet_h, sheet_w, 4), dtype=np.float32)
+    sheet[:, :, 0] = 0.06
+    sheet[:, :, 1] = 0.07
+    sheet[:, :, 2] = 0.08
+    sheet[:, :, 3] = 1.0
+
+    y_r4 = 0
+    y_r3 = y_r4 + row4_h
+    y_r2 = y_r3 + row3_h
+    y_r1 = y_r2 + row2_h
+    y_r0 = y_r1 + row1_h
+
+    key_l = bpy.data.objects.get("_V3Key")
+    fill_l = bpy.data.objects.get("_V3Fill")
+    rim_l = bpy.data.objects.get("_V3Rim")
+
+    def _aim_lights(cx, cz, dist_scale=1.0, energy_scale=1.0):
+        if key_l:
+            key_l.location = Vector((cx + 1.65 * dist_scale, -2.35 * dist_scale, cz + 1.15 * dist_scale))
+            key_l.data.energy = 240.0 * energy_scale
+            key_l.data.size = 1.6 * dist_scale
+            key_l.rotation_euler = (Vector((cx, 0.0, cz)) - key_l.location).to_track_quat("-Z", "Y").to_euler()
+        if fill_l:
+            fill_l.location = Vector((cx - 1.95 * dist_scale, -1.85 * dist_scale, cz + 0.35 * dist_scale))
+            fill_l.data.energy = 115.0 * energy_scale
+            fill_l.data.size = 1.9 * dist_scale
+            fill_l.rotation_euler = (Vector((cx, 0.0, cz)) - fill_l.location).to_track_quat("-Z", "Y").to_euler()
+        if rim_l:
+            rim_l.location = Vector((cx - 0.9 * dist_scale, 2.25 * dist_scale, cz + 1.25 * dist_scale))
+            rim_l.data.energy = 195.0 * energy_scale
+            rim_l.data.size = 1.5 * dist_scale
+            rim_l.rotation_euler = (Vector((cx, 0.0, cz)) - rim_l.location).to_track_quat("-Z", "Y").to_euler()
+
+    try:
+        # ROW 0: All 4 Raiders Front side-by-side (native height 1.72m - 1.88m)
+        _show_all_lod0()
+        for it in loaded:
+            _set_expr(it, 0.25)
+        if key_l:
+            key_l.location = Vector((2.2, -4.6, 3.0))
+            key_l.data.energy = 580.0
+            key_l.data.size = 3.2
+            key_l.rotation_euler = (Vector((0.0, 0.0, 0.98)) - key_l.location).to_track_quat("-Z", "Y").to_euler()
+        if fill_l:
+            fill_l.location = Vector((-2.8, -4.2, 2.0))
+            fill_l.data.energy = 320.0
+            fill_l.data.size = 3.2
+            fill_l.rotation_euler = (Vector((0.0, 0.0, 0.98)) - fill_l.location).to_track_quat("-Z", "Y").to_euler()
+        if rim_l:
+            rim_l.location = Vector((0.0, 4.4, 2.9))
+            rim_l.data.energy = 520.0
+            rim_l.data.size = 3.8
+            rim_l.rotation_euler = (Vector((0.0, 0.0, 1.05)) - rim_l.location).to_track_quat("-Z", "Y").to_euler()
+
+        r0 = _render_tile("row0_front", (0.0, -8.65, 1.12), (0.0, 0.0, 0.96), 45.0, sheet_w, row0_h)
+        _stamp_label(r0, "RAIDERS V3 FRONT (1.72M - 1.88M)  SCOUT  |  BREACHER  |  MARKSMAN  |  LEADER", x0=18, y_top=12, scale=2)
+        r0_horiz = 8.65 * (36.0 / 45.0)
+        for it in loaded:
+            tx = int(sheet_w * (0.5 + it["x"] / r0_horiz)) - 90
+            _stamp_label(r0, f"{it['short']} {it['height']:.2f}M", x0=max(8, min(sheet_w - 220, tx)), y_top=row0_h - 34, scale=2)
+        sheet[y_r0 : y_r0 + row0_h, :, :] = r0
+
+        cw4 = sheet_w // 4
+        # ROW 1: All 4 Raiders 3/4 view (solo per cell for crisp unobstructed silhouette)
+        for idx, it in enumerate(loaded):
+            _solo(it)
+            _set_vis(it, "LOD0")
+            _set_expr(it, 0.35)
+            mid_z = 0.50 * it["height"]
+            _aim_lights(it["x"], mid_z, dist_scale=1.05, energy_scale=1.15)
+            tile = _render_tile(
+                f"q34_{it['short']}",
+                (it["x"] + 1.65, -2.65, mid_z + 0.10),
+                (it["x"], 0.0, mid_z),
+                44.0,
+                cw4,
+                row1_h,
+            )
+            l0_tris = _count_tris(it["lod0"])
+            _stamp_label(tile, f"3/4 {it['short']} {l0_tris / 1000.0:.1f}K", x0=10, y_top=10, scale=2)
+            sheet[y_r1 : y_r1 + row1_h, idx * cw4 : (idx + 1) * cw4, :] = tile
+
+        # ROW 2: All 4 Raiders Back view
+        for idx, it in enumerate(loaded):
+            _solo(it)
+            _set_vis(it, "LOD0")
+            mid_z = 0.50 * it["height"]
+            if key_l:
+                key_l.location = Vector((it["x"] + 1.6, 2.7, mid_z + 1.15))
+                key_l.data.energy = 260.0
+                key_l.data.size = 1.6
+                key_l.rotation_euler = (Vector((it["x"], 0.0, mid_z)) - key_l.location).to_track_quat("-Z", "Y").to_euler()
+            if fill_l:
+                fill_l.location = Vector((it["x"] - 1.9, 2.2, mid_z + 0.35))
+                fill_l.data.energy = 140.0
+                fill_l.data.size = 1.8
+                fill_l.rotation_euler = (Vector((it["x"], 0.0, mid_z)) - fill_l.location).to_track_quat("-Z", "Y").to_euler()
+            if rim_l:
+                rim_l.location = Vector((it["x"], -2.4, mid_z + 1.0))
+                rim_l.data.energy = 180.0
+                rim_l.rotation_euler = (Vector((it["x"], 0.0, mid_z)) - rim_l.location).to_track_quat("-Z", "Y").to_euler()
+            tile = _render_tile(
+                f"back_{it['short']}",
+                (it["x"] + 0.45, 3.15, mid_z + 0.14),
+                (it["x"], 0.04, mid_z + 0.02),
+                44.0,
+                cw4,
+                row2_h,
+            )
+            _stamp_label(tile, f"BACK {it['short']}", x0=10, y_top=10, scale=2)
+            sheet[y_r2 : y_r2 + row2_h, idx * cw4 : (idx + 1) * cw4, :] = tile
+
+        # ROW 3: All 4 Face/Gear close-ups
+        for idx, it in enumerate(loaded):
+            _solo(it)
+            _set_vis(it, "LOD0")
+            _set_expr(it, 0.55)
+            hz = it["height"] * 0.895
+            if it["rig"] and "mixamorig:LeftEye" in it["rig"].data.bones:
+                hz = it["rig"].location.z + it["rig"].data.bones["mixamorig:LeftEye"].head_local.z
+            _aim_lights(it["x"], hz - 0.05, dist_scale=0.68, energy_scale=0.92)
+            tile = _render_tile(
+                f"close_{it['short']}",
+                (it["x"] + 0.34, -1.08, hz + 0.04),
+                (it["x"], -0.02, hz - 0.07),
+                56.0,
+                cw4,
+                row3_h,
+            )
+            _stamp_label(tile, f"{it['short']}: {it['gear_lbl']}", x0=8, y_top=10, scale=2)
+            sheet[y_r3 : y_r3 + row3_h, idx * cw4 : (idx + 1) * cw4, :] = tile
+
+        # ROW 4: LOD0 / LOD1 / LOD2 strip for Breacher & Leader
+        r4_specs = []
+        bre_it = next((i for i in loaded if i["short"] == "Breacher"), None)
+        ldr_it = next((i for i in loaded if i["short"] == "Leader"), None)
+        if bre_it:
+            r4_specs.extend([
+                (bre_it, "LOD0", "BREACHER LOD0"),
+                (bre_it, "LOD1", "BREACHER LOD1"),
+                (bre_it, "LOD2", "BREACHER LOD2"),
+            ])
+        if ldr_it:
+            r4_specs.extend([
+                (ldr_it, "LOD0", "LEADER LOD0"),
+                (ldr_it, "LOD1", "LEADER LOD1"),
+                (ldr_it, "LOD2", "LEADER LOD2"),
+            ])
+        if r4_specs:
+            rw = sheet_w // len(r4_specs)
+            for idx, (it, mode, lbl) in enumerate(r4_specs):
+                _solo(it)
+                _set_vis(it, mode)
+                _set_expr(it, 0.0)
+                mid_z = 0.50 * it["height"]
+                _aim_lights(it["x"], mid_z, dist_scale=1.05, energy_scale=1.18)
+                t_tris = _count_tris(it["lod0"] if mode == "LOD0" else ([it["lod1"]] if mode == "LOD1" else [it["lod2"]]))
+                tile = _render_tile(
+                    f"r4_{idx}_{it['short']}_{mode}",
+                    (it["x"] + 0.85, -3.05, mid_z + 0.12),
+                    (it["x"], 0.0, mid_z),
+                    56.0,
+                    rw,
+                    row4_h,
+                )
+                _stamp_label(tile, f"{lbl} {t_tris / 1000.0:.1f}K", x0=8, y_top=10, scale=2)
+                sheet[y_r4 : y_r4 + row4_h, idx * rw : (idx + 1) * rw, :] = tile
+
+        # Crisp slate divider lines between rows
+        for ry_div in (y_r1, y_r2, y_r3, y_r4):
+            if 0 < ry_div < sheet_h:
+                sheet[max(0, ry_div - 2) : min(sheet_h, ry_div + 2), :, :3] = (0.20, 0.23, 0.27)
+        for c in range(1, 4):
+            xs = c * cw4
+            sheet[y_r3 : y_r0, max(0, xs - 2) : min(sheet_w, xs + 2), :3] = (0.20, 0.23, 0.27)
+
+        _save_sheet_rgba(sheet, abs_out_png)
+        print(f"[CHAR V3 LOOKDEV] Raiders v3 lineup saved -> {abs_out_png} ({sheet_w}x{sheet_h})")
+        return abs_out_png
+    finally:
+        for tp in tmp_files:
+            try:
+                if os.path.isfile(tp):
+                    os.remove(tp)
+            except OSError:
+                pass
+        try:
+            os.rmdir(tmp_dir)
+        except OSError:
+            pass
+        _cleanup_studio(scene, temp_objs, world, fmat, prev_state)
+
+
+def render_all_14_characters_v3_lookdev_lineup(fbx_dir, out_png, tex_dir=None, samples=24):
+    """
+    Read-only panoramic studio LookDev lineup importing ALL 14 ZSE v3 characters side-by-side
+    at true native height (Viktor, 3 Walkers, 2 Runners, 4 Specials, 4 Raiders).
+    Strictly read-only (ZERO export calls!).
+    """
+    abs_fbx_dir = os.path.abspath(fbx_dir)
+    abs_out_png = os.path.abspath(out_png)
+    os.makedirs(os.path.dirname(abs_out_png), exist_ok=True)
+    if tex_dir is None:
+        tex_dir = os.path.abspath(os.path.join(abs_fbx_dir, "..", "..", "Textures", "Characters"))
+
+    roster = [
+        ("VIKTOR",    "Char_Survivor_Hub.fbx",          1.80),
+        ("WALKERMA",  "Char_Zombie_Walker_MaleA.fbx",   1.80),
+        ("WALKERFA",  "Char_Zombie_Walker_FemaleA.fbx", 1.68),
+        ("WALKERMB",  "Char_Zombie_Walker_MaleB.fbx",   1.77),
+        ("RUNNERM",   "Char_Zombie_Runner_Male.fbx",    1.75),
+        ("RUNNERF",   "Char_Zombie_Runner_Female.fbx",  1.66),
+        ("HOWLER",    "Char_Zombie_Howler.fbx",         1.72),
+        ("RIOT",      "Char_Zombie_Riot.fbx",           1.84),
+        ("CRAWLER",   "Char_Zombie_Crawler.fbx",        1.62),
+        ("BRUISER",   "Char_Zombie_Bruiser.fbx",        1.96),
+        ("R-SCOUT",   "Char_Raider_Scout.fbx",          1.72),
+        ("R-BREACH",  "Char_Raider_Breacher.fbx",       1.81),
+        ("R-MARKS",   "Char_Raider_Marksman.fbx",       1.83),
+        ("R-LEADER",  "Char_Raider_Leader.fbx",         1.88),
+    ]
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    temp_objs, world, fmat, cam_obj, cam_data, prev_state = _setup_studio_lighting(scene)
+    scene.cycles.samples = int(samples)
+
+    floor = bpy.data.objects.get("_V3StudioFloor")
+    if floor is not None:
+        floor.scale = (6.8, 2.6, 1.0)
+
+    loaded = []
+    spacing = 0.68
+    x_start = -0.5 * (len(roster) - 1) * spacing
+
+    for idx, (short, fbx_file, h_m) in enumerate(roster):
+        fp = os.path.join(abs_fbx_dir, fbx_file)
+        if not os.path.isfile(fp):
+            print(f"[LOOKDEV WARN] Missing {fp}")
+            continue
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.fbx(filepath=fp)
+        added = [o for o in bpy.data.objects if o not in before]
+        root_x = x_start + idx * spacing
+
+        rig = next((o for o in added if o.type == "ARMATURE"), None)
+        meshes = [o for o in added if o.type == "MESH"]
+        lod0 = [m for m in meshes if "_LOD1" not in m.name and "_LOD2" not in m.name]
+        lod1 = [m for m in meshes if "_LOD1" in m.name]
+        lod2 = [m for m in meshes if "_LOD2" in m.name]
+
+        for o in added:
+            if o.parent is None:
+                o.location.x += root_x
+        if rig is None:
+            for m in meshes:
+                m.location.x += root_x
+
+        for m in lod0:
+            m.hide_render = False
+        for m in lod1 + lod2:
+            m.hide_render = True
+
+        loaded.append({"short": short, "height": h_m, "idx": idx, "x": root_x})
+
+    _wire_imported_v3_materials_for_lookdev(tex_dir)
+    bpy.context.view_layer.update()
+
+    key_l = bpy.data.objects.get("_V3Key")
+    fill_l = bpy.data.objects.get("_V3Fill")
+    rim_l = bpy.data.objects.get("_V3Rim")
+    if key_l:
+        key_l.location = Vector((3.8, -8.5, 4.4))
+        key_l.data.energy = 1550.0
+        key_l.data.size = 6.5
+        key_l.rotation_euler = (Vector((0.0, 0.0, 0.98)) - key_l.location).to_track_quat("-Z", "Y").to_euler()
+    if fill_l:
+        fill_l.location = Vector((-4.5, -7.8, 2.8))
+        fill_l.data.energy = 820.0
+        fill_l.data.size = 6.5
+        fill_l.rotation_euler = (Vector((0.0, 0.0, 0.98)) - fill_l.location).to_track_quat("-Z", "Y").to_euler()
+    if rim_l:
+        rim_l.location = Vector((0.0, 7.6, 4.2))
+        rim_l.data.energy = 1150.0
+        rim_l.data.size = 8.0
+        rim_l.rotation_euler = (Vector((0.0, 0.0, 1.05)) - rim_l.location).to_track_quat("-Z", "Y").to_euler()
+
+    sheet_w = 3360
+    sheet_h = 920
+    tmp_p = os.path.join(os.path.dirname(abs_out_png), "_tmp_all14_lineup.png")
+    try:
+        scene.render.resolution_x = sheet_w
+        scene.render.resolution_y = sheet_h
+        cam_data.lens = 40.0
+        cam_dist = 11.4
+        cam_obj.location = Vector((0.0, -cam_dist, 1.24))
+        cam_obj.rotation_euler = (Vector((0.0, 0.0, 0.94)) - cam_obj.location).to_track_quat("-Z", "Y").to_euler()
+        scene.render.filepath = tmp_p
+        bpy.ops.render.render(write_still=True)
+
+        img_arr = _load_and_fit(tmp_p, sheet_w, sheet_h)
+        _stamp_label(
+            img_arr,
+            "ZSE ALL 14 CHARACTERS V3 (NATIVE HEIGHT 1.62M-1.96M)  |  VIKTOR  |  3 WALKERS  |  2 RUNNERS  |  4 SPECIALS  |  4 RAIDERS",
+            x0=20,
+            y_top=14,
+            scale=3,
+        )
+        horiz_span = cam_dist * (36.0 / 40.0)
+        for idx, (short, _, h_m) in enumerate(roster):
+            cx = x_start + idx * spacing
+            lx = int(sheet_w * (0.5 + cx / horiz_span)) - 52
+            lx = max(6, min(sheet_w - 130, lx))
+            _stamp_label(img_arr, f"{short}", x0=lx, y_top=sheet_h - 62, scale=2)
+            _stamp_label(img_arr, f"{h_m:.2f}M", x0=lx, y_top=sheet_h - 32, scale=2)
+
+        _save_sheet_rgba(img_arr, abs_out_png)
+        print(f"[CHAR V3 LOOKDEV] All-14 v3 lineup saved -> {abs_out_png} ({sheet_w}x{sheet_h})")
+        return abs_out_png
+    finally:
+        try:
+            if os.path.isfile(tmp_p):
+                os.remove(tmp_p)
+        except OSError:
+            pass
+        _cleanup_studio(scene, temp_objs, world, fmat, prev_state)

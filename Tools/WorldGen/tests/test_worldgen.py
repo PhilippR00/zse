@@ -278,6 +278,9 @@ class TestWorldGenPipeline(unittest.TestCase):
             "build_suburb_buildings_v3.py",
             "char_phase2b_builders.py",
             "char_v2_zombies.py",
+            "char_v2_raiders.py",
+            "char_v2_pipeline.py",
+            "char_skin_baker.py",
         }
         forbidden_legacy_fbx_exports = {
             "Env_Rowhouse_West.fbx",
@@ -470,9 +473,6 @@ class TestWorldGenPipeline(unittest.TestCase):
 
         # Shared pure helper modules must export 0 FBXs
         self.assertEqual(script_exports.get("blender_common.py"), set())
-        self.assertEqual(script_exports.get("char_skin_baker.py"), set())
-        self.assertEqual(script_exports.get("char_v2_pipeline.py"), set())
-        self.assertEqual(script_exports.get("char_v2_raiders.py"), set())
         self.assertEqual(script_exports.get("char_v3_core.py"), set())
         self.assertEqual(script_exports.get("char_v3_baker.py"), set())
         self.assertEqual(script_exports.get("char_v3_gearkit.py"), set())

@@ -189,47 +189,27 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -6597532663439374636, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+    - target: {fileID: -4845411712397146237, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
       propertyPath: m_RenderingLayerMask
       value: 2
       objectReference: {fileID: 0}
-    - target: {fileID: -6597532663439374636, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+    - target: {fileID: -4845411712397146237, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: -4531897184292103694, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+    - target: {fileID: -2462019592340592156, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
       propertyPath: m_RenderingLayerMask
       value: 2
       objectReference: {fileID: 0}
-    - target: {fileID: -4531897184292103694, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+    - target: {fileID: -2462019592340592156, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: -3053412897371462795, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+    - target: {fileID: -1140186608345262472, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
       propertyPath: m_RenderingLayerMask
       value: 2
       objectReference: {fileID: 0}
-    - target: {fileID: -3053412897371462795, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
-      propertyPath: m_UpdateWhenOffscreen
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -3053412897371462795, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
-      propertyPath: 'm_BlendShapeWeights.Array.data[0]'
-      value: 100
-      objectReference: {fileID: 0}
-    - target: {fileID: -664307271247096523, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
-      propertyPath: m_RenderingLayerMask
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: -664307271247096523, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
-      propertyPath: m_UpdateWhenOffscreen
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -5589440359261009, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
-      propertyPath: m_RenderingLayerMask
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: -5589440359261009, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+    - target: {fileID: -1140186608345262472, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
@@ -237,21 +217,29 @@ PrefabInstance:
       propertyPath: m_Name
       value: Char_Raider_Marksman
       objectReference: {fileID: 0}
-    - target: {fileID: 2375212680650715785, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0.11759166
+    - target: {fileID: 4742473837712756890, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+      propertyPath: m_Size
+      value: 2.0079045
       objectReference: {fileID: 0}
-    - target: {fileID: 2375212680650715785, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0.0014929369
+    - target: {fileID: 4742473837712756890, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+      propertyPath: m_LocalReferencePoint.y
+      value: 0.8749101
       objectReference: {fileID: 0}
-    - target: {fileID: 3266273222767730258, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
-      propertyPath: m_RenderingLayerMask
-      value: 2
+    - target: {fileID: 4742473837712756890, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+      propertyPath: m_LocalReferencePoint.z
+      value: -0.017559826
       objectReference: {fileID: 0}
-    - target: {fileID: 3266273222767730258, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
-      propertyPath: m_UpdateWhenOffscreen
-      value: 1
+    - target: {fileID: 4742473837712756890, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+      propertyPath: m_LODs.Array.data[0].screenRelativeHeight
+      value: 0.14
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+      propertyPath: m_LODs.Array.data[1].screenRelativeHeight
+      value: 0.055
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+      propertyPath: m_LODs.Array.data[2].screenRelativeHeight
+      value: 0.008
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
       propertyPath: m_Controller
@@ -261,29 +249,29 @@ PrefabInstance:
       propertyPath: m_ApplyRootMotion
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 6420385207165447172, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+    - target: {fileID: 7127381647337808818, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
       propertyPath: m_RenderingLayerMask
       value: 2
       objectReference: {fileID: 0}
-    - target: {fileID: 6420385207165447172, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+    - target: {fileID: 7127381647337808818, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 7345357444797489315, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+    - target: {fileID: 7307492886530940195, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
       propertyPath: m_RenderingLayerMask
       value: 2
       objectReference: {fileID: 0}
-    - target: {fileID: 7345357444797489315, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+    - target: {fileID: 7307492886530940195, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 8693087825390753551, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0.11759166
+    - target: {fileID: 8911172402585879322, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 2
       objectReference: {fileID: 0}
-    - target: {fileID: 8693087825390753551, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0.0014929369
+    - target: {fileID: 8911172402585879322, guid: ff562eb6745a7e047a9ea1ffe0f5e97d, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

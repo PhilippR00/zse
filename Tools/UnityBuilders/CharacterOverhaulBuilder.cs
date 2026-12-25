@@ -104,6 +104,59 @@ public static class CharacterOverhaulBuilder
         };
     }
 
+    private struct RaiderV3RoleSpec
+    {
+        public string ShortName;
+        public string PrefabName;
+        public string FbxPath;
+        public RaiderRole Role;
+        public bool HasHair;
+        public string WeaponResourcePath;
+    }
+
+    private static RaiderV3RoleSpec[] GetRaiderV3RoleSpecs()
+    {
+        return new[]
+        {
+            new RaiderV3RoleSpec
+            {
+                ShortName = "RaiderScout",
+                PrefabName = "Raider_Scout",
+                FbxPath = RaiderScoutFbxPath,
+                Role = RaiderRole.Scout,
+                HasHair = true,
+                WeaponResourcePath = "Weapons/World/WP_Smg9mm_World"
+            },
+            new RaiderV3RoleSpec
+            {
+                ShortName = "RaiderBreacher",
+                PrefabName = "Raider_Breacher",
+                FbxPath = RaiderBreacherFbxPath,
+                Role = RaiderRole.Breacher,
+                HasHair = false,
+                WeaponResourcePath = "Weapons/World/WP_Shotgun12g_World"
+            },
+            new RaiderV3RoleSpec
+            {
+                ShortName = "RaiderMarksman",
+                PrefabName = "Raider_Marksman",
+                FbxPath = RaiderMarksmanFbxPath,
+                Role = RaiderRole.Marksman,
+                HasHair = true,
+                WeaponResourcePath = "Weapons/World/WP_DmrSks_World"
+            },
+            new RaiderV3RoleSpec
+            {
+                ShortName = "RaiderLeader",
+                PrefabName = "Raider_Leader",
+                FbxPath = RaiderLeaderFbxPath,
+                Role = RaiderRole.Leader,
+                HasHair = false,
+                WeaponResourcePath = "Weapons/World/WP_Carbine556_World"
+            }
+        };
+    }
+
     private static string[] GetAllSixRaidScenePaths()
     {
         return new[]
@@ -203,7 +256,7 @@ public static class CharacterOverhaulBuilder
         return $"BuildZombiesV3Roster OK: {zombieMats.Count} zombie v3 materials (0x plaster), {legacyDeleted} legacy v2 zombie assets deleted, 9 Humanoid FBXs configured, 11 zombie prefabs rebuilt ({PrefabEnemiesRoot} + {ResourcesEnemiesRoot}), {scenesSynced} raid scenes synced ({zombiesReplaced} static zombie instances replaced).";
     }
 
-    public static string BuildRaiderV2RolesAndPrefabs()
+    public static string BuildRaidersV3Roster()
     {
         EnsureFolder(CharTexRoot);
         EnsureFolder(CharMatRoot);
@@ -214,20 +267,17 @@ public static class CharacterOverhaulBuilder
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
         ConfigureCharacterTextureImporters();
-        Dictionary<string, Material> charMats = CreateOrUpdatePhase2BMaterials();
+        Dictionary<string, Material> raiderMats = CreateOrUpdateRaiderV3Materials();
+        int legacyDeleted = CleanupLegacyV2RaiderAssets();
 
         Dictionary<string, bool> raiderLoopFlags = BuildRaiderLoopFlags();
-        string[] raiderFbxPaths =
-        {
-            RaiderScoutFbxPath,
-            RaiderBreacherFbxPath,
-            RaiderMarksmanFbxPath,
-            RaiderLeaderFbxPath
-        };
+        RaiderV3RoleSpec[] specs = GetRaiderV3RoleSpecs();
+        var raiderFbxPaths = new string[specs.Length];
 
-        for (int i = 0; i < raiderFbxPaths.Length; i++)
+        for (int i = 0; i < specs.Length; i++)
         {
-            ConfigureHumanoidCharacterFbx(raiderFbxPaths[i], charMats, raiderLoopFlags);
+            raiderFbxPaths[i] = specs[i].FbxPath;
+            ConfigureHumanoidCharacterFbx(specs[i].FbxPath, raiderMats, raiderLoopFlags);
         }
 
         VerifyZeroPlasterNormalOnAssets(raiderFbxPaths);
@@ -237,28 +287,40 @@ public static class CharacterOverhaulBuilder
         AnimatorController raiderMeleeAc = AssetDatabase.LoadAssetAtPath<AnimatorController>(RaiderMeleeControllerPath)
             ?? CreateOrUpdateRaiderAnimatorController(RaiderBreacherFbxPath, RaiderMeleeControllerPath, isFirearm: false);
 
-        RebuildAllFourRaiderRolePrefabs(charMats, raiderFirearmAc, raiderMeleeAc);
-        RebuildRaiderHostilePrefab(charMats, raiderFirearmAc, raiderMeleeAc);
+        RebuildAllFourRaiderRolePrefabs(raiderMats, raiderFirearmAc, raiderMeleeAc);
+        RebuildRaiderHostilePrefab(raiderMats, raiderFirearmAc, raiderMeleeAc);
+
+        int scenesSynced = 0;
+        int raidersReplaced = 0;
+        string[] raidScenes = GetAllSixRaidScenePaths();
+        for (int i = 0; i < raidScenes.Length; i++)
+        {
+            if (!File.Exists(raidScenes[i])) continue;
+            raidersReplaced += SyncSceneRaidersAndSurvivorTemplate(raidScenes[i]);
+            scenesSynced++;
+        }
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        return $"CharacterOverhaulBuilder Raider V2 OK: {charMats.Count} Mat_Char_* materials (0x plaster), 4 Humanoid Raider FBXs configured, 4 role prefabs (Scout/Breacher/Marksman/Leader) + Raider_Hostile rebuilt in {PrefabEnemiesRoot} & mirrored to {ResourcesEnemiesRoot}.";
+        return $"BuildRaidersV3Roster OK: {raiderMats.Count} raider v3 materials (0x plaster), {legacyDeleted} legacy v2 raider assets deleted, 4 Humanoid Raider FBXs configured, 4 role prefabs (Scout/Breacher/Marksman/Leader) + Raider_Hostile rebuilt in {PrefabEnemiesRoot} & mirrored to {ResourcesEnemiesRoot}, {scenesSynced} raid scenes checked ({raidersReplaced} static raider instances replaced).";
+    }
+
+    public static string BuildRaiderV2RolesAndPrefabs()
+    {
+        return BuildRaidersV3Roster();
     }
 
     public static string BuildPhase2B()
     {
         string zombieResult = BuildZombiesV3Roster();
-        string raiderResult = BuildRaiderV2RolesAndPrefabs();
+        string raiderResult = BuildRaidersV3Roster();
         EnsureCoopLobbyNetworkPrefab();
-
-        int map01Raiders = SyncSceneRaidersAndSurvivorTemplate(Map01ScenePath);
-        int map02Raiders = SyncSceneRaidersAndSurvivorTemplate(Map02ScenePath);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        return $"{zombieResult}\n{raiderResult}\nCo-op & Raider scenes synced (Map01={map01Raiders}, Map02={map02Raiders}).";
+        return $"{zombieResult}\n{raiderResult}\nCo-op prefab ensured.";
     }
 
     private static Dictionary<string, bool> BuildRaiderLoopFlags()
@@ -382,7 +444,7 @@ public static class CharacterOverhaulBuilder
                 }
                 else
                 {
-                    // Zombie v3 budget: Albedo/Normal 1024, MaskMap/ZoneMask/Hair_Albedo 512.
+                    // Zombie & Raider v3 budget: Albedo/Normal 1024, MaskMap/ZoneMask/Hair_Albedo 512.
                     v3MaxSize = (isV3MaskMap || isV3ZoneMask || isV3HairAlbedo) ? 512 : 1024;
                 }
 
@@ -777,205 +839,201 @@ public static class CharacterOverhaulBuilder
         return deleted;
     }
 
+    private static Dictionary<string, Material> CreateOrUpdateRaiderV3Materials()
+    {
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+        if (urpLit == null) throw new Exception("URP Lit shader not found.");
+        Shader charPbr = Shader.Find("ZSE/CharacterPBR");
+        if (charPbr == null) throw new Exception("ZSE/CharacterPBR shader not found.");
+
+        var dict = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
+        RaiderV3RoleSpec[] specs = GetRaiderV3RoleSpecs();
+        for (int i = 0; i < specs.Length; i++)
+        {
+            RaiderV3RoleSpec spec = specs[i];
+            string s = spec.ShortName;
+            string headMat = $"Mat_Char_V3_{s}_Head";
+            string outfitMat = $"Mat_Char_V3_{s}_Outfit";
+
+            dict[headMat] = BuildCharV3Skin(
+                headMat,
+                charPbr,
+                albedoTexName: $"T_Char_V3_{s}_Head_Albedo",
+                normalTexName: $"T_Char_V3_{s}_Head_Normal",
+                maskMapTexName: $"T_Char_V3_{s}_Head_MaskMap",
+                detailNormalTexName: "T_Char_Detail_SkinPores_Normal",
+                bumpScale: 0.45f,
+                occlusionStrength: 0.52f,
+                detailTiling: 24.0f,
+                detailBumpScale: 0.09f,
+                sssStrength: 0.42f,
+                sssColor: new Color(0.86f, 0.31f, 0.19f, 1f),
+                albedoGain: 1.08f);
+
+            dict[outfitMat] = BuildCharV3Cloth(
+                outfitMat,
+                charPbr,
+                albedoTexName: $"T_Char_V3_{s}_Outfit_Albedo",
+                normalTexName: $"T_Char_V3_{s}_Outfit_Normal",
+                maskMapTexName: $"T_Char_V3_{s}_Outfit_MaskMap",
+                zoneMaskTexName: $"T_Char_V3_{s}_Outfit_ZoneMask",
+                detailNormalTexName: "T_Char_Detail_ClothWeave_Normal",
+                bumpScale: 0.92f,
+                occlusionStrength: 0.68f,
+                detailTiling: 36.0f,
+                detailBumpScale: 0.08f,
+                sheenStrength: 0.22f,
+                sheenColor: new Color(0.72f, 0.70f, 0.66f, 1f),
+                patchColor: new Color(0.85f, 0.64f, 0.15f, 1f),
+                albedoGain: 1.08f);
+
+            string hairTexName = $"T_Char_V3_{s}_Hair_Albedo";
+            bool includeHair = spec.HasHair ||
+                               (spec.Role == RaiderRole.Leader && LoadCharTex(hairTexName) != null);
+            if (includeHair)
+            {
+                string hairMat = $"Mat_Char_V3_{s}_Hair";
+                dict[hairMat] = BuildCharV3Hair(
+                    hairMat,
+                    charPbr,
+                    albedoTexName: hairTexName,
+                    cutoff: 0.24f,
+                    hairSpecStrength: 0.18f,
+                    hairRootShadow: 0.28f);
+            }
+        }
+
+        // Shared 0-extra-texture-set Raider v3 materials
+        dict["Mat_Char_V3_Raider_Eye"] = BuildCharLitCustomMaps(
+            "Mat_Char_V3_Raider_Eye",
+            urpLit,
+            albedoTexName: "T_Char_Eye_Viktor_Albedo",
+            normalTexName: null,
+            aoTexName: null,
+            msTexName: null,
+            tint: Color.white,
+            metallic: 0.0f,
+            smoothness: 0.90f,
+            bumpScale: 0.0f,
+            tiling: Vector2.one,
+            occlusionStrength: 0.0f);
+
+        dict["Mat_Char_V3_RaiderLens"] = BuildCharTransparentLit(
+            "Mat_Char_V3_RaiderLens",
+            urpLit,
+            new Color(0.10f, 0.13f, 0.16f, 0.58f),
+            metallic: 0.25f,
+            smoothness: 0.92f);
+
+        Material lampEmissive = AssetDatabase.LoadAssetAtPath<Material>($"{CharMatRoot}/Mat_Char_LampEmissive.mat")
+            ?? BuildCharEmissive("Mat_Char_LampEmissive", urpLit, ZseArtPalette.StreetLampWarm, ZseArtPalette.StreetLampWarm * 2.6f);
+        dict["Mat_Char_LampEmissive"] = lampEmissive;
+
+        AssetDatabase.SaveAssets();
+        return dict;
+    }
+
+    private static int RemoveStaleLegacyRaiderRemapsFromImporter(ModelImporter importer)
+    {
+        if (importer == null) return 0;
+        Dictionary<AssetImporter.SourceAssetIdentifier, UnityEngine.Object> map = importer.GetExternalObjectMap();
+        if (map == null || map.Count == 0) return 0;
+
+        int removed = 0;
+        foreach (KeyValuePair<AssetImporter.SourceAssetIdentifier, UnityEngine.Object> kvp in map.ToArray())
+        {
+            bool isLegacyRaiderKey = kvp.Key.type == typeof(Material) &&
+                                     !string.IsNullOrEmpty(kvp.Key.name) &&
+                                     kvp.Key.name.StartsWith("Mat_Char_Raider_", StringComparison.OrdinalIgnoreCase);
+            bool isLegacyRaiderVal = kvp.Value is Material mat &&
+                                     mat != null &&
+                                     mat.name.StartsWith("Mat_Char_Raider_", StringComparison.OrdinalIgnoreCase);
+            if (isLegacyRaiderKey || isLegacyRaiderVal)
+            {
+                importer.RemoveRemap(kvp.Key);
+                removed++;
+            }
+        }
+
+        return removed;
+    }
+
+    private static int CleanupLegacyV2RaiderAssets()
+    {
+        // Strip stale Mat_Char_Raider_* remaps from Zombie v3 & Raider FBX metas before deleting the legacy materials.
+        string[] fbxPathsToClean =
+        {
+            BruiserFbxPath,
+            CrawlerFbxPath,
+            HowlerFbxPath,
+            RiotFbxPath,
+            RaiderScoutFbxPath,
+            RaiderBreacherFbxPath,
+            RaiderMarksmanFbxPath,
+            RaiderLeaderFbxPath
+        };
+        for (int i = 0; i < fbxPathsToClean.Length; i++)
+        {
+            var importer = AssetImporter.GetAtPath(fbxPathsToClean[i]) as ModelImporter;
+            if (importer != null && RemoveStaleLegacyRaiderRemapsFromImporter(importer) > 0)
+            {
+                importer.SaveAndReimport();
+            }
+        }
+
+        int deleted = 0;
+
+        if (AssetDatabase.IsValidFolder(CharMatRoot))
+        {
+            string[] matGuids = AssetDatabase.FindAssets("t:Material", new[] { CharMatRoot });
+            for (int i = 0; i < matGuids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(matGuids[i]);
+                string fileName = Path.GetFileNameWithoutExtension(path);
+                if (fileName.StartsWith("Mat_Char_Raider_", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (AssetDatabase.DeleteAsset(path))
+                    {
+                        deleted++;
+                    }
+                }
+            }
+        }
+
+        if (AssetDatabase.IsValidFolder(CharTexRoot))
+        {
+            string[] texGuids = AssetDatabase.FindAssets("t:Texture2D", new[] { CharTexRoot });
+            for (int i = 0; i < texGuids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(texGuids[i]);
+                string fileName = Path.GetFileName(path);
+                if (fileName.StartsWith("T_Char_Raider_", StringComparison.OrdinalIgnoreCase) &&
+                    fileName.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (AssetDatabase.DeleteAsset(path))
+                    {
+                        deleted++;
+                    }
+                }
+            }
+        }
+
+        return deleted;
+    }
+
     private static Dictionary<string, Material> CreateOrUpdatePhase2BMaterials()
     {
         Dictionary<string, Material> dict = CreateOrUpdateSurvivorMaterials();
-        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
-        if (urpLit == null) throw new Exception("URP Lit shader not found.");
 
         foreach (KeyValuePair<string, Material> kvp in CreateOrUpdateZombieV3Materials())
         {
             dict[kvp.Key] = kvp.Value;
         }
 
-        // --- Hostile Raider V2 Role Materials (Scout, Breacher, Marksman, Leader — Cycles-baked UV-PBR, shared normals, 0x Plaster!) ---
-        dict["Mat_Char_Raider_Skin"] = BuildCharLit(
-            "Mat_Char_Raider_Skin", urpLit, "T_Char_Raider_Skin",
-            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.45f, Vector2.one, occlusionStrength: 0.55f);
-
-        // Scout
-        dict["Mat_Char_Raider_Scout_Jacket"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Scout_Jacket", urpLit,
-            "T_Char_Raider_Scout_Jacket_Albedo",
-            "T_Char_WaxedCanvas_Olive_Normal",
-            "T_Char_Raider_Scout_Jacket_AO",
-            null,
-            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.80f, Vector2.one, occlusionStrength: 0.68f);
-
-        dict["Mat_Char_Raider_Scout_Pants"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Scout_Pants", urpLit,
-            "T_Char_Raider_Scout_Pants_Albedo",
-            "T_Char_RipstopCargo_Slate_Normal",
-            "T_Char_Raider_Scout_Pants_AO",
-            null,
-            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
-
-        dict["Mat_Char_Raider_Scout_Rig"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Scout_Rig", urpLit,
-            "T_Char_Raider_Scout_Rig_Albedo",
-            "T_Char_CorduraNylon_Slate_Normal",
-            "T_Char_Raider_Scout_Rig_AO",
-            null,
-            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.65f, Vector2.one, occlusionStrength: 0.70f);
-
-        dict["Mat_Char_Raider_Scout_Cap"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Scout_Cap", urpLit,
-            "T_Char_Raider_Scout_Cap_Albedo",
-            "T_Char_CorduraNylon_Slate_Normal",
-            "T_Char_Raider_Scout_Cap_AO",
-            null,
-            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.55f, Vector2.one, occlusionStrength: 0.65f);
-
-        // Breacher
-        dict["Mat_Char_Raider_Breacher_Hoodie"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Breacher_Hoodie", urpLit,
-            "T_Char_Raider_Breacher_Hoodie_Albedo",
-            "T_Char_RipstopCargo_Slate_Normal",
-            "T_Char_Raider_Breacher_Hoodie_AO",
-            null,
-            Color.white, metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.78f, Vector2.one, occlusionStrength: 0.68f);
-
-        dict["Mat_Char_Raider_Breacher_Pants"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Breacher_Pants", urpLit,
-            "T_Char_Raider_Breacher_Pants_Albedo",
-            "T_Char_RipstopCargo_Slate_Normal",
-            "T_Char_Raider_Breacher_Pants_AO",
-            null,
-            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
-
-        dict["Mat_Char_Raider_Breacher_Vest"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Breacher_Vest", urpLit,
-            "T_Char_Raider_Breacher_Vest_Albedo",
-            "T_Char_CorduraNylon_Slate_Normal",
-            "T_Char_Raider_Breacher_Vest_AO",
-            null,
-            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.65f, Vector2.one, occlusionStrength: 0.70f);
-
-        // Marksman
-        dict["Mat_Char_Raider_Marksman_Parka"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Marksman_Parka", urpLit,
-            "T_Char_Raider_Marksman_Parka_Albedo",
-            "T_Char_WaxedCanvas_Olive_Normal",
-            "T_Char_Raider_Marksman_Parka_AO",
-            null,
-            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.80f, Vector2.one, occlusionStrength: 0.68f);
-
-        dict["Mat_Char_Raider_Marksman_Pants"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Marksman_Pants", urpLit,
-            "T_Char_Raider_Marksman_Pants_Albedo",
-            "T_Char_RipstopCargo_Slate_Normal",
-            "T_Char_Raider_Marksman_Pants_AO",
-            null,
-            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
-
-        dict["Mat_Char_Raider_Marksman_Rig"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Marksman_Rig", urpLit,
-            "T_Char_Raider_Marksman_Rig_Albedo",
-            "T_Char_CorduraNylon_Slate_Normal",
-            "T_Char_Raider_Marksman_Rig_AO",
-            null,
-            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.65f, Vector2.one, occlusionStrength: 0.70f);
-
-        dict["Mat_Char_Raider_Marksman_Pack"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Marksman_Pack", urpLit,
-            "T_Char_Raider_Marksman_Pack_Albedo",
-            "T_Char_WaxedCanvas_Olive_Normal",
-            "T_Char_Raider_Marksman_Pack_AO",
-            null,
-            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.68f, Vector2.one, occlusionStrength: 0.70f);
-
-        // Leader
-        dict["Mat_Char_Raider_Leader_Jacket"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Leader_Jacket", urpLit,
-            "T_Char_Raider_Leader_Jacket_Albedo",
-            "T_Char_WaxedCanvas_Olive_Normal",
-            "T_Char_Raider_Leader_Jacket_AO",
-            null,
-            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.80f, Vector2.one, occlusionStrength: 0.68f);
-
-        dict["Mat_Char_Raider_Leader_Pants"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Leader_Pants", urpLit,
-            "T_Char_Raider_Leader_Pants_Albedo",
-            "T_Char_RipstopCargo_Slate_Normal",
-            "T_Char_Raider_Leader_Pants_AO",
-            null,
-            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
-
-        dict["Mat_Char_Raider_Leader_Armor"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Leader_Armor", urpLit,
-            "T_Char_Raider_Leader_Armor_Albedo",
-            "T_Char_CorduraNylon_Slate_Normal",
-            "T_Char_Raider_Leader_Armor_AO",
-            null,
-            Color.white, metallic: 0.12f, smoothness: 0.34f, bumpScale: 0.68f, Vector2.one, occlusionStrength: 0.72f);
-
-        dict["Mat_Char_Raider_Leader_Helmet"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Leader_Helmet", urpLit,
-            "T_Char_Raider_Leader_Helmet_Albedo",
-            "T_Char_CorduraNylon_Slate_Normal",
-            "T_Char_Raider_Leader_Helmet_AO",
-            null,
-            Color.white, metallic: 0.20f, smoothness: 0.42f, bumpScale: 0.42f, Vector2.one, occlusionStrength: 0.72f);
-
-        dict["Mat_Char_Raider_Leader_Pack"] = BuildCharLitCustomMaps(
-            "Mat_Char_Raider_Leader_Pack", urpLit,
-            "T_Char_Raider_Leader_Pack_Albedo",
-            "T_Char_CorduraNylon_Slate_Normal",
-            "T_Char_Raider_Leader_Pack_AO",
-            null,
-            Color.white, metallic: 0.0f, smoothness: 0.24f, bumpScale: 0.66f, Vector2.one, occlusionStrength: 0.70f);
-
-        // Shared legacy-named Raider materials mapped directly onto active shared PBR textures
-        dict["Mat_Char_Raider_Firearm_Parka"] = BuildCharLit(
-            "Mat_Char_Raider_Firearm_Parka", urpLit, "T_Char_WaxedCanvas_Olive",
-            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.75f, new Vector2(2.4f, 2.4f), occlusionStrength: 0.65f);
-
-        dict["Mat_Char_Raider_Firearm_Pants"] = BuildCharLit(
-            "Mat_Char_Raider_Firearm_Pants", urpLit, "T_Char_RipstopCargo_Slate",
-            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.68f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.60f);
-
-        dict["Mat_Char_Raider_Firearm_Rig"] = BuildCharLit(
-            "Mat_Char_Raider_Firearm_Rig", urpLit, "T_Char_CorduraNylon_Slate",
-            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.65f, new Vector2(3.0f, 3.0f), occlusionStrength: 0.65f);
-
-        dict["Mat_Char_Raider_Melee_Hoodie"] = BuildCharLit(
-            "Mat_Char_Raider_Melee_Hoodie", urpLit, "T_Char_RipstopCargo_Slate",
-            new Color(0.36f, 0.42f, 0.48f, 1f), metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.72f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.65f);
-
-        dict["Mat_Char_Raider_Melee_Hood"] = BuildCharLit(
-            "Mat_Char_Raider_Melee_Hood", urpLit, "T_Char_RipstopCargo_Slate",
-            new Color(0.36f, 0.42f, 0.48f, 1f), metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.72f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.65f);
-
-        dict["Mat_Char_Raider_Melee_Pants"] = BuildCharLit(
-            "Mat_Char_Raider_Melee_Pants", urpLit, "T_Char_RipstopCargo_Slate",
-            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.68f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.60f);
-
-        dict["Mat_Char_Raider_Melee_Rig"] = BuildCharLit(
-            "Mat_Char_Raider_Melee_Rig", urpLit, "T_Char_CorduraNylon_Slate",
-            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.65f, new Vector2(3.0f, 3.0f), occlusionStrength: 0.65f);
-
-        dict["Mat_Char_Raider_Collar"] = BuildCharLit(
-            "Mat_Char_Raider_Collar", urpLit, "T_Char_CorduraNylon_Slate",
-            new Color(0.56f, 0.50f, 0.46f, 1f), metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.65f, new Vector2(2.8f, 2.8f), occlusionStrength: 0.60f);
-
-        dict["Mat_Char_Raider_Pants"] = BuildCharLit(
-            "Mat_Char_Raider_Pants", urpLit, "T_Char_RipstopCargo_Slate",
-            new Color(0.68f, 0.72f, 0.76f, 1f), metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.68f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.60f);
-
-        dict["Mat_Char_Raider_Rig"] = BuildCharLit(
-            "Mat_Char_Raider_Rig", urpLit, "T_Char_CorduraNylon_Slate",
-            new Color(0.60f, 0.64f, 0.68f, 1f), metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.74f, new Vector2(3.0f, 3.0f), occlusionStrength: 0.64f);
-
-        dict["Mat_Char_Raider_Mask"] = BuildCharLit(
-            "Mat_Char_Raider_Mask", urpLit, "T_Char_CorduraNylon_Slate",
-            new Color(0.18f, 0.19f, 0.21f, 1f), metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.55f, new Vector2(3.0f, 3.0f), occlusionStrength: 0.65f);
-
-        dict["Mat_Char_Raider_Bandana"] = BuildCharLit(
-            "Mat_Char_Raider_Bandana", urpLit, "T_Char_RipstopCargo_Slate",
-            new Color(0.32f, 0.20f, 0.18f, 1f), metallic: 0.02f, smoothness: 0.22f, bumpScale: 0.55f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.65f);
-
-        dict["Mat_Char_Raider_Visor"] = BuildCharSolid(
-            "Mat_Char_Raider_Visor", urpLit, new Color(0.06f, 0.07f, 0.09f, 1f), metallic: 0.18f, smoothness: 0.78f);
+        foreach (KeyValuePair<string, Material> kvp in CreateOrUpdateRaiderV3Materials())
+        {
+            dict[kvp.Key] = kvp.Value;
+        }
 
         AssetDatabase.SaveAssets();
         return dict;
@@ -999,6 +1057,8 @@ public static class CharacterOverhaulBuilder
         importer.humanDescription = new HumanDescription();
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
         importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
+
+        RemoveStaleLegacyRaiderRemapsFromImporter(importer);
 
         foreach (KeyValuePair<string, Material> kvp in charMats)
         {
@@ -2270,20 +2330,39 @@ public static class CharacterOverhaulBuilder
         }
 
         // Wire Remote Co-op 3D Survivor Avatar template onto RaidAuthorityNetworkState in every Raid scene
+        bool netStateModified = false;
         GameObject survivorFbx = AssetDatabase.LoadAssetAtPath<GameObject>(SurvivorFbxPath);
         RuntimeAnimatorController survivorCoopAc = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(SurvivorCoopControllerPath)
             ?? AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(SurvivorControllerPath);
         foreach (RaidAuthorityNetworkState netState in UnityEngine.Object.FindObjectsByType<RaidAuthorityNetworkState>(FindObjectsInactive.Include))
         {
             var so = new SerializedObject(netState);
-            so.FindProperty("_remoteSurvivorAvatarTemplate").objectReferenceValue = survivorFbx;
-            so.FindProperty("_remoteSurvivorAnimatorController").objectReferenceValue = survivorCoopAc;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(netState);
+            SerializedProperty avatarProp = so.FindProperty("_remoteSurvivorAvatarTemplate");
+            SerializedProperty acProp = so.FindProperty("_remoteSurvivorAnimatorController");
+            bool changed = false;
+            if (avatarProp != null && avatarProp.objectReferenceValue != survivorFbx)
+            {
+                avatarProp.objectReferenceValue = survivorFbx;
+                changed = true;
+            }
+            if (acProp != null && acProp.objectReferenceValue != survivorCoopAc)
+            {
+                acProp.objectReferenceValue = survivorCoopAc;
+                changed = true;
+            }
+            if (changed)
+            {
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(netState);
+                netStateModified = true;
+            }
         }
 
-        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        EditorSceneManager.SaveOpenScenes();
+        if (updated > 0 || netStateModified)
+        {
+            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            EditorSceneManager.SaveOpenScenes();
+        }
         return updated;
     }
 
@@ -3373,6 +3452,360 @@ public static class CharacterOverhaulBuilder
         return mat;
     }
 
+    public static string CaptureRaidersV3LookDevShots()
+    {
+        const string outDir = "Temp/RaidersV3Verify";
+        Directory.CreateDirectory(outDir);
+
+        var writtenFiles = new List<string>(7);
+        var tempObjects = new List<GameObject>(24);
+        var tempMaterials = new List<Material>(4);
+        var tempMeshes = new List<Mesh>(4);
+        RenderTexture prevActiveRt = RenderTexture.active;
+
+        UnityEngine.SceneManagement.Scene prevScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        bool prevSceneWasCleanMap01 = prevScene.IsValid() && prevScene.isLoaded && !prevScene.isDirty &&
+                                      UnityEngine.SceneManagement.SceneManager.sceneCount == 1 &&
+                                      string.Equals(prevScene.path, Map01ScenePath, StringComparison.OrdinalIgnoreCase);
+
+        UnityEngine.SceneManagement.Scene map01 = prevSceneWasCleanMap01
+            ? prevScene
+            : EditorSceneManager.OpenScene(Map01ScenePath, OpenSceneMode.Single);
+
+        // Snapshot scene lighting & RenderSettings so we never dirty or save Map01_Lindenstrasse.unity.
+        var savedAmbientMode = RenderSettings.ambientMode;
+        Color savedAmbientLight = RenderSettings.ambientLight;
+        float savedAmbientIntensity = RenderSettings.ambientIntensity;
+        bool savedFog = RenderSettings.fog;
+        Material savedSkybox = RenderSettings.skybox;
+        Light[] sceneLights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude);
+        var savedLightEnabled = new bool[sceneLights.Length];
+        var savedLightIntensity = new float[sceneLights.Length];
+        for (int i = 0; i < sceneLights.Length; i++)
+        {
+            if (sceneLights[i] == null) continue;
+            savedLightEnabled[i] = sceneLights[i].enabled;
+            savedLightIntensity[i] = sceneLights[i].intensity;
+        }
+
+        RaiderEnemyController[] sceneRaiders = UnityEngine.Object.FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Exclude);
+        var savedRaiderActive = new bool[sceneRaiders.Length];
+        for (int i = 0; i < sceneRaiders.Length; i++)
+        {
+            if (sceneRaiders[i] == null) continue;
+            savedRaiderActive[i] = sceneRaiders[i].gameObject.activeSelf;
+            sceneRaiders[i].gameObject.SetActive(false);
+        }
+
+        GameObject camGo = new GameObject("TempRaidersV3VerifyCam") { hideFlags = HideFlags.HideAndDontSave };
+        tempObjects.Add(camGo);
+        Camera cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.Skybox;
+        cam.backgroundColor = new Color(0.24f, 0.28f, 0.32f, 1f);
+        cam.allowHDR = true;
+        cam.nearClipPlane = 0.05f;
+        cam.farClipPlane = 120f;
+        cam.cullingMask = ~0;
+        var urpCam = camGo.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+        urpCam.renderPostProcessing = true;
+
+        try
+        {
+            Vector3 anchor = ResolveLookDevGroundOrigin();
+            RaiderOutpostRuntime outpost = UnityEngine.Object.FindAnyObjectByType<RaiderOutpostRuntime>();
+            if (outpost != null && outpost.HasActiveOutpost)
+            {
+                anchor = outpost.ActiveOutpostCenter + new Vector3(0f, 0f, 4f);
+            }
+
+            RaiderV3RoleSpec[] specs = GetRaiderV3RoleSpecs();
+            var lineupInsts = new GameObject[specs.Length];
+            var flashlightRigs = new List<GameObject>(specs.Length);
+
+            const float spacing = 1.25f;
+            float startX = -0.5f * spacing * (specs.Length - 1);
+            Vector3 lineupForward = Vector3.back; // Facing -Z camera
+
+            Material sharedConeMat = Resources.Load<Material>("VFX/Mat_Raider_FlashlightCone");
+            Material coneMat = sharedConeMat;
+            if (coneMat == null)
+            {
+                Shader coneShader = Shader.Find("ZSE/FlashlightCone")
+                    ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                    ?? Shader.Find("Sprites/Default");
+                if (coneShader != null)
+                {
+                    coneMat = new Material(coneShader) { hideFlags = HideFlags.HideAndDontSave };
+                    tempMaterials.Add(coneMat);
+                    if (coneMat.HasProperty("_BaseColor"))
+                    {
+                        coneMat.SetColor("_BaseColor", new Color(1.0f, 0.92f, 0.76f, 1.0f));
+                    }
+                    if (coneMat.HasProperty("_Surface")) coneMat.SetFloat("_Surface", 1f);
+                    if (coneMat.HasProperty("_Blend")) coneMat.SetFloat("_Blend", 2f);
+                    if (coneMat.HasProperty("_SrcBlend")) coneMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    if (coneMat.HasProperty("_DstBlend")) coneMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+                    if (coneMat.HasProperty("_ZWrite")) coneMat.SetInt("_ZWrite", 0);
+                    if (coneMat.HasProperty("_Cull")) coneMat.SetInt("_Cull", 0);
+                    coneMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    coneMat.renderQueue = 3000;
+                }
+            }
+
+            Mesh coneMesh = null;
+            if (coneMat != null)
+            {
+                coneMesh = RaiderEnemyController.BuildFlashlightConeMesh(length: 6.2f, startRadius: 0.014f, endRadius: 0.85f, segments: 28, rings: 8);
+                coneMesh.hideFlags = HideFlags.HideAndDontSave;
+                tempMeshes.Add(coneMesh);
+            }
+
+            for (int i = 0; i < specs.Length; i++)
+            {
+                RaiderV3RoleSpec spec = specs[i];
+                string prefabPath = $"{PrefabEnemiesRoot}/{spec.PrefabName}.prefab";
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+                if (prefab == null)
+                {
+                    throw new Exception($"CaptureRaidersV3LookDevShots: Missing prefab '{prefabPath}'.");
+                }
+
+                Vector3 slotPos = new Vector3(anchor.x + startX + (i * spacing), anchor.y, anchor.z);
+                if (Physics.Raycast(slotPos + Vector3.up * 6f, Vector3.down, out RaycastHit hit, 14f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    slotPos.y = hit.point.y;
+                }
+
+                GameObject inst = UnityEngine.Object.Instantiate(prefab, slotPos, Quaternion.LookRotation(lineupForward, Vector3.up));
+                inst.name = $"LookDev_{spec.ShortName}";
+                inst.hideFlags = HideFlags.HideAndDontSave;
+                tempObjects.Add(inst);
+                lineupInsts[i] = inst;
+
+                DisableNavAgentForPreview(inst);
+                ForceLodZeroOnHierarchy(inst);
+                SampleFirstAnimatorFrame(inst, "Idle_Combat", 0.2f);
+
+                // Equip matching role weapon cleanly onto Anchor_Hand_R (matching RaiderEnemyController.AttachRoleWeaponModel).
+                Transform handAnchor = FindDescendantByName(inst.transform, "Anchor_Hand_R");
+                GameObject weaponPrefab = Resources.Load<GameObject>(spec.WeaponResourcePath);
+                if (handAnchor != null && weaponPrefab != null)
+                {
+                    GameObject wInst = UnityEngine.Object.Instantiate(weaponPrefab, handAnchor, false);
+                    wInst.name = $"LookDevWeapon_{spec.Role}";
+                    wInst.hideFlags = HideFlags.HideAndDontSave;
+                    wInst.transform.localPosition = new Vector3(0.02f, 0.02f, 0.08f);
+                    wInst.transform.localRotation = Quaternion.identity;
+                    wInst.transform.localScale = Vector3.one;
+                    Collider[] wCols = wInst.GetComponentsInChildren<Collider>(true);
+                    for (int c = 0; c < wCols.Length; c++)
+                    {
+                        if (wCols[c] != null) UnityEngine.Object.DestroyImmediate(wCols[c]);
+                    }
+                    ZseRenderingLayers.ApplyRendererLayerMask(wInst.transform, ZseRenderingLayers.CharacterMask);
+                    tempObjects.Add(wInst);
+                }
+
+                // Stage inactive flashlight SpotLight + Fresnel cone on Anchor_Flashlight pointing straight forward (+Z).
+                Transform flashAnchor = FindDescendantByName(inst.transform, "Anchor_Flashlight");
+                if (flashAnchor != null)
+                {
+                    var rigGo = new GameObject($"LookDevFlashlight_{spec.Role}") { hideFlags = HideFlags.HideAndDontSave };
+                    rigGo.transform.SetParent(flashAnchor, false);
+                    rigGo.transform.localPosition = Vector3.zero;
+                    rigGo.transform.localRotation = Quaternion.identity;
+                    rigGo.transform.localScale = Vector3.one;
+
+                    var spotGo = new GameObject("Spot") { hideFlags = HideFlags.HideAndDontSave };
+                    spotGo.transform.SetParent(rigGo.transform, false);
+                    Light spot = spotGo.AddComponent<Light>();
+                    spot.type = LightType.Spot;
+                    spot.shadows = LightShadows.None;
+                    spot.color = new Color(1.0f, 0.902f, 0.722f, 1f);
+                    spot.range = 22.0f;
+                    spot.spotAngle = 42.0f;
+                    spot.intensity = 22.0f;
+                    ZseRenderingLayers.ConfigureLightRenderingLayers(spot, ZseRenderingLayers.FlashlightLightMask);
+
+                    if (coneMat != null && coneMesh != null)
+                    {
+                        var coneGo = new GameObject("Cone") { hideFlags = HideFlags.HideAndDontSave };
+                        coneGo.transform.SetParent(rigGo.transform, false);
+                        MeshFilter mf = coneGo.AddComponent<MeshFilter>();
+                        mf.sharedMesh = coneMesh;
+                        MeshRenderer mr = coneGo.AddComponent<MeshRenderer>();
+                        mr.sharedMaterial = coneMat;
+                        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        mr.receiveShadows = false;
+                        ZseRenderingLayers.ApplyRendererLayerMask(coneGo.transform, ZseRenderingLayers.CharacterMask);
+                    }
+
+                    rigGo.SetActive(false);
+                    flashlightRigs.Add(rigGo);
+                    tempObjects.Add(rigGo);
+                }
+            }
+
+            // Disable Map01 directional sun so our controlled key/fill lights render consistent front & back reads.
+            for (int i = 0; i < sceneLights.Length; i++)
+            {
+                if (sceneLights[i] != null && sceneLights[i].type == LightType.Directional)
+                {
+                    sceneLights[i].enabled = false;
+                }
+            }
+            RenderSettings.fog = false;
+
+            GameObject dayKeyGo = new GameObject("TempRaidersV3DayKey") { hideFlags = HideFlags.HideAndDontSave };
+            tempObjects.Add(dayKeyGo);
+            Light dayKey = dayKeyGo.AddComponent<Light>();
+            dayKey.type = LightType.Directional;
+            dayKey.color = new Color(1.0f, 0.96f, 0.90f, 1f);
+            dayKey.intensity = 2.0f;
+            dayKey.shadows = LightShadows.Soft;
+            dayKeyGo.transform.rotation = Quaternion.Euler(28f, 24f, 0f);
+            ZseRenderingLayers.ConfigureLightRenderingLayers(dayKey, ZseRenderingLayers.WorldLightMask);
+
+            GameObject fillKeyGo = new GameObject("TempRaidersV3Fill") { hideFlags = HideFlags.HideAndDontSave };
+            tempObjects.Add(fillKeyGo);
+            Light fillKey = fillKeyGo.AddComponent<Light>();
+            fillKey.type = LightType.Directional;
+            fillKey.color = new Color(0.84f, 0.90f, 0.98f, 1f);
+            fillKey.intensity = 0.65f;
+            fillKey.shadows = LightShadows.None;
+            fillKeyGo.transform.rotation = Quaternion.Euler(18f, -155f, 0f);
+            ZseRenderingLayers.ConfigureLightRenderingLayers(fillKey, ZseRenderingLayers.WorldLightMask);
+
+            Vector3 lineupCenter = new Vector3(anchor.x, anchor.y + 0.98f, anchor.z);
+
+            // Shot 1: raiders_v3_day_lineup.png (1920x1080, Front/3/4)
+            cam.fieldOfView = 34f;
+            cam.transform.position = lineupCenter + new Vector3(1.10f, 0.34f, -6.95f);
+            cam.transform.LookAt(lineupCenter, Vector3.up);
+            string shotDay = Path.Combine(outDir, "raiders_v3_day_lineup.png");
+            RenderVerifyCameraToPng(cam, 1920, 1080, shotDay);
+            writtenFiles.Add(shotDay);
+
+            // Shot 4: raiders_v3_scout_closeup.png (1280x960, cap, half-mask, ponytail, chest rig, armband, shoulder lamp)
+            GameObject scoutInst = lineupInsts[0];
+            Vector3 scoutFocus = scoutInst.transform.position + Vector3.up * 1.32f;
+            cam.fieldOfView = 34f;
+            cam.transform.position = scoutFocus + (scoutInst.transform.forward * 1.48f) - (scoutInst.transform.right * 0.62f) + (Vector3.up * 0.08f);
+            cam.transform.LookAt(scoutFocus, Vector3.up);
+            string shotScout = Path.Combine(outDir, "raiders_v3_scout_closeup.png");
+            RenderVerifyCameraToPng(cam, 1280, 960, shotScout);
+            writtenFiles.Add(shotScout);
+
+            // Shot 5: raiders_v3_breacher_closeup.png (1280x960, hood, FM12 gasmask smoked lenses, 12G shells, gloves/sleeve seam)
+            GameObject breacherInst = lineupInsts[1];
+            Vector3 breacherFocus = breacherInst.transform.position + Vector3.up * 1.34f;
+            cam.fieldOfView = 35f;
+            cam.transform.position = breacherFocus + (breacherInst.transform.forward * 1.60f) + (breacherInst.transform.right * 0.56f) + (Vector3.up * 0.08f);
+            cam.transform.LookAt(breacherFocus, Vector3.up);
+            string shotBreacher = Path.Combine(outDir, "raiders_v3_breacher_closeup.png");
+            RenderVerifyCameraToPng(cam, 1280, 960, shotBreacher);
+            writtenFiles.Add(shotBreacher);
+
+            // Shot 6: raiders_v3_marksman_closeup.png (1280x960, cap+goggles, beard, scarf, 7.62 rig, parka)
+            GameObject marksmanInst = lineupInsts[2];
+            Vector3 marksmanFocus = marksmanInst.transform.position + Vector3.up * 1.36f;
+            cam.fieldOfView = 35f;
+            cam.transform.position = marksmanFocus + (marksmanInst.transform.forward * 1.62f) - (marksmanInst.transform.right * 0.52f) + (Vector3.up * 0.10f);
+            cam.transform.LookAt(marksmanFocus, Vector3.up);
+            string shotMarksman = Path.Combine(outDir, "raiders_v3_marksman_closeup.png");
+            RenderVerifyCameraToPng(cam, 1280, 960, shotMarksman);
+            writtenFiles.Add(shotMarksman);
+
+            // Shot 7: raiders_v3_leader_closeup.png (1280x960, FAST helmet + yellow band + rail lamp, balaclava, radio+whip antenna, deltoid pads, drop-leg holster)
+            GameObject leaderInst = lineupInsts[3];
+            Vector3 leaderFocus = leaderInst.transform.position + Vector3.up * 1.24f;
+            cam.fieldOfView = 38f;
+            cam.transform.position = leaderFocus + (leaderInst.transform.forward * 2.40f) + (leaderInst.transform.right * 0.96f) + (Vector3.up * 0.16f);
+            cam.transform.LookAt(leaderFocus, Vector3.up);
+            string shotLeader = Path.Combine(outDir, "raiders_v3_leader_closeup.png");
+            RenderVerifyCameraToPng(cam, 1280, 960, shotLeader);
+            writtenFiles.Add(shotLeader);
+
+            // Shot 2: raiders_v3_back_lineup.png (1920x1080, back view showing backpacks, bedrolls, radio antenna, bands)
+            dayKeyGo.transform.rotation = Quaternion.Euler(28f, -152f, 0f);
+            fillKeyGo.transform.rotation = Quaternion.Euler(18f, 25f, 0f);
+            cam.fieldOfView = 34f;
+            cam.transform.position = lineupCenter + new Vector3(-1.10f, 0.48f, 6.95f);
+            cam.transform.LookAt(lineupCenter, Vector3.up);
+            string shotBack = Path.Combine(outDir, "raiders_v3_back_lineup.png");
+            RenderVerifyCameraToPng(cam, 1920, 1080, shotBack);
+            writtenFiles.Add(shotBack);
+
+            // Shot 3: raiders_v3_night_flashlights.png (1920x1080, dark night ambience + active Raider SpotLights + Fresnel cones pointing forward +Z)
+            for (int i = 0; i < sceneLights.Length; i++)
+            {
+                if (sceneLights[i] != null) sceneLights[i].enabled = false;
+            }
+            dayKey.enabled = false;
+            fillKey.enabled = false;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.030f, 0.042f, 0.068f, 1f);
+            RenderSettings.ambientIntensity = 1.0f;
+            RenderSettings.skybox = null;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.012f, 0.018f, 0.030f, 1f);
+
+            for (int i = 0; i < flashlightRigs.Count; i++)
+            {
+                if (flashlightRigs[i] != null) flashlightRigs[i].SetActive(true);
+            }
+
+            cam.fieldOfView = 40f;
+            cam.transform.position = lineupCenter + new Vector3(4.20f, 1.30f, -5.85f);
+            cam.transform.LookAt(lineupCenter + new Vector3(0f, -0.05f, -1.20f), Vector3.up);
+            string shotNight = Path.Combine(outDir, "raiders_v3_night_flashlights.png");
+            RenderVerifyCameraToPng(cam, 1920, 1080, shotNight);
+            writtenFiles.Add(shotNight);
+
+            var sb = new System.Text.StringBuilder(320);
+            sb.Append($"CaptureRaidersV3LookDevShots OK: {writtenFiles.Count} PNGs -> {outDir}/ (Map01 isDirty={map01.isDirty})");
+            for (int i = 0; i < writtenFiles.Count; i++)
+            {
+                long len = File.Exists(writtenFiles[i]) ? new FileInfo(writtenFiles[i]).Length : 0;
+                sb.Append($" | {Path.GetFileName(writtenFiles[i])} ({len / 1024} KB)");
+            }
+            string summary = sb.ToString();
+            Debug.Log("[ZSE] " + summary);
+            return summary;
+        }
+        finally
+        {
+            RenderTexture.active = prevActiveRt;
+            for (int i = 0; i < tempObjects.Count; i++)
+            {
+                if (tempObjects[i] != null) UnityEngine.Object.DestroyImmediate(tempObjects[i]);
+            }
+            for (int i = 0; i < tempMaterials.Count; i++)
+            {
+                if (tempMaterials[i] != null) UnityEngine.Object.DestroyImmediate(tempMaterials[i]);
+            }
+            for (int i = 0; i < tempMeshes.Count; i++)
+            {
+                if (tempMeshes[i] != null) UnityEngine.Object.DestroyImmediate(tempMeshes[i]);
+            }
+            for (int i = 0; i < sceneRaiders.Length; i++)
+            {
+                if (sceneRaiders[i] != null) sceneRaiders[i].gameObject.SetActive(savedRaiderActive[i]);
+            }
+            for (int i = 0; i < sceneLights.Length; i++)
+            {
+                if (sceneLights[i] == null) continue;
+                sceneLights[i].enabled = savedLightEnabled[i];
+                sceneLights[i].intensity = savedLightIntensity[i];
+            }
+            RenderSettings.ambientMode = savedAmbientMode;
+            RenderSettings.ambientLight = savedAmbientLight;
+            RenderSettings.ambientIntensity = savedAmbientIntensity;
+            RenderSettings.fog = savedFog;
+            RenderSettings.skybox = savedSkybox;
+        }
+    }
+
     public static string CaptureZombiesV3LookDevShots()
     {
         const string outDir = "Temp/ZombiesV3Verify";
@@ -3721,11 +4154,20 @@ public static class CharacterOverhaulBuilder
         }
     }
 
-    private static void SampleFirstAnimatorFrame(GameObject go)
+    private static void SampleFirstAnimatorFrame(GameObject go, string preferredState = null, float normalizedTime = 0.2f)
     {
         Animator anim = go.GetComponentInChildren<Animator>(true);
         if (anim != null && anim.runtimeAnimatorController != null)
         {
+            if (!string.IsNullOrEmpty(preferredState))
+            {
+                int stateHash = Animator.StringToHash(preferredState);
+                if (anim.HasState(0, stateHash))
+                {
+                    anim.Play(stateHash, 0, normalizedTime);
+                }
+            }
+
             anim.Update(0.05f);
         }
     }
