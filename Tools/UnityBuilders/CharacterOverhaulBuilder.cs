@@ -3871,6 +3871,7 @@ public static class CharacterOverhaulBuilder
     private static void SampleAnimatorLayerState(Animator anim, int layerIndex, string stateName, float normalizedTime)
     {
         if (anim == null || layerIndex < 0 || layerIndex >= anim.layerCount) return;
+        anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         anim.Update(0f);
         int stateHash = Animator.StringToHash(stateName);
         if (anim.HasState(layerIndex, stateHash))
@@ -3878,13 +3879,6 @@ public static class CharacterOverhaulBuilder
             anim.Play(stateHash, layerIndex, normalizedTime);
         }
 
-        // First Update initializes the PlayableGraph on freshly instantiated EditMode prefabs;
-        // subsequent Play + Update evaluates the requested state/BlendTree pose cleanly.
-        anim.Update(0.05f);
-        if (anim.HasState(layerIndex, stateHash))
-        {
-            anim.Play(stateHash, layerIndex, normalizedTime);
-        }
         anim.Update(0.05f);
     }
 
