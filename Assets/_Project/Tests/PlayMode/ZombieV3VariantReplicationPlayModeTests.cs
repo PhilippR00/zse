@@ -460,13 +460,15 @@ namespace ZSE.Tests.PlayMode
                 "Char_Zombie_Runner_Female"
             };
             var rented = new ZombieEnemyController[archs.Length];
-            var basePos = player.transform.position;
+            Vector3 basePos = largeMap.PlayerSpawns != null && largeMap.PlayerSpawns.Count > 0
+                ? largeMap.PlayerSpawns[0].Position + new Vector3(0f, 0f, 8.0f)
+                : player.transform.position + new Vector3(0f, 0f, 8.0f);
             RoamBehaviorConfig roam = RoamBehaviorConfig.DefaultOutdoor;
 
             for (int i = 0; i < archs.Length; i++)
             {
                 int idA = FindEnemyIdForVariant(archs[i], targetVars[i], testSeed, startId: 41000 + (i * 500));
-                Vector3 spawnPos = basePos + new Vector3((i - 2) * 1.8f, 0f, 3.0f);
+                Vector3 spawnPos = basePos + new Vector3((i - 2) * 2.2f, 0f, 0f);
                 var z = (ZombieEnemyController)rentMethod.Invoke(
                     largeMap,
                     new object[] { archs[i], spawnPos, Quaternion.identity, idA, roam, coordinator, false, -1, -1, ZombieSpawnContext.OutdoorStreet });
@@ -498,7 +500,7 @@ namespace ZSE.Tests.PlayMode
             for (int i = 0; i < archs.Length; i++)
             {
                 int idB = FindEnemyIdForVariant(archs[i], targetVars[i], testSeed, startId: 45000 + (i * 500));
-                Vector3 spawnPos = basePos + new Vector3((i - 2) * 1.8f, 0f, 3.0f);
+                Vector3 spawnPos = basePos + new Vector3((i - 2) * 2.2f, 0f, 0f);
                 var reused = (ZombieEnemyController)rentMethod.Invoke(
                     largeMap,
                     new object[] { archs[i], spawnPos, Quaternion.identity, idB, roam, coordinator, false, -1, -1, ZombieSpawnContext.OutdoorStreet });
