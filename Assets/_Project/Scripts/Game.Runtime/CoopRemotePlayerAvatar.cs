@@ -229,6 +229,12 @@ namespace ZSE.Game.Runtime
             {
                 Renderer r = _renderersBuffer[i];
                 if (r == null || !r.enabled) continue;
+                string rName = r.name;
+                if (rName.EndsWith("_LOD1", StringComparison.OrdinalIgnoreCase) ||
+                    rName.EndsWith("_LOD2", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
                 if (!any)
                 {
                     combined = r.bounds;
@@ -799,6 +805,16 @@ namespace ZSE.Game.Runtime
                 {
                     float rawMinY = minContactY - _visualModelTransform.localPosition.y;
                     desiredOffset = Mathf.Clamp(groundY - rawMinY, -0.45f, 0.35f);
+                }
+
+                if (TryComputeWorldRendererBounds(out Bounds downedWb))
+                {
+                    float rawBoundsMinY = downedWb.min.y - _visualModelTransform.localPosition.y;
+                    float penetration = (groundY - 0.04f) - (rawBoundsMinY + desiredOffset);
+                    if (penetration > 0.0f && penetration <= 0.35f)
+                    {
+                        desiredOffset = Mathf.Clamp(desiredOffset + penetration, -0.45f, 0.35f);
+                    }
                 }
             }
             else if (TryComputeWorldRendererBounds(out Bounds wb))

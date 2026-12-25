@@ -92,7 +92,21 @@ namespace ZSE.Game.Runtime
             get
             {
                 SkinnedMeshRenderer[] smrs = GetComponentsInChildren<SkinnedMeshRenderer>(includeInactive: true);
-                return smrs != null ? smrs.Length : 0;
+                if (smrs == null) return 0;
+                int count = 0;
+                for (int i = 0; i < smrs.Length; i++)
+                {
+                    SkinnedMeshRenderer smr = smrs[i];
+                    if (smr == null) continue;
+                    string n = smr.name;
+                    if (n.EndsWith("_LOD1", StringComparison.OrdinalIgnoreCase) ||
+                        n.EndsWith("_LOD2", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    count++;
+                }
+                return count;
             }
         }
 
