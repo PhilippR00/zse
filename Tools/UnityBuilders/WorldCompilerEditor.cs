@@ -11224,7 +11224,8 @@ public static class WorldCompilerEditor
             {
                 var e = entries[ei];
                 if (e.Category != PlacementCategory.Fence) continue;
-                if (WorldObb2D.Intersects(in terraceObb, in e.Bounds)) return true;
+                WorldObb2D fenceBounds = e.Bounds;
+                if (WorldObb2D.Intersects(in terraceObb, in fenceBounds)) return true;
             }
             return false;
         }

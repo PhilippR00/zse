@@ -198,6 +198,7 @@ namespace ZSE.Tests.PlayMode
                 isConnectingOrPending: false,
                 friendLobbies: Array.Empty<CoopFriendLobbyInfo>(),
                 onlineSteamFriends: onlineFriends);
+            yield return null;
             for (int i = 0; i < 4; i++) simulate.FrameUpdate();
 
             Assert.That(rootVisualElement.Q<Label>("coop-friends-count-pill").text, Is.EqualTo("3 FREUNDE ONLINE"));
@@ -205,7 +206,9 @@ namespace ZSE.Tests.PlayMode
             Button refreshBtn = rootVisualElement.Q<Button>("coop-friends-refresh-button");
             Assert.That(refreshBtn, Is.Not.Null);
             Assert.That(refreshBtn.enabledSelf, Is.True, "AKTUALISIEREN must remain enabled while hosting a Steam lobby.");
+            Assert.That(refreshBtn.enabledInHierarchy, Is.True);
             simulate.Click(refreshBtn);
+            yield return null;
             simulate.FrameUpdate();
             Assert.That(refreshClicked, Is.True);
 

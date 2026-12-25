@@ -6066,7 +6066,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-grow: 0;
     flex-shrink: 0;
     min-height: 20px;
-    max-height: 64px;
+    max-height: 72px;
 }
 
 .coop-friends-scroll .unity-scroller--horizontal {
@@ -6211,7 +6211,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .coop-friends-strip-compact .coop-friends-scroll {
     min-height: 20px;
-    max-height: 60px;
+    max-height: 68px;
     flex-grow: 0;
     flex-shrink: 0;
 }

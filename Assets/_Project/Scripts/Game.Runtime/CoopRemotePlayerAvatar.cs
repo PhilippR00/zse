@@ -1281,7 +1281,7 @@ namespace ZSE.Game.Runtime
             }
 
             float reach = Vector3.Distance(leftShoulderLocal, targetLocal);
-            return reach >= 0.08f && reach <= safeArmLen * 1.06f;
+            return reach >= 0.08f && reach <= safeArmLen * 1.18f;
         }
 
         /// <summary>
