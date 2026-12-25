@@ -543,14 +543,30 @@ public static class CharacterOverhaulBuilder
                 }
                 else if (isV3Viktor)
                 {
+                    // Hero Viktor quality: Head/Outfit Albedo 2048, Normal/MaskMap/Hair 1024, ZoneMask 512 (RGB-only BC1).
                     v3MaxSize = isV3ZoneMask
                         ? 512
                         : ((isV3Albedo && !isV3HairAlbedo) ? 2048 : 1024);
                 }
                 else
                 {
-                    // Zombie & Raider v3 budget: Albedo/Normal 1024, MaskMap/ZoneMask/Hair_Albedo 512.
-                    v3MaxSize = (isV3MaskMap || isV3ZoneMask || isV3HairAlbedo) ? 512 : 1024;
+                    // 13 Enemy v3 budget (< 65 MB total character pool incl. Viktor + shared):
+                    // Head/Outfit Albedo & Outfit Normal 1024; Head Normal, Outfit MaskMap & ZoneMask 512;
+                    // Head MaskMap & Hair Albedo 256.
+                    bool isV3HeadNormal = isV3Normal && fileName.EndsWith("_Head_Normal", StringComparison.OrdinalIgnoreCase);
+                    bool isV3HeadMaskMap = isV3MaskMap && fileName.EndsWith("_Head_MaskMap", StringComparison.OrdinalIgnoreCase);
+                    if (isV3HairAlbedo || isV3HeadMaskMap)
+                    {
+                        v3MaxSize = 256;
+                    }
+                    else if (isV3HeadNormal || isV3MaskMap || isV3ZoneMask)
+                    {
+                        v3MaxSize = 512;
+                    }
+                    else
+                    {
+                        v3MaxSize = 1024;
+                    }
                 }
 
                 if (importer.textureType != desiredType) { importer.textureType = desiredType; v3Dirty = true; }
@@ -564,13 +580,20 @@ public static class CharacterOverhaulBuilder
                     if (importer.alphaSource != TextureImporterAlphaSource.FromInput) { importer.alphaSource = TextureImporterAlphaSource.FromInput; v3Dirty = true; }
                     if (importer.alphaIsTransparency) { importer.alphaIsTransparency = false; v3Dirty = true; }
                 }
+                else if (isV3ZoneMask || (isV3Albedo && !isV3HairAlbedo))
+                {
+                    // Guarantee RGB-only BC1 (4 bpp) for linear ZoneMask & opaque Albedo maps.
+                    if (importer.alphaSource != TextureImporterAlphaSource.None) { importer.alphaSource = TextureImporterAlphaSource.None; v3Dirty = true; }
+                    if (importer.alphaIsTransparency) { importer.alphaIsTransparency = false; v3Dirty = true; }
+                    if (isV3Albedo && importer.anisoLevel != 8) { importer.anisoLevel = 8; v3Dirty = true; }
+                }
                 else if (isV3HairAlbedo)
                 {
                     if (importer.alphaSource != TextureImporterAlphaSource.FromInput) { importer.alphaSource = TextureImporterAlphaSource.FromInput; v3Dirty = true; }
                     if (!importer.alphaIsTransparency) { importer.alphaIsTransparency = true; v3Dirty = true; }
                     if (importer.anisoLevel != 8) { importer.anisoLevel = 8; v3Dirty = true; }
                 }
-                else if (isDetailNormal || isV3Normal || isV3Albedo)
+                else if (isDetailNormal || isV3Normal)
                 {
                     if (importer.anisoLevel != 8) { importer.anisoLevel = 8; v3Dirty = true; }
                 }
@@ -600,9 +623,13 @@ public static class CharacterOverhaulBuilder
                 ? TextureWrapMode.Clamp
                 : TextureWrapMode.Repeat;
             int desiredMaxSize;
-            if (isEye || isHairCard)
+            if (isEye || isHairCard || string.Equals(fileName, "T_Char_WaxedCanvas_Olive_Normal", StringComparison.OrdinalIgnoreCase))
             {
                 desiredMaxSize = 512;
+            }
+            else if (fileName.StartsWith("T_Char_CorduraNylon_Slate_", StringComparison.OrdinalIgnoreCase))
+            {
+                desiredMaxSize = 256;
             }
             else if (isNewRaiderV2)
             {
@@ -706,80 +733,14 @@ public static class CharacterOverhaulBuilder
             "Mat_Char_V3_Viktor_Eye", urpLit, "T_Char_Eye_Viktor",
             Color.white, metallic: 0.0f, smoothness: 0.92f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.0f);
 
-        // Calibrated legacy Survivor materials retained for fallback weapons & backwards compatibility
-        dict["Mat_Char_Survivor_Skin"] = BuildCharLit(
-            "Mat_Char_Survivor_Skin", urpLit, "T_Char_Survivor_Skin",
-            new Color(0.82f, 0.75f, 0.70f, 1f), metallic: 0.0f, smoothness: 0.16f, bumpScale: 0.28f, Vector2.one, occlusionStrength: 0.45f);
-
-        dict["Mat_Char_Survivor_Eye"] = BuildCharLit(
-            "Mat_Char_Survivor_Eye", urpLit, "T_Char_Eye_Viktor",
-            Color.white, metallic: 0.0f, smoothness: 0.90f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.0f);
-
-        dict["Mat_Char_Survivor_Hair"] = BuildCharHairAlphaClip(
-            "Mat_Char_Survivor_Hair", urpLit, "T_Char_Viktor_Hair",
-            new Color(0.92f, 0.86f, 0.80f, 1f), smoothness: 0.18f, cutoff: 0.06f);
-
-        bool hasBakedViktorJacket = LoadCharTex("T_Char_Viktor_Jacket_Albedo") != null;
-        dict["Mat_Char_Survivor_Jacket"] = hasBakedViktorJacket
-            ? BuildCharLit(
-                "Mat_Char_Survivor_Jacket", urpLit, "T_Char_Viktor_Jacket",
-                Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.85f, Vector2.one, occlusionStrength: 0.65f)
-            : BuildCharLit(
-                "Mat_Char_Survivor_Jacket", urpLit, "T_Char_WaxedCanvas_Olive",
-                new Color(0.86f, 0.88f, 0.80f, 1f), metallic: 0.0f, smoothness: 0.24f, bumpScale: 0.75f, new Vector2(2.4f, 2.4f), occlusionStrength: 0.65f);
-
-        dict["Mat_Char_Survivor_Collar"] = BuildCharLit(
-            "Mat_Char_Survivor_Collar", urpLit, "T_Char_WaxedCanvas_Olive",
-            new Color(0.62f, 0.56f, 0.48f, 1f), metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.65f, new Vector2(2.8f, 2.8f), occlusionStrength: 0.65f);
-
-        bool hasBakedViktorPants = LoadCharTex("T_Char_Viktor_Pants_Albedo") != null;
-        dict["Mat_Char_Survivor_Pants"] = hasBakedViktorPants
-            ? BuildCharLit(
-                "Mat_Char_Survivor_Pants", urpLit, "T_Char_Viktor_Pants",
-                Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.80f, Vector2.one, occlusionStrength: 0.65f)
-            : BuildCharLit(
-                "Mat_Char_Survivor_Pants", urpLit, "T_Char_RipstopCargo_Slate",
-                new Color(0.84f, 0.86f, 0.88f, 1f), metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.70f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.60f);
-
-        dict["Mat_Char_Survivor_Rig"] = BuildCharLit(
-            "Mat_Char_Survivor_Rig", urpLit, "T_Char_CorduraNylon_Slate",
-            new Color(0.76f, 0.79f, 0.82f, 1f), metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.78f, new Vector2(3.0f, 3.0f), occlusionStrength: 0.64f);
-
-        dict["Mat_Char_Survivor_Pouch"] = BuildCharLit(
-            "Mat_Char_Survivor_Pouch", urpLit, "T_Char_WaxedCanvas_Olive",
-            new Color(0.94f, 0.92f, 0.82f, 1f), metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.72f, new Vector2(2.8f, 2.8f), occlusionStrength: 0.68f);
-
-        bool hasBakedViktorPack = LoadCharTex("T_Char_Viktor_Pack_Albedo") != null;
-        dict["Mat_Char_Survivor_PackLeather"] = hasBakedViktorPack
-            ? BuildCharLit(
-                "Mat_Char_Survivor_PackLeather", urpLit, "T_Char_Viktor_Pack",
-                Color.white, metallic: 0.02f, smoothness: 0.28f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.72f)
-            : BuildCharLit(
-                "Mat_Char_Survivor_PackLeather", urpLit, "T_Char_WornLeather_Rust",
-                new Color(0.84f, 0.76f, 0.70f, 1f), metallic: 0.02f, smoothness: 0.34f, bumpScale: 0.72f, new Vector2(2.2f, 2.2f), occlusionStrength: 0.68f);
-
-        dict["Mat_Char_Survivor_BootLeather"] = BuildCharLit(
-            "Mat_Char_Survivor_BootLeather", urpLit, "T_Char_WornLeather_Rust",
-            new Color(0.56f, 0.51f, 0.47f, 1f), metallic: 0.02f, smoothness: 0.36f, bumpScale: 0.68f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.60f);
-
+        // Shared active legacy materials still embedded in Char_Survivor_Hub.fbx / Char_Raider_*.fbx
         dict["Mat_Char_Survivor_Rubber"] = BuildCharLit(
             "Mat_Char_Survivor_Rubber", urpLit, "T_Char_CorduraNylon_Slate",
             new Color(0.56f, 0.56f, 0.55f, 1f), metallic: 0.02f, smoothness: 0.20f, bumpScale: 0.55f, new Vector2(3.2f, 3.2f), occlusionStrength: 0.60f);
 
-        dict["Mat_Char_Survivor_KnitWool"] = BuildCharLit(
-            "Mat_Char_Survivor_KnitWool", urpLit, "T_Char_KnitWool_Charcoal",
-            new Color(0.74f, 0.76f, 0.79f, 1f), metallic: 0.0f, smoothness: 0.14f, bumpScale: 0.88f, new Vector2(2.8f, 2.8f), occlusionStrength: 0.65f);
-
         dict["Mat_Char_Gunmetal"] = BuildCharLit(
             "Mat_Char_Gunmetal", urpLit, "T_Char_CorduraNylon_Slate",
             new Color(0.56f, 0.60f, 0.64f, 1f), metallic: 0.78f, smoothness: 0.58f, bumpScale: 0.28f, new Vector2(3.0f, 3.0f), occlusionStrength: 0.55f);
-
-        dict["Mat_Char_BrassAmber"] = BuildCharSolid(
-            "Mat_Char_BrassAmber", urpLit, new Color(0.72f, 0.54f, 0.22f, 1f), metallic: 0.72f, smoothness: 0.56f);
-
-        dict["Mat_Char_QuarantineAmber"] = BuildCharLit(
-            "Mat_Char_QuarantineAmber", urpLit, "T_Char_WaxedCanvas_Olive",
-            ZseArtPalette.QuarantineAmber, metallic: 0.0f, smoothness: 0.32f, bumpScale: 0.40f, new Vector2(2.0f, 2.0f), occlusionStrength: 0.50f);
 
         dict["Mat_Char_LampEmissive"] = BuildCharEmissive(
             "Mat_Char_LampEmissive", urpLit, ZseArtPalette.StreetLampWarm, ZseArtPalette.StreetLampWarm * 2.6f);
@@ -807,8 +768,8 @@ public static class CharacterOverhaulBuilder
             string outfitMat = $"Mat_Char_V3_{s}_Outfit";
             string hairMat = $"Mat_Char_V3_{s}_Hair";
 
-            float outfitGain = string.Equals(s, "Riot", StringComparison.OrdinalIgnoreCase) ? 2.55f
-                : (string.Equals(s, "Howler", StringComparison.OrdinalIgnoreCase) ? 1.65f : 2.35f);
+            float outfitGain = string.Equals(s, "Riot", StringComparison.OrdinalIgnoreCase) ? 1.45f
+                : (string.Equals(s, "Howler", StringComparison.OrdinalIgnoreCase) ? 1.22f : 1.35f);
             Color patchColor = string.Equals(s, "Bruiser", StringComparison.OrdinalIgnoreCase)
                 ? new Color(0.76f, 0.56f, 0.18f, 1f)
                 : (string.Equals(s, "Riot", StringComparison.OrdinalIgnoreCase)
@@ -889,9 +850,12 @@ public static class CharacterOverhaulBuilder
         dict["Mat_Char_V3_RiotVisor"] = BuildCharTransparentLit(
             "Mat_Char_V3_RiotVisor",
             urpLit,
-            new Color(0.26f, 0.31f, 0.36f, 0.30f),
-            metallic: 0.10f,
-            smoothness: 0.88f);
+            new Color(0.32f, 0.38f, 0.45f, 0.46f),
+            metallic: 0.26f,
+            smoothness: 0.94f);
+        dict["Mat_Char_V3_RiotVisor"].SetFloat("_SpecularHighlights", 1.0f);
+        dict["Mat_Char_V3_RiotVisor"].SetFloat("_EnvironmentReflections", 1.0f);
+        EditorUtility.SetDirty(dict["Mat_Char_V3_RiotVisor"]);
 
         AssetDatabase.SaveAssets();
         return dict;
@@ -1038,7 +1002,21 @@ public static class CharacterOverhaulBuilder
         return dict;
     }
 
-    private static int RemoveStaleLegacyRaiderRemapsFromImporter(ModelImporter importer)
+    private static bool IsStaleLegacyMaterialName(string matName)
+    {
+        if (string.IsNullOrEmpty(matName)) return false;
+        if (matName.StartsWith("Mat_Char_Raider_", StringComparison.OrdinalIgnoreCase)) return true;
+        if (string.Equals(matName, "Mat_Char_BrassAmber", StringComparison.OrdinalIgnoreCase)) return true;
+        if (string.Equals(matName, "Mat_Char_QuarantineAmber", StringComparison.OrdinalIgnoreCase)) return true;
+        if (matName.StartsWith("Mat_Char_Survivor_", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(matName, "Mat_Char_Survivor_Rubber", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        return false;
+    }
+
+    private static int RemoveStaleLegacyRemapsFromImporter(ModelImporter importer)
     {
         if (importer == null) return 0;
         Dictionary<AssetImporter.SourceAssetIdentifier, UnityEngine.Object> map = importer.GetExternalObjectMap();
@@ -1047,13 +1025,9 @@ public static class CharacterOverhaulBuilder
         int removed = 0;
         foreach (KeyValuePair<AssetImporter.SourceAssetIdentifier, UnityEngine.Object> kvp in map.ToArray())
         {
-            bool isLegacyRaiderKey = kvp.Key.type == typeof(Material) &&
-                                     !string.IsNullOrEmpty(kvp.Key.name) &&
-                                     kvp.Key.name.StartsWith("Mat_Char_Raider_", StringComparison.OrdinalIgnoreCase);
-            bool isLegacyRaiderVal = kvp.Value is Material mat &&
-                                     mat != null &&
-                                     mat.name.StartsWith("Mat_Char_Raider_", StringComparison.OrdinalIgnoreCase);
-            if (isLegacyRaiderKey || isLegacyRaiderVal)
+            bool isLegacyKey = kvp.Key.type == typeof(Material) && IsStaleLegacyMaterialName(kvp.Key.name);
+            bool isLegacyVal = kvp.Value is Material mat && mat != null && IsStaleLegacyMaterialName(mat.name);
+            if (isLegacyKey || isLegacyVal)
             {
                 importer.RemoveRemap(kvp.Key);
                 removed++;
@@ -1065,9 +1039,16 @@ public static class CharacterOverhaulBuilder
 
     private static int CleanupLegacyV2RaiderAssets()
     {
-        // Strip stale Mat_Char_Raider_* remaps from Zombie v3 & Raider FBX metas before deleting the legacy materials.
+        // Strip stale Mat_Char_Raider_* / unused Mat_Char_Survivor_* remaps from all Character & FP Arms FBX metas.
         string[] fbxPathsToClean =
         {
+            SurvivorFbxPath,
+            CharModelRoot + "/FP_Viktor_Arms.fbx",
+            WalkerMaleAFbxPath,
+            WalkerFemaleAFbxPath,
+            WalkerMaleBFbxPath,
+            RunnerMaleFbxPath,
+            RunnerFemaleFbxPath,
             BruiserFbxPath,
             CrawlerFbxPath,
             HowlerFbxPath,
@@ -1080,7 +1061,7 @@ public static class CharacterOverhaulBuilder
         for (int i = 0; i < fbxPathsToClean.Length; i++)
         {
             var importer = AssetImporter.GetAtPath(fbxPathsToClean[i]) as ModelImporter;
-            if (importer != null && RemoveStaleLegacyRaiderRemapsFromImporter(importer) > 0)
+            if (importer != null && RemoveStaleLegacyRemapsFromImporter(importer) > 0)
             {
                 importer.SaveAndReimport();
             }
@@ -1163,7 +1144,7 @@ public static class CharacterOverhaulBuilder
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
         importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
 
-        RemoveStaleLegacyRaiderRemapsFromImporter(importer);
+        RemoveStaleLegacyRemapsFromImporter(importer);
 
         foreach (KeyValuePair<string, Material> kvp in charMats)
         {
@@ -2084,7 +2065,6 @@ public static class CharacterOverhaulBuilder
             ("IsAiming", AnimatorConditionMode.If, 0f),
             ("IsDead", AnimatorConditionMode.IfNot, 0f));
         AddTransition(stReload, stUpperEmpty, 0.14f, ("IsReloading", AnimatorConditionMode.IfNot, 0f));
-        AddExitTransitionWithCondition(stReload, stUpperEmpty, 0.12f, 0.90f, ("IsReloading", AnimatorConditionMode.IfNot, 0f));
         AddTransition(stReload, stUpperEmpty, 0.05f, ("IsDead", AnimatorConditionMode.If, 0f));
     }
 
@@ -2393,6 +2373,8 @@ public static class CharacterOverhaulBuilder
             col.center = new Vector3(0f, col.height * 0.5f, 0f);
 
             var ctrl = root.AddComponent<RaiderEnemyController>();
+            var ikRelay = anim.gameObject.GetComponent<RaiderAnimatorIkRelay>() ?? anim.gameObject.AddComponent<RaiderAnimatorIkRelay>();
+            ikRelay.Bind(ctrl);
             var so = new SerializedObject(ctrl);
             so.FindProperty("_raiderId").intValue = defaultRaiderId;
             so.FindProperty("_useRandomStyleFromSeed").boolValue = false;
@@ -2523,6 +2505,10 @@ public static class CharacterOverhaulBuilder
                 ?? FindDescendantByName(meleeInst.transform, "Anchor_Hand_R");
 
             var ctrl = root.AddComponent<RaiderEnemyController>();
+            var fIkRelay = firearmAnim.gameObject.GetComponent<RaiderAnimatorIkRelay>() ?? firearmAnim.gameObject.AddComponent<RaiderAnimatorIkRelay>();
+            fIkRelay.Bind(ctrl);
+            var mIkRelay = meleeAnim.gameObject.GetComponent<RaiderAnimatorIkRelay>() ?? meleeAnim.gameObject.AddComponent<RaiderAnimatorIkRelay>();
+            mIkRelay.Bind(ctrl);
             var so = new SerializedObject(ctrl);
             so.FindProperty("_raiderId").intValue = 2001;
             so.FindProperty("_useRandomStyleFromSeed").boolValue = true;
@@ -2896,7 +2882,8 @@ public static class CharacterOverhaulBuilder
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
         importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
 
-        // Remap every Mat_Char_* slot directly onto our dedicated URP PBR character materials!
+        // Remap every active Mat_Char_* slot directly onto our dedicated URP PBR character materials!
+        RemoveStaleLegacyRemapsFromImporter(importer);
         foreach (KeyValuePair<string, Material> kvp in charMats)
         {
             var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), kvp.Key);
@@ -3467,9 +3454,13 @@ public static class CharacterOverhaulBuilder
 
                 // 1. motion_crawler_crawl.png
                 GameObject crawler = InstantiateMotionPreviewPrefab(CrawlerPrefabPath, studioScene, "Preview_Crawler");
+                ZombieVisualVariationPresenter crawlerPresenter = null;
                 try
                 {
                     Animator anim = crawler.GetComponentInChildren<Animator>(true);
+                    Transform vRoot = crawler.transform.Find("VisualRoot") ?? crawler.transform.Find("Visual") ?? crawler.transform;
+                    bool hasDedicatedCrawl = anim != null && anim.runtimeAnimatorController != null &&
+                        anim.runtimeAnimatorController.animationClips.Any(c => c != null && string.Equals(c.name, "Crawler_Crawl", StringComparison.OrdinalIgnoreCase));
                     if (anim != null && anim.runtimeAnimatorController != null)
                     {
                         SetAnimatorFloatIfPresent(anim, "Speed", 1.6f);
@@ -3479,6 +3470,15 @@ public static class CharacterOverhaulBuilder
                     }
 
                     ForceRefreshSkinnedMeshes(crawler);
+                    if (!hasDedicatedCrawl && vRoot != null)
+                    {
+                        crawlerPresenter = new ZombieVisualVariationPresenter();
+                        ZombieVisualProfile cProfile = ZombieVisualVariantPlanner.BuildProfile(EnemyArchetype.Crawler, 12, ZombieSpawnContext.OutdoorStreet, 0);
+                        Vector3 basePos = vRoot.localPosition;
+                        crawlerPresenter.ApplyProfile(cProfile, vRoot, vRoot.localScale, basePos, anim, vRoot.GetComponentsInChildren<Renderer>(true));
+                        crawlerPresenter.ApplySpecialPostureVisual(EnemySpecialPhase.CrawlerAmbushCrouch, 0f, basePos, vRoot, hasDedicatedCrawlAnimation: false);
+                        crawlerPresenter.ApplyPostureBoneOverlay(EnemySpecialPhase.CrawlerAmbushCrouch, 0f, vRoot, hasDedicatedScreamAnimation: false, hasDedicatedCrawlAnimation: false);
+                    }
 
                     CapsuleCollider col = crawler.GetComponent<CapsuleCollider>();
                     Transform headHitboxT = FindDescendantByName(crawler.transform, "HeadHitbox");
@@ -3491,9 +3491,9 @@ public static class CharacterOverhaulBuilder
                         ? $"HeadHitbox(centerY={headCol.bounds.center.y:F3}, minY={headCol.bounds.min.y:F3}, maxY={headCol.bounds.max.y:F3})"
                         : "HeadHitbox=missing";
                     float headBoneY = headBone != null ? headBone.position.y : -1f;
-                    diagnostics.Add($"Crawler[{colInfo}, {headInfo}, headBoneY={headBoneY:F3}]");
+                    diagnostics.Add($"Crawler[{colInfo}, {headInfo}, headBoneY={headBoneY:F3}, fallbackCrouch={!hasDedicatedCrawl}]");
 
-                    Vector3 cFocus = crawler.transform.position + Vector3.up * 0.72f;
+                    Vector3 cFocus = crawler.transform.position + Vector3.up * (hasDedicatedCrawl ? 0.72f : 0.56f);
                     cam.fieldOfView = 38f;
                     cam.transform.position = cFocus + new Vector3(2.35f, 0.52f, 2.25f);
                     cam.transform.LookAt(cFocus, Vector3.up);
@@ -3503,6 +3503,7 @@ public static class CharacterOverhaulBuilder
                 }
                 finally
                 {
+                    crawlerPresenter?.Dispose();
                     UnityEngine.Object.DestroyImmediate(crawler);
                 }
 
@@ -3783,23 +3784,40 @@ public static class CharacterOverhaulBuilder
         return inst;
     }
 
+    private static string ResolveWeaponIdFromResourcePath(string resourcePath)
+    {
+        if (string.IsNullOrEmpty(resourcePath)) return "gun_smg_9mm";
+        if (resourcePath.IndexOf("Shotgun12g", StringComparison.OrdinalIgnoreCase) >= 0) return "gun_shotgun_12g";
+        if (resourcePath.IndexOf("DmrSks", StringComparison.OrdinalIgnoreCase) >= 0) return "gun_dmr_sks";
+        if (resourcePath.IndexOf("Carbine556", StringComparison.OrdinalIgnoreCase) >= 0) return "gun_carbine_556";
+        if (resourcePath.IndexOf("Machete", StringComparison.OrdinalIgnoreCase) >= 0) return "melee_machete";
+        return "gun_smg_9mm";
+    }
+
     private static void AttachPreviewRoleWeapon(GameObject raiderInst, string primaryResourcePath, string fallbackResourcePath)
     {
+        Animator anim = raiderInst.GetComponentInChildren<Animator>(true);
+        Transform rightHandBone = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
         Transform handAnchor = FindDescendantByName(raiderInst.transform, "Anchor_Hand_R");
-        if (handAnchor == null) return;
+        Transform mountParent = handAnchor != null ? handAnchor : rightHandBone;
+        if (mountParent == null) return;
 
+        string chosenPath = primaryResourcePath;
         GameObject weaponPrefab = !string.IsNullOrEmpty(primaryResourcePath) ? Resources.Load<GameObject>(primaryResourcePath) : null;
         if (weaponPrefab == null && !string.IsNullOrEmpty(fallbackResourcePath))
         {
+            chosenPath = fallbackResourcePath;
             weaponPrefab = Resources.Load<GameObject>(fallbackResourcePath);
         }
         if (weaponPrefab == null) return;
 
-        GameObject wInst = UnityEngine.Object.Instantiate(weaponPrefab, handAnchor, false);
+        GameObject wInst = UnityEngine.Object.Instantiate(weaponPrefab, mountParent, false);
         wInst.name = "MotionVerifyWeapon";
-        wInst.transform.localPosition = new Vector3(0.02f, 0.02f, 0.08f);
-        wInst.transform.localRotation = Quaternion.identity;
-        wInst.transform.localScale = Vector3.one;
+        string weaponId = ResolveWeaponIdFromResourcePath(chosenPath);
+        bool usePistolPose = anim != null &&
+            anim.runtimeAnimatorController != null &&
+            anim.runtimeAnimatorController.name.IndexOf("Firearm", StringComparison.OrdinalIgnoreCase) >= 0;
+        RaiderEnemyController.ApplyRoleWeaponHandPose(weaponId, wInst.transform, rightHandBone, handAnchor, isFirearm: true, usePistolHandPose: usePistolPose);
         Collider[] wCols = wInst.GetComponentsInChildren<Collider>(true);
         for (int c = 0; c < wCols.Length; c++)
         {
@@ -4711,17 +4729,25 @@ public static class CharacterOverhaulBuilder
                 ForceLodZeroOnHierarchy(inst);
                 SampleFirstAnimatorFrame(inst, "Idle_Combat", 0.2f);
 
-                // Equip matching role weapon cleanly onto Anchor_Hand_R (matching RaiderEnemyController.AttachRoleWeaponModel).
+                // Equip matching role weapon cleanly via shared RaiderEnemyController.ApplyRoleWeaponHandPose on Anchor_Hand_R.
+                Animator lookDevAnim = inst.GetComponentInChildren<Animator>(true);
+                Transform rightHandBone = lookDevAnim != null && lookDevAnim.isHuman ? lookDevAnim.GetBoneTransform(HumanBodyBones.RightHand) : null;
                 Transform handAnchor = FindDescendantByName(inst.transform, "Anchor_Hand_R");
+                Transform mountParent = handAnchor != null ? handAnchor : rightHandBone;
                 GameObject weaponPrefab = Resources.Load<GameObject>(spec.WeaponResourcePath);
-                if (handAnchor != null && weaponPrefab != null)
+                if (mountParent != null && weaponPrefab != null)
                 {
-                    GameObject wInst = UnityEngine.Object.Instantiate(weaponPrefab, handAnchor, false);
+                    GameObject wInst = UnityEngine.Object.Instantiate(weaponPrefab, mountParent, false);
                     wInst.name = $"LookDevWeapon_{spec.Role}";
                     wInst.hideFlags = HideFlags.HideAndDontSave;
-                    wInst.transform.localPosition = new Vector3(0.02f, 0.02f, 0.08f);
-                    wInst.transform.localRotation = Quaternion.identity;
-                    wInst.transform.localScale = Vector3.one;
+                    string weaponId = ResolveWeaponIdFromResourcePath(spec.WeaponResourcePath);
+                    RaiderEnemyController.ApplyRoleWeaponHandPose(
+                        weaponId,
+                        wInst.transform,
+                        rightHandBone,
+                        handAnchor,
+                        isFirearm: true,
+                        usePistolHandPose: spec.Role == RaiderRole.Scout);
                     Collider[] wCols = wInst.GetComponentsInChildren<Collider>(true);
                     for (int c = 0; c < wCols.Length; c++)
                     {
@@ -5095,6 +5121,23 @@ public static class CharacterOverhaulBuilder
             string shotBruiser = Path.Combine(outDir, "zombies_v3_bruiser_closeup.png");
             RenderVerifyCameraToPng(cam, 1280, 960, shotBruiser);
             writtenFiles.Add(shotBruiser);
+
+            // Individual URP closeups for WalkerM_A, WalkerF_A, WalkerM_B, RunnerM, RunnerF so all 15 character assets can be inspected individually.
+            var individualIndices = new[] { 0, 1, 2, 3, 4 };
+            for (int k = 0; k < individualIndices.Length; k++)
+            {
+                int idx = individualIndices[k];
+                GameObject indInst = lineupInsts[idx];
+                if (indInst == null) continue;
+                Vector3 headPos = GetHeadWorldFocus(indInst, 1.48f);
+                cam.fieldOfView = 34f;
+                cam.transform.position = headPos + new Vector3(0.42f, -0.06f, -1.65f);
+                cam.transform.LookAt(headPos - Vector3.up * 0.24f, Vector3.up);
+                string fileName = $"zombies_v3_{specs[idx].ShortName.ToLowerInvariant()}_closeup.png";
+                string shotInd = Path.Combine(outDir, fileName);
+                RenderVerifyCameraToPng(cam, 1280, 960, shotInd);
+                writtenFiles.Add(shotInd);
+            }
 
             // Shot 2: zombies_v3_night_flashlight.png (1920x1080, dark night lighting + bright SpotLight flashlight)
             for (int i = 0; i < sceneLights.Length; i++)

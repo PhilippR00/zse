@@ -7,11 +7,6 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Mat_Char_BrassAmber
-    second: {fileID: 2100000, guid: 2e042a4ca2bd831419f9af7e64bfdfa8, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Mat_Char_CrowbarRed
     second: {fileID: 2100000, guid: 20b6f681b3cd77048a2241e075b228c7, type: 2}
   - first:
@@ -27,68 +22,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Mat_Char_QuarantineAmber
-    second: {fileID: 2100000, guid: 4bf77444856d72e4bbe81632ed110c93, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Survivor_BootLeather
-    second: {fileID: 2100000, guid: 8f4bf63f46adfae4697a5b00552f5655, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Survivor_Collar
-    second: {fileID: 2100000, guid: 1742e09e1273a9840a5e1a87ec9fc5e9, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Survivor_Eye
-    second: {fileID: 2100000, guid: f939da2d839e3b04b8360cd0b069401f, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Survivor_Hair
-    second: {fileID: 2100000, guid: 0b02f61ec30aeca4ebb99bd8d94e9d38, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Survivor_Jacket
-    second: {fileID: 2100000, guid: 333292f3e2964b247a8f7312206e43d3, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Survivor_KnitWool
-    second: {fileID: 2100000, guid: d61f54636e4843948bb5230e7490625b, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Survivor_PackLeather
-    second: {fileID: 2100000, guid: 2b44b3e16bae5a34b8c9f322ef0c472b, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Survivor_Pants
-    second: {fileID: 2100000, guid: fd73b1b4bb0644d4497627da43e8db03, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Survivor_Pouch
-    second: {fileID: 2100000, guid: 1873430fe9fbd5543ab8d0e6c083acb9, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Survivor_Rig
-    second: {fileID: 2100000, guid: 82a7a55382de36440ab903b7aa0da2fa, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Mat_Char_Survivor_Rubber
     second: {fileID: 2100000, guid: 32a9f4aeaeb57b34793ae2373bc4b449, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Survivor_Skin
-    second: {fileID: 2100000, guid: d56797f369801c94d83c4e16e838fb35, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

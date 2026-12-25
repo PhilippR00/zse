@@ -7,16 +7,6 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Mat_Char_Survivor_Jacket
-    second: {fileID: 2100000, guid: 333292f3e2964b247a8f7312206e43d3, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Survivor_Rig
-    second: {fileID: 2100000, guid: 82a7a55382de36440ab903b7aa0da2fa, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Mat_Char_V3_Viktor_Outfit
     second: {fileID: 2100000, guid: 6643222e3340b3d4da749320c0f53994, type: 2}
   materials:

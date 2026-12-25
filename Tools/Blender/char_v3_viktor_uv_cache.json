@@ -24,7 +24,8 @@
       "offset": [
         0.019,
         0.509
-      ]
+      ],
+      "reprojected": false
     },
     "collar": {
       "rect": [
@@ -48,7 +49,8 @@
       "offset": [
         0.699,
         0.019
-      ]
+      ],
+      "reprojected": false
     },
     "patch": {
       "rect": [
@@ -72,7 +74,8 @@
       "offset": [
         0.859,
         0.142
-      ]
+      ],
+      "reprojected": false
     },
     "pants": {
       "rect": [
@@ -96,7 +99,8 @@
       "offset": [
         0.514,
         0.509
-      ]
+      ],
+      "reprojected": false
     },
     "boots": {
       "rect": [
@@ -120,7 +124,8 @@
       "offset": [
         0.449,
         0.264
-      ]
+      ],
+      "reprojected": false
     },
     "gloves": {
       "rect": [
@@ -144,7 +149,8 @@
       "offset": [
         0.449,
         0.019
-      ]
+      ],
+      "reprojected": false
     },
     "pack": {
       "rect": [
@@ -168,7 +174,8 @@
       "offset": [
         0.019,
         0.019
-      ]
+      ],
+      "reprojected": false
     },
     "harness": {
       "rect": [
@@ -192,7 +199,8 @@
       "offset": [
         0.699,
         0.264
-      ]
+      ],
+      "reprojected": false
     },
     "beanie": {
       "rect": [
@@ -216,7 +224,8 @@
       "offset": [
         0.864,
         0.264
-      ]
+      ],
+      "reprojected": false
     }
   }
 }

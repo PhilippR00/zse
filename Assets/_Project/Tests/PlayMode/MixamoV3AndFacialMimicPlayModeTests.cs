@@ -552,6 +552,169 @@ namespace ZSE.Tests.PlayMode
 #endif
         }
 
+        [UnityTest]
+        public IEnumerator RaiderRoles_HaveMuzzleReboundToWeapon_ForwardBarrel_AndAnimatorIkRelay()
+        {
+#if UNITY_EDITOR
+            string[] prefabs =
+            {
+                RaiderScoutPrefabPath,
+                RaiderBreacherPrefabPath,
+                RaiderMarksmanPrefabPath,
+                RaiderLeaderPrefabPath
+            };
+
+            for (int i = 0; i < prefabs.Length; i++)
+            {
+                GameObject inst = InstantiateWithoutNavMeshWarning(prefabs[i], new Vector3(i * 4f, 0f, 0f));
+                yield return null;
+
+                RaiderEnemyController raider = inst.GetComponent<RaiderEnemyController>();
+                Assert.That(raider, Is.Not.Null, $"{prefabs[i]} missing RaiderEnemyController.");
+                Assert.That(raider.ActiveRoleWeaponObject, Is.Not.Null, $"{prefabs[i]} did not attach role weapon.");
+                Assert.That(raider.FirearmMuzzleAnchor, Is.Not.Null, $"{prefabs[i]} missing FirearmMuzzleAnchor.");
+                Assert.That(raider.FirearmMuzzleAnchor.IsChildOf(raider.ActiveRoleWeaponObject.transform), Is.True,
+                    $"{prefabs[i]} _firearmMuzzleAnchor must be rebound onto the spawned weapon's Anchor_Muzzle.");
+
+                Animator anim = raider.ActiveAnimator;
+                Assert.That(anim, Is.Not.Null, $"{prefabs[i]} missing ActiveAnimator.");
+                Assert.That(anim.GetComponent<RaiderAnimatorIkRelay>(), Is.Not.Null,
+                    $"{prefabs[i]} Animator GameObject must host RaiderAnimatorIkRelay.");
+
+                // Evaluate a combat idle/aim frame so RightHand is posed by the AnimatorController.
+                anim.SetBool("IsAiming", true);
+                if (anim.HasState(0, Animator.StringToHash("Locomotion")))
+                {
+                    anim.Play("Locomotion", 0, 0.2f);
+                }
+                if (anim.layerCount > 1 && anim.HasState(1, Animator.StringToHash("Aim_Fire_Rifle")))
+                {
+                    anim.Play("Aim_Fire_Rifle", 1, 0.35f);
+                }
+                else if (anim.layerCount > 1 && anim.HasState(1, Animator.StringToHash("Aim_Fire_Pistol")))
+                {
+                    anim.Play("Aim_Fire_Pistol", 1, 0.35f);
+                }
+                anim.Update(0.05f);
+
+                Transform gripR = FindDescendantTransformIgnoreCase(raider.ActiveRoleWeaponObject.transform, "Anchor_Grip_R");
+                Assert.That(gripR, Is.Not.Null, $"{prefabs[i]} weapon missing Anchor_Grip_R.");
+                Vector3 barrelDir = (raider.FirearmMuzzleAnchor.position - gripR.position).normalized;
+                float forwardDot = Vector3.Dot(barrelDir, raider.transform.forward);
+                Assert.That(forwardDot, Is.GreaterThan(0.30f),
+                    $"{prefabs[i]} weapon barrel must aim forward (dot={forwardDot:F3}, dir={barrelDir}).");
+                Assert.That(Mathf.Abs(barrelDir.y), Is.LessThan(0.75f),
+                    $"{prefabs[i]} weapon barrel must not pitch sharply into sky or floor (dir.y={barrelDir.y:F3}).");
+
+                UnityEngine.Object.Destroy(inst);
+                _cleanupObjects.Remove(inst);
+            }
+#else
+            Assert.Ignore("Editor-only prefab loading.");
+            yield break;
+#endif
+        }
+
+        [UnityTest]
+        public IEnumerator CoopRemotePlayerAvatar_Initialize_ConfiguresFacialLod0Cache()
+        {
+#if UNITY_EDITOR
+            const string survivorFbxPath = "Assets/_Project/Art/Models/CharactersAndWeapons/Char_Survivor_Hub.fbx";
+            const string coopAcPath = "Assets/_Project/Art/Animations/AC_Survivor_Coop.controller";
+            GameObject survivorModel = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(survivorFbxPath);
+            RuntimeAnimatorController coopAc = UnityEditor.AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(coopAcPath);
+            Assert.That(survivorModel, Is.Not.Null, $"Missing '{survivorFbxPath}'.");
+
+            var avatarGo = new GameObject("Test_CoopAvatar_LodOrder");
+            _cleanupObjects.Add(avatarGo);
+            CoopRemotePlayerAvatar avatar = avatarGo.AddComponent<CoopRemotePlayerAvatar>();
+            avatar.Initialize(7, "TestMate", survivorModel, coopAc);
+            yield return null;
+
+            CharacterFacialExpressionController facial = avatarGo.GetComponentInChildren<CharacterFacialExpressionController>(includeInactive: true);
+            Assert.That(facial, Is.Not.Null, "CoopRemotePlayerAvatar.Initialize must wire CharacterFacialExpressionController.");
+
+            const System.Reflection.BindingFlags privateInstance = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            System.Reflection.FieldInfo lodGroupField = typeof(CharacterFacialExpressionController).GetField("_lodGroup", privateInstance);
+            System.Reflection.FieldInfo lod0HeightField = typeof(CharacterFacialExpressionController).GetField("_lod0ScreenHeight", privateInstance);
+            Assert.That(lodGroupField, Is.Not.Null);
+            Assert.That(lod0HeightField, Is.Not.Null);
+
+            LODGroup cachedLodGroup = lodGroupField.GetValue(facial) as LODGroup;
+            float cachedLod0Height = (float)lod0HeightField.GetValue(facial);
+            Assert.That(cachedLodGroup, Is.Not.Null, "CharacterFacialExpressionController must cache non-null LODGroup after CoopRemotePlayerAvatar.Initialize.");
+            Assert.That(cachedLod0Height, Is.GreaterThan(0f), "CharacterFacialExpressionController must cache positive _lod0ScreenHeight after Initialize.");
+#else
+            Assert.Ignore("Editor-only asset loading.");
+            yield break;
+#endif
+        }
+
+        [UnityTest]
+        public IEnumerator HowlerHostScream_HoldsJawOpenHighForAtLeastHalfSecond()
+        {
+#if UNITY_EDITOR
+            var testCamGo = new GameObject("Test_HowlerHost_Cam");
+            _cleanupObjects.Add(testCamGo);
+            testCamGo.transform.position = new Vector3(0f, 1.5f, 3.5f);
+            testCamGo.transform.LookAt(new Vector3(0f, 1.3f, 0f));
+            Camera testCam = testCamGo.AddComponent<Camera>();
+            testCam.fieldOfView = 60f;
+            testCam.enabled = false;
+
+            GameObject howlerGo = InstantiateWithoutNavMeshWarning(ZombieHowlerPrefabPath, Vector3.zero);
+            ZombieEnemyController howler = howlerGo.GetComponent<ZombieEnemyController>();
+            Assert.That(howler, Is.Not.Null);
+            yield return null;
+            Assert.That(howler.IsAuthority, Is.True);
+            Assert.That(howler.FacialController, Is.Not.Null);
+            howler.FacialController.SetTestCameraOverride(testCam);
+
+            const System.Reflection.BindingFlags privateInstance = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            System.Reflection.FieldInfo holdField = typeof(ZombieEnemyController).GetField("_hostScreamHoldTimer", privateInstance);
+            Assert.That(holdField, Is.Not.Null, "ZombieEnemyController must track _hostScreamHoldTimer.");
+            holdField.SetValue(howler, 1.10f);
+
+            float elapsed = 0f;
+            float minJawAfterWarmup = 1.0f;
+            while (elapsed < 0.60f)
+            {
+                yield return null;
+                elapsed += Time.deltaTime;
+                if (elapsed >= 0.25f)
+                {
+                    if (howler.FacialController.CurrentJawOpen01 < minJawAfterWarmup)
+                    {
+                        minJawAfterWarmup = howler.FacialController.CurrentJawOpen01;
+                    }
+                }
+            }
+
+            Assert.That((float)holdField.GetValue(howler), Is.GreaterThan(0.25f),
+                "_hostScreamHoldTimer must remain active past 0.60s after scream emit.");
+            Assert.That(minJawAfterWarmup, Is.GreaterThanOrEqualTo(0.85f),
+                $"Host Howler scream hold must keep JawOpen >= 0.85 over >= 0.5s (minAfterWarmup={minJawAfterWarmup:F3}).");
+#else
+            Assert.Ignore("Editor-only prefab loading.");
+            yield break;
+#endif
+        }
+
+        private static Transform FindDescendantTransformIgnoreCase(Transform root, string name)
+        {
+            if (root == null) return null;
+            Transform[] all = root.GetComponentsInChildren<Transform>(includeInactive: true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (string.Equals(all[i].name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return all[i];
+                }
+            }
+
+            return null;
+        }
+
         private SkinnedMeshRenderer CreateSyntheticBlendShapeRenderer(Transform parent, string rendererName)
         {
             var child = new GameObject(rendererName);

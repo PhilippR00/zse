@@ -50,7 +50,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AlbedoGain: 2.55
+    - _AlbedoGain: 1.45
     - _BloodAmount: 0
     - _BumpScale: 0.9
     - _Cull: 2

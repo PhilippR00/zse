@@ -238,7 +238,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: d9555c9370c9b8642ade0dc83937c8e8, type: 3}
       propertyPath: m_Size
-      value: 1.8929234
+      value: 1.8814697
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: d9555c9370c9b8642ade0dc83937c8e8, type: 3}
       propertyPath: m_LocalReferencePoint.x
@@ -246,7 +246,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: d9555c9370c9b8642ade0dc83937c8e8, type: 3}
       propertyPath: m_LocalReferencePoint.y
-      value: 0.8401116
+      value: 0.8343848
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: d9555c9370c9b8642ade0dc83937c8e8, type: 3}
       propertyPath: m_LODs.Array.data[0].screenRelativeHeight
@@ -287,13 +287,29 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d9555c9370c9b8642ade0dc83937c8e8, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8863784163535404017}
   m_SourcePrefab: {fileID: 100100000, guid: d9555c9370c9b8642ade0dc83937c8e8, type: 3}
 --- !u!1 &2325978433861112660 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: d9555c9370c9b8642ade0dc83937c8e8, type: 3}
   m_PrefabInstance: {fileID: 3208499028728737285}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &8863784163535404017
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2325978433861112660}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68286275666ad6b458ed9664615d268d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.RaiderAnimatorIkRelay
+  _raider: {fileID: 8411250647137356349}
 --- !u!4 &3101952802032880110 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: d9555c9370c9b8642ade0dc83937c8e8, type: 3}
@@ -407,15 +423,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: 5eaf2f80adb125c45bfe7a604dea33f8, type: 3}
       propertyPath: m_Size
-      value: 1.9816859
+      value: 2.0006847
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: 5eaf2f80adb125c45bfe7a604dea33f8, type: 3}
       propertyPath: m_LocalReferencePoint.y
-      value: 0.8641937
+      value: 0.8727105
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: 5eaf2f80adb125c45bfe7a604dea33f8, type: 3}
       propertyPath: m_LocalReferencePoint.z
-      value: 0.07895234
+      value: 0.080914974
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: 5eaf2f80adb125c45bfe7a604dea33f8, type: 3}
       propertyPath: m_LODs.Array.data[0].screenRelativeHeight
@@ -448,7 +464,10 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5eaf2f80adb125c45bfe7a604dea33f8, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3565862708009761858}
   m_SourcePrefab: {fileID: 100100000, guid: 5eaf2f80adb125c45bfe7a604dea33f8, type: 3}
 --- !u!95 &2646735715270369130 stripped
 Animator:
@@ -465,6 +484,19 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 5eaf2f80adb125c45bfe7a604dea33f8, type: 3}
   m_PrefabInstance: {fileID: 8489722584601404155}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &3565862708009761858
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8723723597250174890}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68286275666ad6b458ed9664615d268d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.RaiderAnimatorIkRelay
+  _raider: {fileID: 8411250647137356349}
 --- !u!4 &8736930828608278318 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 931785499937091029, guid: 5eaf2f80adb125c45bfe7a604dea33f8, type: 3}

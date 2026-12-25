@@ -680,6 +680,181 @@ namespace ZSE.Tests.EditMode
             }
         }
 
+        [Test]
+        public void CharacterPbrShader_ShadowAndDepthUseFullHairKeyword_AndClothSheenLoopsAdditionalLights()
+        {
+            const string shaderPath = "Assets/_Project/Shaders/ZSE_CharacterPBR.shader";
+            Assert.That(File.Exists(shaderPath), Is.True, $"Missing '{shaderPath}'.");
+            string src = File.ReadAllText(shaderPath);
+
+            int forwardIdx = src.IndexOf("Name \"ForwardLit\"", StringComparison.Ordinal);
+            int shadowIdx = src.IndexOf("Name \"ShadowCaster\"", StringComparison.Ordinal);
+            int depthIdx = src.IndexOf("Name \"DepthOnly\"", StringComparison.Ordinal);
+            int depthNormalsIdx = src.IndexOf("Name \"DepthNormals\"", StringComparison.Ordinal);
+            Assert.That(forwardIdx, Is.GreaterThan(0));
+            Assert.That(shadowIdx, Is.GreaterThan(forwardIdx));
+            Assert.That(depthIdx, Is.GreaterThan(shadowIdx));
+            Assert.That(depthNormalsIdx, Is.GreaterThan(depthIdx));
+
+            string forwardPass = src.Substring(forwardIdx, shadowIdx - forwardIdx);
+            string shadowPass = src.Substring(shadowIdx, depthIdx - shadowIdx);
+            string depthPass = src.Substring(depthIdx, depthNormalsIdx - depthIdx);
+
+            Assert.That(shadowPass, Does.Contain("#pragma shader_feature_local _CHAR_MODE_HAIR"),
+                "ShadowCaster must declare full vertex+fragment '_CHAR_MODE_HAIR' keyword.");
+            Assert.That(shadowPass, Does.Not.Contain("shader_feature_local_fragment _CHAR_MODE_HAIR"),
+                "ShadowCaster must not restrict '_CHAR_MODE_HAIR' to fragment-only.");
+
+            Assert.That(depthPass, Does.Contain("#pragma shader_feature_local _CHAR_MODE_HAIR"),
+                "DepthOnly must declare full vertex+fragment '_CHAR_MODE_HAIR' keyword.");
+            Assert.That(depthPass, Does.Not.Contain("shader_feature_local_fragment _CHAR_MODE_HAIR"),
+                "DepthOnly must not restrict '_CHAR_MODE_HAIR' to fragment-only.");
+
+            int sheenIdx = forwardPass.IndexOf("if (_SheenStrength > 0.004h)", StringComparison.Ordinal);
+            Assert.That(sheenIdx, Is.GreaterThan(0), "ForwardLit must contain Cloth sheen block.");
+            string clothSheenBlock = forwardPass.Substring(sheenIdx);
+            Assert.That(clothSheenBlock, Does.Contain("_ADDITIONAL_LIGHTS"),
+                "Cloth sheen block must evaluate additional lights for night flashlights.");
+            Assert.That(clothSheenBlock, Does.Contain("USE_CLUSTER_LIGHT_LOOP"),
+                "Cloth sheen block must support URP Forward+ cluster light loop.");
+            Assert.That(clothSheenBlock, Does.Contain("LIGHT_LOOP_BEGIN"),
+                "Cloth sheen block must run LIGHT_LOOP_BEGIN for additional lights.");
+        }
+
+        [Test]
+        public void LegacyV2CharacterTexturesAndMaterials_AreCleanedUp_ActiveSharedKept()
+        {
+            var leftovers = new List<string>();
+            if (Directory.Exists(CharacterTexturesDir))
+            {
+                string[] forbiddenPrefixes =
+                {
+                    "T_Char_Survivor_Skin_",
+                    "T_Char_Viktor_",
+                    "T_Char_RipstopCargo_",
+                    "T_Char_KnitWool_",
+                    "T_Char_WornLeather_"
+                };
+                string[] forbiddenExact =
+                {
+                    "T_Char_WaxedCanvas_Olive_Albedo.png",
+                    "T_Char_WaxedCanvas_Olive_AO.png",
+                    "T_Char_WaxedCanvas_Olive_MetallicSmoothness.png"
+                };
+
+                string[] files = Directory.GetFiles(CharacterTexturesDir, "*.png", SearchOption.TopDirectoryOnly);
+                for (int i = 0; i < files.Length; i++)
+                {
+                    string name = Path.GetFileName(files[i]);
+                    for (int p = 0; p < forbiddenPrefixes.Length; p++)
+                    {
+                        if (name.StartsWith(forbiddenPrefixes[p], StringComparison.OrdinalIgnoreCase))
+                        {
+                            leftovers.Add(name);
+                        }
+                    }
+
+                    for (int e = 0; e < forbiddenExact.Length; e++)
+                    {
+                        if (string.Equals(name, forbiddenExact[e], StringComparison.OrdinalIgnoreCase))
+                        {
+                            leftovers.Add(name);
+                        }
+                    }
+                }
+            }
+
+            string[] forbiddenMaterials =
+            {
+                CharacterMaterialsDir + "/Mat_Char_Survivor_Skin.mat",
+                CharacterMaterialsDir + "/Mat_Char_Survivor_Jacket.mat",
+                CharacterMaterialsDir + "/Mat_Char_Survivor_Pants.mat",
+                CharacterMaterialsDir + "/Mat_Char_BrassAmber.mat",
+                CharacterMaterialsDir + "/Mat_Char_QuarantineAmber.mat",
+                "Assets/_Project/Art/Materials/Mat_RaiderCoatFirearm.mat",
+                "Assets/_Project/Art/Materials/Mat_RaiderCoatMelee.mat",
+                "Assets/_Project/Art/Materials/Mat_RaiderGear.mat",
+                "Assets/_Project/Art/Materials/Mat_RaiderVisor.mat"
+            };
+            for (int i = 0; i < forbiddenMaterials.Length; i++)
+            {
+                if (File.Exists(forbiddenMaterials[i]))
+                {
+                    leftovers.Add(forbiddenMaterials[i]);
+                }
+            }
+
+            Assert.That(leftovers, Is.Empty,
+                "Unreferenced legacy v2 character assets must be removed:\n- " + string.Join("\n- ", leftovers));
+
+            string[] keptAssets =
+            {
+                CharacterTexturesDir + "/T_Char_Eye_Viktor_Albedo.png",
+                CharacterTexturesDir + "/T_Char_Eye_Zombie_Albedo.png",
+                CharacterTexturesDir + "/T_Char_WaxedCanvas_Olive_Normal.png",
+                CharacterMaterialsDir + "/Mat_Char_LampEmissive.mat",
+                CharacterMaterialsDir + "/Mat_Char_Gunmetal.mat",
+                CharacterMaterialsDir + "/Mat_Char_CrowbarRed.mat",
+                CharacterMaterialsDir + "/Mat_Char_Survivor_Rubber.mat"
+            };
+            for (int i = 0; i < keptAssets.Length; i++)
+            {
+                Assert.That(File.Exists(keptAssets[i]), Is.True, $"Required active shared asset missing: '{keptAssets[i]}'.");
+            }
+        }
+
+        [Test]
+        public void CharacterTexturePool_TotalEstimatedVram_IsStrictlyBelow65Mb()
+        {
+            Assert.That(Directory.Exists(CharacterTexturesDir), Is.True, $"Missing directory '{CharacterTexturesDir}'.");
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { CharacterTexturesDir });
+            Assert.That(guids.Length, Is.GreaterThan(0), "Expected active character textures.");
+
+            double totalBytes = 0.0;
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+                Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (tex == null || importer == null)
+                {
+                    continue;
+                }
+
+                int maxDim = Mathf.Min(Mathf.Max(tex.width, tex.height), importer.maxTextureSize);
+                if (maxDim <= 0)
+                {
+                    continue;
+                }
+
+                int w = maxDim;
+                int h = maxDim;
+                if (tex.width > tex.height && tex.width > 0)
+                {
+                    h = Mathf.Max(4, Mathf.RoundToInt(maxDim * (tex.height / (float)tex.width)));
+                }
+                else if (tex.height > tex.width && tex.height > 0)
+                {
+                    w = Mathf.Max(4, Mathf.RoundToInt(maxDim * (tex.width / (float)tex.height)));
+                }
+
+                bool isNormal = importer.textureType == TextureImporterType.NormalMap ||
+                                path.EndsWith("_Normal.png", StringComparison.OrdinalIgnoreCase);
+                bool hasAlphaChannel = importer.alphaSource != TextureImporterAlphaSource.None &&
+                                       (importer.DoesSourceTextureHaveAlpha() || importer.alphaIsTransparency);
+                bool isMaskOrHq = path.EndsWith("_MaskMap.png", StringComparison.OrdinalIgnoreCase) ||
+                                  path.EndsWith("_MetallicSmoothness.png", StringComparison.OrdinalIgnoreCase) ||
+                                  importer.textureCompression == TextureImporterCompression.CompressedHQ;
+                double bitsPerPixel = (isNormal || hasAlphaChannel || isMaskOrHq) ? 8.0 : 4.0;
+                double mipFactor = importer.mipmapEnabled ? (4.0 / 3.0) : 1.0;
+                totalBytes += (w * (double)h * bitsPerPixel / 8.0) * mipFactor;
+            }
+
+            double totalMb = totalBytes / (1024.0 * 1024.0);
+            Assert.That(totalMb, Is.LessThan(65.0),
+                $"Character texture pool estimated VRAM {totalMb:F2} MB exceeds 65.0 MB budget (run CharacterOverhaulBuilder.ConfigureCharacterTextureImporters first if metas are stale).");
+        }
+
         private static float ColorDistanceRgb(Color a, Color b)
         {
             float dr = a.r - b.r;

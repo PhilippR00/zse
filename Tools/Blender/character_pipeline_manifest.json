@@ -170,11 +170,11 @@
         "outfitPrefix": "T_Char_V3_WalkerM_A_Outfit",
         "hairPrefix": "T_Char_V3_WalkerM_A_Hair",
         "headAlbedoSize": 1024,
-        "headMapSize": 1024,
+        "headMapSize": 512,
         "outfitAlbedoSize": 1024,
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
-        "hairAtlasSize": 512
+        "hairAtlasSize": 256
       },
       "zombieStyle": {
         "skinDesat": 0.66,
@@ -265,11 +265,11 @@
         "outfitPrefix": "T_Char_V3_WalkerF_A_Outfit",
         "hairPrefix": "T_Char_V3_WalkerF_A_Hair",
         "headAlbedoSize": 1024,
-        "headMapSize": 1024,
+        "headMapSize": 512,
         "outfitAlbedoSize": 1024,
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
-        "hairAtlasSize": 512
+        "hairAtlasSize": 256
       },
       "zombieStyle": {
         "skinDesat": 0.62,
@@ -361,11 +361,11 @@
         "outfitPrefix": "T_Char_V3_WalkerM_B_Outfit",
         "hairPrefix": "T_Char_V3_WalkerM_B_Hair",
         "headAlbedoSize": 1024,
-        "headMapSize": 1024,
+        "headMapSize": 512,
         "outfitAlbedoSize": 1024,
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
-        "hairAtlasSize": 512
+        "hairAtlasSize": 256
       },
       "zombieStyle": {
         "skinDesat": 0.60,
@@ -457,11 +457,11 @@
         "outfitPrefix": "T_Char_V3_RunnerM_Outfit",
         "hairPrefix": "T_Char_V3_RunnerM_Hair",
         "headAlbedoSize": 1024,
-        "headMapSize": 1024,
+        "headMapSize": 512,
         "outfitAlbedoSize": 1024,
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
-        "hairAtlasSize": 512
+        "hairAtlasSize": 256
       },
       "zombieStyle": {
         "skinDesat": 0.60,
@@ -536,8 +536,8 @@
         "mouth/mouth-scale-horiz-incr.target.gz": 0.22
       },
       "mpfbSkin": "young_caucasian_female2",
-      "mpfbClothes": ["female_sportsuit01", "shoes02"],
-      "mpfbHair": "cortu_short_messy_hair",
+      "mpfbClothes": ["female_casualsuit01", "female_sportsuit01", "shoes02"],
+      "mpfbHair": "elvs_unkempt_french_braid",
       "mpfbEyebrows": "eyebrow004",
       "mpfbEyelashes": null,
       "mpfbBeard": null,
@@ -553,11 +553,11 @@
         "outfitPrefix": "T_Char_V3_RunnerF_Outfit",
         "hairPrefix": "T_Char_V3_RunnerF_Hair",
         "headAlbedoSize": 1024,
-        "headMapSize": 1024,
+        "headMapSize": 512,
         "outfitAlbedoSize": 1024,
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
-        "hairAtlasSize": 512
+        "hairAtlasSize": 256
       },
       "zombieStyle": {
         "skinDesat": 0.58,
@@ -570,7 +570,6 @@
         "wounds": [
           { "zone": "nose", "side": "center", "shape": "scrape", "depth": 0.84, "radius": 0.020, "wetness": 0.86, "angle": -0.35 },
           { "zone": "temple", "side": "left", "shape": "bruise", "depth": 0.82, "radius": 0.030, "wetness": 0.45, "angle": 0.60 },
-          { "zone": "midriff", "side": "right", "shape": "scrape", "depth": 0.85, "radius": 0.055, "wetness": 0.72, "angle": -0.30 },
           { "zone": "forearm", "side": "left", "shape": "bite", "depth": 0.88, "radius": 0.028, "wetness": 0.88, "angle": 0.40 }
         ],
         "outfitPalette": {
@@ -591,7 +590,7 @@
           "keepForearms": true,
           "keepKnees": false,
           "keepFeet": false,
-          "keepMidriff": true,
+          "keepMidriff": false,
           "bareFootSide": null,
           "bloodSplatter": 0.86,
           "grimeStrength": 0.90,
@@ -651,11 +650,11 @@
         "outfitPrefix": "T_Char_V3_Howler_Outfit",
         "hairPrefix": "T_Char_V3_Howler_Hair",
         "headAlbedoSize": 1024,
-        "headMapSize": 1024,
+        "headMapSize": 512,
         "outfitAlbedoSize": 1024,
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
-        "hairAtlasSize": 512
+        "hairAtlasSize": 256
       },
       "zombieStyle": {
         "skinDesat": 0.76,
@@ -731,7 +730,7 @@
         "eyebrows/eyebrows-trans-down.target.gz": 0.30
       },
       "mpfbSkin": "middleage_caucasian_male",
-      "mpfbClothes": ["male_worksuit01", "culturalibre_male_boots", "toigo_gloves_medium"],
+      "mpfbClothes": ["male_casualsuit03", "male_worksuit01", "culturalibre_male_boots", "toigo_gloves_medium"],
       "mpfbHair": null,
       "mpfbEyebrows": "eyebrow008",
       "mpfbEyelashes": null,
@@ -748,11 +747,11 @@
         "outfitPrefix": "T_Char_V3_Riot_Outfit",
         "hairPrefix": "T_Char_V3_Riot_Hair",
         "headAlbedoSize": 1024,
-        "headMapSize": 1024,
+        "headMapSize": 512,
         "outfitAlbedoSize": 1024,
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
-        "hairAtlasSize": 512
+        "hairAtlasSize": 256
       },
       "zombieStyle": {
         "skinDesat": 0.64,
@@ -781,7 +780,7 @@
           "missingShoeSide": null,
           "emaciatedRibs": false,
           "keepHands": false,
-          "keepForearms": true,
+          "keepForearms": false,
           "keepKnees": false,
           "keepFeet": false,
           "bareFootSide": null,
@@ -825,7 +824,7 @@
         "mouth/mouth-angles-down.target.gz": 0.40
       },
       "mpfbSkin": "young_caucasian_female",
-      "mpfbClothes": ["female_casualsuit02", "female_casualsuit01", "shoes02"],
+      "mpfbClothes": ["female_casualsuit02", "female_casualsuit01", "toigo_ankle_boots_female"],
       "mpfbHair": "toigo_blunt_bob",
       "mpfbEyebrows": "eyebrow001",
       "mpfbEyelashes": null,
@@ -842,11 +841,11 @@
         "outfitPrefix": "T_Char_V3_Crawler_Outfit",
         "hairPrefix": "T_Char_V3_Crawler_Hair",
         "headAlbedoSize": 1024,
-        "headMapSize": 1024,
+        "headMapSize": 512,
         "outfitAlbedoSize": 1024,
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
-        "hairAtlasSize": 512
+        "hairAtlasSize": 256
       },
       "zombieStyle": {
         "skinDesat": 0.66,
@@ -858,8 +857,8 @@
         "browTint": [0.10, 0.08, 0.06],
         "wounds": [
           { "zone": "forehead", "side": "right", "shape": "scrape", "depth": 0.88, "radius": 0.028, "wetness": 0.80, "angle": -0.15 },
-          { "zone": "knee", "side": "left", "shape": "gash", "depth": 0.98, "radius": 0.044, "wetness": 0.90, "angle": 0.15 },
-          { "zone": "knee", "side": "right", "shape": "gash", "depth": 1.0, "radius": 0.048, "wetness": 0.94, "angle": -0.22 },
+          { "zone": "knee", "side": "left", "shape": "scrape", "depth": 0.82, "radius": 0.036, "wetness": 0.72, "angle": 0.15 },
+          { "zone": "knee", "side": "right", "shape": "scrape", "depth": 0.86, "radius": 0.038, "wetness": 0.74, "angle": -0.22 },
           { "zone": "forearm", "side": "right", "shape": "scrape", "depth": 0.84, "radius": 0.030, "wetness": 0.82, "angle": 0.55 },
           { "zone": "foot", "side": "right", "shape": "scrape", "depth": 0.85, "radius": 0.038, "wetness": 0.72, "angle": 0.10 }
         ],
@@ -924,7 +923,7 @@
         "cheek/r-cheek-bones-incr.target.gz": 0.40
       },
       "mpfbSkin": "old_caucasian_male",
-      "mpfbClothes": ["male_worksuit01", "culturalibre_male_boots"],
+      "mpfbClothes": ["male_casualsuit03", "male_worksuit01", "culturalibre_male_boots"],
       "mpfbHair": "short01",
       "mpfbEyebrows": "mindfront_eyebrows_10",
       "mpfbEyelashes": null,
@@ -941,11 +940,11 @@
         "outfitPrefix": "T_Char_V3_Bruiser_Outfit",
         "hairPrefix": "T_Char_V3_Bruiser_Hair",
         "headAlbedoSize": 1024,
-        "headMapSize": 1024,
+        "headMapSize": 512,
         "outfitAlbedoSize": 1024,
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
-        "hairAtlasSize": 512
+        "hairAtlasSize": 256
       },
       "zombieStyle": {
         "skinDesat": 0.62,
@@ -1043,11 +1042,11 @@
         "outfitPrefix": "T_Char_V3_RaiderScout_Outfit",
         "hairPrefix": "T_Char_V3_RaiderScout_Hair",
         "headAlbedoSize": 1024,
-        "headMapSize": 1024,
+        "headMapSize": 512,
         "outfitAlbedoSize": 1024,
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
-        "hairAtlasSize": 512
+        "hairAtlasSize": 256
       },
       "palette": {
         "jacket": [0.24, 0.27, 0.20],
@@ -1106,7 +1105,7 @@
       "mpfbSkin": "middleage_caucasian_male",
       "mpfbClothes": [
         "culturalibre_hero-heroine_hood_1",
-        "male_casualsuit04",
+        "male_casualsuit03",
         "cortu_cargo_pants",
         "culturalibre_male_boots",
         "toigo_gloves_medium"
@@ -1132,11 +1131,11 @@
         "outfitPrefix": "T_Char_V3_RaiderBreacher_Outfit",
         "hairPrefix": "T_Char_V3_RaiderBreacher_Hair",
         "headAlbedoSize": 1024,
-        "headMapSize": 1024,
+        "headMapSize": 512,
         "outfitAlbedoSize": 1024,
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
-        "hairAtlasSize": 512
+        "hairAtlasSize": 256
       },
       "palette": {
         "jacket": [0.12, 0.15, 0.20],
@@ -1222,11 +1221,11 @@
         "outfitPrefix": "T_Char_V3_RaiderMarksman_Outfit",
         "hairPrefix": "T_Char_V3_RaiderMarksman_Hair",
         "headAlbedoSize": 1024,
-        "headMapSize": 1024,
+        "headMapSize": 512,
         "outfitAlbedoSize": 1024,
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
-        "hairAtlasSize": 512
+        "hairAtlasSize": 256
       },
       "palette": {
         "jacket": [0.28, 0.29, 0.21],
@@ -1285,7 +1284,7 @@
         "cheek/r-cheek-bones-incr.target.gz": 0.34
       },
       "mpfbSkin": "middleage_caucasian_male",
-      "mpfbClothes": ["male_worksuit01", "cortu_cargo_pants", "culturalibre_male_boots", "toigo_gloves_medium"],
+      "mpfbClothes": ["male_casualsuit03", "cortu_cargo_pants", "culturalibre_male_boots", "toigo_gloves_medium"],
       "mpfbHair": null,
       "mpfbEyebrows": "eyebrow010",
       "mpfbEyelashes": null,
@@ -1309,11 +1308,11 @@
         "outfitPrefix": "T_Char_V3_RaiderLeader_Outfit",
         "hairPrefix": "T_Char_V3_RaiderLeader_Hair",
         "headAlbedoSize": 1024,
-        "headMapSize": 1024,
+        "headMapSize": 512,
         "outfitAlbedoSize": 1024,
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
-        "hairAtlasSize": 512
+        "hairAtlasSize": 256
       },
       "palette": {
         "jacket": [0.13, 0.14, 0.155],

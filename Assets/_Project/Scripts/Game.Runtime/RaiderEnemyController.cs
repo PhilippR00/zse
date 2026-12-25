@@ -80,14 +80,31 @@ namespace ZSE.Game.Runtime
         private int _hashIsReloading;
         private int _hashReload;
         private int _hashReloadSpeed;
+        private int _hashStateAttackMelee;
+        private int _hashStateHitReact;
+        private int _hashStateReload;
         private bool _hasParamIsReloading;
         private bool _hasParamReload;
         private bool _hasParamReloadSpeed;
         private float _cachedReloadClipDurationSeconds = 2.4f;
+        private bool _hasMeasuredReloadClipDuration;
+        private readonly List<AnimatorClipInfo> _reloadClipInfoScratch = new List<AnimatorClipInfo>(4);
         private float _clientReloadRemaining;
         private Animator _cachedParamsAnimator;
         private RuntimeAnimatorController _cachedParamsController;
         private bool _paramsCacheValidWhenActive;
+        private RaiderAnimatorIkRelay _ikRelay;
+        private Transform _activeWeaponLeftGripAnchor;
+        private Transform _baseFirearmMuzzleAnchor;
+        private float _leftHandIkWeight;
+        private Transform _leftHandBone;
+        private Transform _leftUpperArmBone;
+        private float _leftArmLength = 0.56f;
+        private Vector3 _leftHandFwdLocal;
+        private Vector3 _leftHandPalmLocal;
+        private bool _leftHandBasisResolved;
+        private Camera _cachedMainCamera;
+        private const float LeftHandIkMaxDistanceSq = 22f * 22f;
         private CharacterFacialExpressionController _facialController;
         private Transform _boundFacialVisualRoot;
         private Animator _boundFacialAnimator;
@@ -175,6 +192,11 @@ namespace ZSE.Game.Runtime
         public bool IsReloading => _state != null && _state.IsReloading;
         public float ClientReloadRemaining => _clientReloadRemaining;
         public CharacterFacialExpressionController FacialController => _facialController;
+        public RaiderAnimatorIkRelay AnimatorIkRelay => _ikRelay;
+        public GameObject ActiveRoleWeaponObject => _activeRoleWeaponInstance;
+        public Transform FirearmMuzzleAnchor => _firearmMuzzleAnchor;
+        public Transform ActiveWeaponLeftGripAnchor => _activeWeaponLeftGripAnchor;
+        public float LeftHandIkWeight => _leftHandIkWeight;
         public bool LastHitWasMitigatedByArmor { get; private set; }
         public bool IsDynamicLivingWorldRaider { get; private set; }
         public bool IsOutpostRaider { get; private set; }
@@ -358,6 +380,9 @@ namespace ZSE.Game.Runtime
             _hashIsReloading = Animator.StringToHash("IsReloading");
             _hashReload = Animator.StringToHash("Reload");
             _hashReloadSpeed = Animator.StringToHash("ReloadSpeed");
+            _hashStateAttackMelee = Animator.StringToHash("Attack_Melee");
+            _hashStateHitReact = Animator.StringToHash("Hit_React");
+            _hashStateReload = Animator.StringToHash("Reload");
 
             _animPhase = _raiderId * 1.13f;
             _previousYawDegrees = transform.eulerAngles.y;
@@ -2398,6 +2423,16 @@ namespace ZSE.Game.Runtime
             {
                 bool reloadingNow = IsAuthority ? IsReloading : (_clientReloadRemaining > 0f);
                 ActiveAnimator.SetBool(_hashIsReloading, reloadingNow);
+                if (reloadingNow && !_hasMeasuredReloadClipDuration && _hasParamReloadSpeed)
+                {
+                    TryRefreshActiveReloadClipLength(ActiveAnimator);
+                    if (_hasMeasuredReloadClipDuration)
+                    {
+                        float reloadDuration = ResolveReloadDurationSeconds();
+                        float speedScale = Mathf.Clamp(_cachedReloadClipDurationSeconds / Mathf.Max(0.5f, reloadDuration), 0.35f, 2.5f);
+                        ActiveAnimator.SetFloat(_hashReloadSpeed, speedScale);
+                    }
+                }
             }
         }
 
@@ -2840,6 +2875,12 @@ namespace ZSE.Game.Runtime
                     ?? FindNamedDescendant(_firearmVisualModel.transform, "Anchor_Hand_R");
             }
 
+            if (_baseFirearmMuzzleAnchor == null && _firearmMuzzleAnchor != null &&
+                (_activeRoleWeaponInstance == null || !_firearmMuzzleAnchor.IsChildOf(_activeRoleWeaponInstance.transform)))
+            {
+                _baseFirearmMuzzleAnchor = _firearmMuzzleAnchor;
+            }
+
             if (_meleeWeaponAnchor == null && _meleeVisualModel != null)
             {
                 _meleeWeaponAnchor = FindNamedDescendant(_meleeVisualModel.transform, "WeaponTipAnchor")
@@ -2873,7 +2914,253 @@ namespace ZSE.Game.Runtime
             }
 
             CacheOptionalAnimatorParametersAndReloadClip(ActiveAnimator);
+            EnsureAnimatorIkRelay(ActiveAnimator);
             EnsureFacialExpressionController();
+        }
+
+        /// <summary>
+        /// Aligns a <c>WP_*_World</c> weapon instance onto a Humanoid Raider's <c>Anchor_Hand_R</c>
+        /// (exact world-aligned <c>Matrix.Identity(4)</c> basis matching Viktor's <c>Char_Survivor_Hub.fbx</c>
+        /// and <see cref="SurvivorAppearanceRig"/>), using <see cref="WeaponVisualCatalog"/> <c>WorldHandEuler</c>
+        /// and <c>Anchor_Grip_R</c> offset.
+        /// When the Raider uses the pistol-pose controller (<c>AC_Raider_Firearm</c>, e.g. Scout holding <c>WP_Smg9mm_World</c>),
+        /// <paramref name="usePistolHandPose"/> selects <c>gun_pistol_9mm</c>'s calibrated wrist Euler so the barrel aims forward.
+        /// </summary>
+        public static void ApplyRoleWeaponHandPose(
+            string weaponId,
+            Transform weaponTransform,
+            Transform rightHandBone,
+            Transform handAnchor,
+            bool isFirearm,
+            bool usePistolHandPose = false)
+        {
+            if (weaponTransform == null)
+            {
+                return;
+            }
+
+            Transform mountParent = handAnchor != null ? handAnchor : rightHandBone;
+            if (mountParent != null && weaponTransform.parent != mountParent)
+            {
+                weaponTransform.SetParent(mountParent, worldPositionStays: false);
+            }
+
+            weaponTransform.localScale = Vector3.one;
+
+            WeaponVisualCatalog.Shared.TryGetWeapon(weaponId, out WeaponVisualEntry entry);
+            Vector3 handPos = entry != null ? entry.WorldHandPos : Vector3.zero;
+            Vector3 handEuler;
+            if (usePistolHandPose)
+            {
+                // MX_Raider_Pistol_Shoot (AC_Raider_Firearm / Scout) on world-aligned T-pose Anchor_Hand_R:
+                // Measured barrel +Z -> (0, 0, +1.00) and top rail +Y -> (0, +1.00, 0) at Euler(103.2, 0, 0).
+                handPos = Vector3.zero;
+                handEuler = new Vector3(103.2f, 0.0f, 0.0f);
+            }
+            else
+            {
+                handEuler = entry != null && entry.WorldHandEuler.sqrMagnitude > 0.01f
+                    ? entry.WorldHandEuler
+                    : (isFirearm ? new Vector3(52.0f, 191.9f, 246.3f) : new Vector3(35.1f, 141.9f, 171.3f));
+            }
+
+            Quaternion targetRot = Quaternion.Euler(handEuler);
+            weaponTransform.localPosition = Vector3.zero;
+            weaponTransform.localRotation = targetRot;
+
+            Transform gripR = FindNamedDescendant(weaponTransform, "Anchor_Grip_R");
+            if (gripR != null)
+            {
+                Vector3 gripLocal = weaponTransform.InverseTransformPoint(gripR.position);
+                Vector3 scaledGripLocal = Vector3.Scale(gripLocal, weaponTransform.localScale);
+                handPos -= targetRot * scaledGripLocal;
+            }
+
+            weaponTransform.localPosition = handPos;
+        }
+
+        private void EnsureAnimatorIkRelay(Animator anim)
+        {
+            if (anim == null)
+            {
+                return;
+            }
+
+            RaiderAnimatorIkRelay relay = anim.gameObject.GetComponent<RaiderAnimatorIkRelay>();
+            if (relay == null)
+            {
+                relay = anim.gameObject.AddComponent<RaiderAnimatorIkRelay>();
+            }
+
+            relay.Bind(this);
+            _ikRelay = relay;
+        }
+
+        private void ClearLeftHandGripIk()
+        {
+            _leftHandIkWeight = 0f;
+            if (ActiveAnimator != null)
+            {
+                ActiveAnimator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
+                ActiveAnimator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
+                ActiveAnimator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0f);
+            }
+        }
+
+        private void ResolveLeftHandBasisIfNeeded(Animator anim)
+        {
+            if (_leftHandBasisResolved || anim == null || !anim.isHuman)
+            {
+                return;
+            }
+
+            _leftHandBasisResolved = true;
+            _leftHandBone = anim.GetBoneTransform(HumanBodyBones.LeftHand);
+            _leftUpperArmBone = anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            Transform lowerArm = anim.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            if (_leftUpperArmBone != null && lowerArm != null && _leftHandBone != null)
+            {
+                float measuredLen = Vector3.Distance(_leftUpperArmBone.position, lowerArm.position)
+                                    + Vector3.Distance(lowerArm.position, _leftHandBone.position);
+                if (measuredLen > 0.25f && measuredLen < 1.25f)
+                {
+                    _leftArmLength = measuredLen;
+                }
+            }
+
+            if (_leftHandBone == null)
+            {
+                return;
+            }
+
+            Transform mid1 = anim.GetBoneTransform(HumanBodyBones.LeftMiddleProximal);
+            Transform thumb1 = anim.GetBoneTransform(HumanBodyBones.LeftThumbProximal);
+
+            Vector3 fingerVec = mid1 != null
+                ? (mid1.position - _leftHandBone.position)
+                : (lowerArm != null ? (_leftHandBone.position - lowerArm.position) : transform.forward);
+            Vector3 fingerDir = fingerVec.sqrMagnitude > 1e-6f ? fingerVec.normalized : transform.forward;
+            Vector3 thumbVec = (thumb1 != null && mid1 != null)
+                ? (thumb1.position - mid1.position)
+                : transform.right;
+            Vector3 thumbSide = thumbVec.sqrMagnitude > 1e-6f ? thumbVec.normalized : transform.right;
+            Vector3 palmNormal = Vector3.Cross(thumbSide, fingerDir);
+            if (palmNormal.sqrMagnitude < 1e-5f)
+            {
+                palmNormal = -transform.up;
+            }
+            else
+            {
+                palmNormal.Normalize();
+            }
+
+            _leftHandFwdLocal = _leftHandBone.InverseTransformDirection(fingerDir).normalized;
+            _leftHandPalmLocal = _leftHandBone.InverseTransformDirection(palmNormal).normalized;
+        }
+
+        /// <summary>
+        /// Zero-GC distance-gated (&lt;= 22m) Humanoid Left-Hand grip IK targeting the equipped firearm's <c>Anchor_Grip_L</c>,
+        /// invoked via <see cref="RaiderAnimatorIkRelay"/> on Base Layer (<c>layerIndex == 0</c>).
+        /// Cleanly suppressed when dead, reloading, melee-attacking, hit-reacting, or holding a melee weapon.
+        /// </summary>
+        public void HandleAnimatorIK(int layerIndex)
+        {
+            Animator anim = ActiveAnimator;
+            if (layerIndex != 0 || anim == null || !anim.isActiveAndEnabled || anim.runtimeAnimatorController == null ||
+                anim.avatar == null || !anim.avatar.isValid || !anim.avatar.isHuman)
+            {
+                return;
+            }
+
+            if (!IsAlive ||
+                ActiveStyle != RaiderCombatStyle.FirearmLoud ||
+                IsReloading ||
+                _clientReloadRemaining > 0f ||
+                _activeWeaponLeftGripAnchor == null ||
+                !_activeWeaponLeftGripAnchor.gameObject.activeInHierarchy)
+            {
+                ClearLeftHandGripIk();
+                return;
+            }
+
+            if (anim.layerCount > 1)
+            {
+                AnimatorStateInfo curUpper = anim.GetCurrentAnimatorStateInfo(1);
+                bool inTrans = anim.IsInTransition(1);
+                int curHash = curUpper.shortNameHash;
+                int nextHash = inTrans ? anim.GetNextAnimatorStateInfo(1).shortNameHash : curHash;
+                if (curHash == _hashStateAttackMelee || nextHash == _hashStateAttackMelee ||
+                    curHash == _hashStateHitReact || nextHash == _hashStateHitReact ||
+                    curHash == _hashStateReload || nextHash == _hashStateReload)
+                {
+                    ClearLeftHandGripIk();
+                    return;
+                }
+            }
+
+            if (_cachedMainCamera == null || !_cachedMainCamera.isActiveAndEnabled)
+            {
+                _cachedMainCamera = Camera.main;
+            }
+
+            float distSq = _cachedMainCamera != null
+                ? (_cachedMainCamera.transform.position - transform.position).sqrMagnitude
+                : 0f;
+            if (distSq > LeftHandIkMaxDistanceSq)
+            {
+                ClearLeftHandGripIk();
+                return;
+            }
+
+            ResolveLeftHandBasisIfNeeded(anim);
+            Vector3 leftShoulderLocal = _leftUpperArmBone != null
+                ? transform.InverseTransformPoint(_leftUpperArmBone.position)
+                : new Vector3(-0.18f, 1.40f, -0.02f);
+            Vector3 targetLocal = transform.InverseTransformPoint(_activeWeaponLeftGripAnchor.position);
+            if (!CoopRemotePlayerAvatar.IsLeftHandGripTargetAnatomicallyValid(targetLocal, leftShoulderLocal, _leftArmLength))
+            {
+                ClearLeftHandGripIk();
+                return;
+            }
+
+            float dt = Time.deltaTime;
+            _leftHandIkWeight = Mathf.MoveTowards(_leftHandIkWeight, 0.88f, dt * 8f);
+            if (_leftHandIkWeight <= 0.005f)
+            {
+                anim.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
+                anim.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
+                anim.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0f);
+                return;
+            }
+
+            Transform leftGrip = _activeWeaponLeftGripAnchor;
+            anim.SetIKPositionWeight(AvatarIKGoal.LeftHand, _leftHandIkWeight);
+            anim.SetIKPosition(AvatarIKGoal.LeftHand, leftGrip.position);
+
+            Vector3 elbowHintLocal = CoopRemotePlayerAvatar.ComputeLeftElbowHintLocal(leftShoulderLocal, targetLocal, isVerticalGrip: false);
+            anim.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, _leftHandIkWeight * 0.65f);
+            anim.SetIKHintPosition(AvatarIKHint.LeftElbow, transform.TransformPoint(elbowHintLocal));
+
+            if (_leftHandBone != null && _leftHandFwdLocal.sqrMagnitude > 1e-4f && _leftHandPalmLocal.sqrMagnitude > 1e-4f)
+            {
+                Vector3 desiredFwd = (leftGrip.forward * 0.78f + leftGrip.right * 0.56f + leftGrip.up * 0.24f).normalized;
+                Vector3 desiredPalm = (leftGrip.up * 0.72f + leftGrip.right * 0.69f).normalized;
+                Vector3 curFwd = _leftHandBone.TransformDirection(_leftHandFwdLocal).normalized;
+                Vector3 curPalm = _leftHandBone.TransformDirection(_leftHandPalmLocal).normalized;
+                Vector3 orthoCurPalm = curPalm - curFwd * Vector3.Dot(curPalm, curFwd);
+                Vector3 orthoDesPalm = desiredPalm - desiredFwd * Vector3.Dot(desiredPalm, desiredFwd);
+                if (orthoCurPalm.sqrMagnitude > 1e-5f && orthoDesPalm.sqrMagnitude > 1e-5f)
+                {
+                    Quaternion curBasis = Quaternion.LookRotation(curFwd, orthoCurPalm.normalized);
+                    Quaternion desBasis = Quaternion.LookRotation(desiredFwd, orthoDesPalm.normalized);
+                    Quaternion targetRot = desBasis * Quaternion.Inverse(curBasis) * anim.GetIKRotation(AvatarIKGoal.LeftHand);
+                    anim.SetIKRotationWeight(AvatarIKGoal.LeftHand, _leftHandIkWeight * 0.42f);
+                    anim.SetIKRotation(AvatarIKGoal.LeftHand, targetRot);
+                    return;
+                }
+            }
+
+            anim.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
         }
 
         private static string ResolveWeaponIdForRole(RaiderRole role, RaiderCombatStyle style)
@@ -2911,6 +3198,7 @@ namespace ZSE.Game.Runtime
         private void AttachRoleWeaponModel(RaiderRole role, bool isFirearm)
         {
             string resPath = ResolveWeaponResourcePath(role, isFirearm);
+            string weaponId = ResolveWeaponIdForRole(role, isFirearm ? RaiderCombatStyle.FirearmLoud : RaiderCombatStyle.MeleeStealth);
             GameObject activeModel = isFirearm
                 ? (_firearmVisualModel != null ? _firearmVisualModel : _meleeVisualModel)
                 : (_meleeVisualModel != null ? _meleeVisualModel : _firearmVisualModel);
@@ -2924,20 +3212,34 @@ namespace ZSE.Game.Runtime
                 handAnchor = FindNamedDescendant(activeModel.transform, "Anchor_Hand_R");
             }
 
-            if (handAnchor == null && activeAnim != null && activeAnim.isHuman)
+            Transform rightHandBone = (activeAnim != null && activeAnim.isHuman)
+                ? activeAnim.GetBoneTransform(HumanBodyBones.RightHand)
+                : null;
+
+            Transform mountParent = handAnchor != null ? handAnchor : rightHandBone;
+            if (mountParent == null && activeModel != null)
             {
-                handAnchor = activeAnim.GetBoneTransform(HumanBodyBones.RightHand);
+                mountParent = activeModel.transform;
             }
 
-            if (handAnchor == null && activeModel != null)
+            bool usePistolHandPose = isFirearm &&
+                (role == RaiderRole.Scout ||
+                 (activeAnim != null &&
+                  activeAnim.runtimeAnimatorController != null &&
+                  activeAnim.runtimeAnimatorController.name.IndexOf("Firearm", StringComparison.OrdinalIgnoreCase) >= 0));
+
+            if (_baseFirearmMuzzleAnchor == null && activeModel != null)
             {
-                handAnchor = activeModel.transform;
+                _baseFirearmMuzzleAnchor = FindNamedDescendant(activeModel.transform, "MuzzleAnchor")
+                    ?? FindNamedDescendant(activeModel.transform, "Anchor_Hand_R");
             }
 
             if (_activeRoleWeaponInstance != null &&
                 string.Equals(_attachedWeaponResourcePath, resPath, StringComparison.Ordinal) &&
-                (handAnchor == null || _activeRoleWeaponInstance.transform.IsChildOf(handAnchor)))
+                (mountParent == null || _activeRoleWeaponInstance.transform.IsChildOf(mountParent)))
             {
+                ApplyRoleWeaponHandPose(weaponId, _activeRoleWeaponInstance.transform, rightHandBone, handAnchor, isFirearm, usePistolHandPose);
+                RebindWeaponAnchorsFromInstance(_activeRoleWeaponInstance.transform, isFirearm, activeModel);
                 return;
             }
 
@@ -2946,9 +3248,14 @@ namespace ZSE.Game.Runtime
                 Destroy(_activeRoleWeaponInstance);
                 _activeRoleWeaponInstance = null;
                 _attachedWeaponResourcePath = string.Empty;
+                _activeWeaponLeftGripAnchor = null;
+                if (_baseFirearmMuzzleAnchor != null)
+                {
+                    _firearmMuzzleAnchor = _baseFirearmMuzzleAnchor;
+                }
             }
 
-            if (handAnchor == null)
+            if (mountParent == null)
             {
                 return;
             }
@@ -2959,11 +3266,9 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            GameObject inst = Instantiate(weaponPrefab, handAnchor, false);
+            GameObject inst = Instantiate(weaponPrefab, mountParent, false);
             inst.name = $"RoleWeapon_{role}";
-            inst.transform.localPosition = isFirearm ? new Vector3(0.02f, 0.02f, 0.08f) : new Vector3(0.0f, 0.02f, 0.04f);
-            inst.transform.localRotation = Quaternion.identity;
-            inst.transform.localScale = Vector3.one;
+            ApplyRoleWeaponHandPose(weaponId, inst.transform, rightHandBone, handAnchor, isFirearm, usePistolHandPose);
 
             Collider[] weaponCols = inst.GetComponentsInChildren<Collider>(includeInactive: true);
             for (int i = 0; i < weaponCols.Length; i++)
@@ -2986,6 +3291,42 @@ namespace ZSE.Game.Runtime
             ZseRenderingLayers.ApplyRendererLayerMask(weaponRenderers, ZseRenderingLayers.CharacterMask);
             _activeRoleWeaponInstance = inst;
             _attachedWeaponResourcePath = resPath;
+            RebindWeaponAnchorsFromInstance(inst.transform, isFirearm, activeModel);
+        }
+
+        private void RebindWeaponAnchorsFromInstance(Transform weaponRoot, bool isFirearm, GameObject activeModel)
+        {
+            if (isFirearm)
+            {
+                Transform weaponMuzzle = weaponRoot != null
+                    ? (FindNamedDescendant(weaponRoot, "Anchor_Muzzle") ?? FindNamedDescendant(weaponRoot, "MuzzleAnchor"))
+                    : null;
+                if (weaponMuzzle != null)
+                {
+                    _firearmMuzzleAnchor = weaponMuzzle;
+                }
+                else if (_baseFirearmMuzzleAnchor != null)
+                {
+                    _firearmMuzzleAnchor = _baseFirearmMuzzleAnchor;
+                }
+                else if (activeModel != null)
+                {
+                    _firearmMuzzleAnchor = FindNamedDescendant(activeModel.transform, "MuzzleAnchor")
+                        ?? FindNamedDescendant(activeModel.transform, "Anchor_Hand_R");
+                }
+
+                _activeWeaponLeftGripAnchor = weaponRoot != null
+                    ? FindNamedDescendant(weaponRoot, "Anchor_Grip_L")
+                    : null;
+            }
+            else
+            {
+                _activeWeaponLeftGripAnchor = null;
+                if (_baseFirearmMuzzleAnchor != null)
+                {
+                    _firearmMuzzleAnchor = _baseFirearmMuzzleAnchor;
+                }
+            }
         }
 
         private void ApplyRoleColorTint(RaiderRole role)
@@ -3376,6 +3717,7 @@ namespace ZSE.Game.Runtime
 
             ReattachFlashlightRigToActiveAnchor();
             CacheOptionalAnimatorParametersAndReloadClip(ActiveAnimator);
+            EnsureAnimatorIkRelay(ActiveAnimator);
             EnsureFacialExpressionController();
         }
 
@@ -3396,6 +3738,7 @@ namespace ZSE.Game.Runtime
             _hasParamReload = false;
             _hasParamReloadSpeed = false;
             _cachedReloadClipDurationSeconds = 2.4f;
+            _hasMeasuredReloadClipDuration = false;
             _cachedParamsAnimator = anim;
             _cachedParamsController = anim != null ? anim.runtimeAnimatorController : null;
             _paramsCacheValidWhenActive = false;
@@ -3420,6 +3763,7 @@ namespace ZSE.Game.Runtime
                     if (string.Equals(clip.name, "Raider_Reload", StringComparison.OrdinalIgnoreCase))
                     {
                         _cachedReloadClipDurationSeconds = clip.length;
+                        _hasMeasuredReloadClipDuration = true;
                         fallbackMatchLength = 0f;
                         break;
                     }
@@ -3434,8 +3778,33 @@ namespace ZSE.Game.Runtime
                 if (fallbackMatchLength > 0.1f)
                 {
                     _cachedReloadClipDurationSeconds = fallbackMatchLength;
+                    _hasMeasuredReloadClipDuration = true;
                 }
             }
+
+#if UNITY_EDITOR
+            if (!_hasMeasuredReloadClipDuration &&
+                _cachedParamsController is UnityEditor.Animations.AnimatorController editorCtrl &&
+                editorCtrl.layers != null &&
+                editorCtrl.layers.Length > 1 &&
+                editorCtrl.layers[1].stateMachine != null)
+            {
+                UnityEditor.Animations.ChildAnimatorState[] upperStates = editorCtrl.layers[1].stateMachine.states;
+                for (int i = 0; i < upperStates.Length; i++)
+                {
+                    UnityEditor.Animations.AnimatorState st = upperStates[i].state;
+                    if (st != null &&
+                        string.Equals(st.name, "Reload", StringComparison.OrdinalIgnoreCase) &&
+                        st.motion is AnimationClip reloadMotion &&
+                        reloadMotion.length > 0.1f)
+                    {
+                        _cachedReloadClipDurationSeconds = reloadMotion.length;
+                        _hasMeasuredReloadClipDuration = true;
+                        break;
+                    }
+                }
+            }
+#endif
 
             if (!anim.enabled || !anim.gameObject.activeInHierarchy)
             {
@@ -3450,6 +3819,33 @@ namespace ZSE.Game.Runtime
                 if (hash == _hashIsReloading) _hasParamIsReloading = true;
                 else if (hash == _hashReload) _hasParamReload = true;
                 else if (hash == _hashReloadSpeed) _hasParamReloadSpeed = true;
+            }
+        }
+
+        private void TryRefreshActiveReloadClipLength(Animator anim)
+        {
+            if (_hasMeasuredReloadClipDuration || anim == null || !anim.isActiveAndEnabled || anim.layerCount <= 1)
+            {
+                return;
+            }
+
+            AnimatorStateInfo st = anim.GetCurrentAnimatorStateInfo(1);
+            if (st.shortNameHash != _hashStateReload)
+            {
+                return;
+            }
+
+            _reloadClipInfoScratch.Clear();
+            anim.GetCurrentAnimatorClipInfo(1, _reloadClipInfoScratch);
+            for (int i = 0; i < _reloadClipInfoScratch.Count; i++)
+            {
+                AnimationClip clip = _reloadClipInfoScratch[i].clip;
+                if (clip != null && clip.length > 0.1f)
+                {
+                    _cachedReloadClipDurationSeconds = clip.length;
+                    _hasMeasuredReloadClipDuration = true;
+                    break;
+                }
             }
         }
 
