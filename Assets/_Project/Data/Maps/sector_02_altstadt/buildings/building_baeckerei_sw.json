@@ -283,8 +283,8 @@
           "label": "Backofen-Vorrat"
         },
         {
-          "x": 1,
-          "z": 1,
+          "x": 3,
+          "z": 2,
           "kind": "LOOT_SUPPLY",
           "label": "Mehl-Säcke"
         }

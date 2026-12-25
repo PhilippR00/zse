@@ -1157,32 +1157,90 @@ def build_b54_gantry_sign(out_dir):
     # Large dual-sided Autobahn/Bundesstraße signboards (Y = 6.20..8.60m!)
     for fdir, fz in (('S', -0.58), ('N', 0.58)):
         out = -1.0 if fdir == 'S' else 1.0
+        # Mirror panel & arrows on North side so they never clip into B54_ShieldBack_N / B54_Warn_N
+        blue_cx = -0.90 if fdir == 'S' else 0.90
+        lane_arrows = (-2.6, 0.8) if fdir == 'S' else (-0.8, 2.6)
         # Main Blue "CHEMIEPARK" overhead destination panel (9.2 × 2.25m) — solid industrial blue without vehicle livery
-        objs.append(make_ubox(f"B54_BlueBack_{fdir}", (9.20, 2.25, 0.12), uloc=(-0.90, 7.42, fz), mat="Mat_Hub20_LockerBlue", bevel=0.015))
+        objs.append(make_ubox(f"B54_BlueBack_{fdir}", (9.20, 2.25, 0.12), uloc=(blue_cx, 7.42, fz), mat="Mat_Hub20_LockerBlue", bevel=0.015))
         # Crisp white border frame
         for by_off in (-1.07, 1.07):
-            objs.append(make_ubox(f"B54_BorderH_{fdir}_{by_off:.2f}", (9.26, 0.10, 0.14), uloc=(-0.90, 7.42 + by_off, fz), mat="Mat_ParkingLineWhite"))
+            objs.append(make_ubox(f"B54_BorderH_{fdir}_{by_off:.2f}", (9.26, 0.10, 0.14), uloc=(blue_cx, 7.42 + by_off, fz), mat="Mat_ParkingLineWhite"))
         for bx_off in (-4.56, 4.56):
-            objs.append(make_ubox(f"B54_BorderV_{fdir}_{bx_off:.2f}", (0.10, 2.25, 0.14), uloc=(-0.90 + bx_off, 7.42, fz), mat="Mat_ParkingLineWhite"))
-        make_block_text_u(objs, f"B54_ChemTxt_{fdir}", "CHEMIEPARK", (-0.90, 7.72, fz + out * 0.065), face_dir=fdir, char_h=0.72, depth=0.045, mat="Mat_ParkingLineWhite")
+            objs.append(make_ubox(f"B54_BorderV_{fdir}_{bx_off:.2f}", (0.10, 2.25, 0.14), uloc=(blue_cx + bx_off, 7.42, fz), mat="Mat_ParkingLineWhite"))
+        make_block_text_u(objs, f"B54_ChemTxt_{fdir}", "CHEMIEPARK", (blue_cx, 7.72, fz + out * 0.065), face_dir=fdir, char_h=0.72, depth=0.045, mat="Mat_ParkingLineWhite")
         # 2 downward lane arrows pointing straight to the 2 main carriageway lanes
-        for ax in (-2.6, 0.8):
+        for ax in lane_arrows:
             objs.append(make_ubox(f"B54_ArrStem_{fdir}_{ax:.1f}", (0.16, 0.44, 0.04), uloc=(ax, 6.82, fz + out * 0.075), mat="Mat_ParkingLineWhite"))
             objs.append(make_ubox(f"B54_ArrHeadL_{fdir}_{ax:.1f}", (0.14, 0.34, 0.04), uloc=(ax - 0.10, 6.62, fz + out * 0.075), urot=(0.0, 0.0, 0.72), mat="Mat_ParkingLineWhite"))
             objs.append(make_ubox(f"B54_ArrHeadR_{fdir}_{ax:.1f}", (0.14, 0.34, 0.04), uloc=(ax + 0.10, 6.62, fz + out * 0.075), urot=(0.0, 0.0, -0.72), mat="Mat_ParkingLineWhite"))
 
-        # Yellow Bundesstraße "B54" shield on right side (2.75 × 1.30m)
+        # Yellow Bundesstraße "B54" shield on right side relative to approaching traffic (2.75 × 1.30m)
         bx_sh = 5.45 if fdir == 'S' else -5.45
         objs.append(make_ubox(f"B54_ShieldBack_{fdir}", (2.75, 1.30, 0.13), uloc=(bx_sh, 7.75, fz), mat="Mat_MetalDark", bevel=0.015))
         objs.append(make_ubox(f"B54_ShieldYel_{fdir}", (2.55, 1.10, 0.15), uloc=(bx_sh, 7.75, fz), mat="Mat_QuarantineYellow"))
         make_block_text_u(objs, f"B54_NumTxt_{fdir}", "B54", (bx_sh, 7.75, fz + out * 0.08), face_dir=fdir, char_h=0.72, depth=0.045, mat="Mat_MetalDark")
 
-        # Hazard quarantine plaque right below B54 shield
-        faxis = '+Y' if fdir == 'S' else '-Y'
-        objs.append(make_sign_box(f"B54_Warn_{fdir}", (1.80, 0.08, 0.62), loc=u2b(bx_sh, 6.66, fz + out * 0.03), face_axis=faxis, mat="Mat_SignQuarantine"))
+        # Pure geometric hazard warning plaque below B54 shield (zero text, zero extra VRAM; replaces wrong "SEKTOR 01" Mat_SignQuarantine)
+        warn_y = 6.66
+        objs.append(make_ubox(f"B54_WarnFrame_{fdir}", (1.84, 0.64, 0.08), uloc=(bx_sh, warn_y, fz + out * 0.03), mat="Mat_MetalDark", bevel=0.01))
+        objs.append(make_ubox(f"B54_WarnYel_{fdir}", (1.72, 0.52, 0.095), uloc=(bx_sh, warn_y, fz + out * 0.034), mat="Mat_QuarantineYellow"))
+        # Diagonal black warning stripes clipped strictly inside the yellow inner rectangle [-0.85..+0.85] x [-0.255..+0.255]
+        stripe_bm = bmesh.new()
+        half_w, half_h = 0.855, 0.255
+        z_a, z_b = fz + out * 0.005, fz + out * 0.092
+        z_min_s, z_max_s = min(z_a, z_b), max(z_a, z_b)
+        for sx_off in (-0.66, -0.36, -0.06, 0.24, 0.54):
+            # Clipped parallelogram in local (u, v) along X/Y: x0 at bottom, shifted +0.19 at top
+            sw = 0.13
+            shift = 0.19 * (1.0 if fdir == 'S' else -1.0)
+            pts_uv = [
+                (sx_off - sw * 0.5, -half_h),
+                (sx_off + sw * 0.5, -half_h),
+                (sx_off + sw * 0.5 + shift, half_h),
+                (sx_off - sw * 0.5 + shift, half_h),
+            ]
+            # Sutherland-Hodgman clip against x in [-half_w, +half_w]
+            def _clip_x(poly, bound, keep_ge):
+                out_p = []
+                n = len(poly)
+                for idx_p in range(n):
+                    p0 = poly[idx_p]
+                    p1 = poly[(idx_p + 1) % n]
+                    in0 = (p0[0] >= bound) if keep_ge else (p0[0] <= bound)
+                    in1 = (p1[0] >= bound) if keep_ge else (p1[0] <= bound)
+                    if in0 and in1:
+                        out_p.append(p1)
+                    elif in0 and not in1:
+                        t = (bound - p0[0]) / (p1[0] - p0[0])
+                        out_p.append((bound, p0[1] + t * (p1[1] - p0[1])))
+                    elif not in0 and in1:
+                        t = (bound - p0[0]) / (p1[0] - p0[0])
+                        out_p.append((bound, p0[1] + t * (p1[1] - p0[1])))
+                        out_p.append(p1)
+                return out_p
+            poly = _clip_x(_clip_x(pts_uv, -half_w, True), half_w, False)
+            if len(poly) < 3:
+                continue
+            va = [stripe_bm.verts.new(u2b(bx_sh + u, warn_y + v, z_min_s)) for (u, v) in poly]
+            vb = [stripe_bm.verts.new(u2b(bx_sh + u, warn_y + v, z_max_s)) for (u, v) in poly]
+            np_len = len(va)
+            for idx_s in range(np_len):
+                jn = (idx_s + 1) % np_len
+                stripe_bm.faces.new((va[idx_s], va[jn], vb[jn], vb[idx_s]))
+            stripe_bm.faces.new(list(reversed(va)))
+            stripe_bm.faces.new(vb)
+        bmesh.ops.recalc_face_normals(stripe_bm, faces=stripe_bm.faces)
+        stripe_mesh = bpy.data.meshes.new(f"B54_WarnStripes_{fdir}")
+        stripe_bm.to_mesh(stripe_mesh)
+        stripe_bm.free()
+        stripe_obj = bpy.data.objects.new(f"B54_WarnStripes_{fdir}", stripe_mesh)
+        bpy.context.collection.objects.link(stripe_obj)
+        assign_material(stripe_obj, "Mat_MetalDark")
+        apply_box_uv(stripe_obj, 0.5)
+        objs.append(stripe_obj)
 
-        # Overhead sign wash-lights
-        for lx in (-4.2, -0.9, 2.4, bx_sh):
+        # Overhead sign wash-lights mirrored symmetrically with the blue panel and B54 shield
+        for lx in (blue_cx - 3.3, blue_cx, blue_cx + 3.3, bx_sh):
             objs.append(make_box_between(f"B54_LampArm_{fdir}_{lx:.1f}", u2b(lx, 8.60, fz), u2b(lx, 8.70, fz + out * 0.65), 0.055, 0.055, mat="Mat_MetalDark"))
             objs.append(make_ubox(f"B54_LampGlow_{fdir}_{lx:.1f}", (0.68, 0.08, 0.18), uloc=(lx, 8.66, fz + out * 0.65), mat="Mat_LampEmissive"))
 

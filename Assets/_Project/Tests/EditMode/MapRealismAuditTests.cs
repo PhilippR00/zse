@@ -228,6 +228,18 @@ namespace ZSE.Tests.EditMode
                 RunMap03Klaerwerk_SectorFeaturesAudit();
 
             [Test]
+            public void OutpostChests_DoNotBlockDoorwaysOrWalkways_Issue122() =>
+                RunOutpostChests_DoNotBlockDoorwaysOrWalkways_Issue122(Spec.ScenePath);
+
+            [Test]
+            public void FacadeIvyAndDownspouts_AttachedToActualWalls_Issue128() =>
+                RunFacadeIvyAndDownspouts_AttachedToActualWalls_Issue128(Spec.ScenePath);
+
+            [Test]
+            public void PavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130() =>
+                RunPavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130(Spec.ScenePath, Spec.WorldMasterPath, Spec.MinPavedZones);
+
+            [Test]
             public void Terraces_StayInsideLotBoundariesAndClearOfFences_Issue132() =>
                 RunTerraces_StayInsideLotBoundariesAndClearOfFences_Issue132(Spec.ScenePath, Spec.WorldMasterPath);
         }
@@ -259,6 +271,18 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void Map04Klinik_ThreeStoryAndHelipadAudit() =>
                 RunMap04Klinik_ThreeStoryAndHelipadAudit();
+
+            [Test]
+            public void OutpostChests_DoNotBlockDoorwaysOrWalkways_Issue122() =>
+                RunOutpostChests_DoNotBlockDoorwaysOrWalkways_Issue122(Spec.ScenePath);
+
+            [Test]
+            public void FacadeIvyAndDownspouts_AttachedToActualWalls_Issue128() =>
+                RunFacadeIvyAndDownspouts_AttachedToActualWalls_Issue128(Spec.ScenePath);
+
+            [Test]
+            public void PavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130() =>
+                RunPavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130(Spec.ScenePath, Spec.WorldMasterPath, Spec.MinPavedZones);
 
             [Test]
             public void Terraces_StayInsideLotBoundariesAndClearOfFences_Issue132() =>
@@ -294,6 +318,18 @@ namespace ZSE.Tests.EditMode
                 RunMap05Bahnhof_StellwerkThreeStoryAndRailyardAudit();
 
             [Test]
+            public void OutpostChests_DoNotBlockDoorwaysOrWalkways_Issue122() =>
+                RunOutpostChests_DoNotBlockDoorwaysOrWalkways_Issue122(Spec.ScenePath);
+
+            [Test]
+            public void FacadeIvyAndDownspouts_AttachedToActualWalls_Issue128() =>
+                RunFacadeIvyAndDownspouts_AttachedToActualWalls_Issue128(Spec.ScenePath);
+
+            [Test]
+            public void PavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130() =>
+                RunPavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130(Spec.ScenePath, Spec.WorldMasterPath, Spec.MinPavedZones);
+
+            [Test]
             public void Terraces_StayInsideLotBoundariesAndClearOfFences_Issue132() =>
                 RunTerraces_StayInsideLotBoundariesAndClearOfFences_Issue132(Spec.ScenePath, Spec.WorldMasterPath);
         }
@@ -325,6 +361,18 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void Map06Chemiepark_LeitstandThreeStorySilosAndPipeBridgesAudit() =>
                 RunMap06Chemiepark_LeitstandThreeStorySilosAndPipeBridgesAudit();
+
+            [Test]
+            public void OutpostChests_DoNotBlockDoorwaysOrWalkways_Issue122() =>
+                RunOutpostChests_DoNotBlockDoorwaysOrWalkways_Issue122(Spec.ScenePath);
+
+            [Test]
+            public void FacadeIvyAndDownspouts_AttachedToActualWalls_Issue128() =>
+                RunFacadeIvyAndDownspouts_AttachedToActualWalls_Issue128(Spec.ScenePath);
+
+            [Test]
+            public void PavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130() =>
+                RunPavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130(Spec.ScenePath, Spec.WorldMasterPath, Spec.MinPavedZones);
 
             [Test]
             public void Terraces_StayInsideLotBoundariesAndClearOfFences_Issue132() =>
@@ -5030,7 +5078,7 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Found {violations.Count} floating ivy/downspout violation(s) (Issue #128):\n{FormatSample(violations)}");
         }
 
-        protected void RunPavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130(string scenePath, string worldMasterPath)
+        protected void RunPavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130(string scenePath, string worldMasterPath, int minExpectedZones = 5)
         {
             EnsureSceneOpen(scenePath);
             Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
@@ -5137,8 +5185,8 @@ namespace ZSE.Tests.EditMode
                 }
             }
 
-            Assert.That(checkedZones, Is.GreaterThanOrEqualTo(5),
-                $"{scenePath}: Expected >= 5 PavedZone meshes audited (Issue #127), found {checkedZones}.");
+            Assert.That(checkedZones, Is.GreaterThanOrEqualTo(minExpectedZones),
+                $"{scenePath}: Expected >= {minExpectedZones} PavedZone meshes audited (Issue #127), found {checkedZones}.");
             Assert.That(pokeViolations.Count, Is.EqualTo(0),
                 $"{scenePath}: Found {pokeViolations.Count} PavedZone terrain poke-through violation(s) (Issue #127):\n{FormatSample(pokeViolations)}");
             Assert.That(gapViolations.Count, Is.EqualTo(0),

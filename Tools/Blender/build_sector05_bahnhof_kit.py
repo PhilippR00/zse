@@ -1233,8 +1233,10 @@ def build_stellwerk_glass_tower(out_dir):
     make_cantilever_hood_u(objs, "STW_HoodE", (7.0, -1.0), 'E', width=2.6, proj=1.15, y_top=3.04)
 
     # Iconic cantilevered steel wrap-around balcony (Umlaufbalkon) at Y = 10.50m
+    # Building F2 outer wall faces (WT_EXT=0.28m): X in [-7.14,+7.14], Z in [-6.14,+6.14],
+    # SW notch empty for ux in [-7,-3], uz in [-6,-4] (notch outer S face at uz=-4.14).
     bal_x0, bal_x1 = -6.80, 7.60
-    bal_z0, bal_z1 = -4.90, 6.20
+    bal_z0, bal_z1 = -4.90, 6.60
     bal_cx = (bal_x0 + bal_x1) * 0.5
     bal_cz = (bal_z0 + bal_z1) * 0.5
     bal_w = bal_x1 - bal_x0
@@ -1242,11 +1244,17 @@ def build_stellwerk_glass_tower(out_dir):
     objs.append(make_ubox("STW_BalDeck", (bal_w, 0.30, bal_d), uloc=(bal_cx, roof_y + 0.15, bal_cz), mat="Mat_MetalDark", bevel=0.02))
     objs.append(make_ubox("STW_BalTrim", (bal_w + 0.12, 0.12, bal_d + 0.12), uloc=(bal_cx, roof_y + 0.26, bal_cz), mat="Mat_QuarantineYellow"))
 
-    # Diagonal steel support brackets tying cantilevered East/North/South balcony rims to 3F wall
-    for bx in (-2.0, 2.0, 6.0):
-        objs.append(make_box_between(f"STW_BrkS_{bx:.0f}", u2b(bx, roof_y - 1.0, -4.0), u2b(bx, roof_y + 0.05, bal_z0 + 0.18), 0.14, 0.18, mat="Mat_MetalDark"))
-    for bx in (-5.0, -1.0, 3.0, 6.0):
-        objs.append(make_box_between(f"STW_BrkN_{bx:.0f}", u2b(bx, roof_y - 1.0, 5.4), u2b(bx, roof_y + 0.05, bal_z1 - 0.18), 0.14, 0.18, mat="Mat_MetalDark"))
+    # Diagonal steel support brackets anchored strictly OUTSIDE the F2 exterior wall faces
+    # (never inside the 14x12m building envelope!) on the cantilevered SW notch, North & East rims.
+    # SW notch South cantilever (uz=-4.14 outer wall face -> bal_z0=-4.90, above WIN_SHOP shutter box Y<=10.04m)
+    for bx in (-6.0, -4.0):
+        objs.append(make_box_between(f"STW_BrkS_{bx:.0f}", u2b(bx, roof_y - 0.38, -4.25), u2b(bx, roof_y + 0.02, bal_z0 + 0.14), 0.14, 0.18, mat="Mat_MetalDark"))
+    # North cantilever (uz=+6.14 outer wall face -> bal_z1=+6.60, aligned to solid F2 masonry piers)
+    for bx in (-5.0, -1.0, 3.0, 5.0):
+        objs.append(make_box_between(f"STW_BrkN_{bx:.0f}", u2b(bx, roof_y - 0.55, 6.24), u2b(bx, roof_y + 0.02, bal_z1 - 0.10), 0.14, 0.18, mat="Mat_MetalDark"))
+    # East cantilever (ux=+7.14 outer wall face -> bal_x1=+7.60, aligned to solid F2 masonry piers)
+    for bz in (-4.0, 0.0, 4.0):
+        objs.append(make_box_between(f"STW_BrkE_{bz:.0f}", u2b(7.24, roof_y - 0.55, bz), u2b(bal_x1 - 0.10, roof_y + 0.02, bz), 0.14, 0.18, mat="Mat_MetalDark"))
 
     # Full perimeter galvanized safety railing around Umlaufbalkon (Y = 10.80..11.92m)
     ry = roof_y + 0.30

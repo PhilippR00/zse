@@ -545,14 +545,40 @@ namespace ZSE.Game.Runtime
                 targetRot = sectorSpawnRot;
             }
 
-            _playerController.TeleportTo(targetPos, targetRot);
+            Vector3 groundFootPos = targetPos;
+            float bestGroundY = float.MinValue;
+            RaycastHit[] spawnHits = Physics.RaycastAll(
+                new Vector3(targetPos.x, targetPos.y + 3.0f, targetPos.z),
+                Vector3.down,
+                12.0f,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+            for (int hi = 0; hi < spawnHits.Length; hi++)
+            {
+                Collider hc = spawnHits[hi].collider;
+                if (hc == null || hc.isTrigger || hc is CharacterController) continue;
+                if (hc.transform == _playerController.transform || hc.transform.IsChildOf(_playerController.transform)) continue;
+                if (spawnHits[hi].point.y > bestGroundY)
+                {
+                    bestGroundY = spawnHits[hi].point.y;
+                }
+            }
 
-            HostSquadSpawnPosition = targetPos;
+            if (bestGroundY > float.MinValue * 0.5f)
+            {
+                groundFootPos.y = bestGroundY;
+            }
+
+            // Lift by CapsuleCenterHeightAboveFeet so CharacterController feet sit flush on ground with 0 underground tunneling!
+            Vector3 capsuleSpawnPos = groundFootPos + (Vector3.up * _playerController.CapsuleCenterHeightAboveFeet);
+            _playerController.TeleportTo(capsuleSpawnPos, targetRot);
+
+            HostSquadSpawnPosition = groundFootPos;
             HostSquadSpawnYawDegrees = Mathf.Repeat(targetRot.eulerAngles.y, 360f);
             HasValidHostSquadSpawn = true;
 
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
-            _cachedNetAuth?.SetSquadSpawnAsHost(targetPos, HostSquadSpawnYawDegrees);
+            _cachedNetAuth?.SetSquadSpawnAsHost(groundFootPos, HostSquadSpawnYawDegrees);
         }
 
         public void OnClientSquadSpawnApplied(Vector3 spawnPos, float yawDegrees)
