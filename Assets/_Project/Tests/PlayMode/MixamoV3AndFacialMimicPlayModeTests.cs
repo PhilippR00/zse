@@ -410,12 +410,24 @@ namespace ZSE.Tests.PlayMode
                 _cleanupObjects.Remove(inst);
             }
 
+            // Create a local close-range test camera so LOD0/22m facial culling is deterministic
+            // regardless of where Camera.main was left by a preceding Map01 PlayMode test.
+            var testCamGo = new GameObject("Test_Mimic_CloseCam");
+            _cleanupObjects.Add(testCamGo);
+            testCamGo.transform.position = new Vector3(4f, 1.5f, 4.5f);
+            testCamGo.transform.LookAt(new Vector3(4f, 1.2f, 0f));
+            Camera testCam = testCamGo.AddComponent<Camera>();
+            testCam.fieldOfView = 60f;
+            testCam.enabled = false;
+
             // 2. Howler scream client-replica trigger (eventKind == 5) & JawOpen=1.0
             GameObject howlerGo = InstantiateWithoutNavMeshWarning(ZombieHowlerPrefabPath, Vector3.zero);
             ZombieEnemyController howler = howlerGo.GetComponent<ZombieEnemyController>();
             Assert.That(howler, Is.Not.Null);
             howler.ConfigureAsClientReplica(9401, EnemyArchetype.Howler);
             yield return null;
+            Assert.That(howler.FacialController, Is.Not.Null);
+            howler.FacialController.SetTestCameraOverride(testCam);
 
             howler.ApplyClientReplicatedState(Vector3.zero, 0f, 0f, isChasing: false, isDead: false, eventSeq: 0, eventKind: 0);
             howler.ApplyClientReplicatedState(Vector3.zero, 0f, 0f, isChasing: true, isDead: false, eventSeq: 1, eventKind: 5);
@@ -448,6 +460,8 @@ namespace ZSE.Tests.PlayMode
             Assert.That(bruiser, Is.Not.Null);
             bruiser.ConfigureAsClientReplica(9402, EnemyArchetype.Bruiser);
             yield return null;
+            Assert.That(bruiser.FacialController, Is.Not.Null);
+            bruiser.FacialController.SetTestCameraOverride(testCam);
 
             bruiser.ApplyClientReplicatedState(new Vector3(4f, 0f, 0f), 0f, 3.8f, isChasing: true, isDead: false, eventSeq: 1, eventKind: 6);
             bool bruiserEnteredCharge = false;
@@ -482,6 +496,8 @@ namespace ZSE.Tests.PlayMode
             Assert.That(leader, Is.Not.Null);
             yield return null;
             Assert.That(leader.IsAuthority, Is.False);
+            Assert.That(leader.FacialController, Is.Not.Null);
+            leader.FacialController.SetTestCameraOverride(testCam);
 
             leader.ApplyClientReplicatedState(
                 RaiderRole.Leader,
