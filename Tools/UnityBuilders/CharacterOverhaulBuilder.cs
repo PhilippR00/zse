@@ -3493,9 +3493,9 @@ public static class CharacterOverhaulBuilder
                     float headBoneY = headBone != null ? headBone.position.y : -1f;
                     diagnostics.Add($"Crawler[{colInfo}, {headInfo}, headBoneY={headBoneY:F3}]");
 
-                    Vector3 cFocus = crawler.transform.position + Vector3.up * 0.45f;
-                    cam.fieldOfView = 36f;
-                    cam.transform.position = cFocus + new Vector3(1.95f, 0.42f, 1.85f);
+                    Vector3 cFocus = crawler.transform.position + Vector3.up * 0.72f;
+                    cam.fieldOfView = 38f;
+                    cam.transform.position = cFocus + new Vector3(2.35f, 0.52f, 2.25f);
                     cam.transform.LookAt(cFocus, Vector3.up);
                     string shotCrawler = Path.Combine(outDir, "motion_crawler_crawl.png");
                     RenderVerifyCameraToPng(cam, 1280, 960, shotCrawler);
@@ -3871,12 +3871,20 @@ public static class CharacterOverhaulBuilder
     private static void SampleAnimatorLayerState(Animator anim, int layerIndex, string stateName, float normalizedTime)
     {
         if (anim == null || layerIndex < 0 || layerIndex >= anim.layerCount) return;
+        anim.Update(0f);
         int stateHash = Animator.StringToHash(stateName);
         if (anim.HasState(layerIndex, stateHash))
         {
             anim.Play(stateHash, layerIndex, normalizedTime);
         }
 
+        // First Update initializes the PlayableGraph on freshly instantiated EditMode prefabs;
+        // subsequent Play + Update evaluates the requested state/BlendTree pose cleanly.
+        anim.Update(0.05f);
+        if (anim.HasState(layerIndex, stateHash))
+        {
+            anim.Play(stateHash, layerIndex, normalizedTime);
+        }
         anim.Update(0.05f);
     }
 
