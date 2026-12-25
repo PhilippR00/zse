@@ -2860,17 +2860,17 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
             role, col = "gloves", pal.get("gloves", (0.12, 0.12, 0.12))
             if low == "toigo_gloves_medium":
                 if has_short_sleeves:
-                    # Short-sleeved Raiders (Breacher, Leader): trim palm/wrist inside cuff & push cuff radially over forearm!
-                    _trim_bare_forearm_inside_glove_cuff_v3(head_obj, rig, cuff_in_from_wrist=0.038)
-                    _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.056, tuck_from=0.060, tuck_in=0.0)
-                    _push_glove_cuff_over_forearm_v3(c_obj, head_obj, rig, wrist_min_proj=0.034, min_clear=0.0032)
+                    # Short-sleeved Raiders (Breacher, Leader): sleek wrist glove (cuff_len=22mm, skin trimmed 12mm inside -> 0 mid-arm ring!)
+                    _trim_bare_forearm_inside_glove_cuff_v3(head_obj, rig, cuff_in_from_wrist=0.010)
+                    _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.022, tuck_from=0.045, tuck_in=0.0)
+                    _push_glove_cuff_over_forearm_v3(c_obj, head_obj, rig, wrist_min_proj=0.008, min_clear=0.0032)
                 else:
                     _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.068, tuck_from=0.024, tuck_in=0.0032)
             else:
                 if has_short_sleeves:
-                    _trim_bare_forearm_inside_glove_cuff_v3(head_obj, rig, cuff_in_from_wrist=0.018)
-                    _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.036, tuck_from=0.045, tuck_in=0.0)
-                    _push_glove_cuff_over_forearm_v3(c_obj, head_obj, rig, wrist_min_proj=0.014, min_clear=0.0032)
+                    _trim_bare_forearm_inside_glove_cuff_v3(head_obj, rig, cuff_in_from_wrist=0.010)
+                    _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.024, tuck_from=0.045, tuck_in=0.0)
+                    _push_glove_cuff_over_forearm_v3(c_obj, head_obj, rig, wrist_min_proj=0.008, min_clear=0.0032)
                 else:
                     _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.036, tuck_from=0.016, tuck_in=0.0022)
             _ensure_glove_outward_normals_v3(c_obj, rig)
@@ -2898,6 +2898,15 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
     lens_front_pos = None
 
     # Inner head layer first (balaclava / halfmask / scarf)
+    # Preserve full unculled head geometry for FASTHelmet fitting (so culling inside balaclava never shrinks/shifts helmet!)
+    full_head_ref = None
+    if "ZSE_Gear_FASTHelmet" in gear_slots:
+        fh_mesh = head_obj.data.copy()
+        fh_mesh.name = "_TmpFullHeadRef_Mesh"
+        full_head_ref = bpy.data.objects.new("_TmpFullHeadRef", fh_mesh)
+        bpy.context.collection.objects.link(full_head_ref)
+        full_head_ref.matrix_world = head_obj.matrix_world.copy()
+
     # Breacher ALSO wears a dark tactical balaclava underneath FM12GasMask so 0% bare scalp/ears show!
     if "ZSE_Gear_Balaclava" in gear_slots or cid == "raider_breacher":
         balaclava_obj = gearkit.fit_balaclava_to_character(head_obj, jacket_obj, rig)
@@ -3002,13 +3011,75 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
         )
 
     if "ZSE_Gear_FASTHelmet" in gear_slots:
-        helmet_obj, helmet_lamp, helmet_lens_pos = gearkit.fit_fast_helmet_to_character(head_obj, rig)
-        # Keep FASTHelmet cleanly outside bare head ONLY (balaclava crown was shrunk 9% inward!)
-        _push_object_outside_obj(helmet_obj, head_obj, min_clear=0.0040)
-        _v3_decimate_to_tris(helmet_obj, 1950)
+        # CRITICAL: fit against full_head_ref (BEFORE balaclava culling!) so helmet covers ENTIRE skull front-to-back!
+        h_fit_ref = full_head_ref if full_head_ref is not None else head_obj
+        helmet_obj, helmet_lamp, helmet_lens_pos = gearkit.fit_fast_helmet_to_character(h_fit_ref, rig)
+        _push_object_outside_obj(helmet_obj, h_fit_ref, min_clear=0.0040)
+
+        # Verify & enforce full coverage outside balaclava upper skull (keep helmet_lamp locked to shell!)
         eye_bh = rig.data.bones["mixamorig:LeftEye"].head_local
+        if balaclava_obj is not None:
+            bal_up = [v.co for v in balaclava_obj.data.vertices if v.co.z >= eye_bh.z - 0.015]
+            if bal_up:
+                bx0, bx1 = min(p.x for p in bal_up), max(p.x for p in bal_up)
+                by0, by1 = min(p.y for p in bal_up), max(p.y for p in bal_up)
+                bz1 = max(p.z for p in bal_up)
+                h_shell = [v.co for v in helmet_obj.data.vertices if v.co.z >= eye_bh.z + 0.015]
+                if h_shell:
+                    hx0, hx1 = min(p.x for p in h_shell), max(p.x for p in h_shell)
+                    hy0, hy1 = min(p.y for p in h_shell), max(p.y for p in h_shell)
+                    hz1 = max(p.z for p in h_shell)
+                    bal_cx, bal_cy = 0.5 * (bx0 + bx1), 0.5 * (by0 + by1)
+                    h_cx, h_cy = 0.5 * (hx0 + hx1), 0.5 * (hy0 + hy1)
+                    sx_fix = max(1.0, ((bx1 - bx0) + 0.028) / max(0.08, hx1 - hx0))
+                    sy_fix = max(1.0, ((by1 - by0) + 0.028) / max(0.08, hy1 - hy0))
+                    dy_fix = bal_cy - h_cy
+                    dz_fix = max(0.0, (bz1 + 0.018) - hz1)
+                    if sx_fix > 1.005 or sy_fix > 1.005 or abs(dy_fix) > 0.004 or dz_fix > 0.002:
+                        piv_h = Vector((h_cx, h_cy, eye_bh.z + 0.020))
+                        tgt_h = Vector((bal_cx, bal_cy, eye_bh.z + 0.020 + dz_fix))
+                        for mo in (helmet_obj, helmet_lamp):
+                            if mo is None:
+                                continue
+                            for v in mo.data.vertices:
+                                v.co = Vector((
+                                    tgt_h.x + (v.co.x - piv_h.x) * sx_fix,
+                                    tgt_h.y + (v.co.y - piv_h.y) * sy_fix,
+                                    tgt_h.z + (v.co.z - piv_h.z),
+                                ))
+                            mo.data.update()
+                        print(f"[CHAR V3 HELMET] Re-centered/scaled FASTHelmet + lamp: sx={sx_fix:.3f} sy={sy_fix:.3f} dy={dy_fix:+.3f} dz={dz_fix:+.3f}")
+
+                h_all = [v.co for v in helmet_obj.data.vertices]
+                print(
+                    f"[CHAR V3 HELMET] Balaclava upper x=[{bx0:.3f},{bx1:.3f}] y=[{by0:.3f},{by1:.3f}] zmax={bz1:.3f} | "
+                    f"FASTHelmet x=[{min(p.x for p in h_all):.3f},{max(p.x for p in h_all):.3f}] "
+                    f"y=[{min(p.y for p in h_all):.3f},{max(p.y for p in h_all):.3f}] z=[{min(p.z for p in h_all):.3f},{max(p.z for p in h_all):.3f}]"
+                )
+
+        if full_head_ref is not None:
+            bpy.data.objects.remove(full_head_ref, do_unlink=True)
+            full_head_ref = None
+
+        _v3_decimate_to_tris(helmet_obj, 1950)
         hc_fh = Vector((0.0, eye_bh.y + 0.088, eye_bh.z + 0.022))
         _ensure_outward_normals_v3(helmet_obj, lambda p, hc=hc_fh: hc)
+        # Re-lock 100% rigid Head bone weights on BOTH helmet & integrated rail lamp AFTER decimation!
+        for _mo in (helmet_obj, helmet_lamp):
+            if _mo is not None:
+                for _mod in list(_mo.modifiers):
+                    if _mod.type == "ARMATURE":
+                        _mo.modifiers.remove(_mod)
+                bind_rigid_to_bones(_mo, rig, [("mixamorig:Head", 1.0)])
+        if helmet_lamp is not None and len(helmet_lamp.data.vertices) > 0:
+            pts_hl = [helmet_lamp.matrix_world @ v.co for v in helmet_lamp.data.vertices]
+            helmet_lens_pos = Vector((
+                sum(p.x for p in pts_hl) / len(pts_hl),
+                min(p.y for p in pts_hl) - 0.001,
+                sum(p.z for p in pts_hl) / len(pts_hl),
+            ))
+            print(f"[CHAR V3 HELMET] Updated rail-lamp lens_front_pos=({helmet_lens_pos.x:.3f},{helmet_lens_pos.y:.3f},{helmet_lens_pos.z:.3f}) | 100% Head-weighted")
+
         h_zones = {
             "gearzone_helmetfast": {"base_rgb": tuple(pal.get("helmet", (0.16, 0.17, 0.15)))},
             "gearzone_armbandamber": {"base_rgb": tuple(pal.get("armband", (0.85, 0.64, 0.15)))},
