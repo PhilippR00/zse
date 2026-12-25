@@ -813,7 +813,7 @@ def _v3_trim_glove_cuffs(gloves_obj, rig, forearm_offset=0.014):
         up_arm = (Vector(fa_b.head_local) - wrist_p).normalized()
         for f in bm.faces:
             c = f.calc_center_median()
-            if (c - wrist_p).length < 0.14 and (c - wrist_p).dot(up_arm) > forearm_offset:
+            if (c - wrist_p).length < 0.30 and (c - wrist_p).dot(up_arm) > forearm_offset:
                 del_faces.append(f)
     if del_faces:
         bmesh.ops.delete(bm, geom=list(set(del_faces)), context="FACES")
