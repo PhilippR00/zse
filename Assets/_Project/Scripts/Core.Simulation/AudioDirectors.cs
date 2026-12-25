@@ -674,6 +674,11 @@ namespace ZSE.Core.Simulation
             _lastItemUseVariant = -1;
         }
 
+        public void CancelItemUse()
+        {
+            ClearItemUseState();
+        }
+
         public static ItemUseFoleyKind ResolveItemUseKind(string itemId)
         {
             if (string.IsNullOrWhiteSpace(itemId))

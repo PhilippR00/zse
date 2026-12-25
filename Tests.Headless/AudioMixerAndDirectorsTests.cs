@@ -364,5 +364,60 @@ namespace ZSE.Tests.Headless
             Assert.That(switched.ItemUseKind, Is.EqualTo(ItemUseFoleyKind.Medkit));
             Assert.That(switched.StopItemUseAudio, Is.True);
         }
+
+        [Test]
+        public void SurvivalFoleyDirector_CancelItemUseAtHighProgress_SuppressesBogusComplete_AndExplicitCompletedFlagWorksBelowFallback()
+        {
+            var director = new SurvivalFoleyDirector(4242u);
+
+            // (a) Cancel at high progress (0.96 >= 0.92 fallback) must never emit a bogus Complete cue next step.
+            Assert.That(
+                director.Step(0.05f, true, 1f, 1f, false, true, "loot_med_kit", 3.0f, 0.05f).ItemUseStage,
+                Is.EqualTo(ItemUseFoleyStage.Start));
+            Assert.That(
+                director.Step(0.5f, true, 1f, 1f, false, true, "loot_med_kit", 3.0f, 0.96f).ItemUseStage,
+                Is.EqualTo(ItemUseFoleyStage.Mid));
+            Assert.That(director.IsItemUseActive, Is.True);
+
+            director.CancelItemUse();
+            Assert.That(director.IsItemUseActive, Is.False);
+
+            SurvivalFoleyFrameEvents afterCancel = director.Step(
+                0.05f,
+                true,
+                1f,
+                1f,
+                false,
+                isUsingItem: false,
+                usingItemId: null,
+                useDurationSeconds: 0f,
+                useProgress01: 0.96f,
+                itemUseCompletedThisFrame: false);
+            Assert.That(afterCancel.ItemUseStage, Is.EqualTo(ItemUseFoleyStage.None));
+            Assert.That(afterCancel.StopItemUseAudio, Is.False);
+
+            // (b) Explicit itemUseCompletedThisFrame=true below fallback (0.80 < 0.92) still emits Complete cleanly.
+            Assert.That(
+                director.Step(0.05f, true, 1f, 1f, false, true, "med_bandage", 1.8f, 0.05f).ItemUseStage,
+                Is.EqualTo(ItemUseFoleyStage.Start));
+            Assert.That(
+                director.Step(0.5f, true, 1f, 1f, false, true, "med_bandage", 1.8f, 0.80f).ItemUseStage,
+                Is.EqualTo(ItemUseFoleyStage.None));
+
+            SurvivalFoleyFrameEvents completed = director.Step(
+                0.05f,
+                true,
+                1f,
+                1f,
+                false,
+                isUsingItem: false,
+                usingItemId: null,
+                useDurationSeconds: 0f,
+                useProgress01: 0.80f,
+                itemUseCompletedThisFrame: true);
+            Assert.That(completed.ItemUseStage, Is.EqualTo(ItemUseFoleyStage.Complete));
+            Assert.That(completed.ItemUseKind, Is.EqualTo(ItemUseFoleyKind.Bandage));
+            Assert.That(completed.StopItemUseAudio, Is.False);
+        }
     }
 }

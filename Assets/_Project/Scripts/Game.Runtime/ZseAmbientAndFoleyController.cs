@@ -59,6 +59,7 @@ namespace ZSE.Game.Runtime
         private bool _sourcesEnsured;
         private float _indoorProbeCooldown;
         private bool _pendingItemUseCompletedThisFrame;
+        private bool _survivalSourcePlayingContinuousCue;
 
         private float _effectsGain = 1.0f;
         private float _ambientGain = 1.0f;
@@ -145,6 +146,7 @@ namespace ZSE.Game.Runtime
         public float LastPlayedSurvivalVolume { get; private set; }
         public int HeartbeatPlayCount { get; private set; }
         public int HeavyBreathPlayCount { get; private set; }
+        public bool IsContinuousSurvivalFoleyActive => _survivalSourcePlayingContinuousCue;
 
         public string LastPlayedItemUseClipName { get; private set; } = string.Empty;
         public ItemUseFoleyStage LastPlayedItemUseStage { get; private set; } = ItemUseFoleyStage.None;
@@ -343,6 +345,7 @@ namespace ZSE.Game.Runtime
                     useProgress01,
                     itemUseCompletedThisFrame);
                 ApplySurvivalFoleyEvents(foleyEvents);
+                EnforceSurvivalFoleySilence(isAlive, hpRatio01);
             }
         }
 
@@ -392,6 +395,7 @@ namespace ZSE.Game.Runtime
             }
 
             float baseVol = inhale ? BaseBreathHoldInVolume : BaseBreathHoldOutVolume;
+            _survivalSourcePlayingContinuousCue = false;
             float computedVol = PlayClipOnSource(_survivalSource, clip, baseVol, 1.0f, _effectsGain);
             _lastSurvivalBaseVolume = baseVol;
             LastPlayedSurvivalClipName = clip.name;
@@ -414,7 +418,7 @@ namespace ZSE.Game.Runtime
             return PlayUiClip(EnsureClipLibrary().GetUiErrorClip(), BaseUiErrorVolume);
         }
 
-        public void StopItemUseFoley()
+        private void StopItemUseAudioSourceOnly()
         {
             _pendingItemUseCompletedThisFrame = false;
             IsItemUseAudioActive = false;
@@ -425,11 +429,18 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        public void StopItemUseFoley()
+        {
+            StopItemUseAudioSourceOnly();
+            _survivalDirector?.CancelItemUse();
+        }
+
         public void StopAll()
         {
             StopItemUseFoley();
             StopSourceSafe(_ambienceSource);
             StopSourceSafe(_survivalSource);
+            _survivalSourcePlayingContinuousCue = false;
             StopSourceSafe(_weaponFoleySource);
             StopSourceSafe(_uiSource);
         }
@@ -518,11 +529,11 @@ namespace ZSE.Game.Runtime
                     EnsureAmbientDirector().Step(dt, inRaid: false, isNight: false, IsIndoor);
                 }
 
-                if (_pendingItemUseCompletedThisFrame || IsItemUseAudioActive)
-                {
-                    StopItemUseFoley();
-                }
-
+                StopSourceSafe(_ambienceSource);
+                StopSourceSafe(_survivalSource);
+                _survivalSourcePlayingContinuousCue = false;
+                StopItemUseFoley();
+                _survivalDirector?.Reset();
                 return;
             }
 
@@ -598,6 +609,7 @@ namespace ZSE.Game.Runtime
                     useProgress01,
                     completedThisFrame);
                 ApplySurvivalFoleyEvents(events);
+                EnforceSurvivalFoleySilence(isAlive, hpRatio01);
             }
         }
 
@@ -634,6 +646,7 @@ namespace ZSE.Game.Runtime
                 {
                     _lastSurvivalBaseVolume = Mathf.Clamp01(events.HeartbeatVolume);
                     float computedVol = PlayClipOnSource(_survivalSource, hbClip, _lastSurvivalBaseVolume, events.HeartbeatPitch, _effectsGain);
+                    _survivalSourcePlayingContinuousCue = true;
                     LastPlayedSurvivalClipName = hbClip.name;
                     LastPlayedSurvivalVolume = computedVol;
                     HeartbeatPlayCount++;
@@ -647,6 +660,7 @@ namespace ZSE.Game.Runtime
                 {
                     _lastSurvivalBaseVolume = Mathf.Clamp01(events.HeavyBreathVolume);
                     float computedVol = PlayClipOnSource(_survivalSource, brClip, _lastSurvivalBaseVolume, events.HeavyBreathPitch, _effectsGain);
+                    _survivalSourcePlayingContinuousCue = true;
                     LastPlayedSurvivalClipName = brClip.name;
                     LastPlayedSurvivalVolume = computedVol;
                     HeavyBreathPlayCount++;
@@ -656,13 +670,13 @@ namespace ZSE.Game.Runtime
             if (events.ItemUseStage == ItemUseFoleyStage.Cancel)
             {
                 LastPlayedItemUseStage = ItemUseFoleyStage.Cancel;
-                StopItemUseFoley();
+                StopItemUseAudioSourceOnly();
                 return;
             }
 
             if (events.StopItemUseAudio)
             {
-                StopItemUseFoley();
+                StopItemUseAudioSourceOnly();
             }
 
             if (events.ItemUseStage == ItemUseFoleyStage.Start ||
@@ -910,6 +924,26 @@ namespace ZSE.Game.Runtime
             source.outputAudioMixerGroup = mixer != null
                 ? AudioSettingsApplier.FindMixerGroup(mixer, groupName)
                 : null;
+        }
+
+        private void EnforceSurvivalFoleySilence(bool isAlive, float hpRatio01)
+        {
+            if (!isAlive)
+            {
+                StopSourceSafe(_survivalSource);
+                _survivalSourcePlayingContinuousCue = false;
+                return;
+            }
+
+            SurvivalFoleyDirector director = EnsureSurvivalDirector();
+            float clampedHp = SimMath.ClampFinite(hpRatio01, 0f, 1f, 1f);
+            if (clampedHp > director.Config.LowHpThresholdRatio &&
+                !director.IsStaminaExhausted &&
+                _survivalSourcePlayingContinuousCue)
+            {
+                StopSourceSafe(_survivalSource);
+                _survivalSourcePlayingContinuousCue = false;
+            }
         }
 
         private static void StopSourceSafe(AudioSource source)

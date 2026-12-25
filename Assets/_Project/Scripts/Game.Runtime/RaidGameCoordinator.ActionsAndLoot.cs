@@ -904,13 +904,17 @@ namespace ZSE.Game.Runtime
             SurvivalTickResult res = _survival.Tick(deltaSeconds, _session, combat, _infection);
             _playerController?.SetMoveSpeedMultiplier(res.MoveSpeedMultiplier);
 
-            if (res.CompletedItemUse && !string.IsNullOrEmpty(res.CompletedFeedbackDe))
+            if (res.CompletedItemUse)
             {
-                ShowToast(res.CompletedFeedbackDe, 2.8f);
-                _inventoryOverlay?.SetFeedback(res.CompletedFeedbackDe);
-                if (_inventoryOverlay != null && _inventoryOverlay.IsOpen)
+                ResolveAmbientAndFoleyController()?.NotifyItemUseCompleted();
+                if (!string.IsNullOrEmpty(res.CompletedFeedbackDe))
                 {
-                    RefreshInventoryOverlay();
+                    ShowToast(res.CompletedFeedbackDe, 2.8f);
+                    _inventoryOverlay?.SetFeedback(res.CompletedFeedbackDe);
+                    if (_inventoryOverlay != null && _inventoryOverlay.IsOpen)
+                    {
+                        RefreshInventoryOverlay();
+                    }
                 }
             }
 
@@ -981,6 +985,12 @@ namespace ZSE.Game.Runtime
                     _optionsModal.Closed += HandleRaidOptionsClosed;
                     _optionsModal.QuitGameRequested -= HandleRaidOptionsQuitGameRequested;
                     _optionsModal.QuitGameRequested += HandleRaidOptionsQuitGameRequested;
+                    _optionsModal.UiClickFeedbackRequested -= HandleUiClickFeedback;
+                    _optionsModal.UiClickFeedbackRequested += HandleUiClickFeedback;
+                    _optionsModal.UiConfirmFeedbackRequested -= HandleUiConfirmFeedback;
+                    _optionsModal.UiConfirmFeedbackRequested += HandleUiConfirmFeedback;
+                    _optionsModal.UiErrorFeedbackRequested -= HandleUiErrorFeedback;
+                    _optionsModal.UiErrorFeedbackRequested += HandleUiErrorFeedback;
                 }
             }
 
@@ -2404,7 +2414,10 @@ namespace ZSE.Game.Runtime
                     CombatSurfaceType.None,
                     CombatHitZone.Body,
                     false);
-                _proceduralAudio?.PlayReloadClick();
+                if (ResolveAmbientAndFoleyController() == null)
+                {
+                    _proceduralAudio?.PlayReloadClick();
+                }
                 if (!string.IsNullOrEmpty(messageDe))
                 {
                     ShowToast(messageDe, 1.5f);
@@ -3215,6 +3228,8 @@ namespace ZSE.Game.Runtime
                 }
 
                 _survival.CancelActiveItemUse();
+                _playerController?.SetItemUseActive(false);
+                _combatBridge?.SetItemUseActive(false);
                 ResolveAmbientAndFoleyController()?.StopItemUseFoley();
                 ShowToast(ItemUseMovementRules.CancelToastMessageDe, 2.0f);
                 RefreshRaidHud();
@@ -3228,6 +3243,8 @@ namespace ZSE.Game.Runtime
             }
 
             _clientLocalIsUsingItem = false;
+            _playerController?.SetItemUseActive(false);
+            _combatBridge?.SetItemUseActive(false);
             ResolveAmbientAndFoleyController()?.StopItemUseFoley();
             ShowToast(ItemUseMovementRules.CancelToastMessageDe, 2.0f);
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();

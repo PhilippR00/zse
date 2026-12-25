@@ -32,6 +32,7 @@ namespace ZSE.Tests.PlayMode
         private const float DbTolerance = 0.15f;
 
         private readonly List<GameObject> _tempObjects = new List<GameObject>();
+        private readonly List<GameObject> _suppressedPreExistingAudio = new List<GameObject>();
         private string _tempDir;
 
         [UnityTearDown]
@@ -46,6 +47,15 @@ namespace ZSE.Tests.PlayMode
             }
 
             _tempObjects.Clear();
+            for (int i = _suppressedPreExistingAudio.Count - 1; i >= 0; i--)
+            {
+                if (_suppressedPreExistingAudio[i] != null)
+                {
+                    _suppressedPreExistingAudio[i].SetActive(true);
+                }
+            }
+
+            _suppressedPreExistingAudio.Clear();
             ZseGameApp.DestroySingletonForTests();
             yield return PlayModeSceneTestHelper.ShutdownNetworkManagers();
 
@@ -70,6 +80,20 @@ namespace ZSE.Tests.PlayMode
 
         private ZseProceduralAudio CreateTestAudioRig(out GameObject listenerGo)
         {
+            ZseProceduralAudio[] preExisting = UnityEngine.Object.FindObjectsByType<ZseProceduralAudio>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < preExisting.Length; i++)
+            {
+                ZseProceduralAudio existing = preExisting[i];
+                if (existing != null &&
+                    existing.gameObject != null &&
+                    existing.gameObject.activeInHierarchy &&
+                    !_tempObjects.Contains(existing.gameObject))
+                {
+                    existing.gameObject.SetActive(false);
+                    _suppressedPreExistingAudio.Add(existing.gameObject);
+                }
+            }
+
             listenerGo = new GameObject("Test_MixerAudioListenerOverride");
             listenerGo.transform.position = new Vector3(0f, 1.5f, 0f);
             _tempObjects.Add(listenerGo);
@@ -520,6 +544,81 @@ namespace ZSE.Tests.PlayMode
             Assert.That(ambient.LastPlayedSurvivalClipName, Is.EqualTo("breath_hold_in"));
             Assert.That(ambient.PlayBreathHold(false), Is.True);
             Assert.That(ambient.LastPlayedSurvivalClipName, Is.EqualTo("breath_hold_out"));
+        }
+
+        [UnityTest]
+        public IEnumerator SurvivalFoley_LateCancelDoesNotPlayComplete_AndRecoveryOrDeathSilencesContinuousCues()
+        {
+            ZseProceduralAudio audio = CreateTestAudioRig(out _);
+            yield return null;
+
+            GameSettingsState defaults = GameSettingsState.CreateDefault();
+            AudioSettingsApplier.Apply(defaults, isApplicationFocused: true);
+            audio.ApplyAudioSettings(defaults);
+
+            ZseAmbientAndFoleyController ambient = audio.AmbientAndFoleyController;
+            ambient.StopAll();
+            ambient.SurvivalDirector.Reset();
+
+            // (a) Late StopItemUseFoley() at progress=0.96 must cancel director state and block bogus Complete.
+            ambient.StepDirectorsForTests(0.05f, true, false, true, 1f, 1f, false, true, "loot_med_kit", 3.0f, 0.10f);
+            Assert.That(ambient.LastPlayedItemUseStage, Is.EqualTo(ItemUseFoleyStage.Start));
+            Assert.That(ambient.IsItemUseAudioActive, Is.True);
+            Assert.That(ambient.SurvivalDirector.IsItemUseActive, Is.True);
+
+            ambient.StepDirectorsForTests(0.05f, true, false, true, 1f, 1f, false, true, "loot_med_kit", 3.0f, 0.96f);
+            ambient.StopItemUseFoley();
+            Assert.That(ambient.IsItemUseAudioActive, Is.False);
+            Assert.That(ambient.SurvivalDirector.IsItemUseActive, Is.False);
+            Assert.That(ambient.ItemUseFoleyAudioSource.isPlaying, Is.False);
+
+            ambient.StepDirectorsForTests(0.05f, true, false, true, 1f, 1f, false, false, string.Empty, 0f, 0.96f, itemUseCompletedThisFrame: false);
+            Assert.That(ambient.LastPlayedItemUseStage, Is.Not.EqualTo(ItemUseFoleyStage.Complete),
+                "Late cancel at progress=0.96 must not emit a bogus Complete cue on the next step.");
+            Assert.That(ambient.IsItemUseAudioActive, Is.False);
+
+            // (a2) Direct item switch while isUsingItem==true stops previous audio without clearing new director state.
+            ambient.StepDirectorsForTests(0.05f, true, false, true, 1f, 1f, false, true, "med_bandage", 1.8f, 0.25f);
+            ambient.StepDirectorsForTests(0.05f, true, false, true, 1f, 1f, false, true, "loot_med_kit", 3.0f, 0.05f);
+            Assert.That(ambient.LastPlayedItemUseStage, Is.EqualTo(ItemUseFoleyStage.Start));
+            Assert.That(ambient.IsItemUseAudioActive, Is.True);
+            Assert.That(ambient.SurvivalDirector.IsItemUseActive, Is.True);
+            Assert.That(ambient.SurvivalDirector.ActiveItemUseKind, Is.EqualTo(ItemUseFoleyKind.Medkit));
+            ambient.StopItemUseFoley();
+
+            // (b) Heal/recovery & death immediately clear IsContinuousSurvivalFoleyActive without disrupting breath_hold_in.
+            ambient.SurvivalDirector.Reset();
+            ambient.StepDirectorsForTests(0.05f, true, false, true, hpRatio01: 0.25f, moveStaminaRatio01: 1f, isSprinting: false, false, null, 0f, 0f);
+            Assert.That(ambient.IsContinuousSurvivalFoleyActive, Is.True);
+
+            ambient.StepDirectorsForTests(0.05f, true, false, true, hpRatio01: 0.80f, moveStaminaRatio01: 1f, isSprinting: false, false, null, 0f, 0f);
+            Assert.That(ambient.IsContinuousSurvivalFoleyActive, Is.False);
+            Assert.That(ambient.SurvivalFoleyAudioSource.isPlaying, Is.False);
+
+            ambient.StepDirectorsForTests(0.05f, true, false, true, hpRatio01: 1f, moveStaminaRatio01: 0.08f, isSprinting: true, false, null, 0f, 0f);
+            Assert.That(ambient.IsContinuousSurvivalFoleyActive, Is.True);
+
+            ambient.StepDirectorsForTests(0.05f, true, false, true, hpRatio01: 1f, moveStaminaRatio01: 0.40f, isSprinting: false, false, null, 0f, 0f);
+            Assert.That(ambient.IsContinuousSurvivalFoleyActive, Is.False);
+            Assert.That(ambient.SurvivalFoleyAudioSource.isPlaying, Is.False);
+
+            Assert.That(ambient.PlayBreathHold(true), Is.True);
+            Assert.That(ambient.IsContinuousSurvivalFoleyActive, Is.False);
+            Assert.That(ambient.SurvivalFoleyAudioSource.clip, Is.Not.Null);
+            Assert.That(ambient.SurvivalFoleyAudioSource.clip.name, Is.EqualTo("breath_hold_in"));
+
+            ambient.StepDirectorsForTests(0.05f, true, false, true, hpRatio01: 1f, moveStaminaRatio01: 1f, isSprinting: false, false, null, 0f, 0f);
+            Assert.That(ambient.IsContinuousSurvivalFoleyActive, Is.False);
+            Assert.That(ambient.LastPlayedSurvivalClipName, Is.EqualTo("breath_hold_in"));
+            Assert.That(ambient.SurvivalFoleyAudioSource.clip.name, Is.EqualTo("breath_hold_in"));
+
+            // Low HP followed by death immediately stops continuous foley.
+            ambient.StepDirectorsForTests(0.05f, true, false, true, hpRatio01: 0.20f, moveStaminaRatio01: 1f, isSprinting: false, false, null, 0f, 0f);
+            Assert.That(ambient.IsContinuousSurvivalFoleyActive, Is.True);
+
+            ambient.StepDirectorsForTests(0.05f, true, false, isAlive: false, hpRatio01: 0f, moveStaminaRatio01: 0f, isSprinting: false, false, null, 0f, 0f);
+            Assert.That(ambient.IsContinuousSurvivalFoleyActive, Is.False);
+            Assert.That(ambient.SurvivalFoleyAudioSource.isPlaying, Is.False);
         }
 
         [UnityTest]

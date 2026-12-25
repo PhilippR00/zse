@@ -22,6 +22,7 @@ namespace ZSE.Tests.PlayMode
     public sealed class ZombieAudioAndFootstepsPlayModeTests
     {
         private readonly List<GameObject> _tempObjects = new List<GameObject>();
+        private readonly List<GameObject> _suppressedPreExistingAudio = new List<GameObject>();
         private bool _startedNetworkManager;
 
         [UnityTearDown]
@@ -42,6 +43,15 @@ namespace ZSE.Tests.PlayMode
             }
 
             _tempObjects.Clear();
+            for (int i = _suppressedPreExistingAudio.Count - 1; i >= 0; i--)
+            {
+                if (_suppressedPreExistingAudio[i] != null)
+                {
+                    _suppressedPreExistingAudio[i].SetActive(true);
+                }
+            }
+
+            _suppressedPreExistingAudio.Clear();
             AudioListener.volume = 1f;
             AudioSettingsApplier.Apply(GameSettingsState.CreateDefault(), isApplicationFocused: true);
             yield return null;
@@ -49,6 +59,20 @@ namespace ZSE.Tests.PlayMode
 
         private ZseProceduralAudio CreateTestAudioRig(out GameObject listenerGo)
         {
+            ZseProceduralAudio[] preExisting = UnityEngine.Object.FindObjectsByType<ZseProceduralAudio>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < preExisting.Length; i++)
+            {
+                ZseProceduralAudio existing = preExisting[i];
+                if (existing != null &&
+                    existing.gameObject != null &&
+                    existing.gameObject.activeInHierarchy &&
+                    !_tempObjects.Contains(existing.gameObject))
+                {
+                    existing.gameObject.SetActive(false);
+                    _suppressedPreExistingAudio.Add(existing.gameObject);
+                }
+            }
+
             listenerGo = new GameObject("Test_AudioListenerOverride");
             listenerGo.transform.position = new Vector3(0f, 1.5f, 0f);
             _tempObjects.Add(listenerGo);

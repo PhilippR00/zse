@@ -949,9 +949,109 @@ namespace ZSE.Tests.PlayMode
             yield return WaitFrames(3);
             string shotE = Path.Combine(outDir, "pr2_e_options_modal_lean_mode.png");
             yield return CapturePng1920x1080(shotE);
-            coord.SetOptionsModalOpen(false);
 
-            string[] allShots = { shotA, shotB, shotC, shotD, shotE };
+            // 6. OptionsModal -> AUDIO tab (4+1 audio sliders visible)
+            options.SelectCategory(OptionsCategory.Audio);
+            yield return WaitFrames(3);
+            VisualElement optRoot = options.Root;
+            Assert.That(optRoot, Is.Not.Null, "OptionsModal.Root must exist for pr2_f screenshot.");
+            Assert.That(optRoot.Q<Slider>("options-audio-master-slider"), Is.Not.Null);
+            Assert.That(optRoot.Q<Slider>("options-audio-effects-slider"), Is.Not.Null);
+            Assert.That(optRoot.Q<Slider>("options-audio-music-slider"), Is.Not.Null);
+            Assert.That(optRoot.Q<Slider>("options-audio-ambient-slider"), Is.Not.Null);
+            Assert.That(optRoot.Q<Slider>("options-audio-ui-slider"), Is.Not.Null);
+            string shotF = Path.Combine(outDir, "pr2_f_options_audio_sliders.png");
+            yield return CapturePng1920x1080(shotF);
+            coord.SetOptionsModalOpen(false);
+            yield return WaitFrames(2);
+
+            // 7. [F1] controls help panel (#controls-help-panel) visible on Map01_Lindenstrasse
+            bool wasControlsHelpVisible = hud.IsControlsHelpVisible;
+            if (!wasControlsHelpVisible)
+            {
+                hud.ToggleControlsHelp();
+            }
+            yield return WaitFrames(3);
+            Assert.That(hud.IsControlsHelpVisible, Is.True, "#controls-help-panel must be visible for pr2_g screenshot.");
+            string shotG = Path.Combine(outDir, "pr2_g_f1_controls_help.png");
+            yield return CapturePng1920x1080(shotG);
+            if (!wasControlsHelpVisible)
+            {
+                hud.ToggleControlsHelp();
+            }
+            yield return WaitFrames(2);
+
+            // 8. Co-op remote player avatar leaning in third-person 2.8m in front of camera
+            combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_carbine_556", WeaponAttachmentFlags.Optic, totalAmmo: 60, switchToFirearm: true);
+            combat.CompleteWeaponDrawImmediately();
+            player.TeleportTo(spawnPos, spawnRot);
+            yield return WaitFrames(2);
+
+            Camera coopShotCam = Camera.main;
+            Vector3 camOrigin = coopShotCam != null ? coopShotCam.transform.position : player.transform.position;
+            Vector3 camFlatFwd = coopShotCam != null
+                ? new Vector3(coopShotCam.transform.forward.x, 0f, coopShotCam.transform.forward.z)
+                : new Vector3(player.transform.forward.x, 0f, player.transform.forward.z);
+            if (camFlatFwd.sqrMagnitude < 0.001f)
+            {
+                camFlatFwd = Vector3.forward;
+            }
+            camFlatFwd.Normalize();
+
+            Vector3 avatarPos = camOrigin + (camFlatFwd * 2.8f);
+            avatarPos.y = spawnPos.y - player.CapsuleCenterHeightAboveFeet;
+            if (Physics.Raycast(avatarPos + (Vector3.up * 3.0f), Vector3.down, out RaycastHit avatarGroundHit, 8f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                avatarPos.y = avatarGroundHit.point.y;
+            }
+            float avatarYawDeg = Quaternion.LookRotation(-camFlatFwd, Vector3.up).eulerAngles.y;
+
+#if UNITY_EDITOR
+            GameObject survivorFbx = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Project/Art/Models/CharactersAndWeapons/Char_Survivor_Hub.fbx");
+            RuntimeAnimatorController coopAc = UnityEditor.AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(
+                "Assets/_Project/Art/Animations/AC_Survivor_Coop.controller");
+#else
+            GameObject survivorFbx = null;
+            RuntimeAnimatorController coopAc = null;
+#endif
+            var remoteAvatarGo = new GameObject("Temp_Pr2H_CoopRemoteLeanAvatar");
+            _tempObjects.Add(remoteAvatarGo);
+            CoopRemotePlayerAvatar remoteAvatar = remoteAvatarGo.AddComponent<CoopRemotePlayerAvatar>();
+            remoteAvatar.Initialize(149UL, "Elena", survivorFbx, coopAc);
+
+            float avatarLeanDeadline = Time.realtimeSinceStartup + 2.5f;
+            for (int f = 0; f < 35 || (remoteAvatar.CurrentLeanNormalized <= 0.85f && Time.realtimeSinceStartup < avatarLeanDeadline); f++)
+            {
+                remoteAvatar.ApplyReplicatedState(
+                    avatarPos,
+                    avatarYawDeg,
+                    hasMelee: true,
+                    hasFirearm: true,
+                    PlayerLifeState.Alive,
+                    bleedoutPct: 0,
+                    revivePct: 0,
+                    weaponIndex: 1,
+                    WeaponAttachmentFlags.Optic,
+                    "melee_crowbar",
+                    "gun_carbine_556",
+                    isAiming: true,
+                    actionEventSeq: 0,
+                    actionEventKind: 0,
+                    displayName: "Elena",
+                    leanNormalized: (sbyte)100);
+                yield return null;
+            }
+            yield return WaitFrames(2);
+            Assert.That(remoteAvatar.CurrentLeanNormalized, Is.GreaterThan(0.85f),
+                "CoopRemotePlayerAvatar must reach > 0.85 lean for pr2_h screenshot.");
+            string shotH = Path.Combine(outDir, "pr2_h_coop_remote_avatar_lean_3p.png");
+            yield return CapturePng1920x1080(shotH);
+            UnityEngine.Object.Destroy(remoteAvatarGo);
+            _tempObjects.Remove(remoteAvatarGo);
+            yield return WaitFrames(2);
+
+            string[] allShots = { shotA, shotB, shotC, shotD, shotE, shotF, shotG, shotH };
             for (int i = 0; i < allShots.Length; i++)
             {
                 string path = allShots[i];
@@ -962,6 +1062,75 @@ namespace ZSE.Tests.PlayMode
             }
         }
 
+        private static bool IsIgnoredLeanShotCollider(Collider col)
+        {
+            if (col == null)
+            {
+                return true;
+            }
+
+            if (ContainsIgnoredLeanToken(col.gameObject.name))
+            {
+                return true;
+            }
+
+            Transform parent = col.transform.parent;
+            return parent != null && ContainsIgnoredLeanToken(parent.gameObject.name);
+        }
+
+        private static bool ContainsIgnoredLeanToken(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return false;
+            }
+
+            return ContainsIgnoreCase(name, "Tree") ||
+                   ContainsIgnoreCase(name, "Birch") ||
+                   ContainsIgnoreCase(name, "Pine") ||
+                   ContainsIgnoreCase(name, "Spruce") ||
+                   ContainsIgnoreCase(name, "Oak") ||
+                   ContainsIgnoreCase(name, "Bush") ||
+                   ContainsIgnoreCase(name, "Foliage") ||
+                   ContainsIgnoreCase(name, "Trunk") ||
+                   ContainsIgnoreCase(name, "Lamp") ||
+                   ContainsIgnoreCase(name, "Pole") ||
+                   ContainsIgnoreCase(name, "Post") ||
+                   ContainsIgnoreCase(name, "Sign") ||
+                   ContainsIgnoreCase(name, "Fence") ||
+                   ContainsIgnoreCase(name, "Hedge");
+        }
+
+        private static bool ContainsIgnoreCase(string source, string value)
+        {
+            return source.IndexOf(value, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static bool HasBuildingWallHit(Vector3 origin, Vector3 direction, float maxDistance, Transform playerRoot)
+        {
+            RaycastHit[] hits = Physics.RaycastAll(origin, direction, maxDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null || col.isTrigger || col.transform.IsChildOf(playerRoot))
+                {
+                    continue;
+                }
+
+                if (IsIgnoredLeanShotCollider(col))
+                {
+                    continue;
+                }
+
+                if (Mathf.Abs(hits[i].normal.y) < 0.20f && col.bounds.size.y >= 2.6f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private void PositionPlayerNextToCornerForLeanShot(ThirdPersonCapsuleController player, Vector3 spawnPos, Quaternion spawnRot)
         {
             Vector3 probeOrigin = spawnPos + (Vector3.up * 1.4f);
@@ -970,18 +1139,25 @@ namespace ZSE.Tests.PlayMode
             Vector3 bestHitNormal = Vector3.right;
             bool foundWall = false;
 
-            // Search up to 55m for a real Map01_Lindenstrasse building facade wall (ignoring low fences/hedges)
+            // Search up to 55m for a real Map01_Lindenstrasse building facade wall (ignoring foliage, poles, lamps, signs, fences, hedges)
             for (int deg = 0; deg < 360; deg += 8)
             {
                 Vector3 dir = Quaternion.Euler(0f, deg, 0f) * Vector3.forward;
-                if (Physics.Raycast(probeOrigin, dir, out RaycastHit hit, 55f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                RaycastHit[] hits = Physics.RaycastAll(probeOrigin, dir, 55f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                for (int h = 0; h < hits.Length; h++)
                 {
-                    if (hit.collider != null &&
-                        !hit.collider.isTrigger &&
-                        !hit.collider.transform.IsChildOf(player.transform) &&
-                        Mathf.Abs(hit.normal.y) < 0.20f &&
-                        hit.collider.bounds.size.y >= 2.6f &&
-                        hit.distance < bestDist)
+                    RaycastHit hit = hits[h];
+                    if (hit.collider == null ||
+                        hit.collider.isTrigger ||
+                        hit.collider.transform.IsChildOf(player.transform) ||
+                        IsIgnoredLeanShotCollider(hit.collider) ||
+                        Mathf.Abs(hit.normal.y) >= 0.20f ||
+                        hit.collider.bounds.size.y < 2.6f)
+                    {
+                        continue;
+                    }
+
+                    if (hit.distance < bestDist)
                     {
                         bestDist = hit.distance;
                         bestHitPoint = hit.point;
@@ -1002,7 +1178,7 @@ namespace ZSE.Tests.PlayMode
                 {
                     Vector3 sampleOrigin = bestHitPoint + (bestHitNormal * 0.45f) + (alongWall * (step * 0.25f));
                     sampleOrigin.y = probeOrigin.y;
-                    if (!Physics.Raycast(sampleOrigin, -bestHitNormal, 0.85f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    if (!HasBuildingWallHit(sampleOrigin, -bestHitNormal, 0.85f, player.transform))
                     {
                         cornerEdge = bestHitPoint + (alongWall * ((step - 1) * 0.25f));
                         break;
