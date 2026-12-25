@@ -122,6 +122,7 @@ namespace ZSE.Game.Runtime
         private BunkerStationType? _bunkerCameraFocus;
         private bool _loadoutModFocusActive;
         private Light _garageFocusWorkLight;
+        private CharacterFacialExpressionController _survivorFacialController;
         private readonly System.Collections.Generic.Dictionary<string, Vector2> _projectedSectorBuffer =
             new System.Collections.Generic.Dictionary<string, Vector2>(8, StringComparer.Ordinal);
         private readonly Vector2[] _projectedCoopLampBuffer = new Vector2[4];
@@ -133,6 +134,7 @@ namespace ZSE.Game.Runtime
         public ZseGameApp GameApp => _app;
         public Transform SurvivorRoot => _survivorRoot;
         public SurvivorAppearanceRig SurvivorAppearance => _survivorAppearance;
+        public CharacterFacialExpressionController SurvivorFacialController => _survivorFacialController;
         public float SurvivorOrbitYawOffset => _survivorOrbitYawOffset;
         public float SurvivorOrbitTargetYawOffset => _survivorOrbitTargetYawOffset;
         public CameraPose TargetCameraPose => _targetPose;
@@ -182,6 +184,8 @@ namespace ZSE.Game.Runtime
                 _survivorAppearance.ConfigureAnimator();
             }
 
+            EnsureHubSurvivorFacialController();
+
             // Pull serialized Garage focus pose slightly back/up so Lv0 shutter & beacon read cleanly instead of a dark wall block.
             if (_bunkerGarageFocusPose.LookTarget.y < 0.8f)
             {
@@ -192,6 +196,26 @@ namespace ZSE.Game.Runtime
             }
 
             EnsureGarageFocusWorkLight();
+        }
+
+        private void EnsureHubSurvivorFacialController()
+        {
+            if (_survivorRoot == null)
+            {
+                return;
+            }
+
+            if (_survivorFacialController == null)
+            {
+                _survivorFacialController = _survivorRoot.GetComponent<CharacterFacialExpressionController>();
+                if (_survivorFacialController == null)
+                {
+                    _survivorFacialController = _survivorRoot.gameObject.AddComponent<CharacterFacialExpressionController>();
+                }
+            }
+
+            Animator survivorAnimator = _survivorRoot.GetComponentInChildren<Animator>(includeInactive: true);
+            _survivorFacialController.Configure(FacialExpressionRole.SurvivorViktor, _survivorRoot, survivorAnimator, seed: 1);
         }
 
         private void EnsureGarageFocusWorkLight()
