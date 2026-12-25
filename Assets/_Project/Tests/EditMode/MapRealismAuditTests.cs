@@ -5153,7 +5153,7 @@ namespace ZSE.Tests.EditMode
 
             var lotPolys = new List<(string id, List<Vector2> poly)>();
             if (File.Exists(worldMasterPath) &&
-                MiniJson.Parse(File.ReadAllText(worldMasterPath, Encoding.UTF8)) is Dictionary<string, object> world)
+                AuditJsonParser.Parse(File.ReadAllText(worldMasterPath, Encoding.UTF8)) is Dictionary<string, object> world)
             {
                 void CollectLots(string listKey)
                 {
@@ -5240,7 +5240,7 @@ namespace ZSE.Tests.EditMode
             var violations = new List<string>();
             int checkedTopTris = 0;
 
-            Transform terraceTf = FindChildExactRecursive(env.transform, "Terraces_Pavers_3D");
+            Transform terraceTf = FindChildByNameRecursive(env.transform, "Terraces_Pavers_3D");
             if (terraceTf != null && terraceTf.TryGetComponent(out MeshFilter tmf) && tmf.sharedMesh != null)
             {
                 Mesh tm = tmf.sharedMesh;
@@ -5321,7 +5321,8 @@ namespace ZSE.Tests.EditMode
                 }
                 for (int fi = 0; fi < fenceObbs.Count; fi++)
                 {
-                    if (WorldObb2D.Intersects(in furn.obb, in fenceObbs[fi].obb))
+                    WorldObb2D fenceObb = fenceObbs[fi].obb;
+                    if (WorldObb2D.Intersects(in furn.obb, in fenceObb))
                     {
                         violations.Add($"Furniture '{furn.name}' intersects fence '{fenceObbs[fi].name}' (Issue #132).");
                         break;
