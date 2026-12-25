@@ -54,7 +54,7 @@
                     <ui:VisualElement name="extraction-bar-track" class="bar-track">
                         <ui:VisualElement name="extraction-bar-fill" class="bar-fill bar-fill-amber" />
                     </ui:VisualElement>
-                    <ui:Label name="extraction-countdown-value" text="6.0s" class="extraction-countdown" />
+                    <ui:Label name="extraction-countdown-value" text="Extraktion in 6.0s" class="extraction-countdown" />
                 </ui:VisualElement>
 
                 <ui:VisualElement name="item-use-card" class="item-use-card hidden" picking-mode="Ignore">

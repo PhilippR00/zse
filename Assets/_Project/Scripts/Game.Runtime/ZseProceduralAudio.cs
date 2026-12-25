@@ -9,14 +9,13 @@ namespace ZSE.Game.Runtime
     /// Generates distinct tactile foley & combat clips: suppressed muted pffft, booming 12G shotgun,
     /// snappy 9mm SMG, crisp 5.56 carbine, punchy 7.62 DMR, heavy .308 bolt-action sniper, 9mm pistol,
     /// fast knife slash, heavy fire axe cleave, crowbar swing/hit, footsteps, flashlight click,
-    /// loot latch, bite crunch, extraction siren, wind.
+    /// loot latch, bite crunch, extraction siren.
     /// </summary>
     public sealed class ZseProceduralAudio : MonoBehaviour
     {
         private const int SampleRate = 22050;
         private const int SfxPoolSize = 6;
         private const float BaseSfxSourceVolume = 0.72f;
-        private const float BaseAmbienceVolume = 0.14f;
         private const int FootstepBankSize = 6;
         private const int LandBankSize = 3;
         private const float WalkFootstepInterval = 0.52f;
@@ -42,7 +41,6 @@ namespace ZSE.Game.Runtime
 
         private AudioSource[] _sfxPool;
         private int _sfxPoolIndex;
-        private AudioSource _ambienceSource;
         private RaidGameCoordinator _coordinator;
         private PlayerCombatBridge _combat;
         private ThirdPersonCapsuleController _player;
@@ -83,7 +81,6 @@ namespace ZSE.Game.Runtime
         private AudioClip _clipLootPickup;
         private AudioClip _clipBite;
         private AudioClip _clipAlarmPulse;
-        private AudioClip _clipWindLoop;
         private AudioClip _clipReloadClick;
         private AudioClip _clipEmptyClick;
         private AudioClip _clipImpactFlesh;
@@ -171,10 +168,8 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            if (_ambienceSource != null)
-            {
-                _ambienceSource.volume = BaseAmbienceVolume * _ambientGain;
-            }
+            // Continuous procedural wind-noise ambience loop was removed (Issue #137);
+            // keep _ambientGain tracked for OptionsModal & GameSettings parity.
         }
 
         private void Awake()
@@ -184,16 +179,11 @@ namespace ZSE.Game.Runtime
             {
                 AudioSource src = gameObject.AddComponent<AudioSource>();
                 src.playOnAwake = false;
+                src.loop = false;
                 src.spatialBlend = 0f;
                 src.volume = 0.72f;
                 _sfxPool[i] = src;
             }
-
-            _ambienceSource = gameObject.AddComponent<AudioSource>();
-            _ambienceSource.playOnAwake = false;
-            _ambienceSource.loop = true;
-            _ambienceSource.spatialBlend = 0f;
-            _ambienceSource.volume = 0.14f;
 
             BuildAllClips();
         }
@@ -229,12 +219,6 @@ namespace ZSE.Game.Runtime
             {
                 ApplyAudioSettings(null);
             }
-
-            if (_ambienceSource != null && _clipWindLoop != null && !Application.isBatchMode)
-            {
-                _ambienceSource.clip = _clipWindLoop;
-                _ambienceSource.Play();
-            }
         }
 
         private void OnDisable()
@@ -254,11 +238,6 @@ namespace ZSE.Game.Runtime
             if (_coordinator != null)
             {
                 _coordinator.PlayerBitten -= HandlePlayerBitten;
-            }
-
-            if (_ambienceSource != null && _ambienceSource.isPlaying)
-            {
-                _ambienceSource.Stop();
             }
         }
 
@@ -307,7 +286,6 @@ namespace ZSE.Game.Runtime
             DestroyClip(ref _clipLootPickup);
             DestroyClip(ref _clipBite);
             DestroyClip(ref _clipAlarmPulse);
-            DestroyClip(ref _clipWindLoop);
             DestroyClip(ref _clipReloadClick);
             DestroyClip(ref _clipEmptyClick);
             DestroyClip(ref _clipImpactFlesh);
@@ -1225,8 +1203,6 @@ namespace ZSE.Game.Runtime
                 return Mathf.Clamp((saw + sine) * env, -1f, 1f);
             });
 
-            _clipWindLoop = SynthWindLoop("ZSE_AutumnWind", 3.0f);
-
             _clipReloadClick = SynthClip("ZSE_ReloadSlide", 0.20f, (t, rng) =>
             {
                 float magClick = Mathf.Sin(t * 2f * Mathf.PI * 640f) * Mathf.Exp(-t * 42f);
@@ -1700,33 +1676,6 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < count; i++)
             {
                 samples[i] = generator((float)i / SampleRate, rng);
-            }
-
-            AudioClip clip = AudioClip.Create(name, count, 1, SampleRate, false);
-            clip.SetData(samples, 0);
-            return clip;
-        }
-
-        private static AudioClip SynthWindLoop(string name, float durationSeconds)
-        {
-            int count = Mathf.RoundToInt(durationSeconds * SampleRate);
-            float[] samples = new float[count];
-            var rng = new System.Random(2026);
-            float lp = 0f;
-            for (int i = 0; i < count; i++)
-            {
-                float t = (float)i / SampleRate;
-                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
-                lp = lp * 0.965f + white * 0.035f;
-                float gust = 0.65f + 0.35f * Mathf.Sin(t * Mathf.PI * 2f / durationSeconds);
-                samples[i] = Mathf.Clamp(lp * 2.6f * gust, -0.6f, 0.6f);
-            }
-
-            int fade = SampleRate / 8;
-            for (int i = 0; i < fade; i++)
-            {
-                float w = (float)i / fade;
-                samples[i] = Mathf.Lerp(samples[count - fade + i], samples[i], w);
             }
 
             AudioClip clip = AudioClip.Create(name, count, 1, SampleRate, false);

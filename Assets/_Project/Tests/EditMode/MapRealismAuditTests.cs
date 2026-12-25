@@ -148,6 +148,10 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void PavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130() =>
                 RunPavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130(Spec.ScenePath, Spec.WorldMasterPath);
+
+            [Test]
+            public void Terraces_StayInsideLotBoundariesAndClearOfFences_Issue132() =>
+                RunTerraces_StayInsideLotBoundariesAndClearOfFences_Issue132(Spec.ScenePath, Spec.WorldMasterPath);
         }
 
         [TestFixture]
@@ -189,6 +193,10 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void PavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130() =>
                 RunPavedZones_NoTerrainPokeOrWallBaseGaps_Issues127And130(Spec.ScenePath, Spec.WorldMasterPath);
+
+            [Test]
+            public void Terraces_StayInsideLotBoundariesAndClearOfFences_Issue132() =>
+                RunTerraces_StayInsideLotBoundariesAndClearOfFences_Issue132(Spec.ScenePath, Spec.WorldMasterPath);
         }
 
         [TestFixture]
@@ -218,6 +226,10 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void Map03Klaerwerk_SectorFeaturesAudit() =>
                 RunMap03Klaerwerk_SectorFeaturesAudit();
+
+            [Test]
+            public void Terraces_StayInsideLotBoundariesAndClearOfFences_Issue132() =>
+                RunTerraces_StayInsideLotBoundariesAndClearOfFences_Issue132(Spec.ScenePath, Spec.WorldMasterPath);
         }
 
         [TestFixture]
@@ -247,6 +259,10 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void Map04Klinik_ThreeStoryAndHelipadAudit() =>
                 RunMap04Klinik_ThreeStoryAndHelipadAudit();
+
+            [Test]
+            public void Terraces_StayInsideLotBoundariesAndClearOfFences_Issue132() =>
+                RunTerraces_StayInsideLotBoundariesAndClearOfFences_Issue132(Spec.ScenePath, Spec.WorldMasterPath);
         }
 
         [TestFixture]
@@ -276,6 +292,10 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void Map05Bahnhof_StellwerkThreeStoryAndRailyardAudit() =>
                 RunMap05Bahnhof_StellwerkThreeStoryAndRailyardAudit();
+
+            [Test]
+            public void Terraces_StayInsideLotBoundariesAndClearOfFences_Issue132() =>
+                RunTerraces_StayInsideLotBoundariesAndClearOfFences_Issue132(Spec.ScenePath, Spec.WorldMasterPath);
         }
 
         [TestFixture]
@@ -305,6 +325,10 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void Map06Chemiepark_LeitstandThreeStorySilosAndPipeBridgesAudit() =>
                 RunMap06Chemiepark_LeitstandThreeStorySilosAndPipeBridgesAudit();
+
+            [Test]
+            public void Terraces_StayInsideLotBoundariesAndClearOfFences_Issue132() =>
+                RunTerraces_StayInsideLotBoundariesAndClearOfFences_Issue132(Spec.ScenePath, Spec.WorldMasterPath);
         }
 
         public abstract class MapRealismAuditSuiteBase
@@ -5119,6 +5143,210 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Found {pokeViolations.Count} PavedZone terrain poke-through violation(s) (Issue #127):\n{FormatSample(pokeViolations)}");
             Assert.That(gapViolations.Count, Is.EqualTo(0),
                 $"{scenePath}: Found {gapViolations.Count} wall-base PavedZone gap violation(s) out of {checkedWallProbes} probes (Issue #130):\n{FormatSample(gapViolations)}");
+        }
+
+        protected void RunTerraces_StayInsideLotBoundariesAndClearOfFences_Issue132(string scenePath, string worldMasterPath)
+        {
+            EnsureSceneOpen(scenePath);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            var lotPolys = new List<(string id, List<Vector2> poly)>();
+            if (File.Exists(worldMasterPath) &&
+                AuditJsonParser.Parse(File.ReadAllText(worldMasterPath, Encoding.UTF8)) is Dictionary<string, object> world)
+            {
+                void CollectLots(string listKey)
+                {
+                    if (!world.TryGetValue(listKey, out object lObj) || !(lObj is List<object> list)) return;
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        if (!(list[i] is Dictionary<string, object> rec)) continue;
+                        if (!rec.TryGetValue("lotPolygon", out object lpObj) || !(lpObj is List<object> lpList) || lpList.Count < 3) continue;
+                        var poly = new List<Vector2>(lpList.Count);
+                        for (int pi = 0; pi < lpList.Count; pi++)
+                        {
+                            if (!(lpList[pi] is List<object> pt) || pt.Count < 2) continue;
+                            poly.Add(new Vector2(Convert.ToSingle(pt[0], CultureInfo.InvariantCulture), Convert.ToSingle(pt[1], CultureInfo.InvariantCulture)));
+                        }
+                        if (poly.Count >= 3)
+                        {
+                            string id = rec.TryGetValue("id", out object idObj) && idObj != null ? Convert.ToString(idObj, CultureInfo.InvariantCulture) : $"{listKey}_{i}";
+                            lotPolys.Add((id, poly));
+                        }
+                    }
+                }
+                CollectLots("archetypeBuildings");
+                CollectLots("pois");
+            }
+
+            static bool SegIntersect(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+            {
+                float Cross(Vector2 u, Vector2 v) => u.x * v.y - u.y * v.x;
+                float d1 = Cross(d - c, a - c);
+                float d2 = Cross(d - c, b - c);
+                float d3 = Cross(b - a, c - a);
+                float d4 = Cross(b - a, d - a);
+                return ((d1 > 1e-4f && d2 < -1e-4f) || (d1 < -1e-4f && d2 > 1e-4f)) &&
+                       ((d3 > 1e-4f && d4 < -1e-4f) || (d3 < -1e-4f && d4 > 1e-4f));
+            }
+
+            static WorldObb2D BuildObjectObb(Transform tf, float shrinkMargin = 0f)
+            {
+                Bounds local = new Bounds(Vector3.zero, Vector3.one);
+                bool hasBounds = false;
+                foreach (MeshFilter mf in tf.GetComponentsInChildren<MeshFilter>(false))
+                {
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    Bounds mb = mf.sharedMesh.bounds;
+                    for (int sx = -1; sx <= 1; sx += 2)
+                    for (int sy = -1; sy <= 1; sy += 2)
+                    for (int sz = -1; sz <= 1; sz += 2)
+                    {
+                        Vector3 localCorner = mb.center + Vector3.Scale(mb.extents, new Vector3(sx, sy, sz));
+                        Vector3 relCorner = tf.InverseTransformPoint(mf.transform.TransformPoint(localCorner));
+                        if (!hasBounds) { local = new Bounds(relCorner, Vector3.zero); hasBounds = true; }
+                        else local.Encapsulate(relCorner);
+                    }
+                }
+                if (!hasBounds) return WorldObb2D.FromAxisAligned(tf.position.x, tf.position.z, 0.05f, 0.05f);
+                Vector3 wsCenter = tf.TransformPoint(local.center);
+                Vector3 lossy = tf.lossyScale;
+                float hx = Mathf.Max(0.02f, local.extents.x * Mathf.Abs(lossy.x) - shrinkMargin);
+                float hz = Mathf.Max(0.02f, local.extents.z * Mathf.Abs(lossy.z) - shrinkMargin);
+                Vector3 ax = tf.right;
+                return new WorldObb2D(wsCenter.x, wsCenter.z, hx, hz, ax.x, ax.z);
+            }
+
+            var fenceObbs = new List<(string name, WorldObb2D obb)>();
+            var furnitureItems = new List<(string name, WorldObb2D obb)>();
+            foreach (Transform tf in env.GetComponentsInChildren<Transform>(true))
+            {
+                string n = tf.name;
+                if (n.StartsWith("ParcelFence_", StringComparison.Ordinal) ||
+                    n.StartsWith("ParcelGate_", StringComparison.Ordinal) ||
+                    n.StartsWith("YardFence_", StringComparison.Ordinal) ||
+                    n.StartsWith("RoadEndFence_", StringComparison.Ordinal) ||
+                    n.StartsWith("AllotmentFence_", StringComparison.Ordinal) ||
+                    n.StartsWith("BlockGardenFence_", StringComparison.Ordinal))
+                {
+                    fenceObbs.Add((n, BuildObjectObb(tf, shrinkMargin: 0.02f)));
+                }
+                else if (n.StartsWith("TerraceFurniture_", StringComparison.Ordinal))
+                {
+                    furnitureItems.Add((n, BuildObjectObb(tf, shrinkMargin: 0.02f)));
+                }
+            }
+
+            var violations = new List<string>();
+            int checkedTopTris = 0;
+
+            Transform terraceTf = FindChildByNameRecursive(env.transform, "Terraces_Pavers_3D");
+            if (terraceTf != null && terraceTf.TryGetComponent(out MeshFilter tmf) && tmf.sharedMesh != null)
+            {
+                Mesh tm = tmf.sharedMesh;
+                Vector3[] verts = tm.vertices;
+                int[] tris = tm.triangles;
+                for (int ti = 0; ti + 2 < tris.Length; ti += 3)
+                {
+                    Vector3 a3 = terraceTf.TransformPoint(verts[tris[ti]]);
+                    Vector3 b3 = terraceTf.TransformPoint(verts[tris[ti + 1]]);
+                    Vector3 c3 = terraceTf.TransformPoint(verts[tris[ti + 2]]);
+                    Vector3 nrm = Vector3.Cross(b3 - a3, c3 - a3);
+                    if (nrm.sqrMagnitude < 1e-8f || nrm.normalized.y < 0.5f) continue;
+                    checkedTopTris++;
+
+                    Vector2 a = new Vector2(a3.x, a3.z);
+                    Vector2 b = new Vector2(b3.x, b3.z);
+                    Vector2 c = new Vector2(c3.x, c3.z);
+                    Vector2 cen = (a + b + c) / 3f;
+
+                    bool crossedLot = false;
+                    for (int li = 0; li < lotPolys.Count && !crossedLot; li++)
+                    {
+                        var poly = lotPolys[li].poly;
+                        for (int ei = 0; ei < poly.Count; ei++)
+                        {
+                            Vector2 p0 = poly[ei];
+                            Vector2 p1 = poly[(ei + 1) % poly.Count];
+                            if (SegIntersect(a, b, p0, p1) || SegIntersect(b, c, p0, p1) || SegIntersect(c, a, p0, p1))
+                            {
+                                violations.Add($"Terrace tri @({cen.x:F2},{cen.y:F2}) crosses lotPolygon '{lotPolys[li].id}' edge (Issue #132).");
+                                crossedLot = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    for (int fi = 0; fi < fenceObbs.Count; fi++)
+                    {
+                        var f = fenceObbs[fi];
+                        if (f.obb.ContainsPoint(a.x, a.y) || f.obb.ContainsPoint(b.x, b.y) ||
+                            f.obb.ContainsPoint(c.x, c.y) || f.obb.ContainsPoint(cen.x, cen.y))
+                        {
+                            violations.Add($"Terrace tri @({cen.x:F2},{cen.y:F2}) overlaps fence '{f.name}' (Issue #132).");
+                            break;
+                        }
+                    }
+                }
+            }
+
+            for (int i = 0; i < furnitureItems.Count; i++)
+            {
+                var furn = furnitureItems[i];
+                var corners = new Vector2[4];
+                for (int k = 0; k < 4; k++)
+                {
+                    furn.obb.GetCorner(k, out float kx, out float kz);
+                    corners[k] = new Vector2(kx, kz);
+                }
+                for (int li = 0; li < lotPolys.Count; li++)
+                {
+                    var poly = lotPolys[li].poly;
+                    bool hit = false;
+                    for (int ei = 0; ei < poly.Count && !hit; ei++)
+                    {
+                        Vector2 p0 = poly[ei];
+                        Vector2 p1 = poly[(ei + 1) % poly.Count];
+                        for (int k = 0; k < 4; k++)
+                        {
+                            if (SegIntersect(corners[k], corners[(k + 1) & 3], p0, p1))
+                            {
+                                violations.Add($"Furniture '{furn.name}' @({furn.obb.CenterX:F2},{furn.obb.CenterZ:F2}) crosses lotPolygon '{lotPolys[li].id}' (Issue #132).");
+                                hit = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (hit) break;
+                }
+                for (int fi = 0; fi < fenceObbs.Count; fi++)
+                {
+                    WorldObb2D fenceObb = fenceObbs[fi].obb;
+                    if (WorldObb2D.Intersects(in furn.obb, in fenceObb))
+                    {
+                        violations.Add($"Furniture '{furn.name}' intersects fence '{fenceObbs[fi].name}' (Issue #132).");
+                        break;
+                    }
+                }
+                RaycastHit[] furnHits = Physics.RaycastAll(new Vector3(furn.obb.CenterX, 50f, furn.obb.CenterZ), Vector3.down, 100f, ~0, QueryTriggerInteraction.Ignore);
+                bool onTerraceSlab = false;
+                for (int hi = 0; hi < furnHits.Length; hi++)
+                {
+                    if (furnHits[hi].collider != null && string.Equals(furnHits[hi].collider.gameObject.name, "Terraces_Pavers_3D", StringComparison.Ordinal))
+                    {
+                        onTerraceSlab = true;
+                        break;
+                    }
+                }
+                if (terraceTf != null && !onTerraceSlab)
+                {
+                    violations.Add($"Furniture '{furn.name}' @({furn.obb.CenterX:F2},{furn.obb.CenterZ:F2}) is not supported by Terraces_Pavers_3D (Issue #132).");
+                }
+            }
+
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} terrace/furniture lot-or-fence violation(s) ({checkedTopTris} top tris, {furnitureItems.Count} furniture, {fenceObbs.Count} fences, Issue #132):\n{FormatSample(violations)}");
+            TestContext.Out.WriteLine($"[TERRACE LOT/FENCE AUDIT #132] {scenePath}: {checkedTopTris} top tris, {furnitureItems.Count} furniture, {fenceObbs.Count} fences OK.");
         }
 
         protected void RunMap01_RoadsHaveLevelCrossSlope_AndNoBuildingSinksInPit()

@@ -893,9 +893,19 @@ namespace ZSE.Game.Runtime
             xpChip.AddToClassList("contract-reward-chip-moss");
             rewardChips.Add(xpChip);
 
-            var repChip = new Label(string.Format(CultureInfo.InvariantCulture, "+{0} RP · +1 Auftrag", def.RewardReputationPoints));
-            repChip.AddToClassList("contract-reward-chip");
-            rewardChips.Add(repChip);
+            if (def.IsRepeatable)
+            {
+                var noRepChip = new Label("Kein Händler-Ruf (wiederholbar)");
+                noRepChip.AddToClassList("contract-reward-chip");
+                noRepChip.tooltip = "Wiederholbare Aufträge gewähren Credits, XP und Gegenstände — Händler-Ruf steigt nur über Story-Aufträge.";
+                rewardChips.Add(noRepChip);
+            }
+            else
+            {
+                var repChip = new Label(string.Format(CultureInfo.InvariantCulture, "+{0} RP · +1 Auftrag", def.RewardReputationPoints));
+                repChip.AddToClassList("contract-reward-chip");
+                rewardChips.Add(repChip);
+            }
             _traderContractDossierContent.Add(rewardChips);
 
             if (!string.IsNullOrWhiteSpace(def.UnlocksTraderOfferId))

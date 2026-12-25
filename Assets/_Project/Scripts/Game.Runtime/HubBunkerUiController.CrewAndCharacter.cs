@@ -1166,8 +1166,8 @@ namespace ZSE.Game.Runtime
                 _coopJoinPortInput.SetEnabled(!isActive && !isConnecting);
             }
 
-            // Render active Steam Friends Lobbies strip
-            RenderCoopFriendLobbiesList(isActive || isConnecting);
+            // Render active Steam Friends Lobbies / Online Friends strip
+            RenderCoopFriendLobbiesList(isActive, isConnecting);
 
             // Build dynamic 4-player squad cards
             if (_coopSlotsRow != null)
@@ -1315,7 +1315,7 @@ namespace ZSE.Game.Runtime
                         string descText;
                         if (isHost && isSteamSession)
                         {
-                            descText = "Klicke oben auf STEAM-FREUNDE EINLADEN oder kopiere den Einladungs-Link (kein Port-Forwarding).";
+                            descText = "Wähle oben einen Online-Freund (EINLADEN) oder kopiere den Einladungs-Link (kein Port-Forwarding).";
                         }
                         else if (isHost)
                         {
@@ -1396,8 +1396,50 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void RenderCoopFriendLobbiesList(bool isBusy)
+        public static bool CanRefreshSteamFriendsStrip(
+            bool steamAvailable,
+            bool isSessionActive,
+            bool isHostingSteamLobby,
+            bool isConnecting)
         {
+            return steamAvailable && !isConnecting && (!isSessionActive || isHostingSteamLobby);
+        }
+
+        public static bool EvaluateSteamFriendInviteState(
+            bool steamAvailable,
+            bool isHostingSteamLobby,
+            bool isConnecting,
+            bool isRaidInProgress,
+            int currentMemberCount,
+            int maxPlayers,
+            ulong friendSteamId,
+            out string buttonLabel)
+        {
+            if (!steamAvailable || !isHostingSteamLobby || isConnecting || friendSteamId == 0UL)
+            {
+                buttonLabel = "EINLADEN";
+                return false;
+            }
+
+            if (isRaidInProgress)
+            {
+                buttonLabel = "IM RAID";
+                return false;
+            }
+
+            if (currentMemberCount >= Math.Max(1, maxPlayers))
+            {
+                buttonLabel = "VOLL";
+                return false;
+            }
+
+            buttonLabel = "EINLADEN";
+            return true;
+        }
+
+        private void RenderCoopFriendLobbiesList(bool isSessionActive, bool isConnecting)
+        {
+            bool isBusyForLobbyJoin = isSessionActive || isConnecting;
             bool hostingSteamLobby = _coopLobbyState != null &&
                                      _coopLobbyState.IsLobbyActive &&
                                      _coopLobbyState.IsHost &&
@@ -1431,7 +1473,8 @@ namespace ZSE.Game.Runtime
 
             if (_coopFriendsRefreshButton != null)
             {
-                _coopFriendsRefreshButton.SetEnabled(_coopSteamAvailable && !isBusy);
+                _coopFriendsRefreshButton.SetEnabled(
+                    CanRefreshSteamFriendsStrip(_coopSteamAvailable, isSessionActive, hostingSteamLobby, isConnecting));
             }
 
             if (_coopFriendsList == null)
@@ -1450,8 +1493,9 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // Issue #19: While hosting a Steam Lobby, surface online Steam friends directly for 1-click
-            // SteamMatchmaking.InviteUserToLobby invitations (works cleanly even when Shift+Tab Overlay isn't injected!).
+            // Issue #19 / #136: While hosting a Steam Lobby, surface online Steam friends directly for 1-click
+            // SteamMatchmaking.InviteUserToLobby / InviteUserToGame invitations (works cleanly even when Shift+Tab
+            // Overlay isn't injected!). Never disable invites just because the host lobby itself is active.
             if (hostingSteamLobby)
             {
                 if (_coopOnlineSteamFriends.Count == 0)
@@ -1487,6 +1531,16 @@ namespace ZSE.Game.Runtime
                     meta.Add(subLbl);
                     card.Add(meta);
 
+                    bool canInvite = EvaluateSteamFriendInviteState(
+                        _coopSteamAvailable,
+                        hostingSteamLobby,
+                        isConnecting,
+                        _coopLobbyState.IsRaidInProgress,
+                        _coopLobbyState.MemberCount,
+                        CoopLobbyState.MaxPlayers,
+                        friend.SteamId,
+                        out string inviteLabel);
+
                     CoopSteamFriendInfo capturedFriend = friend;
                     var inviteBtn = new Button(() =>
                     {
@@ -1495,11 +1549,11 @@ namespace ZSE.Game.Runtime
                     })
                     {
                         name = string.Format(CultureInfo.InvariantCulture, "coop-steam-friend-invite-{0}", friend.SteamId),
-                        text = "EINLADEN"
+                        text = inviteLabel
                     };
                     inviteBtn.AddToClassList("secondary-button");
                     inviteBtn.AddToClassList("coop-friend-join-btn");
-                    inviteBtn.SetEnabled(!isBusy);
+                    inviteBtn.SetEnabled(canInvite);
                     card.Add(inviteBtn);
 
                     _coopFriendsList.Add(card);
@@ -1567,7 +1621,7 @@ namespace ZSE.Game.Runtime
                 };
                 joinBtn.AddToClassList("secondary-button");
                 joinBtn.AddToClassList("coop-friend-join-btn");
-                joinBtn.SetEnabled(info.CanJoin && !isBusy);
+                joinBtn.SetEnabled(info.CanJoin && !isBusyForLobbyJoin);
                 card.Add(joinBtn);
 
                 _coopFriendsList.Add(card);
