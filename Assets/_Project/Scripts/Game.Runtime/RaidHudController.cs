@@ -42,6 +42,9 @@ namespace ZSE.Game.Runtime
         private const float CompassMarkerHalfWidthPx = 20f;
         private const double TimerWarningThresholdSeconds = 300.0;
         private const double TimerCriticalThresholdSeconds = 60.0;
+        private const string BreathLabelHint = "[SHIFT] ATEM";
+        private const string BreathLabelHolding = "ATEM HALTEN";
+        private const string BreathLabelExhausted = "ERSCHÖPFT";
 
         private readonly ItemIconLookup _iconLookup = new ItemIconLookup();
         private string[] _degreeLabels;
@@ -149,6 +152,27 @@ namespace ZSE.Game.Runtime
         private bool _scopeZoomActive;
         private string _scopeZoomText = string.Empty;
         private bool _hasExplicitScopeZoom;
+        private readonly VisualElement[] _damageIndicatorSlots = new VisualElement[DirectionalDamageIndicatorTracker.MaxIndicators];
+        private readonly float[] _damageIndicatorAngles = new float[DirectionalDamageIndicatorTracker.MaxIndicators];
+        private readonly float[] _damageIndicatorAlphas = new float[DirectionalDamageIndicatorTracker.MaxIndicators];
+        private readonly float[] _damageIndicatorSeverities = new float[DirectionalDamageIndicatorTracker.MaxIndicators];
+        private readonly bool[] _damageIndicatorActive = new bool[DirectionalDamageIndicatorTracker.MaxIndicators];
+        private readonly bool[] _damageIndicatorHeavy = new bool[DirectionalDamageIndicatorTracker.MaxIndicators];
+        private readonly float[] _damageIndicatorRenderedAngles = new float[DirectionalDamageIndicatorTracker.MaxIndicators];
+        private readonly float[] _damageIndicatorRenderedAlphas = new float[DirectionalDamageIndicatorTracker.MaxIndicators];
+        private readonly float[] _damageIndicatorRenderedSeverities = new float[DirectionalDamageIndicatorTracker.MaxIndicators];
+        private readonly DirectionalDamageIndicatorTracker _fallbackDamageTracker = new DirectionalDamageIndicatorTracker();
+        private Vector3 _lastFallbackPlayerPos;
+        private float _lastFallbackPlayerYaw;
+        private VisualElement _breathHoldContainer;
+        private Label _breathHoldLabel;
+        private VisualElement _breathHoldBarFill;
+        private bool _breathHoldVisible;
+        private float _breathHoldRatio01 = 1f;
+        private bool _breathHoldActive;
+        private bool _breathHoldExhausted;
+        private int _breathHoldLabelState = -1;
+        private float _lastRenderedBreathRatio01 = -1f;
         private VisualElement _downedAlertCard;
         private Label _downedAlertTitle;
         private Label _downedCountdownValue;
@@ -317,6 +341,45 @@ namespace ZSE.Game.Runtime
 
         public bool IsScopeZoomIndicatorVisible => _scopeZoomIndicator != null && !_scopeZoomIndicator.ClassListContains("hidden");
         public string CurrentScopeZoomIndicatorText => _scopeZoomIndicator != null ? _scopeZoomIndicator.text : string.Empty;
+        public bool IsBreathHoldIndicatorVisible => _breathHoldContainer != null && !_breathHoldContainer.ClassListContains("hidden");
+        public float DisplayedBreathRatio01 => _breathHoldRatio01;
+
+        public int ActiveDirectionalDamageIndicatorCount
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < _damageIndicatorActive.Length; i++)
+                {
+                    if (_damageIndicatorActive[i] && _damageIndicatorAlphas[i] > 0.001f)
+                    {
+                        count++;
+                    }
+                }
+
+                return count;
+            }
+        }
+
+        public float GetDirectionalDamageIndicatorAngle(int index)
+        {
+            if (index < 0 || index >= _damageIndicatorAngles.Length)
+            {
+                return 0f;
+            }
+
+            return _damageIndicatorAngles[index];
+        }
+
+        public float GetDirectionalDamageIndicatorOpacity(int index)
+        {
+            if (index < 0 || index >= _damageIndicatorAlphas.Length || !_damageIndicatorActive[index])
+            {
+                return 0f;
+            }
+
+            return _damageIndicatorAlphas[index];
+        }
 
         public bool IsInfectionAlertVisible => _infectionAlertCard != null && !_infectionAlertCard.ClassListContains("hidden");
         public string CurrentInfectionCountdownText => _infectionCountdownValue != null ? _infectionCountdownValue.text : string.Empty;
@@ -457,6 +520,12 @@ namespace ZSE.Game.Runtime
                     _hitmarkerIsHeadshot = false;
                     RenderCrosshairFeedback();
                 }
+            }
+
+            if (_fallbackDamageTracker.ActiveCount > 0)
+            {
+                _fallbackDamageTracker.Tick(Time.deltaTime);
+                ApplyTrackerToSlots(_fallbackDamageTracker, _lastFallbackPlayerPos, _lastFallbackPlayerYaw);
             }
 
             bool bloodNeedsTick = _damageFlashAlpha > 0.001f ||
@@ -633,6 +702,106 @@ namespace ZSE.Game.Runtime
             float minDuration = isHeadshot ? (isKill ? 0.32f : 0.28f) : 0.05f;
             _hitmarkerRemainingSeconds = Mathf.Max(minDuration, durationSeconds);
             RenderCrosshairFeedback();
+        }
+
+        public void UpdateDirectionalDamageIndicators(
+            DirectionalDamageIndicatorTracker tracker,
+            Vector3 playerWorldPos,
+            float playerYawDegrees)
+        {
+            if (_fallbackDamageTracker.ActiveCount > 0)
+            {
+                _fallbackDamageTracker.Clear();
+            }
+
+            if (tracker == null)
+            {
+                ClearDirectionalDamageIndicators();
+                return;
+            }
+
+            ApplyTrackerToSlots(tracker, playerWorldPos, playerYawDegrees);
+        }
+
+        public void SetDirectionalDamageSlot(
+            int index,
+            bool visible,
+            float relativeAngleDegrees,
+            float alpha01,
+            float severity01)
+        {
+            if (index < 0 || index >= DirectionalDamageIndicatorTracker.MaxIndicators)
+            {
+                return;
+            }
+
+            float clampedAlpha = visible ? Mathf.Clamp01(alpha01) : 0f;
+            bool active = visible && clampedAlpha > 0.001f;
+            float safeAngle = float.IsNaN(relativeAngleDegrees) || float.IsInfinity(relativeAngleDegrees)
+                ? 0f
+                : relativeAngleDegrees;
+            float safeSeverity = float.IsNaN(severity01) || float.IsInfinity(severity01)
+                ? 0f
+                : Mathf.Clamp01(severity01);
+
+            _damageIndicatorActive[index] = active;
+            _damageIndicatorAngles[index] = safeAngle;
+            _damageIndicatorAlphas[index] = clampedAlpha;
+            _damageIndicatorSeverities[index] = safeSeverity;
+
+            ApplyDamageIndicatorVisual(index, force: false);
+        }
+
+        public void TriggerDirectionalDamage(
+            Vector3 attackerWorldPos,
+            int damage,
+            int maxHp,
+            DirectionalDamageSourceKind sourceKind,
+            bool isAimingDownSights,
+            float cameraBobIntensity,
+            Vector3 playerWorldPos,
+            float playerYawDegrees)
+        {
+            _lastFallbackPlayerPos = playerWorldPos;
+            _lastFallbackPlayerYaw = playerYawDegrees;
+            var simAttackerPos = new SimVector3(attackerWorldPos.x, attackerWorldPos.y, attackerWorldPos.z);
+            var simPlayerPos = new SimVector3(playerWorldPos.x, playerWorldPos.y, playerWorldPos.z);
+            _fallbackDamageTracker.RecordDirectionalHit(
+                simAttackerPos,
+                simPlayerPos,
+                playerYawDegrees,
+                damage,
+                maxHp,
+                sourceKind,
+                isAimingDownSights,
+                cameraBobIntensity);
+            ApplyTrackerToSlots(_fallbackDamageTracker, playerWorldPos, playerYawDegrees);
+        }
+
+        public void ClearDirectionalDamageIndicators()
+        {
+            _fallbackDamageTracker.Clear();
+            for (int i = 0; i < DirectionalDamageIndicatorTracker.MaxIndicators; i++)
+            {
+                SetDirectionalDamageSlot(i, false, 0f, 0f, 0f);
+            }
+        }
+
+        public void SetBreathHoldState(
+            bool visible,
+            float breathRatio01,
+            bool isHoldingBreath,
+            bool isExhaustedRecovering)
+        {
+            float clampedRatio = float.IsNaN(breathRatio01) || float.IsInfinity(breathRatio01)
+                ? 0f
+                : Mathf.Clamp01(breathRatio01);
+
+            _breathHoldVisible = visible;
+            _breathHoldRatio01 = clampedRatio;
+            _breathHoldActive = isHoldingBreath;
+            _breathHoldExhausted = isExhaustedRecovering;
+            RenderBreathHoldVisual(force: false);
         }
 
         public void SetHudVisible(bool visible)
@@ -975,6 +1144,8 @@ namespace ZSE.Game.Runtime
             _hitmarkerRemainingSeconds = 0f;
             _hitmarkerIsKill = false;
             _hitmarkerIsHeadshot = false;
+            ClearDirectionalDamageIndicators();
+            SetBreathHoldState(false, 1f, false, false);
             _hungerPercent = 100f;
             _hungerLevel = SurvivalNeedLevel.Normal;
             _thirstPercent = 100f;
@@ -1135,6 +1306,17 @@ namespace ZSE.Game.Runtime
             _hitmarkerHeadshotAccent = Root.Q("hitmarker-headshot-accent");
             _meleeRangeBadge = Root.Q<Label>("melee-range-badge");
             _scopeZoomIndicator = Root.Q<Label>("scope-zoom-indicator");
+            for (int i = 0; i < _damageIndicatorSlots.Length; i++)
+            {
+                _damageIndicatorSlots[i] = Root.Q(string.Format(CultureInfo.InvariantCulture, "damage-indicator-{0}", i));
+                ApplyDamageIndicatorVisual(i, force: true);
+            }
+            _breathHoldContainer = Root.Q("breath-hold-container");
+            _breathHoldLabel = Root.Q<Label>("breath-hold-label");
+            _breathHoldBarFill = Root.Q("breath-hold-bar-fill");
+            _breathHoldLabelState = -1;
+            _lastRenderedBreathRatio01 = -1f;
+            RenderBreathHoldVisual(force: true);
             _downedAlertCard = Root.Q("downed-alert-card");
             _downedAlertTitle = Root.Q<Label>("downed-alert-title");
             _downedCountdownValue = Root.Q<Label>("downed-countdown-value");
@@ -2394,6 +2576,123 @@ namespace ZSE.Game.Runtime
 
             SetVisible(_hitmarkerHeadshotCore, showHeadshotAccent);
             SetVisible(_hitmarkerHeadshotAccent, showHeadshotAccent);
+
+            RenderBreathHoldVisual(force: false);
+            for (int i = 0; i < _damageIndicatorSlots.Length; i++)
+            {
+                ApplyDamageIndicatorVisual(i, force: false);
+            }
+        }
+
+        private void ApplyTrackerToSlots(
+            DirectionalDamageIndicatorTracker tracker,
+            Vector3 playerWorldPos,
+            float playerYawDegrees)
+        {
+            var simPlayerPos = new SimVector3(playerWorldPos.x, playerWorldPos.y, playerWorldPos.z);
+            for (int i = 0; i < DirectionalDamageIndicatorTracker.MaxIndicators; i++)
+            {
+                DirectionalDamageIndicatorSlot slot = tracker.GetSlotView(i, simPlayerPos, playerYawDegrees);
+                SetDirectionalDamageSlot(i, slot.IsActive, slot.RelativeAngleDegrees, slot.Alpha01, slot.Severity01);
+            }
+        }
+
+        private void ApplyDamageIndicatorVisual(int index, bool force)
+        {
+            VisualElement slot = _damageIndicatorSlots[index];
+            if (slot == null)
+            {
+                return;
+            }
+
+            bool shouldShow = !_crosshairSuppressed && _damageIndicatorActive[index] && _damageIndicatorAlphas[index] > 0.001f;
+            bool currentlyHidden = slot.ClassListContains("hidden");
+            if (force || currentlyHidden == shouldShow)
+            {
+                SetVisible(slot, shouldShow);
+            }
+
+            if (!shouldShow)
+            {
+                if (force || _damageIndicatorRenderedAlphas[index] != 0f)
+                {
+                    _damageIndicatorRenderedAlphas[index] = 0f;
+                    slot.style.opacity = 0f;
+                }
+                return;
+            }
+
+            float alpha = Mathf.Clamp01(_damageIndicatorAlphas[index]);
+            if (force || Mathf.Abs(alpha - _damageIndicatorRenderedAlphas[index]) >= 0.005f)
+            {
+                _damageIndicatorRenderedAlphas[index] = alpha;
+                slot.style.opacity = alpha;
+            }
+
+            float angle = _damageIndicatorAngles[index];
+            if (force || Mathf.Abs(angle - _damageIndicatorRenderedAngles[index]) >= 0.05f)
+            {
+                _damageIndicatorRenderedAngles[index] = angle;
+                slot.style.rotate = new StyleRotate(new Rotate(Angle.Degrees(angle)));
+            }
+
+            float severity = Mathf.Clamp01(_damageIndicatorSeverities[index]);
+            if (force || Mathf.Abs(severity - _damageIndicatorRenderedSeverities[index]) >= 0.01f)
+            {
+                _damageIndicatorRenderedSeverities[index] = severity;
+                float scale = Mathf.Lerp(0.95f, 1.08f, severity);
+                slot.style.scale = new StyleScale(new Scale(new Vector3(scale, scale, 1f)));
+
+                bool isHeavy = severity >= 0.65f;
+                if (force || isHeavy != _damageIndicatorHeavy[index])
+                {
+                    _damageIndicatorHeavy[index] = isHeavy;
+                    slot.EnableInClassList("damage-indicator-heavy", isHeavy);
+                }
+            }
+        }
+
+        private void RenderBreathHoldVisual(bool force)
+        {
+            if (_breathHoldContainer == null)
+            {
+                return;
+            }
+
+            bool shouldShow = _breathHoldVisible && !_crosshairSuppressed;
+            bool currentlyHidden = _breathHoldContainer.ClassListContains("hidden");
+            if (force || currentlyHidden == shouldShow)
+            {
+                SetVisible(_breathHoldContainer, shouldShow);
+            }
+
+            if (!shouldShow)
+            {
+                return;
+            }
+
+            int nextLabelState = _breathHoldExhausted ? 2 : (_breathHoldActive ? 1 : 0);
+            if (force || nextLabelState != _breathHoldLabelState)
+            {
+                _breathHoldLabelState = nextLabelState;
+                _breathHoldContainer.EnableInClassList("breath-hold-active", nextLabelState == 1);
+                _breathHoldContainer.EnableInClassList("breath-hold-exhausted", nextLabelState == 2);
+                if (_breathHoldLabel != null)
+                {
+                    _breathHoldLabel.text = nextLabelState switch
+                    {
+                        2 => BreathLabelExhausted,
+                        1 => BreathLabelHolding,
+                        _ => BreathLabelHint
+                    };
+                }
+            }
+
+            if (_breathHoldBarFill != null && (force || Mathf.Abs(_breathHoldRatio01 - _lastRenderedBreathRatio01) >= 0.002f))
+            {
+                _lastRenderedBreathRatio01 = _breathHoldRatio01;
+                _breathHoldBarFill.style.width = new Length(_breathHoldRatio01 * 100f, LengthUnit.Percent);
+            }
         }
 
         private void ApplyDerivedScopeZoomState(float adsBlend01)

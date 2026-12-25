@@ -375,7 +375,19 @@ namespace ZSE.Tests.Headless
             Assert.That(shot.Damage, Is.EqualTo(modShotgun.Damage));
             Assert.That(shot.PelletCount, Is.EqualTo(9));
             Assert.That(combat.TryStartReload(), Is.True);
-            Assert.That(combat.ReloadRemainingSeconds, Is.EqualTo(modShotgun.ReloadSeconds).Within(0.001f));
+            float expectedScale = modShotgun.ReloadSeconds / PlayerCombatState.BaseShotgunReloadSeconds;
+            float expectedSingleShellReload =
+                (PlayerCombatState.ShotgunReloadStartSeconds +
+                 PlayerCombatState.ShotgunReloadInsertShellSeconds +
+                 PlayerCombatState.ShotgunReloadEndPumpSeconds) * expectedScale;
+            float unmodSingleShellReload =
+                (PlayerCombatState.ShotgunReloadStartSeconds +
+                 PlayerCombatState.ShotgunReloadInsertShellSeconds +
+                 PlayerCombatState.ShotgunReloadEndPumpSeconds) * (baseShotgun.ReloadSeconds / PlayerCombatState.BaseShotgunReloadSeconds);
+            Assert.That(combat.IsShotgunShellReload, Is.True);
+            Assert.That(combat.ReloadRemainingSeconds, Is.EqualTo(expectedSingleShellReload).Within(0.001f));
+            Assert.That(combat.ReloadTotalDurationSeconds, Is.EqualTo(expectedSingleShellReload).Within(0.001f));
+            Assert.That(combat.ReloadRemainingSeconds, Is.LessThan(unmodSingleShellReload));
 
             // 2. MeleeLight vs MeleeHeavy class isolation
             var meleeProfile = new PlayerProfileState(itemsCfg);

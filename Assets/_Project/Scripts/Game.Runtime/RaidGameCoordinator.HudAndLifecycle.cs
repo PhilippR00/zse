@@ -72,6 +72,7 @@ namespace ZSE.Game.Runtime
                 ZseGameApp.Instance.RecordRaidCompletedAndSave();
             }
 
+            _directionalDamageTracker.Clear();
             SyncSceneState();
             return true;
         }
@@ -123,6 +124,7 @@ namespace ZSE.Game.Runtime
                 ZseGameApp.Instance.RecordRaidCompletedAndSave();
             }
 
+            _directionalDamageTracker.Clear();
             SyncSceneState();
             return true;
         }
@@ -503,6 +505,7 @@ namespace ZSE.Game.Runtime
         private void OnDestroy()
         {
             DetachFireModeSubscription();
+            DetachItemUseCancelSubscription();
         }
 
         private void HandleFireModeChanged(WeaponFireMode mode)
@@ -693,6 +696,8 @@ namespace ZSE.Game.Runtime
             }
 
             _clientOutcomeRecorded = true;
+            _clientLocalIsUsingItem = false;
+            _directionalDamageTracker.Clear();
             if (_combatBridge != null && _session != null && _session.CurrentRaid != null)
             {
                 _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, GetActiveRaidAmmoItemId());
@@ -916,6 +921,8 @@ namespace ZSE.Game.Runtime
 
             if (!inRaid)
             {
+                _clientLocalIsUsingItem = false;
+                _directionalDamageTracker.Clear();
                 DetachFireModeSubscription();
                 SetInventoryOverlayOpen(false);
                 SetOptionsModalOpen(false);
@@ -1032,6 +1039,11 @@ namespace ZSE.Game.Runtime
                 bool firearmActive = _combatBridge.CombatState != null && _combatBridge.CombatState.ActiveSlot == ActiveWeaponSlot.Firearm;
                 _raidHud.SetAdsCrosshairBlend(adsBlend);
                 _raidHud.SetScopeZoomState(firearmActive ? _combatBridge.ActiveFirearmStats : default, firearmActive ? adsBlend : 0f);
+                _raidHud.SetBreathHoldState(
+                    _combatBridge.ShouldShowBreathHud,
+                    _combatBridge.BreathRatio01,
+                    _combatBridge.IsHoldingBreath,
+                    _combatBridge.IsBreathExhausted);
                 _meleeRangeCheckCooldown -= Time.deltaTime;
                 if (_meleeRangeCheckCooldown <= 0f)
                 {
@@ -1040,6 +1052,14 @@ namespace ZSE.Game.Runtime
                 }
 
                 _raidHud.SetMeleeTargetInRange(_cachedMeleeTargetInRange);
+            }
+
+            if (_playerController != null && !_spectatorState.IsSpectating)
+            {
+                _raidHud.UpdateDirectionalDamageIndicators(
+                    _directionalDamageTracker,
+                    _playerController.transform.position,
+                    _playerController.CurrentYawDegrees);
             }
 
             ApplyCoopParticipantAndSquadToHud();
@@ -1373,6 +1393,21 @@ namespace ZSE.Game.Runtime
             bool clientFirearmActive = _combatBridge != null && _combatBridge.CombatState != null && _combatBridge.CombatState.ActiveSlot == ActiveWeaponSlot.Firearm;
             _raidHud.SetAdsCrosshairBlend(clientAdsBlend);
             _raidHud.SetScopeZoomState(clientFirearmActive ? _combatBridge.ActiveFirearmStats : default, clientFirearmActive ? clientAdsBlend : 0f);
+            if (_combatBridge != null)
+            {
+                _raidHud.SetBreathHoldState(
+                    showHud && !_spectatorState.IsSpectating && _combatBridge.ShouldShowBreathHud,
+                    _combatBridge.BreathRatio01,
+                    _combatBridge.IsHoldingBreath,
+                    _combatBridge.IsBreathExhausted);
+            }
+            if (_playerController != null && showHud && !_spectatorState.IsSpectating)
+            {
+                _raidHud.UpdateDirectionalDamageIndicators(
+                    _directionalDamageTracker,
+                    _playerController.transform.position,
+                    _playerController.CurrentYawDegrees);
+            }
 
             if (netAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap))
             {
@@ -1518,6 +1553,7 @@ namespace ZSE.Game.Runtime
             _hostPendingFinishWasExtraction = wasExtraction;
             _hostPendingFinishIsInfected = isInfected;
             _hostPendingFinishDeathOutcome = deathOutcome;
+            _directionalDamageTracker.Clear();
 
             _atmosphere?.SetFlashlight(false);
             if (_atmosphereController != null && _atmosphere != null)

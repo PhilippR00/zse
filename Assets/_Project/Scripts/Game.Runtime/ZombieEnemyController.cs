@@ -820,7 +820,8 @@ namespace ZSE.Game.Runtime
                         decision.AttackMoveSlowMultiplier,
                         decision.AttackCombatStaminaDrain,
                         decision.AttackPlayerKnockbackMeters,
-                        selfPos);
+                        selfPos,
+                        decision.SpecialPhase == EnemySpecialPhase.BruiserCharging);
                 }
             }
             else if (decision.ShouldAttackRaider)

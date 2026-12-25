@@ -449,7 +449,7 @@ namespace ZSE.Core.Simulation
     /// <summary>
     /// Persistent player controls settings (BUG-055 + Issue #35):
     /// Mouse sensitivity (0.10..5.00), ADS sensitivity multiplier (0.20..1.50),
-    /// Y-axis invert, and Hold/Toggle modes for Sprint, Crouch, and ADS.
+    /// Y-axis invert, and Hold/Toggle modes for Sprint, Crouch, ADS, and Lean.
     /// Pure deterministic C# with zero UnityEngine dependencies.
     /// </summary>
     public sealed class ControlsSettingsState
@@ -468,6 +468,7 @@ namespace ZSE.Core.Simulation
         public InputHoldToggleMode SprintMode { get; set; } = InputHoldToggleMode.Hold;
         public InputHoldToggleMode CrouchMode { get; set; } = InputHoldToggleMode.Hold;
         public InputHoldToggleMode AdsMode { get; set; } = InputHoldToggleMode.Hold;
+        public InputHoldToggleMode LeanMode { get; set; } = InputHoldToggleMode.Hold;
 
         public static ControlsSettingsState CreateDefault()
         {
@@ -478,7 +479,8 @@ namespace ZSE.Core.Simulation
                 InvertYAxis = false,
                 SprintMode = InputHoldToggleMode.Hold,
                 CrouchMode = InputHoldToggleMode.Hold,
-                AdsMode = InputHoldToggleMode.Hold
+                AdsMode = InputHoldToggleMode.Hold,
+                LeanMode = InputHoldToggleMode.Hold
             };
         }
 
@@ -500,6 +502,11 @@ namespace ZSE.Core.Simulation
             {
                 AdsMode = InputHoldToggleMode.Hold;
             }
+
+            if (LeanMode != InputHoldToggleMode.Hold && LeanMode != InputHoldToggleMode.Toggle)
+            {
+                LeanMode = InputHoldToggleMode.Hold;
+            }
         }
 
         public ControlsSettingsState Clone()
@@ -511,7 +518,8 @@ namespace ZSE.Core.Simulation
                 InvertYAxis = InvertYAxis,
                 SprintMode = SprintMode,
                 CrouchMode = CrouchMode,
-                AdsMode = AdsMode
+                AdsMode = AdsMode,
+                LeanMode = LeanMode
             };
             copy.Normalize();
             return copy;
@@ -529,7 +537,8 @@ namespace ZSE.Core.Simulation
                    && InvertYAxis == other.InvertYAxis
                    && SprintMode == other.SprintMode
                    && CrouchMode == other.CrouchMode
-                   && AdsMode == other.AdsMode;
+                   && AdsMode == other.AdsMode
+                   && LeanMode == other.LeanMode;
         }
 
         public static float ClampMouseSensitivity(float value)

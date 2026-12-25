@@ -59,10 +59,13 @@ namespace ZSE.Game.Runtime
         private ArmRigBones _leftArm;
         private Transform _anchorGripR;
         private Transform _anchorGripL;
+        private Transform _anchorMag;
         private WeaponVisualEntry _activeVisualEntry;
         private WeaponGripType _activeGripType = WeaponGripType.TwoHandRifle;
         private bool _isUsingVerticalGrip;
         private float _lastAdsBlend01;
+        private float _reloadLeftHandBlend01;
+        private Vector3 _reloadLeftHandLocalOffset;
         private float _lastRightPalmDepthOffset = 0.041f;
         private float _lastLeftPalmDepthOffset = 0.042f;
         private float _lastRightPalmFwdOffset = 0.086f;
@@ -75,6 +78,17 @@ namespace ZSE.Game.Runtime
         public WeaponGripType ActiveGripType => _activeGripType;
         public bool IsUsingVerticalGrip => _isUsingVerticalGrip;
         public bool HasLeftGripAnchor => _anchorGripL != null;
+        public float ReloadLeftHandBlend01 => _reloadLeftHandBlend01;
+
+        public void SetReloadLeftHandOverride(float blend01, Vector3 weaponPivotLocalOffset)
+        {
+            _reloadLeftHandBlend01 = float.IsNaN(blend01) || float.IsInfinity(blend01)
+                ? 0f
+                : Mathf.Clamp01(blend01);
+            _reloadLeftHandLocalOffset = _reloadLeftHandBlend01 > 0.0001f
+                ? weaponPivotLocalOffset
+                : Vector3.zero;
+        }
         public Vector3 RightAnchorWorldPosition => _anchorGripR != null ? _anchorGripR.position : transform.position;
         public Vector3 LeftAnchorWorldPosition => _anchorGripL != null ? _anchorGripL.position : transform.position;
         public GameObject ArmsInstance => _armsInstance;
@@ -130,6 +144,9 @@ namespace ZSE.Game.Runtime
                 SetArmsVisible(false);
                 _anchorGripR = null;
                 _anchorGripL = null;
+                _anchorMag = null;
+                _reloadLeftHandBlend01 = 0f;
+                _reloadLeftHandLocalOffset = Vector3.zero;
                 _activeVisualEntry = null;
                 _isUsingVerticalGrip = false;
                 return;
@@ -144,6 +161,7 @@ namespace ZSE.Game.Runtime
             _activeVisualEntry = visualEntry;
             _anchorGripR = FindDescendant(activeWeaponGo.transform, "Anchor_Grip_R");
             _anchorGripL = ResolveLeftGripAnchor(activeWeaponGo.transform, out _isUsingVerticalGrip);
+            _anchorMag = FindDescendant(activeWeaponGo.transform, "Anchor_Mag");
             _activeGripType = visualEntry.GripType;
 
             bool hasPrimaryGrip = _anchorGripR != null;
@@ -251,6 +269,19 @@ namespace ZSE.Game.Runtime
                 Vector3 lEulerOffset = _activeVisualEntry != null ? _activeVisualEntry.FpLeftHandEulerOffset : Vector3.zero;
                 ComputeDesiredHandFrame(_anchorGripL, _activeGripType, isRight: false, _isUsingVerticalGrip, _leftArm.PalmLength,
                     lPalmOffset, lEulerOffset, out lWristWorld, out lFwd, out lPalm, out _lastLeftPalmFwdOffset, out _lastLeftPalmDepthOffset);
+
+                if (_reloadLeftHandBlend01 > 0.0001f)
+                {
+                    Vector3 reloadShiftWorld = transform.TransformVector(_reloadLeftHandLocalOffset);
+                    Vector3 reloadTargetWrist = lWristWorld + reloadShiftWorld;
+                    if (_anchorMag != null)
+                    {
+                        Vector3 magBias = (_anchorMag.position - _anchorGripL.position) * (0.35f * _reloadLeftHandBlend01);
+                        reloadTargetWrist += magBias;
+                    }
+
+                    lWristWorld = Vector3.Lerp(lWristWorld, reloadTargetWrist, _reloadLeftHandBlend01);
+                }
             }
             else
             {

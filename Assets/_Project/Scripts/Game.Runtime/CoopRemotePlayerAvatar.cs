@@ -16,6 +16,7 @@ namespace ZSE.Game.Runtime
         private const float FootIkMaxDistanceSq = 22f * 22f;
         private const float LeftHandIkMaxDistanceSq = 22f * 22f;
         private const float DeadCorpseFallDuration = 0.72f;
+        private const float MaxRemoteSpineLeanRollDegrees = 16.0f;
 
         private readonly RaycastHit[] _groundHits = new RaycastHit[4];
         private readonly RaycastHit[] _ikFootHitsBuffer = new RaycastHit[4];
@@ -58,6 +59,11 @@ namespace ZSE.Game.Runtime
         private float _previousYawDegrees;
         private float _yawVelocity;
         private float _smoothedBankDegrees;
+        private float _targetLeanNormalized;
+        private float _smoothedLeanNormalized;
+        private Transform _spineBone;
+        private Transform _chestBone;
+        private bool _torsoBonesResolved;
         private float _deadCorpseElapsed;
         private bool _isAiming;
         private bool _hasActionSeqSeeded;
@@ -132,6 +138,7 @@ namespace ZSE.Game.Runtime
         public float CurrentMoveAnimSpeed => _currentMoveAnimSpeed;
         public int CurrentWeaponStance => ResolveWeaponStance(_lastHasFirearm);
         public bool IsAiming => _isAiming;
+        public float CurrentLeanNormalized => _smoothedLeanNormalized;
         public float LeftHandIkWeight => _leftHandIkWeight;
         public int RemoteMuzzleVfxCount { get; private set; }
 
@@ -302,6 +309,7 @@ namespace ZSE.Game.Runtime
                     _ikRelay = _animator.gameObject.GetComponent<SurvivorAnimatorIkRelay>()
                         ?? _animator.gameObject.AddComponent<SurvivorAnimatorIkRelay>();
                     _ikRelay.Bind(this);
+                    ResolveTorsoBonesIfNeeded();
                 }
 
                 _appearanceRig = model.GetComponent<SurvivorAppearanceRig>() ?? model.AddComponent<SurvivorAppearanceRig>();
@@ -486,10 +494,51 @@ namespace ZSE.Game.Runtime
             byte actionEventKind,
             string displayName)
         {
+            ApplyReplicatedState(
+                worldPosition,
+                yawDegrees,
+                hasMelee,
+                hasFirearm,
+                lifeState,
+                bleedoutPct,
+                revivePct,
+                weaponIndex,
+                attachments,
+                meleeWeaponId,
+                firearmWeaponId,
+                isAiming,
+                actionEventSeq,
+                actionEventKind,
+                displayName,
+                leanNormalized: (sbyte)0);
+        }
+
+        public void ApplyReplicatedState(
+            Vector3 worldPosition,
+            float yawDegrees,
+            bool hasMelee,
+            bool hasFirearm,
+            PlayerLifeState lifeState,
+            byte bleedoutPct,
+            byte revivePct,
+            byte weaponIndex,
+            WeaponAttachmentFlags attachments,
+            string meleeWeaponId,
+            string firearmWeaponId,
+            bool isAiming,
+            byte actionEventSeq,
+            byte actionEventKind,
+            string displayName,
+            sbyte leanNormalized)
+        {
             if (!string.IsNullOrWhiteSpace(displayName))
             {
                 _displayName = displayName.Trim();
             }
+
+            _targetLeanNormalized = lifeState == PlayerLifeState.Alive
+                ? PlayerLeanState.DequantizeNetworkValue(leanNormalized)
+                : 0f;
 
             bool firstPose = !_hasPose;
             if (firstPose)
@@ -1071,6 +1120,14 @@ namespace ZSE.Game.Runtime
             _previousYawDegrees = nextYaw;
             _smoothedBankDegrees = Mathf.Lerp(_smoothedBankDegrees, targetBank, 1f - Mathf.Exp(-10f * dt));
 
+            float desiredLean = (!_isDead && _lifeState == PlayerLifeState.Alive) ? _targetLeanNormalized : 0f;
+            float leanAlpha = 1f - Mathf.Exp(-PlayerLeanState.InterpolationSpeed * dt);
+            _smoothedLeanNormalized = Mathf.Lerp(_smoothedLeanNormalized, desiredLean, leanAlpha);
+            if (Mathf.Abs(desiredLean - _smoothedLeanNormalized) < 0.002f)
+            {
+                _smoothedLeanNormalized = desiredLean;
+            }
+
             if (_lifeState == PlayerLifeState.Downed || _lifeState == PlayerLifeState.Dead)
             {
                 if (_lifeState == PlayerLifeState.Dead)
@@ -1103,7 +1160,11 @@ namespace ZSE.Game.Runtime
 
                 if (_visualModelTransform != null)
                 {
-                    _visualModelTransform.localRotation = Quaternion.Euler(0f, 0f, _smoothedBankDegrees);
+                    ResolveTorsoBonesIfNeeded();
+                    float fallbackLeanDeg = (_spineBone == null && _chestBone == null)
+                        ? (-_smoothedLeanNormalized * MaxRemoteSpineLeanRollDegrees)
+                        : 0f;
+                    _visualModelTransform.localRotation = Quaternion.Euler(0f, 0f, _smoothedBankDegrees + fallbackLeanDeg);
                 }
 
                 if (HasActiveAnimator)
@@ -1182,6 +1243,49 @@ namespace ZSE.Game.Runtime
 
             // Apply ground contact AFTER Animator evaluates bones so boot soles sit strictly flush on terrain!
             ApplyAliveGroundContact(immediate: false);
+            ApplyRemoteTorsoLean();
+        }
+
+        private void ResolveTorsoBonesIfNeeded()
+        {
+            if (_torsoBonesResolved || _animator == null || !_animator.isHuman)
+            {
+                return;
+            }
+
+            _torsoBonesResolved = true;
+            _spineBone = _animator.GetBoneTransform(HumanBodyBones.Spine);
+            _chestBone = _animator.GetBoneTransform(HumanBodyBones.Chest);
+        }
+
+        private void ApplyRemoteTorsoLean()
+        {
+            if (_isDead || _lifeState != PlayerLifeState.Alive || Mathf.Abs(_smoothedLeanNormalized) < 0.002f)
+            {
+                return;
+            }
+
+            ResolveTorsoBonesIfNeeded();
+            // Positive lean = lean right = negative roll around forward axis (Unity left-handed rule).
+            float totalAngleDeg = -_smoothedLeanNormalized * MaxRemoteSpineLeanRollDegrees;
+            if (_spineBone != null && _chestBone != null)
+            {
+                Vector3 fwd = transform.forward;
+                _spineBone.rotation = Quaternion.AngleAxis(totalAngleDeg * 0.55f, fwd) * _spineBone.rotation;
+                _chestBone.rotation = Quaternion.AngleAxis(totalAngleDeg * 0.45f, fwd) * _chestBone.rotation;
+            }
+            else if (_spineBone != null)
+            {
+                _spineBone.rotation = Quaternion.AngleAxis(totalAngleDeg, transform.forward) * _spineBone.rotation;
+            }
+            else if (_chestBone != null)
+            {
+                _chestBone.rotation = Quaternion.AngleAxis(totalAngleDeg, transform.forward) * _chestBone.rotation;
+            }
+            else if (_visualModelTransform != null)
+            {
+                _visualModelTransform.localRotation = Quaternion.Euler(0f, 0f, _smoothedBankDegrees + totalAngleDeg);
+            }
         }
 
         /// <summary>

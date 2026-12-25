@@ -1033,7 +1033,12 @@ namespace ZSE.Game.Runtime
                                 (rayHit.transform == sqTarget.Transform || rayHit.transform.IsChildOf(sqTarget.Transform));
                             if (hitIntendedPlayer)
                             {
-                                _coordinator?.NotifySquadMemberAttackedByRaider(sqTarget.ClientId, decision.AttackDamage, decision.BleedChanceOnPlayerHit, _state.Style);
+                                _coordinator?.NotifySquadMemberAttackedByRaider(
+                                    sqTarget.ClientId,
+                                    decision.AttackDamage,
+                                    decision.BleedChanceOnPlayerHit,
+                                    _state.Style,
+                                    transform.position);
                                 PlayRaiderAttackVfxAndAudio(
                                     origin,
                                     spreadDir,
@@ -1088,7 +1093,12 @@ namespace ZSE.Game.Runtime
                     }
 
                     TriggerAttackAnimation(false);
-                    _coordinator?.NotifySquadMemberAttackedByRaider(sqTarget.ClientId, decision.AttackDamage, decision.BleedChanceOnPlayerHit, _state.Style);
+                    _coordinator?.NotifySquadMemberAttackedByRaider(
+                        sqTarget.ClientId,
+                        decision.AttackDamage,
+                        decision.BleedChanceOnPlayerHit,
+                        _state.Style,
+                        transform.position);
                     PlayRaiderAttackVfxAndAudio(
                         origin,
                         baseDir,

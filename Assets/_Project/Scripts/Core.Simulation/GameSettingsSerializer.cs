@@ -62,7 +62,8 @@ namespace ZSE.Core.Simulation
             SimpleJsonCodec.WriteBoolProperty(sb, "invertYAxis", normalized.Controls.InvertYAxis, 2, trailingComma: true);
             SimpleJsonCodec.WriteStringProperty(sb, "sprintMode", normalized.Controls.SprintMode.ToString(), 2, trailingComma: true);
             SimpleJsonCodec.WriteStringProperty(sb, "crouchMode", normalized.Controls.CrouchMode.ToString(), 2, trailingComma: true);
-            SimpleJsonCodec.WriteStringProperty(sb, "adsMode", normalized.Controls.AdsMode.ToString(), 2, trailingComma: false);
+            SimpleJsonCodec.WriteStringProperty(sb, "adsMode", normalized.Controls.AdsMode.ToString(), 2, trailingComma: true);
+            SimpleJsonCodec.WriteStringProperty(sb, "leanMode", normalized.Controls.LeanMode.ToString(), 2, trailingComma: false);
             SimpleJsonCodec.WriteIndent(sb, 1);
             sb.Append("},\n");
 
@@ -280,6 +281,11 @@ namespace ZSE.Core.Simulation
                 if (TryGetEnum(controlsObj, "adsMode", out InputHoldToggleMode adsMode))
                 {
                     parsed.Controls.AdsMode = adsMode;
+                }
+
+                if (TryGetEnum(controlsObj, "leanMode", out InputHoldToggleMode leanMode))
+                {
+                    parsed.Controls.LeanMode = leanMode;
                 }
             }
 

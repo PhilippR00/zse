@@ -29,6 +29,7 @@ namespace ZSE.Game.Runtime
         public bool IsAiming;
         public byte ActionEventSeq;
         public byte ActionEventKind; // 0 = None, 1 = Fire, 2 = Melee, 3 = Hit
+        public sbyte LeanNormalized; // -100..+100
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -59,6 +60,7 @@ namespace ZSE.Game.Runtime
             serializer.SerializeValue(ref IsAiming);
             serializer.SerializeValue(ref ActionEventSeq);
             serializer.SerializeValue(ref ActionEventKind);
+            serializer.SerializeValue(ref LeanNormalized);
         }
 
         public bool Equals(CoopPlayerPoseNetData other)
@@ -83,7 +85,8 @@ namespace ZSE.Game.Runtime
                    string.Equals(FirearmWeaponId ?? string.Empty, other.FirearmWeaponId ?? string.Empty, StringComparison.Ordinal) &&
                    IsAiming == other.IsAiming &&
                    ActionEventSeq == other.ActionEventSeq &&
-                   ActionEventKind == other.ActionEventKind;
+                   ActionEventKind == other.ActionEventKind &&
+                   LeanNormalized == other.LeanNormalized;
         }
     }
 
@@ -790,6 +793,7 @@ namespace ZSE.Game.Runtime
         private bool _lastSentIsAiming;
         private bool _lastSentSprintRequested;
         private bool _lastSentIsGrounded = true;
+        private sbyte _lastSentLeanNormalized;
         private byte _lastSentActionSeq;
         private byte _lastHostCombatActionSeq;
         private byte _hostOverlayEventSeq;
@@ -1047,6 +1051,7 @@ namespace ZSE.Game.Runtime
                 _hasJoinedRaidParticipant = false;
                 _clientHasAppliedSquadSpawn = false;
                 _lastSentIsGrounded = true;
+                _lastSentLeanNormalized = 0;
                 _clientPoseSendCooldown = 0f;
                 _lastSpawnedClientLootSeed = 0;
                 if (_cachedLocalController != null)
@@ -1595,6 +1600,7 @@ namespace ZSE.Game.Runtime
             bool sprintRequested,
             string displayName,
             bool isGrounded = true,
+            sbyte leanNormalized = 0,
             RpcParams rpcParams = default)
         {
             ulong senderId = rpcParams.Receive.SenderClientId;
@@ -1613,6 +1619,7 @@ namespace ZSE.Game.Runtime
                 pose.IsAiming = isAiming;
                 pose.ActionEventSeq = actionEventSeq;
                 pose.ActionEventKind = actionEventKind;
+                pose.LeanNormalized = (sbyte)Mathf.Clamp(leanNormalized, -100, 100);
                 _serverClientPoses[senderId] = pose;
 
                 // Issue #38: Client sends only its sprint/grounded INTENT; Host simulates and owns LegStamina (one writer).
@@ -2047,6 +2054,47 @@ namespace ZSE.Game.Runtime
             _coordinator?.ApplyClientUseItemOnHost(senderId, itemId, instanceId, fromSecure);
         }
 
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientCancelItemUseServerRpc(RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            _coordinator?.ApplyClientCancelItemUseOnHost(senderId);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void NotifyClientDirectionalDamageClientRpc(
+            Vector3 attackerWorldPos,
+            int damage,
+            byte sourceKind,
+            RpcParams rpcParams = default)
+        {
+            if (IsServer || _coordinator == null)
+            {
+                return;
+            }
+
+            _coordinator.TriggerLocalDirectionalDamage(
+                attackerWorldPos,
+                damage,
+                (DirectionalDamageSourceKind)sourceKind);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void NotifyClientReloadStageClientRpc(
+            byte stage,
+            byte variantIndex,
+            RpcParams rpcParams = default)
+        {
+            if (IsServer || _coordinator == null)
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientReloadStageFeedback(
+                (WeaponReloadFoleyStage)stage,
+                variantIndex);
+        }
+
         [Rpc(SendTo.SpecifiedInParams)]
         public void NotifyClientCombatFeedbackClientRpc(
             byte feedbackKind,
@@ -2375,6 +2423,7 @@ namespace ZSE.Game.Runtime
             bool isAiming = false;
             byte actionEventSeq = 0;
             byte actionEventKind = 0;
+            sbyte leanNormalized = 0;
 
             CoopRaidParticipantSystem pSys = _coordinator != null ? _coordinator.ParticipantSystem : null;
             if (pSys != null && pSys.TryGetParticipant(senderId, out CoopRaidParticipantState pState))
@@ -2420,6 +2469,7 @@ namespace ZSE.Game.Runtime
                 isAiming = existing.IsAiming;
                 actionEventSeq = existing.ActionEventSeq;
                 actionEventKind = existing.ActionEventKind;
+                leanNormalized = existing.LeanNormalized;
             }
 
             _serverClientPoses[senderId] = new CoopPlayerPoseNetData
@@ -2444,7 +2494,8 @@ namespace ZSE.Game.Runtime
                 FirearmWeaponId = firearmId,
                 IsAiming = isAiming,
                 ActionEventSeq = actionEventSeq,
-                ActionEventKind = actionEventKind
+                ActionEventKind = actionEventKind,
+                LeanNormalized = leanNormalized
             };
             return true;
         }
@@ -2929,7 +2980,10 @@ namespace ZSE.Game.Runtime
                 FirearmWeaponId = combatState != null ? combatState.ActiveFirearmWeaponId : "gun_pistol_9mm",
                 IsAiming = combatBridge != null && combatBridge.IsAimingDownSights && hostLife == PlayerLifeState.Alive,
                 ActionEventSeq = _hostOverlayEventSeq,
-                ActionEventKind = _hostOverlayEventKind
+                ActionEventKind = _hostOverlayEventKind,
+                LeanNormalized = _coordinator?.PlayerController != null && hostLife == PlayerLifeState.Alive
+                    ? _coordinator.PlayerController.QuantizedLeanNormalized
+                    : (sbyte)0
             };
             WritePoseIfChanged(SquadPose0, hostPose);
 
@@ -2997,7 +3051,10 @@ namespace ZSE.Game.Runtime
                         FirearmWeaponId = p.ActiveFirearmWeaponId,
                         IsAiming = existingPose.Occupied && existingPose.IsAiming && p.LifeState == PlayerLifeState.Alive,
                         ActionEventSeq = effSeq,
-                        ActionEventKind = effKind
+                        ActionEventKind = effKind,
+                        LeanNormalized = existingPose.Occupied && p.LifeState == PlayerLifeState.Alive
+                            ? existingPose.LeanNormalized
+                            : (sbyte)0
                     };
 
                     if (idx == 0) p1 = slotPose;
@@ -3268,6 +3325,7 @@ namespace ZSE.Game.Runtime
             byte actionEventKind = combatBridge != null ? combatBridge.CurrentActionEventKind : (byte)0;
             bool sprintRequested = _cachedLocalController.isActiveAndEnabled && _cachedLocalController.IsSprintRequested;
             bool isGrounded = !_cachedLocalController.isActiveAndEnabled || _cachedLocalController.IsGrounded;
+            sbyte leanNormalized = _cachedLocalController.isActiveAndEnabled ? _cachedLocalController.QuantizedLeanNormalized : (sbyte)0;
 
             // Issue #38: While sprint is requested, always send (keep-alive) so the Host's intent never times out
             // mid-sprint; the stop-sprint edge is a change and is sent immediately.
@@ -3275,6 +3333,7 @@ namespace ZSE.Game.Runtime
                 !sprintRequested &&
                 sprintRequested == _lastSentSprintRequested &&
                 isGrounded == _lastSentIsGrounded &&
+                leanNormalized == _lastSentLeanNormalized &&
                 (pos - _lastSentClientPos).sqrMagnitude < 0.0025f &&
                 Mathf.Abs(Mathf.DeltaAngle(yaw, _lastSentClientYaw)) < 1.0f &&
                 hasMelee == _lastSentClientMelee &&
@@ -3299,6 +3358,7 @@ namespace ZSE.Game.Runtime
             _lastSentIsAiming = isAiming;
             _lastSentSprintRequested = sprintRequested;
             _lastSentIsGrounded = isGrounded;
+            _lastSentLeanNormalized = leanNormalized;
             _lastSentActionSeq = actionEventSeq;
 
             SubmitClientCombatPoseServerRpc(
@@ -3315,7 +3375,8 @@ namespace ZSE.Game.Runtime
                 actionEventKind,
                 sprintRequested,
                 name,
-                isGrounded);
+                isGrounded,
+                leanNormalized);
         }
 
         private void ApplyClientVisualReplicas()
@@ -4027,7 +4088,8 @@ namespace ZSE.Game.Runtime
                     pose.IsAiming,
                     pose.ActionEventSeq,
                     pose.ActionEventKind,
-                    pose.DisplayName);
+                    pose.DisplayName,
+                    pose.LeanNormalized);
             }
 
             if (_remoteAvatars.Count > _seenRemoteIdsScratch.Count)

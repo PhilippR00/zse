@@ -1439,6 +1439,141 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 }
 
 /* ============================================================================
+   DIRECTIONAL DAMAGE INDICATOR ARCS (3 pre-allocated slots, 0° = front/top)
+   ============================================================================ */
+
+.damage-indicator-slot {
+    position: absolute;
+    width: 220px;
+    height: 220px;
+    transform-origin: 50% 50%;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.damage-indicator-glow {
+    position: absolute;
+    top: 4px;
+    width: 72px;
+    height: 15px;
+    border-top-width: 4px;
+    border-left-width: 2px;
+    border-right-width: 2px;
+    border-bottom-width: 0;
+    border-top-color: var(--zse-red-soft);
+    border-left-color: var(--zse-transparent);
+    border-right-color: var(--zse-transparent);
+    border-top-left-radius: 38px;
+    border-top-right-radius: 38px;
+    opacity: 0.45;
+}
+
+.damage-indicator-arc {
+    position: absolute;
+    top: 0;
+    width: 84px;
+    height: 18px;
+    border-top-width: 6px;
+    border-left-width: 2px;
+    border-right-width: 2px;
+    border-bottom-width: 0;
+    border-top-color: var(--zse-red);
+    border-left-color: var(--zse-transparent);
+    border-right-color: var(--zse-transparent);
+    border-top-left-radius: 44px;
+    border-top-right-radius: 44px;
+}
+
+.damage-indicator-pip {
+    position: absolute;
+    top: -2px;
+    width: 6px;
+    height: 6px;
+    background-color: var(--zse-red-bright);
+    border-radius: var(--zse-radius-xs);
+    rotate: 45deg;
+}
+
+.damage-indicator-heavy .damage-indicator-glow {
+    opacity: 0.72;
+}
+
+.damage-indicator-heavy .damage-indicator-arc {
+    border-top-width: 7px;
+    border-top-color: var(--zse-red);
+}
+
+.damage-indicator-heavy .damage-indicator-pip {
+    width: 7px;
+    height: 7px;
+    background-color: var(--zse-red-pale);
+}
+
+/* ============================================================================
+   ADS HOLD-BREATH INDICATOR (compact pill beneath scope zoom readout)
+   ============================================================================ */
+
+.breath-hold-container {
+    position: absolute;
+    bottom: 18%;
+    width: 112px;
+    padding: 4px 8px;
+    flex-direction: column;
+    align-items: stretch;
+    background-color: var(--zse-overlay-88);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-sm);
+}
+
+.breath-hold-label {
+    color: var(--zse-info-text);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.7px;
+    -unity-text-align: middle-center;
+    margin-bottom: 3px;
+}
+
+.breath-hold-bar-track {
+    height: 4px;
+    width: 100%;
+    background-color: var(--zse-surface-track);
+    border-radius: var(--zse-radius-xs);
+    overflow: hidden;
+}
+
+.breath-hold-bar-fill {
+    height: 100%;
+    width: 100%;
+    background-color: var(--zse-info);
+}
+
+.breath-hold-active {
+    border-color: var(--zse-info-border);
+}
+
+.breath-hold-active .breath-hold-label {
+    color: var(--zse-white);
+}
+
+.breath-hold-active .breath-hold-bar-fill {
+    background-color: var(--zse-info-text);
+}
+
+.breath-hold-exhausted {
+    border-color: var(--zse-border-amber);
+}
+
+.breath-hold-exhausted .breath-hold-label {
+    color: var(--zse-amber-highlight);
+}
+
+.breath-hold-exhausted .breath-hold-bar-fill {
+    background-color: var(--zse-red);
+}
+
+/* ============================================================================
    CO-OP SQUAD STATUS & SPECTATOR MODE
    ============================================================================ */
 

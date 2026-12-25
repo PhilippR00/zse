@@ -21,7 +21,7 @@ namespace ZSE.Game.Runtime
     /// Five top tabs: ANZEIGE (resolutions up to 4K+/native, display mode, VSync, FPS limit, FOV),
     /// GRAFIK (URP Forward+ preset, render scale, shadows, MSAA, textures, anisotropic, LOD),
     /// AUDIO (Master, SFX, Music, Ambience, UI, Mute in Background),
-    /// STEUERUNG (Mouse/ADS sensitivity, Invert Y, Hold/Toggle Sprint/Crouch/ADS + keybind reference),
+    /// STEUERUNG (Mouse/ADS sensitivity, Invert Y, Hold/Toggle Sprint/Crouch/ADS/Lean + keybind reference),
     /// GAMEPLAY (FPS counter, Crosshair, Headbob, HUD scale), plus Defaults reset &amp; Raid Pause view.
     /// Zero static mutable state (Unity 6.7 LTS UAL0010/UAL0013 compliant).
     /// </summary>
@@ -108,6 +108,8 @@ namespace ZSE.Game.Runtime
         private Button _crouchToggleBtn;
         private Button _adsHoldBtn;
         private Button _adsToggleBtn;
+        private Button _leanHoldBtn;
+        private Button _leanToggleBtn;
         private Label _controlsStatusLabel;
 
         // Gameplay panel
@@ -394,6 +396,8 @@ namespace ZSE.Game.Runtime
             _crouchToggleBtn = Root.Q<Button>("options-controls-crouch-toggle-btn");
             _adsHoldBtn = Root.Q<Button>("options-controls-ads-hold-btn");
             _adsToggleBtn = Root.Q<Button>("options-controls-ads-toggle-btn");
+            _leanHoldBtn = Root.Q<Button>("options-controls-lean-hold-btn");
+            _leanToggleBtn = Root.Q<Button>("options-controls-lean-toggle-btn");
             _controlsStatusLabel = Root.Q<Label>("options-controls-status-label");
 
             _gameplayStatusPill = Root.Q<Label>("options-gameplay-status-pill");
@@ -507,6 +511,8 @@ namespace ZSE.Game.Runtime
             if (_crouchToggleBtn != null) _crouchToggleBtn.clicked += HandleCrouchToggle;
             if (_adsHoldBtn != null) _adsHoldBtn.clicked += HandleAdsHold;
             if (_adsToggleBtn != null) _adsToggleBtn.clicked += HandleAdsToggle;
+            if (_leanHoldBtn != null) _leanHoldBtn.clicked += HandleLeanHold;
+            if (_leanToggleBtn != null) _leanToggleBtn.clicked += HandleLeanToggle;
 
             // Gameplay
             if (_showFpsToggle != null) _showFpsToggle.RegisterValueChangedCallback(HandleShowFpsChanged);
@@ -578,6 +584,8 @@ namespace ZSE.Game.Runtime
             if (_crouchToggleBtn != null) _crouchToggleBtn.clicked -= HandleCrouchToggle;
             if (_adsHoldBtn != null) _adsHoldBtn.clicked -= HandleAdsHold;
             if (_adsToggleBtn != null) _adsToggleBtn.clicked -= HandleAdsToggle;
+            if (_leanHoldBtn != null) _leanHoldBtn.clicked -= HandleLeanHold;
+            if (_leanToggleBtn != null) _leanToggleBtn.clicked -= HandleLeanToggle;
 
             if (_showFpsToggle != null) _showFpsToggle.UnregisterValueChangedCallback(HandleShowFpsChanged);
             if (_showCrosshairToggle != null) _showCrosshairToggle.UnregisterValueChangedCallback(HandleShowCrosshairChanged);
@@ -988,6 +996,8 @@ namespace ZSE.Game.Runtime
         private void HandleCrouchToggle() => SetInputMode("Ducken", InputHoldToggleMode.Toggle, (c, m) => c.CrouchMode = m);
         private void HandleAdsHold() => SetInputMode("Zielen / ADS", InputHoldToggleMode.Hold, (c, m) => c.AdsMode = m);
         private void HandleAdsToggle() => SetInputMode("Zielen / ADS", InputHoldToggleMode.Toggle, (c, m) => c.AdsMode = m);
+        private void HandleLeanHold() => SetInputMode("Lehnen", InputHoldToggleMode.Hold, (c, m) => c.LeanMode = m);
+        private void HandleLeanToggle() => SetInputMode("Lehnen", InputHoldToggleMode.Toggle, (c, m) => c.LeanMode = m);
 
         private void SetInputMode(string label, InputHoldToggleMode mode, Action<ControlsSettingsState, InputHoldToggleMode> apply)
         {
@@ -1360,6 +1370,8 @@ namespace ZSE.Game.Runtime
             if (_crouchToggleBtn != null) _crouchToggleBtn.EnableInClassList("options-segment-btn-active", controls.CrouchMode == InputHoldToggleMode.Toggle);
             if (_adsHoldBtn != null) _adsHoldBtn.EnableInClassList("options-segment-btn-active", controls.AdsMode == InputHoldToggleMode.Hold);
             if (_adsToggleBtn != null) _adsToggleBtn.EnableInClassList("options-segment-btn-active", controls.AdsMode == InputHoldToggleMode.Toggle);
+            if (_leanHoldBtn != null) _leanHoldBtn.EnableInClassList("options-segment-btn-active", controls.LeanMode == InputHoldToggleMode.Hold);
+            if (_leanToggleBtn != null) _leanToggleBtn.EnableInClassList("options-segment-btn-active", controls.LeanMode == InputHoldToggleMode.Toggle);
 
             if (_controlsStatusLabel != null)
             {

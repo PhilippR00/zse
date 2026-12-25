@@ -73,6 +73,11 @@ namespace ZSE.Game.Runtime
         private CoopRaidParticipantSystem _participantSystem;
         private CoopRaidParticipantSystem _clientSpectatorMirror;
         private readonly CoopSpectatorState _spectatorState = new CoopSpectatorState();
+        private readonly DirectionalDamageIndicatorTracker _directionalDamageTracker = new DirectionalDamageIndicatorTracker();
+        private readonly List<CoopParticipantReloadStageEvent> _participantReloadEventsBuffer = new List<CoopParticipantReloadStageEvent>(8);
+        private ZseAmbientAndFoleyController _ambientAndFoleyController;
+        private ThirdPersonCapsuleController _subscribedItemUseController;
+        private bool _clientLocalIsUsingItem;
         private CoopSpectatorCameraController _spectatorCamera;
         private bool _hostPendingFinishWasExtraction;
         private bool _hostPendingFinishIsInfected;
@@ -125,6 +130,8 @@ namespace ZSE.Game.Runtime
         public CoopRaidConfig CoopRaidConfig => _coopRaidConfig;
         public CoopRaidParticipantSystem ParticipantSystem => _participantSystem;
         public CoopSpectatorState SpectatorState => _spectatorState;
+        public DirectionalDamageIndicatorTracker DirectionalDamageTracker => _directionalDamageTracker;
+        public bool IsLocalItemUseActive => IsAuthority ? (_survival != null && _survival.IsUsingItem) : _clientLocalIsUsingItem;
         public CoopSpectatorCameraController SpectatorCamera => _spectatorCamera;
         public bool IsSpectating => _spectatorState.IsSpectating;
         public ulong LocalClientId
@@ -274,7 +281,11 @@ namespace ZSE.Game.Runtime
             HubOverlayController hubOverlay = null)
         {
             _cachedNetAuth = netAuth;
-            if (localController != null) _playerController = localController;
+            if (localController != null)
+            {
+                _playerController = localController;
+                EnsureItemUseCancelSubscription();
+            }
             if (combatBridge != null)
             {
                 _combatBridge = combatBridge;
@@ -376,7 +387,9 @@ namespace ZSE.Game.Runtime
             if (_playerController == null) _playerController = FindAnyObjectByType<ThirdPersonCapsuleController>();
             if (_combatBridge == null) _combatBridge = FindAnyObjectByType<PlayerCombatBridge>();
             if (_atmosphereController == null) _atmosphereController = FindAnyObjectByType<SuburbAtmosphereController>();
+            if (_ambientAndFoleyController == null) _ambientAndFoleyController = FindAnyObjectByType<ZseAmbientAndFoleyController>();
             if (_proceduralAudio == null) _proceduralAudio = FindAnyObjectByType<ZseProceduralAudio>();
+            EnsureItemUseCancelSubscription();
             if (_proceduralAudio != null && _proceduralAudio != _lastConfiguredAudio)
             {
                 _proceduralAudio.SetZombieAudioConfig(_zombieAudioConfig ?? JsonConfigLoader.LoadZombieAudio(_zombieAudioConfigJson));
@@ -509,6 +522,8 @@ namespace ZSE.Game.Runtime
                 // BUG-058: Keep client's local flashlight battery & spotlight ticking cleanly
                 float clientFlashlightDrainMul = _combatBridge != null ? _combatBridge.ActiveTacticalLightDrainMultiplier : 1.0f;
                 _atmosphere?.Tick(Time.deltaTime * clientFlashlightDrainMul);
+                _directionalDamageTracker.Tick(Time.deltaTime);
+                SyncLocalMovementAndCombatFeelContext();
 
                 HandleClientInteractionInput();
                 RefreshClientHudFromNetworkState();
@@ -518,6 +533,7 @@ namespace ZSE.Game.Runtime
             if (_session != null && _session.Phase == GameLoopPhase.InRaid)
             {
                 _currentRaidElapsedSeconds += Time.deltaTime;
+                _directionalDamageTracker.Tick(Time.deltaTime);
                 if (_toastRemainingSeconds > 0f)
                 {
                     _toastRemainingSeconds = Mathf.Max(0f, _toastRemainingSeconds - Time.deltaTime);
@@ -569,6 +585,7 @@ namespace ZSE.Game.Runtime
                 }
 
                 TickFixedPoiVisitDetection(Time.deltaTime);
+                SyncLocalMovementAndCombatFeelContext();
 
                 if (!_spectatorState.IsSpectating)
                 {
@@ -580,6 +597,7 @@ namespace ZSE.Game.Runtime
 
         private void OnDisable()
         {
+            DetachItemUseCancelSubscription();
             if (_hubOverlay != null)
             {
                 _hubOverlay.ReturnToHubRequested -= HandleReturnToHubRequested;
@@ -662,6 +680,8 @@ namespace ZSE.Game.Runtime
             RaiderHitEventsReceived = 0;
             _toastMessage = string.Empty;
             _toastRemainingSeconds = 0f;
+            _clientLocalIsUsingItem = false;
+            _directionalDamageTracker.Clear();
             _noiseBus.Clear();
             _activeProgressionModifiers = _session != null
                 ? _session.ComputeProgressionModifiers()

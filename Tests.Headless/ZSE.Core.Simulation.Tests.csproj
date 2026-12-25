@@ -46,6 +46,8 @@
     <Compile Include="AlphaPassRaiderAndSpawnTests.cs" />
     <Compile Include="AlphaPass118To126Tests.cs" />
     <Compile Include="InventoryListAndRaidModdingTests.cs" />
+    <Compile Include="FpCombatMotionAndSwayTests.cs" />
+    <Compile Include="FpLeanDamageAndItemUseTests.cs" />
   </ItemGroup>
 
 </Project>
