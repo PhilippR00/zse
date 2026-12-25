@@ -30,6 +30,13 @@ namespace ZSE.Game.Runtime
         private int _hashHit;
         private int _hashIsDowned;
         private int _hashIsDead;
+        private int _hashLocomotionRifle;
+        private int _hashAimPistol;
+        private int _hashFirePistol;
+        private int _hashAimRifle;
+        private int _hashFireRifle;
+        private int _hashMeleeSwing;
+        private int _hashHitReact;
         private bool _hasAnimSpeedParam;
         private bool _hasAnimMoveSpeedParam;
         private bool _hasAnimWeaponStanceParam;
@@ -62,6 +69,8 @@ namespace ZSE.Game.Runtime
         private float _smoothedPelvisOffset;
         private float _leftHandIkWeight;
         private Transform _leftHandBone;
+        private Transform _leftUpperArmBone;
+        private float _leftArmLength = 0.56f;
         private Vector3 _leftHandFwdLocal;
         private Vector3 _leftHandPalmLocal;
         private bool _leftHandBasisResolved;
@@ -117,6 +126,7 @@ namespace ZSE.Game.Runtime
         public float CurrentMoveAnimSpeed => _currentMoveAnimSpeed;
         public int CurrentWeaponStance => ResolveWeaponStance(_lastHasFirearm);
         public bool IsAiming => _isAiming;
+        public float LeftHandIkWeight => _leftHandIkWeight;
         public int RemoteMuzzleVfxCount { get; private set; }
 
         public bool TryGetMuzzleWorldPose(out Vector3 position, out Vector3 forward, out Vector3 right, out Vector3 up)
@@ -790,6 +800,13 @@ namespace ZSE.Game.Runtime
             _hashHit = Animator.StringToHash("Hit");
             _hashIsDowned = Animator.StringToHash("IsDowned");
             _hashIsDead = Animator.StringToHash("IsDead");
+            _hashLocomotionRifle = Animator.StringToHash("Locomotion_Rifle");
+            _hashAimPistol = Animator.StringToHash("Aim_Pistol");
+            _hashFirePistol = Animator.StringToHash("Fire_Pistol");
+            _hashAimRifle = Animator.StringToHash("Aim_Rifle");
+            _hashFireRifle = Animator.StringToHash("Fire_Rifle");
+            _hashMeleeSwing = Animator.StringToHash("Melee_Swing");
+            _hashHitReact = Animator.StringToHash("Hit_React");
 
             _hasAnimSpeedParam = false;
             _hasAnimMoveSpeedParam = false;
@@ -1089,7 +1106,7 @@ namespace ZSE.Game.Runtime
                 _animator.SetLookAtWeight(0f);
             }
 
-            // 2. Third-Person Left-Hand-IK (< 22m, 0-GC, locks support hand onto forend/pump/vertgrip/2H melee shaft)
+            // 2. Third-Person Left-Hand-IK (< 22m, 0-GC, active only on 2H firearms & aimed/firing pistols with torso-clearance & reach guard)
             ApplyLeftHandGripIk(distSq, dt);
 
             // 3. Slope/Stair Foot-IK (< 22m, 0-GC RaycastNonAlloc) — smoothly suppressed while jumping/airborne
@@ -1201,19 +1218,188 @@ namespace ZSE.Game.Runtime
             return hit.point.y - rootY;
         }
 
+        /// <summary>
+        /// Determines whether third-person left-hand grip IK may run for the current stance and Animator layer states.
+        /// Melee stances (0) never have a 2H ready carry clip on AC_Survivor_Coop (right arm hangs at hip),
+        /// so pulling the left hand onto Anchor_Grip_L folds the arm backward through the torso/backpack (Issue #134).
+        /// Pistols (1) only enable left-hand IK while aiming or firing with both hands raised forward.
+        /// </summary>
+        public static bool IsLeftHandGripIkAllowedForStance(
+            int weaponStance,
+            bool isAiming,
+            bool hasUpperBodyLayer,
+            bool baseIsRifle,
+            bool upperIsAimOrFirePistol,
+            bool upperIsAimOrFireRifle,
+            bool upperIsCombatDisruptive)
+        {
+            if (upperIsCombatDisruptive)
+            {
+                return false;
+            }
+
+            if (weaponStance == 2)
+            {
+                return !hasUpperBodyLayer || baseIsRifle || upperIsAimOrFireRifle;
+            }
+
+            if (weaponStance == 1)
+            {
+                return hasUpperBodyLayer ? upperIsAimOrFirePistol : isAiming;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Validates that a left-hand grip anchor expressed in avatar-root local space (+X right, +Y up, +Z forward)
+        /// sits anatomically in front of the torso, above the hip danger zone, within arm reach, and not excessively
+        /// across the right side of the body.
+        /// </summary>
+        public static bool IsLeftHandGripTargetAnatomicallyValid(
+            Vector3 targetLocal,
+            Vector3 leftShoulderLocal,
+            float leftArmLength)
+        {
+            float safeArmLen = leftArmLength > 0.25f ? leftArmLength : 0.56f;
+            float minForwardZ = Mathf.Max(0.12f, leftShoulderLocal.z + 0.12f);
+            if (targetLocal.z < minForwardZ)
+            {
+                return false;
+            }
+
+            float maxDropBelowShoulder = Mathf.Max(0.45f, safeArmLen * 0.90f);
+            if (targetLocal.y < leftShoulderLocal.y - maxDropBelowShoulder ||
+                targetLocal.y > leftShoulderLocal.y + 0.30f)
+            {
+                return false;
+            }
+
+            if (targetLocal.x > 0.24f || targetLocal.x < leftShoulderLocal.x - safeArmLen)
+            {
+                return false;
+            }
+
+            float reach = Vector3.Distance(leftShoulderLocal, targetLocal);
+            return reach >= 0.08f && reach <= safeArmLen * 1.06f;
+        }
+
+        /// <summary>
+        /// Computes an outward, downward, forward-of-shoulder left-elbow IK hint in avatar-root local space
+        /// so the forearm bends naturally rather than collapsing behind the hip or torso.
+        /// </summary>
+        public static Vector3 ComputeLeftElbowHintLocal(
+            Vector3 leftShoulderLocal,
+            Vector3 targetLocal,
+            bool isVerticalGrip)
+        {
+            Vector3 midLocal = (leftShoulderLocal + targetLocal) * 0.5f;
+            float hintX = Mathf.Clamp(
+                Mathf.Min(leftShoulderLocal.x - 0.14f, midLocal.x - (isVerticalGrip ? 0.18f : 0.22f)),
+                -0.58f,
+                -0.24f);
+            float maxHintY = Mathf.Min(leftShoulderLocal.y - 0.10f, targetLocal.y + 0.04f);
+            float hintY = Mathf.Clamp(
+                midLocal.y - (isVerticalGrip ? 0.18f : 0.22f),
+                0.86f,
+                Mathf.Max(0.86f, maxHintY));
+            float hintZ = Mathf.Clamp(
+                midLocal.z,
+                leftShoulderLocal.z + 0.04f,
+                leftShoulderLocal.z + 0.34f);
+            return new Vector3(hintX, hintY, hintZ);
+        }
+
+        private void ClearLeftHandGripIk()
+        {
+            _leftHandIkWeight = 0f;
+            _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
+            _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
+            _animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0f);
+        }
+
+        private bool IsLeftHandGripIkAllowedNow()
+        {
+            int stance = ResolveWeaponStance(_lastHasFirearm);
+            if (stance == 0)
+            {
+                return false;
+            }
+
+            bool hasUpperLayer = _animator != null && _animator.layerCount > 1;
+            bool baseIsRifle = true;
+            bool upperIsAimOrFirePistol = false;
+            bool upperIsAimOrFireRifle = false;
+            bool upperIsCombatDisruptive = false;
+
+            if (_animator != null && _animator.layerCount > 0)
+            {
+                bool baseInTrans = _animator.IsInTransition(0);
+                int baseHash = baseInTrans
+                    ? _animator.GetNextAnimatorStateInfo(0).shortNameHash
+                    : _animator.GetCurrentAnimatorStateInfo(0).shortNameHash;
+                baseIsRifle = baseHash == _hashLocomotionRifle;
+            }
+
+            if (hasUpperLayer)
+            {
+                AnimatorStateInfo curUpper = _animator.GetCurrentAnimatorStateInfo(1);
+                bool upperInTrans = _animator.IsInTransition(1);
+                int curHash = curUpper.shortNameHash;
+                int effectiveHash = upperInTrans
+                    ? _animator.GetNextAnimatorStateInfo(1).shortNameHash
+                    : curHash;
+
+                upperIsCombatDisruptive =
+                    curHash == _hashMeleeSwing ||
+                    curHash == _hashHitReact ||
+                    effectiveHash == _hashMeleeSwing ||
+                    effectiveHash == _hashHitReact;
+                upperIsAimOrFirePistol = effectiveHash == _hashAimPistol || effectiveHash == _hashFirePistol;
+                upperIsAimOrFireRifle = effectiveHash == _hashAimRifle || effectiveHash == _hashFireRifle;
+            }
+
+            return IsLeftHandGripIkAllowedForStance(
+                stance,
+                _isAiming,
+                hasUpperLayer,
+                baseIsRifle,
+                upperIsAimOrFirePistol,
+                upperIsAimOrFireRifle,
+                upperIsCombatDisruptive);
+        }
+
         private void ApplyLeftHandGripIk(float distSq, float dt)
         {
             Transform leftGrip = null;
             bool isVertGrip = false;
             bool hasLeftGrip = distSq <= LeftHandIkMaxDistanceSq &&
+                               IsLeftHandGripIkAllowedNow() &&
                                _appearanceRig != null &&
                                _appearanceRig.TryGetHeldWeaponLeftGripAnchor(out leftGrip, out isVertGrip) &&
                                leftGrip != null;
 
-            float targetWeight = hasLeftGrip ? (isVertGrip ? 0.94f : 0.88f) : 0f;
+            if (!hasLeftGrip)
+            {
+                ClearLeftHandGripIk();
+                return;
+            }
+
+            ResolveLeftHandBasisIfNeeded();
+            Vector3 leftShoulderLocal = _leftUpperArmBone != null
+                ? transform.InverseTransformPoint(_leftUpperArmBone.position)
+                : new Vector3(-0.18f, 1.40f, -0.02f);
+            Vector3 targetLocal = transform.InverseTransformPoint(leftGrip.position);
+            if (!IsLeftHandGripTargetAnatomicallyValid(targetLocal, leftShoulderLocal, _leftArmLength))
+            {
+                ClearLeftHandGripIk();
+                return;
+            }
+
+            float targetWeight = isVertGrip ? 0.94f : 0.88f;
             _leftHandIkWeight = Mathf.MoveTowards(_leftHandIkWeight, targetWeight, dt * 8f);
 
-            if (_leftHandIkWeight <= 0.005f || leftGrip == null)
+            if (_leftHandIkWeight <= 0.005f)
             {
                 _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
                 _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
@@ -1224,14 +1410,11 @@ namespace ZSE.Game.Runtime
             _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, _leftHandIkWeight);
             _animator.SetIKPosition(AvatarIKGoal.LeftHand, leftGrip.position);
 
-            Vector3 elbowHint = transform.position
-                + (Vector3.up * 1.12f)
-                - (transform.right * (isVertGrip ? 0.34f : 0.38f))
-                + (transform.forward * 0.16f);
+            Vector3 elbowHintLocal = ComputeLeftElbowHintLocal(leftShoulderLocal, targetLocal, isVertGrip);
+            Vector3 elbowHint = transform.TransformPoint(elbowHintLocal);
             _animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, _leftHandIkWeight * 0.65f);
             _animator.SetIKHintPosition(AvatarIKHint.LeftElbow, elbowHint);
 
-            ResolveLeftHandBasisIfNeeded();
             if (_leftHandBone != null && _leftHandFwdLocal.sqrMagnitude > 1e-4f && _leftHandPalmLocal.sqrMagnitude > 1e-4f)
             {
                 Vector3 desiredFwd;
@@ -1249,18 +1432,8 @@ namespace ZSE.Game.Runtime
                     {
                         gripType = fEntry.GripType;
                     }
-                    else if (_lastHasMelee &&
-                             WeaponVisualCatalog.Shared.TryGetWeapon(_meleeWeaponId, out WeaponVisualEntry mEntry))
-                    {
-                        gripType = mEntry.GripType;
-                    }
 
-                    if (gripType == WeaponGripType.TwoHandMelee || gripType == WeaponGripType.TwoHandMeleePaired)
-                    {
-                        desiredFwd = (leftGrip.forward * 0.96f + leftGrip.up * 0.18f).normalized;
-                        desiredPalm = leftGrip.right.normalized;
-                    }
-                    else if (gripType == WeaponGripType.OneHandPistol)
+                    if (gripType == WeaponGripType.OneHandPistol)
                     {
                         desiredFwd = (leftGrip.forward * 0.72f + leftGrip.right * 0.66f - leftGrip.up * 0.18f).normalized;
                         desiredPalm = (leftGrip.right * 0.80f - leftGrip.forward * 0.58f + leftGrip.up * 0.12f).normalized;
@@ -1299,6 +1472,18 @@ namespace ZSE.Game.Runtime
 
             _leftHandBasisResolved = true;
             _leftHandBone = _animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            _leftUpperArmBone = _animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            Transform lowerArm = _animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            if (_leftUpperArmBone != null && lowerArm != null && _leftHandBone != null)
+            {
+                float measuredLen = Vector3.Distance(_leftUpperArmBone.position, lowerArm.position)
+                                    + Vector3.Distance(lowerArm.position, _leftHandBone.position);
+                if (measuredLen > 0.25f && measuredLen < 1.25f)
+                {
+                    _leftArmLength = measuredLen;
+                }
+            }
+
             if (_leftHandBone == null)
             {
                 return;
@@ -1306,14 +1491,15 @@ namespace ZSE.Game.Runtime
 
             Transform mid1 = _animator.GetBoneTransform(HumanBodyBones.LeftMiddleProximal);
             Transform thumb1 = _animator.GetBoneTransform(HumanBodyBones.LeftThumbProximal);
-            Transform lowerArm = _animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
 
-            Vector3 fingerDir = mid1 != null
-                ? (mid1.position - _leftHandBone.position).normalized
-                : (lowerArm != null ? (_leftHandBone.position - lowerArm.position).normalized : transform.forward);
-            Vector3 thumbSide = (thumb1 != null && mid1 != null)
-                ? (thumb1.position - mid1.position).normalized
+            Vector3 fingerVec = mid1 != null
+                ? (mid1.position - _leftHandBone.position)
+                : (lowerArm != null ? (_leftHandBone.position - lowerArm.position) : transform.forward);
+            Vector3 fingerDir = fingerVec.sqrMagnitude > 1e-6f ? fingerVec.normalized : transform.forward;
+            Vector3 thumbVec = (thumb1 != null && mid1 != null)
+                ? (thumb1.position - mid1.position)
                 : transform.right;
+            Vector3 thumbSide = thumbVec.sqrMagnitude > 1e-6f ? thumbVec.normalized : transform.right;
             Vector3 palmNormal = Vector3.Cross(thumbSide, fingerDir);
             if (palmNormal.sqrMagnitude < 1e-5f)
             {
