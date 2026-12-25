@@ -168,6 +168,7 @@ namespace ZSE.Tests.Headless
                     ContractDefinition c = chain[i];
                     Assert.That(c.ChainOrder, Is.EqualTo(i + 1), c.ContractId);
                     Assert.That(c.IsRepeatable, Is.False, c.ContractId);
+                    Assert.That(c.RewardReputationPoints, Is.GreaterThan(0), c.ContractId);
                     string expectedPrereq = i == 0 ? string.Empty : chain[i - 1].ContractId;
                     Assert.That(c.PrerequisiteContractId, Is.EqualTo(expectedPrereq), c.ContractId);
 
@@ -204,6 +205,8 @@ namespace ZSE.Tests.Headless
                 Assert.That(jt.DescriptionDe, Is.EqualTo(dt.DescriptionDe));
                 Assert.That(jt.BaseRewardCredits, Is.EqualTo(dt.BaseRewardCredits));
                 Assert.That(jt.BaseRewardXp, Is.EqualTo(dt.BaseRewardXp));
+                Assert.That(jt.RewardReputationPoints, Is.EqualTo(0), $"Issue #138: Repeatable template '{jt.TemplateId}' must grant 0 reputation.");
+                Assert.That(dt.RewardReputationPoints, Is.EqualTo(0), $"Issue #138: Default repeatable template '{dt.TemplateId}' must grant 0 reputation.");
                 Assert.That(jt.RewardItems, Is.EqualTo(dt.RewardItems));
                 Assert.That(traders.FindById(jt.TraderId), Is.Not.Null);
                 if (!string.IsNullOrEmpty(jt.PrimarySectorId))
@@ -725,7 +728,12 @@ namespace ZSE.Tests.Headless
             int creditsAfterFirst = profile.Credits;
             Assert.That(creditsAfterFirst, Is.EqualTo(creditsBeforeFirst + firstClaim.CreditsAwarded));
             Assert.That(profile.HasClaimedRepeatableContract(deliveryOffer.contractId), Is.True);
-            Assert.That(profile.GetTraderCompletedContractsCount(deliveryOffer.traderId), Is.EqualTo(1));
+            Assert.That(firstClaim.ReputationPointsAwarded, Is.EqualTo(0), "Issue #138: Repeatable contracts must not award reputation points.");
+            Assert.That(profile.GetTraderReputationPoints(deliveryOffer.traderId), Is.EqualTo(0));
+            Assert.That(profile.GetTraderCompletedContractsCount(deliveryOffer.traderId), Is.EqualTo(0), "Issue #138: Repeatable contracts must not advance Dual-Gate completed contract count.");
+            Assert.That(firstClaim.MessageDe, Does.Contain("kein Händler-Ruf"));
+            Assert.That(firstClaim.MessageDe, Does.Not.Contain(" Ruf)."));
+            Assert.That(firstClaim.MessageDe, Does.Not.Contain("RUF-AUFSTIEG"));
 
             // Immediately re-evaluating or re-accepting in the same rotation MUST fail as Completed / AlreadyCompleted
             ContractEvaluation evalAfterClaim = ContractService.EvaluateContract(profile, deliveryOffer.contractId, catalog, traders, items);
@@ -737,7 +745,8 @@ namespace ZSE.Tests.Headless
             Assert.That(reAccept.Succeeded, Is.False);
             Assert.That(reAccept.FailureReason, Is.EqualTo(ContractFailureReason.AlreadyCompleted));
             Assert.That(profile.Credits, Is.EqualTo(creditsAfterFirst));
-            Assert.That(profile.GetTraderCompletedContractsCount(deliveryOffer.traderId), Is.EqualTo(1));
+            Assert.That(profile.GetTraderReputationPoints(deliveryOffer.traderId), Is.EqualTo(0));
+            Assert.That(profile.GetTraderCompletedContractsCount(deliveryOffer.traderId), Is.EqualTo(0));
 
             // Save/reload preserves ClaimedRepeatableContractIds
             var saveCatalog = new ProfileCatalogState();
@@ -771,6 +780,196 @@ namespace ZSE.Tests.Headless
             ContractEvaluation freshEval = ContractService.EvaluateContract(hydrated, hydrated.OfferedRepeatableContracts[0].contractId, catalog, traders, items);
             Assert.That(freshEval.Status, Is.EqualTo(ContractAvailabilityStatus.Available));
             Assert.That(freshEval.CanAccept, Is.True);
+        }
+
+        [Test]
+        public void RepeatableContracts_NeverGrantTraderReputation_EvenWithNonZeroConfig_WhileStoryContractsStillDo()
+        {
+            string rawContractsJson = File.ReadAllText(GetDataPath("contracts.json"));
+            using (JsonDocument doc = JsonDocument.Parse(rawContractsJson))
+            {
+                JsonElement templates = doc.RootElement.GetProperty("repeatableTemplates");
+                Assert.That(templates.GetArrayLength(), Is.GreaterThan(0));
+                foreach (JsonElement tpl in templates.EnumerateArray())
+                {
+                    string id = tpl.GetProperty("templateId").GetString();
+                    int rep = tpl.GetProperty("rewardReputationPoints").GetInt32();
+                    Assert.That(rep, Is.EqualTo(0), $"Issue #138: contracts.json repeatable '{id}' must have rewardReputationPoints == 0.");
+                }
+            }
+
+            ContractCatalogConfig catalog = LoadContractsFromJson();
+            TraderCatalogConfig traders = LoadTradersFromJson();
+            SectorCatalogConfig sectors = LoadSectorsFromJson();
+            ItemsAndLoadoutsConfig items = LoadItemsFromJson();
+            TraderDefinition medic = traders.FindById("trader_medic");
+
+            // 1) JSON parser & constructors defensively strip non-zero reputation from repeatable definitions/templates
+            const string spoofedJson = @"{
+  ""storyContracts"": [
+    {
+      ""contractId"": ""story_ok"",
+      ""traderId"": ""trader_medic"",
+      ""titleDe"": ""Story"",
+      ""isRepeatable"": false,
+      ""chainOrder"": 1,
+      ""rewardCredits"": 100,
+      ""rewardXp"": 50,
+      ""rewardReputationPoints"": 25,
+      ""objectives"": [
+        { ""objectiveId"": ""o1"", ""type"": ""DeliverItems"", ""targetId"": ""med_bandage"", ""requiredCount"": 1 }
+      ]
+    },
+    {
+      ""contractId"": ""rep_spoof_story_list"",
+      ""traderId"": ""trader_medic"",
+      ""titleDe"": ""Spoof"",
+      ""isRepeatable"": true,
+      ""rewardCredits"": 100,
+      ""rewardXp"": 50,
+      ""rewardReputationPoints"": 99,
+      ""objectives"": [
+        { ""objectiveId"": ""o2"", ""type"": ""DeliverItems"", ""targetId"": ""med_bandage"", ""requiredCount"": 1 }
+      ]
+    }
+  ],
+  ""repeatableTemplates"": [
+    {
+      ""templateId"": ""tpl_spoof"",
+      ""traderId"": ""trader_medic"",
+      ""titleDe"": ""Spoof Tpl"",
+      ""baseRewardCredits"": 150,
+      ""baseRewardXp"": 100,
+      ""rewardReputationPoints"": 75,
+      ""objectives"": [
+        { ""objectiveId"": ""o3"", ""type"": ""DeliverItems"", ""targetId"": ""med_bandage"", ""requiredCount"": 1 }
+      ]
+    }
+  ]
+}";
+            Assert.That(ContractCatalogConfig.TryFromJson(spoofedJson, out ContractCatalogConfig parsedSpoof, out string parseErr), Is.True, parseErr);
+            Assert.That(parsedSpoof.FindStoryById("story_ok").RewardReputationPoints, Is.EqualTo(25));
+            Assert.That(parsedSpoof.FindStoryById("rep_spoof_story_list").RewardReputationPoints, Is.EqualTo(0));
+            Assert.That(parsedSpoof.RepeatableTemplates[0].RewardReputationPoints, Is.EqualTo(0));
+            Assert.That(parsedSpoof.RepeatableTemplates[0].Instantiate("inst_spoof_day", asNightVariant: false).RewardReputationPoints, Is.EqualTo(0));
+            Assert.That(parsedSpoof.RepeatableTemplates[0].Instantiate("inst_spoof_night", asNightVariant: true).RewardReputationPoints, Is.EqualTo(0));
+
+            // 2) Even if a legacy/dynamic repeatable offer AND its active snapshot have non-zero rep configured,
+            // claiming it awards CR/XP/items but adds 0 RP, 0 completed contracts, and never levels up trader rep!
+            var profile = new PlayerProfileState(items);
+            profile.SetTraderVolume("trader_medic", medic.RepLevel3VolumeCredits + 500);
+            profile.AddToStash("loot_med_supplies", 4);
+
+            var legacyRepOffer = new ContractDefinitionData
+            {
+                contractId = "rep_legacy_nonzero_01",
+                traderId = "trader_medic",
+                titleDe = "Legacy Wiederholbar",
+                isRepeatable = true,
+                rewardCredits = 180,
+                rewardXp = 120,
+                rewardReputationPoints = 80,
+                rewardItems = new List<ContractRewardItemData>
+                {
+                    new ContractRewardItemData { itemId = "med_bandage", quantity = 2 }
+                },
+                objectives = new List<ContractObjectiveData>
+                {
+                    new ContractObjectiveData
+                    {
+                        objectiveId = "rep_leg_obj",
+                        type = "DeliverItems",
+                        targetId = "loot_med_supplies",
+                        requiredCount = 2
+                    }
+                }
+            };
+            Assert.That(ContractDefinition.CloneData(legacyRepOffer).rewardReputationPoints, Is.EqualTo(0));
+            Assert.That(ContractDefinition.FromData(legacyRepOffer).RewardReputationPoints, Is.EqualTo(0));
+
+            profile.SetOfferedRepeatableContracts(new List<ContractDefinitionData> { legacyRepOffer });
+            Assert.That(ContractService.TryAcceptContract(profile, legacyRepOffer.contractId, catalog).Succeeded, Is.True);
+
+            // Simulate an in-memory/deserialized snapshot tampered with non-zero rep after accept
+            ActiveContractState activeLegacy = profile.FindActiveContract(legacyRepOffer.contractId);
+            activeLegacy.SnapshotDefinitionData.rewardReputationPoints = 120;
+
+            int creditsBefore = profile.Credits;
+            int xpBefore = profile.Xp;
+            int bandagesBefore = profile.Stash.GetCount("med_bandage");
+            ContractActionResult repClaim = ContractService.TryClaimContract(profile, legacyRepOffer.contractId, catalog, traders, items);
+
+            Assert.That(repClaim.Succeeded, Is.True);
+            Assert.That(repClaim.CreditsAwarded, Is.EqualTo(180));
+            Assert.That(repClaim.XpAwarded, Is.EqualTo(120));
+            Assert.That(repClaim.ReputationPointsAwarded, Is.EqualTo(0));
+            Assert.That(repClaim.RepLevelBefore, Is.EqualTo(1));
+            Assert.That(repClaim.RepLevelAfter, Is.EqualTo(1));
+            Assert.That(repClaim.RepLeveledUp, Is.False);
+            Assert.That(repClaim.MessageDe, Does.Contain("kein Händler-Ruf"));
+            Assert.That(repClaim.MessageDe, Does.Not.Contain("+120 Ruf"));
+            Assert.That(repClaim.MessageDe, Does.Not.Contain("+80 Ruf"));
+            Assert.That(repClaim.MessageDe, Does.Not.Contain("+0 Ruf"));
+
+            Assert.That(profile.Credits, Is.EqualTo(creditsBefore + 180));
+            Assert.That(profile.Xp, Is.EqualTo(xpBefore + 120));
+            Assert.That(profile.Stash.GetCount("med_bandage"), Is.EqualTo(bandagesBefore + 2));
+            Assert.That(profile.Stash.GetCount("loot_med_supplies"), Is.EqualTo(2));
+            Assert.That(profile.GetTraderReputationPoints("trader_medic"), Is.EqualTo(0));
+            Assert.That(profile.GetTraderCompletedContractsCount("trader_medic"), Is.EqualTo(0));
+            Assert.That(medic.GetReputationLevel(profile), Is.EqualTo(1), "Volume alone + repeatable turn-in must NOT unlock Rep Level 2.");
+
+            // 3) Defensive check: all rotated repeatable offers (day and night) report 0 reputation reward
+            profile.SetContractRotationState(0x55AA1122u, 0);
+            for (int r = 0; r < 10; r++)
+            {
+                ContractService.RotateRepeatableOffersAfterRaid(profile, catalog, sectors);
+                for (int i = 0; i < profile.OfferedRepeatableContracts.Count; i++)
+                {
+                    ContractDefinitionData offered = profile.OfferedRepeatableContracts[i];
+                    Assert.That(offered.rewardReputationPoints, Is.EqualTo(0), offered.contractId);
+                    Assert.That(ContractService.ResolveContract(profile, offered.contractId, catalog).RewardReputationPoints, Is.EqualTo(0), offered.contractId);
+                }
+            }
+
+            // 3b) Defensive mismatch check: even if ActiveContractState.IsRepeatable == true while definition resolves non-repeatable,
+            // TryClaimContract must still treat it as repeatable and grant 0 reputation.
+            var mismatchProfile = new PlayerProfileState(items);
+            mismatchProfile.SetTraderVolume("trader_medic", medic.RepLevel2VolumeCredits);
+            mismatchProfile.AddActiveContract(new ActiveContractState
+            {
+                ContractId = "contract_medic_01",
+                TraderId = "trader_medic",
+                IsRepeatable = true,
+                Objectives = new List<ActiveContractObjectiveState>
+                {
+                    new ActiveContractObjectiveState("obj_visit_apotheke", currentCount: 1, pendingExtractCount: 0)
+                }
+            });
+            ContractActionResult mismatchClaim = ContractService.TryClaimContract(mismatchProfile, "contract_medic_01", catalog, traders, items);
+            Assert.That(mismatchClaim.Succeeded, Is.True);
+            Assert.That(mismatchClaim.ReputationPointsAwarded, Is.EqualTo(0));
+            Assert.That(mismatchProfile.GetTraderReputationPoints("trader_medic"), Is.EqualTo(0));
+            Assert.That(mismatchProfile.GetTraderCompletedContractsCount("trader_medic"), Is.EqualTo(0));
+            Assert.That(mismatchProfile.HasCompletedStoryContract("contract_medic_01"), Is.False);
+            Assert.That(medic.GetReputationLevel(mismatchProfile), Is.EqualTo(1));
+
+            // 4) Main/story contracts still grant trader reputation points, advance CompletedContractsCount, and level up rep!
+            Assert.That(ContractService.TryAcceptContract(profile, "contract_medic_01", catalog).Succeeded, Is.True);
+            var tracker = RaidContractTracker.CreateForRaid(profile, catalog);
+            Assert.That(tracker.RecordPoiVisited("poi_linden_apotheke", "sector_01_lindenstrasse", 2, false), Is.EqualTo(1));
+            tracker.CommitRaidEnd(true, "sector_01_lindenstrasse", 2, false);
+
+            ContractActionResult storyClaim = ContractService.TryClaimContract(profile, "contract_medic_01", catalog, traders, items);
+            Assert.That(storyClaim.Succeeded, Is.True);
+            Assert.That(storyClaim.ReputationPointsAwarded, Is.EqualTo(25));
+            Assert.That(storyClaim.RepLevelBefore, Is.EqualTo(1));
+            Assert.That(storyClaim.RepLevelAfter, Is.EqualTo(2));
+            Assert.That(storyClaim.RepLeveledUp, Is.True);
+            Assert.That(storyClaim.MessageDe, Does.Contain("+25 Ruf"));
+            Assert.That(profile.GetTraderReputationPoints("trader_medic"), Is.EqualTo(25));
+            Assert.That(profile.GetTraderCompletedContractsCount("trader_medic"), Is.EqualTo(1));
+            Assert.That(medic.GetReputationLevel(profile), Is.EqualTo(2));
         }
 
         [Test]
