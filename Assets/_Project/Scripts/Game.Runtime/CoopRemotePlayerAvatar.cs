@@ -307,10 +307,10 @@ namespace ZSE.Game.Runtime
                 _appearanceRig = model.GetComponent<SurvivorAppearanceRig>() ?? model.AddComponent<SurvivorAppearanceRig>();
                 _appearanceRig.AutoResolveReferencesIfNeeded();
                 _appearanceRig.ConfigureAnimator();
+                ConfigureLodGroupIfPresent(model);
                 _facialController = model.GetComponent<CharacterFacialExpressionController>()
                     ?? model.AddComponent<CharacterFacialExpressionController>();
                 _facialController.Configure(FacialExpressionRole.SurvivorViktor, model.transform, _animator, unchecked((int)_clientId));
-                ConfigureLodGroupIfPresent(model);
                 ZseRenderingLayers.ApplyRendererLayerMask(model.transform, ZseRenderingLayers.CharacterMask);
                 ApplyCallsignSlot(CoopPlayerCallsignPalette.ResolveSlotIndex(clientId));
             }

@@ -290,8 +290,8 @@ Shader "ZSE/CharacterPBR"
                 smoothness = lerp(smoothness, max(smoothness, 0.76h), bloodFactor);
             #elif defined(_CHAR_MODE_HAIR)
                 albedo *= _BaseColor.rgb;
-                half localV = frac(input.uv.y * 2.0h);
-                half rootShadow = lerp(1.0h - _HairRootShadow * 0.55h, 1.0h, saturate(localV));
+                half cardEdge = sin(saturate(input.uv.y) * 3.14159265h);
+                half rootShadow = lerp(1.0h - _HairRootShadow * 0.28h, 1.0h, smoothstep(0.0h, 1.0h, cardEdge));
                 albedo *= rootShadow;
                 metallic = 0.0h;
                 smoothness = 0.14h;
@@ -504,6 +504,34 @@ Shader "ZSE/CharacterPBR"
                         sheenLight = max(sheenLight, mainLight.color * (atten * wrapNdotL * 0.48h));
                     }
 
+                    #if defined(_ADDITIONAL_LIGHTS)
+                        uint pixelLightCount = GetAdditionalLightsCount();
+
+                        #if USE_CLUSTER_LIGHT_LOOP
+                        [loop] for (uint lightIndex = 0u; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); ++lightIndex)
+                        {
+                            CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
+                            Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, true, false);
+                            if (IsMatchingLightLayer(light, meshRenderingLayers))
+                            {
+                                half wrapNdotL = saturate(dot(finalN, light.direction) * 0.5h + 0.5h);
+                                half atten = (half)(light.distanceAttenuation * lerp(0.25h, 1.0h, light.shadowAttenuation));
+                                sheenLight += light.color * (atten * wrapNdotL * 0.48h);
+                            }
+                        }
+                        #endif
+
+                        LIGHT_LOOP_BEGIN(pixelLightCount)
+                            Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, true, false);
+                            if (IsMatchingLightLayer(light, meshRenderingLayers))
+                            {
+                                half wrapNdotL = saturate(dot(finalN, light.direction) * 0.5h + 0.5h);
+                                half atten = (half)(light.distanceAttenuation * lerp(0.25h, 1.0h, light.shadowAttenuation));
+                                sheenLight += light.color * (atten * wrapNdotL * 0.48h);
+                            }
+                        LIGHT_LOOP_END
+                    #endif
+
                     extraLight += sheenLight * _SheenColor.rgb * sheenMask * occlusion;
                 }
             #endif
@@ -531,7 +559,7 @@ Shader "ZSE/CharacterPBR"
             #pragma target 4.5
             #pragma vertex ShadowPassVertex
             #pragma fragment ShadowPassFragment
-            #pragma shader_feature_local_fragment _CHAR_MODE_HAIR
+            #pragma shader_feature_local _CHAR_MODE_HAIR
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #pragma multi_compile_instancing
 
@@ -607,7 +635,7 @@ Shader "ZSE/CharacterPBR"
             #pragma target 4.5
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
-            #pragma shader_feature_local_fragment _CHAR_MODE_HAIR
+            #pragma shader_feature_local _CHAR_MODE_HAIR
             #pragma multi_compile_instancing
 
             struct Attributes

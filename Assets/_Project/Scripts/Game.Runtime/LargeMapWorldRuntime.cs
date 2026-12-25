@@ -3013,8 +3013,8 @@ namespace ZSE.Game.Runtime
                 wanderingMemberSlot,
                 overrideArchetype: archetype,
                 spawnContext: spawnContext,
-                overrideVariantIndex: variantIndex);
-            ctrl.ConfigureArchetypeAndVariation(archetype, variantSeed, spawnContext, overrideVariantIndex: variantIndex);
+                overrideVariantIndex: variantIndex,
+                overrideVariantSeed: variantSeed);
             coordinator?.RegisterDynamicZombie(ctrl);
             return ctrl;
         }

@@ -201,10 +201,10 @@ def ensure_shared_character_detail_normals(tex_dir, size=256):
     skin_path = os.path.abspath(os.path.join(tex_dir, "T_Char_Detail_SkinPores_Normal.png"))
     cloth_path = os.path.abspath(os.path.join(tex_dir, "T_Char_Detail_ClothWeave_Normal.png"))
 
-    # Skin pores: dense full-coverage toroidal cellular micro-relief (0 scattered dots!)
+    # Skin pores: dense fine toroidal cellular micro-relief (subtle, ZERO orange-peel!)
     rng = np.random.default_rng(4207)
     yy, xx = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
-    grid_n = 28
+    grid_n = 48
     # Jittered grid seed per cell for uniform organic human skin-pore packing (fast 3x3 wrap!)
     jx = rng.uniform(0.18, 0.82, (grid_n, grid_n)).astype(np.float32)
     jy = rng.uniform(0.18, 0.82, (grid_n, grid_n)).astype(np.float32)
@@ -230,7 +230,7 @@ def ensure_shared_character_detail_normals(tex_dir, size=256):
     pore_pit = np.clip(d1 * 1.65, 0.0, 1.0)
     micro_fbm = _tileable_fbm(size, seed=103, octaves=(8, 16, 32, 64))
     skin_h = pore_pit * 0.42 + ridge * 0.28 + micro_fbm * 0.30
-    _save_rgba(_height_to_opengl_normal(skin_h, strength=1.55), skin_path, alpha=False)
+    _save_rgba(_height_to_opengl_normal(skin_h, strength=0.45), skin_path, alpha=False)
 
     # Cloth weave: crisp twill / canvas warp-and-weft crossing with subtle yarn jitter
     u_freq = 32.0
@@ -1014,8 +1014,8 @@ _DEFAULT_ROLE_SPECS = {
     "patch":         {"base_rgb": (0.76, 0.74, 0.70), "metallic": 0.00, "smoothness": 0.16, "zone_rgb": (0.0, 0.0, 1.0), "weave": 460.0, "bump": 0.26},
     "plate_carrier": {"base_rgb": (0.24, 0.26, 0.22), "metallic": 0.00, "smoothness": 0.27, "zone_rgb": (0.0, 0.0, 0.0), "weave": 300.0, "bump": 0.32},
     # Raider v3 role defaults
-    "armband":       {"base_rgb": (0.85, 0.64, 0.15), "metallic": 0.00, "smoothness": 0.22, "zone_rgb": (0.0, 0.0, 1.0), "weave": 380.0, "bump": 0.24},
-    "gasmask":       {"base_rgb": (0.09, 0.095, 0.10), "metallic": 0.02, "smoothness": 0.40, "zone_rgb": (0.0, 0.0, 0.0), "weave": 260.0, "bump": 0.14},
+    "armband":       {"base_rgb": (0.85, 0.64, 0.15), "metallic": 0.00, "smoothness": 0.16, "zone_rgb": (0.0, 0.0, 1.0), "weave": 380.0, "bump": 0.30},
+    "gasmask":       {"base_rgb": (0.09, 0.095, 0.10), "metallic": 0.02, "smoothness": 0.22, "zone_rgb": (0.0, 0.0, 0.0), "weave": 260.0, "bump": 0.18},
     "kneepads":      {"base_rgb": (0.11, 0.115, 0.12), "metallic": 0.04, "smoothness": 0.42, "zone_rgb": (0.0, 0.0, 0.0), "weave": 220.0, "bump": 0.12},
     "holster":       {"base_rgb": (0.11, 0.115, 0.12), "metallic": 0.04, "smoothness": 0.42, "zone_rgb": (0.0, 0.0, 0.0), "weave": 220.0, "bump": 0.12},
     "fasthelmet":    {"base_rgb": (0.16, 0.17, 0.15), "metallic": 0.06, "smoothness": 0.34, "zone_rgb": (0.0, 0.0, 0.0), "weave": 260.0, "bump": 0.18},
@@ -1026,7 +1026,7 @@ _DEFAULT_ROLE_SPECS = {
     "halfmask":      {"base_rgb": (0.14, 0.15, 0.14), "metallic": 0.00, "smoothness": 0.16, "zone_rgb": (0.0, 0.0, 0.0), "weave": 400.0, "bump": 0.32},
     "scarf":         {"base_rgb": (0.18, 0.15, 0.12), "metallic": 0.00, "smoothness": 0.14, "zone_rgb": (0.0, 0.0, 0.0), "weave": 440.0, "bump": 0.36},
     "cap":           {"base_rgb": (0.20, 0.23, 0.19), "metallic": 0.00, "smoothness": 0.20, "zone_rgb": (0.0, 0.0, 0.0), "weave": 380.0, "bump": 0.30},
-    "hood":          {"base_rgb": (0.11, 0.14, 0.18), "metallic": 0.00, "smoothness": 0.22, "zone_rgb": (1.0, 0.0, 0.0), "weave": 360.0, "bump": 0.28},
+    "hood":          {"base_rgb": (0.11, 0.14, 0.18), "metallic": 0.00, "smoothness": 0.18, "zone_rgb": (1.0, 0.0, 0.0), "weave": 380.0, "bump": 0.32},
     "rig":           {"base_rgb": (0.19, 0.22, 0.18), "metallic": 0.00, "smoothness": 0.27, "zone_rgb": (0.0, 0.0, 0.0), "weave": 310.0, "bump": 0.32},
     "chest_rig":     {"base_rgb": (0.19, 0.22, 0.18), "metallic": 0.00, "smoothness": 0.27, "zone_rgb": (0.0, 0.0, 0.0), "weave": 310.0, "bump": 0.32},
     "vest":          {"base_rgb": (0.13, 0.16, 0.22), "metallic": 0.00, "smoothness": 0.27, "zone_rgb": (0.0, 0.0, 0.0), "weave": 300.0, "bump": 0.32},
@@ -1061,13 +1061,13 @@ _DEFAULT_GEARZONE_OVERRIDES = {
     "gearzone_riotstripe":     {"base_rgb": (0.38, 0.41, 0.45), "metallic": 0.24, "smoothness": 0.44, "bump": 0.14, "zone_rgb": (0.0, 0.0, 1.0)},
     "gearzone_riotvestbody":   {"base_rgb": (0.08, 0.10, 0.15), "metallic": 0.00, "smoothness": 0.22, "bump": 0.34, "zone_rgb": (1.0, 0.0, 0.0)},
     "gearzone_riotwebbing":    {"base_rgb": (0.06, 0.07, 0.09), "metallic": 0.00, "smoothness": 0.20, "bump": 0.38, "zone_rgb": (0.0, 0.0, 0.0)},
-    "gearzone_hivisstrap":     {"base_rgb": (0.68, 0.50, 0.12), "metallic": 0.00, "smoothness": 0.26, "bump": 0.28, "zone_rgb": (0.0, 0.0, 1.0)},
-    "gearzone_hivisreflective":{"base_rgb": (0.72, 0.74, 0.72), "metallic": 0.35, "smoothness": 0.64, "bump": 0.10, "zone_rgb": (0.0, 0.0, 1.0)},
+    "gearzone_hivisstrap":     {"base_rgb": (0.46, 0.33, 0.11), "metallic": 0.00, "smoothness": 0.18, "bump": 0.34, "zone_rgb": (0.0, 0.0, 1.0)},
+    "gearzone_hivisreflective":{"base_rgb": (0.60, 0.62, 0.60), "metallic": 0.04, "smoothness": 0.24, "bump": 0.14, "zone_rgb": (0.0, 0.0, 1.0)},
     "gearzone_toolwood":       {"base_rgb": (0.34, 0.22, 0.12), "metallic": 0.00, "smoothness": 0.32, "bump": 0.22, "zone_rgb": (0.0, 0.0, 0.0)},
     # Raider Paket 3 GearKit zones (GearZone_RaiderLens & GearZone_LampEmissive stay separate!)
-    "gearzone_armbandamber":   {"base_rgb": (0.85, 0.64, 0.15), "metallic": 0.00, "smoothness": 0.22, "bump": 0.24, "zone_rgb": (0.0, 0.0, 1.0)},
+    "gearzone_armbandamber":   {"base_rgb": (0.85, 0.64, 0.15), "metallic": 0.00, "smoothness": 0.16, "bump": 0.30, "zone_rgb": (0.0, 0.0, 1.0)},
     "gearzone_shellred":       {"base_rgb": (0.62, 0.08, 0.07), "metallic": 0.00, "smoothness": 0.58, "bump": 0.08, "zone_rgb": (0.0, 0.0, 0.0)},
-    "gearzone_gasmaskrubber":  {"base_rgb": (0.09, 0.095, 0.10), "metallic": 0.02, "smoothness": 0.40, "bump": 0.14, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_gasmaskrubber":  {"base_rgb": (0.09, 0.095, 0.10), "metallic": 0.02, "smoothness": 0.22, "bump": 0.18, "zone_rgb": (0.0, 0.0, 0.0)},
     "gearzone_polymermatte":   {"base_rgb": (0.11, 0.115, 0.12), "metallic": 0.04, "smoothness": 0.42, "bump": 0.12, "zone_rgb": (0.0, 0.0, 0.0)},
     "gearzone_helmetfast":     {"base_rgb": (0.16, 0.17, 0.15), "metallic": 0.06, "smoothness": 0.34, "bump": 0.18, "zone_rgb": (0.0, 0.0, 0.0)},
     "gearzone_radiobody":      {"base_rgb": (0.10, 0.11, 0.12), "metallic": 0.32, "smoothness": 0.48, "bump": 0.10, "zone_rgb": (0.0, 0.0, 0.0)},
@@ -1076,7 +1076,7 @@ _DEFAULT_GEARZONE_OVERRIDES = {
     "gearzone_halfmask":       {"base_rgb": (0.14, 0.15, 0.14), "metallic": 0.00, "smoothness": 0.16, "bump": 0.32, "zone_rgb": (0.0, 0.0, 0.0)},
     "gearzone_scarf":          {"base_rgb": (0.18, 0.15, 0.12), "metallic": 0.00, "smoothness": 0.14, "bump": 0.36, "zone_rgb": (0.0, 0.0, 0.0)},
     "gearzone_capfabric":      {"base_rgb": (0.20, 0.23, 0.19), "metallic": 0.00, "smoothness": 0.20, "bump": 0.30, "zone_rgb": (0.0, 0.0, 0.0)},
-    "gearzone_hood":           {"base_rgb": (0.11, 0.14, 0.18), "metallic": 0.00, "smoothness": 0.22, "bump": 0.28, "zone_rgb": (1.0, 0.0, 0.0)},
+    "gearzone_hood":           {"base_rgb": (0.11, 0.14, 0.18), "metallic": 0.00, "smoothness": 0.18, "bump": 0.32, "zone_rgb": (1.0, 0.0, 0.0)},
     "gearzone_elasticstrap":   {"base_rgb": (0.12, 0.125, 0.12), "metallic": 0.00, "smoothness": 0.18, "bump": 0.34, "zone_rgb": (0.0, 0.0, 0.0)},
 }
 
@@ -1353,6 +1353,49 @@ def _setup_uvatlast_layer(obj, rect, pad=0.004):
     du = max(1e-5, umax - umin)
     dv = max(1e-5, vmax - vmin)
 
+    # Detect degenerate / clustered-dot / outlier UVs (e.g. culturalibre_male_boots collapses onto 4 px swatches!)
+    p1 = np.percentile(uvs, 1, axis=0)
+    p99 = np.percentile(uvs, 99, axis=0)
+    ui = np.clip(((uvs[:, 0] - umin) / du * 16.0).astype(np.int32), 0, 15)
+    vi = np.clip(((uvs[:, 1] - vmin) / dv * 16.0).astype(np.int32), 0, 15)
+    _, cell_counts = np.unique(ui * 16 + vi, return_counts=True)
+    top4_frac = float(np.sort(cell_counts)[-4:].sum()) / float(max(1, n_loops))
+    stem_low = str(obj.get("v3_asset_stem", "")).lower()
+    is_degenerate = (
+        umin < -2.0 or vmin < -2.0 or umax > 3.0 or vmax > 3.0
+        or (du > 1e-4 and float(p99[0] - p1[0]) < 0.20 * du)
+        or (dv > 1e-4 and float(p99[1] - p1[1]) < 0.20 * dv)
+        or (n_loops >= 60 and top4_frac > 0.45)
+        or ("culturalibre_male_boots" in stem_low)
+    )
+    reprojected = False
+    if is_degenerate:
+        print(
+            f"[CHAR V3 BAKER] Degenerate/outlier UVs on '{obj.name}' "
+            f"(stem={stem_low}, span=[{umin:.2f}..{umax:.2f},{vmin:.2f}..{vmax:.2f}], top4={top4_frac:.1%}) "
+            f"-> smart_project re-unwrap!"
+        )
+        mesh.uv_layers.active = src_uv
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.04, area_weight=0.0, scale_to_bounds=True)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        # Re-fetch UV layer RNA pointers after Edit Mode (prevents Blender 5.0 ensure_layer_data_is_mutable crash!)
+        src_uv = mesh.uv_layers.get("UVMap") or mesh.uv_layers[0]
+        atlas_uv = mesh.uv_layers.get("UVAtlas")
+        n_loops = len(src_uv.data)
+        raw = np.empty(n_loops * 2, dtype=np.float32)
+        src_uv.data.foreach_get("uv", raw)
+        uvs = raw.reshape((n_loops, 2))
+        umin, vmin = float(uvs[:, 0].min()), float(uvs[:, 1].min())
+        umax, vmax = float(uvs[:, 0].max()), float(uvs[:, 1].max())
+        du = max(1e-5, umax - umin)
+        dv = max(1e-5, vmax - vmin)
+        reprojected = True
+
     # For MPFB garments already cleanly inside [0, 1], preserve exact [0, 1] scale so FP arms match 1:1!
     if umin >= -0.02 and vmin >= -0.02 and umax <= 1.02 and vmax <= 1.02 and du >= 0.35 and dv >= 0.35:
         src_u0, src_v0, src_du, src_dv = 0.0, 0.0, 1.0, 1.0
@@ -1371,9 +1414,13 @@ def _setup_uvatlast_layer(obj, rect, pad=0.004):
     out_uvs[:, 1] = np.clip(uvs[:, 1] * sv + ov, rv0, rv1)
     atlas_uv.data.foreach_set("uv", out_uvs.ravel())
 
-    # Set UVAtlas active for baking targets, keep UVMap as active_render for source texture lookup!
-    mesh.uv_layers.active = atlas_uv
-    src_uv.active_render = True
+    # Re-fetch UV layer RNA pointers after uv_layers.new()/smart_project() (prevents Blender 5.0.1 OIIO crash!)
+    u_src = mesh.uv_layers.get("UVMap")
+    u_atl = mesh.uv_layers.get("UVAtlas")
+    if u_atl is not None:
+        mesh.uv_layers.active = u_atl
+    if u_src is not None:
+        u_src.active_render = True
 
     return {
         "rect": [round(float(x), 5) for x in rect],
@@ -1381,6 +1428,7 @@ def _setup_uvatlast_layer(obj, rect, pad=0.004):
         "srcMax": [round(src_u0 + src_du, 5), round(src_v0 + src_dv, 5)],
         "scale": [round(float(su), 6), round(float(sv), 6)],
         "offset": [round(float(ou), 6), round(float(ov), 6)],
+        "reprojected": reprojected,
     }
 
 
@@ -1500,7 +1548,7 @@ def _build_temp_source_material(slot_name, role_spec, src_maps, mode):
         nt.links.new(uv_node.outputs["UV"], tex_n.inputs["Vector"])
         nmap = nt.nodes.new("ShaderNodeNormalMap")
         nmap.uv_map = "UVMap"
-        nmap.inputs["Strength"].default_value = 1.38
+        nmap.inputs["Strength"].default_value = float(role_spec.get("normal_strength", 1.38))
         nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
         nt.links.new(nmap.outputs["Normal"], bump.inputs["Normal"])
 
@@ -1549,6 +1597,17 @@ def _bake_atlas_pass(entries_data, bake_type, size, samples, mode_label, fill_rg
                 sc_obj.select_set(True)
                 bpy.context.view_layer.objects.active = sc_obj
                 bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        # Enforce valid UVMap.active_render=True + UVAtlas.active=True across ALL baked meshes (prevents Blender 5.0.1 OIIO crash!)
+        for _ed in entries_data:
+            _m = _ed["obj"].data
+            _u_src = _m.uv_layers.get("UVMap")
+            _u_atl = _m.uv_layers.get("UVAtlas")
+            if _u_atl is not None:
+                _m.uv_layers.active = _u_atl
+            if _u_src is not None:
+                _u_src.active_render = True
+            elif _m.uv_layers:
+                _m.uv_layers[0].active_render = True
         for ed in entries_data:
             obj = ed["obj"]
             mats = ed["temp_mats"][mode_label]
@@ -1615,7 +1674,7 @@ def bake_character_outfit_atlas_v3(
       - {prefix}_Albedo.png (2048 sRGB)
       - {prefix}_Normal.png (1024 OpenGL +Y tangent normal preserving real MPFB2 cloth folds!)
       - {prefix}_MaskMap.png (1024 RGBA Linear: R=Metallic, G=AO, B=WearDirtBlood, A=Smoothness)
-      - {prefix}_ZoneMask.png (512 RGBA Linear: R=Jacket, G=Pants/Beanie, B=Co-op Patch)
+      - {prefix}_ZoneMask.png (512 RGB Linear: R=Jacket, G=Pants/Beanie, B=Co-op Patch)
     Finalizes 'UVAtlas' as the sole canonical 'UVMap' on every baked mesh and returns
     the affine UV transform mapping for FP_Viktor_Arms parity.
     """
@@ -1642,10 +1701,19 @@ def bake_character_outfit_atlas_v3(
                 base_spec[k] = entry[k]
 
         asset_dir = entry.get("asset_dir") or obj.get("v3_asset_dir")
-        src_maps = _find_mh_maps_in_dir(asset_dir)
-        for mk, ek in (("diffuse", "source_diffuse"), ("normal", "source_normal"), ("ao", "source_ao")):
-            if entry.get(ek):
-                src_maps[mk] = entry[ek]
+        # If UVs were re-projected from scratch, drop old mismatched MPFB textures so procedural PBR bakes cleanly!
+        if tf.get("reprojected"):
+            src_maps = {"diffuse": None, "normal": None, "ao": None}
+        else:
+            src_maps = _find_mh_maps_in_dir(asset_dir)
+            for mk, ek in (("diffuse", "source_diffuse"), ("normal", "source_normal"), ("ao", "source_ao")):
+                if entry.get(ek):
+                    src_maps[mk] = entry[ek]
+        # Boost chunky knit sweater detail on WalkerM_B (toigo_fisherman_sweater)
+        if "fisherman_sweater" in str(obj.get("v3_asset_stem", "")).lower():
+            base_spec["weave"] = 420.0
+            base_spec["bump"] = 0.48
+            base_spec["normal_strength"] = 1.85
 
         mat_zones_in = entry.get("material_zones") or {}
         mat_zones_low = {k.lower(): v for k, v in mat_zones_in.items()}
@@ -1789,8 +1857,20 @@ def bake_character_outfit_atlas_v3(
         norm_arr[:, :, 2] = n_z * n_inv * 0.5 + 0.5
 
         if oil_amt > 0.02:
+            # Never coat matte industrial webbing harnesses in glossy oil!
+            harness_mask_hi = np.zeros((albedo_size, albedo_size), dtype=np.float32)
+            harness_mask_m = np.zeros((map_size, map_size), dtype=np.float32)
+            for _idx_e, _ed in enumerate(valid_entries):
+                if _ed.get("role") == "harness":
+                    _hr = rects[_idx_e]
+                    hx0, hx1 = int(_hr[0] * albedo_size), int(_hr[2] * albedo_size)
+                    hy0, hy1 = int(_hr[1] * albedo_size), int(_hr[3] * albedo_size)
+                    harness_mask_hi[hy0:hy1, hx0:hx1] = 1.0
+                    mx0, mx1 = int(_hr[0] * map_size), int(_hr[2] * map_size)
+                    my0, my1 = int(_hr[1] * map_size), int(_hr[3] * map_size)
+                    harness_mask_m[my0:my1, mx0:mx1] = 1.0
             oil_fbm_hi = _tileable_fbm(albedo_size, seed=seed_w + 43, octaves=(4, 8, 16, 32))
-            oil_hi = _smoothstep_np(0.50 - 0.10 * oil_amt, 0.76, oil_fbm_hi) * oil_amt * island_hi
+            oil_hi = _smoothstep_np(0.50 - 0.10 * oil_amt, 0.76, oil_fbm_hi) * oil_amt * island_hi * (1.0 - harness_mask_hi * 0.85)
             oil_col = np.array([0.014, 0.012, 0.011], dtype=np.float32)[None, None, :]
             col_lin = col_lin * (1.0 - oil_hi[:, :, None] * 0.78) + oil_col * (oil_hi[:, :, None] * 0.78)
 
@@ -1805,8 +1885,11 @@ def bake_character_outfit_atlas_v3(
         smooth_out = np.clip(smooth_out * (1.0 - splat_m * 0.82) + 0.72 * (splat_m * 0.82), 0.08, 0.84)
         if oil_amt > 0.02:
             oil_fbm_m = _tileable_fbm(map_size, seed=seed_w + 43, octaves=(4, 8, 16, 32))
-            oil_m = _smoothstep_np(0.50 - 0.10 * oil_amt, 0.76, oil_fbm_m) * oil_amt * island_m
+            oil_m = _smoothstep_np(0.50 - 0.10 * oil_amt, 0.76, oil_fbm_m) * oil_amt * island_m * (1.0 - harness_mask_m)
             smooth_out = np.clip(smooth_out * (1.0 - oil_m * 0.65) + 0.56 * (oil_m * 0.65), 0.08, 0.84)
+            # Keep WorkHarness strictly matte (smoothness <= 0.24, metallic <= 0.04)!
+            smooth_out = np.where(harness_mask_m > 0.5, np.minimum(smooth_out, 0.24), smooth_out)
+            props_arr[:, :, 0] = np.where(harness_mask_m > 0.5, np.minimum(props_arr[:, :, 0], 0.04), props_arr[:, :, 0])
             wear_dirt_mask = np.maximum(wear_dirt_mask, oil_m * 0.90)
 
     # Optional Raider post-outbreak weathering: subtle dust/hem grime & light edge scuffs (NO zombie gore unless requested!)
@@ -1872,7 +1955,7 @@ def bake_character_outfit_atlas_v3(
     mask_path = _save_rgba(mask_rgba, os.path.join(tex_dir, f"{prefix}_MaskMap.png"), alpha=True)
 
     zone_arr[:, :, 3] = 1.0
-    zone_path = _save_rgba(np.clip(zone_arr, 0.0, 1.0), os.path.join(tex_dir, f"{prefix}_ZoneMask.png"), alpha=True)
+    zone_path = _save_rgba(np.clip(zone_arr, 0.0, 1.0), os.path.join(tex_dir, f"{prefix}_ZoneMask.png"), alpha=False)
 
     # Make UVAtlas the sole canonical 'UVMap' on every baked mesh
     # (Rename-before-remove avoids Blender 5.0 RNA pointer shift leaving 'UVAtlas'!)
@@ -2102,12 +2185,14 @@ def _tint_hair_card(arr, tint_rgb, shade_bias=0.45, is_eyebrow=False):
     """Tints an RGBA hair/beard/brow/lash card naturally while preserving crisp soft alpha tips."""
     out = arr.copy()
     alpha = out[:, :, 3]
-    # If image is opaque RGB card (luminance mask), synthesize alpha cleanly from darkness
+    # If image is opaque RGB card, ONLY treat as luminance alpha mask for brows/lashes or true black-backed cards!
+    # (Solid color hair textures like elvs_unkempt_french_braid have opacity=1.0 and dark ginger RGB -> keep solid!)
     if float(alpha.min()) > 0.98:
         lum_raw = 0.299 * out[:, :, 0] + 0.587 * out[:, :, 1] + 0.114 * out[:, :, 2]
-        if float(lum_raw.max() - lum_raw.min()) > 0.25:
-            alpha = np.clip(lum_raw, 0.0, 1.0)
-            out[:, :, 3] = alpha
+        if is_eyebrow or (float(lum_raw.min()) < 0.04 and float(np.percentile(lum_raw, 15)) < 0.08):
+            if float(lum_raw.max() - lum_raw.min()) > 0.25:
+                alpha = np.clip(lum_raw, 0.0, 1.0)
+                out[:, :, 3] = alpha
 
     if is_eyebrow:
         # Soft feather taper on eyebrow ends & outer edges (no harsh sticker rectangle!)

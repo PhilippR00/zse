@@ -23,10 +23,16 @@ namespace ZSE.Game.Runtime
         private Transform _neckBone;
         private Transform _chestBone;
         private Transform _spineBone;
+        private Transform _hipsBone;
+        private Transform _leftUpperLegBone;
+        private Transform _rightUpperLegBone;
+        private Transform _leftLowerLegBone;
+        private Transform _rightLowerLegBone;
 
         private bool _disposed;
         private bool _activeUseCrouchedBase;
         private bool _hasDedicatedArchetypeMesh;
+        private EnemyArchetype _activeArchetype;
 
         public bool HasDedicatedArchetypeMesh => _hasDedicatedArchetypeMesh;
         public int LastAppliedRendererCount { get; private set; }
@@ -59,6 +65,7 @@ namespace ZSE.Game.Runtime
             }
 
             _activeUseCrouchedBase = profile.UseCrouchedAmbushPosture;
+            _activeArchetype = profile.Archetype;
             _hasDedicatedArchetypeMesh = DetectDedicatedArchetypeMesh(visualRoot, profile.Archetype);
 
             if (animator != _boundAnimator || (animator != null && _headBone == null))
@@ -143,9 +150,10 @@ namespace ZSE.Game.Runtime
                         break;
                     }
 
+                    float crawlerDrop = _activeArchetype == EnemyArchetype.Crawler ? -0.32f : -0.16f;
                     targetPos = new Vector3(
                         baseLocalPos.x,
-                        baseLocalPos.y - 0.16f,
+                        baseLocalPos.y + crawlerDrop,
                         baseLocalPos.z);
                     break;
                 }
@@ -162,7 +170,14 @@ namespace ZSE.Game.Runtime
 
                 default:
                 {
-                    if (_activeUseCrouchedBase)
+                    if (_activeArchetype == EnemyArchetype.Crawler && !hasDedicatedCrawlAnimation)
+                    {
+                        targetPos = new Vector3(
+                            baseLocalPos.x,
+                            baseLocalPos.y - 0.32f,
+                            baseLocalPos.z);
+                    }
+                    else if (_activeUseCrouchedBase)
                     {
                         targetPos = new Vector3(
                             baseLocalPos.x,
@@ -201,7 +216,8 @@ namespace ZSE.Game.Runtime
             EnemySpecialPhase phase,
             float timeSeconds,
             Transform visualRoot,
-            bool hasDedicatedScreamAnimation = false)
+            bool hasDedicatedScreamAnimation = false,
+            bool hasDedicatedCrawlAnimation = false)
         {
             if (_disposed || visualRoot == null || _headBone == null)
             {
@@ -209,6 +225,34 @@ namespace ZSE.Game.Runtime
             }
 
             Vector3 charRight = visualRoot.right;
+            if (_activeArchetype == EnemyArchetype.Crawler &&
+                !hasDedicatedCrawlAnimation &&
+                phase != EnemySpecialPhase.DormantResting)
+            {
+                if (_spineBone != null)
+                {
+                    _spineBone.rotation = Quaternion.AngleAxis(38f, charRight) * _spineBone.rotation;
+                }
+                _headBone.rotation = Quaternion.AngleAxis(-26f, charRight) * _headBone.rotation;
+                if (_leftUpperLegBone != null)
+                {
+                    _leftUpperLegBone.rotation = Quaternion.AngleAxis(-42f, charRight) * _leftUpperLegBone.rotation;
+                }
+                if (_rightUpperLegBone != null)
+                {
+                    _rightUpperLegBone.rotation = Quaternion.AngleAxis(-42f, charRight) * _rightUpperLegBone.rotation;
+                }
+                if (_leftLowerLegBone != null)
+                {
+                    _leftLowerLegBone.rotation = Quaternion.AngleAxis(52f, charRight) * _leftLowerLegBone.rotation;
+                }
+                if (_rightLowerLegBone != null)
+                {
+                    _rightLowerLegBone.rotation = Quaternion.AngleAxis(52f, charRight) * _rightLowerLegBone.rotation;
+                }
+                return;
+            }
+
             switch (phase)
             {
                 case EnemySpecialPhase.HowlerWindup:
@@ -259,6 +303,11 @@ namespace ZSE.Game.Runtime
             _neckBone = null;
             _chestBone = null;
             _spineBone = null;
+            _hipsBone = null;
+            _leftUpperLegBone = null;
+            _rightUpperLegBone = null;
+            _leftLowerLegBone = null;
+            _rightLowerLegBone = null;
         }
 
         private void CachePostureBones(Animator animator)
@@ -268,6 +317,11 @@ namespace ZSE.Game.Runtime
             _neckBone = null;
             _chestBone = null;
             _spineBone = null;
+            _hipsBone = null;
+            _leftUpperLegBone = null;
+            _rightUpperLegBone = null;
+            _leftLowerLegBone = null;
+            _rightLowerLegBone = null;
 
             if (animator != null && animator.isHuman)
             {
@@ -277,6 +331,11 @@ namespace ZSE.Game.Runtime
                              animator.GetBoneTransform(HumanBodyBones.UpperChest) ??
                              animator.GetBoneTransform(HumanBodyBones.Spine);
                 _spineBone = animator.GetBoneTransform(HumanBodyBones.Spine) ?? _chestBone;
+                _hipsBone = animator.GetBoneTransform(HumanBodyBones.Hips);
+                _leftUpperLegBone = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+                _rightUpperLegBone = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+                _leftLowerLegBone = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+                _rightLowerLegBone = animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
             }
         }
 

@@ -758,9 +758,9 @@ def _curl_open_boundary_cuff(bm, boundary_edges, center_ref, out_push=0.0045, fo
 
 def cut_and_roll_torn_knees_v3(pants_obj, rig, side="both"):
     """
-    Cuts asymmetric elliptical openings over Crawler's knee(s) on pants_obj and
-    rolls/curls the torn fabric cuff rim outward (+4.5mm folded hem ring) revealing
-    intact bruised bare knee skin underneath (ZERO flat hollow polygon holes!).
+    Subdivides front knee quads for smooth organic elliptical openings over Crawler's
+    knee(s) on pants_obj and folds a thin realistic frayed denim rim (0% blocky steps,
+    0% thick lip-like welts) revealing intact scraped knee skin underneath.
     """
     bm = bmesh.new()
     bm.from_mesh(pants_obj.data)
@@ -770,9 +770,22 @@ def cut_and_roll_torn_knees_v3(pants_obj, rig, side="both"):
 
     targets = []
     if side in ("both", "right") and "mixamorig:RightLeg" in rig.data.bones:
-        targets.append(("right", Vector(rig.data.bones["mixamorig:RightLeg"].head_local), 0.056, 0.072, 0.008))
+        targets.append(("right", Vector(rig.data.bones["mixamorig:RightLeg"].head_local), 0.044, 0.052, 0.006))
     if side in ("both", "left") and "mixamorig:LeftLeg" in rig.data.bones:
-        targets.append(("left", Vector(rig.data.bones["mixamorig:LeftLeg"].head_local), 0.050, 0.062, -0.011))
+        targets.append(("left", Vector(rig.data.bones["mixamorig:LeftLeg"].head_local), 0.040, 0.046, -0.009))
+
+    # Subdivide front knee region 1x before cutting so openings are rounded & organic (0 rectangular stairs!)
+    sub_edges = set()
+    for _lbl, kc, rx, rz, z_bias in targets:
+        for e in bm.edges:
+            mid = 0.5 * (e.verts[0].co + e.verts[1].co)
+            if mid.y <= kc.y + 0.028 and abs(mid.x - kc.x) <= rx * 1.9 and abs(mid.z - (kc.z + z_bias)) <= rz * 1.9:
+                sub_edges.add(e)
+    if sub_edges:
+        bmesh.ops.subdivide_edges(bm, edges=list(sub_edges), cuts=1, use_grid_fill=True)
+        bm.verts.ensure_lookup_table()
+        bm.edges.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
 
     all_del_faces = set()
     cut_info = []
@@ -781,15 +794,15 @@ def cut_and_roll_torn_knees_v3(pants_obj, rig, side="both"):
         for f in bm.faces:
             c = f.calc_center_median()
             # Front of knee only (-Y is forward in Blender!)
-            if c.y > kc.y + 0.018:
+            if c.y > kc.y + 0.012:
                 continue
-            if abs(c.x - kc.x) > rx * 1.45:
+            if abs(c.x - kc.x) > rx * 1.40:
                 continue
             dz = c.z - (kc.z + z_bias)
             dx = c.x - kc.x
             ang = math.atan2(dz, dx)
-            # Subtle asymmetric rip perturbation
-            rip_mod = 1.0 + 0.14 * math.sin(ang * 3.0 + (0.7 if lbl == "right" else 2.1)) + 0.08 * math.cos(ang * 5.0)
+            # Subtle organic asymmetric rip perturbation (slightly taller than wide!)
+            rip_mod = 1.0 + 0.16 * math.sin(ang * 3.0 + (0.7 if lbl == "right" else 2.1)) + 0.09 * math.cos(ang * 5.0)
             norm_d = math.sqrt((dx / (rx * rip_mod)) ** 2 + (dz / (rz * rip_mod)) ** 2)
             if norm_d < 1.0:
                 del_faces.append(f)
@@ -800,23 +813,23 @@ def cut_and_roll_torn_knees_v3(pants_obj, rig, side="both"):
     if all_del_faces:
         bmesh.ops.delete(bm, geom=list(all_del_faces), context="FACES")
         bm.edges.ensure_lookup_table()
-        # Roll ONLY the newly exposed knee boundary edges on each cut knee!
+        # Thin frayed denim edge (ZERO bulky double-welt "lips" on knees!)
         for lbl, kc in cut_info:
             ring_edges = [
                 e for e in bm.edges
                 if len(e.link_faces) == 1
-                and e.verts[0].co.y <= kc.y + 0.030
-                and abs(e.verts[0].co.z - kc.z) <= 0.11
-                and abs(e.verts[0].co.x - kc.x) <= 0.095
+                and e.verts[0].co.y <= kc.y + 0.024
+                and abs(e.verts[0].co.z - kc.z) <= 0.095
+                and abs(e.verts[0].co.x - kc.x) <= 0.085
             ]
-            _curl_open_boundary_cuff(bm, ring_edges, kc, out_push=0.0048, fold_len=0.009, thickness=0.0038)
+            _curl_open_boundary_cuff(bm, ring_edges, kc, out_push=0.0018, fold_len=0.0036, thickness=0.0012)
 
     bm.to_mesh(pants_obj.data)
     bm.free()
     pants_obj.data.update()
     ensure_canonical_uvmap(pants_obj)
     _set_smooth(pants_obj, True)
-    print(f"[CHAR V3] Cut & rolled torn knees ({side}) on '{pants_obj.name}' (deleted={len(all_del_faces)} faces)")
+    print(f"[CHAR V3] Cut & frayed torn knees ({side}) on '{pants_obj.name}' (deleted={len(all_del_faces)} faces)")
     return pants_obj
 
 
@@ -874,7 +887,7 @@ def tear_sleeve_with_cuff_v3(suit_obj, rig, side="right"):
             rad_d = (rel - axis_n * proj).length
             if arm_len * 0.30 <= proj <= arm_len * 0.90 and rad_d <= 0.135:
                 cuff_edges.append(e)
-        _curl_open_boundary_cuff(bm, cuff_edges, cut_center, out_push=0.0046, fold_len=0.010, thickness=0.004)
+        _curl_open_boundary_cuff(bm, cuff_edges, cut_center, out_push=0.0022, fold_len=0.0048, thickness=0.0016)
 
     bm.to_mesh(suit_obj.data)
     bm.free()
@@ -963,7 +976,7 @@ def fray_garment_hem_v3(obj, z_max, amplitude=0.018, seed=17):
     return obj
 
 
-def split_casualsuit05_jacket_only(suit_obj, collar_clearance=0.004, rig=None):
+def split_casualsuit05_jacket_only(suit_obj, collar_clearance=0.0025, rig=None):
     """
     Splits MPFB2 male_casualsuit05 into (jacket_outer, collar_shirt) and DISCARDS the
     pants island (Viktor v3 wears genuine cortu_cargo_pants!).
@@ -1351,10 +1364,31 @@ def add_facial_blendshapes_v3(
             )
             blink_data = (pts, kd, deltas)
 
+        # Eyelid hinge centers for natural downward rotation of eyelashes (no forward horizontal flare!)
+        lash_hinges = {
+            "L": Vector((eye_l.x, eye_l.y - 0.0085, eye_l.z + 0.0042)),
+            "R": Vector((eye_r.x, eye_r.y - 0.0085, eye_r.z + 0.0042)),
+        }
+        lash_rot_dn = Matrix.Rotation(math.radians(-38.0), 3, "X")
+
         for i in range(n_verts):
             p = basis_co[i]
             role = vert_role[i]
-            if role not in ("head", "lashes"):
+            if role == "lashes":
+                # Rotate upper lashes cleanly downward around eyelid hinge; nudge lower lashes gently up
+                h_key = "L" if p.x >= 0.0 else "R"
+                hinge = lash_hinges[h_key]
+                if p.z >= eye_z - 0.0012:
+                    rel = p - hinge
+                    cand = hinge + lash_rot_dn @ rel
+                    # Keep tips neatly tucked close to closed upper lid
+                    cand.z -= 0.0018
+                    cand.y = max(cand.y, p.y - 0.0004)
+                else:
+                    cand = p + Vector((0.0, 0.0006, 0.0016))
+                sk_blink.data[i].co = cand
+                continue
+            if role != "head":
                 sk_blink.data[i].co = p
                 continue
             if blink_data is not None:
@@ -1453,29 +1487,38 @@ def add_facial_blendshapes_v3(
             if lzs:
                 mouth_z = sum(lzs) / len(lzs)
 
-        # Evaluate real MPFB2 mouth-open.target.gz so upper/lower lips part cleanly with zero skin draping!
+        # Evaluate real MPFB2 mouth-open.target.gz as clean anatomical base (0 skin tearing!)
         mouth_expr = None
         if use_mpfb_expr:
             try:
                 pts_m, kd_m, deltas_m = _extract_mpfb_unit_deltas(
                     body_ref,
-                    [(_EXPRESSION_UNIT_MAP["mouth_open"], min(1.0, 0.72 * float(jaw_open_scale)))],
+                    [(_EXPRESSION_UNIT_MAP["mouth_open"], min(1.0, 0.76 * float(jaw_open_scale)))],
                     min_z=eye_z - 0.16,
                 )
                 mouth_expr = (pts_m, kd_m, deltas_m)
             except FileNotFoundError:
                 mouth_expr = None
 
-        # Extra anatomical lower-jaw/teeth/tongue rotation matching MPFB2 mouth-open amplitude
-        # (gentle extra rotation when mouth-open.target.gz already supplies full opening so lips never shear/tear!)
+        # Measure front neck wall Y so submental vertices NEVER fold backward behind/into the neck!
+        neck_front_pts = [
+            basis_co[i].y for i in range(n_verts)
+            if vert_role[i] == "head"
+            and (head_base_z - 0.048) <= basis_co[i].z <= (head_base_z - 0.008)
+            and abs(basis_co[i].x) < 0.036
+            and basis_co[i].y < eye_y + 0.065
+        ]
+        neck_front_y = min(neck_front_pts) if neck_front_pts else (eye_y + 0.018)
+
+        # Single gentle clamped extra jaw rotation when mouth-open.target.gz already supplies full opening
         scream_extra = max(0.0, float(jaw_open_scale) - 1.15)
         extra_amp = max(0.0, float(jaw_open_scale) - 0.85)
         if mouth_expr is None:
-            open_angle = math.radians(17.5) * float(jaw_open_scale)
+            open_angle = math.radians(16.0) * min(1.20, float(jaw_open_scale))
         elif scream_extra > 0.01:
-            open_angle = math.radians(4.5 + 5.5 * min(0.65, extra_amp))
+            open_angle = math.radians(3.5 + 2.8 * min(0.65, extra_amp))
         else:
-            open_angle = math.radians(11.0 * extra_amp + 5.0)
+            open_angle = math.radians(7.0 * min(0.6, extra_amp) + 3.0)
         rot_mat = Matrix.Rotation(open_angle, 3, "X")
 
         for i in range(n_verts):
@@ -1486,11 +1529,12 @@ def add_facial_blendshapes_v3(
                 continue
 
             if role == "teeth":
-                # Upper teeth stay rigidly at 0.0; lower teeth rotate cleanly with lower jaw behind lip!
+                # Upper teeth stay rigidly at 0.0; lower teeth rotate cleanly inside open mouth!
                 if p.z < teeth_split_z:
-                    t_ang = math.radians(17.5) * min(1.25, float(jaw_open_scale)) if scream_extra > 0.01 else math.radians(17.5) * float(jaw_open_scale)
+                    t_scale = min(1.16, float(jaw_open_scale)) if scream_extra > 0.01 else float(jaw_open_scale)
+                    t_ang = math.radians(15.5) * t_scale
                     cand = jaw_pivot + Matrix.Rotation(t_ang, 3, "X") @ (p - jaw_pivot)
-                    cand.y += 0.0025
+                    cand.y += 0.0032
                     sk_jaw.data[i].co = cand
                 else:
                     sk_jaw.data[i].co = p
@@ -1498,9 +1542,11 @@ def add_facial_blendshapes_v3(
 
             if role == "tongue":
                 tip_t = max(0.0, min(1.0, ((eye_y + 0.045) - p.y) / 0.060))
-                t_ang = math.radians(13.5 + 4.0 * tip_t) * (min(1.22, float(jaw_open_scale)) if scream_extra > 0.01 else float(jaw_open_scale))
+                t_scale = min(1.14, float(jaw_open_scale)) if scream_extra > 0.01 else float(jaw_open_scale)
+                t_ang = math.radians(12.5 + 3.2 * tip_t) * t_scale
                 cand = jaw_pivot + Matrix.Rotation(t_ang, 3, "X") @ (p - jaw_pivot)
-                cand.z += 0.0025 * tip_t
+                cand.z += 0.0022 * tip_t
+                cand.y += 0.0020
                 sk_jaw.data[i].co = cand
                 continue
 
@@ -1509,25 +1555,33 @@ def add_facial_blendshapes_v3(
                 pts_m, kd_m, deltas_m = mouth_expr
                 cand += _sample_idw_delta(kd_m, pts_m, deltas_m, p, k=3, max_dist=0.025)
 
-            # Soft parting transition for scream shapes avoids shearing mouth corners while opening the jaw wide
-            part_band = 0.016 if scream_extra > 0.01 else 0.005
-            lat_lo, lat_hi = (0.040, 0.095) if scream_extra > 0.01 else (0.052, 0.090)
-            if p.z <= mouth_z + 0.001:
-                t_f = max(0.0, min(1.0, ((jaw_pivot.y - 0.005) - p.y) / max(1e-4, (jaw_pivot.y - 0.005) - (eye_y - 0.012))))
+            # Soft parting gated strictly anterior to jaw pivot and ABOVE front neck wall (0 chin/neck tearing!)
+            part_band = 0.014 if scream_extra > 0.01 else 0.006
+            lat_lo, lat_hi = (0.036, 0.082) if scream_extra > 0.01 else (0.046, 0.084)
+            if p.z <= mouth_z + 0.001 and p.y < jaw_pivot.y - 0.015:
+                t_f = max(0.0, min(1.0, ((jaw_pivot.y - 0.015) - p.y) / max(1e-4, (jaw_pivot.y - 0.015) - (eye_y - 0.012))))
                 w_front = t_f * t_f * (3.0 - 2.0 * t_f)
                 t_part = max(0.0, min(1.0, ((mouth_z + 0.001) - p.z) / part_band))
                 w_part = t_part * t_part * (3.0 - 2.0 * t_part)
-                w_bot = _smoothstep(head_base_z - 0.075, head_base_z - 0.008, p.z)
+                w_bot = _smoothstep(head_base_z - 0.028, head_base_z + 0.008, p.z)
                 w_lat = 1.0 - _smoothstep(lat_lo, lat_hi, abs(p.x))
                 w = w_front * w_part * w_bot * w_lat
                 if w > 1e-4:
                     rotated = jaw_pivot + rot_mat @ (cand - jaw_pivot)
                     cand = cand.lerp(rotated, w)
-            elif scream_extra > 0.02 and p.y < eye_y + 0.012 and p.z <= mouth_z + 0.022 and abs(p.x) < 0.038:
-                # Smooth broad snarl across upper lip (no pinched Cupid's-bow M-peak!)
-                wx = 1.0 - _smoothstep(0.016, 0.038, abs(p.x))
-                wz = 1.0 - _smoothstep(mouth_z + 0.006, mouth_z + 0.022, p.z)
-                cand.z += 0.0032 * scream_extra * wx * wz
+            elif scream_extra > 0.02 and p.y < eye_y + 0.012 and p.z <= mouth_z + 0.020 and abs(p.x) < 0.036:
+                wx = 1.0 - _smoothstep(0.015, 0.036, abs(p.x))
+                wz = 1.0 - _smoothstep(mouth_z + 0.005, mouth_z + 0.020, p.z)
+                cand.z += 0.0026 * scream_extra * wx * wz
+
+            # Clamp submental skin strictly in front of / above front neck wall (eliminates inverted triangles & slit!)
+            if p.z < mouth_z - 0.022 and p.y > eye_y - 0.032 and abs(p.x) < 0.052:
+                max_back_y = neck_front_y - 0.0015
+                if cand.y > max_back_y and p.y <= max_back_y + 0.016:
+                    cand.y = max_back_y
+                min_drop_z = head_base_z - 0.026
+                if cand.z < min_drop_z and p.z >= min_drop_z - 0.004:
+                    cand.z = min_drop_z
 
             sk_jaw.data[i].co = cand
         created_keys["JawOpen"] = sk_jaw
@@ -1556,6 +1610,11 @@ def add_facial_blendshapes_v3(
                     p = p + (to_center / dist) * pull
                     if p.y > skull_back_y and p.z > eye_z + 0.006 and p.z < eye_z + 0.045:
                         p.z += 0.009
+                # Clamp strictly outside head/temple skin + 0.002m (NEVER press hair into temple flesh!)
+                if body_ref is not None:
+                    hit_h, loc_h, norm_h, _ = body_ref.closest_point_on_mesh(p)
+                    if hit_h and (p - loc_h).dot(norm_h) < 0.002:
+                        p = loc_h + norm_h * 0.002
             sk_hair.data[i].co = p
         created_keys["Compressed_Hair"] = sk_hair
 
@@ -1663,7 +1722,20 @@ def _create_lod_copy_from_sources(rig, source_objs, name, exclude_keywords):
         for m in list(dup.modifiers):
             dup.modifiers.remove(m)
         dup.parent = None
-        if dup.data.shape_keys:
+        # Bake active evaluated ShapeKey mix (e.g. Compressed_Hair = 1.0 under beanie!) before clearing ShapeKeys
+        if dup.data.shape_keys and len(dup.data.shape_keys.key_blocks) > 1:
+            kbs = dup.data.shape_keys.key_blocks
+            if any(abs(kb.value) > 1e-4 for kb in kbs[1:]):
+                mix_key = dup.shape_key_add(name="_V3_ActiveMix", from_mix=True)
+                n_v = len(dup.data.vertices)
+                coords = [0.0] * (n_v * 3)
+                mix_key.data.foreach_get("co", coords)
+                dup.shape_key_clear()
+                dup.data.vertices.foreach_set("co", coords)
+                dup.data.update()
+            else:
+                dup.shape_key_clear()
+        elif dup.data.shape_keys:
             dup.shape_key_clear()
         ensure_canonical_uvmap(dup)
         dups.append(dup)
@@ -1685,21 +1757,26 @@ def _create_lod_copy_from_sources(rig, source_objs, name, exclude_keywords):
     return joined
 
 
-def _decimate_smart(obj, target_tris, protect_head_z=None, protect_weight=0.80):
+def _decimate_smart(obj, target_tris, protect_head_z=None, protect_weight=0.80, protect_hero_attr=True):
     cur = count_tris(obj)
     if cur <= target_tris:
         return
 
     ratio = max(0.05, min(0.98, float(target_tris) / float(cur)))
 
-    # Protect head/face region on LOD1 so close-mid silhouettes stay crisp
+    # Collect protected hero detail vertices (e.g. Breacher 6x 12G shotgun shells, Leader FAST amber band, Armband)
+    hero_verts = set()
+    if protect_hero_attr and "v3_lod_protect" in obj.data.attributes:
+        pattr = obj.data.attributes["v3_lod_protect"]
+        if len(pattr.data) == len(obj.data.vertices):
+            hero_verts = {i for i, d in enumerate(pattr.data) if int(d.value) > 0}
+
+    head_verts = set()
     if protect_head_z is not None:
-        vg_prot = obj.vertex_groups.get("_LOD_Protect") or obj.vertex_groups.new(name="_LOD_Protect")
         head_mat_idxs = {
             si for si, m in enumerate(obj.data.materials)
             if m and any(tag in m.name.lower() for tag in ("head", "skin", "eye"))
         }
-        head_verts = set()
         if head_mat_idxs:
             for p in obj.data.polygons:
                 if p.material_index in head_mat_idxs and p.center.z >= protect_head_z:
@@ -1710,41 +1787,53 @@ def _decimate_smart(obj, target_tris, protect_head_z=None, protect_weight=0.80):
                 if v.co.z >= protect_head_z:
                     head_verts.add(v.index)
 
-        if head_verts:
-            # Non-head verts receive 1.0 weight (full decimation); head verts receive reduced weight
-            all_idxs = set(range(len(obj.data.vertices)))
-            non_head = sorted(all_idxs - head_verts)
-            head_list = sorted(head_verts)
-            if non_head:
-                vg_prot.add(non_head, 1.0, "REPLACE")
-            if head_list:
-                vg_prot.add(head_list, max(0.05, 1.0 - protect_weight), "REPLACE")
-            vg_prot_name = vg_prot.name
-            dec = obj.modifiers.new("V3_LOD_Decimate", "DECIMATE")
-            dec.decimate_type = "COLLAPSE"
-            dec.ratio = ratio
-            dec.vertex_group = vg_prot_name
-            dec.vertex_group_factor = 1.0
-            dec.use_collapse_triangulate = False
-            _apply_modifier_safe(obj, dec)
-            if vg_prot_name in obj.vertex_groups:
-                obj.vertex_groups.remove(obj.vertex_groups[vg_prot_name])
+    if head_verts or hero_verts:
+        vg_prot = obj.vertex_groups.get("_LOD_Protect") or obj.vertex_groups.new(name="_LOD_Protect")
+        all_idxs = set(range(len(obj.data.vertices)))
+        non_prot = sorted(all_idxs - head_verts - hero_verts)
+        head_only = sorted(head_verts - hero_verts)
+        hero_list = sorted(hero_verts)
+        if non_prot:
+            vg_prot.add(non_prot, 1.0, "REPLACE")
+        if head_only:
+            vg_prot.add(head_only, max(0.05, 1.0 - protect_weight), "REPLACE")
+        if hero_list:
+            # Tiny weight locks hero micro-details (6x red 12G shells, amber band) against collapse on LOD1 & LOD2!
+            vg_prot.add(hero_list, 0.01, "REPLACE")
+        vg_prot_name = vg_prot.name
 
-            # Second gentle uniform pass if vertex-group protection stopped above target
-            cur2 = count_tris(obj)
-            if cur2 > target_tris * 1.06:
-                ratio2 = max(0.08, min(0.98, float(target_tris) / float(cur2)))
-                dec2 = obj.modifiers.new("V3_LOD_Decimate_Clamp", "DECIMATE")
-                dec2.decimate_type = "COLLAPSE"
-                dec2.ratio = ratio2
-                dec2.use_collapse_triangulate = False
-                _apply_modifier_safe(obj, dec2)
-            _set_smooth(obj, True)
-            return
+        dec = obj.modifiers.new("V3_LOD_Decimate", "DECIMATE")
+        dec.decimate_type = "COLLAPSE"
+        dec.ratio = ratio
+        dec.delimit = {"MATERIAL", "UV"}
+        dec.vertex_group = vg_prot_name
+        dec.vertex_group_factor = 1.0
+        dec.use_collapse_triangulate = False
+        _apply_modifier_safe(obj, dec)
+
+        # Second gentle pass if vertex-group protection stopped above target — KEEP delimits & hero protection!
+        cur2 = count_tris(obj)
+        if cur2 > target_tris * 1.06:
+            ratio2 = max(0.08, min(0.98, float(target_tris) / float(cur2)))
+            dec2 = obj.modifiers.new("V3_LOD_Decimate_Clamp", "DECIMATE")
+            dec2.decimate_type = "COLLAPSE"
+            dec2.ratio = ratio2
+            dec2.delimit = {"MATERIAL", "UV"}
+            if vg_prot_name in obj.vertex_groups:
+                dec2.vertex_group = vg_prot_name
+                dec2.vertex_group_factor = 1.0
+            dec2.use_collapse_triangulate = False
+            _apply_modifier_safe(obj, dec2)
+
+        if vg_prot_name in obj.vertex_groups:
+            obj.vertex_groups.remove(obj.vertex_groups[vg_prot_name])
+        _set_smooth(obj, True)
+        return
 
     dec = obj.modifiers.new("V3_LOD_Decimate", "DECIMATE")
     dec.decimate_type = "COLLAPSE"
     dec.ratio = ratio
+    dec.delimit = {"MATERIAL", "UV"}
     dec.use_collapse_triangulate = False
     _apply_modifier_safe(obj, dec)
     _set_smooth(obj, True)
@@ -1776,17 +1865,22 @@ def generate_character_lods_v3(
     per_mesh_lod0 = {m.name: count_tris(m) for m in lod0_valid}
     lod0_tris = sum(per_mesh_lod0.values())
 
-    # LOD1 (~5.5k tris, 4-bone, head protected, no shape keys, no tiny lashes/teeth)
+    # LOD1 (~5.5k tris, 4-bone, head + hero details protected, no shape keys, no tiny lashes/teeth)
     lod1_obj = _create_lod_copy_from_sources(rig, lod0_valid, f"{prefix}_LOD1", exclude_lod_keywords)
-    _decimate_smart(lod1_obj, int(lod1_target), protect_head_z=head_protect_z, protect_weight=0.78)
+    _decimate_smart(lod1_obj, int(lod1_target), protect_head_z=head_protect_z, protect_weight=0.78, protect_hero_attr=True)
     _bind_armature(lod1_obj, rig, bone_limit=4)
     lod1_tris = count_tris(lod1_obj)
 
-    # LOD2 (~2.2k tris, 2-bone, silhouette simplified, no shape keys)
+    # LOD2 (~2.2k tris, 2-bone, silhouette simplified, hero details still protected!)
     lod2_obj = _create_lod_copy_from_sources(rig, [lod1_obj], f"{prefix}_LOD2", exclude_lod_keywords)
-    _decimate_smart(lod2_obj, int(lod2_target), protect_head_z=None)
+    _decimate_smart(lod2_obj, int(lod2_target), protect_head_z=None, protect_hero_attr=True)
     _bind_armature(lod2_obj, rig, bone_limit=2)
     lod2_tris = count_tris(lod2_obj)
+
+    # Clean up temporary v3_lod_protect attribute across LOD0/LOD1/LOD2 before export
+    for mo in list(lod0_valid) + [lod1_obj, lod2_obj]:
+        if mo is not None and mo.data and "v3_lod_protect" in mo.data.attributes:
+            mo.data.attributes.remove(mo.data.attributes["v3_lod_protect"])
 
     stats = {
         "LOD0": lod0_tris,

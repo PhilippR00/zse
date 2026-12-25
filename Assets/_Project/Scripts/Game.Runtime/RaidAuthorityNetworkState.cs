@@ -4001,6 +4001,11 @@ namespace ZSE.Game.Runtime
                     _remoteAvatars[pose.ClientId] = avatar;
                 }
 
+                if (avatar.CallsignSlotIndex != i)
+                {
+                    avatar.ApplyCallsignSlot(i);
+                }
+
                 var replicatedLife = (PlayerLifeState)pose.LifeState;
                 if (pose.IsDead && replicatedLife == PlayerLifeState.Alive)
                 {

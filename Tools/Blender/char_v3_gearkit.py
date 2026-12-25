@@ -217,12 +217,12 @@ def create_gearkit_materials():
             roughness=0.78, metallic=0.0, sheen=0.14, bump_scale=460.0, bump_strength=0.26,
         ),
         "hivis_strap": get_or_create_zone_material(
-            "GearZone_HiVisStrap", (0.64, 0.46, 0.065, 1.0),
-            roughness=0.80, metallic=0.0, sheen=0.18, bump_scale=340.0, bump_strength=0.24,
+            "GearZone_HiVisStrap", (0.46, 0.33, 0.11, 1.0),
+            roughness=0.86, metallic=0.0, sheen=0.14, bump_scale=380.0, bump_strength=0.30,
         ),
         "hivis_reflective": get_or_create_zone_material(
-            "GearZone_HiVisReflective", (0.66, 0.68, 0.70, 1.0),
-            roughness=0.26, metallic=0.52, bump_scale=420.0, bump_strength=0.14,
+            "GearZone_HiVisReflective", (0.58, 0.60, 0.58, 1.0),
+            roughness=0.72, metallic=0.04, bump_scale=420.0, bump_strength=0.16,
         ),
         "tool_wood": get_or_create_zone_material(
             "GearZone_ToolWood", (0.28, 0.165, 0.082, 1.0),
@@ -239,7 +239,7 @@ def create_gearkit_materials():
         ),
         "gasmask_rubber": get_or_create_zone_material(
             "GearZone_GasMaskRubber", (0.044, 0.047, 0.050, 1.0),
-            roughness=0.56, metallic=0.02, bump_scale=340.0, bump_strength=0.14, coat_weight=0.08,
+            roughness=0.82, metallic=0.02, bump_scale=340.0, bump_strength=0.18, coat_weight=0.02,
         ),
         "polymer_matte": get_or_create_zone_material(
             "GearZone_PolymerMatte", (0.056, 0.060, 0.066, 1.0),
@@ -3399,13 +3399,13 @@ def _cap_rim_pt(az, rx=0.093, ry=0.111, ponytail_arch=True):
     """Structured operator cap rim (front = -Y, back = +Y). Rear D-arch clears female ponytail01."""
     ca, sa = math.cos(az), math.sin(az)
     arch = 0.0
-    if ponytail_arch and sa > 0.34:
-        arch = 0.044 * (((sa - 0.34) / 0.66) ** 1.15)
-    # Slight downward hug above ears/temples
-    ear_dip = -0.006 * (abs(ca) ** 2.6) * math.exp(-((sa - 0.02) / 0.42) ** 2)
+    if ponytail_arch and sa > 0.28:
+        arch = 0.052 * (((sa - 0.28) / 0.72) ** 1.10)
+    # Deeper downward hug over ears/temples (eliminates bare pale temples!)
+    ear_dip = -0.011 * (abs(ca) ** 2.2) * math.exp(-((sa - 0.02) / 0.48) ** 2)
     # Slight back fullness taper
-    rad_s = 1.0 + 0.018 * max(0.0, -sa) + 0.016 * max(0.0, sa)
-    return Vector((ca * rx * rad_s, sa * ry * rad_s, 0.006 + arch + ear_dip))
+    rad_s = 1.0 + 0.018 * max(0.0, -sa) + 0.020 * max(0.0, sa)
+    return Vector((ca * rx * rad_s, sa * ry * rad_s, 0.002 + arch + ear_dip))
 
 
 def _cap_shell_pt(az, t, rx=0.093, ry=0.111, crown_z=0.122, ponytail_arch=True):
@@ -3767,17 +3767,17 @@ def build_fast_helmet_asset(mats):
     rim_pts = [_fast_rim_pt(2.0 * math.pi * ia / 28, rx, ry) for ia in range(28)]
     parts.append(_make_tube_wire("FAST_RimGasket", rim_pts, wire_r=0.0052, segs=5, closed_loop=True, mat=mats["polymer_matte"]))
 
-    # 3) Quarantine-Amber command identification band wrapping cleanly all 360 deg around shell!
+    # 3) Quarantine-Amber command identification band wrapping proudly (+5.8mm) 360 deg around shell!
     band_pts, band_nrms = [], []
     for ia in range(28):
         az = 2.0 * math.pi * ia / 28
-        p = _fast_shell_pt(az, 0.36, rx, ry, crown_z)
-        n = _fast_shell_nrm(az, 0.36, rx, ry, crown_z)
-        band_pts.append(p + n * 0.0022)
+        p = _fast_shell_pt(az, 0.38, rx, ry, crown_z)
+        n = _fast_shell_nrm(az, 0.38, rx, ry, crown_z)
+        band_pts.append(p + n * 0.0058)
         band_nrms.append(n)
     parts.append(_make_profile_sweep(
         "FAST_AmberBand", band_pts, band_nrms,
-        [_pillow_profile(0.0122, 0.0018, segs=4)] * 28, closed_loop=True, mat=mats["armband_amber"],
+        [_pillow_profile(0.0155, 0.0030, segs=4)] * 28, closed_loop=True, mat=mats["armband_amber"],
     ))
 
     # 4) Front 3-hole NVG shroud mount plate hugging brow + 3 lathed hex mounting screws
@@ -4029,30 +4029,29 @@ def build_fm12_gasmask_asset(mats):
 # ---------------------------------------------------------------------------
 
 def build_half_mask_asset(mats):
-    """Builds ZSE_Gear_HalfMask (~560 tris, pleated soft cloth, piping rim & elastic ear straps)."""
+    """Builds ZSE_Gear_HalfMask (~540 tris, slim contoured cloth & skull-hugging ear straps)."""
     nu, nv = 16, 8
     bm = bmesh.new()
     fg, bg = [], []
     for iv in range(nv + 1):
         vn = iv / float(nv)  # 0=chin hem, 1=nose bridge
-        # Rounded diamond/tapered cheek profile (no sharp corners!)
-        hw = 0.056 + 0.028 * math.sin(vn * math.pi * 0.92 + 0.12)
+        # Slimmer anatomical cheek profile hugging female jawline
+        hw = 0.050 + 0.025 * math.sin(vn * math.pi * 0.92 + 0.12)
         rf, rb = [], []
         for iu in range(nu + 1):
             un = (iu / float(nu)) * 2.0 - 1.0
             x = un * hw
-            # Nose bridge lifts cleanly at center top; chin scoops softly underneath
-            nose_lift = 0.014 * math.exp(-(un / 0.30) ** 2) * (vn ** 1.4)
-            chin_drop = -0.010 * (1.0 - abs(un) ** 1.8) * ((1.0 - vn) ** 1.5)
-            z = -0.068 + vn * 0.080 + nose_lift + chin_drop
-            wrap_y = -0.098 + 0.072 * (un * un)
-            snout = -0.016 * math.exp(-(un / 0.45) ** 2) * math.sin(vn * math.pi * 0.85 + 0.20)
-            # 3 crisp soft horizontal cloth pleats
-            pleat = 0.0038 * math.sin(vn * math.pi * 6.0) * (1.0 - abs(un) * 0.50)
+            nose_lift = 0.012 * math.exp(-(un / 0.32) ** 2) * (vn ** 1.4)
+            chin_drop = -0.008 * (1.0 - abs(un) ** 1.8) * ((1.0 - vn) ** 1.5)
+            z = -0.062 + vn * 0.074 + nose_lift + chin_drop
+            wrap_y = -0.090 + 0.076 * (un * un)
+            # Subtle contoured bridge (NO puffy protruding beak!)
+            snout = -0.0075 * math.exp(-(un / 0.42) ** 2) * math.sin(vn * math.pi * 0.85 + 0.20)
+            pleat = 0.0020 * math.sin(vn * math.pi * 6.0) * (1.0 - abs(un) * 0.55)
             y_out = wrap_y + snout - pleat
             out_n = Vector((un * 0.72, -1.0, (vn - 0.5) * 0.22)).normalized()
             rf.append(bm.verts.new(Vector((x, y_out, z))))
-            rb.append(bm.verts.new(Vector((x, y_out, z)) - out_n * 0.0034))
+            rb.append(bm.verts.new(Vector((x, y_out, z)) - out_n * 0.0028))
         fg.append(rf)
         bg.append(rb)
     for iv in range(nv):
@@ -4080,15 +4079,16 @@ def build_half_mask_asset(mats):
     _set_smooth(body, True)
     _assign_mat(body, mats["half_mask"])
 
-    parts = [body, _make_tube_wire("HalfMask_Piping", perim, wire_r=0.0024, segs=4, closed_loop=True, mat=mats["webbing"])]
+    parts = [body, _make_tube_wire("HalfMask_Piping", perim, wire_r=0.0020, segs=4, closed_loop=True, mat=mats["webbing"])]
+    # Straps hug cheek/jawline snugly back behind ears (0 floating mid-air wire loops!)
     for sign, side in ((1.0, "L"), (-1.0, "R")):
         s_pts = _eval_catmull_rom([
-            Vector((sign * 0.072, -0.028, -0.002)),
-            Vector((sign * 0.088,  0.024,  0.006)),
-            Vector((sign * 0.068,  0.074, -0.022)),
-            Vector((0.0,           0.094, -0.038)),
+            Vector((sign * 0.068, -0.022, -0.004)),
+            Vector((sign * 0.077,  0.020,  0.002)),
+            Vector((sign * 0.060,  0.068, -0.020)),
+            Vector((0.0,           0.088, -0.036)),
         ], samples_per_seg=2)
-        parts.append(_make_tube_wire(f"HalfMask_Strap_{side}", s_pts, wire_r=0.0022, segs=4, mat=mats["elastic_strap"]))
+        parts.append(_make_tube_wire(f"HalfMask_Strap_{side}", s_pts, wire_r=0.0018, segs=4, mat=mats["elastic_strap"]))
 
     hm = _join_objs(parts, "ZSE_Gear_HalfMask")
     _smart_unwrap(hm, angle_deg=66.0, margin=0.018)
@@ -4493,36 +4493,34 @@ def build_heavy_plate_carrier_asset(mats):
         b_pts = [Vector((-0.015, -0.046, 0.046)), Vector((-0.012, -0.036, 0.088)), Vector((0.0, -0.018, 0.106)), Vector((0.012, -0.036, 0.088)), Vector((0.015, -0.046, 0.046))]
         parts.append(_make_tube_wire(f"HPC_MagBungee_{idx}", b_pts, wire_r=0.0021, segs=4, mat=mats["elastic_strap"], xform=xf))
 
-    # Shoulder-mounted tactical PRC radio (Left +X chest) w/ lathed knobs + PTT cord + flexible curved whip antenna!
-    rad_xf = Matrix.Translation(Vector((0.094, -0.156, 0.072))) @ Euler((math.radians(-10.0), math.radians(4.0), math.radians(-16.0)), "XYZ").to_matrix().to_4x4()
-    r_pts = [Vector((0.0, 0.0, -0.054)), Vector((0.0, -0.010, -0.020)), Vector((0.0, -0.011, 0.040)), Vector((0.0, -0.008, 0.058))]
+    # Rear-left shoulder mounted tactical PRC radio (+X, +Y back edge so antenna stays clear of face/neck!)
+    rad_xf = Matrix.Translation(Vector((0.122, 0.146, 0.086))) @ Euler((math.radians(8.0), math.radians(10.0), math.radians(18.0)), "XYZ").to_matrix().to_4x4()
+    r_pts = [Vector((0.0, 0.0, -0.052)), Vector((0.0, 0.010, -0.018)), Vector((0.0, 0.011, 0.040)), Vector((0.0, 0.008, 0.056))]
     r_profs = [_pillow_profile(0.026, 0.014, segs=8), _pillow_profile(0.029, 0.017, segs=8), _pillow_profile(0.029, 0.017, segs=8), _pillow_profile(0.025, 0.014, segs=8)]
-    parts.append(_make_profile_sweep("HPC_RadioBody", r_pts, [Vector((0.0, -1.0, 0.0))] * 4, r_profs, mat=mats["radio_body"], xform=rad_xf))
-    # Channel & volume rotary knobs on radio top shoulder
+    parts.append(_make_profile_sweep("HPC_RadioBody", r_pts, [Vector((0.0, 1.0, 0.0))] * 4, r_profs, mat=mats["radio_body"], xform=rad_xf))
     for kx, kr in ((-0.012, 0.0058), (0.002, 0.0046)):
         parts.append(_make_lathe(
-            f"HPC_RadioKnob_{kx:.3f}", [(kr, 0.056), (kr * 0.92, 0.072)],
-            segs=8, axis="Z", mat=mats["metal_dark"], xform=rad_xf @ Matrix.Translation(Vector((kx, -0.008, 0.0))),
+            f"HPC_RadioKnob_{kx:.3f}", [(kr, 0.054), (kr * 0.92, 0.070)],
+            segs=8, axis="Z", mat=mats["metal_dark"], xform=rad_xf @ Matrix.Translation(Vector((kx, 0.008, 0.0))),
         ))
-    # Flexible curved whip antenna arching gracefully past left shoulder!
+    # Flexible curved whip antenna arching BACKWARD-OUTWARD clear of left shoulder & head!
     ant_ctrl = [
-        rad_xf @ Vector((0.018, -0.006, 0.056)),
-        rad_xf @ Vector((0.022,  0.002, 0.145)),
-        rad_xf @ Vector((0.032,  0.018, 0.245)),
-        rad_xf @ Vector((0.046,  0.044, 0.345)),
+        rad_xf @ Vector((0.016, 0.008, 0.056)),
+        rad_xf @ Vector((0.036, 0.024, 0.135)),
+        rad_xf @ Vector((0.062, 0.048, 0.225)),
+        rad_xf @ Vector((0.088, 0.076, 0.305)),
     ]
     ant_pts = _eval_catmull_rom(ant_ctrl, samples_per_seg=3)
-    ant_nrms = [Vector((0.0, -1.0, 0.0))] * len(ant_pts)
+    ant_nrms = [Vector((0.0, 1.0, 0.0))] * len(ant_pts)
     ant_profs = [
         [(math.cos(2.0 * math.pi * k / 6) * r, math.sin(2.0 * math.pi * k / 6) * r) for k in range(6)]
         for r in [0.0048 - 0.0028 * (i / float(len(ant_pts) - 1)) for i in range(len(ant_pts))]
     ]
-    parts.append(_make_profile_sweep("HPC_WhipAntenna", ant_pts, ant_nrms, ant_profs, mat=mats["polymer_matte"]))
-    # Curved mic cord looping onto left shoulder sleeve
-    cord_pts = [rad_xf @ Vector((-0.022, -0.012, 0.028)), Vector((0.088, -0.172, 0.155)), Vector((0.118, -0.112, 0.228))]
-    parts.append(_make_tube_wire("HPC_RadioCord", _eval_catmull_rom(cord_pts, samples_per_seg=2), wire_r=0.0024, segs=4, mat=mats["polymer_matte"]))
+    parts.append(_make_profile_sweep("HPC_WhipAntenna", ant_pts, ant_nrms, ant_profs, mat=mats["radio_body"]))
+    cord_pts = [rad_xf @ Vector((-0.020, 0.010, 0.028)), Vector((0.128, 0.095, 0.195)), Vector((0.122, -0.020, 0.238))]
+    parts.append(_make_tube_wire("HPC_RadioCord", _eval_catmull_rom(cord_pts, samples_per_seg=2), wire_r=0.0024, segs=4, mat=mats["radio_body"]))
 
-    # Shoulder sleeves + bilateral contoured Deltoid armor pads w/ crisp Quarantine-Amber command stripe!
+    # Shoulder sleeves + contoured Deltoid armor pads (HPC_DeltoidAmber removed -> 0 jutting yellow triangles!)
     for sign, side in ((1.0, "L"), (-1.0, "R")):
         sh_pts = [Vector((sign * 0.104, 0.112, 0.168)), Vector((sign * 0.124, 0.068, 0.228)), Vector((sign * 0.132, 0.0, 0.252)), Vector((sign * 0.124, -0.066, 0.228)), Vector((sign * 0.104, -0.110, 0.168))]
         sh_nrms = [Vector((sign * 0.25, 0.85, 0.45)).normalized(), Vector((sign * 0.28, 0.45, 0.85)).normalized(), Vector((sign * 0.32, 0.0, 0.94)).normalized(), Vector((sign * 0.28, -0.45, 0.85)).normalized(), Vector((sign * 0.25, -0.85, 0.45)).normalized()]
@@ -4532,9 +4530,6 @@ def build_heavy_plate_carrier_asset(mats):
         dl_nrms = [Vector((sign * 0.82, -0.08, 0.56)).normalized(), Vector((sign * 0.96, -0.06, 0.26)).normalized(), Vector((sign, -0.04, 0.05)).normalized(), Vector((sign, -0.04, -0.05)).normalized()]
         dl_profs = [_pillow_profile(0.046, 0.009, segs=6), _pillow_profile(0.066, 0.012, segs=6), _pillow_profile(0.070, 0.012, segs=6), _pillow_profile(0.060, 0.009, segs=6)]
         parts.append(_make_profile_sweep(f"HPC_Deltoid_{side}", dl_pts, dl_nrms, dl_profs, mat=mats["cordura"]))
-
-        st_d = [Vector((sign * 0.229, -0.064, 0.114)), Vector((sign * 0.232, -0.008, 0.114)), Vector((sign * 0.229, 0.048, 0.114))]
-        parts.append(_make_profile_sweep(f"HPC_DeltoidAmber_{side}", st_d, [Vector((sign, 0.0, 0.0))] * 3, [_pillow_profile(0.012, 0.0022, segs=4)] * 3, mat=mats["armband_amber"]))
 
         # Heavy padded solid cummerbund flaps
         cb_pts = [Vector((sign * 0.140, 0.105, -0.072)), Vector((sign * 0.186, 0.056, -0.072)), Vector((sign * 0.196, 0.0, -0.072)), Vector((sign * 0.186, -0.058, -0.072)), Vector((sign * 0.140, -0.106, -0.072))]
@@ -4739,11 +4734,7 @@ def build_drop_leg_holster_asset(mats):
         bk_xf = Matrix.Translation(Vector((-rx * 0.80, -ry * 0.68, z_s))) @ Euler((0.0, 0.0, math.radians(-130.0)), "XYZ").to_matrix().to_4x4()
         parts.append(_make_side_release_buckle(f"Holster_Buckle_{idx}", width=0.026, length=0.036, thick=0.0080, mat=mats["polymer_matte"], xform=bk_xf))
 
-    # 4) Vertical belt hanger strap curving gently inward toward hip + quick-release buckle!
-    bh_pts = [Vector((-rx - 0.006, 0.0, 0.095)), Vector((-rx - 0.010, 0.0, 0.190)), Vector((-rx + 0.004, 0.0, 0.270))]
-    parts.append(_make_profile_sweep("Holster_BeltHanger", bh_pts, [Vector((-1.0, 0.0, 0.0))] * 3, [_pillow_profile(0.024, 0.0040, segs=5)] * 3, mat=mats["webbing"]))
-    bh_bk_xf = Matrix.Translation(Vector((-rx - 0.010, 0.0, 0.188))) @ Euler((0.0, math.radians(90.0), math.radians(180.0)), "XYZ").to_matrix().to_4x4()
-    parts.append(_make_side_release_buckle("Holster_HangerBuckle", width=0.028, length=0.038, thick=0.0085, mat=mats["polymer_matte"], xform=bh_bk_xf))
+    # (Protruding vertical belt-hanger stick removed — shroud + dual elastic straps hug thigh flush!)
 
     hol = _join_objs(parts, "ZSE_Gear_DropLegHolster")
     _smart_unwrap(hol, angle_deg=66.0, margin=0.018)
@@ -5447,7 +5438,7 @@ def build_fitted_pack_harness(jacket_obj, rig, pack_bounds, mats=None):
     return harness_obj
 
 
-def fit_survival_pack_to_character(jacket_obj, rig, blend_path=GEARKIT_BLEND_PATH):
+def fit_survival_pack_to_character(jacket_obj, rig, blend_path=GEARKIT_BLEND_PATH, scale=1.0):
     """
     Appends ZSE_Gear_SurvivalPack, seats its flat back flush against jacket_obj (+Y),
     generates a custom surface-draped ZSE_Gear_PackHarness via outside-in raycast,
@@ -5459,10 +5450,12 @@ def fit_survival_pack_to_character(jacket_obj, rig, blend_path=GEARKIT_BLEND_PAT
     back_y = tf["back_y"]
     pack_center_z = tf["z_center"] - 0.015
 
-    # Position flat back (local Y=0) flush against jacket back_y
+    sc = float(scale)
+    # Position flat back (local Y=0) flush against jacket back_y (optionally scaled for adult proportions!)
     for v in pack_obj.data.vertices:
-        v.co.y += back_y
-        v.co.z += pack_center_z
+        v.co.x *= sc
+        v.co.y = back_y + v.co.y * sc
+        v.co.z = pack_center_z + v.co.z * sc
     pack_obj.data.update()
 
     # Measure exact world-space side envelope for bilateral weapon mounts
@@ -5519,10 +5512,10 @@ def fit_beanie_to_head(beanie_obj, body_ref, rig):
     b_max_z = max(p.z for p in b_pts)
     b_h = max(0.08, b_max_z - b_min_z)
 
-    target_rim_z = eye_z + 0.014
-    target_crown_z = crown_z + 0.022
-    sx = (head_rx * 1.15) / b_rx
-    sy = (head_ry * 1.13) / b_ry
+    target_rim_z = eye_z + 0.010
+    target_crown_z = crown_z + 0.017
+    sx = (head_rx * 1.11) / b_rx
+    sy = (head_ry * 1.11) / b_ry
     sz = (target_crown_z - target_rim_z) / b_h
 
     # Initial proportional seat
@@ -5549,7 +5542,8 @@ def fit_beanie_to_head(beanie_obj, body_ref, rig):
                 loc_w = mw_b @ loc_cp
         if hit:
             surf_r = (loc_w - skull_center).length
-            min_clear = 0.0068
+            # Extra crown cushion (+10.8mm) prevents coarser LOD2 chord decimation exposing scalp/hair!
+            min_clear = 0.0108 if v.co.z >= eye_z + 0.052 else 0.0062
             if d_len < surf_r + min_clear:
                 v.co = skull_center + d * (surf_r + min_clear)
     beanie_obj.data.update()
@@ -5625,8 +5619,8 @@ def fit_coop_patches_to_jacket(jacket_obj, rig, patch_obj=None, blend_path=GEARK
             if rhit:
                 if rnorm.dot(patch_n) < 0.0:
                     rnorm = -rnorm
-                # ly <= 0 means outer face of patch; negate so patch protrudes outward!
-                v.co = rloc + rnorm * (max(0.0, -ly) + 0.0014)
+                # ly <= 0 means outer face of patch; negate so patch protrudes cleanly (+2.9mm) off sleeve!
+                v.co = rloc + rnorm * (max(0.0, -ly) + 0.0029)
             else:
                 v.co = plane_pt - patch_n * ly
         p.data.update()
@@ -5780,9 +5774,8 @@ def _separate_material_slot_to_object(src_obj, mat_name_target, new_obj_name):
 
     bm_src.to_mesh(src_obj.data)
     bm_src.free()
-    src_obj.data.materials.clear()
-    for m in keep_mats:
-        src_obj.data.materials.append(m)
+    # Pop ONLY the extracted material slot (NEVER .clear(), which resets all remaining poly material_index to 0!)
+    src_obj.data.materials.pop(index=target_idx)
     src_obj.data.update()
     _ensure_canonical_uvmap(src_obj)
     _set_smooth(src_obj, True)
@@ -6376,7 +6369,8 @@ def _measure_limb_frame(ref_obj, rig, bone_start, bone_end, lerp_t, default_rx=0
         hit, loc_w, _ = _world_to_local_raycast(ref_obj, center + out_d * 0.25, -out_d)
         if hit:
             r_val = (loc_w - center).dot(out_d)
-            if 0.025 < r_val < 0.16:
+            r_max_lim = 0.088 if ("Arm" in bone_start and "Fore" not in bone_start) else 0.16
+            if 0.025 < r_val < r_max_lim:
                 if abs(math.cos(ang)) > 0.6:
                     rs_x.append(r_val)
                 elif abs(math.sin(ang)) > 0.6:
@@ -6395,8 +6389,8 @@ def fit_armband_to_character(jacket_obj, rig, side="Left", lerp_t=0.40, kit_blen
     b0 = f"mixamorig:{side}Arm"
     b1 = f"mixamorig:{side}ForeArm"
     cen, ax_x, ax_y, ax_z, rx, ry = _measure_limb_frame(jacket_obj, rig, b0, b1, lerp_t, 0.062, 0.058)
-    sx = (rx * 1.08) / 0.062
-    sy = (ry * 1.08) / 0.058
+    sx = max(0.82, min(1.24, (rx * 1.03) / 0.062))
+    sy = max(0.82, min(1.24, (ry * 1.03) / 0.058))
     sz = max(0.85, min(1.15, 0.5 * (sx + sy)))
     sign_x = 1.0 if side == "Left" else -1.0
 
@@ -6405,21 +6399,21 @@ def fit_armband_to_character(jacket_obj, rig, side="Left", lerp_t=0.40, kit_blen
         v.co = cen + ax_x * lx + ax_y * ly + ax_z * lz
     armband.data.update()
 
-    _push_mesh_outside_ref(armband, jacket_obj, min_clear=0.0036)
+    _push_mesh_outside_ref(armband, jacket_obj, min_clear=0.0026)
     _smart_unwrap(armband, angle_deg=66.0, margin=0.018)
-    bind_multi_bone_weights(armband, jacket_obj, rig, smooth_iters=2, smooth_factor=0.45)
+    _bind_rigid_bone(armband, rig, b0)
     return armband
 
 
 def fit_drop_leg_holster_to_character(pants_obj, rig, side="Right", kit_blend=GEARKIT_BLEND_PATH):
-    """Fits ZSE_Gear_DropLegHolster flush onto outer thigh (side='Right' or 'Left')."""
+    """Fits ZSE_Gear_DropLegHolster flush onto outer thigh (side='Right' or 'Left'), rigidly bound to UpLeg."""
     holster = append_gearkit_asset("ZSE_Gear_DropLegHolster", blend_path=kit_blend)
     b0 = f"mixamorig:{side}UpLeg"
     b1 = f"mixamorig:{side}Leg"
-    cen, ax_x, ax_y, ax_z, rx, ry = _measure_limb_frame(pants_obj, rig, b0, b1, 0.42, 0.090, 0.094)
-    sx = (rx * 1.05) / 0.090
-    sy = (ry * 1.05) / 0.094
-    sz = max(0.85, min(1.18, 0.5 * (sx + sy)))
+    cen, ax_x, ax_y, ax_z, rx, ry = _measure_limb_frame(pants_obj, rig, b0, b1, 0.42, 0.088, 0.092)
+    sx = (rx * 1.015) / 0.090
+    sy = (ry * 1.015) / 0.094
+    sz = max(0.85, min(1.16, 0.5 * (sx + sy)))
     mirror_x = -1.0 if side == "Left" else 1.0  # Default asset shroud sits on -X (Right thigh)
 
     for v in holster.data.vertices:
@@ -6427,9 +6421,9 @@ def fit_drop_leg_holster_to_character(pants_obj, rig, side="Right", kit_blend=GE
         v.co = cen + ax_x * lx + ax_y * ly + ax_z * lz
     holster.data.update()
 
-    _push_mesh_outside_ref(holster, pants_obj, min_clear=0.0038)
+    _push_mesh_outside_ref(holster, pants_obj, min_clear=0.0025)
     _smart_unwrap(holster, angle_deg=66.0, margin=0.018)
-    bind_multi_bone_weights(holster, pants_obj, rig, smooth_iters=2, smooth_factor=0.45)
+    _bind_rigid_bone(holster, rig, b0)
     return holster
 
 
