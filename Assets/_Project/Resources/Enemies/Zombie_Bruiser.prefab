@@ -178,59 +178,19 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8182793694010572801, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+    - target: {fileID: -6006922280234955838, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
       propertyPath: m_RenderingLayerMask
       value: 2
       objectReference: {fileID: 0}
-    - target: {fileID: -8182793694010572801, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+    - target: {fileID: -6006922280234955838, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: -7186201329295305139, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0.05606446
-      objectReference: {fileID: 0}
-    - target: {fileID: -7186201329295305139, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0.015907578
-      objectReference: {fileID: 0}
-    - target: {fileID: -5090328718403006812, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+    - target: {fileID: -709647247771688809, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
       propertyPath: m_RenderingLayerMask
       value: 2
       objectReference: {fileID: 0}
-    - target: {fileID: -5090328718403006812, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
-      propertyPath: m_UpdateWhenOffscreen
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -3885999908657392102, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0.05606446
-      objectReference: {fileID: 0}
-    - target: {fileID: -3885999908657392102, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0.015907578
-      objectReference: {fileID: 0}
-    - target: {fileID: -2258156785425432614, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
-      propertyPath: m_RenderingLayerMask
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: -2258156785425432614, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
-      propertyPath: m_UpdateWhenOffscreen
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -412776800678589331, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0.012187819
-      objectReference: {fileID: 0}
-    - target: {fileID: -412776800678589331, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0.015204301
-      objectReference: {fileID: 0}
-    - target: {fileID: 798224519325655703, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
-      propertyPath: m_RenderingLayerMask
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 798224519325655703, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+    - target: {fileID: -709647247771688809, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
@@ -238,11 +198,35 @@ PrefabInstance:
       propertyPath: m_Name
       value: Char_Zombie_Bruiser
       objectReference: {fileID: 0}
-    - target: {fileID: 4435846715796483895, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+    - target: {fileID: 4742473837712756890, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+      propertyPath: m_Size
+      value: 2.116006
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+      propertyPath: m_LocalReferencePoint.x
+      value: 0.005170554
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+      propertyPath: m_LocalReferencePoint.y
+      value: 0.9210278
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+      propertyPath: m_LODs.Array.data[0].screenRelativeHeight
+      value: 0.14
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+      propertyPath: m_LODs.Array.data[1].screenRelativeHeight
+      value: 0.055
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+      propertyPath: m_LODs.Array.data[2].screenRelativeHeight
+      value: 0.008
+      objectReference: {fileID: 0}
+    - target: {fileID: 5103888809622333316, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
       propertyPath: m_RenderingLayerMask
       value: 2
       objectReference: {fileID: 0}
-    - target: {fileID: 4435846715796483895, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+    - target: {fileID: 5103888809622333316, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
@@ -254,21 +238,13 @@ PrefabInstance:
       propertyPath: m_ApplyRootMotion
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 7836635583562518593, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+    - target: {fileID: 6507910851208566328, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
       propertyPath: m_RenderingLayerMask
       value: 2
       objectReference: {fileID: 0}
-    - target: {fileID: 7836635583562518593, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
+    - target: {fileID: 6507910851208566328, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 8150980623197019883, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0.012187819
-      objectReference: {fileID: 0}
-    - target: {fileID: 8150980623197019883, guid: bf02d7c4211f99a42bcc46b36f03be40, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0.015204301
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

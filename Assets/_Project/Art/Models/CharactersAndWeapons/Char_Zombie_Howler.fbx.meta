@@ -162,6 +162,161 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Bruiser_Hair
+    second: {fileID: 2100000, guid: c9b5704cd7ed39e44a57f51f012de6f6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Bruiser_Head
+    second: {fileID: 2100000, guid: fe3e0f1e08a3b3144b8a67d95c688c9a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Bruiser_Outfit
+    second: {fileID: 2100000, guid: dc733dcb50dcb4c46b2dee3f8fa676aa, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Crawler_Hair
+    second: {fileID: 2100000, guid: 69433ca19f9579e4ea9aef08a58b7aa9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Crawler_Head
+    second: {fileID: 2100000, guid: 4d8a239317e9cb3419d7fd709ecc343c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Crawler_Outfit
+    second: {fileID: 2100000, guid: 5517bec735ae4b84f8f079ce126e160e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Howler_Hair
+    second: {fileID: 2100000, guid: eee54be47713e924c97b7d11778a70bf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Howler_Head
+    second: {fileID: 2100000, guid: c9a03ab1a4f9a164d8c22b9a6c05dfc2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Howler_Outfit
+    second: {fileID: 2100000, guid: 0ad4e27b2b24040419235ddd0f3aecd1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RiotVisor
+    second: {fileID: 2100000, guid: 513c81ccc1704664abf7de40d88ea51f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Riot_Hair
+    second: {fileID: 2100000, guid: 4b8cdf19c3f1d384f9d3240c33eb9e85, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Riot_Head
+    second: {fileID: 2100000, guid: 8f9d928780a704b4e91dffa72cacf6af, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Riot_Outfit
+    second: {fileID: 2100000, guid: c737736fbbd5af541ae0dbf2b4496e01, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RunnerF_Hair
+    second: {fileID: 2100000, guid: 52d7ac1da40b45240bd3d59c680eee0a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RunnerF_Head
+    second: {fileID: 2100000, guid: 6e4165e6f9dbfeb458c43badf24cb7bb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RunnerF_Outfit
+    second: {fileID: 2100000, guid: c070abf8e6f601b4f99e2989b118547c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RunnerM_Hair
+    second: {fileID: 2100000, guid: e0a6acbcab9960c4d981e94790b10e5e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RunnerM_Head
+    second: {fileID: 2100000, guid: ff73b02c762834541930bd49c424c0ad, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RunnerM_Outfit
+    second: {fileID: 2100000, guid: c89a44d69e43e07469ab72eec971fa7c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_WalkerF_A_Hair
+    second: {fileID: 2100000, guid: 2f421994d5c63164fb87a8a4891fbdb1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_WalkerF_A_Head
+    second: {fileID: 2100000, guid: 6b929b60742cabe459ee4b88991b94d8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_WalkerF_A_Outfit
+    second: {fileID: 2100000, guid: 48e7492877b339d4cafe43b357318ad6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_WalkerM_A_Hair
+    second: {fileID: 2100000, guid: c65bbd03b88888e4caa31b8d1e67a1be, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_WalkerM_A_Head
+    second: {fileID: 2100000, guid: b4bb53105dcbb864e9b74c9dd8e76f88, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_WalkerM_A_Outfit
+    second: {fileID: 2100000, guid: 6310d1202c5b3e14497e18a3f9aed5c0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_WalkerM_B_Hair
+    second: {fileID: 2100000, guid: 1ad910dd947e70c4e9b74aa3dea3a32e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_WalkerM_B_Head
+    second: {fileID: 2100000, guid: 73a9f9b3ec190fa44bf5f722f9b5cbc0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_WalkerM_B_Outfit
+    second: {fileID: 2100000, guid: 425ce587540d86942b9302045fff022d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Zombie_Eye
+    second: {fileID: 2100000, guid: b149cb03beab12e49bdddd28aae9e379, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Zombie_Teeth
+    second: {fileID: 2100000, guid: 74a984119c5a441419761b1cda7d82b3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Zombie_Tongue
+    second: {fileID: 2100000, guid: 5f32fd9fb047fc74f955b10b8643d818, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_Char_Zombie_BootLeather
     second: {fileID: 2100000, guid: c40f7b7f4a919a546ac6701c8ed44eec, type: 2}
   - first:
@@ -348,7 +503,10 @@ ModelImporter:
     clipAnimations: []
     isReadable: 0
   meshes:
-    lODScreenPercentages: []
+    lODScreenPercentages:
+    - 0.25
+    - 0.125
+    - 0.01
     globalScale: 1
     meshCompression: 0
     addColliders: 0
@@ -400,23 +558,23 @@ ModelImporter:
     normalSmoothingSource: 0
     calculateBlendshapeNormalsDeltaFromImportedNormals: 0
   referencedClips: []
-  importAnimation: 1
+  importAnimation: 0
   humanDescription:
     serializedVersion: 3
     human: []
     skeleton: []
-    armTwist: 0.5
-    foreArmTwist: 0.5
-    upperLegTwist: 0.5
-    legTwist: 0.5
-    armStretch: 0.05
-    legStretch: 0.05
+    armTwist: 0
+    foreArmTwist: 0
+    upperLegTwist: 0
+    legTwist: 0
+    armStretch: 0
+    legStretch: 0
     feetSpacing: 0
-    globalScale: 1
+    globalScale: 0
     rootMotionBoneName: 
     hasTranslationDoF: 0
     hasExtraRoot: 0
-    skeletonHasParents: 1
+    skeletonHasParents: 0
   lastHumanDescriptionAvatarSource: {instanceID: 0}
   autoGenerateAvatarMappingIfUnspecified: 1
   animationType: 3
