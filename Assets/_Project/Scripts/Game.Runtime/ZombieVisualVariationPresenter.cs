@@ -59,7 +59,7 @@ namespace ZSE.Game.Runtime
             }
 
             _activeUseCrouchedBase = profile.UseCrouchedAmbushPosture;
-            _hasDedicatedArchetypeMesh = HasDedicatedArchetypeMesh(visualRoot, profile.Archetype);
+            _hasDedicatedArchetypeMesh = DetectDedicatedArchetypeMesh(visualRoot, profile.Archetype);
 
             if (animator != _boundAnimator || (animator != null && _headBone == null))
             {
@@ -306,7 +306,7 @@ namespace ZSE.Game.Runtime
             return -1;
         }
 
-        private static bool HasDedicatedArchetypeMesh(Transform visualRoot, EnemyArchetype archetype)
+        private static bool DetectDedicatedArchetypeMesh(Transform visualRoot, EnemyArchetype archetype)
         {
             if (visualRoot == null)
             {
