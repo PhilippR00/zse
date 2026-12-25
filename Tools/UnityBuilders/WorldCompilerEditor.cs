@@ -6878,11 +6878,12 @@ public static class WorldCompilerEditor
             if (IsLocalBoxBlockedByDoorsOrStairs(box, doors, stairCenters, doorHalfWidth: dw, doorHalfDepth: dd))
                 return false;
 
-            // Keep loot crates clear of stairwell bottomEntryCell / topLandingCell borders so entry corridors stay >= 1.45m wide!
-            if (stairEntryCenters != null && stairEntryCenters.Count > 0)
+            // Keep loot crates clear of stairwell bottomEntryCell / topLandingCell borders in the strict pass,
+            // while allowing fallback wall-snapping in compact rooms so Check N wall-snapping (<= 0.75m) never regresses!
+            if (strictDoor && stairEntryCenters != null && stairEntryCenters.Count > 0)
             {
                 float halfCell = cs * 0.5f;
-                float minEntryEdgeGap = strictDoor ? 1.45f : 1.05f;
+                const float minEntryEdgeGap = 1.45f;
                 for (int si = 0; si < stairEntryCenters.Count; si++)
                 {
                     Vector3 ec = stairEntryCenters[si];
@@ -18490,7 +18491,16 @@ public static class WorldCompilerEditor
         var bal = (Dictionary<string, object>)world["balancing"];
         var horde = (Dictionary<string, object>)bal["hordeSpawnConfig"];
         GameObject walkerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Zombie_Walker.prefab");
+        GameObject walkerMaleAPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Zombie_Walker_MaleA.prefab");
+        GameObject walkerFemaleAPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Zombie_Walker_FemaleA.prefab");
+        GameObject walkerMaleBPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Zombie_Walker_MaleB.prefab");
         GameObject runnerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Zombie_Runner.prefab");
+        GameObject runnerMalePrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Zombie_Runner_Male.prefab");
+        GameObject runnerFemalePrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Zombie_Runner_Female.prefab");
+        GameObject howlerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Zombie_Howler.prefab");
+        GameObject riotPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Zombie_Riot.prefab");
+        GameObject crawlerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Zombie_Crawler.prefab");
+        GameObject bruiserPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Zombie_Bruiser.prefab");
         GameObject supplyCratePrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Interactables/LootCrate_Supply.prefab");
         GameObject medCratePrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Interactables/LootCrate_Med.prefab");
         GameObject techCratePrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Interactables/LootCrate_Tech.prefab");
@@ -18507,11 +18517,25 @@ public static class WorldCompilerEditor
         so.FindProperty("_hordeMinSize").intValue = Int(horde["minSize"]);
         so.FindProperty("_hordeMaxSize").intValue = Int(horde["maxSize"]);
         so.FindProperty("_hordeWalkerRatio").floatValue = Num(horde["walkerRatio"]);
-        so.FindProperty("_walkerPrefab").objectReferenceValue = walkerPrefab;
-        so.FindProperty("_runnerPrefab").objectReferenceValue = runnerPrefab;
-        so.FindProperty("_supplyCratePrefab").objectReferenceValue = supplyCratePrefab;
-        so.FindProperty("_medCratePrefab").objectReferenceValue = medCratePrefab;
-        so.FindProperty("_techCratePrefab").objectReferenceValue = techCratePrefab;
+        void SetRefIfProp(string propName, UnityEngine.Object val)
+        {
+            SerializedProperty sp = so.FindProperty(propName);
+            if (sp != null && val != null) sp.objectReferenceValue = val;
+        }
+        SetRefIfProp("_walkerPrefab", walkerPrefab);
+        SetRefIfProp("_walkerMaleAPrefab", walkerMaleAPrefab);
+        SetRefIfProp("_walkerFemaleAPrefab", walkerFemaleAPrefab);
+        SetRefIfProp("_walkerMaleBPrefab", walkerMaleBPrefab);
+        SetRefIfProp("_runnerPrefab", runnerPrefab);
+        SetRefIfProp("_runnerMalePrefab", runnerMalePrefab);
+        SetRefIfProp("_runnerFemalePrefab", runnerFemalePrefab);
+        SetRefIfProp("_howlerPrefab", howlerPrefab);
+        SetRefIfProp("_riotPrefab", riotPrefab);
+        SetRefIfProp("_crawlerPrefab", crawlerPrefab);
+        SetRefIfProp("_bruiserPrefab", bruiserPrefab);
+        SetRefIfProp("_supplyCratePrefab", supplyCratePrefab);
+        SetRefIfProp("_medCratePrefab", medCratePrefab);
+        SetRefIfProp("_techCratePrefab", techCratePrefab);
 
         SerializedProperty spawnsProp = so.FindProperty("_playerSpawns");
         spawnsProp.ClearArray();
@@ -18594,11 +18618,13 @@ public static class WorldCompilerEditor
             so.FindProperty("_raidSpawnPosition").vector3Value = defaultSpawnPos;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            // BUG-048 safety net: place PlayerRig at _raidSpawnPosition instead of (0,0,0) under perimeter terrain.
+            // BUG-048 / BUG-051 safety net: place PlayerRig so CharacterController feet sit flush above terrain at spawn.
             GameObject playerRig = GameObject.Find("PlayerRig");
             if (playerRig != null)
             {
-                playerRig.transform.SetPositionAndRotation(defaultSpawnPos, Quaternion.Euler(0f, defaultSpawnYaw, 0f));
+                CharacterController cc = playerRig.GetComponent<CharacterController>();
+                float capsuleCenterH = cc != null ? Mathf.Max(0f, (cc.height * 0.5f) + cc.skinWidth - cc.center.y) : 1.08f;
+                playerRig.transform.SetPositionAndRotation(defaultSpawnPos + Vector3.up * capsuleCenterH, Quaternion.Euler(0f, defaultSpawnYaw, 0f));
                 EditorUtility.SetDirty(playerRig.transform);
             }
         }
