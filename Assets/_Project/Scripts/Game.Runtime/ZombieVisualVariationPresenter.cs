@@ -152,7 +152,7 @@ namespace ZSE.Game.Runtime
 
                     targetPos = new Vector3(
                         baseLocalPos.x,
-                        baseLocalPos.y - 0.16f,
+                        baseLocalPos.y - 0.14f,
                         baseLocalPos.z);
                     break;
                 }
@@ -173,7 +173,7 @@ namespace ZSE.Game.Runtime
                     {
                         targetPos = new Vector3(
                             baseLocalPos.x,
-                            baseLocalPos.y - 0.16f,
+                            baseLocalPos.y - 0.14f,
                             baseLocalPos.z);
                     }
                     else if (_activeUseCrouchedBase)
@@ -230,9 +230,9 @@ namespace ZSE.Game.Runtime
             {
                 if (_spineBone != null)
                 {
-                    _spineBone.rotation = Quaternion.AngleAxis(14f, charRight) * _spineBone.rotation;
+                    _spineBone.rotation = Quaternion.AngleAxis(6f, charRight) * _spineBone.rotation;
                 }
-                _headBone.rotation = Quaternion.AngleAxis(-10f, charRight) * _headBone.rotation;
+                _headBone.rotation = Quaternion.AngleAxis(-5f, charRight) * _headBone.rotation;
                 if (_leftUpperLegBone != null)
                 {
                     _leftUpperLegBone.rotation = Quaternion.AngleAxis(-20f, charRight) * _leftUpperLegBone.rotation;
