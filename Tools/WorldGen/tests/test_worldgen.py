@@ -1470,6 +1470,55 @@ class TestWorldGenPipeline(unittest.TestCase):
                             f"{sector_dir.name}/{bid}: fitted terrace intrudes past lotPolygon fence!",
                         )
 
+    def test_all_six_sectors_terrain_slopes_and_contract_visit_pois(self):
+        """Closes Sector 02-06 blindspots: validates terrain/slopes for all 6 sectors and all 22 VisitPoi contract targets."""
+        maps_root = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps"
+        all_sectors = (
+            "sector_01_lindenstrasse",
+            "sector_02_altstadt",
+            "sector_03_klaerwerk",
+            "sector_04_klinik",
+            "sector_05_bahnhof",
+            "sector_06_chemiepark",
+        )
+        pois_by_sector: dict[str, list[str]] = {}
+        for sector_id in all_sectors:
+            world_json = maps_root / sector_id / "world_master.json"
+            self.assertTrue(world_json.exists(), f"Missing {world_json}")
+            res = vw.validate_world(world_json, check_terrain=True)
+            self.assertTrue(res["passed"], f"{sector_id} failed validation: {res['errors']}")
+            self.assertEqual(res["warnings"], [], f"{sector_id} unexpected warnings: {res['warnings']}")
+            terrain_stats = res["stats"]["terrain"]
+            self.assertLessEqual(terrain_stats["maxPoiPadDeltaMeters"], 0.01, f"{sector_id}: maxPoiPadDeltaMeters > 0.01")
+            self.assertLess(terrain_stats["maxRoadSlopeDeg"], 32.0, f"{sector_id}: maxRoadSlopeDeg >= 32.0")
+            self.assertLessEqual(terrain_stats["maxRoadCrossSlopeDeg"], 3.0, f"{sector_id}: maxRoadCrossSlopeDeg > 3.0")
+            self.assertLessEqual(terrain_stats["maxPavedZoneSlopeDeg"], 12.0, f"{sector_id}: maxPavedZoneSlopeDeg > 12.0")
+
+            world_data = json.loads(world_json.read_text(encoding="utf-8"))
+            pois_by_sector[sector_id] = [poi["id"] for poi in world_data.get("pois", [])]
+
+        contracts_path = REPO_ROOT / "Assets" / "_Project" / "Data" / "contracts.json"
+        self.assertTrue(contracts_path.exists(), f"Missing {contracts_path}")
+        contracts_data = json.loads(contracts_path.read_text(encoding="utf-8"))
+
+        visit_poi_objectives = []
+        for group_key in ("storyContracts", "repeatableTemplates"):
+            for entry in contracts_data.get(group_key, []):
+                entry_id = entry.get("contractId") or entry.get("templateId") or "<unknown>"
+                for obj in entry.get("objectives", []):
+                    if obj.get("type") == "VisitPoi":
+                        visit_poi_objectives.append((entry_id, obj.get("sectorId", ""), obj.get("targetId", "")))
+
+        self.assertEqual(len(visit_poi_objectives), 22, f"Expected 22 VisitPoi objectives in contracts.json, got {len(visit_poi_objectives)}")
+        for entry_id, sector_id, target_id in visit_poi_objectives:
+            self.assertIn(sector_id, pois_by_sector, f"{entry_id}: unknown VisitPoi sectorId '{sector_id}'")
+            matches = [pid for pid in pois_by_sector[sector_id] if pid == target_id]
+            self.assertEqual(
+                len(matches),
+                1,
+                f"{entry_id}: VisitPoi target '{target_id}' expected uniquely (1x) in {sector_id}/world_master.json, found {len(matches)}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

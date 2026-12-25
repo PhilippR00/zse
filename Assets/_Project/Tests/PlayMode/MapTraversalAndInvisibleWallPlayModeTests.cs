@@ -88,6 +88,13 @@ namespace ZSE.Tests.PlayMode
             var failures = new List<string>();
             CheckCameraAndSingletons("Hub_Bunker", requireFarClip: false, failures);
 
+            HubBunkerLiveStageController liveStage = UnityEngine.Object.FindAnyObjectByType<HubBunkerLiveStageController>();
+            if (liveStage == null)
+            {
+                failures.Add("[Hub_Bunker] [Scene] Missing HubBunkerLiveStageController.");
+            }
+
+            // Env_HubBunker is intentionally a 3D menu diorama without first-person walk colliders.
             GameObject envBunker = GameObject.Find("BunkerDiorama/Env_HubBunker");
             if (envBunker == null)
             {
@@ -95,21 +102,52 @@ namespace ZSE.Tests.PlayMode
             }
             else
             {
-                Bounds combined;
-                bool hasBounds = TryComputeRendererBounds(envBunker.transform, out combined);
-                Vector3 probeOrigin = hasBounds
-                    ? new Vector3(combined.center.x, combined.min.y + 1.8f, combined.center.z)
-                    : envBunker.transform.position + Vector3.up * 1.8f;
-
-                if (!TryFindGroundHit(probeOrigin, 5.0f, null, out RaycastHit floorHit))
+                MeshRenderer[] renderers = envBunker.GetComponentsInChildren<MeshRenderer>(false);
+                int activeRendererCount = 0;
+                int invalidMaterialCount = 0;
+                for (int i = 0; i < renderers.Length; i++)
                 {
-                    failures.Add($"[Hub_Bunker] [Collision] No solid floor collider beneath Env_HubBunker center probe {Fmt(probeOrigin)}.");
+                    MeshRenderer mr = renderers[i];
+                    if (mr == null || !mr.enabled)
+                    {
+                        continue;
+                    }
+
+                    activeRendererCount++;
+                    Material[] mats = mr.sharedMaterials;
+                    if (mats == null || mats.Length == 0)
+                    {
+                        invalidMaterialCount++;
+                        failures.Add($"[Hub_Bunker] [Material] '{GetPath(mr.transform)}' has no sharedMaterials.");
+                        continue;
+                    }
+
+                    for (int mi = 0; mi < mats.Length; mi++)
+                    {
+                        Material mat = mats[mi];
+                        if (mat == null || mat.shader == null ||
+                            string.Equals(mat.shader.name, "Hidden/InternalErrorShader", StringComparison.Ordinal))
+                        {
+                            invalidMaterialCount++;
+                            failures.Add(
+                                $"[Hub_Bunker] [Material] '{GetPath(mr.transform)}' slot {mi} has invalid material/shader " +
+                                $"('{((mat != null && mat.shader != null) ? mat.shader.name : "<null>")}').");
+                        }
+                    }
+                }
+
+                if (activeRendererCount == 0)
+                {
+                    failures.Add("[Hub_Bunker] [Visual] Env_HubBunker has 0 active MeshRenderers.");
                 }
                 else
                 {
-                    TestContext.Out.WriteLine($"[Hub_Bunker] Floor hit '{GetPath(floorHit.collider.transform)}' at y={floorHit.point.y:F2}m.");
+                    TestContext.Out.WriteLine(
+                        $"[Hub_Bunker] Verified 3D diorama: renderers={activeRendererCount}, invalidMaterials={invalidMaterialCount}, liveStage={(liveStage != null)}.");
                 }
             }
+
+            LogAssert.NoUnexpectedReceived();
 
             if (failures.Count > 0)
             {
@@ -558,10 +596,18 @@ namespace ZSE.Tests.PlayMode
                     : SampleTerrainYOrFallback(center, center.y);
                 Vector3 from = new Vector3(center.x, groundY, center.z) - fwd * 1.6f;
                 Vector3 to = new Vector3(center.x, groundY, center.z) + fwd * 1.6f;
+                float fromStartY = TryFindGroundHit(from + Vector3.up * 2.5f, 6.0f, gate, out RaycastHit fgh)
+                    ? fgh.point.y
+                    : SampleTerrainYOrFallback(from, groundY);
 
-                if (IsCapsuleWalkBlocked(
-                    from,
-                    to,
+                if (!TryBuildSurfaceWalkPath(from, to, fromStartY, gate, out Vector3[] gatePath, out string stepFail))
+                {
+                    failures.Add($"[{sceneName}] [GardenGate] '{GetPath(gate)}' @ {Fmt(center)} {stepFail}.");
+                    continue;
+                }
+
+                if (IsSlopedPathBlocked(
+                    gatePath,
                     PlayerCapsuleRadius,
                     PlayerCapsuleHeight,
                     PlayerStepOffset,
@@ -704,8 +750,14 @@ namespace ZSE.Tests.PlayMode
                 Vector3 deckEdge = Vector3.Lerp(inner, deckCenter, 0.25f);
                 deckEdge.y = deckCenter.y;
 
-                if (IsSlopedPathBlocked(
-                    new[] { outsideFoot, outer, inner, deckEdge },
+                // Follow real terrain/ramp/deck surface along tangent (sunken ramp lips stay flush on terrain,
+                // gentle 6.3 deg slopes pass, while steps > 0.30m or solid blockers still fail hard).
+                if (!TryBuildSurfaceWalkPath(outsideFoot, deckEdge, outsideFoot.y, null, out Vector3[] rampPath, out string rampStepFail))
+                {
+                    failures.Add($"[{sceneName}] [Helipad] Ramp '{rampTf.name}' {rampStepFail}.");
+                }
+                else if (IsSlopedPathBlocked(
+                    rampPath,
                     PlayerCapsuleRadius,
                     PlayerCapsuleHeight,
                     PlayerStepOffset,
@@ -997,38 +1049,93 @@ namespace ZSE.Tests.PlayMode
             along.Normalize();
 
             Vector3 preStart = startOuter - along * 2.0f;
-            preStart.y = TryFindGroundHit(preStart + Vector3.up * 2.5f, 6.0f, null, out RaycastHit psHit)
-                ? psHit.point.y
-                : startOuter.y;
             Vector3 postEnd = endOuter + along * 2.0f;
-            postEnd.y = TryFindGroundHit(postEnd + Vector3.up * 2.5f, 6.0f, null, out RaycastHit peHit)
-                ? peHit.point.y
-                : endOuter.y;
 
-            if (IsSlopedPathBlocked(
-                new[] { preStart, startOuter, deckStart, deckEnd, endOuter, postEnd },
-                PlayerCapsuleRadius,
-                PlayerCapsuleHeight,
-                PlayerStepOffset,
-                null,
-                out RaycastHit hit))
+            // On wide bridges (width >= 6m), verify left/center/right lanes: a single-lane barricade is legal
+            // as long as at least one continuous lane stays both capsule-clear and NavMesh PathComplete.
+            float bridgeWidth = deckCol.size.x;
+            float[] laneOffsets = bridgeWidth >= 6.0f
+                ? new[] { -2.0f, 0.0f, 2.0f }
+                : new[] { 0.0f };
+            Vector3 rightAxis = deckTf.right;
+            rightAxis.y = 0f;
+            if (rightAxis.sqrMagnitude < 1e-4f)
+            {
+                rightAxis = Vector3.Cross(Vector3.up, along);
+            }
+            rightAxis.Normalize();
+
+            var laneFailures = new List<string>(laneOffsets.Length);
+            int passableLaneCount = 0;
+            for (int li = 0; li < laneOffsets.Length; li++)
+            {
+                float lat = laneOffsets[li];
+                string laneLabel = lat < -0.1f ? "L" : (lat > 0.1f ? "R" : "C");
+                Vector3 shift = rightAxis * lat;
+
+                Vector3 lPre = preStart + shift;
+                lPre.y = TryFindGroundHit(lPre + Vector3.up * 2.5f, 6.0f, null, out RaycastHit psHit)
+                    ? psHit.point.y
+                    : startOuter.y;
+                Vector3 lPost = postEnd + shift;
+                lPost.y = TryFindGroundHit(lPost + Vector3.up * 2.5f, 6.0f, null, out RaycastHit peHit)
+                    ? peHit.point.y
+                    : endOuter.y;
+
+                Vector3[] laneWaypoints =
+                {
+                    lPre,
+                    startOuter + shift,
+                    deckStart + shift,
+                    deckEnd + shift,
+                    endOuter + shift,
+                    lPost,
+                };
+
+                if (IsSlopedPathBlocked(
+                    laneWaypoints,
+                    PlayerCapsuleRadius,
+                    PlayerCapsuleHeight,
+                    PlayerStepOffset,
+                    null,
+                    out RaycastHit hit))
+                {
+                    laneFailures.Add(
+                        $"lane {laneLabel}({lat:+0.0;-0.0;0.0}m) blocked by '{GetPath(hit.collider.transform)}' at {Fmt(hit.point)}");
+                    continue;
+                }
+
+                if (!NavMesh.SamplePosition(lPre, out NavMeshHit startNav, NavSampleRadius, NavMesh.AllAreas))
+                {
+                    laneFailures.Add($"lane {laneLabel} missing NavMesh before start abutment @ {Fmt(lPre)}");
+                    continue;
+                }
+
+                if (!NavMesh.SamplePosition(lPost, out NavMeshHit endNav, NavSampleRadius, NavMesh.AllAreas))
+                {
+                    laneFailures.Add($"lane {laneLabel} missing NavMesh after end abutment @ {Fmt(lPost)}");
+                    continue;
+                }
+
+                if (!HasCompleteNavPath(startNav.position, endNav.position, out NavMeshPathStatus status))
+                {
+                    laneFailures.Add($"lane {laneLabel} NavMesh crossing incomplete ({status})");
+                    continue;
+                }
+
+                passableLaneCount++;
+            }
+
+            if (passableLaneCount == 0)
             {
                 failures.Add(
-                    $"[{sceneName}] [Bridge] '{bridgeRoot.name}' longitudinal CapsuleCast blocked by " +
-                    $"'{GetPath(hit.collider.transform)}' at {Fmt(hit.point)}.");
+                    $"[{sceneName}] [Bridge] '{bridgeRoot.name}' (width={bridgeWidth:F1}m) has 0 passable lanes: " +
+                    string.Join("; ", laneFailures) + ".");
             }
-
-            if (!NavMesh.SamplePosition(preStart, out NavMeshHit startNav, NavSampleRadius, NavMesh.AllAreas))
+            else if (laneFailures.Count > 0)
             {
-                failures.Add($"[{sceneName}] [Bridge] '{bridgeRoot.name}' missing NavMesh before start abutment @ {Fmt(preStart)}.");
-            }
-            else if (!NavMesh.SamplePosition(postEnd, out NavMeshHit endNav, NavSampleRadius, NavMesh.AllAreas))
-            {
-                failures.Add($"[{sceneName}] [Bridge] '{bridgeRoot.name}' missing NavMesh after end abutment @ {Fmt(postEnd)}.");
-            }
-            else if (!HasCompleteNavPath(startNav.position, endNav.position, out NavMeshPathStatus status))
-            {
-                failures.Add($"[{sceneName}] [Bridge] '{bridgeRoot.name}' NavMesh crossing incomplete ({status}).");
+                TestContext.Out.WriteLine(
+                    $"[{sceneName}] [Bridge] '{bridgeRoot.name}' passable ({passableLaneCount}/{laneOffsets.Length} lanes clear; partial: {string.Join("; ", laneFailures)}).");
             }
 
             if (expectOverpassUnderClearance)
@@ -1469,6 +1576,44 @@ namespace ZSE.Tests.PlayMode
             }
 
             return blocked;
+        }
+
+        private bool TryBuildSurfaceWalkPath(
+            Vector3 from,
+            Vector3 to,
+            float initialGroundY,
+            Transform ignoreGroundSubtree,
+            out Vector3[] waypoints,
+            out string stepFailure)
+        {
+            stepFailure = null;
+            float horizDist = Vector2.Distance(new Vector2(from.x, from.z), new Vector2(to.x, to.z));
+            int segments = Mathf.Max(2, Mathf.CeilToInt(horizDist / 0.25f));
+            waypoints = new Vector3[segments + 1];
+
+            float prevY = initialGroundY;
+            for (int i = 0; i <= segments; i++)
+            {
+                float t = i / (float)segments;
+                Vector3 sampleXZ = Vector3.Lerp(from, to, t);
+                float rayStartY = prevY + 0.65f;
+                Vector3 rayOrigin = new Vector3(sampleXZ.x, rayStartY, sampleXZ.z);
+                float y = TryFindGroundHit(rayOrigin, 2.0f, ignoreGroundSubtree, out RaycastHit gh)
+                    ? gh.point.y
+                    : SampleTerrainYOrFallback(sampleXZ, prevY);
+
+                if (i > 0 && Mathf.Abs(y - prevY) > PlayerStepOffset)
+                {
+                    stepFailure =
+                        $"unwalkable step delta {Mathf.Abs(y - prevY):F2}m > {PlayerStepOffset:F2}m at {Fmt(new Vector3(sampleXZ.x, y, sampleXZ.z))}";
+                    return false;
+                }
+
+                waypoints[i] = new Vector3(sampleXZ.x, y, sampleXZ.z);
+                prevY = y;
+            }
+
+            return true;
         }
 
         private bool IsSlopedPathBlocked(

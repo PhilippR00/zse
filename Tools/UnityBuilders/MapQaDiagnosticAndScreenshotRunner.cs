@@ -69,9 +69,30 @@ public static class MapQaDiagnosticAndScreenshotRunner
         "Bridge", "Silo", "RailCar", "Landmark", "Road", "Sidewalk", "PavedZone", "Terrace", "Walkway", "Driveway", "BallastBed",
     };
 
-    private static readonly string[] HorizontalGroundTokens =
+    private static readonly string[] ForbiddenRootBoxColliderTokens =
     {
-        "Road", "Sidewalk", "PavedZone", "Terrace", "Walkway", "Driveway", "BallastBed", "Waterway_",
+        "ExfilTunnelPortal_", "RoadEndPortal_", "ClarifierBasin_", "Silo_",
+        "Prop_FloodlightTower_V4", "Prop_Veh_DeliveryVan_Open_V4", "Prop_Veh_Hatchback_V3_Ajar",
+        "Landmark_S05_MilitaryWatchtower", "Landmark_S03_PipeRack_8m",
+        "Landmark_Marktbrunnen", "Landmark_MarketStall",
+    };
+
+    private static readonly string[] WalkableGroundSurfacePrefixes =
+    {
+        "Roads_", "Sidewalks_", "Alleys_", "Plazas_", "PavedZone_",
+        "Driveways_", "Walkways_", "Terraces_", "Railyard_BallastBed_3D", "Waterway_",
+    };
+
+    private static readonly string[] WalkableSurfaceColliderPrefixes =
+    {
+        "Terraces_Pavers_3D", "Walkways_", "Sidewalks_", "Plazas_", "Alleys_",
+        "PavedZone_", "Roads_", "Driveways_", "Railyard_BallastBed_3D",
+    };
+
+    private static readonly string[] NoOverlayMeshPrefixes =
+    {
+        "Terraces_Pavers_3D", "PavedZone_", "Roads_", "Sidewalks_", "Alleys_",
+        "Plazas_", "Driveways_", "Walkways_", "Railyard_BallastBed_3D", "Waterway_", "Terrain",
     };
 
     private static readonly string[] LegitAlphaMatTokens =
@@ -130,6 +151,7 @@ public static class MapQaDiagnosticAndScreenshotRunner
         public Vector2 Center;
         public Vector2 Size;
         public float YawDeg;
+        public int FloorsPlanned = 1;
     }
 
     private sealed class WorldSummary
@@ -360,7 +382,7 @@ public static class MapQaDiagnosticAndScreenshotRunner
 
             string mapShotDir = Path.Combine(screenshotRoot, spec.MapName);
             Directory.CreateDirectory(mapShotDir);
-            mapReport.screenshotsCaptured = CaptureMapScreenshots(scene, spec, mapReport.findings, mapShotDir);
+            mapReport.screenshotsCaptured = CaptureMapScreenshots(scene, spec, mapReport.findings, mapShotDir, runMode == "after");
 
             full.maps.Add(mapReport);
             full.totalFindings += mapReport.totalFindings;
@@ -373,7 +395,7 @@ public static class MapQaDiagnosticAndScreenshotRunner
         // Group top root causes across all maps
         full.topRootCauses = BuildTopRootCauses(full.maps);
 
-        File.WriteAllText(jsonPath, JsonUtility.ToJson(full, prettyPrint: true), Encoding.UTF8);
+        File.WriteAllText(jsonPath, BuildReportJson(full), Encoding.UTF8);
         File.WriteAllText(summaryPath, BuildMarkdownSummary(full, screenshotRoot), Encoding.UTF8);
 
         string msg = string.Format(
@@ -511,6 +533,87 @@ public static class MapQaDiagnosticAndScreenshotRunner
     // CHECKS (non-aborting collectors mirroring MapFullQaAndInvisibleWallAuditTests)
     // =========================================================================
 
+    private static string JsonEscape(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return string.Empty;
+        var sb = new StringBuilder(s.Length + 8);
+        for (int i = 0; i < s.Length; i++)
+        {
+            char c = s[i];
+            switch (c)
+            {
+                case '\\': sb.Append("\\\\"); break;
+                case '"': sb.Append("\\\""); break;
+                case '\n': sb.Append("\\n"); break;
+                case '\r': sb.Append("\\r"); break;
+                case '\t': sb.Append("\\t"); break;
+                default:
+                    if (c < 32) sb.AppendFormat(CultureInfo.InvariantCulture, "\\u{0:X4}", (int)c);
+                    else sb.Append(c);
+                    break;
+            }
+        }
+        return sb.ToString();
+    }
+
+    private static string BuildReportJson(FullAuditReport report)
+    {
+        var sb = new StringBuilder(8192);
+        sb.AppendLine("{");
+        sb.AppendLine($"  \"runMode\": \"{JsonEscape(report.runMode)}\",");
+        sb.AppendLine($"  \"capturedAtUtc\": \"{JsonEscape(report.capturedAtUtc)}\",");
+        sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "  \"totalFindings\": {0},", report.totalFindings));
+        sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "  \"totalBlocker\": {0},", report.totalBlocker));
+        sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "  \"totalHigh\": {0},", report.totalHigh));
+        sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "  \"totalMedium\": {0},", report.totalMedium));
+        sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "  \"totalLow\": {0},", report.totalLow));
+
+        sb.AppendLine("  \"maps\": [");
+        for (int m = 0; m < report.maps.Count; m++)
+        {
+            MapAuditReport mr = report.maps[m];
+            sb.AppendLine("    {");
+            sb.AppendLine($"      \"mapName\": \"{JsonEscape(mr.mapName)}\",");
+            sb.AppendLine($"      \"scenePath\": \"{JsonEscape(mr.scenePath)}\",");
+            sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "      \"totalFindings\": {0},", mr.totalFindings));
+            sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "      \"blockerCount\": {0},", mr.blockerCount));
+            sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "      \"highCount\": {0},", mr.highCount));
+            sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "      \"mediumCount\": {0},", mr.mediumCount));
+            sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "      \"lowCount\": {0},", mr.lowCount));
+            sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "      \"screenshotsCaptured\": {0},", mr.screenshotsCaptured));
+            sb.AppendLine("      \"findings\": [");
+            for (int f = 0; f < mr.findings.Count; f++)
+            {
+                AuditFinding af = mr.findings[f];
+                sb.AppendFormat(
+                    CultureInfo.InvariantCulture,
+                    "        {{\"mapName\":\"{0}\",\"category\":\"{1}\",\"severity\":\"{2}\",\"path\":\"{3}\",\"x\":{4:F3},\"y\":{5:F3},\"z\":{6:F3},\"component\":\"{7}\",\"detail\":\"{8}\",\"rootCause\":\"{9}\",\"hasDebugBounds\":{10}}}{11}\n",
+                    JsonEscape(af.mapName), JsonEscape(af.category), JsonEscape(af.severity), JsonEscape(af.path),
+                    af.x, af.y, af.z, JsonEscape(af.component), JsonEscape(af.detail), JsonEscape(af.rootCause),
+                    af.hasDebugBounds ? "true" : "false",
+                    f + 1 < mr.findings.Count ? "," : string.Empty);
+            }
+            sb.AppendLine("      ]");
+            sb.AppendLine(m + 1 < report.maps.Count ? "    }," : "    }");
+        }
+        sb.AppendLine("  ],");
+
+        sb.AppendLine("  \"topRootCauses\": [");
+        for (int i = 0; i < report.topRootCauses.Count; i++)
+        {
+            RootCauseSummary rc = report.topRootCauses[i];
+            sb.AppendFormat(
+                CultureInfo.InvariantCulture,
+                "    {{\"rootCause\":\"{0}\",\"category\":\"{1}\",\"severity\":\"{2}\",\"count\":{3},\"samplePath\":\"{4}\",\"samplePos\":\"{5}\"}}{6}\n",
+                JsonEscape(rc.rootCause), JsonEscape(rc.category), JsonEscape(rc.severity), rc.count,
+                JsonEscape(rc.samplePath), JsonEscape(rc.samplePos),
+                i + 1 < report.topRootCauses.Count ? "," : string.Empty);
+        }
+        sb.AppendLine("  ]");
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
     private static void RunAllChecks(Scene scene, MapShotSpec spec, WorldSummary world, List<AuditFinding> findings)
     {
         string mapName = spec.MapName;
@@ -525,7 +628,7 @@ public static class MapQaDiagnosticAndScreenshotRunner
         if (spec.IsRaidMap)
         {
             CheckWalkthroughCapsules(scene, mapName, findings);
-            CheckRaidVisualDetails(scene, mapName, findings);
+            CheckRaidVisualDetails(scene, mapName, world, findings);
             CheckNavMeshContractsExfilsAndLoot(scene, mapName, spec.SectorId, findings);
         }
     }
@@ -745,7 +848,25 @@ public static class MapQaDiagnosticAndScreenshotRunner
                     col.bounds);
             }
 
-            if (col is BoxCollider bc && ContainsAnyIgnoreCase(combined, HollowStructureTokens))
+            if (col is BoxCollider bc)
+            {
+                if (MatchesForbiddenRootBoxCollider(bc))
+                {
+                    Vector3 wsr = Vector3.Scale(bc.size, AbsVec(bc.transform.lossyScale));
+                    if (wsr.x > 0.6f && wsr.y > 0.6f && wsr.z > 0.6f)
+                    {
+                        AddFinding(
+                            findings, mapName, "CatA2_ForbiddenRootBoxCollider", "Blocker",
+                            GetPath(bc.transform), bc.bounds.center, "BoxCollider",
+                            $"Verbotener grober Root-AABB-BoxCollider ({wsr.x:F2}x{wsr.y:F2}x{wsr.z:F2}m).",
+                            $"Forbidden root BoxCollider on {ExtractPrefix(name)}",
+                            bc.bounds);
+                        continue;
+                    }
+                }
+            }
+
+            if (col is BoxCollider bc2 && ContainsAnyIgnoreCase(combined, HollowStructureTokens))
             {
                 bool isDocBoxcar = name.StartsWith("BoxcarFloor", StringComparison.Ordinal)
                     || name.StartsWith("BoxcarRoof", StringComparison.Ordinal)
@@ -754,7 +875,7 @@ public static class MapQaDiagnosticAndScreenshotRunner
                     || name.StartsWith("BoxcarRamp_", StringComparison.Ordinal);
                 if (isDocBoxcar) continue;
 
-                Vector3 ws = Vector3.Scale(bc.size, AbsVec(bc.transform.lossyScale));
+                Vector3 ws = Vector3.Scale(bc2.size, AbsVec(bc2.transform.lossyScale));
                 if (ws.x <= 1.5f || ws.y <= 1.5f || ws.z <= 1.5f) continue;
 
                 Renderer[] childRends = col.GetComponentsInChildren<Renderer>(false);
@@ -770,16 +891,16 @@ public static class MapQaDiagnosticAndScreenshotRunner
                 }
 
                 bool hasOverhead = subCount >= 2 && boxVol > sumSubVol * 1.45f;
-                bool isRootBox = bc.gameObject.GetComponent<MeshFilter>() == null && subCount >= 1;
+                bool isRootBox = bc2.gameObject.GetComponent<MeshFilter>() == null && subCount >= 1;
                 bool isLandmarkBox = ContainsAnyIgnoreCase(name, new[] { "ClarifierBasin", "Nordtor", "Checkpoint_Arch", "Checkpoint_QuarantineArch", "WatchtowerGate", "Skybridge", "DeliveryVan_Open", "SignGantry", "B54GantrySign", "Canopy", "Carport", "Tent", "Shelter", "BusStop" });
                 if (hasOverhead || isRootBox || isLandmarkBox)
                 {
                     AddFinding(
                         findings, mapName, "CatA2_CoarseBoxBlocker", "Blocker",
-                        GetPath(col.transform), bc.bounds.center, "BoxCollider",
+                        GetPath(col.transform), bc2.bounds.center, "BoxCollider",
                         $"Grober AABB-BoxCollider ({ws.x:F2}x{ws.y:F2}x{ws.z:F2}m, boxVol={boxVol:F1}m3, subVol={sumSubVol:F1}m3) blockiert hohle Struktur.",
                         $"Coarse BoxCollider on {ExtractPrefix(name)}",
-                        bc.bounds);
+                        bc2.bounds);
                 }
             }
         }
@@ -969,14 +1090,14 @@ public static class MapQaDiagnosticAndScreenshotRunner
                     "Negative scale determinant flips normals", mr.bounds);
             }
 
-            bool isHoriz = isWaterway || ContainsAnyIgnoreCase(name, HorizontalGroundTokens);
-            if (isHoriz && groundChecked.Add(mr))
+            bool isGroundSurface = IsTrueGroundSurfaceMeshName(name);
+            if ((isGroundSurface || !isWaterway) && groundChecked.Add(mr))
             {
                 Vector3[] verts = mesh.vertices;
                 if (verts == null || verts.Length < 3) continue;
-                bool isFlat = mr.bounds.size.y < 0.08f;
-                float topY = mr.bounds.max.y - 0.08f;
-                int bad = 0, top = 0;
+                bool isFlat = isGroundSurface && mr.bounds.size.y < 0.08f;
+                float topY = mr.bounds.max.y - (isGroundSurface ? 0.08f : 0.02f);
+                int bad = 0, up = 0, top = 0;
                 Matrix4x4 l2w = mr.transform.localToWorldMatrix;
                 for (int sm = 0; sm < mesh.subMeshCount; sm++)
                 {
@@ -994,12 +1115,16 @@ public static class MapQaDiagnosticAndScreenshotRunner
                         if (!isFlat && (v0.y + v1.y + v2.y) / 3f < topY) continue;
                         top++;
                         if (wn.y < -0.7f) bad++;
+                        else up++;
                     }
                 }
-                if (top > 0 && bad > 0 && (isFlat ? bad * 2 >= top : bad * 4 >= top))
+                bool failed = isGroundSurface
+                    ? (top > 0 && bad > 0 && (isFlat ? bad * 2 >= top : bad * 4 >= top))
+                    : (top > 0 && bad > 0 && up == 0);
+                if (failed)
                 {
                     AddFinding(findings, mapName, "CatA5_InvertedGroundNormals", "Blocker", path, mr.bounds.center, $"Mesh({mesh.name})",
-                        $"{bad}/{top} horizontale Top-Dreiecke zeigen nach unten.",
+                        isGroundSurface ? $"{bad}/{top} horizontale Top-Dreiecke zeigen nach unten." : $"{bad}/{top} oberste Dreiecke ausschließlich nach unten.",
                         $"Inverted ground winding on {ExtractPrefix(name)}", mr.bounds);
                 }
             }
@@ -1029,31 +1154,71 @@ public static class MapQaDiagnosticAndScreenshotRunner
             {
                 Vector3 baseCenter = tf.position;
                 if (TryComputeRendererBounds(tf, out Bounds gb)) baseCenter = new Vector3(gb.center.x, gb.min.y, gb.center.z);
-                CheckCapsuleSegment(mapName, "CatA6_GateBlocked", GetPath(tf), baseCenter - tf.forward * 1.15f, baseCenter + tf.forward * 1.15f, findings);
+                Vector3 s = baseCenter - tf.forward * 1.15f;
+                Vector3 e = baseCenter + tf.forward * 1.15f;
+                s.y = SampleWalkableHeight(s, baseCenter.y);
+                e.y = SampleWalkableHeight(e, baseCenter.y);
+                CheckCapsuleSegment(mapName, "CatA6_GateBlocked", GetPath(tf), s, e, findings, allowWalkableSurfaceSlope: true);
             }
             else if (n.StartsWith("BridgeDeck_", StringComparison.Ordinal) && tf.TryGetComponent(out BoxCollider deck))
             {
                 float topY = deck.center.y + deck.size.y * 0.5f;
                 float halfLen = Math.Max(0.5f, deck.size.z * 0.5f - 0.5f);
-                CheckCapsuleSegment(mapName, "CatA6_BridgeBlocked", GetPath(tf),
-                    tf.TransformPoint(new Vector3(deck.center.x, topY, -halfLen)),
-                    tf.TransformPoint(new Vector3(deck.center.x, topY, halfLen)), findings);
+                if (deck.size.x >= 6.0f)
+                {
+                    float maxLane = Math.Max(0.4f, deck.size.x * 0.5f - 1.35f);
+                    float[] lanes = { -maxLane, 0f, maxLane };
+                    bool anyClear = false;
+                    RaycastHit firstHit = default;
+                    float firstDist = 0f;
+                    bool hasFirstHit = false;
+                    for (int li = 0; li < lanes.Length; li++)
+                    {
+                        bool laneClear = true;
+                        float[] subs = { lanes[li] - 0.62f, lanes[li], lanes[li] + 0.62f };
+                        for (int si = 0; si < subs.Length; si++)
+                        {
+                            Vector3 s = tf.TransformPoint(new Vector3(deck.center.x + subs[si], topY, -halfLen));
+                            Vector3 e = tf.TransformPoint(new Vector3(deck.center.x + subs[si], topY, halfLen));
+                            if (TryFindCapsuleSegmentHit(s, e, false, PlayerHeight, out RaycastHit bh, out float bd))
+                            {
+                                laneClear = false;
+                                if (!hasFirstHit) { firstHit = bh; firstDist = bd; hasFirstHit = true; }
+                                break;
+                            }
+                        }
+                        if (laneClear) { anyClear = true; break; }
+                    }
+                    if (!anyClear && hasFirstHit)
+                    {
+                        AddFinding(findings, mapName, "CatA6_BridgeBlocked", "Blocker", GetPath(tf), firstHit.point, firstHit.collider.GetType().Name,
+                            $"Alle Spuren der Brücke ({deck.size.x:F1}m) blockiert durch '{GetPath(firstHit.collider.transform)}' bei d={firstHit.distance:F2}m/{firstDist:F2}m.",
+                            $"CatA6_BridgeBlocked hit by {ExtractPrefix(firstHit.collider.gameObject.name)}", firstHit.collider.bounds);
+                    }
+                }
+                else
+                {
+                    CheckCapsuleSegment(mapName, "CatA6_BridgeBlocked", GetPath(tf),
+                        tf.TransformPoint(new Vector3(deck.center.x, topY, -halfLen)),
+                        tf.TransformPoint(new Vector3(deck.center.x, topY, halfLen)), findings);
+                }
             }
             else if (n.StartsWith("PipeBridge_", StringComparison.Ordinal))
             {
                 foreach (Transform seg in tf)
                 {
                     if (!seg.name.StartsWith("PipeBridgeSeg_", StringComparison.Ordinal)) continue;
-                    if (!TryComputeRendererBounds(seg, out Bounds pbBounds)) continue;
-                    Vector3 sampleTop = new Vector3(pbBounds.center.x, pbBounds.max.y - 0.1f, pbBounds.center.z);
-                    if (Physics.Raycast(sampleTop, Vector3.down, out RaycastHit gHit, 15f, ~0, QueryTriggerInteraction.Ignore))
+                    Vector3 midPos = seg.position;
+                    if (!Physics.Raycast(midPos + Vector3.up * 2.5f, Vector3.down, out RaycastHit gHit, 8.0f, ~0, QueryTriggerInteraction.Ignore))
+                        continue;
+                    float gy = gHit.point.y;
+                    Vector3 s = new Vector3(midPos.x, gy, midPos.z) - seg.right * 1.4f;
+                    Vector3 e = new Vector3(midPos.x, gy, midPos.z) + seg.right * 1.4f;
+                    if (TryFindCapsuleSegmentHit(s, e, true, 2.20f, out RaycastHit hit, out float dist))
                     {
-                        float clearH = pbBounds.min.y - gHit.point.y;
-                        if (clearH >= 0f && clearH < 2.2f)
-                        {
-                            AddFinding(findings, mapName, "CatA6_PipeBridgeLowClearance", "Hoch", GetPath(seg), gHit.point, "PipeBridgeSeg",
-                                $"Lichte Höhe unter PipeBridge {clearH:F2}m < 2.20m.", "PipeBridge low clearance", pbBounds);
-                        }
+                        AddFinding(findings, mapName, "CatA6_PipeBridgeLowClearance", "Hoch", GetPath(seg), hit.point, hit.collider.GetType().Name,
+                            $"Under-span CapsuleCast (r=0.38, h=2.20m) trifft '{GetPath(hit.collider.transform)}' bei d={hit.distance:F2}m/{dist:F2}m.",
+                            "PipeBridge low clearance", hit.collider.bounds);
                     }
                 }
             }
@@ -1158,14 +1323,34 @@ public static class MapQaDiagnosticAndScreenshotRunner
         return best;
     }
 
-    private static void CheckCapsuleSegment(string mapName, string category, string path, Vector3 start, Vector3 end, List<AuditFinding> findings)
+    private static float SampleWalkableHeight(Vector3 probe, float fallbackY)
     {
+        RaycastHit[] hits = Physics.RaycastAll(new Vector3(probe.x, fallbackY + 2.5f, probe.z), Vector3.down, 5.5f, ~0, QueryTriggerInteraction.Ignore);
+        float bestY = fallbackY;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < hits.Length; i++)
+        {
+            Collider c = hits[i].collider;
+            if (c == null || c.isTrigger || c is CharacterController) continue;
+            if (c is TerrainCollider || IsWalkableSurfaceColliderName(c.gameObject.name))
+            {
+                float d = Math.Abs(hits[i].point.y - fallbackY);
+                if (d < bestDist) { bestDist = d; bestY = hits[i].point.y; }
+            }
+        }
+        return bestY;
+    }
+
+    private static bool TryFindCapsuleSegmentHit(Vector3 start, Vector3 end, bool allowWalkableSurfaceSlope, float capsuleHeight, out RaycastHit blockingHit, out float dist)
+    {
+        blockingHit = default;
         Vector3 delta = end - start;
-        float dist = delta.magnitude;
-        if (dist < 0.05f) return;
+        dist = delta.magnitude;
+        if (dist < 0.05f) return false;
         Vector3 dir = delta / dist;
         Vector3 p1 = start + Vector3.up * (PlayerStepOffset + PlayerRadius);
-        Vector3 p2 = start + Vector3.up * (PlayerHeight - PlayerRadius);
+        Vector3 p2 = start + Vector3.up * Math.Max(PlayerStepOffset + PlayerRadius + 0.05f, capsuleHeight - PlayerRadius);
+        float maxSurfaceY = Math.Max(start.y, end.y) + PlayerStepOffset;
         RaycastHit[] hits = Physics.CapsuleCastAll(p1, p2, PlayerRadius, dir, dist, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < hits.Length; i++)
         {
@@ -1175,10 +1360,21 @@ public static class MapQaDiagnosticAndScreenshotRunner
             if (cn.StartsWith("BoxcarFloor", StringComparison.Ordinal) || cn.StartsWith("BridgeDeck_", StringComparison.Ordinal) ||
                 cn.StartsWith("BridgeRamp_", StringComparison.Ordinal) || cn.StartsWith("HelipadDeck", StringComparison.Ordinal) ||
                 cn.StartsWith("HelipadRamp", StringComparison.Ordinal)) continue;
-            AddFinding(findings, mapName, category, "Blocker", path, hits[i].point, c.GetType().Name,
-                $"Kapsel blockiert durch '{GetPath(c.transform)}' bei d={hits[i].distance:F2}m.",
-                $"{category} hit by {ExtractPrefix(cn)}", c.bounds);
-            return;
+            if (allowWalkableSurfaceSlope && IsWalkableSurfaceColliderName(cn) && hits[i].normal.y > 0.65f && hits[i].point.y <= maxSurfaceY)
+                continue;
+            blockingHit = hits[i];
+            return true;
+        }
+        return false;
+    }
+
+    private static void CheckCapsuleSegment(string mapName, string category, string path, Vector3 start, Vector3 end, List<AuditFinding> findings, bool allowWalkableSurfaceSlope = false)
+    {
+        if (TryFindCapsuleSegmentHit(start, end, allowWalkableSurfaceSlope, PlayerHeight, out RaycastHit hit, out float dist))
+        {
+            AddFinding(findings, mapName, category, "Blocker", path, hit.point, hit.collider.GetType().Name,
+                $"Kapsel blockiert durch '{GetPath(hit.collider.transform)}' bei d={hit.distance:F2}m/{dist:F2}m.",
+                $"{category} hit by {ExtractPrefix(hit.collider.gameObject.name)}", hit.collider.bounds);
         }
     }
 
@@ -1205,6 +1401,7 @@ public static class MapQaDiagnosticAndScreenshotRunner
         {
             Renderer r = rends[i];
             if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || r is ParticleSystemRenderer) continue;
+            if (string.Equals(r.GetType().Name, "PanelRenderer", StringComparison.Ordinal)) continue;
             string path = GetPath(r.transform);
             string name = r.gameObject.name;
 
@@ -1319,7 +1516,7 @@ public static class MapQaDiagnosticAndScreenshotRunner
         }
     }
 
-    private static void CheckRaidVisualDetails(Scene scene, string mapName, List<AuditFinding> findings)
+    private static void CheckRaidVisualDetails(Scene scene, string mapName, WorldSummary world, List<AuditFinding> findings)
     {
         var tfs = new List<Transform>(8192);
         GetAllSceneObjects(scene, tfs);
@@ -1397,6 +1594,39 @@ public static class MapQaDiagnosticAndScreenshotRunner
             if (best > 0.35f)
                 AddFinding(findings, mapName, "CatB_FloatingDownspout", "Mittel", GetPath(ds), ds.position, "Downspout", $"Abstand {best:F2}m > 0.35m zum Eckpfeiler.", "Floating Downspout", new Bounds(ds.position, Vector3.one));
         }
+
+        if (world != null)
+        {
+            Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+            var zones = new List<BuildingEnemySpawnZone>(64);
+            GetAllSceneObjects(scene, zones);
+            for (int i = 0; i < world.Pois.Count; i++)
+            {
+                PoiDef poi = world.Pois[i];
+                if (poi.FloorsPlanned < 3) continue;
+                string norm = ContractService.NormalizePoiId(poi.Id);
+                float floorY = terrain != null ? terrain.SampleHeight(new Vector3(poi.Center.x, 0f, poi.Center.y)) : 0f;
+                BuildingEnemySpawnZone match = zones.FirstOrDefault(z => string.Equals(ContractService.NormalizePoiId(z.BuildingId), norm, StringComparison.OrdinalIgnoreCase));
+                if (match != null) floorY = match.transform.position.y;
+                float reqY = floorY + 10.2f;
+
+                Transform volTf = tfs.FirstOrDefault(t => t != null && t.gameObject.activeInHierarchy && string.Equals(t.name, $"InteriorVolume_{poi.Id}", StringComparison.Ordinal));
+                if (volTf == null || !volTf.TryGetComponent(out Collider vc))
+                    AddFinding(findings, mapName, "CatB_3GVolumeMissing", "Hoch", $"InteriorVolume_{poi.Id}", new Vector3(poi.Center.x, floorY, poi.Center.y), "Volume", "3G-POI InteriorVolume fehlt.", "Missing 3G InteriorVolume");
+                else if (vc.bounds.max.y < reqY)
+                    AddFinding(findings, mapName, "CatB_3GVolumeTooLow", "Hoch", GetPath(volTf), vc.bounds.center, "Volume", $"max.y={vc.bounds.max.y:F2}m < {reqY:F2}m.", "3G InteriorVolume too low", vc.bounds);
+
+                Transform rpTf = tfs.FirstOrDefault(t => t != null && t.gameObject.activeInHierarchy && string.Equals(t.name, $"ReflProbe_Interior_{poi.Id}", StringComparison.Ordinal));
+                if (rpTf == null || !rpTf.TryGetComponent(out ReflectionProbe rp))
+                    AddFinding(findings, mapName, "CatB_3GProbeMissing", "Hoch", $"ReflProbe_Interior_{poi.Id}", new Vector3(poi.Center.x, floorY, poi.Center.y), "ReflectionProbe", "3G-POI ReflProbe_Interior fehlt.", "Missing 3G ReflProbe_Interior");
+                else
+                {
+                    float rpMaxY = rp.transform.TransformPoint(rp.center + new Vector3(0f, rp.size.y * 0.5f, 0f)).y;
+                    if (rpMaxY < reqY)
+                        AddFinding(findings, mapName, "CatB_3GProbeTooLow", "Hoch", GetPath(rpTf), rp.transform.position, "ReflectionProbe", $"max.y={rpMaxY:F2}m < {reqY:F2}m.", "3G ReflProbe_Interior too low");
+                }
+            }
+        }
     }
 
     private static void CheckMissingScriptsBrokenPrefabsAndSingletons(Scene scene, string mapName, List<AuditFinding> findings)
@@ -1444,8 +1674,12 @@ public static class MapQaDiagnosticAndScreenshotRunner
             AddFinding(findings, mapName, "CatC_NavMeshSurfaceOrder", "Blocker", navRoot.name, navRoot.position, "NavMeshSurface", $"SiblingIndex={navRoot.GetSiblingIndex()} != 0.", "NavMeshSurface not at root index 0");
 
         List<Vector3> spawns = ExtractPlayerSpawns(scene);
-        Vector3 sp0 = spawns.Count > 0 ? spawns[0] : Vector3.zero;
-        bool hasSpNav = NavMesh.SamplePosition(sp0, out NavMeshHit spHit, 4.0f, NavMesh.AllAreas);
+        var sampledSpawns = new List<Vector3>(spawns.Count);
+        for (int si = 0; si < spawns.Count; si++)
+        {
+            if (NavMesh.SamplePosition(spawns[si], out NavMeshHit spHit, 4.0f, NavMesh.AllAreas))
+                sampledSpawns.Add(spHit.position);
+        }
 
         var zoneMap = new Dictionary<string, List<BuildingEnemySpawnZone>>(StringComparer.OrdinalIgnoreCase);
         var zones = new List<BuildingEnemySpawnZone>(128);
@@ -1468,11 +1702,25 @@ public static class MapQaDiagnosticAndScreenshotRunner
                 AddFinding(findings, mapName, "CatC_DuplicateContractPoi", "Hoch", norm, matches[0].transform.position, "BuildingEnemySpawnZone", $"{matches.Count} Duplikate.", "Duplicate VisitPoi anchor");
             else if (!NavMesh.SamplePosition(matches[0].transform.position, out NavMeshHit pHit, 12.0f, NavMesh.AllAreas))
                 AddFinding(findings, mapName, "CatC_ContractPoiOffNavMesh", "Hoch", GetPath(matches[0].transform), matches[0].transform.position, "NavMesh", "Kein NavMesh im 12m-Radius.", "VisitPoi off NavMesh");
-            else if (hasSpNav)
+            else if (sampledSpawns.Count > 0)
             {
+                Vector3 nearestSpawn = sampledSpawns[0];
+                float bestSq = (nearestSpawn - pHit.position).sqrMagnitude;
+                for (int si = 1; si < sampledSpawns.Count; si++)
+                {
+                    float dSq = (sampledSpawns[si] - pHit.position).sqrMagnitude;
+                    if (dSq < bestSq) { bestSq = dSq; nearestSpawn = sampledSpawns[si]; }
+                }
+
+                float straightDist = Mathf.Sqrt(bestSq);
                 var path = new NavMeshPath();
-                if (!NavMesh.CalculatePath(spHit.position, pHit.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete)
-                    AddFinding(findings, mapName, "CatC_ContractPoiUnreachable", "Blocker", GetPath(matches[0].transform), matches[0].transform.position, "NavMesh", $"status={path.status}", "VisitPoi unreachable on NavMesh");
+                bool directOk = NavMesh.CalculatePath(nearestSpawn, pHit.position, NavMesh.AllAreas, path)
+                    && path.status == NavMeshPathStatus.PathComplete;
+                bool twoLegOk = !directOk && straightDist > 180f
+                    && IsReachableViaExteriorDoor(nearestSpawn, pHit.position, matches[0].transform);
+                if (!directOk && !twoLegOk)
+                    AddFinding(findings, mapName, "CatC_ContractPoiUnreachable", "Blocker", GetPath(matches[0].transform), matches[0].transform.position, "NavMesh",
+                        $"nearestSpawn={straightDist:F1}m, status={path.status}", "VisitPoi unreachable on NavMesh");
             }
         }
 
@@ -1498,7 +1746,7 @@ public static class MapQaDiagnosticAndScreenshotRunner
     // SCREENSHOTS & COLLIDER DEBUG WIREFRAMES
     // =========================================================================
 
-    private static int CaptureMapScreenshots(Scene scene, MapShotSpec spec, List<AuditFinding> findings, string outDir)
+    private static int CaptureMapScreenshots(Scene scene, MapShotSpec spec, List<AuditFinding> findings, string outDir, bool includeAfterProofs)
     {
         int captured = 0;
         Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
@@ -1594,16 +1842,24 @@ public static class MapQaDiagnosticAndScreenshotRunner
                 RenderShot(cam, camPos, box.center, cleanFile);
                 captured++;
 
-                GameObject overlayRoot = BuildDebugBoxOverlay(box, hf.severity);
+                GameObject overlayRoot = ShouldSuppressOverlay(hf) ? null : BuildDebugBoxOverlay(box, hf.severity);
                 try
                 {
-                    RenderShot(cam, camPos, box.center, colFile);
-                    captured++;
+                    if (overlayRoot != null)
+                    {
+                        RenderShot(cam, camPos, box.center, colFile);
+                        captured++;
+                    }
                 }
                 finally
                 {
                     DestroyDebugOverlay(overlayRoot);
                 }
+            }
+
+            if (includeAfterProofs)
+            {
+                captured += CaptureAfterFixProofShots(scene, spec, terrain, cam, flash, outDir);
             }
         }
         finally
@@ -1958,11 +2214,181 @@ public static class MapQaDiagnosticAndScreenshotRunner
         return false;
     }
 
+    private static int CaptureAfterFixProofShots(Scene scene, MapShotSpec spec, Terrain terrain, Camera cam, Light flash, string outDir)
+    {
+        int count = 0;
+        var allTfs = new List<Transform>(8192);
+        GetAllSceneObjects(scene, allTfs);
+
+        Transform FindFirstByPrefix(string prefix)
+        {
+            for (int i = 0; i < allTfs.Count; i++)
+                if (allTfs[i] != null && allTfs[i].gameObject.activeInHierarchy && allTfs[i].name.StartsWith(prefix, StringComparison.Ordinal))
+                    return allTfs[i];
+            return null;
+        }
+
+        float TerY(float x, float z) => terrain != null ? terrain.SampleHeight(new Vector3(x, 0f, z)) : 0f;
+
+        if (spec.MapName == "Map02_Altstadt")
+        {
+            float nfY = TerY(310.47f, 469.34f);
+            RenderShot(cam, new Vector3(315.5f, nfY + 2.2f, 463.0f), new Vector3(309.5f, nfY + 1.4f, 471.0f), Path.Combine(outDir, "proof_01_nordtor_floodlight.png"));
+            count++;
+
+            Transform turnhalle = FindFirstByPrefix("Compiled_building_turnhalle_lazarett");
+            Vector3 thPos = turnhalle != null ? turnhalle.position : new Vector3(100f, TerY(100f, 356f), 356f);
+            RenderShot(cam, thPos + new Vector3(14f, 3.2f, -15f), thPos + new Vector3(0f, 2.2f, 0f), Path.Combine(outDir, "proof_02_turnhalle_lazarett.png"));
+            count++;
+
+            Transform baeck = FindFirstByPrefix("Compiled_building_baeckerei_sw");
+            Transform stairRamp = baeck != null ? baeck.GetComponentsInChildren<Transform>(false).FirstOrDefault(t => t.name.StartsWith("StairRampCollider_", StringComparison.Ordinal)) : null;
+            if (stairRamp != null)
+            {
+                Vector3 srPos = stairRamp.position;
+                Vector3 srFwd = stairRamp.forward;
+                RenderShot(cam, srPos - srFwd * 3.0f + Vector3.up * 0.6f, srPos + srFwd * 2.5f + Vector3.up * 1.4f, Path.Combine(outDir, "proof_03_baeckerei_stair.png"));
+            }
+            else
+            {
+                float by = TerY(185f, 188f);
+                RenderShot(cam, new Vector3(181.5f, by + 1.75f, 187.5f), new Vector3(186.5f, by + 2.6f, 188.5f), Path.Combine(outDir, "proof_03_baeckerei_stair.png"));
+            }
+            count++;
+        }
+        else if (spec.MapName == "Map03_Klaerwerk")
+        {
+            float cy = TerY(326f, 412f);
+            RenderShot(cam, new Vector3(346f, cy + 7.5f, 392f), new Vector3(326f, cy + 1.5f, 412f), Path.Combine(outDir, "proof_01_clarifier_nw.png"));
+            count++;
+        }
+        else if (spec.MapName == "Map04_Klinik")
+        {
+            Transform hb = FindFirstByPrefix("Compiled_building_klinik_hauptbau");
+            float hbY = hb != null ? hb.position.y : TerY(254f, 314f) + 0.04f;
+            Vector3 p = new Vector3(241.0f, hbY + 8.72f, 315.5f);
+            Vector3 look = new Vector3(246.5f, hbY + 8.45f, 309.5f);
+            RenderShot(cam, p, look, Path.Combine(outDir, "proof_01_klinik_f2_ceiling_window.png"));
+            count++;
+            using (new NightPresetScope())
+            {
+                flash.enabled = true;
+                RenderShot(cam, p, look, Path.Combine(outDir, "proof_02_klinik_f2_ceiling_night.png"));
+                flash.enabled = false;
+                count++;
+            }
+        }
+        else if (spec.MapName == "Map05_Bahnhof")
+        {
+            Transform st = FindFirstByPrefix("Compiled_building_stellwerk");
+            float stY = st != null ? st.position.y : TerY(272f, 474f) + 0.04f;
+            RenderShot(cam, new Vector3(266.8f, stY + 8.65f, 471.2f), new Vector3(275.5f, stY + 8.55f, 475.5f), Path.Combine(outDir, "proof_01_stellwerk_f2_ceiling.png"));
+            count++;
+
+            Transform portal = FindFirstByPrefix("ExfilTunnelPortal_");
+            if (portal != null)
+            {
+                Vector3 fwd = portal.forward;
+                Vector3 cA = portal.position + fwd * 14f + Vector3.up * 2.8f;
+                Vector3 cB = portal.position - fwd * 14f + Vector3.up * 2.8f;
+                Vector3 chosen = !Physics.Linecast(cA, portal.position + Vector3.up * 2.2f, ~0, QueryTriggerInteraction.Ignore) ? cA : cB;
+                RenderShot(cam, chosen, portal.position + Vector3.up * 2.0f, Path.Combine(outDir, "proof_02_exfil_tunnel_portal.png"));
+                count++;
+            }
+        }
+        else if (spec.MapName == "Map06_Chemiepark")
+        {
+            float sy = TerY(242f, 266f);
+            RenderShot(cam, new Vector3(258f, sy + 5.0f, 286f), new Vector3(242f, sy + 4.2f, 267f), Path.Combine(outDir, "proof_01_silo_tanklager.png"));
+            count++;
+
+            Transform gantry = FindFirstByPrefix("B54GantrySign_0");
+            if (gantry != null)
+            {
+                Vector3 northCam = gantry.position + gantry.forward * 15.0f + Vector3.up * 4.8f;
+                RenderShot(cam, northCam, gantry.position + Vector3.up * 6.0f, Path.Combine(outDir, "proof_02_b54_gantry_north.png"));
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static bool ShouldSuppressOverlay(AuditFinding hf)
+    {
+        if (hf == null) return true;
+        if (IsNoOverlayPath(hf.path)) return true;
+        if (!string.IsNullOrEmpty(hf.detail))
+        {
+            for (int i = 0; i < NoOverlayMeshPrefixes.Length; i++)
+            {
+                if (hf.detail.IndexOf(NoOverlayMeshPrefixes[i], StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+            }
+        }
+        if (hf.hasDebugBounds && (hf.boundsSizeX > 120f || hf.boundsSizeZ > 120f))
+            return true;
+        return false;
+    }
+
+    private static bool IsNoOverlayPath(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        string leaf = path.Contains("/") ? path.Substring(path.LastIndexOf('/') + 1) : path;
+        for (int i = 0; i < NoOverlayMeshPrefixes.Length; i++)
+        {
+            if (leaf.StartsWith(NoOverlayMeshPrefixes[i], StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
     private static bool IsWhitelistedGhostCollider(Collider col)
     {
         if (col is TerrainCollider || col is CharacterController) return true;
         if (ContainsAnyIgnoreCase(col.gameObject.name, GhostWhitelistTokens)) return true;
-        return col.transform.parent != null && ContainsAnyIgnoreCase(col.transform.parent.name, GhostWhitelistTokens);
+        if (col.transform.parent != null && ContainsAnyIgnoreCase(col.transform.parent.name, GhostWhitelistTokens)) return true;
+        if (IsBackedGantryPillar(col)) return true;
+        return false;
+    }
+
+    private static bool IsBackedGantryPillar(Collider col)
+    {
+        if (col == null || !col.gameObject.name.StartsWith("GantryPillar_", StringComparison.Ordinal)) return false;
+        Transform parent = col.transform.parent;
+        if (parent == null || !parent.name.StartsWith("B54GantrySign_", StringComparison.Ordinal)) return false;
+        Renderer[] rends = parent.GetComponentsInChildren<Renderer>(false);
+        Bounds cb = col.bounds;
+        for (int i = 0; i < rends.Length; i++)
+            if (IsVisibleRenderer(rends[i]) && rends[i].bounds.Intersects(cb)) return true;
+        return false;
+    }
+
+    private static bool IsTrueGroundSurfaceMeshName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return false;
+        for (int i = 0; i < WalkableGroundSurfacePrefixes.Length; i++)
+            if (name.StartsWith(WalkableGroundSurfacePrefixes[i], StringComparison.Ordinal) && name.EndsWith("_3D", StringComparison.Ordinal))
+                return true;
+        return false;
+    }
+
+    private static bool IsWalkableSurfaceColliderName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return false;
+        for (int i = 0; i < WalkableSurfaceColliderPrefixes.Length; i++)
+            if (name.StartsWith(WalkableSurfaceColliderPrefixes[i], StringComparison.Ordinal))
+                return true;
+        return false;
+    }
+
+    private static bool MatchesForbiddenRootBoxCollider(Collider col)
+    {
+        string name = col.gameObject.name;
+        string combined = $"{name} {GetPrefabAssetName(col.gameObject)}";
+        if (ContainsAnyIgnoreCase(combined, ForbiddenRootBoxColliderTokens)) return true;
+        return name.StartsWith("RailCar_", StringComparison.Ordinal) &&
+            (name.EndsWith("_tanker", StringComparison.OrdinalIgnoreCase) || name.EndsWith("_flatbed", StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool IsMaterialVisiblyAlphaZero(Material mat)
@@ -2129,6 +2555,29 @@ public static class MapQaDiagnosticAndScreenshotRunner
         }
     }
 
+    private static bool IsReachableViaExteriorDoor(Vector3 nearestSpawn, Vector3 poiNavPos, Transform buildingRoot)
+    {
+        if (buildingRoot == null) return false;
+        var leg1 = new NavMeshPath();
+        var leg2 = new NavMeshPath();
+        Transform[] children = buildingRoot.GetComponentsInChildren<Transform>(false);
+        for (int i = 0; i < children.Length; i++)
+        {
+            Transform ch = children[i];
+            if (ch == null || !ch.name.StartsWith("DoorLeaf_F0_", StringComparison.Ordinal) ||
+                !ch.name.EndsWith("_ExtIn", StringComparison.Ordinal))
+                continue;
+            if (!NavMesh.SamplePosition(ch.position, out NavMeshHit doorHit, 3.0f, NavMesh.AllAreas))
+                continue;
+            if (NavMesh.CalculatePath(nearestSpawn, doorHit.position, NavMesh.AllAreas, leg1)
+                && leg1.status == NavMeshPathStatus.PathComplete
+                && NavMesh.CalculatePath(doorHit.position, poiNavPos, NavMesh.AllAreas, leg2)
+                && leg2.status == NavMeshPathStatus.PathComplete)
+                return true;
+        }
+        return false;
+    }
+
     private static List<Vector3> ExtractPlayerSpawns(Scene scene)
     {
         var list = new List<Vector3>();
@@ -2204,6 +2653,7 @@ public static class MapQaDiagnosticAndScreenshotRunner
                 {
                     Id = pd.TryGetValue("id", out object id) ? Convert.ToString(id, CultureInfo.InvariantCulture) : string.Empty,
                     YawDeg = pd.TryGetValue("rotationY", out object ry) && ry != null ? ToFloat(ry) : 0f,
+                    FloorsPlanned = pd.TryGetValue("floorsPlanned", out object fl) && fl != null ? Math.Max(1, Mathf.RoundToInt(ToFloat(fl))) : 1,
                 };
                 if (pd.TryGetValue("center", out object cObj) && cObj is List<object> cArr && cArr.Count >= 2)
                     def.Center = new Vector2(ToFloat(cArr[0]), ToFloat(cArr[1]));

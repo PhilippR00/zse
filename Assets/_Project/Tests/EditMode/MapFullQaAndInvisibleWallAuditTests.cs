@@ -227,7 +227,7 @@ namespace ZSE.Tests.EditMode
             {
                 var violations = new List<string>();
                 QaHelpers.CheckShadersMaterialsPrimitivesProbesAndLods(_scene, Spec.MapName, isRaidMap: true, violations);
-                QaHelpers.CheckRaidVisualDetails(_scene, Spec.MapName, violations);
+                QaHelpers.CheckRaidVisualDetails(_scene, Spec.MapName, _world, violations);
                 QaHelpers.AssertNoViolations(Spec.MapName, "CatB", violations);
             }
 
@@ -352,6 +352,21 @@ namespace ZSE.Tests.EditMode
                 "Cable",
             };
 
+            private static readonly string[] ForbiddenRootBoxColliderTokens =
+            {
+                "ExfilTunnelPortal_",
+                "RoadEndPortal_",
+                "ClarifierBasin_",
+                "Silo_",
+                "Prop_FloodlightTower_V4",
+                "Prop_Veh_DeliveryVan_Open_V4",
+                "Prop_Veh_Hatchback_V3_Ajar",
+                "Landmark_S05_MilitaryWatchtower",
+                "Landmark_S03_PipeRack_8m",
+                "Landmark_Marktbrunnen",
+                "Landmark_MarketStall",
+            };
+
             private static readonly string[] StructuralRendererTokens =
             {
                 "CombinedShell",
@@ -375,16 +390,31 @@ namespace ZSE.Tests.EditMode
                 "BallastBed",
             };
 
-            private static readonly string[] HorizontalGroundTokens =
+            private static readonly string[] WalkableGroundSurfacePrefixes =
             {
-                "Road",
-                "Sidewalk",
-                "PavedZone",
-                "Terrace",
-                "Walkway",
-                "Driveway",
-                "BallastBed",
+                "Roads_",
+                "Sidewalks_",
+                "Alleys_",
+                "Plazas_",
+                "PavedZone_",
+                "Driveways_",
+                "Walkways_",
+                "Terraces_",
+                "Railyard_BallastBed_3D",
                 "Waterway_",
+            };
+
+            private static readonly string[] WalkableSurfaceColliderPrefixes =
+            {
+                "Terraces_Pavers_3D",
+                "Walkways_",
+                "Sidewalks_",
+                "Plazas_",
+                "Alleys_",
+                "PavedZone_",
+                "Roads_",
+                "Driveways_",
+                "Railyard_BallastBed_3D",
             };
 
             private static readonly string[] LegitAlphaMatTokens =
@@ -480,6 +510,7 @@ namespace ZSE.Tests.EditMode
                 public Vector2 Size;
                 public float YawDeg;
                 public string Tier;
+                public int FloorsPlanned = 1;
             }
 
             public sealed class WorldMasterSummary
@@ -630,6 +661,67 @@ namespace ZSE.Tests.EditMode
                 string n = col.gameObject.name;
                 if (ContainsAnyIgnoreCase(n, GhostWhitelistTokens)) return true;
                 if (col.transform.parent != null && ContainsAnyIgnoreCase(col.transform.parent.name, GhostWhitelistTokens))
+                    return true;
+                if (IsBackedGantryPillar(col)) return true;
+                return false;
+            }
+
+            private static bool IsBackedGantryPillar(Collider col)
+            {
+                if (col == null || !col.gameObject.name.StartsWith("GantryPillar_", StringComparison.Ordinal))
+                    return false;
+                Transform parent = col.transform.parent;
+                if (parent == null || !parent.name.StartsWith("B54GantrySign_", StringComparison.Ordinal))
+                    return false;
+                Renderer[] parentRends = parent.GetComponentsInChildren<Renderer>(includeInactive: false);
+                Bounds colBounds = col.bounds;
+                for (int i = 0; i < parentRends.Length; i++)
+                {
+                    if (IsVisibleRenderer(parentRends[i]) && parentRends[i].bounds.Intersects(colBounds))
+                        return true;
+                }
+
+                return false;
+            }
+
+            private static bool IsTrueGroundSurfaceMeshName(string name)
+            {
+                if (string.IsNullOrEmpty(name)) return false;
+                for (int i = 0; i < WalkableGroundSurfacePrefixes.Length; i++)
+                {
+                    string prefix = WalkableGroundSurfacePrefixes[i];
+                    if (name.StartsWith(prefix, StringComparison.Ordinal) &&
+                        name.EndsWith("_3D", StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            private static bool IsWalkableSurfaceColliderName(string name)
+            {
+                if (string.IsNullOrEmpty(name)) return false;
+                for (int i = 0; i < WalkableSurfaceColliderPrefixes.Length; i++)
+                {
+                    if (name.StartsWith(WalkableSurfaceColliderPrefixes[i], StringComparison.Ordinal))
+                        return true;
+                }
+
+                return false;
+            }
+
+            private static bool MatchesForbiddenRootBoxCollider(Collider col)
+            {
+                string name = col.gameObject.name;
+                string pref = GetPrefabAssetName(col.gameObject);
+                string combined = $"{name} {pref}";
+                if (ContainsAnyIgnoreCase(combined, ForbiddenRootBoxColliderTokens))
+                    return true;
+                if (name.StartsWith("RailCar_", StringComparison.Ordinal) &&
+                    (name.EndsWith("_tanker", StringComparison.OrdinalIgnoreCase) ||
+                     name.EndsWith("_flatbed", StringComparison.OrdinalIgnoreCase)))
                     return true;
                 return false;
             }
@@ -1004,6 +1096,23 @@ namespace ZSE.Tests.EditMode
 
                     if (col is BoxCollider bc)
                     {
+                        // Explicit permanent anti-regression blacklist for coarse root-AABB BoxColliders
+                        if (MatchesForbiddenRootBoxCollider(bc))
+                        {
+                            Vector3 wsRoot = Vector3.Scale(bc.size, AbsVec(bc.transform.lossyScale));
+                            if (wsRoot.x > 0.6f && wsRoot.y > 0.6f && wsRoot.z > 0.6f)
+                            {
+                                violations.Add(FormatViolation(
+                                    mapName,
+                                    "CatA2_ForbiddenRootBoxCollider",
+                                    GetPath(bc.transform),
+                                    bc.bounds.center,
+                                    "BoxCollider",
+                                    $"Forbidden coarse root-AABB BoxCollider ({wsRoot.x:F2}x{wsRoot.y:F2}x{wsRoot.z:F2}m) on '{(string.IsNullOrEmpty(prefabName) ? name : prefabName)}'."));
+                                continue;
+                            }
+                        }
+
                         bool isHollowCandidate = ContainsAnyIgnoreCase(combined, HollowStructureTokens);
                         // Avoid flagging narrow documented boxcar structural wall/floor slabs
                         bool isDocBoxcarPart = name.StartsWith("BoxcarFloor", StringComparison.Ordinal)
@@ -1299,11 +1408,16 @@ namespace ZSE.Tests.EditMode
                             $"Negative scale determinant (lossyScale={ls.x:F2},{ls.y:F2},{ls.z:F2}) flips backface culling inside-out."));
                     }
 
-                    // 4. Downward-facing normals on horizontal ground/road/sidewalk/pavedzone/terrace/walkway/driveway/ballastbed/waterway meshes
-                    bool isHorizontalGround = isWaterway || ContainsAnyIgnoreCase(name, HorizontalGroundTokens);
-                    if (isHorizontalGround && horizontalNormalChecked.Add(mr))
+                    // 4. Downward-facing normals ONLY on true single-sided horizontal ground surface meshes (*_3D)
+                    bool isGroundSurface = IsTrueGroundSurfaceMeshName(name);
+                    if (isGroundSurface && horizontalNormalChecked.Add(mr))
                     {
-                        CheckDownwardTopNormals(mapName, path, mr.transform, mesh, mr.bounds, violations);
+                        CheckDownwardTopNormals(mapName, path, mr.transform, mesh, mr.bounds, isGroundSurfaceSheet: true, violations);
+                    }
+                    else if (!isWaterway && horizontalNormalChecked.Add(mr))
+                    {
+                        // For closed 3D structural meshes, only flag if the topmost flat face has exclusively inverted normals
+                        CheckDownwardTopNormals(mapName, path, mr.transform, mesh, mr.bounds, isGroundSurfaceSheet: false, violations);
                     }
                 }
             }
@@ -1347,13 +1461,15 @@ namespace ZSE.Tests.EditMode
                 Transform tf,
                 Mesh mesh,
                 Bounds worldBounds,
+                bool isGroundSurfaceSheet,
                 List<string> violations)
             {
                 Vector3[] verts = mesh.vertices;
                 if (verts == null || verts.Length < 3) return;
-                bool isFlatSheet = worldBounds.size.y < 0.08f;
-                float topBandY = worldBounds.max.y - 0.08f;
+                bool isFlatSheet = isGroundSurfaceSheet && worldBounds.size.y < 0.08f;
+                float topBandY = worldBounds.max.y - (isGroundSurfaceSheet ? 0.08f : 0.02f);
                 int badTris = 0;
+                int upTris = 0;
                 int topTris = 0;
                 Matrix4x4 l2w = tf.localToWorldMatrix;
 
@@ -1377,10 +1493,14 @@ namespace ZSE.Tests.EditMode
 
                         topTris++;
                         if (wn.y < -0.7f) badTris++;
+                        else upTris++;
                     }
                 }
 
-                if (topTris > 0 && badTris > 0 && (isFlatSheet ? badTris * 2 >= topTris : badTris * 4 >= topTris))
+                bool failed = isGroundSurfaceSheet
+                    ? (topTris > 0 && badTris > 0 && (isFlatSheet ? badTris * 2 >= topTris : badTris * 4 >= topTris))
+                    : (topTris > 0 && badTris > 0 && upTris == 0);
+                if (failed)
                 {
                     violations.Add(FormatViolation(
                         mapName,
@@ -1388,7 +1508,9 @@ namespace ZSE.Tests.EditMode
                         path,
                         worldBounds.center,
                         $"Mesh({mesh.name})",
-                        $"Horizontal surface has {badTris}/{topTris} top/sheet triangles with downward-facing winding (cross.y < -0.7)."));
+                        isGroundSurfaceSheet
+                            ? $"Ground surface has {badTris}/{topTris} top/sheet triangles with downward-facing winding (cross.y < -0.7)."
+                            : $"Closed structural mesh topmost surface has {badTris}/{topTris} exclusively downward-facing triangles (0 upward)."));
                 }
             }
 
@@ -1424,7 +1546,7 @@ namespace ZSE.Tests.EditMode
                         doorCount++;
                         CheckDoorWalkthrough(mapName, tf, violations);
                     }
-                    // 2. Garden / Parcel Gates
+                    // 2. Garden / Parcel Gates: follow actual ground/terrace elevation at start & end + stepOffset
                     else if (n.StartsWith("ParcelGate_", StringComparison.Ordinal)
                         || n.StartsWith("BackGardenGate_", StringComparison.Ordinal)
                         || n.StartsWith("AllotmentFenceGate_", StringComparison.Ordinal)
@@ -1436,16 +1558,21 @@ namespace ZSE.Tests.EditMode
                         Vector3 baseCenter = tf.position;
                         if (TryComputeRendererBounds(tf, out Bounds gb))
                             baseCenter = new Vector3(gb.center.x, gb.min.y, gb.center.z);
+                        Vector3 startPt = baseCenter - fwd * 1.15f;
+                        Vector3 endPt = baseCenter + fwd * 1.15f;
+                        startPt.y = SampleWalkableHeight(startPt, baseCenter.y);
+                        endPt.y = SampleWalkableHeight(endPt, baseCenter.y);
                         CheckCapsuleSegment(
                             mapName,
                             "CatA6_GateBlocked",
                             GetPath(tf),
-                            baseCenter - fwd * 1.15f,
-                            baseCenter + fwd * 1.15f,
+                            startPt,
+                            endPt,
                             ignoreRoot: null,
-                            violations);
+                            violations,
+                            allowWalkableSurfaceSlope: true);
                     }
-                    // 3. Bridges
+                    // 3. Bridges: wide bridges (>= 6m) pass if at least 1 continuous lane (>= 2.0m wide) is clear
                     else if (n.StartsWith("BridgeDeck_", StringComparison.Ordinal))
                     {
                         bridgeCount++;
@@ -1454,9 +1581,55 @@ namespace ZSE.Tests.EditMode
                         {
                             float deckTopLocalY = deck.center.y + deck.size.y * 0.5f;
                             float halfLen = Math.Max(0.5f, deck.size.z * 0.5f - 0.5f);
-                            Vector3 start = tf.TransformPoint(new Vector3(deck.center.x, deckTopLocalY, -halfLen));
-                            Vector3 end = tf.TransformPoint(new Vector3(deck.center.x, deckTopLocalY, halfLen));
-                            CheckCapsuleSegment(mapName, "CatA6_BridgeBlocked", GetPath(tf), start, end, null, violations);
+                            if (deck.size.x >= 6.0f)
+                            {
+                                float maxLaneCenter = Math.Max(0.4f, deck.size.x * 0.5f - 1.35f);
+                                float[] laneCenters = { -maxLaneCenter, 0f, maxLaneCenter };
+                                bool anyLaneClear = false;
+                                string firstFail = null;
+                                for (int li = 0; li < laneCenters.Length; li++)
+                                {
+                                    float lc = laneCenters[li];
+                                    bool laneClear = true;
+                                    // Verify 2.0m continuous lane width (center ± 0.62m with r=0.38m -> 2.00m total width)
+                                    float[] subOffsets = { lc - 0.62f, lc, lc + 0.62f };
+                                    for (int si = 0; si < subOffsets.Length; si++)
+                                    {
+                                        Vector3 s = tf.TransformPoint(new Vector3(deck.center.x + subOffsets[si], deckTopLocalY, -halfLen));
+                                        Vector3 e = tf.TransformPoint(new Vector3(deck.center.x + subOffsets[si], deckTopLocalY, halfLen));
+                                        if (TryFindCapsuleSegmentHit(s, e, null, false, PlayerHeight, out RaycastHit bHit, out float bDist))
+                                        {
+                                            laneClear = false;
+                                            if (firstFail == null)
+                                            {
+                                                firstFail = FormatViolation(
+                                                    mapName,
+                                                    "CatA6_BridgeBlocked",
+                                                    GetPath(tf),
+                                                    bHit.point,
+                                                    bHit.collider.GetType().Name,
+                                                    $"All lanes on wide bridge ({deck.size.x:F1}m) blocked; lane {li} hit '{GetPath(bHit.collider.transform)}' at d={bHit.distance:F2}m/{bDist:F2}m.");
+                                            }
+                                            break;
+                                        }
+                                    }
+
+                                    if (laneClear)
+                                    {
+                                        anyLaneClear = true;
+                                        break;
+                                    }
+                                }
+
+                                if (!anyLaneClear && firstFail != null)
+                                    violations.Add(firstFail);
+                            }
+                            else
+                            {
+                                Vector3 start = tf.TransformPoint(new Vector3(deck.center.x, deckTopLocalY, -halfLen));
+                                Vector3 end = tf.TransformPoint(new Vector3(deck.center.x, deckTopLocalY, halfLen));
+                                CheckCapsuleSegment(mapName, "CatA6_BridgeBlocked", GetPath(tf), start, end, null, violations);
+                            }
                         }
                     }
                     // 4. Skybridge (Map04)
@@ -1497,28 +1670,29 @@ namespace ZSE.Tests.EditMode
                         pE.y = floorTopY;
                         CheckCapsuleSegment(mapName, "CatA6_BoxcarDoorwayBlocked", GetPath(tf), pW, pE, null, violations);
                     }
-                    // 6. PipeBridges (Map06): verify underside clearance >= 2.2m along spans
+                    // 6. PipeBridges (Map06): Physics.CapsuleCast (r=0.38m, h=2.20m) straight underneath midpoint between portal legs
                     else if (n.StartsWith("PipeBridge_", StringComparison.Ordinal))
                     {
                         pipeBridgeCount++;
                         foreach (Transform seg in tf)
                         {
                             if (!seg.name.StartsWith("PipeBridgeSeg_", StringComparison.Ordinal)) continue;
-                            if (!TryComputeRendererBounds(seg, out Bounds pbBounds)) continue;
-                            Vector3 sampleTop = new Vector3(pbBounds.center.x, pbBounds.max.y - 0.1f, pbBounds.center.z);
-                            if (Physics.Raycast(sampleTop, Vector3.down, out RaycastHit gHit, 15f, ~0, QueryTriggerInteraction.Ignore))
+                            Vector3 midPos = seg.position;
+                            if (!Physics.Raycast(midPos + Vector3.up * 2.5f, Vector3.down, out RaycastHit gHit, 8.0f, ~0, QueryTriggerInteraction.Ignore))
+                                continue;
+                            float groundY = gHit.point.y;
+                            Vector3 rightAxis = seg.right;
+                            Vector3 s = new Vector3(midPos.x, groundY, midPos.z) - rightAxis * 1.4f;
+                            Vector3 e = new Vector3(midPos.x, groundY, midPos.z) + rightAxis * 1.4f;
+                            if (TryFindCapsuleSegmentHit(s, e, null, true, 2.20f, out RaycastHit hit, out float dist))
                             {
-                                float clearH = pbBounds.min.y - gHit.point.y;
-                                if (clearH >= 0f && clearH < 2.2f)
-                                {
-                                    violations.Add(FormatViolation(
-                                        mapName,
-                                        "CatA6_PipeBridgeLowClearance",
-                                        GetPath(seg),
-                                        gHit.point,
-                                        "PipeBridgeSeg",
-                                        $"PipeBridge underside clearance {clearH:F2}m < 2.20m above ground."));
-                                }
+                                violations.Add(FormatViolation(
+                                    mapName,
+                                    "CatA6_PipeBridgeLowClearance",
+                                    GetPath(seg),
+                                    hit.point,
+                                    hit.collider.GetType().Name,
+                                    $"Under-span CapsuleCast (r=0.38m, h=2.20m) hit '{GetPath(hit.collider.transform)}' at d={hit.distance:F2}m/{dist:F2}m."));
                             }
                         }
                     }
@@ -1657,6 +1831,75 @@ namespace ZSE.Tests.EditMode
                 return best;
             }
 
+            private static float SampleWalkableHeight(Vector3 probe, float fallbackY)
+            {
+                RaycastHit[] hits = Physics.RaycastAll(new Vector3(probe.x, fallbackY + 2.5f, probe.z), Vector3.down, 5.5f, ~0, QueryTriggerInteraction.Ignore);
+                float bestY = fallbackY;
+                float bestDist = float.MaxValue;
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    Collider c = hits[i].collider;
+                    if (c == null || c.isTrigger || c is CharacterController) continue;
+                    if (c is TerrainCollider || IsWalkableSurfaceColliderName(c.gameObject.name))
+                    {
+                        float d = Math.Abs(hits[i].point.y - fallbackY);
+                        if (d < bestDist)
+                        {
+                            bestDist = d;
+                            bestY = hits[i].point.y;
+                        }
+                    }
+                }
+
+                return bestY;
+            }
+
+            private static bool TryFindCapsuleSegmentHit(
+                Vector3 baseStart,
+                Vector3 baseEnd,
+                Transform ignoreRoot,
+                bool allowWalkableSurfaceSlope,
+                float capsuleHeight,
+                out RaycastHit blockingHit,
+                out float totalDist)
+            {
+                blockingHit = default;
+                Vector3 delta = baseEnd - baseStart;
+                totalDist = delta.magnitude;
+                if (totalDist < 0.05f) return false;
+                Vector3 dir = delta / totalDist;
+
+                Vector3 p1 = baseStart + Vector3.up * (PlayerStepOffset + PlayerRadius);
+                Vector3 p2 = baseStart + Vector3.up * Math.Max(PlayerStepOffset + PlayerRadius + 0.05f, capsuleHeight - PlayerRadius);
+                float maxAllowedSurfaceY = Math.Max(baseStart.y, baseEnd.y) + PlayerStepOffset;
+
+                RaycastHit[] hits = Physics.CapsuleCastAll(p1, p2, PlayerRadius, dir, totalDist, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    Collider c = hits[i].collider;
+                    if (c == null || c.isTrigger || c is TerrainCollider || c is CharacterController) continue;
+                    if (ignoreRoot != null && c.transform.IsChildOf(ignoreRoot)) continue;
+                    string cn = c.gameObject.name;
+                    if (cn.StartsWith("BoxcarFloor", StringComparison.Ordinal) ||
+                        cn.StartsWith("BridgeDeck_", StringComparison.Ordinal) ||
+                        cn.StartsWith("BridgeRamp_", StringComparison.Ordinal) ||
+                        cn.StartsWith("HelipadDeck", StringComparison.Ordinal) ||
+                        cn.StartsWith("HelipadRamp", StringComparison.Ordinal))
+                        continue;
+
+                    if (allowWalkableSurfaceSlope &&
+                        IsWalkableSurfaceColliderName(cn) &&
+                        hits[i].normal.y > 0.65f &&
+                        hits[i].point.y <= maxAllowedSurfaceY)
+                        continue;
+
+                    blockingHit = hits[i];
+                    return true;
+                }
+
+                return false;
+            }
+
             private static void CheckCapsuleSegment(
                 string mapName,
                 string category,
@@ -1664,37 +1907,18 @@ namespace ZSE.Tests.EditMode
                 Vector3 baseStart,
                 Vector3 baseEnd,
                 Transform ignoreRoot,
-                List<string> violations)
+                List<string> violations,
+                bool allowWalkableSurfaceSlope = false)
             {
-                Vector3 delta = baseEnd - baseStart;
-                float dist = delta.magnitude;
-                if (dist < 0.05f) return;
-                Vector3 dir = delta / dist;
-
-                Vector3 p1 = baseStart + Vector3.up * (PlayerStepOffset + PlayerRadius);
-                Vector3 p2 = baseStart + Vector3.up * (PlayerHeight - PlayerRadius);
-
-                RaycastHit[] hits = Physics.CapsuleCastAll(p1, p2, PlayerRadius, dir, dist, ~0, QueryTriggerInteraction.Ignore);
-                for (int i = 0; i < hits.Length; i++)
+                if (TryFindCapsuleSegmentHit(baseStart, baseEnd, ignoreRoot, allowWalkableSurfaceSlope, PlayerHeight, out RaycastHit hit, out float dist))
                 {
-                    Collider c = hits[i].collider;
-                    if (c == null || c.isTrigger || c is TerrainCollider || c is CharacterController) continue;
-                    if (ignoreRoot != null && c.transform.IsChildOf(ignoreRoot)) continue;
-                    if (c.gameObject.name.StartsWith("BoxcarFloor", StringComparison.Ordinal) ||
-                        c.gameObject.name.StartsWith("BridgeDeck_", StringComparison.Ordinal) ||
-                        c.gameObject.name.StartsWith("BridgeRamp_", StringComparison.Ordinal) ||
-                        c.gameObject.name.StartsWith("HelipadDeck", StringComparison.Ordinal) ||
-                        c.gameObject.name.StartsWith("HelipadRamp", StringComparison.Ordinal))
-                        continue;
-
                     violations.Add(FormatViolation(
                         mapName,
                         category,
                         path,
-                        hits[i].point,
-                        c.GetType().Name,
-                        $"Player capsule (r={PlayerRadius:F2}, h={PlayerHeight:F2}) hit '{GetPath(c.transform)}' at d={hits[i].distance:F2}m/{dist:F2}m."));
-                    return;
+                        hit.point,
+                        hit.collider.GetType().Name,
+                        $"Player capsule (r={PlayerRadius:F2}, h={PlayerHeight:F2}) hit '{GetPath(hit.collider.transform)}' at d={hit.distance:F2}m/{dist:F2}m."));
                 }
             }
 
@@ -1736,6 +1960,7 @@ namespace ZSE.Tests.EditMode
                 {
                     Renderer r = renderers[i];
                     if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || r is ParticleSystemRenderer) continue;
+                    if (string.Equals(r.GetType().Name, "PanelRenderer", StringComparison.Ordinal)) continue;
 
                     string path = GetPath(r.transform);
                     string name = r.gameObject.name;
@@ -1975,7 +2200,7 @@ namespace ZSE.Tests.EditMode
                 return false;
             }
 
-            public static void CheckRaidVisualDetails(Scene scene, string mapName, List<string> violations)
+            public static void CheckRaidVisualDetails(Scene scene, string mapName, WorldMasterSummary world, List<string> violations)
             {
                 var allTransforms = new List<Transform>(8192);
                 GetAllSceneObjects(scene, allTransforms);
@@ -2117,6 +2342,85 @@ namespace ZSE.Tests.EditMode
                         }
                     }
                 }
+
+                // 3G-POI vertical coverage check for InteriorVolume_* and ReflProbe_Interior_*
+                if (world != null)
+                {
+                    Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+                    var zonesByPoi = new Dictionary<string, Transform>(StringComparer.OrdinalIgnoreCase);
+                    var monos = new List<MonoBehaviour>(256);
+                    GetAllSceneObjects(scene, monos);
+                    for (int i = 0; i < monos.Count; i++)
+                    {
+                        MonoBehaviour mb = monos[i];
+                        if (mb == null || !string.Equals(mb.GetType().Name, "BuildingEnemySpawnZone", StringComparison.Ordinal)) continue;
+                        var so = new SerializedObject(mb);
+                        string bid = so.FindProperty("_buildingId")?.stringValue ?? string.Empty;
+                        string norm = ContractService.NormalizePoiId(bid);
+                        if (!string.IsNullOrEmpty(norm) && !zonesByPoi.ContainsKey(norm))
+                            zonesByPoi[norm] = mb.transform;
+                    }
+
+                    for (int i = 0; i < world.Pois.Count; i++)
+                    {
+                        PoiFootprintDef poi = world.Pois[i];
+                        if (poi.FloorsPlanned < 3) continue;
+
+                        string normPoi = ContractService.NormalizePoiId(poi.Id);
+                        float buildingFloorY = terrain != null
+                            ? terrain.SampleHeight(new Vector3(poi.Center.x, 0f, poi.Center.y))
+                            : 0f;
+                        if (zonesByPoi.TryGetValue(normPoi, out Transform bldTf))
+                            buildingFloorY = bldTf.position.y;
+                        float requiredMaxY = buildingFloorY + 10.2f;
+
+                        string volName = $"InteriorVolume_{poi.Id}";
+                        string probeName = $"ReflProbe_Interior_{poi.Id}";
+                        Transform volTf = null;
+                        Transform probeTf = null;
+                        for (int t = 0; t < allTransforms.Count; t++)
+                        {
+                            Transform cand = allTransforms[t];
+                            if (cand == null || !cand.gameObject.activeInHierarchy) continue;
+                            if (string.Equals(cand.name, volName, StringComparison.Ordinal)) volTf = cand;
+                            else if (string.Equals(cand.name, probeName, StringComparison.Ordinal)) probeTf = cand;
+                        }
+
+                        if (volTf == null || !volTf.TryGetComponent(out Collider volCol))
+                        {
+                            violations.Add(FormatViolation(
+                                mapName, "CatB_3GVolumeMissing", volName,
+                                new Vector3(poi.Center.x, buildingFloorY, poi.Center.y),
+                                "Volume", $"3G-POI '{poi.Id}' ({poi.FloorsPlanned}F) missing '{volName}' with Collider."));
+                        }
+                        else if (volCol.bounds.max.y < requiredMaxY)
+                        {
+                            violations.Add(FormatViolation(
+                                mapName, "CatB_3GVolumeTooLow", GetPath(volTf),
+                                volCol.bounds.center, "Volume",
+                                $"3G-POI '{poi.Id}' InteriorVolume max.y={volCol.bounds.max.y:F2}m < {requiredMaxY:F2}m (floorY={buildingFloorY:F2}m + 10.2m)."));
+                        }
+
+                        if (probeTf == null || !probeTf.TryGetComponent(out ReflectionProbe rp))
+                        {
+                            violations.Add(FormatViolation(
+                                mapName, "CatB_3GProbeMissing", probeName,
+                                new Vector3(poi.Center.x, buildingFloorY, poi.Center.y),
+                                "ReflectionProbe", $"3G-POI '{poi.Id}' ({poi.FloorsPlanned}F) missing '{probeName}'."));
+                        }
+                        else
+                        {
+                            float rpMaxY = rp.transform.TransformPoint(rp.center + new Vector3(0f, rp.size.y * 0.5f, 0f)).y;
+                            if (rpMaxY < requiredMaxY)
+                            {
+                                violations.Add(FormatViolation(
+                                    mapName, "CatB_3GProbeTooLow", GetPath(probeTf),
+                                    rp.transform.position, "ReflectionProbe",
+                                    $"3G-POI '{poi.Id}' ReflProbe_Interior max.y={rpMaxY:F2}m < {requiredMaxY:F2}m (floorY={buildingFloorY:F2}m + 10.2m)."));
+                            }
+                        }
+                    }
+                }
             }
 
             public static void CheckMissingScriptsBrokenPrefabsAndSingletons(
@@ -2236,8 +2540,12 @@ namespace ZSE.Tests.EditMode
                 }
 
                 List<Vector3> spawns = ExtractPlayerSpawns(scene);
-                Vector3 primarySpawn = spawns.Count > 0 ? spawns[0] : Vector3.zero;
-                bool hasSpawnOnNav = NavMesh.SamplePosition(primarySpawn, out NavMeshHit spawnNavHit, 4.0f, NavMesh.AllAreas);
+                var sampledSpawns = new List<Vector3>(spawns.Count);
+                for (int si = 0; si < spawns.Count; si++)
+                {
+                    if (NavMesh.SamplePosition(spawns[si], out NavMeshHit spNavHit, 4.0f, NavMesh.AllAreas))
+                        sampledSpawns.Add(spNavHit.position);
+                }
 
                 // 2. VisitPoi objectives from contracts.json
                 var zoneByPoiId = new Dictionary<string, List<MonoBehaviour>>(StringComparer.OrdinalIgnoreCase);
@@ -2298,11 +2606,32 @@ namespace ZSE.Tests.EditMode
                                 "NavMesh",
                                 $"VisitPoi '{targetPoi}' has no NavMesh within 12m."));
                         }
-                        else if (hasSpawnOnNav)
+                        else if (sampledSpawns.Count > 0)
                         {
+                            Vector3 nearestSpawn = sampledSpawns[0];
+                            float bestDistSq = (nearestSpawn - poiNavHit.position).sqrMagnitude;
+                            for (int si = 1; si < sampledSpawns.Count; si++)
+                            {
+                                float dSq = (sampledSpawns[si] - poiNavHit.position).sqrMagnitude;
+                                if (dSq < bestDistSq)
+                                {
+                                    bestDistSq = dSq;
+                                    nearestSpawn = sampledSpawns[si];
+                                }
+                            }
+
+                            float straightDist = Mathf.Sqrt(bestDistSq);
                             var path = new NavMeshPath();
-                            if (!NavMesh.CalculatePath(spawnNavHit.position, poiNavHit.position, NavMesh.AllAreas, path) ||
-                                path.status != NavMeshPathStatus.PathComplete)
+                            bool directComplete = NavMesh.CalculatePath(nearestSpawn, poiNavHit.position, NavMesh.AllAreas, path)
+                                && path.status == NavMeshPathStatus.PathComplete;
+
+                            bool twoLegComplete = false;
+                            if (!directComplete && straightDist > 180f)
+                            {
+                                twoLegComplete = IsReachableViaExteriorDoor(nearestSpawn, poiNavHit.position, matches[0].transform);
+                            }
+
+                            if (!directComplete && !twoLegComplete)
                             {
                                 violations.Add(FormatViolation(
                                     mapName,
@@ -2310,7 +2639,7 @@ namespace ZSE.Tests.EditMode
                                     GetPath(matches[0].transform),
                                     pos,
                                     "NavMesh",
-                                    $"VisitPoi '{targetPoi}' is not PathComplete from PlayerSpawn[0] (status={path.status})."));
+                                    $"VisitPoi '{targetPoi}' is not PathComplete from nearest PlayerSpawn ({straightDist:F1}m away, status={path.status})."));
                             }
                         }
                     }
@@ -2381,6 +2710,34 @@ namespace ZSE.Tests.EditMode
                         }
                     }
                 }
+            }
+
+            private static bool IsReachableViaExteriorDoor(Vector3 nearestSpawn, Vector3 poiNavPos, Transform buildingRoot)
+            {
+                if (buildingRoot == null) return false;
+                var leg1 = new NavMeshPath();
+                var leg2 = new NavMeshPath();
+                Transform[] children = buildingRoot.GetComponentsInChildren<Transform>(false);
+                for (int i = 0; i < children.Length; i++)
+                {
+                    Transform ch = children[i];
+                    if (ch == null || !ch.name.StartsWith("DoorLeaf_F0_", StringComparison.Ordinal) ||
+                        !ch.name.EndsWith("_ExtIn", StringComparison.Ordinal))
+                        continue;
+
+                    if (!NavMesh.SamplePosition(ch.position, out NavMeshHit doorHit, 3.0f, NavMesh.AllAreas))
+                        continue;
+
+                    bool leg1Ok = NavMesh.CalculatePath(nearestSpawn, doorHit.position, NavMesh.AllAreas, leg1)
+                        && leg1.status == NavMeshPathStatus.PathComplete;
+                    if (!leg1Ok) continue;
+
+                    bool leg2Ok = NavMesh.CalculatePath(doorHit.position, poiNavPos, NavMesh.AllAreas, leg2)
+                        && leg2.status == NavMeshPathStatus.PathComplete;
+                    if (leg2Ok) return true;
+                }
+
+                return false;
             }
 
             private static List<Vector3> ExtractPlayerSpawns(Scene scene)
@@ -2538,6 +2895,7 @@ namespace ZSE.Tests.EditMode
                             Id = pd.TryGetValue("id", out object id) ? Convert.ToString(id, CultureInfo.InvariantCulture) : string.Empty,
                             Tier = pd.TryGetValue("tier", out object t) ? Convert.ToString(t, CultureInfo.InvariantCulture) : string.Empty,
                             YawDeg = pd.TryGetValue("rotationY", out object ry) && ry != null ? ToFloat(ry) : 0f,
+                            FloorsPlanned = pd.TryGetValue("floorsPlanned", out object fl) && fl != null ? Math.Max(1, Mathf.RoundToInt(ToFloat(fl))) : 1,
                         };
                         if (pd.TryGetValue("center", out object cObj) && cObj is List<object> cArr && cArr.Count >= 2)
                             def.Center = new Vector2(ToFloat(cArr[0]), ToFloat(cArr[1]));

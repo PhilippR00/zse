@@ -217,6 +217,11 @@ namespace ZSE.Game.Runtime
             public float DistanceSq;
         }
 
+        private const float LootWallClearanceHeightOffset = 0.35f;
+        private const float LootWallClearanceRadiusMeters = 0.32f;
+        private static readonly float[] LootNudgeRadii = { 0.45f, 0.75f };
+        private static readonly float[] LootNudgeDirX = { 1f, 0.70710678f, 0f, -0.70710678f, -1f, -0.70710678f, 0f, 0.70710678f };
+        private static readonly float[] LootNudgeDirZ = { 0f, 0.70710678f, 1f, 0.70710678f, 0f, -0.70710678f, -1f, -0.70710678f };
         private const float StreamEvalIntervalSeconds = 0.5f;
         private const float RaiderLightBudgetIntervalSeconds = 0.25f;
         private const float WanderingHordeTickIntervalSeconds = 0.25f;
@@ -1022,6 +1027,7 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            bool hasSceneNavMesh = DetectSceneNavMesh();
             for (int i = 0; i < plan.LooseItems.Count; i++)
             {
                 PlannedLooseItemSpawn planned = plan.LooseItems[i];
@@ -1037,13 +1043,17 @@ namespace ZSE.Game.Runtime
                 }
 
                 Vector3 groundedPos = new Vector3(rawPos.x, groundY, rawPos.z);
+                if (!TryResolveClearLooseSpawnPosition(groundedPos, planned.ZoneKind, hasSceneNavMesh, out Vector3 clearSpawnPos))
+                {
+                    continue;
+                }
 
                 LootContainerInteractable itemLci = coordinator.CreateSeededLooseWorldItemGameObject(
                     planned.SpawnSlotId,
                     planned.ItemId,
                     planned.Quantity,
                     planned.PreferSecure,
-                    groundedPos,
+                    clearSpawnPos,
                     planned.YawDegrees,
                     lootRoot);
                 if (itemLci != null)
@@ -1349,6 +1359,225 @@ namespace ZSE.Game.Runtime
                    hn.EndsWith("_Ground", StringComparison.OrdinalIgnoreCase);
         }
 
+        private bool DetectSceneNavMesh()
+        {
+            if (_playerSpawns != null && _playerSpawns.Count > 0)
+            {
+                if (NavMesh.SamplePosition(_playerSpawns[0].Position, out _, 50f, NavMesh.AllAreas))
+                {
+                    return true;
+                }
+            }
+
+            float halfWorld = Mathf.Max(50f, _worldSizeMeters * 0.5f);
+            return NavMesh.SamplePosition(new Vector3(halfWorld, 0f, halfWorld), out _, halfWorld + 50f, NavMesh.AllAreas);
+        }
+
+        private bool TryResolveClearLooseSpawnPosition(
+            Vector3 groundedPos,
+            LooseItemZoneKind zoneKind,
+            bool requireNavMesh,
+            out Vector3 resolvedPos)
+        {
+            resolvedPos = groundedPos;
+            bool isCounter = zoneKind == LooseItemZoneKind.HouseCounter;
+            bool isIndoorFloor = zoneKind == LooseItemZoneKind.HouseFloor;
+
+            Collider supportCollider = null;
+            if (isCounter && TryFindLooseGroundHit(new Vector3(groundedPos.x, groundedPos.y + 0.45f, groundedPos.z), 0.90f, out RaycastHit counterSupportHit))
+            {
+                if (counterSupportHit.collider != null &&
+                    !(counterSupportHit.collider is TerrainCollider) &&
+                    !IsValidIndoorFloorCollider(counterSupportHit.collider) &&
+                    !IsWallStructureCollider(counterSupportHit.collider))
+                {
+                    supportCollider = counterSupportHit.collider;
+                }
+            }
+
+            Vector3 baseProbeCenter = new Vector3(groundedPos.x, groundedPos.y + LootWallClearanceHeightOffset, groundedPos.z);
+            bool baseClear = !HasSolidStaticOverlap(
+                baseProbeCenter,
+                LootWallClearanceRadiusMeters,
+                ignoreGroundMeshes: true,
+                ignoreIndoorFloors: true,
+                ignoreSurfaceCollider: supportCollider);
+            if (baseClear && (!requireNavMesh || IsLooseSpawnPositionOnNavMesh(groundedPos, zoneKind)))
+            {
+                return true;
+            }
+
+            // Deterministic 2-ring x 8-direction horizontal nudge (0.45 m / 0.75 m) with 0 GC allocations.
+            for (int r = 0; r < LootNudgeRadii.Length; r++)
+            {
+                float radius = LootNudgeRadii[r];
+                for (int d = 0; d < 8; d++)
+                {
+                    float cx = groundedPos.x + LootNudgeDirX[d] * radius;
+                    float cz = groundedPos.z + LootNudgeDirZ[d] * radius;
+                    Vector3 candGround;
+                    Collider candSupport = null;
+
+                    if (isCounter)
+                    {
+                        if (!TryFindLooseGroundHit(new Vector3(cx, groundedPos.y + 0.45f, cz), 0.90f, out RaycastHit hit))
+                        {
+                            continue;
+                        }
+
+                        if (hit.collider == null ||
+                            Math.Abs(hit.point.y - groundedPos.y) > 0.14f ||
+                            Vector3.Angle(Vector3.up, hit.normal) > 15f ||
+                            hit.collider is TerrainCollider ||
+                            IsValidIndoorFloorCollider(hit.collider) ||
+                            IsWallStructureCollider(hit.collider))
+                        {
+                            continue;
+                        }
+
+                        candGround = new Vector3(cx, hit.point.y, cz);
+                        candSupport = hit.collider;
+                    }
+                    else if (isIndoorFloor)
+                    {
+                        if (!TryFindLooseGroundHit(new Vector3(cx, groundedPos.y + 0.65f, cz), 1.15f, out RaycastHit hit))
+                        {
+                            continue;
+                        }
+
+                        if (hit.collider == null ||
+                            Math.Abs(hit.point.y - groundedPos.y) > 0.25f ||
+                            Vector3.Angle(Vector3.up, hit.normal) > 18f ||
+                            !IsValidIndoorFloorCollider(hit.collider))
+                        {
+                            continue;
+                        }
+
+                        candGround = new Vector3(cx, hit.point.y, cz);
+                    }
+                    else
+                    {
+                        if (!TryFindLooseGroundHit(new Vector3(cx, groundedPos.y + 1.25f, cz), 3.0f, out RaycastHit hit))
+                        {
+                            continue;
+                        }
+
+                        if (hit.collider == null ||
+                            Math.Abs(hit.point.y - groundedPos.y) > 0.65f ||
+                            Vector3.Angle(Vector3.up, hit.normal) > 26f ||
+                            !IsValidOutdoorGroundCollider(hit.collider))
+                        {
+                            continue;
+                        }
+
+                        candGround = new Vector3(cx, hit.point.y, cz);
+                    }
+
+                    Vector3 candProbeCenter = new Vector3(candGround.x, candGround.y + LootWallClearanceHeightOffset, candGround.z);
+                    if (HasSolidStaticOverlap(
+                        candProbeCenter,
+                        LootWallClearanceRadiusMeters,
+                        ignoreGroundMeshes: true,
+                        ignoreIndoorFloors: true,
+                        ignoreSurfaceCollider: candSupport))
+                    {
+                        continue;
+                    }
+
+                    if (requireNavMesh && !IsLooseSpawnPositionOnNavMesh(candGround, zoneKind))
+                    {
+                        continue;
+                    }
+
+                    resolvedPos = candGround;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool TryFindLooseGroundHit(Vector3 origin, float maxDistance, out RaycastHit highestHit)
+        {
+            highestHit = default;
+            int hitCount = Physics.RaycastNonAlloc(origin, Vector3.down, _lootGroundHits, maxDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float bestY = float.MinValue;
+            bool found = false;
+            for (int i = 0; i < hitCount; i++)
+            {
+                RaycastHit h = _lootGroundHits[i];
+                if (h.collider == null || IsDynamicOrSeededLootCollider(h.collider))
+                {
+                    continue;
+                }
+
+                if (h.point.y > bestY)
+                {
+                    bestY = h.point.y;
+                    highestHit = h;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+
+        private static bool IsLooseSpawnPositionOnNavMesh(Vector3 pos, LooseItemZoneKind zoneKind)
+        {
+            float maxSampleDist = zoneKind == LooseItemZoneKind.HouseCounter
+                ? 2.0f
+                : (zoneKind == LooseItemZoneKind.HouseFloor ? 1.0f : 1.5f);
+            float maxVertDelta = zoneKind == LooseItemZoneKind.HouseCounter
+                ? 1.40f
+                : (zoneKind == LooseItemZoneKind.HouseFloor ? 0.55f : 0.75f);
+            float maxHorizDeltaSq = zoneKind == LooseItemZoneKind.HouseCounter
+                ? 4.0f
+                : (zoneKind == LooseItemZoneKind.HouseFloor ? 0.81f : 2.25f);
+
+            if (!NavMesh.SamplePosition(pos + Vector3.up * 0.10f, out NavMeshHit navHit, maxSampleDist, NavMesh.AllAreas))
+            {
+                return false;
+            }
+
+            if (Math.Abs(navHit.position.y - pos.y) > maxVertDelta)
+            {
+                return false;
+            }
+
+            float dx = navHit.position.x - pos.x;
+            float dz = navHit.position.z - pos.z;
+            return (dx * dx + dz * dz) <= maxHorizDeltaSq;
+        }
+
+        private static bool IsWallStructureCollider(Collider col)
+        {
+            if (col == null)
+            {
+                return false;
+            }
+
+            string goName = col.gameObject.name;
+            if (goName.StartsWith("ExtWall_", StringComparison.Ordinal) ||
+                goName.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                goName.StartsWith("CombinedShell_ExtWall_", StringComparison.Ordinal) ||
+                goName.StartsWith("CombinedShell_IntWall_", StringComparison.Ordinal) ||
+                goName.StartsWith("Corner_", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            Transform parent = col.transform.parent;
+            if (parent == null)
+            {
+                return false;
+            }
+
+            string pn = parent.name;
+            return pn.StartsWith("ExtWall_", StringComparison.Ordinal) ||
+                   pn.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                   pn.StartsWith("Corner_", StringComparison.Ordinal);
+        }
+
         private static bool IsValidIndoorFloorCollider(Collider col)
         {
             if (col == null)
@@ -1356,13 +1585,69 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            if (col.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal))
+            string goName = col.gameObject.name;
+            if (goName.StartsWith("CombinedShell_Floor_", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (goName.StartsWith("Floor_", StringComparison.Ordinal) && !IsNonFloorBuildingModuleName(goName))
             {
                 return true;
             }
 
             Transform parent = col.transform.parent;
-            return parent != null && parent.name.StartsWith("Floor_", StringComparison.Ordinal);
+            return parent != null && IsFloorTileName(parent.name) && !IsNonFloorBuildingModuleName(goName);
+        }
+
+        private static bool IsFloorTileName(string name)
+        {
+            // Floor tiles follow "Floor_<x>_<z>" (two integer tokens), unlike floor group nodes "Floor_<idx>_<code>" (e.g. "Floor_0_F0").
+            if (string.IsNullOrEmpty(name) || !name.StartsWith("Floor_", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            int idx = 6;
+            int firstDigits = 0;
+            while (idx < name.Length && name[idx] >= '0' && name[idx] <= '9')
+            {
+                firstDigits++;
+                idx++;
+            }
+
+            if (firstDigits == 0 || idx >= name.Length || name[idx] != '_')
+            {
+                return false;
+            }
+
+            idx++;
+            int secondDigits = 0;
+            while (idx < name.Length && name[idx] >= '0' && name[idx] <= '9')
+            {
+                secondDigits++;
+                idx++;
+            }
+
+            return secondDigits > 0 && idx == name.Length;
+        }
+
+        private static bool IsNonFloorBuildingModuleName(string name)
+        {
+            return string.IsNullOrEmpty(name) ||
+                   name.StartsWith("ExtWall_", StringComparison.Ordinal) ||
+                   name.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                   name.StartsWith("Corner_", StringComparison.Ordinal) ||
+                   name.StartsWith("Ceiling_", StringComparison.Ordinal) ||
+                   name.StartsWith("Roof", StringComparison.Ordinal) ||
+                   name.StartsWith("Door", StringComparison.Ordinal) ||
+                   name.StartsWith("Stair", StringComparison.Ordinal) ||
+                   name.StartsWith("Railing_", StringComparison.Ordinal) ||
+                   name.StartsWith("SolidUnderStair", StringComparison.Ordinal) ||
+                   name.StartsWith("Gutter_", StringComparison.Ordinal) ||
+                   name.StartsWith("Downspout_", StringComparison.Ordinal) ||
+                   name.StartsWith("BeltCornice_", StringComparison.Ordinal) ||
+                   name.StartsWith("Parapet_", StringComparison.Ordinal);
         }
 
         private void RefreshPoiObstacleCache()
