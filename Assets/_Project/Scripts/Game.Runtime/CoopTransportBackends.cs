@@ -569,7 +569,8 @@ namespace ZSE.Game.Runtime
                 }
 
                 string inviteToken = activeInvite.IsValid ? activeInvite.ToInviteToken() : string.Empty;
-                if (!string.IsNullOrWhiteSpace(inviteToken))
+                bool copiedToken = !string.IsNullOrWhiteSpace(inviteToken);
+                if (copiedToken)
                 {
                     GUIUtility.systemCopyBuffer = inviteToken;
                 }
@@ -577,7 +578,9 @@ namespace ZSE.Game.Runtime
                 return new CoopActionResult(
                     true,
                     "STEAM_OVERLAY_FALLBACK_DIRECT_LIST",
-                    "Steam-Overlay (Shift+Tab) nur bei Start über Steam verfügbar — wähle Freunde direkt in der Liste unten zum Einladen! Link zusätzlich kopiert.");
+                    copiedToken
+                        ? "Steam-Overlay (Shift+Tab) nur bei Start über Steam (als Steam-fremdes Spiel) verfügbar — Freunde unten direkt einladen! Link kopiert."
+                        : "Steam-Overlay (Shift+Tab) nur bei Start über Steam (als Steam-fremdes Spiel) verfügbar — Freunde unten direkt einladen!");
             }
             catch (Exception ex)
             {
@@ -611,7 +614,7 @@ namespace ZSE.Game.Runtime
                 for (int i = 0; i < count; i++)
                 {
                     CSteamID friendId = SteamFriends.GetFriendByIndex(i, EFriendFlags.k_EFriendFlagImmediate);
-                    if (!friendId.IsValid()) continue;
+                    if (!friendId.IsValid() || (LocalSteamId != 0UL && friendId.m_SteamID == LocalSteamId)) continue;
 
                     EPersonaState personaState = SteamFriends.GetFriendPersonaState(friendId);
                     bool online = personaState != EPersonaState.k_EPersonaStateOffline &&
@@ -663,10 +666,24 @@ namespace ZSE.Game.Runtime
                 return new CoopActionResult(false, "INVALID_FRIEND_ID", "Ungültige Steam-Freund-ID.");
             }
 
+            if (LocalSteamId != 0UL && friendSteamId == LocalSteamId)
+            {
+                return new CoopActionResult(false, "SELF_INVITE_NOT_ALLOWED", "Du kannst dich nicht selbst einladen.");
+            }
+
 #if ZSE_STEAMWORKS && !DISABLESTEAMWORKS
             try
             {
-                bool sent = SteamMatchmaking.InviteUserToLobby(new CSteamID(_activeLobbyId), new CSteamID(friendSteamId));
+                var lobbySteamId = new CSteamID(_activeLobbyId);
+                var friendId = new CSteamID(friendSteamId);
+                // Works directly over Steam Client IPC without requiring GameOverlayRenderer64.dll injection.
+                bool sent = SteamMatchmaking.InviteUserToLobby(lobbySteamId, friendId);
+                if (!sent)
+                {
+                    string connectArg = string.Format(CultureInfo.InvariantCulture, "+connect_lobby {0}", _activeLobbyId);
+                    sent = SteamFriends.InviteUserToGame(friendId, connectArg);
+                }
+
                 string safeName = string.IsNullOrWhiteSpace(friendName) ? $"Freund #{friendSteamId}" : friendName.Trim();
                 return sent
                     ? new CoopActionResult(true, "STEAM_DIRECT_INVITE_SENT", string.Format(CultureInfo.InvariantCulture, "Steam-Einladung direkt an {0} gesendet!", safeName))

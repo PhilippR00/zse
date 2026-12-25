@@ -96,7 +96,7 @@ namespace ZSE.Core.Simulation
         public bool allowNightVariant = true;
         public int baseRewardCredits = 160;
         public int baseRewardXp = 120;
-        public int rewardReputationPoints = 20;
+        public int rewardReputationPoints = 0;
         public List<ContractRewardItemData> rewardItems = new List<ContractRewardItemData>();
         public List<ContractObjectiveData> objectives = new List<ContractObjectiveData>();
     }
@@ -296,7 +296,7 @@ namespace ZSE.Core.Simulation
             IsNightContract = isNightContract;
             RewardCredits = Math.Max(0, rewardCredits);
             RewardXp = Math.Max(0, rewardXp);
-            RewardReputationPoints = Math.Max(0, rewardReputationPoints);
+            RewardReputationPoints = isRepeatable ? 0 : Math.Max(0, rewardReputationPoints);
             UnlocksTraderOfferId = unlocksTraderOfferId != null ? unlocksTraderOfferId.Trim() : string.Empty;
 
             var rewardsCopy = new List<ItemStack>();
@@ -507,7 +507,7 @@ namespace ZSE.Core.Simulation
                 isNightContract = source.isNightContract,
                 rewardCredits = Math.Max(0, source.rewardCredits),
                 rewardXp = Math.Max(0, source.rewardXp),
-                rewardReputationPoints = Math.Max(0, source.rewardReputationPoints),
+                rewardReputationPoints = source.isRepeatable ? 0 : Math.Max(0, source.rewardReputationPoints),
                 unlocksTraderOfferId = source.unlocksTraderOfferId ?? string.Empty,
                 rewardItems = rCopy,
                 objectives = oCopy
@@ -568,7 +568,8 @@ namespace ZSE.Core.Simulation
             AllowNightVariant = allowNightVariant;
             BaseRewardCredits = Math.Max(0, baseRewardCredits);
             BaseRewardXp = Math.Max(0, baseRewardXp);
-            RewardReputationPoints = Math.Max(0, rewardReputationPoints);
+            // Issue #138: Repeatable contracts never contribute to trader reputation.
+            RewardReputationPoints = 0;
 
             var rCopy = new List<ItemStack>();
             if (rewardItems != null)
@@ -664,7 +665,7 @@ namespace ZSE.Core.Simulation
                 isNightContract: effectiveNight,
                 rewardCredits: credits,
                 rewardXp: xp,
-                rewardReputationPoints: RewardReputationPoints,
+                rewardReputationPoints: 0,
                 unlocksTraderOfferId: string.Empty,
                 rewardItems: RewardItems,
                 objectives: objs);
@@ -1207,13 +1208,14 @@ namespace ZSE.Core.Simulation
 
         internal static ContractDefinitionData ParseContractDataObject(Dictionary<string, object> obj)
         {
+            bool isRepeatable = SimpleJsonCodec.TryGetBool(obj, "isRepeatable", out bool rep) && rep;
             var data = new ContractDefinitionData
             {
                 contractId = SimpleJsonCodec.TryGetString(obj, "contractId", out string id) ? id : string.Empty,
                 traderId = SimpleJsonCodec.TryGetString(obj, "traderId", out string tid) ? tid : string.Empty,
                 titleDe = SimpleJsonCodec.TryGetString(obj, "titleDe", out string title) ? title : string.Empty,
                 descriptionDe = SimpleJsonCodec.TryGetString(obj, "descriptionDe", out string desc) ? desc : string.Empty,
-                isRepeatable = SimpleJsonCodec.TryGetBool(obj, "isRepeatable", out bool rep) && rep,
+                isRepeatable = isRepeatable,
                 chainOrder = SimpleJsonCodec.TryGetInt(obj, "chainOrder", out int order) ? order : 0,
                 prerequisiteContractId = SimpleJsonCodec.TryGetString(obj, "prerequisiteContractId", out string prereq) ? prereq : string.Empty,
                 primarySectorId = SimpleJsonCodec.TryGetString(obj, "primarySectorId", out string sec) ? sec : string.Empty,
@@ -1221,7 +1223,9 @@ namespace ZSE.Core.Simulation
                 isNightContract = SimpleJsonCodec.TryGetBool(obj, "isNightContract", out bool night) && night,
                 rewardCredits = SimpleJsonCodec.TryGetInt(obj, "rewardCredits", out int rc) ? rc : 0,
                 rewardXp = SimpleJsonCodec.TryGetInt(obj, "rewardXp", out int rx) ? rx : 0,
-                rewardReputationPoints = SimpleJsonCodec.TryGetInt(obj, "rewardReputationPoints", out int rr) ? rr : 20,
+                rewardReputationPoints = isRepeatable
+                    ? 0
+                    : (SimpleJsonCodec.TryGetInt(obj, "rewardReputationPoints", out int rr) ? rr : 20),
                 unlocksTraderOfferId = SimpleJsonCodec.TryGetString(obj, "unlocksTraderOfferId", out string uo) ? uo : string.Empty,
                 rewardItems = ParseRewardItems(obj),
                 objectives = ParseObjectives(obj)
@@ -1242,7 +1246,7 @@ namespace ZSE.Core.Simulation
                 allowNightVariant = !SimpleJsonCodec.TryGetBool(obj, "allowNightVariant", out bool anv) || anv,
                 baseRewardCredits = SimpleJsonCodec.TryGetInt(obj, "baseRewardCredits", out int rc) ? rc : 160,
                 baseRewardXp = SimpleJsonCodec.TryGetInt(obj, "baseRewardXp", out int rx) ? rx : 120,
-                rewardReputationPoints = SimpleJsonCodec.TryGetInt(obj, "rewardReputationPoints", out int rr) ? rr : 20,
+                rewardReputationPoints = 0,
                 rewardItems = ParseRewardItems(obj),
                 objectives = ParseObjectives(obj)
             };
@@ -2115,7 +2119,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = false,
                         baseRewardCredits = 165,
                         baseRewardXp = 115,
-                        rewardReputationPoints = 18,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "med_bandage", quantity = 2 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2133,7 +2137,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 220,
                         baseRewardXp = 165,
-                        rewardReputationPoints = 22,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "loot_med_kit", quantity = 1 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2151,7 +2155,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 260,
                         baseRewardXp = 195,
-                        rewardReputationPoints = 25,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "loot_water_bottle", quantity = 2 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2170,7 +2174,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 360,
                         baseRewardXp = 270,
-                        rewardReputationPoints = 30,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "loot_med_kit", quantity = 1 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2188,7 +2192,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 390,
                         baseRewardXp = 290,
-                        rewardReputationPoints = 32,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "med_bandage", quantity = 3 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2207,7 +2211,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 450,
                         baseRewardXp = 340,
-                        rewardReputationPoints = 38,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "med_antidote", quantity = 1 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2227,7 +2231,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = false,
                         baseRewardCredits = 175,
                         baseRewardXp = 110,
-                        rewardReputationPoints = 18,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "ammo_9mm", quantity = 12 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2245,7 +2249,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 195,
                         baseRewardXp = 150,
-                        rewardReputationPoints = 20,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "loot_canned_food", quantity = 1 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2263,7 +2267,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 285,
                         baseRewardXp = 215,
-                        rewardReputationPoints = 28,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "loot_electronics", quantity = 1 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2281,7 +2285,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 370,
                         baseRewardXp = 275,
-                        rewardReputationPoints = 30,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "loot_scrap_metal", quantity = 4 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2299,7 +2303,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 410,
                         baseRewardXp = 305,
-                        rewardReputationPoints = 34,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "loot_electronics", quantity = 1 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2317,7 +2321,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 470,
                         baseRewardXp = 355,
-                        rewardReputationPoints = 38,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "loot_fuel_canister", quantity = 1 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2337,7 +2341,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 185,
                         baseRewardXp = 140,
-                        rewardReputationPoints = 20,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "ammo_9mm", quantity = 18 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2355,7 +2359,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 275,
                         baseRewardXp = 210,
-                        rewardReputationPoints = 26,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "ammo_12g", quantity = 8 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2373,7 +2377,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 290,
                         baseRewardXp = 220,
-                        rewardReputationPoints = 26,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "ammo_9mm", quantity = 24 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2392,7 +2396,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 385,
                         baseRewardXp = 295,
-                        rewardReputationPoints = 32,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "ammo_556", quantity = 20 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2410,7 +2414,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 460,
                         baseRewardXp = 350,
-                        rewardReputationPoints = 38,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "ammo_762", quantity = 15 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -2428,7 +2432,7 @@ namespace ZSE.Core.Simulation
                         allowNightVariant = true,
                         baseRewardCredits = 490,
                         baseRewardXp = 375,
-                        rewardReputationPoints = 40,
+                        rewardReputationPoints = 0,
                         rewardItems = new List<ContractRewardItemData> { new ContractRewardItemData { itemId = "ammo_308", quantity = 10 } },
                         objectives = new List<ContractObjectiveData>
                         {
@@ -3145,11 +3149,18 @@ namespace ZSE.Core.Simulation
                 addedRewards.Add(reward);
             }
 
+            ActiveContractState activeBeforeClaim = profile.FindActiveContract(def.ContractId);
+            bool isRepeatable = def.IsRepeatable || (activeBeforeClaim != null && activeBeforeClaim.IsRepeatable);
+            int repPointsAwarded = isRepeatable ? 0 : def.RewardReputationPoints;
+
             profile.AddCredits(def.RewardCredits);
             profile.AddXp(def.RewardXp);
-            profile.AddTraderContractCompletion(def.TraderId, def.RewardReputationPoints);
+            if (!isRepeatable)
+            {
+                profile.AddTraderContractCompletion(def.TraderId, repPointsAwarded);
+            }
             profile.RemoveActiveContract(def.ContractId);
-            if (!def.IsRepeatable)
+            if (!isRepeatable)
             {
                 profile.MarkStoryContractCompleted(def.ContractId);
             }
@@ -3161,13 +3172,20 @@ namespace ZSE.Core.Simulation
             int repAfter = trader != null ? trader.GetReputationLevel(profile) : repBefore;
             string traderName = trader != null ? trader.DisplayName : def.TraderId;
 
-            string msg = string.Format(
-                CultureInfo.InvariantCulture,
-                "Kontrakt abgeschlossen: {0} (+{1} CR, +{2} XP, +{3} Ruf).",
-                def.TitleDe,
-                def.RewardCredits,
-                def.RewardXp,
-                def.RewardReputationPoints);
+            string msg = isRepeatable
+                ? string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Kontrakt abgeschlossen: {0} (+{1} CR, +{2} XP, kein Händler-Ruf).",
+                    def.TitleDe,
+                    def.RewardCredits,
+                    def.RewardXp)
+                : string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Kontrakt abgeschlossen: {0} (+{1} CR, +{2} XP, +{3} Ruf).",
+                    def.TitleDe,
+                    def.RewardCredits,
+                    def.RewardXp,
+                    repPointsAwarded);
 
             if (repAfter > repBefore)
             {
@@ -3200,7 +3218,7 @@ namespace ZSE.Core.Simulation
                 traderId: def.TraderId,
                 creditsAwarded: def.RewardCredits,
                 xpAwarded: def.RewardXp,
-                reputationPointsAwarded: def.RewardReputationPoints,
+                reputationPointsAwarded: repPointsAwarded,
                 repLevelBefore: repBefore,
                 repLevelAfter: repAfter,
                 unlockedOfferId: def.UnlocksTraderOfferId,

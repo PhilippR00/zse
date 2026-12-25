@@ -321,6 +321,8 @@ namespace ZSE.Game.Runtime
         public bool IsInfectionAlertVisible => _infectionAlertCard != null && !_infectionAlertCard.ClassListContains("hidden");
         public string CurrentInfectionCountdownText => _infectionCountdownValue != null ? _infectionCountdownValue.text : string.Empty;
         public bool IsExtractionVisible => _extractionCard != null && !_extractionCard.ClassListContains("hidden");
+        public string CurrentExtractionTitleText => _extractionTitleValue != null ? _extractionTitleValue.text : string.Empty;
+        public string CurrentExtractionCountdownText => _extractionCountdownValue != null ? _extractionCountdownValue.text : string.Empty;
         public bool IsMeleeRangeBadgeVisible => _meleeRangeBadge != null && !_meleeRangeBadge.ClassListContains("hidden");
         public bool IsHitmarkerVisible => _hitmarkerRing != null && !_hitmarkerRing.ClassListContains("hidden");
         public bool IsHeadshotHitmarkerActive => IsHitmarkerVisible && _hitmarkerIsHeadshot;
@@ -1697,7 +1699,7 @@ namespace ZSE.Game.Runtime
 
                 if (_extractionCountdownValue != null)
                 {
-                    _extractionCountdownValue.text = string.Format(CultureInfo.InvariantCulture, "{0:0.0}s", _extractionRemainingSeconds);
+                    _extractionCountdownValue.text = FormatExtractionCountdown(_extractionRemainingSeconds);
                 }
             }
 
@@ -2492,6 +2494,14 @@ namespace ZSE.Game.Runtime
         private void HandleUseAntidoteClicked()
         {
             UseAntidoteRequested?.Invoke();
+        }
+
+        public static string FormatExtractionCountdown(double remainingSeconds)
+        {
+            double safeSeconds = double.IsNaN(remainingSeconds) || double.IsInfinity(remainingSeconds)
+                ? 0.0
+                : Math.Max(0.0, remainingSeconds);
+            return string.Format(CultureInfo.InvariantCulture, "Extraktion in {0:0.0}s", safeSeconds);
         }
 
         private static string FormatClock(double seconds)

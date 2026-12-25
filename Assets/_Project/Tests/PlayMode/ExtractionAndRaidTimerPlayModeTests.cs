@@ -68,6 +68,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coordinator.Extraction.IsExtracting, Is.True);
             Assert.That(coordinator.Extraction.AlarmPulsesEmitted, Is.EqualTo(0));
             Assert.That(raidHud.IsExtractionVisible, Is.True);
+            Assert.That(raidHud.CurrentExtractionCountdownText, Does.Match(@"^Extraktion in \d+\.\ds$"));
 
             // Leave zone -> aborted
             TeleportPlayer(player, safeStartPos);
@@ -97,6 +98,9 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coordinator.NoiseBus.TryGetLatest(out NoiseEvent alarmEvt), Is.True);
             Assert.That(alarmEvt.SourceType, Is.EqualTo(NoiseSourceType.LoudExtractionAlarm));
             yield return null;
+
+            Assert.That(raidHud.IsExtractionVisible, Is.True);
+            Assert.That(raidHud.CurrentExtractionCountdownText, Does.Match(@"^Extraktion in \d+\.\ds$"));
 
             // Wait briefly for NavMesh zombie to physically move toward the loud exfil alarm
             float deadline = Time.realtimeSinceStartup + 2.0f;

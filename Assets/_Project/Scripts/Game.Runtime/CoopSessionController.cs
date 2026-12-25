@@ -479,6 +479,22 @@ namespace ZSE.Game.Runtime
 
         public CoopActionResult InviteSteamFriend(ulong friendSteamId, string friendName)
         {
+            if (_lobbyState.IsLobbyActive && _lobbyState.IsRaidInProgress)
+            {
+                const string inRaidMsg = "Während eines laufenden Raids können keine weiteren Freunde eingeladen werden.";
+                SetFeedback(inRaidMsg, isWarning: true);
+                NotifyLobbyChanged();
+                return new CoopActionResult(false, "RAID_IN_PROGRESS", inRaidMsg);
+            }
+
+            if (_lobbyState.IsLobbyActive && _lobbyState.MemberCount >= CoopLobbyState.MaxPlayers)
+            {
+                const string fullMsg = "Die Co-op-Lobby ist bereits voll (4/4 Spieler).";
+                SetFeedback(fullMsg, isWarning: true);
+                NotifyLobbyChanged();
+                return new CoopActionResult(false, "LOBBY_FULL", fullMsg);
+            }
+
             if (ActiveSteamBackend is SteamP2pCoopTransportBackend realSteam)
             {
                 CoopActionResult res = realSteam.TryInviteSteamFriendToActiveLobby(friendSteamId, friendName);
@@ -1001,6 +1017,7 @@ namespace ZSE.Game.Runtime
 
             PushLobbyToNetworkIfHost();
             PushActiveSteamMetadataIfHost();
+            RefreshOnlineSteamFriends();
             SetFeedback(result.MessageDe, isWarning: false);
             NotifyLobbyChanged();
         }
