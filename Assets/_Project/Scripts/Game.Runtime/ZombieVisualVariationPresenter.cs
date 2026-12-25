@@ -152,7 +152,7 @@ namespace ZSE.Game.Runtime
 
                     targetPos = new Vector3(
                         baseLocalPos.x,
-                        baseLocalPos.y - 0.14f,
+                        baseLocalPos.y - 0.16f,
                         baseLocalPos.z);
                     break;
                 }
@@ -173,7 +173,7 @@ namespace ZSE.Game.Runtime
                     {
                         targetPos = new Vector3(
                             baseLocalPos.x,
-                            baseLocalPos.y - 0.14f,
+                            baseLocalPos.y - 0.16f,
                             baseLocalPos.z);
                     }
                     else if (_activeUseCrouchedBase)
@@ -228,11 +228,7 @@ namespace ZSE.Game.Runtime
                 !hasDedicatedCrawlAnimation &&
                 phase != EnemySpecialPhase.DormantResting)
             {
-                if (_spineBone != null)
-                {
-                    _spineBone.rotation = Quaternion.AngleAxis(6f, charRight) * _spineBone.rotation;
-                }
-                _headBone.rotation = Quaternion.AngleAxis(-5f, charRight) * _headBone.rotation;
+                // Keep crouch solely in the knees so Attack_Bite lunge never stacks extra Spine/Head pitch.
                 if (_leftUpperLegBone != null)
                 {
                     _leftUpperLegBone.rotation = Quaternion.AngleAxis(-20f, charRight) * _leftUpperLegBone.rotation;
