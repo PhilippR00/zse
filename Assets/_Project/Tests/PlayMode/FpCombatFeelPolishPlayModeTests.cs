@@ -722,8 +722,34 @@ namespace ZSE.Tests.PlayMode
             CoopRemotePlayerAvatar avatar = avatarGo.AddComponent<CoopRemotePlayerAvatar>();
             avatar.Initialize(77UL, "Elena", survivorPrefabOrModel: null, animatorController: null);
             Transform avatarVisual = avatarGo.transform.childCount > 0 ? avatarGo.transform.GetChild(0) : null;
-            float initialRollZ = avatarVisual != null ? avatarVisual.localEulerAngles.z : 0f;
+            Transform spineBone = avatar.CharacterAnimator != null && avatar.CharacterAnimator.isHuman
+                ? (avatar.CharacterAnimator.GetBoneTransform(HumanBodyBones.Chest) ?? avatar.CharacterAnimator.GetBoneTransform(HumanBodyBones.Spine))
+                : null;
             Vector3 avatarPos = player.transform.position + new Vector3(3f, 0f, 3f);
+
+            // Capture baseline upright pose at leanNormalized = 0
+            avatar.ApplyReplicatedState(
+                avatarPos,
+                0f,
+                hasMelee: true,
+                hasFirearm: true,
+                PlayerLifeState.Alive,
+                bleedoutPct: 0,
+                revivePct: 0,
+                weaponIndex: 1,
+                WeaponAttachmentFlags.None,
+                "melee_crowbar",
+                "gun_carbine_556",
+                isAiming: true,
+                actionEventSeq: 0,
+                actionEventKind: 0,
+                displayName: "Elena",
+                leanNormalized: (sbyte)0);
+            yield return null;
+            yield return null;
+            Quaternion baselineSpineRot = spineBone != null ? spineBone.rotation : Quaternion.identity;
+            float initialRollZ = avatarVisual != null ? avatarVisual.localEulerAngles.z : 0f;
+
             for (int i = 0; i < 30; i++)
             {
                 avatar.ApplyReplicatedState(
@@ -747,7 +773,13 @@ namespace ZSE.Tests.PlayMode
             }
             Assert.That(avatar.CurrentLeanNormalized, Is.GreaterThan(0.6f),
                 "CoopRemotePlayerAvatar must smooth replicated leanNormalized toward +1.0f.");
-            if (avatarVisual != null)
+            if (spineBone != null)
+            {
+                float boneTiltDeg = Quaternion.Angle(baselineSpineRot, spineBone.rotation);
+                Assert.That(boneTiltDeg, Is.GreaterThan(4.0f),
+                    "CoopRemotePlayerAvatar humanoid torso (Spine/Chest) must visibly tilt when leanNormalized > 0.");
+            }
+            else if (avatarVisual != null)
             {
                 float tiltedRollZ = avatarVisual.localEulerAngles.z;
                 Assert.That(Mathf.Abs(Mathf.DeltaAngle(initialRollZ, tiltedRollZ)), Is.GreaterThan(2.0f),
@@ -865,6 +897,15 @@ namespace ZSE.Tests.PlayMode
             player.SetLeanInputOverrideForTests(false, false, true, true, false);
             for (int i = 0; i < 40; i++) player.StepLeanForTests(0.02f);
             yield return WaitFrames(3);
+            Assert.That(player.LeanState.EffectiveLean, Is.GreaterThan(0.55f),
+                "Player must be visibly leaning right around the building corner for pr2_c screenshot.");
+            Camera leanMainCam = Camera.main;
+            if (leanMainCam != null)
+            {
+                float camRoll = Mathf.Abs(Mathf.DeltaAngle(0f, leanMainCam.transform.eulerAngles.z));
+                Assert.That(camRoll, Is.GreaterThan(4.0f),
+                    "MainCamera must reflect visible lean roll on Map01_Lindenstrasse (Cinemachine Lens.Dutch sync).");
+            }
             string shotC = Path.Combine(outDir, "pr2_c_lean_peek_corner_no_clip.png");
             yield return CapturePng1920x1080(shotC);
             player.ClearLeanInputOverrideForTests();
@@ -923,17 +964,17 @@ namespace ZSE.Tests.PlayMode
             Vector3 bestHitNormal = Vector3.right;
             bool foundWall = false;
 
-            // Search for a nearby building facade wall on Map01_Lindenstrasse
-            for (int deg = 0; deg < 360; deg += 15)
+            // Search up to 55m for a real Map01_Lindenstrasse building facade wall (ignoring low fences/hedges)
+            for (int deg = 0; deg < 360; deg += 8)
             {
                 Vector3 dir = Quaternion.Euler(0f, deg, 0f) * Vector3.forward;
-                if (Physics.Raycast(probeOrigin, dir, out RaycastHit hit, 18f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                if (Physics.Raycast(probeOrigin, dir, out RaycastHit hit, 55f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 {
                     if (hit.collider != null &&
                         !hit.collider.isTrigger &&
                         !hit.collider.transform.IsChildOf(player.transform) &&
-                        Mathf.Abs(hit.normal.y) < 0.25f &&
-                        hit.collider.bounds.size.y >= 2.2f &&
+                        Mathf.Abs(hit.normal.y) < 0.20f &&
+                        hit.collider.bounds.size.y >= 2.6f &&
                         hit.distance < bestDist)
                     {
                         bestDist = hit.distance;
@@ -946,14 +987,32 @@ namespace ZSE.Tests.PlayMode
 
             if (foundWall)
             {
-                // Stand close alongside the wall so the facade fills the left view and leaning right peeks cleanly forward
+                // Walk along the facade to find its actual exterior corner edge so the wall sits on the left
+                // and leaning RIGHT peeks past the corner into open sightline with zero clipping!
+                // With wall on the player's LEFT, forward alongWall = Cross(bestHitNormal, Vector3.up) -> right is +bestHitNormal!
                 Vector3 alongWall = Vector3.Cross(bestHitNormal, Vector3.up).normalized;
-                Vector3 pos = bestHitPoint + (bestHitNormal * 0.42f) - (alongWall * 0.5f);
+                Vector3 cornerEdge = bestHitPoint;
+                for (int step = 1; step <= 48; step++)
+                {
+                    Vector3 sampleOrigin = bestHitPoint + (bestHitNormal * 0.45f) + (alongWall * (step * 0.25f));
+                    sampleOrigin.y = probeOrigin.y;
+                    if (!Physics.Raycast(sampleOrigin, -bestHitNormal, 0.85f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    {
+                        cornerEdge = bestHitPoint + (alongWall * ((step - 1) * 0.25f));
+                        break;
+                    }
+                }
+
+                // Position slightly back from the corner edge so the house facade occupies the left ~35% of the frame,
+                // while leaning right (+bestHitNormal) opens a clear view past the corner into the street.
+                Vector3 pos = cornerEdge + (bestHitNormal * 0.28f) - (alongWall * 0.75f);
                 pos.y = spawnPos.y;
-                if (Physics.Raycast(pos + (Vector3.up * 2.0f), Vector3.down, out RaycastHit groundHit, 5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                if (Physics.Raycast(pos + (Vector3.up * 2.5f), Vector3.down, out RaycastHit groundHit, 8f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 {
                     pos.y = groundHit.point.y + player.CapsuleCenterHeightAboveFeet;
                 }
+
+                // Confirm clear sightline forward after leaning right
                 player.TeleportTo(pos, Quaternion.LookRotation(alongWall, Vector3.up));
                 return;
             }

@@ -105,6 +105,8 @@ namespace ZSE.Game.Runtime
         private Vector3 _cameraKickVelocity;
         private Vector3 _externalKnockbackVelocity;
         private float _externalKnockbackRemainingSeconds;
+        private CinemachineCamera _cachedFpCinemachineCamera;
+        private bool _cachedFpHasRotationComposer;
 
         public Vector2 CurrentMoveInput { get; private set; }
         public bool IsSprinting { get; private set; }
@@ -201,7 +203,9 @@ namespace ZSE.Game.Runtime
         public float MouseSensitivityMultiplier => _mouseSensitivityMultiplier;
         public Vector3 AimDirection => ComputeCrosshairAimDirection();
         public PlayerLifeState CameraLifeState => _cameraLifeState;
-        public float CurrentCameraRollDegrees => _cameraRollDegrees;
+        public float CurrentCameraRollDegrees => _cameraLifeState == PlayerLifeState.Alive
+            ? (_cameraRollDegrees + _cameraKickOffset.z + _leanState.RollDegrees)
+            : _cameraRollDegrees;
         public Vector3 CurrentCameraKickEuler => _cameraKickOffset;
         public Vector3 CurrentCameraTargetLocalPosition => _cameraTarget != null ? _cameraTarget.localPosition : Vector3.zero;
 
@@ -327,6 +331,9 @@ namespace ZSE.Game.Runtime
             ResetExternalKnockback();
             ResetJumpAndAirborneState(resetGroundSample: true, suppressNextLanding: true);
             ResetTransientInteractionAndLeanState();
+            SyncCinemachineCameraRoll(0f);
+            _cachedFpCinemachineCamera = null;
+            _cachedFpHasRotationComposer = false;
         }
 
         public void SyncLookFromTransform()
@@ -447,6 +454,7 @@ namespace ZSE.Game.Runtime
             }
 
             _cameraTarget.localRotation = Quaternion.Euler(targetPitchOverride, 0f, _cameraRollDegrees);
+            SyncCinemachineCameraRoll(CurrentCameraRollDegrees);
         }
 
         public void SetMouseSensitivityMultiplier(float multiplier)
@@ -1279,10 +1287,26 @@ namespace ZSE.Game.Runtime
                     composer.Lookahead.Enabled = false;
                 }
 
+                _cachedFpCinemachineCamera = cmCam;
+                _cachedFpHasRotationComposer = composer != null;
+
                 LensSettings lens = cmCam.Lens;
+                bool lensChanged = false;
                 if (lens.NearClipPlane <= 0f || lens.NearClipPlane > MaxFirstPersonNearClipPlane)
                 {
                     lens.NearClipPlane = MaxFirstPersonNearClipPlane;
+                    lensChanged = true;
+                }
+
+                float desiredDutch = _cachedFpHasRotationComposer ? CurrentCameraRollDegrees : 0f;
+                if (Mathf.Abs(lens.Dutch - desiredDutch) > 0.001f)
+                {
+                    lens.Dutch = desiredDutch;
+                    lensChanged = true;
+                }
+
+                if (lensChanged)
+                {
                     cmCam.Lens = lens;
                 }
 
@@ -1498,6 +1522,23 @@ namespace ZSE.Game.Runtime
                 {
                     _cameraTarget.localRotation = Quaternion.Euler(_pitchDegrees, 0f, _cameraRollDegrees);
                 }
+            }
+
+            SyncCinemachineCameraRoll(CurrentCameraRollDegrees);
+        }
+
+        private void SyncCinemachineCameraRoll(float targetRollDegrees)
+        {
+            if (_cachedFpCinemachineCamera == null || !_cachedFpHasRotationComposer)
+            {
+                return;
+            }
+
+            LensSettings lens = _cachedFpCinemachineCamera.Lens;
+            if (Mathf.Abs(lens.Dutch - targetRollDegrees) > 0.001f)
+            {
+                lens.Dutch = targetRollDegrees;
+                _cachedFpCinemachineCamera.Lens = lens;
             }
         }
 
