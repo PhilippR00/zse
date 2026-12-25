@@ -137,7 +137,24 @@ namespace ZSE.Game.Runtime
 
         public int EnemyId => _enemyId;
         public EnemyArchetype Archetype => _archetype;
+        public int VariantIndex { get; private set; }
         public ZombieVisualProfile ActiveVisualProfile { get; private set; }
+
+        public static byte PackZombieArchetypeVariantByte(EnemyArchetype archetype, int variantIndex)
+        {
+            int archBits = ((int)archetype) & 0x07;
+            int clampedVariant = variantIndex < 0 ? 0 : (variantIndex > 3 ? 3 : variantIndex);
+            return (byte)(archBits | (clampedVariant << 3));
+        }
+
+        public static void UnpackZombieArchetypeVariantByte(byte packed, out EnemyArchetype archetype, out int variantIndex)
+        {
+            int rawArch = packed & 0x07;
+            archetype = rawArch >= 0 && rawArch <= (int)EnemyArchetype.Bruiser
+                ? (EnemyArchetype)rawArch
+                : EnemyArchetype.Walker;
+            variantIndex = (packed >> 3) & 0x03;
+        }
         public ZombieAmbientTrait ActiveAmbientTrait => _state != null ? _state.AmbientTrait : ZombieAmbientTrait.Standard;
         public EnemySpecialPhase ActiveSpecialPhase => _state != null ? _state.ActiveSpecialPhase : EnemySpecialPhase.None;
         public bool LastHitWasMitigatedByArmor { get; private set; }
@@ -185,7 +202,8 @@ namespace ZSE.Game.Runtime
         public void ConfigureArchetypeAndVariation(
             EnemyArchetype archetype,
             int variantSeed,
-            ZombieSpawnContext context = ZombieSpawnContext.OutdoorStreet)
+            ZombieSpawnContext context = ZombieSpawnContext.OutdoorStreet,
+            int? overrideVariantIndex = null)
         {
             EnsureVisualReferencesCaptured();
             _archetype = archetype;
@@ -197,7 +215,8 @@ namespace ZSE.Game.Runtime
                 _enemiesConfig = JsonConfigLoader.LoadEnemies(_enemiesConfigJson);
             }
 
-            ActiveVisualProfile = ZombieVisualVariantPlanner.BuildProfile(archetype, variantSeed, context);
+            ActiveVisualProfile = ZombieVisualVariantPlanner.BuildProfile(archetype, variantSeed, context, overrideVariantIndex);
+            VariantIndex = ActiveVisualProfile.VariantIndex;
             EnemyArchetypeConfig archetypeCfg = _enemiesConfig.Get(archetype);
             Vector3 pos = transform.position;
 
@@ -285,7 +304,8 @@ namespace ZSE.Game.Runtime
             int wanderingPackIndex = -1,
             int wanderingMemberSlot = -1,
             EnemyArchetype? overrideArchetype = null,
-            ZombieSpawnContext spawnContext = ZombieSpawnContext.OutdoorStreet)
+            ZombieSpawnContext spawnContext = ZombieSpawnContext.OutdoorStreet,
+            int? overrideVariantIndex = null)
         {
             if (!gameObject.activeSelf)
             {
@@ -309,7 +329,7 @@ namespace ZSE.Game.Runtime
             transform.SetPositionAndRotation(spawnPosition, spawnRotation);
             ConfigureDynamicEnemyId(enemyId);
             EnemyArchetype targetArchetype = overrideArchetype ?? _archetype;
-            ConfigureArchetypeAndVariation(targetArchetype, enemyId, spawnContext);
+            ConfigureArchetypeAndVariation(targetArchetype, enemyId, spawnContext, overrideVariantIndex);
             ResetForNewRaid();
             ConfigureLivingWorldProfile(roamConfig, livingWorldConfig, isPooledOutdoorRoamer, wanderingPackIndex, wanderingMemberSlot);
             _lodTickAccumulator = 0f;
@@ -390,14 +410,14 @@ namespace ZSE.Game.Runtime
         /// BUG-054: Marks a dynamically spawned client-side zombie visual replica so it disables NavMeshAgent,
         /// skips host AI simulation, and purely interpolates/animates from Host WorldEntitiesSnapshot.
         /// </summary>
-        public void ConfigureAsClientReplica(int enemyId, EnemyArchetype archetype)
+        public void ConfigureAsClientReplica(int enemyId, EnemyArchetype archetype, int variantIndex = 0)
         {
             _isClientReplicaOnly = true;
             _archetype = archetype;
             _clientReplicatedDead = false;
             _hasClientReplicaState = false;
             ConfigureDynamicEnemyId(enemyId);
-            ConfigureArchetypeAndVariation(archetype, enemyId, ZombieSpawnContext.OutdoorStreet);
+            ConfigureArchetypeAndVariation(archetype, enemyId, ZombieSpawnContext.OutdoorStreet, variantIndex);
             if (_agent != null && _agent.enabled)
             {
                 _agent.enabled = false;
@@ -2449,7 +2469,9 @@ namespace ZSE.Game.Runtime
 
             if (!_hasExplicitVisualProfile)
             {
-                ActiveVisualProfile = ZombieVisualVariantPlanner.BuildProfile(_archetype, _enemyId, _spawnContext);
+                int detectedVariant = ZombieVisualVariationPresenter.DetectMeshVariantIndex(_visualRoot, _archetype);
+                ActiveVisualProfile = ZombieVisualVariantPlanner.BuildProfile(_archetype, _enemyId, _spawnContext, detectedVariant);
+                VariantIndex = ActiveVisualProfile.VariantIndex;
             }
 
             EnemyArchetypeConfig archetypeCfg = _enemiesConfig.Get(_archetype);

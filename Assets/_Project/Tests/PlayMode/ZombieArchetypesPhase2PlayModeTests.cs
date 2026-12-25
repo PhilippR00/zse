@@ -63,14 +63,14 @@ namespace ZSE.Tests.PlayMode
                 EnemyArchetype.Bruiser
             };
 
-            string[] expectedModelNames =
+            string[][] allowedModelNames =
             {
-                "Char_Zombie_Walker",
-                "Char_Zombie_Runner",
-                "Char_Zombie_Howler",
-                "Char_Zombie_Riot",
-                "Char_Zombie_Crawler",
-                "Char_Zombie_Bruiser"
+                new[] { "Char_Zombie_Walker_MaleA", "Char_Zombie_Walker_FemaleA", "Char_Zombie_Walker_MaleB" },
+                new[] { "Char_Zombie_Runner_Male", "Char_Zombie_Runner_Female" },
+                new[] { "Char_Zombie_Howler" },
+                new[] { "Char_Zombie_Riot" },
+                new[] { "Char_Zombie_Crawler" },
+                new[] { "Char_Zombie_Bruiser" }
             };
 
             var seenScaleSignatures = new HashSet<string>();
@@ -113,17 +113,36 @@ namespace ZSE.Tests.PlayMode
                     Assert.That(zombie.CharacterAnimator.GetComponent<ZombieAnimatorIkRelay>(), Is.Not.Null,
                         $"{arch} must carry ZombieAnimatorIkRelay on the Animator GameObject.");
 
-                    // Dedicated v2 child model & distinct SkinnedMesh asset
+                    // Dedicated v3 child model, LODGroup (3 levels), BlendShapes & ZSE/CharacterPBR materials
                     Transform visualRoot = go.transform.Find("VisualRoot");
                     Assert.That(visualRoot, Is.Not.Null, $"{arch} must have VisualRoot.");
-                    Transform modelTransform = visualRoot.Find(expectedModelNames[i]);
+                    Transform modelTransform = null;
+                    for (int n = 0; n < allowedModelNames[i].Length; n++)
+                    {
+                        Transform candidate = visualRoot.Find(allowedModelNames[i][n]);
+                        if (candidate != null)
+                        {
+                            modelTransform = candidate;
+                            break;
+                        }
+                    }
+
                     Assert.That(modelTransform, Is.Not.Null,
-                        $"{arch} must instantiate dedicated model '{expectedModelNames[i]}'.");
+                        $"{arch} must instantiate one of [{string.Join(", ", allowedModelNames[i])}].");
                     seenModelNames.Add(modelTransform.name);
+
+                    LODGroup lodGroup = go.GetComponentInChildren<LODGroup>(true);
+                    Assert.That(lodGroup, Is.Not.Null, $"{arch} must include a LODGroup.");
+                    Assert.That(lodGroup.lodCount, Is.EqualTo(3), $"{arch} LODGroup must expose 3 LOD levels.");
 
                     SkinnedMeshRenderer[] smrs = go.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                     Assert.That(smrs.Length, Is.GreaterThan(0), $"{arch} must have at least one SkinnedMeshRenderer.");
                     Mesh primaryMesh = null;
+                    bool hasJawOpen = false;
+                    bool hasBrowAngry = false;
+                    bool hasHeadPbr = false;
+                    bool hasOutfitPbr = false;
+                    bool hasHairPbr = false;
                     for (int s = 0; s < smrs.Length; s++)
                     {
                         SkinnedMeshRenderer smr = smrs[s];
@@ -132,17 +151,36 @@ namespace ZSE.Tests.PlayMode
                         Assert.That(smr.renderingLayerMask, Is.EqualTo(ZseRenderingLayers.CharacterMask),
                             $"{arch} SMR '{smr.name}' must use ZseRenderingLayers.CharacterMask.");
 
-                        if (primaryMesh == null && smr.sharedMesh != null)
+                        if (smr.sharedMesh != null)
                         {
-                            primaryMesh = smr.sharedMesh;
+                            if (smr.sharedMesh.GetBlendShapeIndex("JawOpen") >= 0) hasJawOpen = true;
+                            if (smr.sharedMesh.GetBlendShapeIndex("BrowAngry") >= 0) hasBrowAngry = true;
+                            if (primaryMesh == null) primaryMesh = smr.sharedMesh;
                         }
-                        if (smr.sharedMaterial != null &&
-                            smr.sharedMaterial.name.IndexOf("Skin", System.StringComparison.OrdinalIgnoreCase) >= 0 &&
-                            smr.sharedMesh != null)
+
+                        Material[] sharedMats = smr.sharedMaterials;
+                        for (int m = 0; m < sharedMats.Length; m++)
                         {
-                            primaryMesh = smr.sharedMesh;
+                            Material mat = sharedMats[m];
+                            if (mat == null || mat.shader == null) continue;
+                            if (string.Equals(mat.shader.name, "ZSE/CharacterPBR", System.StringComparison.Ordinal))
+                            {
+                                if (mat.name.EndsWith("_Head", System.StringComparison.OrdinalIgnoreCase)) hasHeadPbr = true;
+                                else if (mat.name.EndsWith("_Outfit", System.StringComparison.OrdinalIgnoreCase)) hasOutfitPbr = true;
+                                else if (mat.name.EndsWith("_Hair", System.StringComparison.OrdinalIgnoreCase)) hasHairPbr = true;
+                            }
+
+                            if (mat.name.IndexOf("Head", System.StringComparison.OrdinalIgnoreCase) >= 0 && smr.sharedMesh != null)
+                            {
+                                primaryMesh = smr.sharedMesh;
+                            }
                         }
                     }
+
+                    Assert.That(hasJawOpen, Is.True, $"{arch} must include 'JawOpen' BlendShape.");
+                    Assert.That(hasBrowAngry, Is.True, $"{arch} must include 'BrowAngry' BlendShape.");
+                    Assert.That(hasHeadPbr && hasOutfitPbr && hasHairPbr, Is.True,
+                        $"{arch} must use ZSE/CharacterPBR on Head ({hasHeadPbr}), Outfit ({hasOutfitPbr}), and Hair ({hasHairPbr}).");
                     Assert.That(primaryMesh, Is.Not.Null, $"{arch} must expose a valid primary SkinnedMesh.");
                     seenPrimaryMeshAssets.Add(primaryMesh);
 
@@ -473,12 +511,13 @@ namespace ZSE.Tests.PlayMode
 
             var seenArchetypes = new HashSet<EnemyArchetype>();
             var distinctThemes = new HashSet<ZombieOutfitTheme>();
+            var seenWalkerModels = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
 
             for (int i = 0; i < 6; i++)
             {
                 largeMap.TickHost(2.6f, player.transform.position, coordinator);
                 yield return null;
-                RecordLivingActiveZombies(coordinator, seenArchetypes, distinctThemes);
+                RecordLivingActiveZombies(coordinator, seenArchetypes, distinctThemes, seenWalkerModels);
             }
 
             ExtractionZoneBehaviour[] exfils = Object.FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Exclude);
@@ -490,7 +529,7 @@ namespace ZSE.Tests.PlayMode
                 TeleportPlayer(player, secondaryExfil.transform.position + Vector3.up * 0.5f);
                 largeMap.TickHost(0.6f, player.transform.position, coordinator);
                 yield return null;
-                RecordLivingActiveZombies(coordinator, seenArchetypes, distinctThemes);
+                RecordLivingActiveZombies(coordinator, seenArchetypes, distinctThemes, seenWalkerModels);
             }
 
             TeleportPlayer(player, surgeExfil.transform.position + Vector3.up * 0.5f);
@@ -501,7 +540,7 @@ namespace ZSE.Tests.PlayMode
             largeMap.TickHost(0.6f, player.transform.position, coordinator);
             yield return null;
 
-            int livingActive = RecordLivingActiveZombies(coordinator, seenArchetypes, distinctThemes);
+            int livingActive = RecordLivingActiveZombies(coordinator, seenArchetypes, distinctThemes, seenWalkerModels);
 
             Assert.That(livingActive, Is.GreaterThanOrEqualTo(20),
                 $"Expected active living world population on Map01, got {livingActive}.");
@@ -519,6 +558,12 @@ namespace ZSE.Tests.PlayMode
                 "Expected Bruiser zombies to spawn on Map01.");
             Assert.That(distinctThemes.Count, Is.GreaterThanOrEqualTo(3),
                 $"Expected >= 3 distinct ZombieOutfitThemes active in Map01, got {distinctThemes.Count}.");
+            Assert.That(seenWalkerModels.Count, Is.GreaterThanOrEqualTo(2),
+                $"Expected mixed v3 Walker variants (MaleA/FemaleA/MaleB) on Map01, saw [{string.Join(", ", seenWalkerModels)}].");
+            bool sawMaleWalker = seenWalkerModels.Contains("Char_Zombie_Walker_MaleA") || seenWalkerModels.Contains("Char_Zombie_Walker_MaleB");
+            bool sawFemaleWalker = seenWalkerModels.Contains("Char_Zombie_Walker_FemaleA");
+            Assert.That(sawMaleWalker && sawFemaleWalker, Is.True,
+                $"Expected both male and female Walker variants on Map01, saw [{string.Join(", ", seenWalkerModels)}].");
         }
 
         [UnityTest]
@@ -623,7 +668,8 @@ namespace ZSE.Tests.PlayMode
         private static int RecordLivingActiveZombies(
             RaidGameCoordinator coordinator,
             HashSet<EnemyArchetype> seenArchetypes,
-            HashSet<ZombieOutfitTheme> distinctThemes)
+            HashSet<ZombieOutfitTheme> distinctThemes,
+            HashSet<string> seenWalkerModels = null)
         {
             int livingActive = 0;
             for (int i = 0; i < coordinator.ActiveZombies.Count; i++)
@@ -637,6 +683,23 @@ namespace ZSE.Tests.PlayMode
                 livingActive++;
                 seenArchetypes.Add(z.Archetype);
                 distinctThemes.Add(z.ActiveVisualProfile.OutfitTheme);
+
+                if (seenWalkerModels != null && z.Archetype == EnemyArchetype.Walker)
+                {
+                    Transform vRoot = z.transform.Find("VisualRoot");
+                    if (vRoot != null)
+                    {
+                        for (int c = 0; c < vRoot.childCount; c++)
+                        {
+                            string cn = vRoot.GetChild(c).name;
+                            if (cn.StartsWith("Char_Zombie_Walker_", System.StringComparison.OrdinalIgnoreCase))
+                            {
+                                seenWalkerModels.Add(cn);
+                                break;
+                            }
+                        }
+                    }
+                }
             }
 
             return livingActive;

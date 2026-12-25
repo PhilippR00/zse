@@ -753,8 +753,8 @@ namespace ZSE.Game.Runtime
         private bool _raiderFallbackPrefabAttempted;
         private bool _hasAppliedOutpostState;
         private CoopRaiderOutpostNetState _lastAppliedOutpostState;
-        private readonly GameObject[] _cachedArchetypePrefabs = new GameObject[6];
-        private readonly bool[] _resourcesPrefabAttempted = new bool[6];
+        private readonly GameObject[] _cachedArchetypePrefabs = new GameObject[9];
+        private readonly bool[] _resourcesPrefabAttempted = new bool[9];
 
         private struct ScoredZombie
         {
@@ -1437,7 +1437,7 @@ namespace ZSE.Game.Runtime
                 {
                     EntityId = z.EnemyId,
                     Kind = 0,
-                    StyleOrArchetype = (byte)z.Archetype,
+                    StyleOrArchetype = ZombieEnemyController.PackZombieArchetypeVariantByte(z.Archetype, z.VariantIndex),
                     Position = z.transform.position,
                     YawDegrees = z.transform.eulerAngles.y,
                     MoveSpeed = z.CurrentMoveSpeed,
@@ -3396,10 +3396,12 @@ namespace ZSE.Game.Runtime
 
                             if (staticZombie != null)
                             {
-                                var staticExpectedArchetype = (EnemyArchetype)e.StyleOrArchetype;
-                                if (staticZombie.Archetype != staticExpectedArchetype)
+                                ZombieEnemyController.UnpackZombieArchetypeVariantByte(e.StyleOrArchetype, out EnemyArchetype staticExpectedArchetype, out int staticRawVariant);
+                                int staticMaxVar = ZombieVisualVariantPlanner.GetVariantCount(staticExpectedArchetype) - 1;
+                                int staticExpectedVariant = staticRawVariant > staticMaxVar ? staticMaxVar : staticRawVariant;
+                                if (staticZombie.Archetype != staticExpectedArchetype || staticZombie.VariantIndex != staticExpectedVariant)
                                 {
-                                    staticZombie.ConfigureAsClientReplica(e.EntityId, staticExpectedArchetype);
+                                    staticZombie.ConfigureAsClientReplica(e.EntityId, staticExpectedArchetype, staticExpectedVariant);
                                 }
 
                                 staticZombie.ApplyClientReplicatedState(e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
@@ -3409,10 +3411,12 @@ namespace ZSE.Game.Runtime
                         {
                             // BUG-054: Dynamic POI (>= 500) & Horde (>= 9000) zombies spawn as pure visual Client replicas.
                             _seenClientDynamicZombieIdsScratch.Add(e.EntityId);
-                            var expectedArchetype = (EnemyArchetype)e.StyleOrArchetype;
+                            ZombieEnemyController.UnpackZombieArchetypeVariantByte(e.StyleOrArchetype, out EnemyArchetype expectedArchetype, out int rawVariantIndex);
+                            int maxVar = ZombieVisualVariantPlanner.GetVariantCount(expectedArchetype) - 1;
+                            int expectedVariantIndex = rawVariantIndex > maxVar ? maxVar : rawVariantIndex;
                             if (_clientDynamicZombiesById.TryGetValue(e.EntityId, out ZombieEnemyController dynReplica) &&
                                 dynReplica != null &&
-                                (dynReplica.Archetype != expectedArchetype || (!dynReplica.IsAlive && !e.IsDead)))
+                                (dynReplica.Archetype != expectedArchetype || dynReplica.VariantIndex != expectedVariantIndex || (!dynReplica.IsAlive && !e.IsDead)))
                             {
                                 dynReplica.gameObject.SetActive(false);
                                 Destroy(dynReplica.gameObject);
@@ -3438,7 +3442,7 @@ namespace ZSE.Game.Runtime
 
                                 if ((dynReplica.transform.position - e.Position).sqrMagnitude > 25f * 25f)
                                 {
-                                    dynReplica.ConfigureAsClientReplica(e.EntityId, expectedArchetype);
+                                    dynReplica.ConfigureAsClientReplica(e.EntityId, expectedArchetype, expectedVariantIndex);
                                 }
 
                                 dynReplica.ApplyClientReplicatedState(e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
@@ -3702,15 +3706,11 @@ namespace ZSE.Game.Runtime
             _sceneEnemyLookupBuilt = _sceneZombiesById.Count > 0 || _sceneRaidersById.Count > 0;
         }
 
-        private GameObject ResolveZombieReplicaPrefab(EnemyArchetype archetype)
+        private GameObject ResolveZombieReplicaPrefab(EnemyArchetype archetype, int variantIndex = 0)
         {
-            int idx = (int)archetype;
-            if (idx < 0 || idx >= _cachedArchetypePrefabs.Length)
-            {
-                idx = (int)EnemyArchetype.Walker;
-                archetype = EnemyArchetype.Walker;
-            }
-
+            int maxVar = ZombieVisualVariantPlanner.GetVariantCount(archetype) - 1;
+            int clampedVariant = Math.Clamp(variantIndex, 0, maxVar);
+            int idx = LargeMapWorldRuntime.GetVariantPoolIndex(archetype, clampedVariant);
             if (_cachedArchetypePrefabs[idx] != null)
             {
                 return _cachedArchetypePrefabs[idx];
@@ -3723,7 +3723,7 @@ namespace ZSE.Game.Runtime
 
             if (_cachedLargeMapRuntime != null)
             {
-                GameObject exact = GetExactSerializedPrefab(_cachedLargeMapRuntime, archetype);
+                GameObject exact = GetExactSerializedPrefab(_cachedLargeMapRuntime, archetype, clampedVariant);
                 if (exact != null)
                 {
                     _cachedArchetypePrefabs[idx] = exact;
@@ -3735,7 +3735,7 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < zones.Length; i++)
             {
                 if (zones[i] == null) continue;
-                GameObject exactZone = GetExactSerializedPrefab(zones[i], archetype);
+                GameObject exactZone = GetExactSerializedPrefab(zones[i], archetype, clampedVariant);
                 if (exactZone != null)
                 {
                     _cachedArchetypePrefabs[idx] = exactZone;
@@ -3746,7 +3746,7 @@ namespace ZSE.Game.Runtime
             if (!_resourcesPrefabAttempted[idx])
             {
                 _resourcesPrefabAttempted[idx] = true;
-                GameObject resPrefab = Resources.Load<GameObject>(GetZombieResourcePath(archetype));
+                GameObject resPrefab = Resources.Load<GameObject>(GetZombieResourcePath(archetype, clampedVariant));
                 if (resPrefab != null)
                 {
                     _cachedArchetypePrefabs[idx] = resPrefab;
@@ -3756,7 +3756,7 @@ namespace ZSE.Game.Runtime
 
             if (_cachedLargeMapRuntime != null)
             {
-                GameObject resolved = _cachedLargeMapRuntime.ResolvePrefabForArchetype(archetype);
+                GameObject resolved = _cachedLargeMapRuntime.ResolvePrefabForArchetype(archetype, clampedVariant);
                 if (resolved != null)
                 {
                     return resolved;
@@ -3766,7 +3766,7 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < zones.Length; i++)
             {
                 if (zones[i] == null) continue;
-                GameObject zoneResolved = zones[i].ResolvePrefabForArchetype(archetype);
+                GameObject zoneResolved = zones[i].ResolvePrefabForArchetype(archetype, clampedVariant);
                 if (zoneResolved != null)
                 {
                     return zoneResolved;
@@ -3776,49 +3776,65 @@ namespace ZSE.Game.Runtime
             return null;
         }
 
-        private static GameObject GetExactSerializedPrefab(LargeMapWorldRuntime rt, EnemyArchetype archetype)
+        private static GameObject GetExactSerializedPrefab(LargeMapWorldRuntime rt, EnemyArchetype archetype, int variantIndex)
         {
-            return archetype switch
+            switch (archetype)
             {
-                EnemyArchetype.Runner => rt.RunnerPrefab,
-                EnemyArchetype.Howler => rt.HowlerPrefab,
-                EnemyArchetype.Riot => rt.RiotPrefab,
-                EnemyArchetype.Crawler => rt.CrawlerPrefab,
-                EnemyArchetype.Bruiser => rt.BruiserPrefab,
-                _ => rt.WalkerPrefab
-            };
+                case EnemyArchetype.Walker:
+                {
+                    int v = Math.Clamp(variantIndex, 0, ZombieVisualVariantPlanner.GetVariantCount(EnemyArchetype.Walker) - 1);
+                    if (v == 1) return rt.WalkerFemaleAPrefab;
+                    if (v == 2) return rt.WalkerMaleBPrefab;
+                    return rt.WalkerMaleAPrefab;
+                }
+                case EnemyArchetype.Runner:
+                {
+                    int v = Math.Clamp(variantIndex, 0, ZombieVisualVariantPlanner.GetVariantCount(EnemyArchetype.Runner) - 1);
+                    return v == 1 ? rt.RunnerFemalePrefab : rt.RunnerMalePrefab;
+                }
+                case EnemyArchetype.Howler: return rt.HowlerPrefab;
+                case EnemyArchetype.Riot: return rt.RiotPrefab;
+                case EnemyArchetype.Crawler: return rt.CrawlerPrefab;
+                case EnemyArchetype.Bruiser: return rt.BruiserPrefab;
+                default: return rt.WalkerMaleAPrefab;
+            }
         }
 
-        private static GameObject GetExactSerializedPrefab(BuildingEnemySpawnZone zone, EnemyArchetype archetype)
+        private static GameObject GetExactSerializedPrefab(BuildingEnemySpawnZone zone, EnemyArchetype archetype, int variantIndex)
         {
-            return archetype switch
+            switch (archetype)
             {
-                EnemyArchetype.Runner => zone.RunnerPrefab,
-                EnemyArchetype.Howler => zone.HowlerPrefab,
-                EnemyArchetype.Riot => zone.RiotPrefab,
-                EnemyArchetype.Crawler => zone.CrawlerPrefab,
-                EnemyArchetype.Bruiser => zone.BruiserPrefab,
-                _ => zone.WalkerPrefab
-            };
+                case EnemyArchetype.Walker:
+                {
+                    int v = Math.Clamp(variantIndex, 0, ZombieVisualVariantPlanner.GetVariantCount(EnemyArchetype.Walker) - 1);
+                    if (v == 1) return zone.WalkerFemaleAPrefab;
+                    if (v == 2) return zone.WalkerMaleBPrefab;
+                    return zone.WalkerMaleAPrefab;
+                }
+                case EnemyArchetype.Runner:
+                {
+                    int v = Math.Clamp(variantIndex, 0, ZombieVisualVariantPlanner.GetVariantCount(EnemyArchetype.Runner) - 1);
+                    return v == 1 ? zone.RunnerFemalePrefab : zone.RunnerMalePrefab;
+                }
+                case EnemyArchetype.Howler: return zone.HowlerPrefab;
+                case EnemyArchetype.Riot: return zone.RiotPrefab;
+                case EnemyArchetype.Crawler: return zone.CrawlerPrefab;
+                case EnemyArchetype.Bruiser: return zone.BruiserPrefab;
+                default: return zone.WalkerMaleAPrefab;
+            }
         }
 
-        private static string GetZombieResourcePath(EnemyArchetype archetype)
+        private static string GetZombieResourcePath(EnemyArchetype archetype, int variantIndex)
         {
-            return archetype switch
-            {
-                EnemyArchetype.Runner => "Enemies/Zombie_Runner",
-                EnemyArchetype.Howler => "Enemies/Zombie_Howler",
-                EnemyArchetype.Riot => "Enemies/Zombie_Riot",
-                EnemyArchetype.Crawler => "Enemies/Zombie_Crawler",
-                EnemyArchetype.Bruiser => "Enemies/Zombie_Bruiser",
-                _ => "Enemies/Zombie_Walker"
-            };
+            return "Enemies/" + ZombieVisualVariantPlanner.GetPrefabBaseName(archetype, variantIndex);
         }
 
         private ZombieEnemyController SpawnClientDynamicZombieReplica(CoopEnemyNetEntry entry)
         {
-            var archetype = (EnemyArchetype)entry.StyleOrArchetype;
-            GameObject prefab = ResolveZombieReplicaPrefab(archetype);
+            ZombieEnemyController.UnpackZombieArchetypeVariantByte(entry.StyleOrArchetype, out EnemyArchetype archetype, out int rawVariantIndex);
+            int maxVar = ZombieVisualVariantPlanner.GetVariantCount(archetype) - 1;
+            int variantIndex = rawVariantIndex > maxVar ? maxVar : rawVariantIndex;
+            GameObject prefab = ResolveZombieReplicaPrefab(archetype, variantIndex);
             if (prefab == null)
             {
                 return null;
@@ -3835,7 +3851,7 @@ namespace ZSE.Game.Runtime
                 entry.Position,
                 Quaternion.Euler(0f, entry.YawDegrees, 0f),
                 _clientDynamicZombiesRoot);
-            inst.name = $"ClientReplica_{archetype}_{entry.EntityId}";
+            inst.name = $"ClientReplica_{ZombieVisualVariantPlanner.GetPrefabBaseName(archetype, variantIndex)}_{entry.EntityId}";
             ZombieEnemyController ctrl = inst.GetComponent<ZombieEnemyController>();
             if (ctrl == null)
             {
@@ -3843,7 +3859,7 @@ namespace ZSE.Game.Runtime
                 return null;
             }
 
-            ctrl.ConfigureAsClientReplica(entry.EntityId, archetype);
+            ctrl.ConfigureAsClientReplica(entry.EntityId, archetype, variantIndex);
             return ctrl;
         }
 

@@ -329,5 +329,124 @@ namespace ZSE.Tests.EditMode
                 }
             }
         }
+
+        [Test]
+        public void VariantPlanner_SupportsV3CountsNamesBalancedSelectionAndOverrides()
+        {
+            Assert.That(ZombieVisualVariantPlanner.GetVariantCount(EnemyArchetype.Walker), Is.EqualTo(3));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantCount(EnemyArchetype.Runner), Is.EqualTo(2));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantCount(EnemyArchetype.Howler), Is.EqualTo(1));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantCount(EnemyArchetype.Riot), Is.EqualTo(1));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantCount(EnemyArchetype.Crawler), Is.EqualTo(1));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantCount(EnemyArchetype.Bruiser), Is.EqualTo(1));
+
+            Assert.That(ZombieVisualVariantPlanner.GetVariantSuffix(EnemyArchetype.Walker, 0), Is.EqualTo("MaleA"));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantSuffix(EnemyArchetype.Walker, 1), Is.EqualTo("FemaleA"));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantSuffix(EnemyArchetype.Walker, 2), Is.EqualTo("MaleB"));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantSuffix(EnemyArchetype.Walker, -5), Is.EqualTo("MaleA"));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantSuffix(EnemyArchetype.Walker, 99), Is.EqualTo("MaleB"));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantSuffix(EnemyArchetype.Runner, 0), Is.EqualTo("Male"));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantSuffix(EnemyArchetype.Runner, 1), Is.EqualTo("Female"));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantSuffix(EnemyArchetype.Howler, 0), Is.EqualTo(string.Empty));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantSuffix(EnemyArchetype.Riot, 2), Is.EqualTo(string.Empty));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantSuffix(EnemyArchetype.Crawler, 0), Is.EqualTo(string.Empty));
+            Assert.That(ZombieVisualVariantPlanner.GetVariantSuffix(EnemyArchetype.Bruiser, 0), Is.EqualTo(string.Empty));
+
+            Assert.That(ZombieVisualVariantPlanner.GetPrefabBaseName(EnemyArchetype.Walker, 0), Is.EqualTo("Zombie_Walker_MaleA"));
+            Assert.That(ZombieVisualVariantPlanner.GetPrefabBaseName(EnemyArchetype.Walker, 1), Is.EqualTo("Zombie_Walker_FemaleA"));
+            Assert.That(ZombieVisualVariantPlanner.GetPrefabBaseName(EnemyArchetype.Walker, 2), Is.EqualTo("Zombie_Walker_MaleB"));
+            Assert.That(ZombieVisualVariantPlanner.GetPrefabBaseName(EnemyArchetype.Runner, 0), Is.EqualTo("Zombie_Runner_Male"));
+            Assert.That(ZombieVisualVariantPlanner.GetPrefabBaseName(EnemyArchetype.Runner, 1), Is.EqualTo("Zombie_Runner_Female"));
+            Assert.That(ZombieVisualVariantPlanner.GetPrefabBaseName(EnemyArchetype.Howler, 0), Is.EqualTo("Zombie_Howler"));
+            Assert.That(ZombieVisualVariantPlanner.GetPrefabBaseName(EnemyArchetype.Riot, 0), Is.EqualTo("Zombie_Riot"));
+            Assert.That(ZombieVisualVariantPlanner.GetPrefabBaseName(EnemyArchetype.Crawler, 0), Is.EqualTo("Zombie_Crawler"));
+            Assert.That(ZombieVisualVariantPlanner.GetPrefabBaseName(EnemyArchetype.Bruiser, 0), Is.EqualTo("Zombie_Bruiser"));
+
+            // Determinism & balanced distribution across sequential enemyIds
+            const int sampleCount = 600;
+            int[] walkerCounts = new int[3];
+            int[] runnerCounts = new int[2];
+            for (int id = 1; id <= sampleCount; id++)
+            {
+                int w1 = ZombieVisualVariantPlanner.SelectVariantIndex(EnemyArchetype.Walker, id);
+                int w2 = ZombieVisualVariantPlanner.SelectVariantIndex(EnemyArchetype.Walker, id);
+                Assert.That(w1, Is.EqualTo(w2));
+                Assert.That(w1, Is.InRange(0, 2));
+                walkerCounts[w1]++;
+
+                int r1 = ZombieVisualVariantPlanner.SelectVariantIndex(EnemyArchetype.Runner, id);
+                int r2 = ZombieVisualVariantPlanner.SelectVariantIndex(EnemyArchetype.Runner, id);
+                Assert.That(r1, Is.EqualTo(r2));
+                Assert.That(r1, Is.InRange(0, 1));
+                runnerCounts[r1]++;
+
+                Assert.That(ZombieVisualVariantPlanner.SelectVariantIndex(EnemyArchetype.Howler, id), Is.EqualTo(0));
+                Assert.That(ZombieVisualVariantPlanner.SelectVariantIndex(EnemyArchetype.Riot, id), Is.EqualTo(0));
+                Assert.That(ZombieVisualVariantPlanner.SelectVariantIndex(EnemyArchetype.Crawler, id), Is.EqualTo(0));
+                Assert.That(ZombieVisualVariantPlanner.SelectVariantIndex(EnemyArchetype.Bruiser, id), Is.EqualTo(0));
+            }
+
+            // Expected: Walker ~200 each, Runner ~300 each (generous statistical bounds)
+            for (int v = 0; v < 3; v++)
+            {
+                Assert.That(walkerCounts[v], Is.InRange(140, 260), $"Walker variant {v} count skewed: {walkerCounts[v]}");
+            }
+            for (int v = 0; v < 2; v++)
+            {
+                Assert.That(runnerCounts[v], Is.InRange(230, 370), $"Runner variant {v} count skewed: {runnerCounts[v]}");
+            }
+
+            // BuildProfile respects overrideVariantIndex and clamps bounds
+            ZombieVisualProfile overrideWalker = ZombieVisualVariantPlanner.BuildProfile(
+                EnemyArchetype.Walker, 42, ZombieSpawnContext.OutdoorStreet, overrideVariantIndex: 1);
+            Assert.That(overrideWalker.VariantIndex, Is.EqualTo(1));
+
+            ZombieVisualProfile clampedHighWalker = ZombieVisualVariantPlanner.BuildProfile(
+                EnemyArchetype.Walker, 42, ZombieSpawnContext.OutdoorStreet, overrideVariantIndex: 9);
+            Assert.That(clampedHighWalker.VariantIndex, Is.EqualTo(2));
+
+            ZombieVisualProfile clampedLowRunner = ZombieVisualVariantPlanner.BuildProfile(
+                EnemyArchetype.Runner, 42, ZombieSpawnContext.OutdoorStreet, overrideVariantIndex: -3);
+            Assert.That(clampedLowRunner.VariantIndex, Is.EqualTo(0));
+
+            ZombieVisualProfile clampedSpecial = ZombieVisualVariantPlanner.BuildProfile(
+                EnemyArchetype.Bruiser, 42, ZombieSpawnContext.MainPoiIndustrial, overrideVariantIndex: 2);
+            Assert.That(clampedSpecial.VariantIndex, Is.EqualTo(0));
+
+            // Backward-compat constructor without variantIndex defaults to 0
+            var legacyCtor = new ZombieVisualProfile(
+                EnemyArchetype.Walker,
+                ZombieOutfitTheme.CivilianParka,
+                ZombieAmbientTrait.Standard,
+                1f, 1f, 1f,
+                1.75f, 0.34f, 1.45f,
+                new SimColorRgb(0.4f, 0.4f, 0.4f),
+                new SimColorRgb(0.5f, 0.5f, 0.45f),
+                0.4f, 0.3f,
+                false, false, false, false, false);
+            Assert.That(legacyCtor.VariantIndex, Is.EqualTo(0));
+
+            // Verify 0-extra-byte bit-packing contract (bits 0..2 = archetype, bits 3..4 = clamped variantIndex 0..3)
+            for (int archInt = 0; archInt <= 5; archInt++)
+            {
+                var arch = (EnemyArchetype)archInt;
+                for (int variant = 0; variant <= 3; variant++)
+                {
+                    int archBits = ((int)arch) & 0x07;
+                    int clampedVar = variant < 0 ? 0 : (variant > 3 ? 3 : variant);
+                    byte packed = (byte)(archBits | (clampedVar << 3));
+
+                    int rawArch = packed & 0x07;
+                    var unpackedArch = rawArch >= 0 && rawArch <= (int)EnemyArchetype.Bruiser
+                        ? (EnemyArchetype)rawArch
+                        : EnemyArchetype.Walker;
+                    int unpackedVar = (packed >> 3) & 0x03;
+
+                    Assert.That(unpackedArch, Is.EqualTo(arch));
+                    Assert.That(unpackedVar, Is.EqualTo(variant));
+                    Assert.That(packed & 0xE0, Is.EqualTo(0), "Upper 3 bits remain reserved/zero");
+                }
+            }
+        }
     }
 }

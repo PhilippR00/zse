@@ -38,15 +38,22 @@ namespace ZSE.Game.Runtime
         [SerializeField] private int _buildingMaxEnemies = 4;
         [SerializeField] private int _enemyIdBase = 500;
         [SerializeField] private GameObject _walkerPrefab;
+        [SerializeField] private GameObject _walkerMaleAPrefab;
+        [SerializeField] private GameObject _walkerFemaleAPrefab;
+        [SerializeField] private GameObject _walkerMaleBPrefab;
         [SerializeField] private GameObject _runnerPrefab;
+        [SerializeField] private GameObject _runnerMalePrefab;
+        [SerializeField] private GameObject _runnerFemalePrefab;
         [SerializeField] private GameObject _howlerPrefab;
         [SerializeField] private GameObject _riotPrefab;
         [SerializeField] private GameObject _crawlerPrefab;
         [SerializeField] private GameObject _bruiserPrefab;
         [SerializeField] private List<SerializedRoomSpawnZone> _zones = new List<SerializedRoomSpawnZone>();
 
-        private readonly GameObject[] _resourcesFallbackPrefabs = new GameObject[6];
-        private readonly bool[] _resourcesFallbackAttempted = new bool[6];
+        private readonly GameObject[] _resourcesFallbackPrefabs = new GameObject[9];
+        private readonly bool[] _resourcesFallbackAttempted = new bool[9];
+        private readonly GameObject[] _baseResourcesFallbackPrefabs = new GameObject[2];
+        private readonly bool[] _baseResourcesFallbackAttempted = new bool[2];
 
         private readonly List<ZombieEnemyController> _spawned = new List<ZombieEnemyController>();
         private readonly Collider[] _overlapBuffer = new Collider[16];
@@ -85,31 +92,49 @@ namespace ZSE.Game.Runtime
         public IReadOnlyList<ZombieEnemyController> SpawnedEnemies => _spawned;
         public IReadOnlyList<SerializedRoomSpawnZone> Zones => _zones;
         public GameObject WalkerPrefab => _walkerPrefab;
+        public GameObject WalkerMaleAPrefab => _walkerMaleAPrefab;
+        public GameObject WalkerFemaleAPrefab => _walkerFemaleAPrefab;
+        public GameObject WalkerMaleBPrefab => _walkerMaleBPrefab;
         public GameObject RunnerPrefab => _runnerPrefab;
+        public GameObject RunnerMalePrefab => _runnerMalePrefab;
+        public GameObject RunnerFemalePrefab => _runnerFemalePrefab;
         public GameObject HowlerPrefab => _howlerPrefab;
         public GameObject RiotPrefab => _riotPrefab;
         public GameObject CrawlerPrefab => _crawlerPrefab;
         public GameObject BruiserPrefab => _bruiserPrefab;
 
-        public GameObject ResolvePrefabForArchetype(EnemyArchetype archetype)
+        public GameObject ResolvePrefabForArchetype(EnemyArchetype archetype, int variantIndex = 0)
         {
-            GameObject exact = GetSerializedPrefab(archetype);
+            GameObject exact = GetSerializedPrefab(archetype, variantIndex);
             if (exact != null)
             {
                 return exact;
             }
 
-            GameObject loaded = LoadResourcesPrefabCached(archetype);
+            GameObject loaded = LoadResourcesPrefabCached(archetype, variantIndex);
             if (loaded != null)
             {
                 return loaded;
             }
 
+            if (archetype == EnemyArchetype.Runner)
+            {
+                if (_runnerPrefab != null) return _runnerPrefab;
+                GameObject runnerRes = LoadBaseResourcesPrefabCached(EnemyArchetype.Runner);
+                if (runnerRes != null) return runnerRes;
+            }
+            else if (archetype == EnemyArchetype.Walker)
+            {
+                if (_walkerPrefab != null) return _walkerPrefab;
+                GameObject walkerBaseRes = LoadBaseResourcesPrefabCached(EnemyArchetype.Walker);
+                if (walkerBaseRes != null) return walkerBaseRes;
+            }
+
             if (_walkerPrefab != null) return _walkerPrefab;
             if (_runnerPrefab != null) return _runnerPrefab;
-            GameObject walkerRes = LoadResourcesPrefabCached(EnemyArchetype.Walker);
+            GameObject walkerRes = LoadBaseResourcesPrefabCached(EnemyArchetype.Walker);
             if (walkerRes != null) return walkerRes;
-            return LoadResourcesPrefabCached(EnemyArchetype.Runner);
+            return LoadBaseResourcesPrefabCached(EnemyArchetype.Runner);
         }
 
         public void ConfigureRuntimeBuildingZone(
@@ -124,14 +149,24 @@ namespace ZSE.Game.Runtime
             GameObject howlerPrefab = null,
             GameObject riotPrefab = null,
             GameObject crawlerPrefab = null,
-            GameObject bruiserPrefab = null)
+            GameObject bruiserPrefab = null,
+            GameObject walkerMaleAPrefab = null,
+            GameObject walkerFemaleAPrefab = null,
+            GameObject walkerMaleBPrefab = null,
+            GameObject runnerMalePrefab = null,
+            GameObject runnerFemalePrefab = null)
         {
             _buildingId = string.IsNullOrWhiteSpace(buildingId) ? gameObject.name : buildingId;
             _buildingMinEnemies = Math.Max(0, minEnemies);
             _buildingMaxEnemies = Math.Max(_buildingMinEnemies, maxEnemies);
             _enemyIdBase = enemyIdBase;
             _walkerPrefab = walkerPrefab;
+            _walkerMaleAPrefab = walkerMaleAPrefab;
+            _walkerFemaleAPrefab = walkerFemaleAPrefab;
+            _walkerMaleBPrefab = walkerMaleBPrefab;
             _runnerPrefab = runnerPrefab;
+            _runnerMalePrefab = runnerMalePrefab;
+            _runnerFemalePrefab = runnerFemalePrefab;
             _howlerPrefab = howlerPrefab;
             _riotPrefab = riotPrefab;
             _crawlerPrefab = crawlerPrefab;
@@ -353,7 +388,9 @@ namespace ZSE.Game.Runtime
                     archetype = ZombieArchetypeSelector.CoerceToAllowedArchetype(archetype, _livingWorldConfig.AllowedArchetypesMask);
                 }
 
-                GameObject prefab = ResolvePrefabForArchetype(archetype);
+                int variantSeed = unchecked(seed ^ (i * 4099 + 31));
+                int variantIndex = ZombieVisualVariantPlanner.SelectVariantIndex(archetype, variantSeed);
+                GameObject prefab = ResolvePrefabForArchetype(archetype, variantIndex);
                 if (prefab == null)
                 {
                     continue;
@@ -388,7 +425,7 @@ namespace ZSE.Game.Runtime
                 if (ctrl != null)
                 {
                     ctrl.ConfigureDynamicEnemyId(_enemyIdBase + i + 1);
-                    ctrl.ConfigureArchetypeAndVariation(archetype, unchecked(seed ^ (i * 4099 + 31)), spawnContext);
+                    ctrl.ConfigureArchetypeAndVariation(archetype, variantSeed, spawnContext, overrideVariantIndex: variantIndex);
                     if (_livingWorldConfig != null)
                     {
                         ctrl.ConfigureLivingWorldProfile(indoorRoam, _livingWorldConfig, isPooledOutdoorRoamer: false);
@@ -763,43 +800,54 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private GameObject GetSerializedPrefab(EnemyArchetype archetype)
+        private GameObject GetSerializedPrefab(EnemyArchetype archetype, int variantIndex)
         {
-            return archetype switch
+            switch (archetype)
             {
-                EnemyArchetype.Runner => _runnerPrefab,
-                EnemyArchetype.Howler => _howlerPrefab,
-                EnemyArchetype.Riot => _riotPrefab,
-                EnemyArchetype.Crawler => _crawlerPrefab,
-                EnemyArchetype.Bruiser => _bruiserPrefab,
-                _ => _walkerPrefab
-            };
+                case EnemyArchetype.Walker:
+                {
+                    int v = Math.Clamp(variantIndex, 0, ZombieVisualVariantPlanner.GetVariantCount(EnemyArchetype.Walker) - 1);
+                    if (v == 1) return _walkerFemaleAPrefab;
+                    if (v == 2) return _walkerMaleBPrefab;
+                    return _walkerMaleAPrefab;
+                }
+                case EnemyArchetype.Runner:
+                {
+                    int v = Math.Clamp(variantIndex, 0, ZombieVisualVariantPlanner.GetVariantCount(EnemyArchetype.Runner) - 1);
+                    return v == 1 ? _runnerFemalePrefab : _runnerMalePrefab;
+                }
+                case EnemyArchetype.Howler: return _howlerPrefab;
+                case EnemyArchetype.Riot: return _riotPrefab;
+                case EnemyArchetype.Crawler: return _crawlerPrefab;
+                case EnemyArchetype.Bruiser: return _bruiserPrefab;
+                default: return _walkerMaleAPrefab;
+            }
         }
 
-        private GameObject LoadResourcesPrefabCached(EnemyArchetype archetype)
+        private GameObject LoadResourcesPrefabCached(EnemyArchetype archetype, int variantIndex)
         {
-            int idx = (int)archetype;
-            if (idx < 0 || idx >= _resourcesFallbackPrefabs.Length)
-            {
-                idx = (int)EnemyArchetype.Walker;
-            }
-
+            int idx = LargeMapWorldRuntime.GetVariantPoolIndex(archetype, variantIndex);
             if (!_resourcesFallbackAttempted[idx])
             {
                 _resourcesFallbackAttempted[idx] = true;
-                string resourcePath = archetype switch
-                {
-                    EnemyArchetype.Runner => "Enemies/Zombie_Runner",
-                    EnemyArchetype.Howler => "Enemies/Zombie_Howler",
-                    EnemyArchetype.Riot => "Enemies/Zombie_Riot",
-                    EnemyArchetype.Crawler => "Enemies/Zombie_Crawler",
-                    EnemyArchetype.Bruiser => "Enemies/Zombie_Bruiser",
-                    _ => "Enemies/Zombie_Walker"
-                };
+                string resourcePath = "Enemies/" + ZombieVisualVariantPlanner.GetPrefabBaseName(archetype, variantIndex);
                 _resourcesFallbackPrefabs[idx] = Resources.Load<GameObject>(resourcePath);
             }
 
             return _resourcesFallbackPrefabs[idx];
+        }
+
+        private GameObject LoadBaseResourcesPrefabCached(EnemyArchetype archetype)
+        {
+            int idx = archetype == EnemyArchetype.Runner ? 1 : 0;
+            if (!_baseResourcesFallbackAttempted[idx])
+            {
+                _baseResourcesFallbackAttempted[idx] = true;
+                string resourcePath = idx == 1 ? "Enemies/Zombie_Runner" : "Enemies/Zombie_Walker";
+                _baseResourcesFallbackPrefabs[idx] = Resources.Load<GameObject>(resourcePath);
+            }
+
+            return _baseResourcesFallbackPrefabs[idx];
         }
 
         private Transform _spawnContainer;

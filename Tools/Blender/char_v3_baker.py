@@ -328,7 +328,7 @@ def _paint_head_landmark_attrs(head_obj, rig, stubble_strength=0.45):
     return ca
 
 
-def _cycles_bake_image(obj, bake_type, size, samples=16, margin=12, use_clear=True):
+def _cycles_bake_image(obj, bake_type, size, samples=16, margin=12, use_clear=True, float_buffer=False):
     """Runs a Cycles bake on obj's active UV layer and returns (H, W, 4) float32 numpy array."""
     # Clear stale custom split normals on all scene meshes to prevent Blender 5.0.1 OIIO ustring crash
     for sc_obj in bpy.data.objects:
@@ -355,7 +355,9 @@ def _cycles_bake_image(obj, bake_type, size, samples=16, margin=12, use_clear=Tr
     scene.render.bake.margin = int(margin)
     scene.render.bake.use_clear = use_clear
 
-    img = bpy.data.images.new(f"_V3Bake_{obj.name}_{bake_type}", width=size, height=size, alpha=False)
+    img = bpy.data.images.new(
+        f"_V3Bake_{obj.name}_{bake_type}", width=size, height=size, alpha=False, float_buffer=float_buffer
+    )
     img.colorspace_settings.name = "Non-Color"
 
     # Ensure at least one material exists, then inject active image target node into every slot
@@ -533,6 +535,301 @@ def _bake_head_wrinkle_normal(head_obj, size, samples=12):
         bpy.data.materials.remove(mat)
 
 
+def _bake_object_position_map(obj, size):
+    """Bakes exact local/object 3D vertex positions (x, y, z) into UV space for razor-sharp 3D wounds & weathering."""
+    orig_mats = list(obj.data.materials)
+    mat = bpy.data.materials.new("_TmpObjPosEmit")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    emit = nt.nodes.new("ShaderNodeEmission")
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    # Encode [-2.5..2.5] -> [0..1] safely (zero negative clamping in non-float images!)
+    m_add = nt.nodes.new("ShaderNodeVectorMath")
+    m_add.operation = "ADD"
+    m_add.inputs[1].default_value = (2.5, 2.5, 2.5)
+    m_mul = nt.nodes.new("ShaderNodeVectorMath")
+    m_mul.operation = "SCALE"
+    m_mul.inputs["Scale"].default_value = 0.2
+    nt.links.new(geom.outputs["Position"], m_add.inputs[0])
+    nt.links.new(m_add.outputs["Vector"], m_mul.inputs[0])
+    nt.links.new(m_mul.outputs["Vector"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    # Assign IN-PLACE so material_index stays untouched
+    if len(obj.data.materials) == 0:
+        obj.data.materials.append(mat)
+    else:
+        for si in range(len(obj.data.materials)):
+            obj.data.materials[si] = mat
+    try:
+        enc = _cycles_bake_image(obj, "EMIT", size, samples=2, margin=6, float_buffer=True)
+        pos = enc[:, :, :3] * 5.0 - 2.5
+        return pos
+    finally:
+        for si, m in enumerate(orig_mats):
+            if si < len(obj.data.materials):
+                obj.data.materials[si] = m
+            else:
+                obj.data.materials.append(m)
+        while len(obj.data.materials) > len(orig_mats):
+            obj.data.materials.pop()
+        bpy.data.materials.remove(mat)
+
+
+def _blend_tangent_normal_perturb(norm_rgba, dh_dx, dh_dy, strength=1.0):
+    """Adds an analytic height-derivative normal perturbation directly into OpenGL (+Y) tangent-space normal RGBA."""
+    nx = (norm_rgba[:, :, 0] * 2.0 - 1.0) - dh_dx * strength
+    ny = (norm_rgba[:, :, 1] * 2.0 - 1.0) - dh_dy * strength
+    nz = np.maximum(0.12, norm_rgba[:, :, 2] * 2.0 - 1.0)
+    inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
+    out = norm_rgba.copy()
+    out[:, :, 0] = nx * inv_len * 0.5 + 0.5
+    out[:, :, 1] = ny * inv_len * 0.5 + 0.5
+    out[:, :, 2] = nz * inv_len * 0.5 + 0.5
+    out[:, :, 3] = 1.0
+    return out
+
+
+def _resolve_wound_center(zone, side, rig):
+    """Returns exact 3D anatomical center (Vector) for a declarative wound zone on any rig height."""
+    eye_l = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
+    eye_r = Vector(rig.data.bones["mixamorig:RightEye"].head_local)
+    eye_z = 0.5 * (eye_l.z + eye_r.z)
+    eye_y = 0.5 * (eye_l.y + eye_r.y)
+    eye_x = 0.5 * (abs(eye_l.x) + abs(eye_r.x))
+    neck_p = Vector(rig.data.bones["mixamorig:Neck"].head_local)
+    sign_x = -1.0 if side == "right" else (1.0 if side == "left" else 0.0)
+
+    if zone == "cheek":
+        return Vector((sign_x * (eye_x + 0.015), eye_y - 0.008, eye_z - 0.036)), Vector((sign_x * 0.65, -0.75, 0.0)).normalized()
+    if zone == "brow":
+        return Vector((sign_x * (eye_x + 0.008), eye_y - 0.010, eye_z + 0.024)), Vector((sign_x * 0.35, -0.92, 0.18)).normalized()
+    if zone == "nose":
+        return Vector((sign_x * 0.004, eye_y - 0.024, eye_z - 0.024)), Vector((0.0, -1.0, 0.10)).normalized()
+    if zone == "upper_lip":
+        return Vector((sign_x * 0.016, eye_y - 0.014, eye_z - 0.056)), Vector((sign_x * 0.32, -0.94, 0.0)).normalized()
+    if zone == "midriff":
+        hip_z = rig.data.bones["mixamorig:Hips"].head_local.z if "mixamorig:Hips" in rig.data.bones else 0.90
+        return Vector((sign_x * 0.068, eye_y + 0.040, hip_z + 0.165)), Vector((sign_x * 0.42, -0.90, 0.0)).normalized()
+    if zone == "temple":
+        return Vector((sign_x * (eye_x + 0.034), eye_y + 0.016, eye_z + 0.022)), Vector((sign_x * 0.85, -0.50, 0.1)).normalized()
+    if zone == "forehead":
+        return Vector((sign_x * 0.028, eye_y - 0.006, eye_z + 0.056)), Vector((sign_x * 0.3, -0.92, 0.25)).normalized()
+    if zone == "jaw":
+        return Vector((sign_x * 0.036, eye_y - 0.005, eye_z - 0.088)), Vector((sign_x * 0.55, -0.82, -0.15)).normalized()
+    if zone == "neck":
+        return Vector((sign_x * 0.032, eye_y + 0.035, neck_p.z + 0.035)), Vector((sign_x * 0.72, -0.68, 0.0)).normalized()
+    if zone == "forearm":
+        bn = "mixamorig:RightForeArm" if side == "right" else "mixamorig:LeftForeArm"
+        b = rig.data.bones[bn]
+        return b.head_local.lerp(b.tail_local, 0.46), Vector((sign_x * 0.4, -0.88, 0.25)).normalized()
+    if zone == "hand":
+        bn = "mixamorig:RightHand" if side == "right" else "mixamorig:LeftHand"
+        b = rig.data.bones[bn]
+        return b.head_local.lerp(b.tail_local, 0.55), Vector((sign_x * 0.3, -0.9, 0.3)).normalized()
+    if zone == "knee":
+        bn = "mixamorig:RightLeg" if side == "right" else "mixamorig:LeftLeg"
+        return Vector(rig.data.bones[bn].head_local) + Vector((0.0, -0.052, 0.0)), Vector((0.0, -1.0, 0.0))
+    if zone == "foot":
+        bn = "mixamorig:RightFoot" if side == "right" else "mixamorig:LeftFoot"
+        return Vector(rig.data.bones[bn].head_local) + Vector((0.0, -0.065, -0.015)), Vector((0.0, -0.6, 0.8)).normalized()
+    return Vector((sign_x * 0.03, eye_y - 0.01, eye_z - 0.02)), Vector((0.0, -1.0, 0.0))
+
+
+def _apply_zombie_head_and_body_effects(
+    alb_lin, norm_arr, mask_rgba, head_obj, rig, zombie_preset, albedo_size, map_size
+):
+    """
+    Applies true 3D-projected necrotic horror details onto Set A (Head + bare hands/forearms/knees/feet):
+      - Hollowed bloodshot orbital sockets
+      - Dried & glistening blood smears around mouth/chin/jaw
+      - Dirty bruised knuckles, knees & bare feet
+      - TRUE OPENGL NORMAL-MAP WOUNDS (recessed gash + raised swollen rim + jagged tear relief!)
+        with coagulated dark crimson (#260504) core, bruised purple-slate rim, MaskMap.B=0.85..1.0,
+        and MaskMap.A wet glossy blood (0.72..0.84) vs matte necrotic skin (0.14..0.24)!
+    """
+    pos_map = _bake_object_position_map(head_obj, map_size)
+    # Valid UV coverage mask (unbaked empty pixels sit at encoded 0 => decoded -2.5)
+    valid_m = (pos_map[:, :, 2] > -0.5).astype(np.float32)
+
+    def _upsize_pos(p_arr, tgt):
+        if p_arr.shape[0] == tgt:
+            return p_arr
+        rgba = np.ones((p_arr.shape[0], p_arr.shape[1], 4), dtype=np.float32)
+        rgba[:, :, :3] = (p_arr + 2.5) * 0.2
+        im = bpy.data.images.new("_TmpPosUp", width=p_arr.shape[1], height=p_arr.shape[0], alpha=False, float_buffer=True)
+        try:
+            im.colorspace_settings.name = "Non-Color"
+            im.pixels.foreach_set(rgba.ravel())
+            im.scale(tgt, tgt)
+            buf = np.empty(tgt * tgt * 4, dtype=np.float32)
+            im.pixels.foreach_get(buf)
+            return buf.reshape((tgt, tgt, 4))[:, :, :3] * 5.0 - 2.5
+        finally:
+            bpy.data.images.remove(im)
+
+    pos_hi = _upsize_pos(pos_map, albedo_size)
+    valid_hi = (pos_hi[:, :, 2] > -0.5).astype(np.float32)
+
+    eye_l = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
+    eye_r = Vector(rig.data.bones["mixamorig:RightEye"].head_local)
+    eye_z = 0.5 * (eye_l.z + eye_r.z)
+    eye_y = 0.5 * (eye_l.y + eye_r.y)
+    eye_x = 0.5 * (abs(eye_l.x) + abs(eye_r.x))
+    mouth_z = eye_z - 0.068
+
+    fbm_m = _tileable_fbm(map_size, seed=3109, octaves=(8, 16, 32, 64))
+    fbm_hi = _tileable_fbm(albedo_size, seed=3109, octaves=(8, 16, 32, 64))
+
+    px_h, py_h, pz_h = pos_hi[:, :, 0], pos_hi[:, :, 1], pos_hi[:, :, 2]
+    px_m, py_m, pz_m = pos_map[:, :, 0], pos_map[:, :, 1], pos_map[:, :, 2]
+
+    # 1. Bloodshot hollowed orbital sockets (much stronger dark purple-umber sunken eye shading!)
+    socket_str = float(zombie_preset.get("socketBruise", 0.90))
+    front_hi = _smoothstep_np(eye_y + 0.045, eye_y - 0.008, py_h) * valid_hi
+    front_m = _smoothstep_np(eye_y + 0.045, eye_y - 0.008, py_m) * valid_m
+    d_el_h = np.sqrt(((px_h - eye_l.x) / 0.028) ** 2 + ((pz_h - eye_z + 0.004) / 0.022) ** 2)
+    d_er_h = np.sqrt(((px_h - eye_r.x) / 0.028) ** 2 + ((pz_h - eye_z + 0.004) / 0.022) ** 2)
+    inner_l_h = np.sqrt(((px_h - (eye_l.x * 0.55)) / 0.018) ** 2 + ((pz_h - (eye_z - 0.004)) / 0.016) ** 2)
+    inner_r_h = np.sqrt(((px_h - (eye_r.x * 0.55)) / 0.018) ** 2 + ((pz_h - (eye_z - 0.004)) / 0.016) ** 2)
+    sock_raw_h = np.maximum(
+        np.exp(-0.5 * np.minimum(d_el_h, d_er_h) ** 2),
+        0.72 * np.exp(-0.5 * np.minimum(inner_l_h, inner_r_h) ** 2),
+    )
+    sock_hi = np.clip(sock_raw_h * front_hi * socket_str * (0.78 + 0.22 * fbm_hi), 0.0, 1.0)
+    bruise_col = np.array([0.042, 0.022, 0.032], dtype=np.float32)[None, None, :]
+    alb_lin = alb_lin * (1.0 - sock_hi[:, :, None] * 0.86) + bruise_col * (sock_hi[:, :, None] * 0.86)
+
+    d_el_m = np.sqrt(((px_m - eye_l.x) / 0.028) ** 2 + ((pz_m - eye_z + 0.004) / 0.022) ** 2)
+    d_er_m = np.sqrt(((px_m - eye_r.x) / 0.028) ** 2 + ((pz_m - eye_z + 0.004) / 0.022) ** 2)
+    sock_m = np.clip(np.exp(-0.5 * np.minimum(d_el_m, d_er_m) ** 2) * front_m * socket_str, 0.0, 1.0)
+
+    # 2. Dried & glistening blood drips from mouth corners down chin toward neck/collar!
+    bmouth_str = float(zombie_preset.get("bloodMouth", 0.86))
+    seed_z = sum(ord(c) * 11 for c in str(zombie_preset.get("hairTint", ""))) + int(bmouth_str * 100)
+    fbm_drip_h = _tileable_fbm(albedo_size, seed=4101 + seed_z % 97, octaves=(12, 24, 48))
+    streak_h = _smoothstep_np(0.36, 0.72, 0.55 * fbm_drip_h + 0.45 * (0.5 + 0.5 * np.sin(px_h * 215.0 + fbm_hi * 4.5)))
+    m_dist_h = np.sqrt((px_h / 0.038) ** 2 + ((pz_h - (mouth_z - 0.026)) / 0.056) ** 2)
+    corner_l_h = np.exp(-0.5 * (((px_h - 0.024) / 0.011) ** 2)) * _smoothstep_np(mouth_z + 0.002, mouth_z - 0.015, pz_h) * _smoothstep_np(mouth_z - 0.095, mouth_z - 0.035, pz_h)
+    corner_r_h = np.exp(-0.5 * (((px_h + 0.024) / 0.011) ** 2)) * _smoothstep_np(mouth_z + 0.002, mouth_z - 0.015, pz_h) * _smoothstep_np(mouth_z - 0.082, mouth_z - 0.028, pz_h)
+    drip_streams_h = np.maximum(corner_l_h * 0.90, corner_r_h * 0.78) * _smoothstep_np(0.30, 0.65, fbm_drip_h)
+    jaw_blood_h = np.clip(np.maximum((1.0 - _smoothstep_np(0.42, 1.25, m_dist_h)) * streak_h, drip_streams_h) * front_hi * bmouth_str, 0.0, 1.0)
+    coag_col = np.array([0.018, 0.0018, 0.0015], dtype=np.float32)[None, None, :]  # #240404 linear!
+    fresh_col = np.array([0.092, 0.0045, 0.0032], dtype=np.float32)[None, None, :]
+    mix_b_h = alb_lin * 0.12 + (coag_col * 0.70 + fresh_col * 0.30)
+    alb_lin = alb_lin * (1.0 - jaw_blood_h[:, :, None] * 0.92) + mix_b_h * (jaw_blood_h[:, :, None] * 0.92)
+
+    fbm_drip_m = _tileable_fbm(map_size, seed=4101 + seed_z % 97, octaves=(12, 24, 48))
+    streak_m = _smoothstep_np(0.36, 0.72, 0.55 * fbm_drip_m + 0.45 * (0.5 + 0.5 * np.sin(px_m * 215.0 + fbm_m * 4.5)))
+    m_dist_m = np.sqrt((px_m / 0.038) ** 2 + ((pz_m - (mouth_z - 0.026)) / 0.056) ** 2)
+    jaw_blood_m = np.clip((1.0 - _smoothstep_np(0.42, 1.25, m_dist_m)) * streak_m * front_m * bmouth_str, 0.0, 1.0)
+
+    # 3. Exposed hands / knuckles / bare knees / bare feet / RunnerF midriff grime & bruised blood stains
+    hand_grime_h = ((np.abs(px_h) > 0.28) & (pz_h > 0.60)).astype(np.float32) * valid_hi
+    low_grime_h = (pz_h < 0.72).astype(np.float32) * valid_hi
+    mid_grime_h = ((pz_h > 0.90) & (pz_h < 1.24) & (np.abs(px_h) < 0.20)).astype(np.float32) * valid_hi
+    body_blood_h = np.clip((hand_grime_h * 0.62 + low_grime_h * 0.68 + mid_grime_h * 0.52) * _smoothstep_np(0.34, 0.76, fbm_hi), 0.0, 1.0)
+    grime_col = np.array([0.032, 0.023, 0.017], dtype=np.float32)[None, None, :]
+    alb_lin = alb_lin * (1.0 - body_blood_h[:, :, None] * 0.60) + (grime_col * 0.62 + coag_col * 0.38) * (body_blood_h[:, :, None] * 0.60)
+
+    hand_grime_m = ((np.abs(px_m) > 0.28) & (pz_m > 0.60)).astype(np.float32) * valid_m
+    low_grime_m = (pz_m < 0.72).astype(np.float32) * valid_m
+    mid_grime_m = ((pz_m > 0.90) & (pz_m < 1.24) & (np.abs(px_m) < 0.20)).astype(np.float32) * valid_m
+    body_blood_m = np.clip((hand_grime_m * 0.62 + low_grime_m * 0.68 + mid_grime_m * 0.52) * _smoothstep_np(0.34, 0.76, fbm_m), 0.0, 1.0)
+
+    # 4. Unique multi-lobe organic TRUE NORMAL-MAP WOUNDS (zero uniform diagonal stripes!)
+    wounds = zombie_preset.get("wounds") or []
+    height_w = np.zeros((map_size, map_size), dtype=np.float32)
+    wet_blood_m = np.clip(jaw_blood_m * 0.62 + body_blood_m * 0.22, 0.0, 1.0)
+    dirt_blood_b = np.clip(sock_m * 0.68 + jaw_blood_m * 0.94 + body_blood_m * 0.78, 0.0, 1.0)
+    pale_rim_col = np.array([0.22, 0.17, 0.14], dtype=np.float32)[None, None, :]
+    halo_col = np.array([0.075, 0.022, 0.032], dtype=np.float32)[None, None, :]
+
+    for wi, w in enumerate(wounds):
+        w_shape = w.get("shape", "gash")
+        center, nrm = _resolve_wound_center(w.get("zone", "cheek"), w.get("side", "right"), rig)
+        radius = float(w.get("radius", 0.025))
+        depth = float(w.get("depth", 0.85))
+        wetness = float(w.get("wetness", 0.82))
+        ang = float(w.get("angle", 0.35))
+
+        up_ref = Vector((0.0, 0.0, 1.0)) if abs(nrm.z) < 0.9 else Vector((1.0, 0.0, 0.0))
+        t1 = up_ref.cross(nrm).normalized()
+        t2 = nrm.cross(t1).normalized()
+        ca, sa = math.cos(ang), math.sin(ang)
+        dir_long = t1 * ca + t2 * sa
+        dir_perp = -t1 * sa + t2 * ca
+
+        w_fbm_hi = _tileable_fbm(albedo_size, seed=6007 + wi * 131 + seed_z % 89, octaves=(12, 24, 48))
+        w_fbm_m = _tileable_fbm(map_size, seed=6007 + wi * 131 + seed_z % 89, octaves=(12, 24, 48))
+
+        def _eval_wound(px, py, pz, vmask, fbm):
+            dx = px - center.x
+            dy = py - center.y
+            dz = pz - center.z
+            u = dx * dir_long.x + dy * dir_long.y + dz * dir_long.z
+            v = dx * dir_perp.x + dy * dir_perp.y + dz * dir_perp.z
+            d_nrm = dx * nrm.x + dy * nrm.y + dz * nrm.z
+            side_gate = _smoothstep_np(-radius * 1.15, radius * 0.25, d_nrm) * vmask
+            jag_u = (fbm - 0.5) * radius * 0.72
+            jag_v = (fbm - 0.5) * radius * 0.85
+            if w_shape == "bite":
+                # Curved double tooth-arc bite mark (circular jagged jaw imprint!)
+                r_arc = np.sqrt(((u + jag_u * 0.28) / (radius * 0.95)) ** 2 + ((v + jag_v * 0.28) / (radius * 0.88)) ** 2)
+                theta = np.arctan2(v, u)
+                teeth_mod = 0.55 + 0.45 * np.cos(theta * 11.0 + wi * 1.3)
+                core = np.exp(-0.5 * ((r_arc - 0.72) / 0.20) ** 2) * teeth_mod * side_gate * depth
+                swollen_rim = np.exp(-0.5 * ((r_arc - 0.98) / 0.22) ** 2) * side_gate * depth * 0.85
+                halo = (1.0 - _smoothstep_np(0.50, 1.85, r_arc)) * side_gate * (0.55 + 0.45 * fbm)
+            elif w_shape == "scrape":
+                # Broad irregular abraded road-rash patch (noisy multi-lobe, zero clean stripe!)
+                ell = np.sqrt(((u + jag_u * 0.55) / (radius * 1.18)) ** 2 + ((v + jag_v * 0.65) / (radius * 0.88)) ** 2)
+                pitted = _smoothstep_np(0.32, 0.72, fbm)
+                core = (1.0 - _smoothstep_np(0.25, 1.05, ell)) * pitted * side_gate * depth * 0.82
+                swollen_rim = np.exp(-0.5 * ((ell - 1.02) / 0.34) ** 2) * side_gate * depth * 0.45
+                halo = (1.0 - _smoothstep_np(0.75, 2.15, ell)) * side_gate * (0.60 + 0.40 * fbm)
+            elif w_shape == "bruise":
+                ell = np.sqrt(((u + jag_u * 0.45) / (radius * 1.12)) ** 2 + ((v + jag_v * 0.45) / (radius * 0.95)) ** 2)
+                core = np.zeros_like(ell)
+                swollen_rim = (1.0 - _smoothstep_np(0.20, 1.0, ell)) * side_gate * depth * 0.35
+                halo = (1.0 - _smoothstep_np(0.35, 1.95, ell)) * side_gate * (0.65 + 0.35 * fbm)
+            else:
+                # Jagged curved laceration / gash (multi-frequency sinusoidal curve + torn edges)
+                curve_v = v + radius * 0.24 * np.sin((u / max(1e-4, radius)) * 2.2 + wi * 1.7) + jag_v * 0.42
+                ell = np.sqrt(((u + jag_u * 0.35) / (radius * 1.32)) ** 2 + (curve_v / (radius * 0.36)) ** 2)
+                core = (1.0 - _smoothstep_np(0.25, 0.92, ell)) * side_gate * depth
+                swollen_rim = np.exp(-0.5 * ((ell - 1.08) / 0.26) ** 2) * side_gate * depth
+                halo = (1.0 - _smoothstep_np(0.80, 2.25, ell)) * side_gate * (0.58 + 0.42 * fbm)
+            return core, swollen_rim, halo
+
+        core_h, rim_h, halo_h = _eval_wound(px_h, py_h, pz_h, valid_hi, w_fbm_hi)
+        alb_lin = alb_lin * (1.0 - halo_h[:, :, None] * 0.76) + halo_col * (halo_h[:, :, None] * 0.76)
+        alb_lin = alb_lin * (1.0 - rim_h[:, :, None] * 0.18) + pale_rim_col * (rim_h[:, :, None] * 0.18)
+        core_tint = coag_col * 0.80 + fresh_col * (0.20 * wetness)
+        alb_lin = alb_lin * (1.0 - core_h[:, :, None] * 0.96) + core_tint * (core_h[:, :, None] * 0.96)
+
+        core_m, rim_m, halo_m = _eval_wound(px_m, py_m, pz_m, valid_m, w_fbm_m)
+        height_w += rim_m * 0.52 - core_m * (1.28 if w_shape != "scrape" else 0.78)
+        dirt_blood_b = np.maximum(dirt_blood_b, np.clip(core_m * 1.0 + halo_m * 0.85, 0.85 * (core_m > 0.25), 1.0))
+        wet_blood_m = np.maximum(wet_blood_m, np.clip(core_m * wetness, 0.0, 1.0))
+
+    # Derive crisp OpenGL tangent-space perturbation from wound heightfield
+    valid_eroded = (_box_blur_2d(valid_m, radius=2) > 0.96).astype(np.float32)
+    height_s = _box_blur_2d(height_w, radius=1) * 0.45 + height_w * 0.55
+    dh_dx = (np.roll(height_s, -1, axis=1) - np.roll(height_s, 1, axis=1)) * 0.5 * valid_eroded
+    dh_dy = (np.roll(height_s, -1, axis=0) - np.roll(height_s, 1, axis=0)) * 0.5 * valid_eroded
+    norm_arr = _blend_tangent_normal_perturb(norm_arr, dh_dx, dh_dy, strength=10.5)
+
+    # Dry matte necrotic skin (0.14..0.24) vs WET GLOSSY BLOOD (0.72..0.84)!
+    dry_smooth = np.clip(mask_rgba[:, :, 3] * 0.82, 0.14, 0.24)
+    wet_smooth = 0.72 + 0.12 * fbm_m
+    mask_rgba[:, :, 3] = np.clip(dry_smooth * (1.0 - wet_blood_m) + wet_smooth * wet_blood_m, 0.14, 0.84)
+    mask_rgba[:, :, 2] = np.clip(np.maximum(mask_rgba[:, :, 2], dirt_blood_b), 0.0, 1.0)
+    return alb_lin, norm_arr, mask_rgba
+
+
 def bake_character_head_skin_set_v3(
     head_obj,
     rig,
@@ -612,12 +909,21 @@ def bake_character_head_skin_set_v3(
     dirt_hi = np.clip(_resize_gray(mask_arr[:, :, 3], albedo_size), 0.0, 1.0)
     grain_hi = _tileable_fbm(albedo_size, seed=733, octaves=(16, 32, 64))
 
-    # Optional zombie desaturation/necrosis grading (ready for Paket 2!)
+    # Optional zombie desaturation/necrosis grading + true normal-map wounds!
     if zombie_preset:
         lum = 0.299 * alb_lin[:, :, 0] + 0.587 * alb_lin[:, :, 1] + 0.114 * alb_lin[:, :, 2]
-        desat = float(zombie_preset.get("desaturate", 0.55))
-        tint = np.array(zombie_preset.get("tintLinear", [0.68, 0.72, 0.62]), dtype=np.float32)
+        desat = float(zombie_preset.get("skinDesat", zombie_preset.get("desaturate", 0.58)))
+        tint = np.array(zombie_preset.get("skinTintLinear", zombie_preset.get("tintLinear", [0.47, 0.47, 0.41])), dtype=np.float32)
         alb_lin = (alb_lin * (1.0 - desat) + lum[:, :, None] * desat) * tint[None, None, :]
+        # Livor mortis necrotic mottling + purplish-olive vein breakup so zombies never look like chalk mannequins!
+        mottle = _tileable_fbm(albedo_size, seed=2411, octaves=(8, 16, 32))
+        vein_f = _tileable_fbm(albedo_size, seed=2803, octaves=(16, 32, 64))
+        veins = np.clip(1.0 - np.abs(vein_f - 0.5) * 14.0, 0.0, 1.0)
+        mottle_col = np.array([0.052, 0.042, 0.054], dtype=np.float32)[None, None, :]
+        vein_col = np.array([0.040, 0.032, 0.048], dtype=np.float32)[None, None, :]
+        mottle_fac = (_smoothstep_np(0.40, 0.84, mottle) * 0.34)[:, :, None]
+        alb_lin = alb_lin * (1.0 - mottle_fac) + mottle_col * mottle_fac
+        alb_lin = alb_lin * (1.0 - (veins * 0.16)[:, :, None]) + vein_col * (veins * 0.16)[:, :, None]
     else:
         # Gritty weathered outdoor skin tone (Tarkov-Light / Days Gone — zero porcelain blowout!)
         alb_lin *= np.array([0.60, 0.52, 0.46], dtype=np.float32)[None, None, :]
@@ -655,14 +961,6 @@ def bake_character_head_skin_set_v3(
     alb_ao = 0.70 + 0.30 * ao_hi
     alb_lin *= alb_ao[:, :, None]
 
-    alb_out = np.ones((albedo_size, albedo_size, 4), dtype=np.float32)
-    alb_out[:, :, :3] = _linear_to_srgb(alb_lin)
-    alb_path = _save_rgba(alb_out, os.path.join(tex_dir, f"{prefix}_Albedo.png"), alpha=False)
-
-    # Normal map (ensure Z positive, OpenGL +Y)
-    norm_arr[:, :, 3] = 1.0
-    norm_path = _save_rgba(norm_arr, os.path.join(tex_dir, f"{prefix}_Normal.png"), alpha=False)
-
     # Packed MaskMap [R=Metallic, G=AO, B=DirtBloodMask, A=Smoothness]
     ao_clamped = np.clip(0.35 + 0.65 * ao_arr, 0.35, 1.0)
     cavity = np.clip((0.86 - ao_arr) / 0.56, 0.0, 1.0)
@@ -680,6 +978,20 @@ def bake_character_head_skin_set_v3(
     mask_rgba[:, :, 1] = ao_clamped     # G = Cycles AO
     mask_rgba[:, :, 2] = dirt_m         # B = Dirt/Blood Mask
     mask_rgba[:, :, 3] = smooth         # A = Smoothness
+
+    if zombie_preset:
+        alb_lin, norm_arr, mask_rgba = _apply_zombie_head_and_body_effects(
+            alb_lin, norm_arr, mask_rgba, head_obj, rig, zombie_preset, albedo_size, map_size
+        )
+
+    alb_out = np.ones((albedo_size, albedo_size, 4), dtype=np.float32)
+    alb_out[:, :, :3] = _linear_to_srgb(alb_lin)
+    alb_path = _save_rgba(alb_out, os.path.join(tex_dir, f"{prefix}_Albedo.png"), alpha=False)
+
+    # Normal map (ensure Z positive, OpenGL +Y)
+    norm_arr[:, :, 3] = 1.0
+    norm_path = _save_rgba(norm_arr, os.path.join(tex_dir, f"{prefix}_Normal.png"), alpha=False)
+
     mask_path = _save_rgba(mask_rgba, os.path.join(tex_dir, f"{prefix}_MaskMap.png"), alpha=True)
 
     print(f"[CHAR V3 BAKER] Head skin baked from '{os.path.basename(skin_src)}' -> {prefix}_*")
@@ -719,6 +1031,16 @@ _DEFAULT_GEARZONE_OVERRIDES = {
     "gearzone_patchvelcro":    {"base_rgb": (0.14, 0.14, 0.13), "metallic": 0.00, "smoothness": 0.10, "bump": 0.36, "zone_rgb": (0.0, 0.0, 0.0)},
     "gearzone_patchfabric":    {"base_rgb": (0.76, 0.74, 0.70), "metallic": 0.00, "smoothness": 0.16, "bump": 0.26, "zone_rgb": (0.0, 0.0, 1.0)},
     "gearzone_patchborder":    {"base_rgb": (0.16, 0.16, 0.15), "metallic": 0.00, "smoothness": 0.14, "bump": 0.32, "zone_rgb": (0.0, 0.0, 0.0)},
+    # Zombie Paket 2 GearKit zones (GearZone_RiotVisor stays a separate transparent mesh/material!)
+    "gearzone_riotshell":      {"base_rgb": (0.045, 0.055, 0.075), "metallic": 0.08, "smoothness": 0.26, "bump": 0.20, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_riothardware":   {"base_rgb": (0.12, 0.14, 0.16), "metallic": 0.78, "smoothness": 0.50, "bump": 0.10, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_riotnape":       {"base_rgb": (0.065, 0.072, 0.082), "metallic": 0.02, "smoothness": 0.22, "bump": 0.34, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_riotstripe":     {"base_rgb": (0.38, 0.41, 0.45), "metallic": 0.24, "smoothness": 0.44, "bump": 0.14, "zone_rgb": (0.0, 0.0, 1.0)},
+    "gearzone_riotvestbody":   {"base_rgb": (0.08, 0.10, 0.15), "metallic": 0.00, "smoothness": 0.22, "bump": 0.34, "zone_rgb": (1.0, 0.0, 0.0)},
+    "gearzone_riotwebbing":    {"base_rgb": (0.06, 0.07, 0.09), "metallic": 0.00, "smoothness": 0.20, "bump": 0.38, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_hivisstrap":     {"base_rgb": (0.68, 0.50, 0.12), "metallic": 0.00, "smoothness": 0.26, "bump": 0.28, "zone_rgb": (0.0, 0.0, 1.0)},
+    "gearzone_hivisreflective":{"base_rgb": (0.72, 0.74, 0.72), "metallic": 0.35, "smoothness": 0.64, "bump": 0.10, "zone_rgb": (0.0, 0.0, 1.0)},
+    "gearzone_toolwood":       {"base_rgb": (0.34, 0.22, 0.12), "metallic": 0.00, "smoothness": 0.32, "bump": 0.22, "zone_rgb": (0.0, 0.0, 0.0)},
 }
 
 # Guaranteed non-overlapping deterministic atlas rectangles [u0, v0, u1, v1]
@@ -733,6 +1055,11 @@ _DEFAULT_ATLAS_RECTS = {
     "collar":        (0.695, 0.015, 0.835, 0.240),
     "patch":         (0.855, 0.138, 0.985, 0.240),
     "plate_carrier": (0.855, 0.015, 0.985, 0.118),
+    "helmet":        (0.015, 0.260, 0.230, 0.485),
+    "vest":          (0.245, 0.260, 0.425, 0.485),
+    "toolbelt":      (0.015, 0.015, 0.230, 0.240),
+    "shirt":         (0.015, 0.505, 0.490, 0.985),
+    "suit":          (0.015, 0.505, 0.490, 0.985),
 }
 
 
@@ -1000,14 +1327,15 @@ def _bake_atlas_pass(entries_data, bake_type, size, samples, mode_label, fill_rg
         scene.render.bake.normal_b = "POS_Z"
 
     try:
+        # Clear stale custom split normals on ALL scene meshes before Cycles baking to prevent Blender 5.0.1 OIIO ustring crash
+        for sc_obj in bpy.data.objects:
+            if sc_obj.type == "MESH" and "custom_normal" in sc_obj.data.attributes:
+                bpy.ops.object.select_all(action="DESELECT")
+                sc_obj.select_set(True)
+                bpy.context.view_layer.objects.active = sc_obj
+                bpy.ops.mesh.customdata_custom_splitnormals_clear()
         for ed in entries_data:
             obj = ed["obj"]
-            # Clear stale custom split normals before Cycles baking to prevent Blender 5.0 OIIO ustring crash
-            if "custom_normal" in obj.data.attributes:
-                bpy.ops.object.select_all(action="DESELECT")
-                obj.select_set(True)
-                bpy.context.view_layer.objects.active = obj
-                bpy.ops.mesh.customdata_custom_splitnormals_clear()
             mats = ed["temp_mats"][mode_label]
             # Assign slots IN-PLACE (NEVER clear() — Blender resets all polygon material_index to 0!)
             for si, m in enumerate(mats):
@@ -1064,6 +1392,7 @@ def bake_character_outfit_atlas_v3(
     ao_samples=14,
     normal_samples=8,
     pad=0.004,
+    zombie_weathering=None,
 ):
     """
     Consolidates all garments & gear meshes into ONE non-overlapping PBR UVAtlas:
@@ -1197,6 +1526,73 @@ def bake_character_outfit_atlas_v3(
     col_lin = col_lin * (1.0 - (cavity_hi * 0.34)[:, :, None]) + grime_lin * (cavity_hi * 0.34)[:, :, None]
     col_lin = col_lin * (1.0 + (convex_hi * 0.24)[:, :, None])
 
+    cavity_m = np.clip((0.84 - ao_arr) / 0.56, 0.0, 1.0)
+    blur_m = _box_blur_2d(ao_arr, radius=3)
+    convex_m = np.clip((ao_arr - blur_m) * 4.0, 0.0, 1.0)
+    wear_dirt_mask = np.clip(cavity_m * 0.72 + convex_m * 0.35, 0.0, 1.0)
+    smooth_out = np.clip(props_arr[:, :, 1], 0.08, 0.85)
+
+    # Optional zombie garment weathering: subtle road grime, realistic coagulated blood splatters & oil stains!
+    if zombie_weathering:
+        blood_amt = float(zombie_weathering.get("bloodSplatter", 0.65))
+        grime_amt = float(zombie_weathering.get("grimeStrength", 0.70))
+        oil_amt = float(zombie_weathering.get("oilStains", 0.0))
+        seed_w = int(zombie_weathering.get("seed", 907))
+
+        # Only weather baked UV islands (keep empty atlas background clean dark slate!)
+        # Albedo fill background was (0.06, 0.06, 0.06, 1.0) -> detect baked pixels via AO/delta or zone
+        island_hi = np.clip(_upscale_scalar((ao_arr < 0.995).astype(np.float32), albedo_size), 0.0, 1.0)
+        island_m = (ao_arr < 0.995).astype(np.float32)
+
+        grime_fbm_hi = _tileable_fbm(albedo_size, seed=seed_w, octaves=(6, 12, 24, 48))
+        blood_macro_hi = _tileable_fbm(albedo_size, seed=seed_w + 17, octaves=(4, 8, 16))
+        blood_speck_hi = _tileable_fbm(albedo_size, seed=seed_w + 29, octaves=(16, 32, 64))
+        # Tight ~10-20% splatter coverage + deep post-outbreak grime & fabric wear!
+        blood_field_hi = blood_macro_hi * 0.58 + blood_speck_hi * 0.42
+        thresh_hi = 0.70 - 0.12 * blood_amt
+        splat_hi = _smoothstep_np(thresh_hi, thresh_hi + 0.13, blood_field_hi) * island_hi
+        mud_hi = _smoothstep_np(0.30, 0.80, grime_fbm_hi) * grime_amt * island_hi
+        # Extra lower-atlas grime (boots/pants/hem wear) & darkened aged fade!
+        yy_hi = np.mgrid[0:albedo_size, 0:albedo_size][0].astype(np.float32) / float(albedo_size)
+        hem_dirt_hi = (0.35 + 0.65 * (1.0 - _smoothstep_np(0.18, 0.78, yy_hi))) * island_hi
+
+        mud_col = np.array([0.026, 0.020, 0.014], dtype=np.float32)[None, None, :]
+        dry_blood_col = np.array([0.022, 0.0025, 0.002], dtype=np.float32)[None, None, :]
+        fresh_blood_col = np.array([0.072, 0.004, 0.0028], dtype=np.float32)[None, None, :]
+        col_lin = col_lin * (1.0 - mud_hi[:, :, None] * 0.52 * hem_dirt_hi[:, :, None]) + mud_col * (mud_hi[:, :, None] * 0.52 * hem_dirt_hi[:, :, None])
+        b_col = dry_blood_col * 0.74 + fresh_blood_col * 0.26
+        col_lin = col_lin * (1.0 - splat_hi[:, :, None] * 0.88) + b_col * (splat_hi[:, :, None] * 0.88)
+
+        # Boost cloth-fold normal relief slightly for gritty weathered garments!
+        n_x = (norm_arr[:, :, 0] * 2.0 - 1.0) * 1.28
+        n_y = (norm_arr[:, :, 1] * 2.0 - 1.0) * 1.28
+        n_z = np.maximum(0.15, norm_arr[:, :, 2] * 2.0 - 1.0)
+        n_inv = 1.0 / np.sqrt(n_x * n_x + n_y * n_y + n_z * n_z + 1e-8)
+        norm_arr[:, :, 0] = n_x * n_inv * 0.5 + 0.5
+        norm_arr[:, :, 1] = n_y * n_inv * 0.5 + 0.5
+        norm_arr[:, :, 2] = n_z * n_inv * 0.5 + 0.5
+
+        if oil_amt > 0.02:
+            oil_fbm_hi = _tileable_fbm(albedo_size, seed=seed_w + 43, octaves=(4, 8, 16, 32))
+            oil_hi = _smoothstep_np(0.50 - 0.10 * oil_amt, 0.76, oil_fbm_hi) * oil_amt * island_hi
+            oil_col = np.array([0.014, 0.012, 0.011], dtype=np.float32)[None, None, :]
+            col_lin = col_lin * (1.0 - oil_hi[:, :, None] * 0.78) + oil_col * (oil_hi[:, :, None] * 0.78)
+
+        # Matching map_size masks so wet blood & oil lower roughness locally via MaskMap.A!
+        grime_fbm_m = _tileable_fbm(map_size, seed=seed_w, octaves=(6, 12, 24, 48))
+        blood_macro_m = _tileable_fbm(map_size, seed=seed_w + 17, octaves=(4, 8, 16))
+        blood_speck_m = _tileable_fbm(map_size, seed=seed_w + 29, octaves=(16, 32, 64))
+        blood_field_m = blood_macro_m * 0.62 + blood_speck_m * 0.38
+        splat_m = _smoothstep_np(thresh_hi, thresh_hi + 0.14, blood_field_m) * island_m
+        mud_m = _smoothstep_np(0.38, 0.85, grime_fbm_m) * grime_amt * island_m
+        wear_dirt_mask = np.clip(np.maximum(wear_dirt_mask, np.maximum(mud_m * 0.80, splat_m)), 0.0, 1.0)
+        smooth_out = np.clip(smooth_out * (1.0 - splat_m * 0.82) + 0.72 * (splat_m * 0.82), 0.08, 0.84)
+        if oil_amt > 0.02:
+            oil_fbm_m = _tileable_fbm(map_size, seed=seed_w + 43, octaves=(4, 8, 16, 32))
+            oil_m = _smoothstep_np(0.50 - 0.10 * oil_amt, 0.76, oil_fbm_m) * oil_amt * island_m
+            smooth_out = np.clip(smooth_out * (1.0 - oil_m * 0.65) + 0.56 * (oil_m * 0.65), 0.08, 0.84)
+            wear_dirt_mask = np.maximum(wear_dirt_mask, oil_m * 0.90)
+
     alb_out = np.ones((albedo_size, albedo_size, 4), dtype=np.float32)
     alb_out[:, :, :3] = _linear_to_srgb(col_lin)
     alb_path = _save_rgba(alb_out, os.path.join(tex_dir, f"{prefix}_Albedo.png"), alpha=False)
@@ -1204,16 +1600,11 @@ def bake_character_outfit_atlas_v3(
     norm_arr[:, :, 3] = 1.0
     norm_path = _save_rgba(norm_arr, os.path.join(tex_dir, f"{prefix}_Normal.png"), alpha=False)
 
-    cavity_m = np.clip((0.84 - ao_arr) / 0.56, 0.0, 1.0)
-    blur_m = _box_blur_2d(ao_arr, radius=3)
-    convex_m = np.clip((ao_arr - blur_m) * 4.0, 0.0, 1.0)
-    wear_dirt_mask = np.clip(cavity_m * 0.72 + convex_m * 0.35, 0.0, 1.0)
-
     mask_rgba = np.zeros((map_size, map_size, 4), dtype=np.float32)
     mask_rgba[:, :, 0] = np.clip(props_arr[:, :, 0], 0.0, 1.0)  # Metallic
     mask_rgba[:, :, 1] = np.clip(ao_arr, 0.28, 1.0)             # Cycles AO
     mask_rgba[:, :, 2] = wear_dirt_mask                         # Wear/Dirt/Blood
-    mask_rgba[:, :, 3] = np.clip(props_arr[:, :, 1], 0.08, 0.85)  # Smoothness
+    mask_rgba[:, :, 3] = smooth_out                             # Smoothness
     mask_path = _save_rgba(mask_rgba, os.path.join(tex_dir, f"{prefix}_MaskMap.png"), alpha=True)
 
     zone_arr[:, :, 3] = 1.0

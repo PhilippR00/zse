@@ -431,29 +431,116 @@ def load_mpfb_mhclo_v3(
     return obj, used_carrier_dir
 
 
+def _mesh_islands(obj):
+    """Returns connected vertex-component islands sorted descending by vertex count."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    visited = set()
+    islands = []
+    for v in bm.verts:
+        if v.index in visited:
+            continue
+        stack = [v]
+        comp = set()
+        visited.add(v.index)
+        while stack:
+            cur = stack.pop()
+            comp.add(cur.index)
+            for e in cur.link_edges:
+                o = e.other_vert(cur)
+                if o.index not in visited:
+                    visited.add(o.index)
+                    stack.append(o)
+        zs = [bm.verts[i].co.z for i in comp]
+        xs = [bm.verts[i].co.x for i in comp]
+        islands.append({
+            "verts": comp,
+            "count": len(comp),
+            "zmin": min(zs),
+            "zmax": max(zs),
+            "xmin": min(xs),
+            "xmax": max(xs),
+            "xmean": sum(xs) / max(1, len(xs)),
+        })
+    bm.free()
+    islands.sort(key=lambda d: -d["count"])
+    return islands
+
+
+def _make_vertex_subset(src_obj, v_keep, obj_name):
+    new_data = src_obj.data.copy()
+    new_data.name = obj_name + "_Mesh"
+    o = bpy.data.objects.new(obj_name, new_data)
+    bpy.context.collection.objects.link(o)
+    for vg in src_obj.vertex_groups:
+        if vg.name not in o.vertex_groups:
+            o.vertex_groups.new(name=vg.name)
+    b = bmesh.new()
+    b.from_mesh(o.data)
+    b.verts.ensure_lookup_table()
+    del_v = [v for v in b.verts if v.index not in v_keep]
+    if del_v:
+        bmesh.ops.delete(b, geom=del_v, context="VERTS")
+    b.to_mesh(o.data)
+    b.free()
+    o.data.update()
+    ensure_canonical_uvmap(o)
+    _set_smooth(o, True)
+    for key in ("v3_asset_dir", "v3_source_asset_dir", "v3_asset_stem"):
+        if key in src_obj:
+            o[key] = src_obj[key]
+    return o
+
+
 def extract_masked_head_and_hands_v3(
     basemesh,
     rig,
     name="L0_HeadSkin",
     min_z_fallback=1.45,
     keep_hands=False,
+    keep_forearms=False,
+    keep_knees=False,
+    keep_feet=False,
+    bare_forearm_side=None,
+    bare_foot_side=None,
+    bare_upper_arm_side=None,
+    keep_emaciated_ribs=False,
+    keep_midriff=False,
 ):
     """
-    Applies all MPFB2 Mask modifiers (HelperGeometry + Delete.* from fitted .mhclo assets)
-    into a clean permanent mesh copy — ZERO face/head decimation!
-    Drops covered torso/leg polygons below min_z_fallback (keeping hands if keep_hands=True).
+    Applies MPFB2 Mask modifiers into a clean permanent mesh copy — ZERO face/head decimation!
+    When zombie bare regions are requested (keep_hands/keep_forearms/keep_knees/keep_feet/
+    bare_upper_arm_side/keep_midriff), covered garment Delete.* mask modifiers are temporarily
+    disabled so exposed skin under torn knees, torn sleeves, short sleeves, crop tops, or
+    removed shoes is 100% solid & leak-proof while keeping MPFB2's unified body UV.
     """
+    need_bare_under_cloth = bool(
+        keep_forearms or keep_knees or keep_feet or bare_upper_arm_side or keep_emaciated_ribs or keep_midriff
+    )
     arm_mods = [m for m in basemesh.modifiers if m.type == "ARMATURE"]
-    prev_states = [m.show_viewport for m in arm_mods]
+    prev_arm_states = [m.show_viewport for m in arm_mods]
     for m in arm_mods:
         m.show_viewport = False
+
+    # Temporarily disable garment Delete.* masks if we need real intact skin under ripped knees/sleeves/missing shoes
+    disabled_masks = []
+    if need_bare_under_cloth:
+        for m in basemesh.modifiers:
+            if m.type == "MASK" and m.show_viewport:
+                vg_name = (m.vertex_group or "").lower()
+                if "helper" not in vg_name and "joint" not in vg_name:
+                    m.show_viewport = False
+                    disabled_masks.append(m)
 
     deps = bpy.context.evaluated_depsgraph_get()
     eval_obj = basemesh.evaluated_get(deps)
     new_mesh = bpy.data.meshes.new_from_object(eval_obj, preserve_all_data_layers=True, depsgraph=deps)
     new_mesh.name = name + "_Mesh"
 
-    for m, st in zip(arm_mods, prev_states):
+    for m in disabled_masks:
+        m.show_viewport = True
+    for m, st in zip(arm_mods, prev_arm_states):
         m.show_viewport = st
 
     obj = bpy.data.objects.new(name, new_mesh)
@@ -464,12 +551,49 @@ def extract_masked_head_and_hands_v3(
         if vg.name not in obj.vertex_groups:
             obj.vertex_groups.new(name=vg.name)
 
+    def _side_matches(x_val, side_spec):
+        if side_spec is None or side_spec == "both":
+            return True
+        if side_spec == "right":
+            return x_val <= 0.02
+        if side_spec == "left":
+            return x_val >= -0.02
+        return True
+
     hand_vg_idxs = set()
-    if keep_hands:
+    forearm_vg_idxs = set()
+    upperarm_vg_idxs = set()
+    if keep_hands or keep_forearms or bare_upper_arm_side:
         for vg in obj.vertex_groups:
             low = vg.name.lower()
             if "hand" in low:
                 hand_vg_idxs.add(vg.index)
+            if "forearm" in low:
+                forearm_vg_idxs.add(vg.index)
+            if low.endswith(":leftarm") or low.endswith(":rightarm"):
+                upperarm_vg_idxs.add(vg.index)
+
+    knee_centers = []
+    if keep_knees:
+        for bn in ("mixamorig:LeftLeg", "mixamorig:RightLeg"):
+            if bn in rig.data.bones:
+                knee_centers.append(Vector(rig.data.bones[bn].head_local))
+
+    foot_centers = []
+    if keep_feet:
+        for side_lbl, bn in (("left", "mixamorig:LeftFoot"), ("right", "mixamorig:RightFoot")):
+            if bn in rig.data.bones and _side_matches(rig.data.bones[bn].head_local.x, bare_foot_side):
+                foot_centers.append(Vector(rig.data.bones[bn].head_local))
+
+    neck_z = rig.data.bones["mixamorig:Neck"].head_local.z if "mixamorig:Neck" in rig.data.bones else (min_z_fallback + 0.08)
+    spine2_z = rig.data.bones["mixamorig:Spine2"].head_local.z if "mixamorig:Spine2" in rig.data.bones else (neck_z - 0.30)
+
+    # Remove HelperGeometry/JointCubes vertices just in case any slipped through
+    helper_idxs = {
+        obj.vertex_groups[n].index
+        for n in ("HelperGeometry", "JointCubes")
+        if n in obj.vertex_groups
+    }
 
     bm = bmesh.new()
     bm.from_mesh(obj.data)
@@ -477,16 +601,63 @@ def extract_masked_head_and_hands_v3(
     to_del = []
     for f in bm.faces:
         c = f.calc_center_median()
-        if c.z < min_z_fallback or abs(c.x) > 0.145:
-            is_hand = False
-            if keep_hands and dvert_layer is not None and hand_vg_idxs:
+        if dvert_layer is not None and helper_idxs:
+            if any(gi in v[dvert_layer] and v[dvert_layer][gi] > 0.5 for v in f.verts for gi in helper_idxs):
+                to_del.append(f)
+                continue
+
+        is_head = (c.z >= min_z_fallback and abs(c.x) <= 0.145)
+        if is_head:
+            continue
+
+        keep_it = False
+        # Exposed collar / upper chest / emaciated ribcage strip
+        if keep_emaciated_ribs and c.y < 0.055 and abs(c.x) <= 0.165 and (spine2_z - 0.04) <= c.z <= (neck_z + 0.02):
+            keep_it = True
+
+        # Midriff/waist band for crop-top garments (e.g. RunnerF female_sportsuit01!)
+        if not keep_it and keep_midriff:
+            hips_z = rig.data.bones["mixamorig:Hips"].head_local.z if "mixamorig:Hips" in rig.data.bones else 0.90
+            if abs(c.x) <= 0.175 and (hips_z - 0.02) <= c.z <= (spine2_z + 0.12):
+                keep_it = True
+
+        if not keep_it and dvert_layer is not None:
+            if keep_hands and hand_vg_idxs:
                 for v in f.verts:
                     dv = v[dvert_layer]
-                    if any(gi in dv and dv[gi] > 0.25 for gi in hand_vg_idxs):
-                        is_hand = True
+                    if any(gi in dv and dv[gi] > 0.22 for gi in hand_vg_idxs):
+                        keep_it = True
                         break
-            if not is_hand:
-                to_del.append(f)
+            if not keep_it and keep_forearms and forearm_vg_idxs and _side_matches(c.x, bare_forearm_side):
+                for v in f.verts:
+                    dv = v[dvert_layer]
+                    if any(gi in dv and dv[gi] > 0.20 for gi in forearm_vg_idxs):
+                        keep_it = True
+                        break
+            if not keep_it and bare_upper_arm_side and upperarm_vg_idxs and _side_matches(c.x, bare_upper_arm_side):
+                h_sc = float(rig.data.bones["mixamorig:Head"].tail_local.z / 1.80) if (rig and "mixamorig:Head" in rig.data.bones) else 1.0
+                if abs(c.x) >= 0.19 * h_sc:
+                    for v in f.verts:
+                        dv = v[dvert_layer]
+                        if any(gi in dv and dv[gi] > 0.20 for gi in upperarm_vg_idxs):
+                            keep_it = True
+                            break
+
+        if not keep_it and keep_knees and knee_centers:
+            for kc in knee_centers:
+                if abs(c.z - kc.z) <= 0.105 and math.hypot(c.x - kc.x, c.y - kc.y) <= 0.105:
+                    keep_it = True
+                    break
+
+        if not keep_it and keep_feet and foot_centers:
+            for fc in foot_centers:
+                if c.z <= fc.z + 0.145 and abs(c.x - fc.x) <= 0.115:
+                    keep_it = True
+                    break
+
+        if not keep_it:
+            to_del.append(f)
+
     if to_del:
         bmesh.ops.delete(bm, geom=to_del, context="FACES")
     orphan = [v for v in bm.verts if len(v.link_faces) == 0]
@@ -498,6 +669,297 @@ def extract_masked_head_and_hands_v3(
 
     ensure_canonical_uvmap(obj)
     _set_smooth(obj, True)
+    return obj
+
+
+def split_outfit_islands_v3(suit_obj, keep_mode="all", rig=None):
+    """
+    Splits MPFB2 multi-part suits (casualsuit03/01/06/02, worksuit01, sportsuit01) cleanly.
+    keep_mode:
+      - 'all': keep all major islands (drops tiny <12-vert specks)
+      - 'top_only': keep upper garment/collar/sleeves (drops trousers & female_casualsuit02 skirt!)
+      - 'pants_only': keep only trouser/leg island (zmin < 0.48)
+      - 'worksuit_full': keep suit body + sleeves + belt loops (drops tiny <12-vert floating dots)
+    """
+    for m in list(suit_obj.modifiers):
+        suit_obj.modifiers.remove(m)
+    suit_obj.parent = None
+
+    islands = _mesh_islands(suit_obj)
+    if not islands:
+        return suit_obj
+
+    h_scale = float(rig.data.bones["mixamorig:Head"].tail_local.z / 1.80) if (rig and "mixamorig:Head" in rig.data.bones) else 1.0
+    knee_cut_z = 0.48 * h_scale
+    skirt_max_z = 1.15 * h_scale
+
+    keep_verts = set()
+    for isl in islands:
+        if isl["count"] < 12:
+            continue
+        is_pants = isl["zmin"] < knee_cut_z and isl["zmax"] < 1.25 * h_scale
+        is_skirt_or_belt = (isl["zmax"] <= skirt_max_z and isl["zmin"] >= knee_cut_z * 1.1)
+        if keep_mode == "pants_only":
+            if is_pants:
+                keep_verts |= isl["verts"]
+        elif keep_mode == "top_only":
+            if not is_pants and not is_skirt_or_belt:
+                keep_verts |= isl["verts"]
+        elif keep_mode in ("all", "worksuit_full"):
+            keep_verts |= isl["verts"]
+        else:
+            keep_verts |= isl["verts"]
+
+    if not keep_verts:
+        # Safety fallback: never return an empty mesh
+        keep_verts = islands[0]["verts"]
+
+    out_name = f"{suit_obj.name}_{keep_mode}"
+    subset = _make_vertex_subset(suit_obj, keep_verts, out_name)
+    bpy.data.objects.remove(suit_obj, do_unlink=True)
+    return subset
+
+
+def _curl_open_boundary_cuff(bm, boundary_edges, center_ref, out_push=0.0045, fold_len=0.0085, thickness=0.0032):
+    """
+    Creates a thick rolled/curled cloth cuff along a newly cut open edge loop
+    so torn knees and torn sleeves look like folded fabric instead of paper-thin holes!
+    """
+    if not boundary_edges:
+        return
+    # Duplicate boundary verts to build outer lip + folded rim ring
+    lip_geom = bmesh.ops.extrude_edge_only(bm, edges=boundary_edges)["geom"]
+    lip_verts = [g for g in lip_geom if isinstance(g, bmesh.types.BMVert)]
+    lip_edges = [g for g in lip_geom if isinstance(g, bmesh.types.BMEdge)]
+    if not lip_verts:
+        return
+    bm.normal_update()
+    for v in lip_verts:
+        rad = v.co - center_ref
+        if rad.length > 1e-4:
+            rad_n = rad.normalized()
+        else:
+            rad_n = v.normal
+        v.co += rad_n * out_push + v.normal * (thickness * 0.5)
+
+    # Second short roll-back ring creating real 3D cuff thickness
+    roll_geom = bmesh.ops.extrude_edge_only(bm, edges=lip_edges)["geom"]
+    roll_verts = [g for g in roll_geom if isinstance(g, bmesh.types.BMVert)]
+    bm.normal_update()
+    for v in roll_verts:
+        rad = v.co - center_ref
+        rad_n = rad.normalized() if rad.length > 1e-4 else v.normal
+        v.co += rad_n * (out_push * 0.65) + Vector((0.0, 0.0, -fold_len * 0.35))
+        # Subtle organic fold wobble
+        wob = 0.0014 * math.sin(v.co.x * 95.0 + v.co.z * 110.0)
+        v.co += rad_n * wob
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
+
+def cut_and_roll_torn_knees_v3(pants_obj, rig, side="both"):
+    """
+    Cuts asymmetric elliptical openings over Crawler's knee(s) on pants_obj and
+    rolls/curls the torn fabric cuff rim outward (+4.5mm folded hem ring) revealing
+    intact bruised bare knee skin underneath (ZERO flat hollow polygon holes!).
+    """
+    bm = bmesh.new()
+    bm.from_mesh(pants_obj.data)
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+
+    targets = []
+    if side in ("both", "right") and "mixamorig:RightLeg" in rig.data.bones:
+        targets.append(("right", Vector(rig.data.bones["mixamorig:RightLeg"].head_local), 0.056, 0.072, 0.008))
+    if side in ("both", "left") and "mixamorig:LeftLeg" in rig.data.bones:
+        targets.append(("left", Vector(rig.data.bones["mixamorig:LeftLeg"].head_local), 0.050, 0.062, -0.011))
+
+    all_del_faces = set()
+    cut_info = []
+    for lbl, kc, rx, rz, z_bias in targets:
+        del_faces = []
+        for f in bm.faces:
+            c = f.calc_center_median()
+            # Front of knee only (-Y is forward in Blender!)
+            if c.y > kc.y + 0.018:
+                continue
+            if abs(c.x - kc.x) > rx * 1.45:
+                continue
+            dz = c.z - (kc.z + z_bias)
+            dx = c.x - kc.x
+            ang = math.atan2(dz, dx)
+            # Subtle asymmetric rip perturbation
+            rip_mod = 1.0 + 0.14 * math.sin(ang * 3.0 + (0.7 if lbl == "right" else 2.1)) + 0.08 * math.cos(ang * 5.0)
+            norm_d = math.sqrt((dx / (rx * rip_mod)) ** 2 + (dz / (rz * rip_mod)) ** 2)
+            if norm_d < 1.0:
+                del_faces.append(f)
+        if del_faces:
+            cut_info.append((lbl, kc))
+            all_del_faces.update(del_faces)
+
+    if all_del_faces:
+        bmesh.ops.delete(bm, geom=list(all_del_faces), context="FACES")
+        bm.edges.ensure_lookup_table()
+        # Roll ONLY the newly exposed knee boundary edges on each cut knee!
+        for lbl, kc in cut_info:
+            ring_edges = [
+                e for e in bm.edges
+                if len(e.link_faces) == 1
+                and e.verts[0].co.y <= kc.y + 0.030
+                and abs(e.verts[0].co.z - kc.z) <= 0.11
+                and abs(e.verts[0].co.x - kc.x) <= 0.095
+            ]
+            _curl_open_boundary_cuff(bm, ring_edges, kc, out_push=0.0048, fold_len=0.009, thickness=0.0038)
+
+    bm.to_mesh(pants_obj.data)
+    bm.free()
+    pants_obj.data.update()
+    ensure_canonical_uvmap(pants_obj)
+    _set_smooth(pants_obj, True)
+    print(f"[CHAR V3] Cut & rolled torn knees ({side}) on '{pants_obj.name}' (deleted={len(all_del_faces)} faces)")
+    return pants_obj
+
+
+def tear_sleeve_with_cuff_v3(suit_obj, rig, side="right"):
+    """
+    Trims one sleeve above/around elbow on Bruiser and rolls/frays a jagged torn fabric
+    cuff rim exposing bulky bruised bare arm skin underneath.
+    """
+    is_right = (side == "right")
+    arm_bn = "mixamorig:RightArm" if is_right else "mixamorig:LeftArm"
+    fa_bn = "mixamorig:RightForeArm" if is_right else "mixamorig:LeftForeArm"
+    if arm_bn not in rig.data.bones or fa_bn not in rig.data.bones:
+        return suit_obj
+
+    p_sh = Vector(rig.data.bones[arm_bn].head_local)
+    p_el = Vector(rig.data.bones[fa_bn].head_local)
+    axis = p_el - p_sh
+    arm_len = max(0.08, axis.length)
+    axis_n = axis / arm_len
+
+    bm = bmesh.new()
+    bm.from_mesh(suit_obj.data)
+    bm.verts.ensure_lookup_table()
+
+    del_faces = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if (is_right and c.x > -0.14) or ((not is_right) and c.x < 0.14):
+            continue
+        rel = c - p_sh
+        proj = rel.dot(axis_n)
+        rad_vec = rel - axis_n * proj
+        rad_dist = rad_vec.length
+        if rad_dist > 0.125:
+            continue
+        ang = math.atan2(rad_vec.z, rad_vec.y)
+        # Jagged organic tear line at mid-upper-arm (~46%..66% shoulder -> elbow)
+        cut_t = 0.56 + 0.09 * math.sin(ang * 3.0 + 0.8) + 0.04 * math.cos(ang * 6.0 - 1.1)
+        if proj > arm_len * cut_t:
+            del_faces.append(f)
+
+    if del_faces:
+        bmesh.ops.delete(bm, geom=del_faces, context="FACES")
+        bm.edges.ensure_lookup_table()
+        cut_center = p_sh + axis_n * (arm_len * 0.55)
+        cuff_edges = []
+        for e in bm.edges:
+            if len(e.link_faces) != 1:
+                continue
+            mid = 0.5 * (e.verts[0].co + e.verts[1].co)
+            if (is_right and mid.x > -0.14) or ((not is_right) and mid.x < 0.14):
+                continue
+            rel = mid - p_sh
+            proj = rel.dot(axis_n)
+            rad_d = (rel - axis_n * proj).length
+            if arm_len * 0.30 <= proj <= arm_len * 0.90 and rad_d <= 0.135:
+                cuff_edges.append(e)
+        _curl_open_boundary_cuff(bm, cuff_edges, cut_center, out_push=0.0046, fold_len=0.010, thickness=0.004)
+
+    bm.to_mesh(suit_obj.data)
+    bm.free()
+    suit_obj.data.update()
+    ensure_canonical_uvmap(suit_obj)
+    _set_smooth(suit_obj, True)
+    print(f"[CHAR V3] Torn sleeve with rolled cuff ({side}) on '{suit_obj.name}' (deleted={len(del_faces)} faces)")
+    return suit_obj
+
+
+def remove_one_shoe_v3(shoe_obj, rig=None, drop_side="right"):
+    """Cleanly drops one shoe island (Blender -X = right, +X = left when facing -Y)."""
+    islands = _mesh_islands(shoe_obj)
+    if len(islands) <= 1:
+        # Fallback vertex split by X sign
+        bm = bmesh.new()
+        bm.from_mesh(shoe_obj.data)
+        del_v = [v for v in bm.verts if (v.co.x < 0.0 if drop_side == "right" else v.co.x > 0.0)]
+        if del_v:
+            bmesh.ops.delete(bm, geom=del_v, context="VERTS")
+        bm.to_mesh(shoe_obj.data)
+        bm.free()
+        shoe_obj.data.update()
+        return shoe_obj
+
+    keep_verts = set()
+    for isl in islands:
+        is_right_shoe = isl["xmean"] < 0.0
+        if (drop_side == "right" and not is_right_shoe) or (drop_side == "left" and is_right_shoe):
+            keep_verts |= isl["verts"]
+
+    bm = bmesh.new()
+    bm.from_mesh(shoe_obj.data)
+    bm.verts.ensure_lookup_table()
+    del_v = [v for v in bm.verts if v.index not in keep_verts]
+    if del_v:
+        bmesh.ops.delete(bm, geom=del_v, context="VERTS")
+    bm.to_mesh(shoe_obj.data)
+    bm.free()
+    shoe_obj.data.update()
+    ensure_canonical_uvmap(shoe_obj)
+    _set_smooth(shoe_obj, True)
+    print(f"[CHAR V3] Removed {drop_side} shoe island from '{shoe_obj.name}' (kept_verts={len(keep_verts)})")
+    return shoe_obj
+
+
+def fray_garment_hem_v3(obj, z_max, amplitude=0.018, seed=17):
+    """Organic ragged hem weathering on bottom open garment hems (not cartoonish sawtooth!)."""
+    if obj is None or obj.type != "MESH":
+        return obj
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.normal_update()
+
+    # Collect open boundary vertices near or below z_max
+    hem_verts = set()
+    for e in bm.edges:
+        if len(e.link_faces) == 1:
+            for v in e.verts:
+                if v.co.z <= z_max:
+                    hem_verts.add(v.index)
+
+    phase = float(seed) * 0.73
+    for vi in hem_verts:
+        v = bm.verts[vi]
+        ang = math.atan2(v.co.y, v.co.x)
+        # Multi-frequency organic wave (gentle uneven tears, never sharp zigzag!)
+        wave = (
+            0.52 * math.sin(ang * 3.0 + phase + v.co.x * 11.0)
+            + 0.30 * math.sin(ang * 7.0 - phase * 1.4 + v.co.y * 17.0)
+            + 0.18 * math.cos(ang * 13.0 + phase * 2.1)
+        )
+        v.co.z += amplitude * wave
+        # Tiny outward curl simulating worn/stretched loose hem fabric
+        out_xy = Vector((v.co.x, v.co.y, 0.0))
+        if out_xy.length > 0.02:
+            v.co += out_xy.normalized() * (0.0022 * max(0.0, -wave))
+
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    _set_smooth(obj, True)
+    print(f"[CHAR V3] Frayed hem on '{obj.name}' (z<={z_max:.2f}, hem_verts={len(hem_verts)})")
     return obj
 
 
@@ -964,13 +1426,51 @@ def add_facial_blendshapes_v3(
             sk_brow.data[i].co = cand
         created_keys["BrowAngry"] = sk_brow
 
-    # --- 3. JawOpen ---
+    # --- 3. JawOpen (real MPFB2 anatomical mouth-open target + jaw/teeth/tongue drop!) ---
     if include_jaw_open:
         sk_jaw = _new_key("JawOpen", 0.0)
-        jaw_pivot = Vector((0.0, eye_y + 0.088, eye_z - 0.048))
+        jaw_pivot = Vector((0.0, eye_y + 0.086, eye_z - 0.044))
         mouth_z = eye_z - 0.068
-        open_angle = math.radians(24.0) * float(jaw_open_scale)
+        # Refine mouth_z & teeth parting plane directly from actual teeth/lips geometry
+        teeth_zs = [basis_co[i].z for i in range(n_verts) if vert_role[i] == "teeth"]
+        teeth_split_z = mouth_z
+        if len(teeth_zs) >= 8:
+            t_sorted = sorted(teeth_zs)
+            lo_i = max(1, int(len(t_sorted) * 0.20))
+            hi_i = min(len(t_sorted) - 1, int(len(t_sorted) * 0.80))
+            best_gap = -1.0
+            best_z = 0.5 * (t_sorted[0] + t_sorted[-1])
+            for k in range(lo_i, hi_i):
+                gap = t_sorted[k] - t_sorted[k - 1]
+                if gap > best_gap:
+                    best_gap = gap
+                    best_z = 0.5 * (t_sorted[k] + t_sorted[k - 1])
+            teeth_split_z = best_z
+            mouth_z = best_z
+        elif "lips" in l0_obj.vertex_groups:
+            lidx = l0_obj.vertex_groups["lips"].index
+            lzs = [basis_co[v.index].z for v in verts if vert_role[v.index] == "head" and any(g.group == lidx and g.weight > 0.5 for g in v.groups)]
+            if lzs:
+                mouth_z = sum(lzs) / len(lzs)
+
+        # Evaluate real MPFB2 mouth-open.target.gz so upper/lower lips part cleanly with zero skin draping!
+        mouth_expr = None
+        if use_mpfb_expr:
+            try:
+                pts_m, kd_m, deltas_m = _extract_mpfb_unit_deltas(
+                    body_ref,
+                    [(_EXPRESSION_UNIT_MAP["mouth_open"], min(1.0, 0.72 * float(jaw_open_scale)))],
+                    min_z=eye_z - 0.16,
+                )
+                mouth_expr = (pts_m, kd_m, deltas_m)
+            except FileNotFoundError:
+                mouth_expr = None
+
+        # Extra anatomical lower-jaw/teeth/tongue rotation matching MPFB2 mouth-open amplitude
+        extra_amp = max(0.0, float(jaw_open_scale) - 0.85)
+        open_angle = math.radians(17.5) * float(jaw_open_scale) if mouth_expr is None else math.radians(11.0 * extra_amp + 5.0)
         rot_mat = Matrix.Rotation(open_angle, 3, "X")
+        scream_extra = max(0.0, float(jaw_open_scale) - 1.15)
 
         for i in range(n_verts):
             p = basis_co[i]
@@ -979,24 +1479,48 @@ def add_facial_blendshapes_v3(
                 sk_jaw.data[i].co = p
                 continue
 
-            t_f = max(0.0, min(1.0, ((jaw_pivot.y - 0.005) - p.y) / max(1e-4, (jaw_pivot.y - 0.005) - (eye_y - 0.012))))
-            w_front = t_f * t_f * (3.0 - 2.0 * t_f)
-            t_top = max(0.0, min(1.0, ((mouth_z + 0.004) - p.z) / 0.020))
-            w_top = t_top * t_top * (3.0 - 2.0 * t_top)
-            w_bot = _smoothstep(head_base_z - 0.070, head_base_z - 0.010, p.z)
-            w_lat = 1.0 - _smoothstep(0.052, 0.088, abs(p.x))
-            w = w_front * w_top * w_bot * w_lat
-
             if role == "teeth":
-                w = 1.0 if p.z < mouth_z else 0.0
-            elif role == "tongue":
-                w = 0.72 * _smoothstep(mouth_z - 0.030, mouth_z, p.z + 0.025)
+                # Upper teeth stay rigidly at 0.0; lower teeth rotate cleanly with lower jaw behind lip!
+                if p.z < teeth_split_z:
+                    t_ang = math.radians(17.5) * float(jaw_open_scale)
+                    cand = jaw_pivot + Matrix.Rotation(t_ang, 3, "X") @ (p - jaw_pivot)
+                    cand.y += 0.0025
+                    sk_jaw.data[i].co = cand
+                else:
+                    sk_jaw.data[i].co = p
+                continue
 
-            if w > 1e-4:
-                rotated = jaw_pivot + rot_mat @ (p - jaw_pivot)
-                sk_jaw.data[i].co = p.lerp(rotated, w)
-            else:
-                sk_jaw.data[i].co = p
+            if role == "tongue":
+                tip_t = max(0.0, min(1.0, ((eye_y + 0.045) - p.y) / 0.060))
+                t_ang = math.radians(13.5 + 4.0 * tip_t) * float(jaw_open_scale)
+                cand = jaw_pivot + Matrix.Rotation(t_ang, 3, "X") @ (p - jaw_pivot)
+                cand.z += 0.0025 * tip_t
+                sk_jaw.data[i].co = cand
+                continue
+
+            cand = p.copy()
+            if mouth_expr is not None:
+                pts_m, kd_m, deltas_m = mouth_expr
+                cand += _sample_idw_delta(kd_m, pts_m, deltas_m, p, k=3, max_dist=0.025)
+
+            # Strict parting line across mouth_z: upper lip stays UP (0.0 or snarls upward), lower lip/chin drops!
+            if p.z <= mouth_z + 0.001:
+                t_f = max(0.0, min(1.0, ((jaw_pivot.y - 0.005) - p.y) / max(1e-4, (jaw_pivot.y - 0.005) - (eye_y - 0.012))))
+                w_front = t_f * t_f * (3.0 - 2.0 * t_f)
+                t_part = max(0.0, min(1.0, ((mouth_z + 0.001) - p.z) / 0.005))
+                w_part = t_part * t_part * (3.0 - 2.0 * t_part)
+                w_bot = _smoothstep(head_base_z - 0.075, head_base_z - 0.008, p.z)
+                w_lat = 1.0 - _smoothstep(0.052, 0.090, abs(p.x))
+                w = w_front * w_part * w_bot * w_lat
+                if w > 1e-4:
+                    rotated = jaw_pivot + rot_mat @ (cand - jaw_pivot)
+                    cand = cand.lerp(rotated, w)
+            elif scream_extra > 0.02 and p.y < eye_y + 0.012 and p.z <= mouth_z + 0.024 and abs(p.x) < 0.036:
+                # Snarling upper-lip lift on Howler / Runner screams revealing upper incisors!
+                w_up = (1.0 - abs(p.x) / 0.036) * (1.0 - _smoothstep(mouth_z + 0.008, mouth_z + 0.024, p.z))
+                cand.z += 0.0055 * scream_extra * w_up
+
+            sk_jaw.data[i].co = cand
         created_keys["JawOpen"] = sk_jaw
 
     # --- 4. Compressed_Hair ---
@@ -1094,7 +1618,7 @@ def _should_exclude_from_lod(obj, exclude_keywords):
 
 
 def _remove_excluded_material_faces(obj, exclude_keywords):
-    """Strips tiny eyelash/teeth/tongue material faces from LOD1/LOD2 joined meshes."""
+    """Strips tiny eyelash/teeth/tongue material faces AND removes their empty material slots from LOD1/LOD2."""
     drop_slot_idxs = set()
     for si, mat in enumerate(obj.data.materials):
         if mat and any(k in mat.name.lower() for k in exclude_keywords):
@@ -1109,8 +1633,11 @@ def _remove_excluded_material_faces(obj, exclude_keywords):
         orph = [v for v in bm.verts if len(v.link_faces) == 0]
         if orph:
             bmesh.ops.delete(bm, geom=orph, context="VERTS")
+    # Pop excluded material slots in REVERSE index order (NEVER call .clear(), which resets all poly material_index to 0!)
     bm.to_mesh(obj.data)
     bm.free()
+    for si in sorted(drop_slot_idxs, reverse=True):
+        obj.data.materials.pop(index=si)
     obj.data.update()
 
 

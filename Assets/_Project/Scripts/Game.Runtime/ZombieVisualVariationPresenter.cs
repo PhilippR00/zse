@@ -7,12 +7,15 @@ namespace ZSE.Game.Runtime
     /// <summary>
     /// Zero-VRAM deterministic silhouette, MaterialPropertyBlock tint, and special posture presenter for zombies.
     /// Owned per <see cref="ZombieEnemyController"/> instance; uses an instance <see cref="MaterialPropertyBlock"/>
-    /// (0-GC, 0 static object fields, UAL0010/UAL0013 safe). Dedicated v2 archetype meshes keep their native Cycles PBR
-    /// silhouettes and hard-surface gear colors intact without primitive proxy attachments.
+    /// (0-GC, 0 static object fields, UAL0010/UAL0013 safe). Dedicated v3 (and legacy v2) archetype meshes keep their
+    /// native Cycles PBR silhouettes and hard-surface gear colors intact without primitive proxy attachments.
     /// </summary>
     public sealed class ZombieVisualVariationPresenter : IDisposable
     {
         private readonly int _baseColorPropId;
+        private readonly int _secondaryTintPropId;
+        private readonly int _dirtAmountPropId;
+        private readonly int _bloodAmountPropId;
         private readonly MaterialPropertyBlock _mpb;
 
         private Animator _boundAnimator;
@@ -28,11 +31,17 @@ namespace ZSE.Game.Runtime
         public bool HasDedicatedArchetypeMesh => _hasDedicatedArchetypeMesh;
         public int LastAppliedRendererCount { get; private set; }
         public Color LastClothingTint { get; private set; } = Color.white;
+        public Color LastSecondaryTint { get; private set; } = Color.white;
         public Color LastSkinTint { get; private set; } = Color.white;
+        public float LastDirtAmount { get; private set; }
+        public float LastBloodAmount { get; private set; }
 
         public ZombieVisualVariationPresenter()
         {
             _baseColorPropId = Shader.PropertyToID("_BaseColor");
+            _secondaryTintPropId = Shader.PropertyToID("_SecondaryTint");
+            _dirtAmountPropId = Shader.PropertyToID("_DirtAmount");
+            _bloodAmountPropId = Shader.PropertyToID("_BloodAmount");
             _mpb = new MaterialPropertyBlock();
         }
 
@@ -50,7 +59,7 @@ namespace ZSE.Game.Runtime
             }
 
             _activeUseCrouchedBase = profile.UseCrouchedAmbushPosture;
-            _hasDedicatedArchetypeMesh = HasDedicatedSpecialArchetypeMesh(visualRoot, profile.Archetype);
+            _hasDedicatedArchetypeMesh = HasDedicatedArchetypeMesh(visualRoot, profile.Archetype);
 
             if (animator != _boundAnimator || (animator != null && _headBone == null))
             {
@@ -61,7 +70,7 @@ namespace ZSE.Game.Runtime
             {
                 if (_hasDedicatedArchetypeMesh)
                 {
-                    // Preserve exact Cycles-authored v2 proportions (no squashed heads/helmets); only subtle ±3% uniform variance.
+                    // Preserve exact Cycles-authored v3 m/w heights and proportions (no squashed heads/helmets); only subtle ±3% uniform variance.
                     float uniformScale = ComputeSubtleUniformScale(profile);
                     visualRoot.localScale = baseVisualScale * uniformScale;
                 }
@@ -244,37 +253,107 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private static bool HasDedicatedSpecialArchetypeMesh(Transform visualRoot, EnemyArchetype archetype)
+        public static int DetectMeshVariantIndex(Transform visualRoot, EnemyArchetype archetype)
+        {
+            if (visualRoot == null || ZombieVisualVariantPlanner.GetVariantCount(archetype) <= 1)
+            {
+                return 0;
+            }
+
+            int detected = MatchVariantIndexByName(visualRoot.name, archetype);
+            if (detected >= 0)
+            {
+                return detected;
+            }
+
+            for (int i = 0; i < visualRoot.childCount; i++)
+            {
+                Transform child = visualRoot.GetChild(i);
+                if (child == null)
+                {
+                    continue;
+                }
+
+                detected = MatchVariantIndexByName(child.name, archetype);
+                if (detected >= 0)
+                {
+                    return detected;
+                }
+            }
+
+            return 0;
+        }
+
+        private static int MatchVariantIndexByName(string name, EnemyArchetype archetype)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return -1;
+            }
+
+            if (archetype == EnemyArchetype.Walker)
+            {
+                if (name.StartsWith("Char_Zombie_Walker_FemaleA", StringComparison.OrdinalIgnoreCase)) return 1;
+                if (name.StartsWith("Char_Zombie_Walker_MaleB", StringComparison.OrdinalIgnoreCase)) return 2;
+                if (name.StartsWith("Char_Zombie_Walker_MaleA", StringComparison.OrdinalIgnoreCase)) return 0;
+            }
+            else if (archetype == EnemyArchetype.Runner)
+            {
+                if (name.StartsWith("Char_Zombie_Runner_Female", StringComparison.OrdinalIgnoreCase)) return 1;
+                if (name.StartsWith("Char_Zombie_Runner_Male", StringComparison.OrdinalIgnoreCase)) return 0;
+            }
+
+            return -1;
+        }
+
+        private static bool HasDedicatedArchetypeMesh(Transform visualRoot, EnemyArchetype archetype)
         {
             if (visualRoot == null)
             {
                 return false;
             }
 
-            string expectedModelName = archetype switch
+            if (MatchesDedicatedArchetypeName(visualRoot.name, archetype))
             {
-                EnemyArchetype.Howler => "Char_Zombie_Howler",
-                EnemyArchetype.Riot => "Char_Zombie_Riot",
-                EnemyArchetype.Crawler => "Char_Zombie_Crawler",
-                EnemyArchetype.Bruiser => "Char_Zombie_Bruiser",
-                _ => null
-            };
-
-            if (expectedModelName == null)
-            {
-                return false;
+                return true;
             }
 
             for (int i = 0; i < visualRoot.childCount; i++)
             {
                 Transform child = visualRoot.GetChild(i);
-                if (child != null && child.name.StartsWith(expectedModelName, StringComparison.OrdinalIgnoreCase))
+                if (child != null && MatchesDedicatedArchetypeName(child.name, archetype))
                 {
                     return true;
                 }
             }
 
             return false;
+        }
+
+        private static bool MatchesDedicatedArchetypeName(string name, EnemyArchetype archetype)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return false;
+            }
+
+            return archetype switch
+            {
+                EnemyArchetype.Walker =>
+                    name.StartsWith("Char_Zombie_Walker_MaleA", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("Char_Zombie_Walker_FemaleA", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("Char_Zombie_Walker_MaleB", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("Char_Zombie_Walker", StringComparison.OrdinalIgnoreCase),
+                EnemyArchetype.Runner =>
+                    name.StartsWith("Char_Zombie_Runner_Male", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("Char_Zombie_Runner_Female", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("Char_Zombie_Runner", StringComparison.OrdinalIgnoreCase),
+                EnemyArchetype.Howler => name.StartsWith("Char_Zombie_Howler", StringComparison.OrdinalIgnoreCase),
+                EnemyArchetype.Riot => name.StartsWith("Char_Zombie_Riot", StringComparison.OrdinalIgnoreCase),
+                EnemyArchetype.Crawler => name.StartsWith("Char_Zombie_Crawler", StringComparison.OrdinalIgnoreCase),
+                EnemyArchetype.Bruiser => name.StartsWith("Char_Zombie_Bruiser", StringComparison.OrdinalIgnoreCase),
+                _ => false
+            };
         }
 
         private static float ComputeSubtleUniformScale(ZombieVisualProfile profile)
@@ -285,22 +364,29 @@ namespace ZSE.Game.Runtime
 
         private void ApplyTintPropertyBlocks(ZombieVisualProfile profile, Renderer[] visualRenderers)
         {
-            Color upperClothingTint = ComputeCleanGrittyClothingTint(profile.ClothingTint, profile.GrimeAmount01, profile.BloodAmount01, isLowerGarment: false);
-            Color lowerClothingTint = ComputeCleanGrittyClothingTint(profile.ClothingTint, profile.GrimeAmount01, profile.BloodAmount01 * 0.55f, isLowerGarment: true);
-            Color skinTint = ComputeCleanGrittySkinTint(profile.SkinTint, profile.GrimeAmount01, profile.BloodAmount01);
+            Color rawUpperTint = ComputeCleanGrittyClothingTint(profile.ClothingTint, profile.GrimeAmount01, profile.BloodAmount01, isLowerGarment: false);
+            Color rawLowerTint = ComputeCleanGrittyClothingTint(profile.ClothingTint, profile.GrimeAmount01, profile.BloodAmount01 * 0.55f, isLowerGarment: true);
+            Color rawSkinTint = ComputeCleanGrittySkinTint(profile.SkinTint, profile.GrimeAmount01, profile.BloodAmount01);
 
-            if (_hasDedicatedArchetypeMesh)
-            {
-                // Keep Cycles-baked PBR stains, oil, blood & reflective markings crisp on the 4 dedicated special models.
-                upperClothingTint = Color.Lerp(Color.white, upperClothingTint, 0.28f);
-                lowerClothingTint = Color.Lerp(Color.white, lowerClothingTint, 0.28f);
-                skinTint = Color.Lerp(Color.white, skinTint, 0.35f);
-            }
+            bool isSpecial = profile.Archetype != EnemyArchetype.Walker && profile.Archetype != EnemyArchetype.Runner;
+            float pbrOutfitBlend = isSpecial ? 0.32f : 0.62f;
+            Color pbrUpperTint = Color.Lerp(Color.white, rawUpperTint, pbrOutfitBlend);
+            Color pbrLowerTint = Color.Lerp(Color.white, rawLowerTint, pbrOutfitBlend);
+            Color pbrSkinTint = Color.Lerp(Color.white, rawSkinTint, 0.30f);
 
-            LastClothingTint = upperClothingTint;
-            LastSkinTint = skinTint;
+            float skinDirt = Mathf.Clamp01(profile.GrimeAmount01 * 0.65f);
+            float skinBlood = Mathf.Clamp01(profile.BloodAmount01 * 0.75f);
+            float outfitDirt = Mathf.Clamp01(profile.GrimeAmount01 * 0.72f);
+            float outfitBlood = Mathf.Clamp01(profile.BloodAmount01 * 0.68f);
 
+            Color legacyUpperTint = _hasDedicatedArchetypeMesh ? Color.Lerp(Color.white, rawUpperTint, 0.28f) : rawUpperTint;
+            Color legacyLowerTint = _hasDedicatedArchetypeMesh ? Color.Lerp(Color.white, rawLowerTint, 0.28f) : rawLowerTint;
+            Color legacySkinTint = _hasDedicatedArchetypeMesh ? Color.Lerp(Color.white, rawSkinTint, 0.35f) : rawSkinTint;
+
+            bool sawPbrOutfit = false;
+            bool sawPbrSkin = false;
             int applied = 0;
+
             if (visualRenderers != null)
             {
                 for (int i = 0; i < visualRenderers.Length; i++)
@@ -327,26 +413,68 @@ namespace ZSE.Game.Runtime
                             continue;
                         }
 
-                        Color slotColor;
-                        if (IsSkinSlot(matName, rendererName))
+                        bool hasDirt = mat != null && mat.HasProperty(_dirtAmountPropId);
+                        bool hasBlood = mat != null && mat.HasProperty(_bloodAmountPropId);
+                        bool hasSecondary = mat != null && mat.HasProperty(_secondaryTintPropId);
+                        bool isCharacterPbr = hasDirt || hasSecondary;
+                        bool isSkin = IsSkinSlot(matName, rendererName);
+
+                        _mpb.Clear();
+                        if (isCharacterPbr)
                         {
-                            slotColor = skinTint;
-                        }
-                        else if (IsLowerGarmentSlot(matName, rendererName))
-                        {
-                            slotColor = lowerClothingTint;
+                            if (isSkin)
+                            {
+                                _mpb.SetColor(_baseColorPropId, pbrSkinTint);
+                                if (hasDirt) _mpb.SetFloat(_dirtAmountPropId, skinDirt);
+                                if (hasBlood) _mpb.SetFloat(_bloodAmountPropId, skinBlood);
+                                sawPbrSkin = true;
+                            }
+                            else
+                            {
+                                _mpb.SetColor(_baseColorPropId, pbrUpperTint);
+                                if (hasSecondary) _mpb.SetColor(_secondaryTintPropId, pbrLowerTint);
+                                if (hasDirt) _mpb.SetFloat(_dirtAmountPropId, outfitDirt);
+                                if (hasBlood) _mpb.SetFloat(_bloodAmountPropId, outfitBlood);
+                                sawPbrOutfit = true;
+                            }
                         }
                         else
                         {
-                            slotColor = upperClothingTint;
+                            Color slotColor;
+                            if (isSkin)
+                            {
+                                slotColor = legacySkinTint;
+                            }
+                            else if (IsLowerGarmentSlot(matName, rendererName))
+                            {
+                                slotColor = legacyLowerTint;
+                            }
+                            else
+                            {
+                                slotColor = legacyUpperTint;
+                            }
+
+                            _mpb.SetColor(_baseColorPropId, slotColor);
                         }
 
-                        _mpb.Clear();
-                        _mpb.SetColor(_baseColorPropId, slotColor);
                         r.SetPropertyBlock(_mpb, m);
                         applied++;
                     }
                 }
+            }
+
+            LastClothingTint = (sawPbrOutfit || applied == 0) ? pbrUpperTint : legacyUpperTint;
+            LastSecondaryTint = pbrLowerTint;
+            LastSkinTint = (sawPbrSkin || applied == 0) ? pbrSkinTint : legacySkinTint;
+            if (!sawPbrOutfit && sawPbrSkin)
+            {
+                LastDirtAmount = skinDirt;
+                LastBloodAmount = skinBlood;
+            }
+            else
+            {
+                LastDirtAmount = outfitDirt;
+                LastBloodAmount = outfitBlood;
             }
 
             LastAppliedRendererCount = applied;
@@ -418,13 +546,18 @@ namespace ZSE.Game.Runtime
             if (ContainsToken(rendererName, "Eye") ||
                 ContainsToken(rendererName, "Hair") ||
                 ContainsToken(rendererName, "Teeth") ||
+                ContainsToken(rendererName, "Tongue") ||
+                ContainsToken(rendererName, "Lash") ||
                 ContainsToken(rendererName, "Eyebrow") ||
                 ContainsToken(rendererName, "HeadHitbox") ||
                 ContainsToken(rendererName, "Helmet") ||
                 ContainsToken(rendererName, "Visor") ||
                 ContainsToken(rendererName, "Vest") ||
                 ContainsToken(rendererName, "ToolBelt") ||
-                ContainsToken(rendererName, "Harness"))
+                ContainsToken(rendererName, "Harness") ||
+                ContainsToken(rendererName, "Boot") ||
+                ContainsToken(rendererName, "Sneaker") ||
+                ContainsToken(rendererName, "Shoe"))
             {
                 return true;
             }
@@ -434,7 +567,7 @@ namespace ZSE.Game.Runtime
 
         private static bool IsSkinSlot(string matName, string rendererName)
         {
-            if (ContainsToken(matName, "Skin"))
+            if (ContainsToken(matName, "Skin") || ContainsToken(matName, "_Head"))
             {
                 return true;
             }

@@ -89,6 +89,7 @@ namespace ZSE.Core.Simulation
     public readonly struct ZombieVisualProfile
     {
         public EnemyArchetype Archetype { get; }
+        public int VariantIndex { get; }
         public ZombieOutfitTheme OutfitTheme { get; }
         public ZombieAmbientTrait AmbientTrait { get; }
 
@@ -130,9 +131,12 @@ namespace ZSE.Core.Simulation
             bool hasRiotVest,
             bool hasBruiserHarness,
             bool hasHowlerThroatStain,
-            bool useCrouchedAmbushPosture)
+            bool useCrouchedAmbushPosture,
+            int variantIndex = 0)
         {
             Archetype = archetype;
+            int maxVariantIndex = ZombieVisualVariantPlanner.GetVariantCount(archetype) - 1;
+            VariantIndex = Math.Clamp(variantIndex, 0, maxVariantIndex);
             OutfitTheme = outfitTheme;
             AmbientTrait = ambientTrait;
             ScaleX = SimMath.ClampFinite(scaleX, 0.5f, 2.0f, 1.0f);
@@ -160,6 +164,74 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public static class ZombieVisualVariantPlanner
     {
+        public static int GetVariantCount(EnemyArchetype archetype)
+        {
+            switch (archetype)
+            {
+                case EnemyArchetype.Walker:
+                    return 3;
+                case EnemyArchetype.Runner:
+                    return 2;
+                default:
+                    return 1;
+            }
+        }
+
+        public static int SelectVariantIndex(EnemyArchetype archetype, int seed)
+        {
+            int count = GetVariantCount(archetype);
+            if (count <= 1)
+            {
+                return 0;
+            }
+
+            uint salt = unchecked(0x56415233u ^ ((uint)((int)archetype + 1) * 0x9E3779B9u));
+            uint x = DeterministicRng.MixSeed(seed, salt);
+            x ^= x >> 16;
+            x = unchecked(x * 0x7FEB352Du);
+            x ^= x >> 15;
+            x = unchecked(x * 0x846CA68Bu);
+            x ^= x >> 16;
+            return (int)(x % (uint)count);
+        }
+
+        public static string GetVariantSuffix(EnemyArchetype archetype, int variantIndex)
+        {
+            int count = GetVariantCount(archetype);
+            int clamped = Math.Clamp(variantIndex, 0, count - 1);
+            switch (archetype)
+            {
+                case EnemyArchetype.Walker:
+                    if (clamped == 1) return "FemaleA";
+                    if (clamped == 2) return "MaleB";
+                    return "MaleA";
+                case EnemyArchetype.Runner:
+                    return clamped == 1 ? "Female" : "Male";
+                default:
+                    return string.Empty;
+            }
+        }
+
+        public static string GetPrefabBaseName(EnemyArchetype archetype, int variantIndex)
+        {
+            string archName;
+            switch (archetype)
+            {
+                case EnemyArchetype.Walker: archName = "Walker"; break;
+                case EnemyArchetype.Runner: archName = "Runner"; break;
+                case EnemyArchetype.Howler: archName = "Howler"; break;
+                case EnemyArchetype.Riot: archName = "Riot"; break;
+                case EnemyArchetype.Crawler: archName = "Crawler"; break;
+                case EnemyArchetype.Bruiser: archName = "Bruiser"; break;
+                default: archName = "Walker"; break;
+            }
+
+            string suffix = GetVariantSuffix(archetype, variantIndex);
+            return string.IsNullOrEmpty(suffix)
+                ? $"Zombie_{archName}"
+                : $"Zombie_{archName}_{suffix}";
+        }
+
         public static ZombieSpawnContext ClassifyBuildingContext(string buildingId, bool isResidential)
         {
             if (!string.IsNullOrEmpty(buildingId))
@@ -196,8 +268,15 @@ namespace ZSE.Core.Simulation
         public static ZombieVisualProfile BuildProfile(
             EnemyArchetype archetype,
             int seed,
-            ZombieSpawnContext context = ZombieSpawnContext.OutdoorStreet)
+            ZombieSpawnContext context = ZombieSpawnContext.OutdoorStreet,
+            int? overrideVariantIndex = null)
         {
+            int variantCount = GetVariantCount(archetype);
+            int rawVariantIndex = overrideVariantIndex.HasValue
+                ? overrideVariantIndex.Value
+                : SelectVariantIndex(archetype, seed);
+            int variantIndex = Math.Clamp(rawVariantIndex, 0, variantCount - 1);
+
             uint salt = 0x56495331u ^
                         unchecked((uint)((int)archetype + 1) * 0x9E3779B9u) ^
                         unchecked((uint)((int)context + 1) * 0x85EBCA6Bu);
@@ -304,7 +383,8 @@ namespace ZSE.Core.Simulation
                 hasRiotVest,
                 hasBruiserHarness,
                 hasHowlerThroatStain,
-                useCrouchedAmbushPosture);
+                useCrouchedAmbushPosture,
+                variantIndex);
         }
 
         private static ZombieOutfitTheme SelectOutfitTheme(
