@@ -32,156 +32,6 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Bandana
-    second: {fileID: 2100000, guid: fbd81a3fc626b6c4ea397fca98f5166e, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Breacher_Hoodie
-    second: {fileID: 2100000, guid: 2e117f4b225ed1b48b976716cec8beae, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Breacher_Pants
-    second: {fileID: 2100000, guid: 0aed4067575ca7f4b90e11c14865d6d0, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Breacher_Vest
-    second: {fileID: 2100000, guid: a7c8fbcb2e55b984499b6289162e49f6, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Collar
-    second: {fileID: 2100000, guid: 5fb62db48b55eea43aa4e4cdd8063350, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Firearm_Pants
-    second: {fileID: 2100000, guid: 37765e16b26c7ec41ae898a02c6035e8, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Firearm_Parka
-    second: {fileID: 2100000, guid: 70bc35225adfb754388b458564945075, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Firearm_Rig
-    second: {fileID: 2100000, guid: da9a1d05dec2a6c4faf2bcd803851fb8, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Leader_Armor
-    second: {fileID: 2100000, guid: 962f5f27346301c4898edfbc9c9ed4a8, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Leader_Helmet
-    second: {fileID: 2100000, guid: de5ab7610a629e547a2dccfed7d7f7af, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Leader_Jacket
-    second: {fileID: 2100000, guid: 15108dc20504af6439f0ab2257aab5fc, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Leader_Pack
-    second: {fileID: 2100000, guid: eca61f47ff6dcfc4886858c322baafdf, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Leader_Pants
-    second: {fileID: 2100000, guid: 1942feabf977fb6419c4ff3f154fa7b4, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Marksman_Pack
-    second: {fileID: 2100000, guid: e90f8911b15cc1743b6f72ca1266aec2, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Marksman_Pants
-    second: {fileID: 2100000, guid: cce73e9444687a74da7826626d8f745e, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Marksman_Parka
-    second: {fileID: 2100000, guid: 972d89319dc4a534ebec2aa3816d7a9b, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Marksman_Rig
-    second: {fileID: 2100000, guid: 939129dcb454e9047b9125e53c75264e, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Mask
-    second: {fileID: 2100000, guid: bcd43419d62c3574f8c525a48ca45698, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Melee_Hood
-    second: {fileID: 2100000, guid: 4d7d7c96bef2ad943826ee122da968fe, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Melee_Hoodie
-    second: {fileID: 2100000, guid: d440f2bcc29fbca4681a200aba89e8c6, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Melee_Pants
-    second: {fileID: 2100000, guid: c51eaad7457eab84c95efbed361308ca, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Melee_Rig
-    second: {fileID: 2100000, guid: 3282893854f29424fa5eb1338d4f2b79, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Pants
-    second: {fileID: 2100000, guid: 1e5475d7636452940b16af198709f55f, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Rig
-    second: {fileID: 2100000, guid: 395ad5a4c2a6252459128a71a5a7cda8, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Scout_Cap
-    second: {fileID: 2100000, guid: a885ea22941823547ba566d0b2c4d852, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Scout_Jacket
-    second: {fileID: 2100000, guid: 6fbf50f27234a604ea339137ccd30436, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Scout_Pants
-    second: {fileID: 2100000, guid: 1bf305c1d879dff4c86174458e8fdce2, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Scout_Rig
-    second: {fileID: 2100000, guid: fbc763d156e93a4469314d78582e76e3, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Skin
-    second: {fileID: 2100000, guid: 948529fdf4ba0c7418f430d5d0669a68, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Char_Raider_Visor
-    second: {fileID: 2100000, guid: 6388baaea8447fa4a99cc1b547e458d3, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Mat_Char_Survivor_BootLeather
     second: {fileID: 2100000, guid: 8f4bf63f46adfae4697a5b00552f5655, type: 2}
   - first:
@@ -239,6 +89,71 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_Char_Survivor_Skin
     second: {fileID: 2100000, guid: d56797f369801c94d83c4e16e838fb35, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RaiderBreacher_Head
+    second: {fileID: 2100000, guid: ebb8a529ce9cb8d4c9007d87502d507e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RaiderBreacher_Outfit
+    second: {fileID: 2100000, guid: cb77f68e25d099a439d473f10e8b3958, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RaiderLeader_Hair
+    second: {fileID: 2100000, guid: de86c68a3600aa04daa515fd690ab7f7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RaiderLeader_Head
+    second: {fileID: 2100000, guid: 3f591474bfe9fa54cbbb69f31d5266ef, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RaiderLeader_Outfit
+    second: {fileID: 2100000, guid: b06a660a56ea84542b1b9aa7550ab9e1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RaiderLens
+    second: {fileID: 2100000, guid: 69c668177da462a4fa4d48dc4a134f79, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RaiderMarksman_Hair
+    second: {fileID: 2100000, guid: afa61aeefd7d13249bedc8c403a3f48d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RaiderMarksman_Head
+    second: {fileID: 2100000, guid: 46cf7de8e592aa644bfa6808d89bc147, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RaiderMarksman_Outfit
+    second: {fileID: 2100000, guid: 55c2bf89f604e2f4a88a27fe4ec1469c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RaiderScout_Hair
+    second: {fileID: 2100000, guid: afa1e15d285fd1b479bb31af36c9ed1c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RaiderScout_Head
+    second: {fileID: 2100000, guid: 41ae4f48a082b694ca57332b57992f52, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_RaiderScout_Outfit
+    second: {fileID: 2100000, guid: 78f432d3cb8c18140b4407857b4b6824, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_V3_Raider_Eye
+    second: {fileID: 2100000, guid: d9c343576376744449f3238e43e616ec, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -448,7 +363,10 @@ ModelImporter:
     clipAnimations: []
     isReadable: 0
   meshes:
-    lODScreenPercentages: []
+    lODScreenPercentages:
+    - 0.25
+    - 0.125
+    - 0.01
     globalScale: 1
     meshCompression: 0
     addColliders: 0
