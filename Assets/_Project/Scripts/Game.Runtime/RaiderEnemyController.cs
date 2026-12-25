@@ -2948,18 +2948,21 @@ namespace ZSE.Game.Runtime
             weaponTransform.localScale = Vector3.one;
 
             WeaponVisualCatalog.Shared.TryGetWeapon(weaponId, out WeaponVisualEntry entry);
-            WeaponVisualEntry poseEntry = entry;
-            if (usePistolHandPose && WeaponVisualCatalog.Shared.TryGetWeapon("gun_pistol_9mm", out WeaponVisualEntry pistolEntry))
-            {
-                poseEntry = pistolEntry;
-            }
-
             Vector3 handPos = entry != null ? entry.WorldHandPos : Vector3.zero;
-            Vector3 handEuler = poseEntry != null && poseEntry.WorldHandEuler.sqrMagnitude > 0.01f
-                ? poseEntry.WorldHandEuler
-                : (isFirearm
-                    ? (usePistolHandPose ? new Vector3(345.7f, 130.1f, 108.7f) : new Vector3(52.0f, 191.9f, 246.3f))
-                    : new Vector3(35.1f, 141.9f, 171.3f));
+            Vector3 handEuler;
+            if (usePistolHandPose)
+            {
+                // MX_Raider_Pistol_Shoot (AC_Raider_Firearm / Scout) on world-aligned T-pose Anchor_Hand_R:
+                // want_fwd = (+0.96, -0.28, 0), want_up = (+0.28, +0.96, 0) => Euler(16.26, 90, 0).
+                handPos = Vector3.zero;
+                handEuler = new Vector3(16.26f, 90.0f, 0.0f);
+            }
+            else
+            {
+                handEuler = entry != null && entry.WorldHandEuler.sqrMagnitude > 0.01f
+                    ? entry.WorldHandEuler
+                    : (isFirearm ? new Vector3(52.0f, 191.9f, 246.3f) : new Vector3(35.1f, 141.9f, 171.3f));
+            }
 
             Quaternion targetRot = Quaternion.Euler(handEuler);
             weaponTransform.localPosition = Vector3.zero;

@@ -1329,8 +1329,7 @@ def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
     # 3. Extract masked head + intact exposed zombie skin regions (hands/forearms/upper-arms/knees/feet/midriff/ribs)
     torn_side = gops.get("tornSleeveSide")
     keep_forearms = bool(gops.get("keepForearms", False))
-    # Bruiser bends steeply forward in Charge: keep waist/belly skin so zero transparent belt gap can ever open!
-    keep_midriff = bool(gops.get("keepMidriff", False)) or (cid == "zombie_bruiser")
+    keep_midriff = bool(gops.get("keepMidriff", False))
     # Short-sleeved zombies keep both upper arms; Bruiser (1 long + 1 torn sleeve) keeps torn side ONLY!
     bare_forearm_side = torn_side if (torn_side and cid == "zombie_bruiser") else None
     bare_upper_side = torn_side if torn_side else ("both" if keep_forearms else None)
@@ -1412,6 +1411,35 @@ def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
                 hem_z_top = (1.12 if cid == "zombie_bruiser" else 1.18) * (target_h / 1.80)
                 v3.fray_garment_hem_v3(c_obj, z_max=hem_z_top, amplitude=0.013, seed=seed_hash)
             _v3_decimate_to_tris(c_obj, 2100)
+            if cid == "zombie_bruiser":
+                # Guarantee Bruiser's lower shirt torso sits +8mm outside body_ref (0 bare belly poke-through!)
+                # and 100% of single-sided shirt faces point outward for Unity URP _Cull=2!
+                _hips_zb = rig.data.bones["mixamorig:Hips"].head_local.z
+                _sh_zb = 0.5 * (rig.data.bones["mixamorig:LeftShoulder"].head_local.z + rig.data.bones["mixamorig:RightShoulder"].head_local.z)
+                _sp2_yb = rig.data.bones["mixamorig:Spine2"].head_local.y
+                _moved_sh = 0
+                for _sv in c_obj.data.vertices:
+                    if abs(_sv.co.x) > 0.25 or _sv.co.z > _sh_zb or _sv.co.z < _hips_zb - 0.10:
+                        continue
+                    if _sv.co.y < _sp2_yb:
+                        _hit, _loc, _, _ = body_ref.ray_cast(Vector((_sv.co.x, -0.65, _sv.co.z)), Vector((0.0, 1.0, 0.0)))
+                        if _hit and _loc.y < _sp2_yb and _sv.co.y > _loc.y - 0.008:
+                            _sv.co.y = _loc.y - 0.008
+                            _moved_sh += 1
+                    else:
+                        _hit, _loc, _, _ = body_ref.ray_cast(Vector((_sv.co.x, 0.65, _sv.co.z)), Vector((0.0, -1.0, 0.0)))
+                        if _hit and _loc.y > _sp2_yb and _sv.co.y < _loc.y + 0.008:
+                            _sv.co.y = _loc.y + 0.008
+                            _moved_sh += 1
+                if _moved_sh:
+                    c_obj.data.update()
+                    print(f"[CHAR V3 BRUISER] Pushed {_moved_sh} shirt torso verts >=8mm outside body_ref")
+                _p_lsh = Vector(rig.data.bones["mixamorig:LeftArm"].head_local)
+                _p_lwr = Vector(rig.data.bones["mixamorig:LeftHand"].head_local)
+                _ensure_outward_normals_v3(
+                    c_obj,
+                    lambda p, sy=_sp2_yb, a=_p_lsh, b=_p_lwr: _closest_pt_on_segment(p, a, b) if p.x > 0.24 else Vector((0.0, sy, p.z)),
+                )
             suit_ref_obj = c_obj
         elif low == "male_casualsuit06":
             # RunnerM wears separate elvs_crude_t-shirt_male -> keep pants ONLY!
