@@ -38,7 +38,6 @@ namespace ZSE.Game.Runtime
         private const float WorldLandMinMaxDist = 14f;
         private const float WorldLandMaxMaxDist = 28f;
         private const float MinFootstepSpeedSq = 0.16f;
-        private const int LocalPlayerEntityId = -100;
         private const int RemoteFootstepBaseEntityId = -200;
         private const int FallbackHowlerEntityId = -301;
         private const int FallbackBruiserEntityId = -302;

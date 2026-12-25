@@ -453,6 +453,7 @@ namespace ZSE.Game.Runtime
 
                 lpf.cutoffFrequency = OpenCutoffHz;
                 lpf.lowpassResonanceQ = 1f;
+                lpf.enabled = false;
 
                 _voices[i] = new VoiceState
                 {
@@ -555,6 +556,7 @@ namespace ZSE.Game.Runtime
             if (v.LowPass != null)
             {
                 v.LowPass.cutoffFrequency = atten.CutoffHz;
+                v.LowPass.enabled = true;
             }
 
             if (v.Source != null)
@@ -601,6 +603,7 @@ namespace ZSE.Game.Runtime
             if (v.LowPass != null)
             {
                 v.LowPass.cutoffFrequency = OpenCutoffHz;
+                v.LowPass.enabled = false;
             }
 
             DecrementCategoryCount(category);

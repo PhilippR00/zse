@@ -72,10 +72,17 @@ class TestAudioBank(unittest.TestCase):
                 for i in range(1, cnt + 1):
                     self.assertIn(f"Assets/_Project/Resources/Audio/Zombies/{arch}/{kind}_{i:02d}.wav", paths)
 
-        # Ensure zero .meta files were created under our generated directories
+        # Verify zero orphaned .meta files and 1:1 .wav.meta parity once Unity has imported the bank
         for sub in ("Zombies", "Footsteps"):
-            metas = list((REPO_ROOT / "Assets/_Project/Resources/Audio" / sub).rglob("*.meta"))
-            self.assertEqual(metas, [], f"Unexpected .meta files found: {metas}")
+            sub_dir = REPO_ROOT / "Assets/_Project/Resources/Audio" / sub
+            metas = list(sub_dir.rglob("*.meta"))
+            for meta in metas:
+                target = meta.with_suffix("")
+                self.assertTrue(target.exists(), f"Orphaned .meta file without matching asset/folder: {meta}")
+            if metas:
+                for wav in sub_dir.rglob("*.wav"):
+                    wav_meta = wav.with_name(wav.name + ".meta")
+                    self.assertTrue(wav_meta.exists(), f"Missing .meta for imported WAV: {wav}")
 
     def test_archetype_acoustic_signatures_differ_meaningfully(self) -> None:
         """Smoke-test distinct spectral traits: Bruiser bass, Riot mask band, Howler highs, Crawler shuffle/scrape."""
