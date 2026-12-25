@@ -82,6 +82,8 @@ namespace ZSE.Game.Runtime
             _director = director;
         }
 
+        public bool HasListenerOverride => _listenerOverride != null;
+
         public void SetListenerOverride(Transform listenerOverride)
         {
             _listenerOverride = listenerOverride;

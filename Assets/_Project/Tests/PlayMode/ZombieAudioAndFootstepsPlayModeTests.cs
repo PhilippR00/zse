@@ -5,6 +5,7 @@ using NUnit.Framework;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.AI;
 using ZSE.Core.Simulation;
 using ZSE.Game.Runtime;
 using UnityEngine.TestTools;
@@ -179,11 +180,14 @@ namespace ZSE.Tests.PlayMode
             CreateSolidBox("Trigger_Zone", new Vector3(0f, 1.5f, 3f), new Vector3(4f, 4f, 0.5f), isTrigger: true);
 
             var zombieActorGo = new GameObject("OcclusionIgnore_Zombie");
+            zombieActorGo.SetActive(false);
             zombieActorGo.transform.position = new Vector3(0f, 0.5f, 5f);
+            zombieActorGo.AddComponent<NavMeshAgent>().enabled = false;
             zombieActorGo.AddComponent<ZombieEnemyController>();
             BoxCollider zombieBlockCol = zombieActorGo.AddComponent<BoxCollider>();
             zombieBlockCol.center = new Vector3(0f, 1.0f, 0f);
             zombieBlockCol.size = new Vector3(2f, 4f, 0.8f);
+            zombieActorGo.SetActive(true);
             _tempObjects.Add(zombieActorGo);
 
             var raiderActorGo = new GameObject("OcclusionIgnore_Raider");
@@ -191,6 +195,7 @@ namespace ZSE.Tests.PlayMode
             raiderActorGo.transform.position = new Vector3(0f, 0.5f, 7f);
             var flashlightAnchor = new GameObject("Anchor_Flashlight");
             flashlightAnchor.transform.SetParent(raiderActorGo.transform, false);
+            raiderActorGo.AddComponent<NavMeshAgent>().enabled = false;
             raiderActorGo.AddComponent<RaiderEnemyController>();
             BoxCollider raiderBlockCol = raiderActorGo.AddComponent<BoxCollider>();
             raiderBlockCol.center = new Vector3(0f, 1.0f, 0f);
@@ -442,9 +447,12 @@ namespace ZSE.Tests.PlayMode
 
             // --- Part A: ZombieEnemyController client replica footsteps & event kinds ---
             var zombieGo = new GameObject("Test_ZombieReplica");
+            zombieGo.SetActive(false);
             zombieGo.transform.position = new Vector3(0f, 0f, 4f);
-            _tempObjects.Add(zombieGo);
+            zombieGo.AddComponent<NavMeshAgent>().enabled = false;
             ZombieEnemyController zombie = zombieGo.AddComponent<ZombieEnemyController>();
+            zombieGo.SetActive(true);
+            _tempObjects.Add(zombieGo);
             yield return null;
 
             zombie.ConfigureAsClientReplica(501, EnemyArchetype.Walker);
@@ -523,9 +531,12 @@ namespace ZSE.Tests.PlayMode
 
             // --- Part B: Lethal headshot kill suppresses Pain and plays Death ---
             var killZombieGo = new GameObject("Test_ZombieHeadshotKill");
+            killZombieGo.SetActive(false);
             killZombieGo.transform.position = new Vector3(2f, 0f, 4f);
-            _tempObjects.Add(killZombieGo);
+            killZombieGo.AddComponent<NavMeshAgent>().enabled = false;
             ZombieEnemyController killZombie = killZombieGo.AddComponent<ZombieEnemyController>();
+            killZombieGo.SetActive(true);
+            _tempObjects.Add(killZombieGo);
             yield return null;
 
             Assert.That(killZombie.IsAuthority, Is.True);
@@ -566,6 +577,7 @@ namespace ZSE.Tests.PlayMode
             raiderGo.transform.position = new Vector3(-2f, 0f, 5f);
             var flashlightAnchor = new GameObject("Anchor_Flashlight");
             flashlightAnchor.transform.SetParent(raiderGo.transform, false);
+            raiderGo.AddComponent<NavMeshAgent>().enabled = false;
             RaiderEnemyController raider = raiderGo.AddComponent<RaiderEnemyController>();
             raiderGo.SetActive(true);
             _tempObjects.Add(raiderGo);

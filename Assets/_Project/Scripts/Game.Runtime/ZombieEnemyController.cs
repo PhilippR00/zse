@@ -2632,7 +2632,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (ActiveSpecialPhase == EnemySpecialPhase.DormantResting)
+            if (IsAuthority && ActiveSpecialPhase == EnemySpecialPhase.DormantResting)
             {
                 return;
             }
@@ -2673,7 +2673,7 @@ namespace ZSE.Game.Runtime
             float dt,
             ZseProceduralAudio audio)
         {
-            if (audio == null || dt <= 0f || !IsAlive || specialPhase == EnemySpecialPhase.DormantResting)
+            if (audio == null || dt <= 0f || !IsAlive || (IsAuthority && specialPhase == EnemySpecialPhase.DormantResting))
             {
                 return;
             }
@@ -2689,9 +2689,9 @@ namespace ZSE.Game.Runtime
             {
                 audio.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.Chase, worldPos, isNight, 1f, transform);
             }
-            else if (aiState == EnemyAiState.IdlePatrol && ActiveAmbientTrait != ZombieAmbientTrait.DoorKnocker)
+            else if (aiState == EnemyAiState.IdlePatrol && (!IsAuthority || ActiveAmbientTrait != ZombieAmbientTrait.DoorKnocker))
             {
-                ZombieVocalKind idleKind = ActiveAmbientTrait == ZombieAmbientTrait.Feeder
+                ZombieVocalKind idleKind = IsAuthority && ActiveAmbientTrait == ZombieAmbientTrait.Feeder
                     ? ZombieVocalKind.Feeder
                     : ZombieVocalKind.Idle;
                 audio.PlayWorldZombieVocal(_enemyId, _archetype, idleKind, worldPos, isNight, 1f, transform);

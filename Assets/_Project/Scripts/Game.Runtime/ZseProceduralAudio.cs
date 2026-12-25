@@ -1311,18 +1311,25 @@ namespace ZSE.Game.Runtime
         private float ComputeWorldAttenuation(Vector3 worldPos, float maxDistance)
         {
             Vector3 listenerPos;
-            Camera mainCam = Camera.main;
-            if (mainCam != null)
+            if (_spatialPool != null && _spatialPool.HasListenerOverride)
             {
-                listenerPos = mainCam.transform.position;
-            }
-            else if (_player != null)
-            {
-                listenerPos = _player.transform.position;
+                listenerPos = _spatialPool.ResolveListenerPosition();
             }
             else
             {
-                return 0.75f;
+                Camera mainCam = Camera.main;
+                if (mainCam != null)
+                {
+                    listenerPos = mainCam.transform.position;
+                }
+                else if (_player != null)
+                {
+                    listenerPos = _player.transform.position;
+                }
+                else
+                {
+                    return 0.75f;
+                }
             }
 
             float dist = Vector3.Distance(listenerPos, worldPos);
