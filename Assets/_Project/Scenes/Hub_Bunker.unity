@@ -4070,6 +4070,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1393492674}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1393492675}
   m_SourcePrefab: {fileID: 100100000, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
 --- !u!1 &1393492657 stripped
 GameObject:
@@ -4177,6 +4180,23 @@ MonoBehaviour:
   _layer4Head: {fileID: 1393492666}
   _crowbarAttachment: {fileID: 1393492665}
   _pistolAttachment: {fileID: 1393492657}
+--- !u!114 &1393492675
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1393492672}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9416fbcf77b80e54c8df88c42f4d7770, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.CharacterFacialExpressionController
+  _role: 0
+  _visualRoot: {fileID: 1393492673}
+  _animator: {fileID: 1393492671}
+  _seed: 1
+  _overrideIgnoreLodAndDistance: 0
 --- !u!1 &1396496636
 GameObject:
   m_ObjectHideFlags: 0

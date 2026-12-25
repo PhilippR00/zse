@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 4923343126560983505}
   - component: {fileID: 1988086425291137791}
   - component: {fileID: 6277016332759852011}
+  - component: {fileID: 2933488766961708793}
   m_Layer: 0
   m_Name: Raider_Scout
   m_TagString: Untagged
@@ -109,6 +110,23 @@ MonoBehaviour:
   _meleeWeaponAnchor: {fileID: 3951264144790548044}
   _eyeHeight: 1.52
   _dropLootOnDeath: 1
+--- !u!114 &2933488766961708793
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2616246064762365275}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9416fbcf77b80e54c8df88c42f4d7770, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.CharacterFacialExpressionController
+  _role: 1
+  _visualRoot: {fileID: 8063863336002541655}
+  _animator: {fileID: 4289298666139056709}
+  _seed: 2101
+  _overrideIgnoreLodAndDistance: 0
 --- !u!1 &6349285049670084154
 GameObject:
   m_ObjectHideFlags: 0

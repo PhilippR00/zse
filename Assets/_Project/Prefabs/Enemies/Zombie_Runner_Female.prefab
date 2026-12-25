@@ -44,6 +44,7 @@ GameObject:
   - component: {fileID: 1148220055627307207}
   - component: {fileID: 4836073217202970873}
   - component: {fileID: 2185176756347145859}
+  - component: {fileID: 5629496071619332734}
   m_Layer: 0
   m_Name: Zombie_Runner_Female
   m_TagString: Untagged
@@ -130,6 +131,23 @@ MonoBehaviour:
   _visualRoot: {fileID: 2840625135040923898}
   _animator: {fileID: 772473856898838704}
   _eyeHeight: 1.35
+--- !u!114 &5629496071619332734
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 704879673951609647}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9416fbcf77b80e54c8df88c42f4d7770, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.CharacterFacialExpressionController
+  _role: 2
+  _visualRoot: {fileID: 2840625135040923898}
+  _animator: {fileID: 772473856898838704}
+  _seed: 7
+  _overrideIgnoreLodAndDistance: 0
 --- !u!1001 &6616620495191903521
 PrefabInstance:
   m_ObjectHideFlags: 0

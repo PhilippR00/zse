@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 5721694450905971548}
   - component: {fileID: 2700013730200503978}
   - component: {fileID: 6811025972026013854}
+  - component: {fileID: 3818800821602233668}
   m_Layer: 0
   m_Name: Raider_Leader
   m_TagString: Untagged
@@ -103,12 +104,29 @@ MonoBehaviour:
   _meleeVisualModel: {fileID: 4899191983946726408}
   _firearmAnimator: {fileID: 2186094506851990728}
   _meleeAnimator: {fileID: 2186094506851990728}
-  _firearmController: {fileID: 9100000, guid: 29e9d32f24b09904d952cd2649442f98, type: 2}
-  _meleeController: {fileID: 9100000, guid: 29e9d32f24b09904d952cd2649442f98, type: 2}
+  _firearmController: {fileID: 9100000, guid: 028eba094384bcb4cbd3f8720adf4efc, type: 2}
+  _meleeController: {fileID: 9100000, guid: 028eba094384bcb4cbd3f8720adf4efc, type: 2}
   _firearmMuzzleAnchor: {fileID: 1895361896881782557}
   _meleeWeaponAnchor: {fileID: 1469314228559685105}
   _eyeHeight: 1.62
   _dropLootOnDeath: 1
+--- !u!114 &3818800821602233668
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3738240277479856608}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9416fbcf77b80e54c8df88c42f4d7770, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.CharacterFacialExpressionController
+  _role: 1
+  _visualRoot: {fileID: 44343660653168598}
+  _animator: {fileID: 2186094506851990728}
+  _seed: 2104
+  _overrideIgnoreLodAndDistance: 0
 --- !u!1 &7245889323137759711
 GameObject:
   m_ObjectHideFlags: 0
@@ -304,7 +322,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: f1421c31b950c39448afb45cabe60ab1, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: 29e9d32f24b09904d952cd2649442f98, type: 2}
+      objectReference: {fileID: 9100000, guid: 028eba094384bcb4cbd3f8720adf4efc, type: 2}
     - target: {fileID: 5866666021909216657, guid: f1421c31b950c39448afb45cabe60ab1, type: 3}
       propertyPath: m_ApplyRootMotion
       value: 0
