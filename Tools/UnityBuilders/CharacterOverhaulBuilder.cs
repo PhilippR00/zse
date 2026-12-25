@@ -3584,7 +3584,7 @@ public static class CharacterOverhaulBuilder
 
                 DisableNavAgentForPreview(inst);
                 ForceLodZeroOnHierarchy(inst);
-                SampleFirstAnimatorFrame(inst);
+                SampleFirstAnimatorFrame(inst, "Idle_Combat", 0.2f);
 
                 // Equip matching role weapon cleanly onto Anchor_Hand_R (matching RaiderEnemyController.AttachRoleWeaponModel).
                 Transform handAnchor = FindDescendantByName(inst.transform, "Anchor_Hand_R");
@@ -4154,11 +4154,20 @@ public static class CharacterOverhaulBuilder
         }
     }
 
-    private static void SampleFirstAnimatorFrame(GameObject go)
+    private static void SampleFirstAnimatorFrame(GameObject go, string preferredState = null, float normalizedTime = 0.2f)
     {
         Animator anim = go.GetComponentInChildren<Animator>(true);
         if (anim != null && anim.runtimeAnimatorController != null)
         {
+            if (!string.IsNullOrEmpty(preferredState))
+            {
+                int stateHash = Animator.StringToHash(preferredState);
+                if (anim.HasState(0, stateHash))
+                {
+                    anim.Play(stateHash, 0, normalizedTime);
+                }
+            }
+
             anim.Update(0.05f);
         }
     }

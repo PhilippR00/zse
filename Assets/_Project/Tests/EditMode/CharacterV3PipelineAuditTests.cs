@@ -36,41 +36,44 @@ namespace ZSE.Tests.EditMode
             public bool ExpectWeaponTipAnchor;
         }
 
-        private static readonly RaiderV3AuditSpec[] RaiderV3Specs =
+        private static RaiderV3AuditSpec[] GetRaiderV3Specs()
         {
-            new RaiderV3AuditSpec
+            return new[]
             {
-                ShortName = "RaiderScout",
-                FbxPath = CharacterModelsDir + "/Char_Raider_Scout.fbx",
-                ExpectHairMat = true,
-                ExpectBlink = true,
-                ExpectWeaponTipAnchor = false
-            },
-            new RaiderV3AuditSpec
-            {
-                ShortName = "RaiderBreacher",
-                FbxPath = CharacterModelsDir + "/Char_Raider_Breacher.fbx",
-                ExpectHairMat = false,
-                ExpectBlink = false,
-                ExpectWeaponTipAnchor = true
-            },
-            new RaiderV3AuditSpec
-            {
-                ShortName = "RaiderMarksman",
-                FbxPath = CharacterModelsDir + "/Char_Raider_Marksman.fbx",
-                ExpectHairMat = true,
-                ExpectBlink = true,
-                ExpectWeaponTipAnchor = false
-            },
-            new RaiderV3AuditSpec
-            {
-                ShortName = "RaiderLeader",
-                FbxPath = CharacterModelsDir + "/Char_Raider_Leader.fbx",
-                ExpectHairMat = false,
-                ExpectBlink = true,
-                ExpectWeaponTipAnchor = false
-            }
-        };
+                new RaiderV3AuditSpec
+                {
+                    ShortName = "RaiderScout",
+                    FbxPath = CharacterModelsDir + "/Char_Raider_Scout.fbx",
+                    ExpectHairMat = true,
+                    ExpectBlink = true,
+                    ExpectWeaponTipAnchor = false
+                },
+                new RaiderV3AuditSpec
+                {
+                    ShortName = "RaiderBreacher",
+                    FbxPath = CharacterModelsDir + "/Char_Raider_Breacher.fbx",
+                    ExpectHairMat = false,
+                    ExpectBlink = false,
+                    ExpectWeaponTipAnchor = true
+                },
+                new RaiderV3AuditSpec
+                {
+                    ShortName = "RaiderMarksman",
+                    FbxPath = CharacterModelsDir + "/Char_Raider_Marksman.fbx",
+                    ExpectHairMat = true,
+                    ExpectBlink = true,
+                    ExpectWeaponTipAnchor = false
+                },
+                new RaiderV3AuditSpec
+                {
+                    ShortName = "RaiderLeader",
+                    FbxPath = CharacterModelsDir + "/Char_Raider_Leader.fbx",
+                    ExpectHairMat = false,
+                    ExpectBlink = true,
+                    ExpectWeaponTipAnchor = false
+                }
+            };
+        }
 
         private static readonly string[] RequiredShaderProperties =
         {
@@ -336,9 +339,10 @@ namespace ZSE.Tests.EditMode
         {
             var failures = new List<string>();
 
-            for (int rIdx = 0; rIdx < RaiderV3Specs.Length; rIdx++)
+            RaiderV3AuditSpec[] raiderV3Specs = GetRaiderV3Specs();
+            for (int rIdx = 0; rIdx < raiderV3Specs.Length; rIdx++)
             {
-                RaiderV3AuditSpec spec = RaiderV3Specs[rIdx];
+                RaiderV3AuditSpec spec = raiderV3Specs[rIdx];
                 string label = spec.ShortName;
                 if (!File.Exists(spec.FbxPath))
                 {

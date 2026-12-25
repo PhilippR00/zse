@@ -2063,12 +2063,137 @@ def _build_raider_anchors(rig, flashlight_bone, lens_front_pos, include_weapon_t
     return anchors
 
 
-def _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=False):
+def _ensure_outward_normals_v3(obj, ref_fn):
     """
-    Removes occluded scalp, ears, nape, lower face, lips & chin skin faces strictly inside
-    a worn Balaclava while preserving the eye/eyelid/brow aperture ring for Blink + BrowAngry
-    AND preserving all bare arm/forearm skin (abs(x) > 0.175).
-    Guarantees 0% skin poke-through on LOD0, LOD1, and LOD2!
+    Fixes inverted single-sided or multi-island normals (critical for Unity URP _Cull=2!)
+    by running recalc_face_normals per connected face island and orienting each island's
+    area-weighted normal sum outward relative to ref_fn(poly_center).
+    """
+    if obj is None or obj.type != "MESH" or len(obj.data.polygons) == 0:
+        return obj
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.faces.ensure_lookup_table()
+    visited = set()
+    flipped_islands = 0
+    for f in bm.faces:
+        if f.index in visited:
+            continue
+        stack = [f]
+        comp = []
+        visited.add(f.index)
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            for e in cur.edges:
+                for lf in e.link_faces:
+                    if lf.index not in visited:
+                        visited.add(lf.index)
+                        stack.append(lf)
+        if not comp:
+            continue
+        bmesh.ops.recalc_face_normals(bm, faces=comp)
+        score = 0.0
+        for pf in comp:
+            c = pf.calc_center_median()
+            ref = ref_fn(c)
+            dv = c - ref
+            if dv.length > 1e-4:
+                score += pf.calc_area() * pf.normal.dot(dv.normalized())
+        if score < 0.0:
+            bmesh.ops.reverse_faces(bm, faces=comp)
+            flipped_islands += 1
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    set_smooth(obj, True)
+    if flipped_islands:
+        print(f"[CHAR V3 NORMALS] Flipped {flipped_islands} inward island(s) outward on '{obj.name}'")
+    return obj
+
+
+def _closest_pt_on_segment(p, a, b):
+    ab = b - a
+    d2 = ab.length_squared
+    if d2 < 1e-8:
+        return a
+    t = max(0.0, min(1.0, (p - a).dot(ab) / d2))
+    return a + ab * t
+
+
+def _ensure_glove_outward_normals_v3(gloves_obj, rig):
+    """Ensures left & right glove shells (and every finger island) point strictly outward for Unity _Cull=2."""
+    segs = []
+    for side in ("Left", "Right"):
+        fa = Vector(rig.data.bones[f"mixamorig:{side}ForeArm"].head_local)
+        hb = Vector(rig.data.bones[f"mixamorig:{side}Hand"].head_local)
+        ht = Vector(rig.data.bones[f"mixamorig:{side}Hand"].tail_local)
+        segs.append((fa, hb, ht))
+        for fbone in ("Index", "Middle", "Ring", "Pinky", "Thumb"):
+            b1 = rig.data.bones.get(f"mixamorig:{side}Hand{fbone}1")
+            b3 = rig.data.bones.get(f"mixamorig:{side}Hand{fbone}3")
+            if b1 is not None and b3 is not None:
+                segs.append((Vector(b1.head_local), Vector(b3.head_local), Vector(b3.tail_local)))
+
+    def _ref_glove(p):
+        best_q = None
+        best_d = 1e9
+        for a, b, c in segs:
+            for s0, s1 in ((a, b), (b, c)):
+                q = _closest_pt_on_segment(p, s0, s1)
+                d = (p - q).length_squared
+                if d < best_d:
+                    best_d = d
+                    best_q = q
+        return best_q if best_q is not None else Vector((0.0, 0.0, p.z))
+
+    _ensure_outward_normals_v3(gloves_obj, _ref_glove)
+
+
+def _trim_bare_forearm_inside_glove_cuff_v3(head_obj, rig, cuff_in_from_wrist=0.036):
+    """
+    Trims bare forearm/hand skin cleanly inside the glove cuff opening on short-sleeved Raiders
+    so ZERO skin ever pokes into the palm or fights the glove cuff, while keeping zero wrist gap.
+    """
+    wrists = [
+        (
+            Vector(rig.data.bones[f"mixamorig:{s}Hand"].head_local),
+            Vector(rig.data.bones[f"mixamorig:{s}ForeArm"].head_local),
+        )
+        for s in ("Left", "Right")
+    ]
+    bm = bmesh.new()
+    bm.from_mesh(head_obj.data)
+    del_f = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if abs(c.x) < 0.22:
+            continue
+        for wp, fp in wrists:
+            up_arm = (fp - wp).normalized()
+            dist_w = (c - wp).length
+            proj = (c - wp).dot(up_arm)
+            if dist_w < 0.145 and proj < cuff_in_from_wrist:
+                del_f.append(f)
+                break
+    if del_f:
+        bmesh.ops.delete(bm, geom=del_f, context="FACES")
+        orph = [v for v in bm.verts if len(v.link_faces) == 0]
+        if orph:
+            bmesh.ops.delete(bm, geom=orph, context="VERTS")
+    bm.to_mesh(head_obj.data)
+    bm.free()
+    head_obj.data.update()
+    print(f"[CHAR V3 WRIST] Trimmed {len(del_f)} bare palm/wrist faces inside glove cuff (<{cuff_in_from_wrist*1000:.0f}mm)")
+
+
+def _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=True):
+    """
+    Removes occluded scalp, ears, lower face, lips & chin skin faces strictly inside
+    a worn Balaclava while preserving:
+      - eye/eyelid/brow aperture ring for Blink + BrowAngry
+      - FULL 360° neck cylinder below neck_z + 0.035 (ZERO white sky gap at collar!)
+      - all bare arm/forearm skin (abs(x) > 0.175)
     """
     eye_l = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
     eye_r = Vector(rig.data.bones["mixamorig:RightEye"].head_local)
@@ -2080,13 +2205,11 @@ def _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=False):
     del_f = []
     for f in bm.faces:
         c = f.calc_center_median()
-        # Keep bare arm / forearm skin untouched
         if abs(c.x) > 0.175:
             continue
-        # Keep lower neck/collarbone transition if desired (under open shirt)
-        if c.z < neck_z - 0.045:
+        # Keep full sealed 360-degree neck & collarbone cylinder cleanly down inside shirt/carrier collar!
+        if c.z < neck_z + 0.035:
             continue
-        # Keep eyes/eyelids/brows aperture strip cleanly intact for Blink & BrowAngry
         in_aperture = (
             abs(c.x) <= 0.068
             and (eye_z - 0.020) <= c.z <= (eye_z + 0.044)
@@ -2094,7 +2217,7 @@ def _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=False):
         )
         if in_aperture:
             continue
-        if keep_back_neck and c.z < eye_z - 0.085 and c.y > eye_y + 0.040:
+        if keep_back_neck and c.z < eye_z - 0.075 and c.y > eye_y + 0.035:
             continue
         del_f.append(f)
     if del_f:
@@ -2105,7 +2228,7 @@ def _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=False):
     bm.to_mesh(head_obj.data)
     bm.free()
     head_obj.data.update()
-    print(f"[CHAR V3 BALACLAVA] Culled {len(del_f)} occluded head/chin/lip skin faces (0% poke-through!)")
+    print(f"[CHAR V3 BALACLAVA] Culled {len(del_f)} occluded head/chin/lip skin faces (neck sealed < {neck_z+0.035:.3f}m!)")
 
 
 def _conform_armband_flush_v3(ab_obj, jacket_obj, body_ref, rig, side="Left", min_gap=0.0048, max_gap=0.0082):
@@ -2222,9 +2345,9 @@ def _seat_carrier_flush_on_shoulders_v3(carrier_obj, jacket_obj, rig, body_ref=N
                         surf_z = float(loc.z)
             if surf_z is not None:
                 new_z = v.co.z - desired_drop
-                # Keep straps hugging sloping trapezius snugly (+4..14mm depending on front/back rim)
-                max_allow = surf_z + 0.015
-                min_allow = surf_z + 0.004
+                # Keep straps hugging sloping trapezius snugly (+6.5..17mm so zero shirt triangles poke through!)
+                max_allow = surf_z + 0.017
+                min_allow = surf_z + 0.0065
                 if new_z > max_allow:
                     new_z = new_z * 0.25 + max_allow * 0.75
                 elif new_z < min_allow:
@@ -2236,6 +2359,7 @@ def _seat_carrier_flush_on_shoulders_v3(carrier_obj, jacket_obj, rig, body_ref=N
         moved += 1
     if moved:
         carrier_obj.data.update()
+        _push_object_outside_obj(carrier_obj, jacket_obj, min_clear=0.0045, z_min=sh_z - 0.18)
         print(f"[CHAR V3 CLEAR] Draped '{carrier_obj.name}' straps snug onto shoulders (base_drop={base_drop*1000:.1f}mm, verts={moved})")
 
 
@@ -2353,6 +2477,38 @@ def _trim_head_skin_keep_wrists_only(head_obj, rig, wrist_reach=0.115):
     bm.to_mesh(head_obj.data)
     bm.free()
     head_obj.data.update()
+
+
+def _push_glove_cuff_over_forearm_v3(gloves_obj, head_obj, rig, wrist_min_proj=0.016, min_clear=0.0032):
+    """
+    Radially expands ONLY glove cuff vertices overlapping the bare forearm skin stub —
+    NEVER touches palm/finger vertices (avoids folding fingers inside-out on the cut wrist edge!).
+    """
+    moved = 0
+    for s in ("Left", "Right"):
+        wp = Vector(rig.data.bones[f"mixamorig:{s}Hand"].head_local)
+        fp = Vector(rig.data.bones[f"mixamorig:{s}ForeArm"].head_local)
+        axis = (fp - wp).normalized()
+        for v in gloves_obj.data.vertices:
+            rel = v.co - wp
+            proj = rel.dot(axis)
+            if proj < wrist_min_proj or proj > 0.12 or rel.length > 0.15:
+                continue
+            rad_v = rel - axis * proj
+            cur_r = rad_v.length
+            if cur_r < 0.012:
+                continue
+            out_d = rad_v / cur_r
+            ax_pt = wp + axis * proj
+            hit, loc, _, _ = head_obj.ray_cast(ax_pt + out_d * 0.18, -out_d)
+            if hit:
+                r_skin = (loc - ax_pt).dot(out_d)
+                if 0.014 < r_skin < 0.085 and cur_r < r_skin + min_clear:
+                    v.co = ax_pt + out_d * (r_skin + min_clear)
+                    moved += 1
+    if moved:
+        gloves_obj.data.update()
+        print(f"[CHAR V3 WRIST] Radially cleared {moved} glove cuff verts over bare forearm (>={min_clear*1000:.1f}mm)")
 
 
 def _ensure_clean_wrist_seam_v3(gloves_obj, rig, cuff_len=0.060, tuck_from=0.024, tuck_in=0.0028):
@@ -2704,21 +2860,29 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
             role, col = "gloves", pal.get("gloves", (0.12, 0.12, 0.12))
             if low == "toigo_gloves_medium":
                 if has_short_sleeves:
-                    # Short-sleeved Raiders (Breacher, Leader): glove cuff sits cleanly OVER bare forearm skin!
+                    # Short-sleeved Raiders (Breacher, Leader): trim palm/wrist inside cuff & push cuff radially over forearm!
+                    _trim_bare_forearm_inside_glove_cuff_v3(head_obj, rig, cuff_in_from_wrist=0.038)
                     _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.056, tuck_from=0.060, tuck_in=0.0)
-                    _push_object_outside_obj(c_obj, head_obj, min_clear=0.0024)
+                    _push_glove_cuff_over_forearm_v3(c_obj, head_obj, rig, wrist_min_proj=0.034, min_clear=0.0032)
                 else:
                     _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.068, tuck_from=0.024, tuck_in=0.0032)
             else:
                 if has_short_sleeves:
+                    _trim_bare_forearm_inside_glove_cuff_v3(head_obj, rig, cuff_in_from_wrist=0.018)
                     _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.036, tuck_from=0.045, tuck_in=0.0)
-                    _push_object_outside_obj(c_obj, head_obj, min_clear=0.0020)
+                    _push_glove_cuff_over_forearm_v3(c_obj, head_obj, rig, wrist_min_proj=0.014, min_clear=0.0032)
                 else:
                     _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.036, tuck_from=0.016, tuck_in=0.0022)
+            _ensure_glove_outward_normals_v3(c_obj, rig)
 
         gearkit.bind_multi_bone_weights(c_obj, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
         outfit_entries.append({"obj": c_obj, "role": role, "asset_dir": c_dir, "base_rgb": tuple(col)})
         outfit_objs.append(c_obj)
+
+    # Scout collarbone neckline micro-clearance so no tiny diagonal skin seam shows on right collarbone
+    if cid == "raider_scout" and jacket_obj is not None:
+        sh_z_sc = 0.5 * (rig.data.bones["mixamorig:LeftShoulder"].head_local.z + rig.data.bones["mixamorig:RightShoulder"].head_local.z)
+        _push_object_outside_obj(jacket_obj, head_obj, min_clear=0.0032, z_min=sh_z_sc - 0.08, y_max=0.02)
 
     if hood_obj is not None and jacket_obj is not None:
         _push_object_outside_obj(hood_obj, head_obj, min_clear=0.0036)
@@ -2739,7 +2903,20 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
         balaclava_obj = gearkit.fit_balaclava_to_character(head_obj, jacket_obj, rig)
         _v3_decimate_to_tris(balaclava_obj, 1080)
         _push_object_outside_obj(balaclava_obj, head_obj, min_clear=0.0052)
-        _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=False)
+        eye_b = rig.data.bones["mixamorig:LeftEye"].head_local
+        neck_z_b = Vector(rig.data.bones["mixamorig:Neck"].head_local).z
+        head_c_b = Vector((0.0, eye_b.y + 0.088, eye_b.z + 0.022))
+        # Extend bottom neck ring -3.0cm downward deeply into shirt/carrier collar (ZERO sky gap!)
+        # On Leader, shrink crown inward 9% toward head center so FASTHelmet sits cleanly OUTSIDE!
+        for v in balaclava_obj.data.vertices:
+            if v.co.z < neck_z_b + 0.018:
+                t_ext = max(0.0, min(1.0, ((neck_z_b + 0.018) - v.co.z) / 0.06))
+                v.co.z -= 0.030 * t_ext
+            if cid == "raider_leader" and v.co.z > eye_b.z + 0.036:
+                v.co = head_c_b + (v.co - head_c_b) * 0.91
+        balaclava_obj.data.update()
+        _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=True)
+        _ensure_outward_normals_v3(balaclava_obj, lambda p, hc=head_c_b: Vector((0.0, hc.y, min(hc.z, p.z))))
         gearkit.bind_multi_bone_weights(balaclava_obj, head_obj, rig, smooth_iters=2, smooth_factor=0.45)
         bal_col = (0.085, 0.098, 0.118) if cid == "raider_breacher" else tuple(pal.get("balaclava", (0.095, 0.10, 0.105)))
         outfit_entries.append({"obj": balaclava_obj, "role": "balaclava", "base_rgb": bal_col})
@@ -2760,6 +2937,8 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
             print(f"[CHAR V3 MASK] Lowered HalfMask by {dz_hm*1000:.1f}mm so eyes/brows read clearly")
         _v3_decimate_to_tris(hm_obj, 520)
         _push_object_outside_obj(hm_obj, head_obj, min_clear=0.0036)
+        hc_hm = Vector((0.0, eye_b.y + 0.075, eye_b.z - 0.055))
+        _ensure_outward_normals_v3(hm_obj, lambda p, hc=hc_hm: hc)
         gearkit.bind_multi_bone_weights(hm_obj, head_obj, rig, smooth_iters=1, smooth_factor=0.35)
         outfit_entries.append({"obj": hm_obj, "role": "halfmask", "base_rgb": tuple(pal.get("halfmask", (0.14, 0.15, 0.14)))})
         outfit_objs.append(hm_obj)
@@ -2777,6 +2956,7 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
                     v.co -= rad.normalized() * 0.0025
         sc_obj.data.update()
         _v3_decimate_to_tris(sc_obj, 880)
+        _ensure_outward_normals_v3(sc_obj, lambda p, nc=neck_c: Vector((nc.x, nc.y, p.z)))
         gearkit.bind_multi_bone_weights(sc_obj, jacket_obj, rig, smooth_iters=2, smooth_factor=0.45)
         outfit_entries.append({"obj": sc_obj, "role": "scarf", "base_rgb": tuple(pal.get("scarf", (0.18, 0.15, 0.12)))})
         outfit_objs.append(sc_obj)
@@ -2786,12 +2966,15 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
         cap_obj, cap_lens = gearkit.fit_tactical_cap_to_character(head_obj, body_ref, rig, has_goggles=False)
         eye_b = rig.data.bones["mixamorig:LeftEye"].head_local
         pivot = Vector((0.0, eye_b.y + 0.088, eye_b.z + 0.025))
-        # Raise +1.5cm and tilt back -5.5 deg so Scout's eyes & brows show cleanly between bill & half-mask!
+        # Raise +9mm, widen X +4% (covers pale side temple above ear!), tilt back -5.5 deg (eyes/brows 100% clear!)
         tilt_m = Matrix.Rotation(math.radians(-5.5), 3, "X")
         for v in cap_obj.data.vertices:
-            v.co = pivot + tilt_m @ (v.co - pivot) + Vector((0.0, 0.0, 0.015))
+            co = pivot + tilt_m @ (v.co - pivot) + Vector((0.0, 0.0, 0.009))
+            co.x *= 1.04
+            v.co = co
         cap_obj.data.update()
         _v3_decimate_to_tris(cap_obj, 820)
+        _ensure_outward_normals_v3(cap_obj, lambda p, hc=pivot: hc)
         outfit_entries.append({"obj": cap_obj, "role": "cap", "base_rgb": tuple(pal.get("cap", (0.20, 0.23, 0.19)))})
         outfit_objs.append(cap_obj)
         if cap_lens is not None:
@@ -2799,10 +2982,14 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
 
     if "ZSE_Gear_BoonieOrCapWithGoggles" in gear_slots:
         cap_obj, gog_lens = gearkit.fit_tactical_cap_to_character(head_obj, body_ref, rig, has_goggles=True)
+        eye_b = rig.data.bones["mixamorig:LeftEye"].head_local
+        pivot_m = Vector((0.0, eye_b.y + 0.088, eye_b.z + 0.025))
         _v3_decimate_to_tris(cap_obj, 1020)
+        _ensure_outward_normals_v3(cap_obj, lambda p, hc=pivot_m: hc)
         outfit_entries.append({"obj": cap_obj, "role": "cap", "base_rgb": tuple(pal.get("cap", (0.22, 0.25, 0.17)))})
         outfit_objs.append(cap_obj)
         if gog_lens is not None:
+            _ensure_outward_normals_v3(gog_lens, lambda p, hc=pivot_m: hc)
             lens_objs.append(gog_lens)
 
     # Tuck hair cleanly inside cap rest geometry AFTER cap fitting (0% crown clipping at rest!)
@@ -2816,9 +3003,12 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
 
     if "ZSE_Gear_FASTHelmet" in gear_slots:
         helmet_obj, helmet_lamp, helmet_lens_pos = gearkit.fit_fast_helmet_to_character(head_obj, rig)
-        if balaclava_obj is not None:
-            _push_object_outside_obj(helmet_obj, balaclava_obj, min_clear=0.0038)
-        _v3_decimate_to_tris(helmet_obj, 1250)
+        # Keep FASTHelmet cleanly outside bare head ONLY (balaclava crown was shrunk 9% inward!)
+        _push_object_outside_obj(helmet_obj, head_obj, min_clear=0.0040)
+        _v3_decimate_to_tris(helmet_obj, 1950)
+        eye_bh = rig.data.bones["mixamorig:LeftEye"].head_local
+        hc_fh = Vector((0.0, eye_bh.y + 0.088, eye_bh.z + 0.022))
+        _ensure_outward_normals_v3(helmet_obj, lambda p, hc=hc_fh: hc)
         h_zones = {
             "gearzone_helmetfast": {"base_rgb": tuple(pal.get("helmet", (0.16, 0.17, 0.15)))},
             "gearzone_armbandamber": {"base_rgb": tuple(pal.get("armband", (0.85, 0.64, 0.15)))},
@@ -2834,13 +3024,17 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
         # CRITICAL: pass hood_obj=None so the hood's inner brow/neck edge never blows mask verts outward!
         gm_obj, gm_lens = gearkit.fit_fm12_gasmask_to_character(head_obj, None, rig)
         _v3_decimate_to_tris(gm_obj, 1580)
+        eye_y_gm = float(rig.data.bones["mixamorig:LeftEye"].head_local.y)
+        eye_z_gm = float(rig.data.bones["mixamorig:LeftEye"].head_local.z)
         if hood_obj is not None:
             # Gently push ONLY rear mask head-straps behind skull clear of hood (0% distortion to front mask!)
-            eye_y_gm = float(rig.data.bones["mixamorig:LeftEye"].head_local.y)
             _push_object_outside_obj(gm_obj, hood_obj, min_clear=0.0030, y_min=eye_y_gm + 0.045)
+        hc_gm = Vector((0.0, eye_y_gm + 0.088, eye_z_gm - 0.015))
+        _ensure_outward_normals_v3(gm_obj, lambda p, hc=hc_gm: hc)
         outfit_entries.append({"obj": gm_obj, "role": "gasmask", "base_rgb": tuple(pal.get("gasmask", (0.09, 0.095, 0.10)))})
         outfit_objs.append(gm_obj)
         if gm_lens is not None:
+            _ensure_outward_normals_v3(gm_lens, lambda p, hc=hc_gm: hc)
             lens_objs.append(gm_lens)
 
     # Torso rigs / plate carriers (drape shoulder straps snugly onto jacket/body trapezius!)
@@ -2905,6 +3099,9 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
         ab_obj = gearkit.fit_armband_to_character(jacket_obj, rig, side="Left", lerp_t=ab_lerp)
         _conform_armband_flush_v3(ab_obj, jacket_obj, body_ref, rig, side="Left", min_gap=0.0052, max_gap=0.0085)
         _v3_decimate_to_tris(ab_obj, 340)
+        p_sh_ab = Vector(rig.data.bones["mixamorig:LeftArm"].head_local)
+        p_el_ab = Vector(rig.data.bones["mixamorig:LeftForeArm"].head_local)
+        _ensure_outward_normals_v3(ab_obj, lambda p, a=p_sh_ab, b=p_el_ab: _closest_pt_on_segment(p, a, b))
         gearkit.bind_multi_bone_weights(ab_obj, jacket_obj, rig, smooth_iters=2, smooth_factor=0.45)
         ab_zones = {"gearzone_armbandamber": {"base_rgb": tuple(pal.get("armband", (0.85, 0.64, 0.15)))}}
         outfit_entries.append({"obj": ab_obj, "role": "armband", "base_rgb": tuple(pal.get("armband", (0.85, 0.64, 0.15))), "material_zones": ab_zones})
