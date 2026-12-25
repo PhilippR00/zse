@@ -1012,21 +1012,44 @@ _DEFAULT_ROLE_SPECS = {
     "harness":       {"base_rgb": (0.22, 0.22, 0.20), "metallic": 0.00, "smoothness": 0.28, "zone_rgb": (0.0, 0.0, 0.0), "weave": 300.0, "bump": 0.26},
     "beanie":        {"base_rgb": (0.20, 0.22, 0.24), "metallic": 0.00, "smoothness": 0.12, "zone_rgb": (0.0, 1.0, 0.0), "weave": 420.0, "bump": 0.38},
     "patch":         {"base_rgb": (0.76, 0.74, 0.70), "metallic": 0.00, "smoothness": 0.16, "zone_rgb": (0.0, 0.0, 1.0), "weave": 460.0, "bump": 0.26},
-    "plate_carrier": {"base_rgb": (0.24, 0.26, 0.22), "metallic": 0.00, "smoothness": 0.28, "zone_rgb": (0.0, 0.0, 0.0), "weave": 300.0, "bump": 0.30},
+    "plate_carrier": {"base_rgb": (0.24, 0.26, 0.22), "metallic": 0.00, "smoothness": 0.27, "zone_rgb": (0.0, 0.0, 0.0), "weave": 300.0, "bump": 0.32},
+    # Raider v3 role defaults
+    "armband":       {"base_rgb": (0.85, 0.64, 0.15), "metallic": 0.00, "smoothness": 0.22, "zone_rgb": (0.0, 0.0, 1.0), "weave": 380.0, "bump": 0.24},
+    "gasmask":       {"base_rgb": (0.09, 0.095, 0.10), "metallic": 0.02, "smoothness": 0.40, "zone_rgb": (0.0, 0.0, 0.0), "weave": 260.0, "bump": 0.14},
+    "kneepads":      {"base_rgb": (0.11, 0.115, 0.12), "metallic": 0.04, "smoothness": 0.42, "zone_rgb": (0.0, 0.0, 0.0), "weave": 220.0, "bump": 0.12},
+    "holster":       {"base_rgb": (0.11, 0.115, 0.12), "metallic": 0.04, "smoothness": 0.42, "zone_rgb": (0.0, 0.0, 0.0), "weave": 220.0, "bump": 0.12},
+    "fasthelmet":    {"base_rgb": (0.16, 0.17, 0.15), "metallic": 0.06, "smoothness": 0.34, "zone_rgb": (0.0, 0.0, 0.0), "weave": 260.0, "bump": 0.18},
+    "helmet":        {"base_rgb": (0.16, 0.17, 0.15), "metallic": 0.06, "smoothness": 0.34, "zone_rgb": (0.0, 0.0, 0.0), "weave": 260.0, "bump": 0.18},
+    "radio":         {"base_rgb": (0.10, 0.11, 0.12), "metallic": 0.32, "smoothness": 0.48, "zone_rgb": (0.0, 0.0, 0.0), "weave": 200.0, "bump": 0.10},
+    "flashlight":    {"base_rgb": (0.18, 0.20, 0.22), "metallic": 0.84, "smoothness": 0.60, "zone_rgb": (0.0, 0.0, 0.0), "weave": 180.0, "bump": 0.08},
+    "balaclava":     {"base_rgb": (0.095, 0.10, 0.105), "metallic": 0.00, "smoothness": 0.15, "zone_rgb": (0.0, 0.0, 0.0), "weave": 420.0, "bump": 0.34},
+    "halfmask":      {"base_rgb": (0.14, 0.15, 0.14), "metallic": 0.00, "smoothness": 0.16, "zone_rgb": (0.0, 0.0, 0.0), "weave": 400.0, "bump": 0.32},
+    "scarf":         {"base_rgb": (0.18, 0.15, 0.12), "metallic": 0.00, "smoothness": 0.14, "zone_rgb": (0.0, 0.0, 0.0), "weave": 440.0, "bump": 0.36},
+    "cap":           {"base_rgb": (0.20, 0.23, 0.19), "metallic": 0.00, "smoothness": 0.20, "zone_rgb": (0.0, 0.0, 0.0), "weave": 380.0, "bump": 0.30},
+    "hood":          {"base_rgb": (0.11, 0.14, 0.18), "metallic": 0.00, "smoothness": 0.22, "zone_rgb": (1.0, 0.0, 0.0), "weave": 360.0, "bump": 0.28},
+    "rig":           {"base_rgb": (0.19, 0.22, 0.18), "metallic": 0.00, "smoothness": 0.27, "zone_rgb": (0.0, 0.0, 0.0), "weave": 310.0, "bump": 0.32},
+    "chest_rig":     {"base_rgb": (0.19, 0.22, 0.18), "metallic": 0.00, "smoothness": 0.27, "zone_rgb": (0.0, 0.0, 0.0), "weave": 310.0, "bump": 0.32},
+    "vest":          {"base_rgb": (0.13, 0.16, 0.22), "metallic": 0.00, "smoothness": 0.27, "zone_rgb": (0.0, 0.0, 0.0), "weave": 300.0, "bump": 0.32},
+    "toolbelt":      {"base_rgb": (0.24, 0.15, 0.09), "metallic": 0.02, "smoothness": 0.44, "zone_rgb": (0.0, 0.0, 0.0), "weave": 240.0, "bump": 0.22},
+    "metal_dark":    {"base_rgb": (0.24, 0.26, 0.28), "metallic": 0.80, "smoothness": 0.52, "zone_rgb": (0.0, 0.0, 0.0), "weave": 180.0, "bump": 0.08},
+    "metal_brass":   {"base_rgb": (0.64, 0.48, 0.20), "metallic": 0.90, "smoothness": 0.68, "zone_rgb": (0.0, 0.0, 0.0), "weave": 160.0, "bump": 0.07},
+    "pack_leather":  {"base_rgb": (0.24, 0.15, 0.09), "metallic": 0.02, "smoothness": 0.44, "zone_rgb": (0.0, 0.0, 0.0), "weave": 220.0, "bump": 0.22},
+    "cordura":       {"base_rgb": (0.23, 0.25, 0.21), "metallic": 0.00, "smoothness": 0.27, "zone_rgb": (0.0, 0.0, 0.0), "weave": 300.0, "bump": 0.32},
+    "webbing":       {"base_rgb": (0.18, 0.19, 0.17), "metallic": 0.00, "smoothness": 0.19, "zone_rgb": (0.0, 0.0, 0.0), "weave": 360.0, "bump": 0.36},
     "default":       {"base_rgb": (0.28, 0.28, 0.26), "metallic": 0.00, "smoothness": 0.22, "zone_rgb": (0.0, 0.0, 0.0), "weave": 320.0, "bump": 0.25},
 }
 
 _DEFAULT_GEARZONE_OVERRIDES = {
     "gearzone_packcanvas":     {"base_rgb": (0.35, 0.26, 0.18), "metallic": 0.00, "smoothness": 0.22, "bump": 0.30, "zone_rgb": (0.0, 0.0, 0.0)},
-    "gearzone_packleather":    {"base_rgb": (0.24, 0.15, 0.09), "metallic": 0.02, "smoothness": 0.40, "bump": 0.22, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_packleather":    {"base_rgb": (0.24, 0.15, 0.09), "metallic": 0.02, "smoothness": 0.44, "bump": 0.22, "zone_rgb": (0.0, 0.0, 0.0)},
     "gearzone_packbedroll":    {"base_rgb": (0.30, 0.33, 0.24), "metallic": 0.00, "smoothness": 0.14, "bump": 0.34, "zone_rgb": (0.0, 0.0, 0.0)},
-    "gearzone_metalbrass":     {"base_rgb": (0.58, 0.44, 0.18), "metallic": 0.78, "smoothness": 0.58, "bump": 0.08, "zone_rgb": (0.0, 0.0, 0.0)},
-    "gearzone_metaldark":      {"base_rgb": (0.28, 0.30, 0.32), "metallic": 0.76, "smoothness": 0.54, "bump": 0.08, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_metalbrass":     {"base_rgb": (0.64, 0.48, 0.20), "metallic": 0.90, "smoothness": 0.68, "bump": 0.07, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_metaldark":      {"base_rgb": (0.24, 0.26, 0.28), "metallic": 0.80, "smoothness": 0.52, "bump": 0.08, "zone_rgb": (0.0, 0.0, 0.0)},
     "gearzone_ambertag":       {"base_rgb": (0.76, 0.52, 0.14), "metallic": 0.00, "smoothness": 0.22, "bump": 0.16, "zone_rgb": (0.0, 0.0, 0.0)},
-    "gearzone_cordura":        {"base_rgb": (0.23, 0.25, 0.21), "metallic": 0.00, "smoothness": 0.28, "bump": 0.30, "zone_rgb": (0.0, 0.0, 0.0)},
-    "gearzone_webbing":        {"base_rgb": (0.18, 0.19, 0.17), "metallic": 0.00, "smoothness": 0.24, "bump": 0.32, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_cordura":        {"base_rgb": (0.23, 0.25, 0.21), "metallic": 0.00, "smoothness": 0.27, "bump": 0.32, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_webbing":        {"base_rgb": (0.18, 0.19, 0.17), "metallic": 0.00, "smoothness": 0.19, "bump": 0.36, "zone_rgb": (0.0, 0.0, 0.0)},
     "gearzone_harnesspad":     {"base_rgb": (0.22, 0.23, 0.19), "metallic": 0.00, "smoothness": 0.24, "bump": 0.28, "zone_rgb": (0.0, 0.0, 0.0)},
-    "gearzone_harnesswebbing": {"base_rgb": (0.17, 0.18, 0.16), "metallic": 0.00, "smoothness": 0.24, "bump": 0.30, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_harnesswebbing": {"base_rgb": (0.17, 0.18, 0.16), "metallic": 0.00, "smoothness": 0.19, "bump": 0.34, "zone_rgb": (0.0, 0.0, 0.0)},
     "gearzone_beaniewool":     {"base_rgb": (0.20, 0.22, 0.24), "metallic": 0.00, "smoothness": 0.12, "bump": 0.38, "zone_rgb": (0.0, 1.0, 0.0)},
     "gearzone_patchvelcro":    {"base_rgb": (0.14, 0.14, 0.13), "metallic": 0.00, "smoothness": 0.10, "bump": 0.36, "zone_rgb": (0.0, 0.0, 0.0)},
     "gearzone_patchfabric":    {"base_rgb": (0.76, 0.74, 0.70), "metallic": 0.00, "smoothness": 0.16, "bump": 0.26, "zone_rgb": (0.0, 0.0, 1.0)},
@@ -1041,9 +1064,23 @@ _DEFAULT_GEARZONE_OVERRIDES = {
     "gearzone_hivisstrap":     {"base_rgb": (0.68, 0.50, 0.12), "metallic": 0.00, "smoothness": 0.26, "bump": 0.28, "zone_rgb": (0.0, 0.0, 1.0)},
     "gearzone_hivisreflective":{"base_rgb": (0.72, 0.74, 0.72), "metallic": 0.35, "smoothness": 0.64, "bump": 0.10, "zone_rgb": (0.0, 0.0, 1.0)},
     "gearzone_toolwood":       {"base_rgb": (0.34, 0.22, 0.12), "metallic": 0.00, "smoothness": 0.32, "bump": 0.22, "zone_rgb": (0.0, 0.0, 0.0)},
+    # Raider Paket 3 GearKit zones (GearZone_RaiderLens & GearZone_LampEmissive stay separate!)
+    "gearzone_armbandamber":   {"base_rgb": (0.85, 0.64, 0.15), "metallic": 0.00, "smoothness": 0.22, "bump": 0.24, "zone_rgb": (0.0, 0.0, 1.0)},
+    "gearzone_shellred":       {"base_rgb": (0.62, 0.08, 0.07), "metallic": 0.00, "smoothness": 0.58, "bump": 0.08, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_gasmaskrubber":  {"base_rgb": (0.09, 0.095, 0.10), "metallic": 0.02, "smoothness": 0.40, "bump": 0.14, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_polymermatte":   {"base_rgb": (0.11, 0.115, 0.12), "metallic": 0.04, "smoothness": 0.42, "bump": 0.12, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_helmetfast":     {"base_rgb": (0.16, 0.17, 0.15), "metallic": 0.06, "smoothness": 0.34, "bump": 0.18, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_radiobody":      {"base_rgb": (0.10, 0.11, 0.12), "metallic": 0.32, "smoothness": 0.48, "bump": 0.10, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_flashlightbody": {"base_rgb": (0.18, 0.20, 0.22), "metallic": 0.84, "smoothness": 0.60, "bump": 0.08, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_balaclava":      {"base_rgb": (0.095, 0.10, 0.105), "metallic": 0.00, "smoothness": 0.15, "bump": 0.34, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_halfmask":       {"base_rgb": (0.14, 0.15, 0.14), "metallic": 0.00, "smoothness": 0.16, "bump": 0.32, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_scarf":          {"base_rgb": (0.18, 0.15, 0.12), "metallic": 0.00, "smoothness": 0.14, "bump": 0.36, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_capfabric":      {"base_rgb": (0.20, 0.23, 0.19), "metallic": 0.00, "smoothness": 0.20, "bump": 0.30, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_hood":           {"base_rgb": (0.11, 0.14, 0.18), "metallic": 0.00, "smoothness": 0.22, "bump": 0.28, "zone_rgb": (1.0, 0.0, 0.0)},
+    "gearzone_elasticstrap":   {"base_rgb": (0.12, 0.125, 0.12), "metallic": 0.00, "smoothness": 0.18, "bump": 0.34, "zone_rgb": (0.0, 0.0, 0.0)},
 }
 
-# Guaranteed non-overlapping deterministic atlas rectangles [u0, v0, u1, v1]
+# Legacy Viktor / Zombie deterministic atlas rectangles [u0, v0, u1, v1] (kept verbatim for cache parity!)
 _DEFAULT_ATLAS_RECTS = {
     "jacket":        (0.015, 0.505, 0.490, 0.985),
     "pants":         (0.510, 0.505, 0.985, 0.985),
@@ -1062,42 +1099,220 @@ _DEFAULT_ATLAS_RECTS = {
     "suit":          (0.015, 0.505, 0.490, 0.985),
 }
 
+# Relative linear size weights for weighted zero-overlap shelf packing (used when default rects would overlap or miss roles)
+_ATLAS_ROLE_WEIGHTS = {
+    "jacket":        1.00,
+    "pants":         1.00,
+    "shirt":         0.96,
+    "suit":          1.00,
+    "pack":          0.66,
+    "plate_carrier": 0.60,
+    "vest":          0.56,
+    "rig":           0.54,
+    "chest_rig":     0.54,
+    "boots":         0.44,
+    "gloves":        0.42,
+    "helmet":        0.46,
+    "fasthelmet":    0.46,
+    "hood":          0.46,
+    "gasmask":       0.42,
+    "cap":           0.40,
+    "beanie":        0.38,
+    "scarf":         0.38,
+    "balaclava":     0.40,
+    "collar":        0.32,
+    "harness":       0.34,
+    "toolbelt":      0.34,
+    "holster":       0.32,
+    "kneepads":      0.32,
+    "halfmask":      0.32,
+    "armband":       0.24,
+    "patch":         0.24,
+    "radio":         0.24,
+    "flashlight":    0.22,
+}
+
+
+def _rects_overlap(a, b, eps=1e-6):
+    return not (a[2] <= b[0] + eps or b[2] <= a[0] + eps or a[3] <= b[1] + eps or b[3] <= a[1] + eps)
+
+
+def _assert_no_rect_overlaps(assigned):
+    items = list(assigned.items())
+    for idx_i, (ki, ri) in enumerate(items):
+        if not (0.0 <= ri[0] < ri[2] <= 1.0 and 0.0 <= ri[1] < ri[3] <= 1.0):
+            raise ValueError(f"Atlas rect for entry {ki} out of [0, 1] bounds: {ri}")
+        for kj, rj in items[idx_i + 1 :]:
+            if _rects_overlap(ri, rj):
+                raise ValueError(f"Atlas rect overlap detected between entry {ki} {ri} and entry {kj} {rj}")
+
+
+def _shelf_pack_weighted(indices, weights, margin=0.015, gap=0.012):
+    """
+    Deterministic zero-overlap weighted shelf packer inside [margin, 1-margin]^2.
+    Places largest items cleanly across top shelves and maximizes uniform scale
+    while keeping every tile near-square (no stretched slivers).
+    """
+    avail = 1.0 - 2.0 * margin
+    ordered = sorted(indices, key=lambda i: (-weights[i], i))
+    n = len(ordered)
+    if n == 0:
+        return {}
+    if n == 1:
+        return {ordered[0]: (margin, margin, 1.0 - margin, 1.0 - margin)}
+
+    def _try_pack(scale):
+        rows = []
+        cur_row = []
+        cur_w = 0.0
+        for idx in ordered:
+            tw = weights[idx] * scale
+            th = tw
+            need_w = tw if not cur_row else (cur_w + gap + tw)
+            if cur_row and need_w > avail + 1e-6:
+                rows.append((cur_row, cur_w, max(weights[k] * scale for k in cur_row)))
+                cur_row = [idx]
+                cur_w = tw
+            else:
+                cur_row.append(idx)
+                cur_w = need_w
+        if cur_row:
+            rows.append((cur_row, cur_w, max(weights[k] * scale for k in cur_row)))
+        total_h = sum(rh for _, _, rh in rows) + gap * max(0, len(rows) - 1)
+        if total_h <= avail + 1e-6 and all(rw <= avail + 1e-6 for _, rw, _ in rows):
+            return rows
+        return None
+
+    lo, hi = 0.05, 1.0
+    best_rows = None
+    best_scale = lo
+    for _ in range(28):
+        mid = 0.5 * (lo + hi)
+        cand = _try_pack(mid)
+        if cand is not None:
+            best_rows = cand
+            best_scale = mid
+            lo = mid
+        else:
+            hi = mid
+
+    if best_rows is None:
+        # Uniform fallback grid guaranteed zero-overlap
+        cols = max(1, int(math.ceil(math.sqrt(n))))
+        rows_cnt = max(1, int(math.ceil(n / float(cols))))
+        cw = (avail - gap * (cols - 1)) / cols
+        ch = (avail - gap * (rows_cnt - 1)) / rows_cnt
+        out = {}
+        for k, idx in enumerate(ordered):
+            cx = k % cols
+            cy = rows_cnt - 1 - (k // cols)
+            u0 = margin + cx * (cw + gap)
+            v0 = margin + cy * (ch + gap)
+            out[idx] = (round(u0, 5), round(v0, 5), round(u0 + cw, 5), round(v0 + ch, 5))
+        return out
+
+    # Stretch each row slightly in width/height to fill available square cleanly without overlap
+    total_raw_h = sum(rh for _, _, rh in best_rows)
+    usable_h = avail - gap * max(0, len(best_rows) - 1)
+    h_gain = max(1.0, min(1.22, usable_h / max(1e-5, total_raw_h)))
+
+    out = {}
+    cursor_top = 1.0 - margin
+    for r_items, raw_w, raw_h in best_rows:
+        rh = raw_h * h_gain
+        v1 = cursor_top
+        v0 = max(margin, v1 - rh)
+        # Distribute spare horizontal space proportionally across tiles in this row (capped gently)
+        sum_tw = sum(weights[k] * best_scale for k in r_items)
+        usable_w = avail - gap * max(0, len(r_items) - 1)
+        w_gain = max(1.0, usable_w / max(1e-5, sum_tw))
+        cursor_x = margin
+        for pos, idx in enumerate(r_items):
+            tw = weights[idx] * best_scale * w_gain
+            u0 = cursor_x
+            u1 = (1.0 - margin) if pos == len(r_items) - 1 else min(1.0 - margin, u0 + tw)
+            out[idx] = (round(u0, 5), round(v0, 5), round(u1, 5), round(v1, 5))
+            cursor_x = u1 + gap
+        cursor_top = v0 - gap
+    return out
+
 
 def _assign_atlas_rects(entries):
-    """Assigns guaranteed non-overlapping rectangles; uses deterministic defaults for known roles."""
-    used_rects = []
+    """
+    Assigns GUARANTEED zero-overlap atlas rectangles [u0, v0, u1, v1].
+    Preserves exact legacy Viktor/Zombie layout whenever all entries match unique
+    default roles with zero pair intersection (so char_v3_viktor_uv_cache.json stays
+    100% compatible!). Whenever any extra/Raider gear would overlap or be unassigned,
+    switches cleanly to the weighted zero-overlap shelf packer and asserts zero overlaps.
+    """
+    if not entries:
+        return {}
+
+    has_explicit = any(bool(e.get("atlas_rect")) for e in entries)
+    if not has_explicit:
+        # Fast path: preserve exact Viktor / Zombie legacy layout ONLY if zero collisions & all roles known
+        roles_seen = set()
+        legacy = {}
+        ok = True
+        for idx, entry in enumerate(entries):
+            role = entry.get("role")
+            if role not in _DEFAULT_ATLAS_RECTS or role in roles_seen:
+                ok = False
+                break
+            r = _DEFAULT_ATLAS_RECTS[role]
+            if any(_rects_overlap(r, existing) for existing in legacy.values()):
+                ok = False
+                break
+            roles_seen.add(role)
+            legacy[idx] = r
+        if ok:
+            _assert_no_rect_overlaps(legacy)
+            return legacy
+
+    # Explicit rects take priority; pack all remaining entries into clean zero-overlap layout
     assigned = {}
-    unassigned = []
+    remaining = []
     for idx, entry in enumerate(entries):
         if entry.get("atlas_rect"):
-            r = tuple(float(x) for x in entry["atlas_rect"])
-            assigned[idx] = r
-            used_rects.append(r)
-        elif entry.get("role") in _DEFAULT_ATLAS_RECTS and entry.get("role") not in {entries[k].get("role") for k in assigned}:
-            r = _DEFAULT_ATLAS_RECTS[entry["role"]]
-            assigned[idx] = r
-            used_rects.append(r)
+            assigned[idx] = tuple(float(x) for x in entry["atlas_rect"])
         else:
-            unassigned.append(idx)
+            remaining.append(idx)
 
-    if unassigned:
-        # Pack any extra/custom roles cleanly inside spare bottom-right grid cells
-        n = len(unassigned)
+    if not assigned:
+        weights = {
+            idx: float(_ATLAS_ROLE_WEIGHTS.get(str(entries[idx].get("role", "default")).lower(), 0.34))
+            for idx in remaining
+        }
+        assigned = _shelf_pack_weighted(remaining, weights, margin=0.015, gap=0.012)
+    elif remaining:
+        # Caller specified partial explicit rects: pack remaining items in free bottom-right strip or full fallback grid
+        n = len(remaining)
         cols = max(1, int(math.ceil(math.sqrt(n))))
-        rows = max(1, int(math.ceil(n / float(cols))))
-        free_rect = (0.695, 0.015, 0.985, 0.240)
-        fw = (free_rect[2] - free_rect[0]) / cols
-        fh = (free_rect[3] - free_rect[1]) / rows
-        pad = 0.006
-        for i, idx in enumerate(unassigned):
-            cx = i % cols
-            cy = i // cols
-            assigned[idx] = (
-                free_rect[0] + cx * fw + pad,
-                free_rect[1] + cy * fh + pad,
-                free_rect[0] + (cx + 1) * fw - pad,
-                free_rect[1] + (cy + 1) * fh - pad,
-            )
+        rows_cnt = max(1, int(math.ceil(n / float(cols))))
+        cand_free = (0.695, 0.015, 0.985, 0.240)
+        use_full = any(_rects_overlap(cand_free, r) for r in assigned.values())
+        if use_full:
+            # Find any collision-free slot via uniform full packer (keeps explicit only if non-overlapping)
+            weights = {
+                idx: float(_ATLAS_ROLE_WEIGHTS.get(str(entries[idx].get("role", "default")).lower(), 0.34))
+                for idx in range(len(entries))
+            }
+            assigned = _shelf_pack_weighted(list(range(len(entries))), weights, margin=0.015, gap=0.012)
+        else:
+            fw = (cand_free[2] - cand_free[0]) / cols
+            fh = (cand_free[3] - cand_free[1]) / rows_cnt
+            pad = 0.006
+            for i, idx in enumerate(remaining):
+                cx = i % cols
+                cy = i // cols
+                assigned[idx] = (
+                    cand_free[0] + cx * fw + pad,
+                    cand_free[1] + cy * fh + pad,
+                    cand_free[0] + (cx + 1) * fw - pad,
+                    cand_free[1] + (cy + 1) * fh - pad,
+                )
+
+    _assert_no_rect_overlaps(assigned)
     return assigned
 
 
@@ -1393,6 +1608,7 @@ def bake_character_outfit_atlas_v3(
     normal_samples=8,
     pad=0.004,
     zombie_weathering=None,
+    raider_weathering=None,
 ):
     """
     Consolidates all garments & gear meshes into ONE non-overlapping PBR UVAtlas:
@@ -1592,6 +1808,54 @@ def bake_character_outfit_atlas_v3(
             oil_m = _smoothstep_np(0.50 - 0.10 * oil_amt, 0.76, oil_fbm_m) * oil_amt * island_m
             smooth_out = np.clip(smooth_out * (1.0 - oil_m * 0.65) + 0.56 * (oil_m * 0.65), 0.08, 0.84)
             wear_dirt_mask = np.maximum(wear_dirt_mask, oil_m * 0.90)
+
+    # Optional Raider post-outbreak weathering: subtle dust/hem grime & light edge scuffs (NO zombie gore unless requested!)
+    if raider_weathering:
+        grime_amt = float(raider_weathering.get("grimeStrength", 0.36))
+        scuff_amt = float(raider_weathering.get("scuffStrength", 0.32))
+        blood_amt = float(raider_weathering.get("bloodSplatter", 0.0))
+        seed_r = int(raider_weathering.get("seed", 1409))
+
+        island_hi = np.clip(_upscale_scalar((ao_arr < 0.995).astype(np.float32), albedo_size), 0.0, 1.0)
+        island_m = (ao_arr < 0.995).astype(np.float32)
+
+        dust_fbm_hi = _tileable_fbm(albedo_size, seed=seed_r, octaves=(6, 12, 24, 48))
+        scuff_fbm_hi = _tileable_fbm(albedo_size, seed=seed_r + 19, octaves=(16, 32, 64))
+        yy_hi = np.mgrid[0:albedo_size, 0:albedo_size][0].astype(np.float32) / float(albedo_size)
+        hem_grad_hi = (0.30 + 0.70 * (1.0 - _smoothstep_np(0.14, 0.82, yy_hi))) * island_hi
+
+        dust_hi = _smoothstep_np(0.34, 0.84, dust_fbm_hi) * grime_amt * hem_grad_hi
+        scuff_hi = _smoothstep_np(0.52, 0.86, scuff_fbm_hi) * convex_hi * scuff_amt * island_hi
+
+        dust_col = np.array([0.048, 0.041, 0.032], dtype=np.float32)[None, None, :]
+        col_lin = col_lin * (1.0 - dust_hi[:, :, None] * 0.30) + dust_col * (dust_hi[:, :, None] * 0.30)
+        col_lin = col_lin * (1.0 + scuff_hi[:, :, None] * 0.22)
+
+        if blood_amt > 0.02:
+            b_macro_hi = _tileable_fbm(albedo_size, seed=seed_r + 31, octaves=(6, 12, 24))
+            b_thresh = 0.78 - 0.14 * min(1.0, blood_amt)
+            b_hi = _smoothstep_np(b_thresh, b_thresh + 0.10, b_macro_hi) * island_hi
+            dry_b_col = np.array([0.028, 0.004, 0.003], dtype=np.float32)[None, None, :]
+            col_lin = col_lin * (1.0 - b_hi[:, :, None] * 0.70) + dry_b_col * (b_hi[:, :, None] * 0.70)
+
+        # Gentle fabric fold & tactical seam relief boost
+        n_x = (norm_arr[:, :, 0] * 2.0 - 1.0) * 1.12
+        n_y = (norm_arr[:, :, 1] * 2.0 - 1.0) * 1.12
+        n_z = np.maximum(0.15, norm_arr[:, :, 2] * 2.0 - 1.0)
+        n_inv = 1.0 / np.sqrt(n_x * n_x + n_y * n_y + n_z * n_z + 1e-8)
+        norm_arr[:, :, 0] = n_x * n_inv * 0.5 + 0.5
+        norm_arr[:, :, 1] = n_y * n_inv * 0.5 + 0.5
+        norm_arr[:, :, 2] = n_z * n_inv * 0.5 + 0.5
+
+        dust_fbm_m = _tileable_fbm(map_size, seed=seed_r, octaves=(6, 12, 24, 48))
+        scuff_fbm_m = _tileable_fbm(map_size, seed=seed_r + 19, octaves=(16, 32, 64))
+        yy_m = np.mgrid[0:map_size, 0:map_size][0].astype(np.float32) / float(map_size)
+        hem_grad_m = (0.30 + 0.70 * (1.0 - _smoothstep_np(0.14, 0.82, yy_m))) * island_m
+        dust_m = _smoothstep_np(0.34, 0.84, dust_fbm_m) * grime_amt * hem_grad_m
+        scuff_m = _smoothstep_np(0.52, 0.86, scuff_fbm_m) * convex_m * scuff_amt * island_m
+        wear_dirt_mask = np.clip(np.maximum(wear_dirt_mask, np.maximum(dust_m * 0.65, scuff_m * 0.80)), 0.0, 1.0)
+        # Dust slightly mattes surfaces while keeping crisp leather/metal/rubber specular bands intact
+        smooth_out = np.clip(smooth_out * (1.0 - dust_m * 0.16) + scuff_m * 0.04, 0.08, 0.85)
 
     alb_out = np.ones((albedo_size, albedo_size, 4), dtype=np.float32)
     alb_out[:, :, :3] = _linear_to_srgb(col_lin)

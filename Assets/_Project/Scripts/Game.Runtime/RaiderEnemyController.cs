@@ -2970,6 +2970,9 @@ namespace ZSE.Game.Runtime
                     if (mat == null) continue;
                     string mn = mat.name;
                     if (mn.IndexOf("Skin", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        mn.IndexOf("Head", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        mn.IndexOf("Hair", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        mn.IndexOf("Lens", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         mn.IndexOf("Eye", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         mn.IndexOf("Weapon", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         mn.IndexOf("Gun", StringComparison.OrdinalIgnoreCase) >= 0 ||

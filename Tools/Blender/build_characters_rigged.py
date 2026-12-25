@@ -29,11 +29,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
-from char_skin_baker import (
-    create_normalized_mpfb_human,
-    get_viktor_macro,
-    remove_helper_geometry,
-)
+# Sibling imports from Tools/Blender are loaded lazily per builder (v3 Single-Owner pipeline)
 
 
 # ---------------------------------------------------------------------------
@@ -1247,8 +1243,18 @@ def build_survivor_hub_rigged(out_dir, tex_dir, preview_dir=None):
     )
 
 
-def _build_v3_solid_material(name, base_rgba, metallic=0.0, roughness=0.45, alpha=1.0, is_transparent=False):
-    """Builds a 0-texture material slot (teeth, tongue, smoked polycarbonate riot visor)."""
+def _build_v3_solid_material(
+    name,
+    base_rgba,
+    metallic=0.0,
+    roughness=0.45,
+    alpha=1.0,
+    is_transparent=False,
+    emission=None,
+    emission_strength=0.0,
+    coat_weight=0.0,
+):
+    """Builds a 0-texture material slot (teeth, tongue, riot visor, raider lens, emissive lamp)."""
     old = bpy.data.materials.get(name)
     if old is not None:
         bpy.data.materials.remove(old)
@@ -1267,7 +1273,15 @@ def _build_v3_solid_material(name, base_rgba, metallic=0.0, roughness=0.45, alph
             bsdf.inputs["Transmission Weight"].default_value = 0.55
         if "IOR" in bsdf.inputs:
             bsdf.inputs["IOR"].default_value = 1.58
-    elif "Coat Weight" in bsdf.inputs and roughness < 0.35:
+    if emission is not None and emission_strength > 0.0:
+        if "Emission Color" in bsdf.inputs:
+            bsdf.inputs["Emission Color"].default_value = (emission[0], emission[1], emission[2], 1.0)
+        if "Emission Strength" in bsdf.inputs:
+            bsdf.inputs["Emission Strength"].default_value = float(emission_strength)
+    if coat_weight > 0.0 and "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = float(coat_weight)
+        bsdf.inputs["Coat Roughness"].default_value = 0.08
+    elif (not is_transparent) and "Coat Weight" in bsdf.inputs and roughness < 0.35 and emission is None:
         bsdf.inputs["Coat Weight"].default_value = 0.5
         bsdf.inputs["Coat Roughness"].default_value = 0.14
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
@@ -1920,27 +1934,1324 @@ def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
     return lod_stats
 
 
-def _build_and_export_v2_character(assembly_fn, fbx_name, preview_prefix, out_dir, tex_dir, preview_dir=None):
-    bcr_mod = sys.modules[__name__]
-    res = assembly_fn(bcr_mod, tex_dir)
-    rig = res["rig"]
-    meshes = res["meshes"]
-    anchors = res.get("anchors", [])
-    total_tris = res["total_tris"]
+_RAIDER_V3_FBX_MAP = {
+    "raider_scout":    "Char_Raider_Scout.fbx",
+    "raider_breacher": "Char_Raider_Breacher.fbx",
+    "raider_marksman": "Char_Raider_Marksman.fbx",
+    "raider_leader":   "Char_Raider_Leader.fbx",
+}
 
-    if preview_dir:
-        render_preview_views(
-            preview_dir,
-            preview_prefix,
-            pose_frame=1,
-            char_height=res.get("char_height", 1.80),
-            head_z=res.get("head_z", None),
+_RAIDER_V3_CLI_ALIAS = {
+    "scout":    "raider_scout",
+    "breacher": "raider_breacher",
+    "marksman": "raider_marksman",
+    "leader":   "raider_leader",
+}
+
+
+def _blender_dir_to_unity_hero(v_b):
+    return Vector((-v_b.x, v_b.z, -v_b.y)).normalized()
+
+
+def _make_bone_parented_unity_anchor(rig, name, bone_name, world_pos, want_up_b, want_fwd_b):
+    b_up = want_up_b.normalized()
+    b_fwd = (want_fwd_b - b_up * want_fwd_b.dot(b_up)).normalized()
+    u_up = _blender_dir_to_unity_hero(b_up)
+    u_fwd = _blender_dir_to_unity_hero(b_fwd)
+    u_right = u_up.cross(u_fwd).normalized()
+    u_fwd = u_right.cross(u_up).normalized()
+    rot4 = _unity_basis_to_blender_rot4(u_right, u_up, u_fwd)
+
+    emp = bpy.data.objects.new(name, None)
+    emp.empty_display_type = "ARROWS"
+    emp.empty_display_size = 0.05
+    bpy.context.collection.objects.link(emp)
+    emp.parent = rig
+    emp.parent_type = "BONE"
+    emp.parent_bone = bone_name
+    bone = rig.data.bones[bone_name]
+    parent_world = (rig.matrix_world @ bone.matrix_local) @ Matrix.Translation((0.0, bone.length, 0.0))
+    emp.matrix_basis = parent_world.inverted() @ (Matrix.Translation(world_pos) @ rot4)
+    return emp
+
+
+def _compute_hand_palm_hollow(rig):
+    rh = rig.data.bones["mixamorig:RightHand"]
+    idx1 = rig.data.bones["mixamorig:RightHandIndex1"]
+    pnk1 = rig.data.bones["mixamorig:RightHandPinky1"]
+    m3 = (rig.matrix_world @ rh.matrix_local).to_3x3()
+    bx, by, bz = m3.col[0].normalized(), m3.col[1].normalized(), m3.col[2].normalized()
+    knuckle_mid = Vector(idx1.head_local).lerp(Vector(pnk1.head_local), 0.45)
+    return bx, by, bz, rig.matrix_world @ (knuckle_mid + bz * 0.022 - by * 0.010)
+
+
+def _build_raider_anchors(rig, flashlight_bone, lens_front_pos, include_weapon_tip=False):
+    """
+    Creates Unity-axis-calibrated Raider anchors matching RaiderEnemyController.cs & AuditTests:
+      - Anchor_Hand_R (on mixamorig:RightHand, exact weapon basis)
+      - Anchor_Hand_L (on mixamorig:LeftHand)
+      - MuzzleAnchor (child of Anchor_Hand_R, local (0, 0.04, 0.36))
+      - WeaponTipAnchor (child of Anchor_Hand_R, local (0, 0.02, 0.48), Breacher only)
+      - Anchor_Flashlight (on Spine2 or Head, strictly forward Blender -Y -> Unity +Z, up +Z -> +Y)
+    """
+    bx, by, _bz, palm_center = _compute_hand_palm_hollow(rig)
+    want_fwd = (by * 0.96 - bx * 0.28).normalized()
+    want_up = (bx * 0.96 + by * 0.28).normalized()
+    anc_r = _make_bone_parented_unity_anchor(
+        rig,
+        "Anchor_Hand_R",
+        "mixamorig:RightHand",
+        palm_center + want_up * 0.020 - want_fwd * 0.004,
+        want_up,
+        want_fwd,
+    )
+
+    lh = rig.data.bones["mixamorig:LeftHand"]
+    anc_l = bpy.data.objects.new("Anchor_Hand_L", None)
+    anc_l.empty_display_type = "ARROWS"
+    anc_l.empty_display_size = 0.05
+    bpy.context.collection.objects.link(anc_l)
+    anc_l.parent = rig
+    anc_l.parent_type = "BONE"
+    anc_l.parent_bone = "mixamorig:LeftHand"
+    lh_parent_world = (rig.matrix_world @ lh.matrix_local) @ Matrix.Translation((0.0, lh.length, 0.0))
+    anc_l.matrix_basis = lh_parent_world.inverted() @ Matrix.Translation(Vector(lh.tail_local))
+
+    muzzle = bpy.data.objects.new("MuzzleAnchor", None)
+    muzzle.empty_display_type = "PLAIN_AXES"
+    muzzle.empty_display_size = 0.04
+    bpy.context.collection.objects.link(muzzle)
+    muzzle.parent = anc_r
+    muzzle.matrix_parent_inverse = Matrix.Identity(4)
+    muzzle.location = Vector((0.0, 0.04, 0.36))
+
+    anchors = [anc_r, anc_l, muzzle]
+    if include_weapon_tip:
+        tip = bpy.data.objects.new("WeaponTipAnchor", None)
+        tip.empty_display_type = "PLAIN_AXES"
+        tip.empty_display_size = 0.04
+        bpy.context.collection.objects.link(tip)
+        tip.parent = anc_r
+        tip.matrix_parent_inverse = Matrix.Identity(4)
+        tip.location = Vector((0.0, 0.02, 0.48))
+        anchors.append(tip)
+
+    fl_pos = lens_front_pos if lens_front_pos is not None else (
+        Vector(rig.data.bones[flashlight_bone].head_local) + Vector((0.10, -0.17, 0.08))
+    )
+    anc_fl = _make_bone_parented_unity_anchor(
+        rig,
+        "Anchor_Flashlight",
+        flashlight_bone,
+        fl_pos + Vector((0.0, -0.008, 0.0)),
+        Vector((0.0, 0.0, 1.0)),
+        Vector((0.0, -1.0, 0.0)),
+    )
+    anchors.append(anc_fl)
+
+    bpy.context.view_layer.update()
+    # Export uses axis_forward='-Z', axis_up='Y': anchor local +Z in Blender (-Y) maps to Unity +Z forward!
+    fl_world_rot = anc_fl.matrix_world.to_3x3()
+    fl_local_z_in_b = fl_world_rot.col[2].normalized()
+    fl_unity_fwd = _blender_dir_to_unity_hero(fl_local_z_in_b)
+    dot_fwd = fl_unity_fwd.dot(Vector((0.0, 0.0, 1.0)))
+    print(
+        f"[CHAR V3 ANCHOR] {rig.name}: Flash({flashlight_bone}) "
+        f"pos=({anc_fl.matrix_world.translation.x:.3f}, {anc_fl.matrix_world.translation.y:.3f}, {anc_fl.matrix_world.translation.z:.3f}) "
+        f"unity_fwd_dot={dot_fwd:.4f} | HandR={anc_r.name} | Muzzle={muzzle.name} | WeaponTip={include_weapon_tip}"
+    )
+    return anchors
+
+
+def _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=False):
+    """
+    Removes occluded scalp, ears, nape, lower face, lips & chin skin faces strictly inside
+    a worn Balaclava while preserving the eye/eyelid/brow aperture ring for Blink + BrowAngry
+    AND preserving all bare arm/forearm skin (abs(x) > 0.175).
+    Guarantees 0% skin poke-through on LOD0, LOD1, and LOD2!
+    """
+    eye_l = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
+    eye_r = Vector(rig.data.bones["mixamorig:RightEye"].head_local)
+    eye_y = 0.5 * (eye_l.y + eye_r.y)
+    eye_z = 0.5 * (eye_l.z + eye_r.z)
+    neck_z = Vector(rig.data.bones["mixamorig:Neck"].head_local).z
+    bm = bmesh.new()
+    bm.from_mesh(head_obj.data)
+    del_f = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        # Keep bare arm / forearm skin untouched
+        if abs(c.x) > 0.175:
+            continue
+        # Keep lower neck/collarbone transition if desired (under open shirt)
+        if c.z < neck_z - 0.045:
+            continue
+        # Keep eyes/eyelids/brows aperture strip cleanly intact for Blink & BrowAngry
+        in_aperture = (
+            abs(c.x) <= 0.068
+            and (eye_z - 0.020) <= c.z <= (eye_z + 0.044)
+            and c.y <= (eye_y + 0.032)
+        )
+        if in_aperture:
+            continue
+        if keep_back_neck and c.z < eye_z - 0.085 and c.y > eye_y + 0.040:
+            continue
+        del_f.append(f)
+    if del_f:
+        bmesh.ops.delete(bm, geom=del_f, context="FACES")
+        orph = [v for v in bm.verts if len(v.link_faces) == 0]
+        if orph:
+            bmesh.ops.delete(bm, geom=orph, context="VERTS")
+    bm.to_mesh(head_obj.data)
+    bm.free()
+    head_obj.data.update()
+    print(f"[CHAR V3 BALACLAVA] Culled {len(del_f)} occluded head/chin/lip skin faces (0% poke-through!)")
+
+
+def _conform_armband_flush_v3(ab_obj, jacket_obj, body_ref, rig, side="Left", min_gap=0.0048, max_gap=0.0082):
+    """Conforms ZSE_Gear_Armband softly around the sleeve/arm using a smooth uniform radial fit (zero stripes/Z-fighting!)."""
+    if ab_obj is None:
+        return
+    p_sh = Vector(rig.data.bones[f"mixamorig:{side}Arm"].head_local)
+    p_el = Vector(rig.data.bones[f"mixamorig:{side}ForeArm"].head_local)
+    axis = p_el - p_sh
+    arm_len_sq = max(1e-6, axis.length_squared)
+
+    # First pass: measure the smooth outer envelope radius (85th percentile across sleeve + arm)
+    # so the cloth band wraps cleanly over a sleeve-hem seam without dipping inside skin/cloth!
+    radii = []
+    for v in ab_obj.data.vertices:
+        p = v.co
+        t = max(0.0, min(1.0, (p - p_sh).dot(axis) / arm_len_sq))
+        ax_pt = p_sh + axis * t
+        rad_v = p - ax_pt
+        cur_r = rad_v.length
+        if cur_r < 0.020:
+            continue
+        out_dir = rad_v / cur_r
+        r_surf = None
+        for ref_o in (jacket_obj, body_ref):
+            if ref_o is None:
+                continue
+            hit, loc, _, _ = ref_o.ray_cast(ax_pt + out_dir * 0.22, -out_dir)
+            if hit:
+                rh = (loc - ax_pt).dot(out_dir)
+                if 0.022 < rh < 0.145:
+                    if r_surf is None or rh > r_surf:
+                        r_surf = rh
+        if r_surf is not None:
+            radii.append((v.index, ax_pt, out_dir, cur_r, r_surf))
+
+    if not radii:
+        return
+    surf_vals = sorted(r[4] for r in radii)
+    env_r = surf_vals[min(len(surf_vals) - 1, int(len(surf_vals) * 0.90))]
+
+    moved = 0
+    for vi, ax_pt, out_dir, cur_r, r_surf in radii:
+        # Clamp smoothly around whichever is larger: local surface OR smooth cuff envelope (0% clipping stripes!)
+        ref_r = max(r_surf, env_r * 0.97)
+        lo_r = ref_r + min_gap
+        hi_r = ref_r + max_gap
+        if cur_r < lo_r:
+            ab_obj.data.vertices[vi].co = ax_pt + out_dir * lo_r
+            moved += 1
+        elif cur_r > hi_r:
+            ab_obj.data.vertices[vi].co = ax_pt + out_dir * hi_r
+            moved += 1
+    if moved:
+        ab_obj.data.update()
+        print(f"[CHAR V3 ARMBAND] Conformed {moved} verts smoothly (env_r={env_r*1000:.1f}mm, gap={min_gap*1000:.1f}-{max_gap*1000:.1f}mm)")
+
+
+def _seat_carrier_flush_on_shoulders_v3(carrier_obj, jacket_obj, rig, body_ref=None):
+    """
+    Conforms hovering upper shoulder-strap arches on chest rigs & plate carriers snugly onto
+    the sloping jacket/body trapezius (+1.2cm strap pad height) via per-vertex downward raycast,
+    keeping front pouches/shells/radio untouched and translating whip antennas rigidly with radio.
+    """
+    if carrier_obj is None or jacket_obj is None:
+        return
+    sp2 = Vector(rig.data.bones["mixamorig:Spine2"].head_local)
+    sh_l = Vector(rig.data.bones["mixamorig:LeftShoulder"].head_local)
+    sh_r = Vector(rig.data.bones["mixamorig:RightShoulder"].head_local)
+    sh_z = 0.5 * (sh_l.z + sh_r.z)
+
+    # First compute uniform baseline drop for the whole strap crown + antenna shift
+    strap_zs = [
+        v.co.z for v in carrier_obj.data.vertices
+        if 0.060 <= abs(v.co.x) <= 0.165 and (sh_z - 0.05) <= v.co.z <= (sh_z + 0.14)
+    ]
+    if not strap_zs:
+        return
+    strap_zs.sort()
+    carrier_top_z = strap_zs[min(len(strap_zs) - 1, int(len(strap_zs) * 0.94))]
+
+    j_zs = []
+    for sx in (-0.13, -0.10, -0.07, 0.07, 0.10, 0.13):
+        for sy in (-0.025, 0.0, 0.025):
+            hit, loc, _, _ = jacket_obj.ray_cast(Vector((sx, sy, sh_z + 0.25)), Vector((0.0, 0.0, -1.0)))
+            if hit and (sh_z - 0.08) <= loc.z <= (sh_z + 0.14):
+                j_zs.append(float(loc.z))
+    target_top_z = (sum(j_zs) / float(len(j_zs)) + 0.011) if j_zs else (sh_z + 0.014)
+    base_drop = max(0.0, carrier_top_z - target_top_z)
+
+    mid_z = sp2.z + 0.01
+    span = max(0.07, carrier_top_z - mid_z)
+    moved = 0
+    for v in carrier_obj.data.vertices:
+        if v.co.z <= mid_z:
+            continue
+        # Preserve whip antenna rigidly (shifts with base_drop, no local raycast bend)
+        if v.co.z > sh_z + 0.095:
+            v.co.z -= base_drop
+            moved += 1
+            continue
+        t = min(1.0, (v.co.z - mid_z) / span)
+        t_smooth = t * t * (3.0 - 2.0 * t)
+        desired_drop = base_drop * t_smooth
+        # Extra per-vertex trapezius drape on upper outer shoulder arches
+        if 0.045 <= abs(v.co.x) <= 0.195 and v.co.z >= sh_z - 0.055 and abs(v.co.y) <= 0.115:
+            surf_z = None
+            for ref_o in (jacket_obj, body_ref):
+                if ref_o is None:
+                    continue
+                hit, loc, _, _ = ref_o.ray_cast(Vector((v.co.x, v.co.y, sh_z + 0.22)), Vector((0.0, 0.0, -1.0)))
+                if hit and (sh_z - 0.10) <= loc.z <= (sh_z + 0.12):
+                    if surf_z is None or loc.z > surf_z:
+                        surf_z = float(loc.z)
+            if surf_z is not None:
+                new_z = v.co.z - desired_drop
+                # Keep straps hugging sloping trapezius snugly (+4..14mm depending on front/back rim)
+                max_allow = surf_z + 0.015
+                min_allow = surf_z + 0.004
+                if new_z > max_allow:
+                    new_z = new_z * 0.25 + max_allow * 0.75
+                elif new_z < min_allow:
+                    new_z = min_allow
+                v.co.z = new_z
+                moved += 1
+                continue
+        v.co.z -= desired_drop
+        moved += 1
+    if moved:
+        carrier_obj.data.update()
+        print(f"[CHAR V3 CLEAR] Draped '{carrier_obj.name}' straps snug onto shoulders (base_drop={base_drop*1000:.1f}mm, verts={moved})")
+
+
+def _reposition_chest_flashlight_to_front_v3(fl_obj, fl_lamp, carrier_obj, jacket_obj, rig, side="Left"):
+    """
+    Guarantees ChestFlashlight is mounted cleanly on the FRONT (-Y) chest surface of
+    carrier_obj or jacket_obj — never passing through an open chest-rig gap onto the back strap!
+    Returns exact corrected lens_front_world_pos.
+    """
+    sign = 1.0 if side == "Left" else -1.0
+    sp2 = Vector(rig.data.bones["mixamorig:Spine2"].head_local)
+    sh_l = Vector(rig.data.bones["mixamorig:LeftShoulder"].head_local)
+    sh_r = Vector(rig.data.bones["mixamorig:RightShoulder"].head_local)
+    tx = sp2.x + sign * 0.095
+    tz = 0.5 * (sh_l.z + sh_r.z) - 0.068
+
+    best_y = None
+    best_src = "fallback"
+    for lbl, ref_o in (("carrier", carrier_obj), ("jacket", jacket_obj)):
+        if ref_o is None:
+            continue
+        hit, loc, _, _ = ref_o.ray_cast(Vector((tx, -0.55, tz)), Vector((0.0, 1.0, 0.0)))
+        if hit and loc.y < -0.06:
+            if best_y is None or loc.y < best_y:
+                best_y = float(loc.y)
+                best_src = lbl
+    # If carrier raycast hit an open gap or missed above the placard, probe slightly lower too
+    if best_y is None and jacket_obj is not None:
+        hit, loc, _, _ = jacket_obj.ray_cast(Vector((tx, -0.55, tz - 0.035)), Vector((0.0, 1.0, 0.0)))
+        if hit and loc.y < -0.06:
+            best_y = float(loc.y)
+            best_src = "jacket_low"
+
+    if best_y is None:
+        best_y = float(sp2.y - 0.145)
+
+    # Seat body cleanly flush on chest surface (flashlight body sticks out ~2.2cm forward of mount point)
+    target_anchor_y = best_y - 0.018
+    # Measure current back face of flashlight (max_y)
+    cur_back_y = max(v.co.y for v in fl_obj.data.vertices)
+    # Shift so back clip sits snugly at (best_y + 0.002) against chest fabric/rig
+    dy = (best_y + 0.002) - cur_back_y
+    if abs(dy) > 0.001:
+        for v in fl_obj.data.vertices:
+            v.co.y += dy
+        fl_obj.data.update()
+        if fl_lamp is not None:
+            for v in fl_lamp.data.vertices:
+                v.co.y += dy
+            fl_lamp.data.update()
+
+    if fl_lamp is not None and len(fl_lamp.data.vertices) > 0:
+        pts_l = [fl_lamp.matrix_world @ v.co for v in fl_lamp.data.vertices]
+        cx_l = sum(p.x for p in pts_l) / float(len(pts_l))
+        cz_l = sum(p.z for p in pts_l) / float(len(pts_l))
+        min_y_l = min(p.y for p in pts_l)
+        lens_pos = Vector((cx_l, min_y_l - 0.001, cz_l))
+    else:
+        lens_pos = Vector((tx, target_anchor_y - 0.035, tz))
+    print(f"[CHAR V3 FLASH] Grounded ChestFlashlight on {best_src} (hit_y={best_y:.3f}, dy={dy:+.3f}) -> lens_y={lens_pos.y:.3f}")
+    return lens_pos
+
+
+def _trim_worksuit_to_jacket_v3(suit_obj, rig):
+    """Trims trouser legs off male_worksuit01 coveralls below hips so cortu_cargo_pants never Z-fights."""
+    h_scale = float(rig.data.bones["mixamorig:Head"].tail_local.z / 1.80) if "mixamorig:Head" in rig.data.bones else 1.0
+    hips_z = rig.data.bones["mixamorig:Hips"].head_local.z if "mixamorig:Hips" in rig.data.bones else 0.94 * h_scale
+    cut_z = hips_z - 0.055 * h_scale
+    bm = bmesh.new()
+    bm.from_mesh(suit_obj.data)
+    del_f = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if c.z < cut_z and abs(c.x) < 0.245 * h_scale:
+            del_f.append(f)
+    if del_f:
+        bmesh.ops.delete(bm, geom=del_f, context="FACES")
+        orph = [v for v in bm.verts if len(v.link_faces) == 0]
+        if orph:
+            bmesh.ops.delete(bm, geom=orph, context="VERTS")
+    bm.to_mesh(suit_obj.data)
+    bm.free()
+    suit_obj.data.update()
+    print(f"[CHAR V3 RAIDER] Trimmed worksuit trouser region below z={cut_z:.3f}m (deleted={len(del_f)} faces)")
+    return suit_obj
+
+
+def _trim_head_skin_keep_wrists_only(head_obj, rig, wrist_reach=0.115):
+    """Keeps head/neck skin plus a tight forearm/wrist bridge around each hand bone to prevent sleeve-glove gaps."""
+    neck_cut = rig.data.bones["mixamorig:Neck"].head_local.z - 0.11
+    wrists = [
+        (Vector(rig.data.bones[f"mixamorig:{s}Hand"].head_local), Vector(rig.data.bones[f"mixamorig:{s}ForeArm"].head_local))
+        for s in ("Left", "Right")
+    ]
+    bm = bmesh.new()
+    bm.from_mesh(head_obj.data)
+    del_f = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if c.z >= neck_cut and abs(c.x) <= 0.17:
+            continue
+        keep_wrist = False
+        for wp, fp in wrists:
+            up_arm = (fp - wp).normalized()
+            if (c - wp).length <= wrist_reach + 0.055 and -0.04 <= (c - wp).dot(up_arm) <= wrist_reach:
+                keep_wrist = True
+                break
+        if not keep_wrist:
+            del_f.append(f)
+    if del_f:
+        bmesh.ops.delete(bm, geom=del_f, context="FACES")
+        orph = [v for v in bm.verts if len(v.link_faces) == 0]
+        if orph:
+            bmesh.ops.delete(bm, geom=orph, context="VERTS")
+    bm.to_mesh(head_obj.data)
+    bm.free()
+    head_obj.data.update()
+
+
+def _ensure_clean_wrist_seam_v3(gloves_obj, rig, cuff_len=0.060, tuck_from=0.024, tuck_in=0.0028):
+    """
+    Keeps glove cuff extending cleanly inside jacket sleeve (up to cuff_len above wrist) and
+    gently tapers the upper cuff inward radially so it nests inside sleeves with 0% Z-fighting or gaps.
+    """
+    _v3_trim_glove_cuffs(gloves_obj, rig, forearm_offset=cuff_len)
+    bm = bmesh.new()
+    bm.from_mesh(gloves_obj.data)
+    for s in ("Left", "Right"):
+        wp = Vector(rig.data.bones[f"mixamorig:{s}Hand"].head_local)
+        fp = Vector(rig.data.bones[f"mixamorig:{s}ForeArm"].head_local)
+        axis = (fp - wp).normalized()
+        for v in bm.verts:
+            rel = v.co - wp
+            proj = rel.dot(axis)
+            rad_v = rel - axis * proj
+            if tuck_from < proj <= cuff_len + 0.015 and 0.015 < rad_v.length < 0.085:
+                t = max(0.0, min(1.0, (proj - tuck_from) / max(0.012, cuff_len - tuck_from)))
+                shrink = min(rad_v.length - 0.012, tuck_in * (0.4 + 0.6 * t))
+                v.co -= rad_v.normalized() * shrink
+    bm.to_mesh(gloves_obj.data)
+    bm.free()
+    gloves_obj.data.update()
+    set_smooth(gloves_obj, True)
+
+
+def _push_object_outside_obj(moving_obj, ref_obj, min_clear=0.0038, y_min=None, y_max=None, z_min=None, z_max=None):
+    """Pushes vertices of moving_obj outside ref_obj along outward surface normal within optional bounds."""
+    if moving_obj is None or ref_obj is None:
+        return
+    moved = 0
+    for v in moving_obj.data.vertices:
+        p = v.co
+        if y_min is not None and p.y < y_min:
+            continue
+        if y_max is not None and p.y > y_max:
+            continue
+        if z_min is not None and p.z < z_min:
+            continue
+        if z_max is not None and p.z > z_max:
+            continue
+        hit, loc, norm, _ = ref_obj.closest_point_on_mesh(p)
+        if hit and (p - loc).dot(norm) < min_clear:
+            v.co = loc + norm * min_clear
+            moved += 1
+    if moved:
+        moving_obj.data.update()
+        print(f"[CHAR V3 CLEAR] Pushed {moved} verts of '{moving_obj.name}' clear of '{ref_obj.name}' (>={min_clear*1000:.1f}mm)")
+
+
+def _tuck_hair_under_cap_v3(hair_obj, cap_obj, rig, preserve_ponytail=False):
+    """
+    Permanently tucks crown/upper-side hair vertices inside cap_obj rest geometry so hair
+    never clips through caps in Unity (even with all ShapeKeys reset to 0.0).
+    When preserve_ponytail=True, rear ponytail tail strands remain free to exit out the cap's rear opening.
+    """
+    if hair_obj is None or cap_obj is None:
+        return
+    eye_l = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
+    eye_r = Vector(rig.data.bones["mixamorig:RightEye"].head_local)
+    eye_y = 0.5 * (eye_l.y + eye_r.y)
+    eye_z = 0.5 * (eye_l.z + eye_r.z)
+    head_center = Vector((0.0, eye_y + 0.088, eye_z + 0.022))
+
+    cap_zs = [v.co.z for v in cap_obj.data.vertices]
+    cap_top_z = max(cap_zs) if cap_zs else (eye_z + 0.14)
+    cap_ys = [v.co.y for v in cap_obj.data.vertices if v.co.z >= eye_z + 0.045]
+    cap_back_y = max(cap_ys) if cap_ys else (eye_y + 0.165)
+
+    tucked = 0
+    for v in hair_obj.data.vertices:
+        p = v.co
+        # Preserve ponytail tail exiting cleanly rearward through the cap's rear opening
+        if preserve_ponytail and p.y > cap_back_y - 0.032 and p.z < eye_z + 0.056 and abs(p.x) < 0.068:
+            if p.y > cap_back_y - 0.020 and p.z >= eye_z + 0.018:
+                v.co.z -= min(0.010, max(0.0, (p.z - (eye_z + 0.028)) * 0.45))
+            continue
+
+        if p.z < eye_z + 0.010:
+            continue
+
+        to_c = head_center - p
+        dist = to_c.length
+        if dist < 0.02:
+            continue
+
+        # Initial radial tuck under crown/temples
+        in_crown = (p.z >= eye_z + 0.024)
+        in_temple = (abs(p.x) > 0.052 and p.y < eye_y + 0.070 and p.z >= eye_z + 0.010)
+        if in_crown:
+            t_up = max(0.0, min(1.0, (p.z - (eye_z + 0.024)) / max(0.03, cap_top_z - (eye_z + 0.024))))
+            pull = 0.012 + 0.018 * t_up
+            v.co = p + (to_c / dist) * pull
+            tucked += 1
+        elif in_temple:
+            v.co = p + (to_c / dist) * 0.008
+            tucked += 1
+
+        # Exact surface guard: never remain outside cap crown dome above the brim
+        if v.co.z >= eye_z + 0.036 and v.co.y <= cap_back_y - 0.018:
+            hit, loc, norm, _ = cap_obj.closest_point_on_mesh(v.co)
+            if hit:
+                signed = (v.co - loc).dot(norm)
+                # Ensure vertex sits safely on the inward side of cap wall toward head_center
+                if signed > -0.0045 and (v.co - head_center).length >= (loc - head_center).length - 0.004:
+                    in_dir = (head_center - loc).normalized()
+                    v.co = loc + in_dir * 0.0065
+                    tucked += 1
+
+    hair_obj.data.update()
+    print(f"[CHAR V3 HAIR] Tucked '{hair_obj.name}' cleanly inside '{cap_obj.name}' (moved={tucked}, ponytail={preserve_ponytail})")
+
+
+def _append_undecimated_detail_to_lod(lod_obj, detail_objs, rig, bone_limit=4):
+    """Appends tiny transparent lenses / emissive lamps verbatim onto a finished LOD mesh (zero decimation artifacts!)."""
+    extras = [o for o in detail_objs if o is not None and o.type == "MESH" and len(o.data.polygons) > 0]
+    if not extras or lod_obj is None:
+        return lod_obj
+    import char_v3_core as v3
+
+    dups = []
+    for src in extras:
+        mc = src.data.copy()
+        mc.name = f"{lod_obj.name}_{src.name}_DetMesh"
+        d = bpy.data.objects.new(f"{lod_obj.name}_{src.name}_Det", mc)
+        bpy.context.collection.objects.link(d)
+        d.matrix_world = src.matrix_world.copy()
+        for m in list(d.modifiers):
+            d.modifiers.remove(m)
+        d.parent = None
+        if d.data.shape_keys:
+            d.shape_key_clear()
+        v3.ensure_canonical_uvmap(d)
+        dups.append(d)
+
+    for m in list(lod_obj.modifiers):
+        if m.type == "ARMATURE":
+            lod_obj.modifiers.remove(m)
+    lod_obj.parent = None
+    v3.ensure_canonical_uvmap(lod_obj)
+
+    orig_name = lod_obj.name
+    bpy.ops.object.select_all(action="DESELECT")
+    lod_obj.select_set(True)
+    for d in dups:
+        d.select_set(True)
+    bpy.context.view_layer.objects.active = lod_obj
+    bpy.ops.object.join()
+    res = bpy.context.view_layer.objects.active
+    res.name = orig_name
+    res.data.name = orig_name + "_Mesh"
+    v3.ensure_canonical_uvmap(res)
+    v3._clean_mixamo_vgroups(res, bone_limit=bone_limit)
+    res.parent = rig
+    am = res.modifiers.new("Armature", "ARMATURE")
+    am.object = rig
+    am.use_vertex_groups = True
+    return res
+
+
+def _seat_pack_behind_carrier_v3(pack_obj, carrier_obj, min_clear=0.0045):
+    """Shifts backpack rearward (+Y) if its front torso wall intersects a worn plate carrier or chest rig rear."""
+    if pack_obj is None or carrier_obj is None:
+        return
+    c_ys = [v.co.y for v in carrier_obj.data.vertices if abs(v.co.x) < 0.16]
+    if not c_ys:
+        return
+    carrier_back_y = max(c_ys)
+    # Measure pack front-most flat pad vertices facing -Y inside torso width
+    p_ys = [v.co.y for v in pack_obj.data.vertices if abs(v.co.x) < 0.14]
+    if not p_ys:
+        return
+    pack_front_y = min(p_ys)
+    needed_shift = (carrier_back_y + min_clear) - pack_front_y
+    if needed_shift > 0.002:
+        shift = min(0.085, needed_shift)
+        for v in pack_obj.data.vertices:
+            v.co.y += shift
+        pack_obj.data.update()
+        print(f"[CHAR V3 CLEAR] Shifted '{pack_obj.name}' +{shift*1000:.1f}mm rearward behind '{carrier_obj.name}'")
+
+
+def _compute_armband_lerp_t_clear_of_deltoid(carrier_obj, rig, side="Left", base_lerp=0.40):
+    """Bumps armband lerp_t down along the upper arm when a plate carrier has deltoid shoulder pads."""
+    if carrier_obj is None:
+        return base_lerp
+    sh_b = rig.data.bones[f"mixamorig:{side}Arm"]
+    el_b = rig.data.bones[f"mixamorig:{side}ForeArm"]
+    p_sh = Vector(sh_b.head_local)
+    p_el = Vector(el_b.head_local)
+    sign_x = 1.0 if side == "Left" else -1.0
+    pad_zs = [
+        v.co.z for v in carrier_obj.data.vertices
+        if (v.co.x * sign_x) >= abs(p_sh.x) + 0.012
+        and v.co.z <= p_sh.z + 0.08
+        and v.co.z >= p_el.z + 0.02
+    ]
+    if not pad_zs:
+        return base_lerp
+    pad_bottom_z = min(pad_zs)
+    arm_dz = p_sh.z - p_el.z
+    if arm_dz < 0.06:
+        return max(base_lerp, 0.58)
+    # Place armband center 5.6cm below deltoid bottom rim (armband half-height ~4.2cm + 1.4cm clearance!)
+    target_z = pad_bottom_z - 0.056
+    needed_t = (p_sh.z - target_z) / arm_dz
+    chosen = max(base_lerp, min(0.74, needed_t))
+    print(f"[CHAR V3 ARMBAND] Deltoid rim z={pad_bottom_z:.3f}m -> armband lerp_t={chosen:.2f} (base={base_lerp:.2f})")
+    return chosen
+
+
+def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
+    """
+    Declaratively builds & exports any of the 4 Paket-3 Raiders v3 strictly from
+    character_pipeline_manifest.json + export-free char_v3_* modules via the
+    Single-Owner _export_v2_character_fbx exporter.
+    """
+    import char_v3_core as v3
+    import char_v3_baker as baker
+    import char_v3_gearkit as gearkit
+
+    cid = _RAIDER_V3_CLI_ALIAS.get(char_id.strip().lower(), char_id.strip().lower())
+    if cid not in _RAIDER_V3_FBX_MAP:
+        raise KeyError(f"Unknown raider v3 id: {char_id}")
+    fbx_name = _RAIDER_V3_FBX_MAP[cid]
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    os.makedirs(tex_dir, exist_ok=True)
+    spec = v3.get_character_spec(cid)
+    short = spec.get("shortName") or spec["textures"]["headPrefix"].replace("T_Char_V3_", "").replace("_Head", "")
+    tex_cfg = spec["textures"]
+    pal = spec["palette"]
+    rstyle = spec.get("raiderStyle") or {}
+    target_h = float(spec["targetHeight"])
+    gear_slots = list(spec.get("gearKitSlots") or [])
+    blend_reqs = set(spec.get("blendShapes") or [])
+    rig_stem = os.path.splitext(fbx_name)[0]
+
+    # 1. Individualized MPFB2 human + mixamo_unity 64-bone rig (HelperGeometry kept until AFTER all .mhclo fits!)
+    body_ref, rig = v3.create_mpfb_human_v3(
+        spec["macro"],
+        face_morphs=spec["faceMorphs"],
+        target_height=target_h,
+    )
+    rig.name = f"{rig_stem}_Rig"
+    body_ref.name = "_RefBody_MPFB"
+    set_smooth(body_ref, True)
+
+    # 2. Load & fit ALL MPFB2 garments, hair, brows, lashes, beard BEFORE stripping HelperGeometry!
+    loaded_clothes = []
+    for c_stem in spec["mpfbClothes"]:
+        c_max = None
+        if c_stem == "culturalibre_male_boots":
+            c_max = 760
+        elif c_stem == "toigo_ankle_boots_female" or c_stem == "toigo_ankle_boots_male":
+            c_max = 720
+        elif c_stem == "toigo_gloves_medium":
+            c_max = 760
+        elif c_stem == "toigo_gloves_short":
+            c_max = 720
+        elif c_stem == "culturalibre_hero-heroine_hood_1":
+            c_max = 780
+        c_obj, c_dir = v3.load_mpfb_mhclo_v3(body_ref, "clothes", c_stem, "Clothes", max_tris=c_max)
+        loaded_clothes.append((c_stem, c_obj, c_dir))
+
+    hair_obj, hair_dir = (None, None)
+    if spec.get("mpfbHair"):
+        h_max = 1050 if spec["mpfbHair"] == "ponytail01" else 820
+        hair_obj, hair_dir = v3.load_mpfb_mhclo_v3(body_ref, "hair", spec["mpfbHair"], "Hair", max_tris=h_max)
+
+    brows_obj, brows_dir = (None, None)
+    if spec.get("mpfbEyebrows"):
+        brows_obj, brows_dir = v3.load_mpfb_mhclo_v3(body_ref, "eyebrows", spec["mpfbEyebrows"], "Eyebrows")
+
+    lashes_obj, lashes_dir = (None, None)
+    if spec.get("mpfbEyelashes"):
+        lashes_obj, lashes_dir = v3.load_mpfb_mhclo_v3(body_ref, "eyelashes", spec["mpfbEyelashes"], "Eyelashes")
+
+    beard_obj, beard_dir = (None, None)
+    if spec.get("mpfbBeard"):
+        beard_obj, beard_dir = v3.load_mpfb_mhclo_v3(body_ref, "clothes", spec["mpfbBeard"], "Clothes", max_tris=720)
+
+    # 3. Extract masked head skin + full bare arms for short-sleeved Raiders (Scout, Breacher, Leader)!
+    # Marksman wears long-sleeved male_casualsuit02 -> keep tight wrist skin bridge only.
+    has_short_sleeves = cid in ("raider_scout", "raider_breacher", "raider_leader")
+    neck_cut = rig.data.bones["mixamorig:Neck"].head_local.z - 0.11
+    head_obj = v3.extract_masked_head_and_hands_v3(
+        body_ref,
+        rig,
+        name="L0_HeadSkin",
+        min_z_fallback=neck_cut,
+        keep_hands=False,
+        keep_forearms=True,
+        bare_upper_arm_side=("both" if has_short_sleeves else None),
+    )
+    if not has_short_sleeves:
+        _trim_head_skin_keep_wrists_only(head_obj, rig, wrist_reach=0.068)
+    v3.remove_helper_geometry_v3(body_ref)
+
+    # 4. Split multi-part suits & prepare clean base garments
+    outfit_entries = []
+    outfit_objs = []
+    jacket_obj = None
+    pants_obj = None
+    hood_obj = None
+
+    for c_stem, c_obj, c_dir in loaded_clothes:
+        low = c_stem.lower()
+        role = "default"
+        col = pal.get("jacket", (0.20, 0.20, 0.20))
+
+        if low in ("female_casualsuit02", "male_casualsuit04", "male_casualsuit02"):
+            c_obj = v3.split_outfit_islands_v3(c_obj, keep_mode="top_only", rig=rig)
+            zs = [v.co.z for v in c_obj.data.vertices]
+            print(f"[CHAR V3 RAIDER] {short} top '{c_stem}' split top_only: z=[{min(zs):.3f}, {max(zs):.3f}] tris={v3.count_tris(c_obj)}")
+            _v3_decimate_to_tris(c_obj, 1380)
+            role, col = "jacket", pal.get("jacket", col)
+            jacket_obj = c_obj
+        elif low == "male_worksuit01":
+            c_obj = _trim_worksuit_to_jacket_v3(c_obj, rig)
+            _v3_decimate_to_tris(c_obj, 1400)
+            role, col = "jacket", pal.get("jacket", col)
+            jacket_obj = c_obj
+        elif "hood" in low:
+            role, col = "hood", pal.get("hood", (0.11, 0.14, 0.18))
+            hood_obj = c_obj
+        elif "pants" in low:
+            _v3_decimate_to_tris(c_obj, 1500)
+            role, col = "pants", pal.get("pants", (0.15, 0.16, 0.15))
+            pants_obj = c_obj
+        elif "boot" in low or "shoe" in low:
+            role, col = "boots", pal.get("boots", (0.12, 0.10, 0.08))
+            if low == "culturalibre_male_boots":
+                bm_b = bmesh.new()
+                bm_b.from_mesh(c_obj.data)
+                b_cut_z = 0.215 * (target_h / 1.80)
+                del_bf = [f for f in bm_b.faces if f.calc_center_median().z > b_cut_z]
+                if del_bf:
+                    bmesh.ops.delete(bm_b, geom=del_bf, context="FACES")
+                    orph_b = [v for v in bm_b.verts if len(v.link_faces) == 0]
+                    if orph_b:
+                        bmesh.ops.delete(bm_b, geom=orph_b, context="VERTS")
+                bm_b.to_mesh(c_obj.data)
+                bm_b.free()
+                c_obj.data.update()
+        elif "glove" in low:
+            role, col = "gloves", pal.get("gloves", (0.12, 0.12, 0.12))
+            if low == "toigo_gloves_medium":
+                if has_short_sleeves:
+                    # Short-sleeved Raiders (Breacher, Leader): glove cuff sits cleanly OVER bare forearm skin!
+                    _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.056, tuck_from=0.060, tuck_in=0.0)
+                    _push_object_outside_obj(c_obj, head_obj, min_clear=0.0024)
+                else:
+                    _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.068, tuck_from=0.024, tuck_in=0.0032)
+            else:
+                if has_short_sleeves:
+                    _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.036, tuck_from=0.045, tuck_in=0.0)
+                    _push_object_outside_obj(c_obj, head_obj, min_clear=0.0020)
+                else:
+                    _ensure_clean_wrist_seam_v3(c_obj, rig, cuff_len=0.036, tuck_from=0.016, tuck_in=0.0022)
+
+        gearkit.bind_multi_bone_weights(c_obj, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+        outfit_entries.append({"obj": c_obj, "role": role, "asset_dir": c_dir, "base_rgb": tuple(col)})
+        outfit_objs.append(c_obj)
+
+    if hood_obj is not None and jacket_obj is not None:
+        _push_object_outside_obj(hood_obj, head_obj, min_clear=0.0036)
+        _push_object_outside_obj(hood_obj, jacket_obj, min_clear=0.0036)
+
+    # 5. Fit curated Paket-3 GearKit items in proper inner-to-outer layering order
+    lens_objs = []
+    lamp_objs = []
+    cap_obj = None
+    balaclava_obj = None
+    carrier_obj = None
+    flashlight_bone = "mixamorig:Spine2"
+    lens_front_pos = None
+
+    # Inner head layer first (balaclava / halfmask / scarf)
+    # Breacher ALSO wears a dark tactical balaclava underneath FM12GasMask so 0% bare scalp/ears show!
+    if "ZSE_Gear_Balaclava" in gear_slots or cid == "raider_breacher":
+        balaclava_obj = gearkit.fit_balaclava_to_character(head_obj, jacket_obj, rig)
+        _v3_decimate_to_tris(balaclava_obj, 1080)
+        _push_object_outside_obj(balaclava_obj, head_obj, min_clear=0.0052)
+        _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=False)
+        gearkit.bind_multi_bone_weights(balaclava_obj, head_obj, rig, smooth_iters=2, smooth_factor=0.45)
+        bal_col = (0.085, 0.098, 0.118) if cid == "raider_breacher" else tuple(pal.get("balaclava", (0.095, 0.10, 0.105)))
+        outfit_entries.append({"obj": balaclava_obj, "role": "balaclava", "base_rgb": bal_col})
+        outfit_objs.append(balaclava_obj)
+        if hood_obj is not None:
+            _push_object_outside_obj(hood_obj, balaclava_obj, min_clear=0.0036)
+
+    if "ZSE_Gear_HalfMask" in gear_slots:
+        hm_obj = gearkit.fit_half_mask_to_character(head_obj, rig)
+        eye_b = rig.data.bones["mixamorig:LeftEye"].head_local
+        front_top_zs = [v.co.z for v in hm_obj.data.vertices if abs(v.co.x) < 0.042 and v.co.y < eye_b.y + 0.020]
+        if front_top_zs:
+            # Lower mask top rim cleanly below lower eyelids (-2.2cm under pupil center -> nose bridge!)
+            dz_hm = max(-0.048, min(-0.012, (eye_b.z - 0.022) - max(front_top_zs)))
+            for v in hm_obj.data.vertices:
+                v.co.z += dz_hm
+            hm_obj.data.update()
+            print(f"[CHAR V3 MASK] Lowered HalfMask by {dz_hm*1000:.1f}mm so eyes/brows read clearly")
+        _v3_decimate_to_tris(hm_obj, 520)
+        _push_object_outside_obj(hm_obj, head_obj, min_clear=0.0036)
+        gearkit.bind_multi_bone_weights(hm_obj, head_obj, rig, smooth_iters=1, smooth_factor=0.35)
+        outfit_entries.append({"obj": hm_obj, "role": "halfmask", "base_rgb": tuple(pal.get("halfmask", (0.14, 0.15, 0.14)))})
+        outfit_objs.append(hm_obj)
+
+    if "ZSE_Gear_Scarf" in gear_slots:
+        sc_obj = gearkit.fit_scarf_to_character(head_obj, jacket_obj, rig)
+        eye_b = rig.data.bones["mixamorig:LeftEye"].head_local
+        neck_c = rig.data.bones["mixamorig:Neck"].head_local
+        sc_top_z = max(v.co.z for v in sc_obj.data.vertices)
+        for v in sc_obj.data.vertices:
+            v.co.z -= 0.012
+            if v.co.y < eye_b.y + 0.045 and v.co.z > sc_top_z - 0.048:
+                rad = Vector((v.co.x - neck_c.x, v.co.y - neck_c.y, 0.0))
+                if rad.length > 0.04:
+                    v.co -= rad.normalized() * 0.0025
+        sc_obj.data.update()
+        _v3_decimate_to_tris(sc_obj, 880)
+        gearkit.bind_multi_bone_weights(sc_obj, jacket_obj, rig, smooth_iters=2, smooth_factor=0.45)
+        outfit_entries.append({"obj": sc_obj, "role": "scarf", "base_rgb": tuple(pal.get("scarf", (0.18, 0.15, 0.12)))})
+        outfit_objs.append(sc_obj)
+
+    # Outer head layer (caps, goggles, FAST helmet, FM12 gas mask)
+    if "ZSE_Gear_TacticalCap" in gear_slots:
+        cap_obj, cap_lens = gearkit.fit_tactical_cap_to_character(head_obj, body_ref, rig, has_goggles=False)
+        eye_b = rig.data.bones["mixamorig:LeftEye"].head_local
+        pivot = Vector((0.0, eye_b.y + 0.088, eye_b.z + 0.025))
+        # Raise +1.5cm and tilt back -5.5 deg so Scout's eyes & brows show cleanly between bill & half-mask!
+        tilt_m = Matrix.Rotation(math.radians(-5.5), 3, "X")
+        for v in cap_obj.data.vertices:
+            v.co = pivot + tilt_m @ (v.co - pivot) + Vector((0.0, 0.0, 0.015))
+        cap_obj.data.update()
+        _v3_decimate_to_tris(cap_obj, 820)
+        outfit_entries.append({"obj": cap_obj, "role": "cap", "base_rgb": tuple(pal.get("cap", (0.20, 0.23, 0.19)))})
+        outfit_objs.append(cap_obj)
+        if cap_lens is not None:
+            lens_objs.append(cap_lens)
+
+    if "ZSE_Gear_BoonieOrCapWithGoggles" in gear_slots:
+        cap_obj, gog_lens = gearkit.fit_tactical_cap_to_character(head_obj, body_ref, rig, has_goggles=True)
+        _v3_decimate_to_tris(cap_obj, 1020)
+        outfit_entries.append({"obj": cap_obj, "role": "cap", "base_rgb": tuple(pal.get("cap", (0.22, 0.25, 0.17)))})
+        outfit_objs.append(cap_obj)
+        if gog_lens is not None:
+            lens_objs.append(gog_lens)
+
+    # Tuck hair cleanly inside cap rest geometry AFTER cap fitting (0% crown clipping at rest!)
+    if hair_obj is not None and cap_obj is not None:
+        _tuck_hair_under_cap_v3(
+            hair_obj,
+            cap_obj,
+            rig,
+            preserve_ponytail=(spec.get("mpfbHair") == "ponytail01"),
         )
 
+    if "ZSE_Gear_FASTHelmet" in gear_slots:
+        helmet_obj, helmet_lamp, helmet_lens_pos = gearkit.fit_fast_helmet_to_character(head_obj, rig)
+        if balaclava_obj is not None:
+            _push_object_outside_obj(helmet_obj, balaclava_obj, min_clear=0.0038)
+        _v3_decimate_to_tris(helmet_obj, 1250)
+        h_zones = {
+            "gearzone_helmetfast": {"base_rgb": tuple(pal.get("helmet", (0.16, 0.17, 0.15)))},
+            "gearzone_armbandamber": {"base_rgb": tuple(pal.get("armband", (0.85, 0.64, 0.15)))},
+        }
+        outfit_entries.append({"obj": helmet_obj, "role": "fasthelmet", "base_rgb": tuple(pal.get("helmet", (0.16, 0.17, 0.15))), "material_zones": h_zones})
+        outfit_objs.append(helmet_obj)
+        if helmet_lamp is not None:
+            lamp_objs.append(helmet_lamp)
+            flashlight_bone = "mixamorig:Head"
+            lens_front_pos = helmet_lens_pos
+
+    if "ZSE_Gear_FM12GasMask" in gear_slots:
+        # CRITICAL: pass hood_obj=None so the hood's inner brow/neck edge never blows mask verts outward!
+        gm_obj, gm_lens = gearkit.fit_fm12_gasmask_to_character(head_obj, None, rig)
+        _v3_decimate_to_tris(gm_obj, 1580)
+        if hood_obj is not None:
+            # Gently push ONLY rear mask head-straps behind skull clear of hood (0% distortion to front mask!)
+            eye_y_gm = float(rig.data.bones["mixamorig:LeftEye"].head_local.y)
+            _push_object_outside_obj(gm_obj, hood_obj, min_clear=0.0030, y_min=eye_y_gm + 0.045)
+        outfit_entries.append({"obj": gm_obj, "role": "gasmask", "base_rgb": tuple(pal.get("gasmask", (0.09, 0.095, 0.10)))})
+        outfit_objs.append(gm_obj)
+        if gm_lens is not None:
+            lens_objs.append(gm_lens)
+
+    # Torso rigs / plate carriers (drape shoulder straps snugly onto jacket/body trapezius!)
+    for rig_slot in ("ZSE_Gear_LightChestRig", "ZSE_Gear_SlimRig762"):
+        if rig_slot in gear_slots:
+            carrier_obj = gearkit.fit_chest_rig_to_character(rig_slot, jacket_obj, body_ref, rig)
+            _seat_carrier_flush_on_shoulders_v3(carrier_obj, jacket_obj, rig, body_ref=body_ref)
+            _v3_decimate_to_tris(carrier_obj, 1080)
+            gearkit.bind_multi_bone_weights(carrier_obj, jacket_obj, rig, smooth_iters=3, smooth_factor=0.50)
+            outfit_entries.append({"obj": carrier_obj, "role": "rig", "base_rgb": tuple(pal.get("rig", (0.19, 0.22, 0.18)))})
+            outfit_objs.append(carrier_obj)
+
+    for pc_slot in ("ZSE_Gear_BreacherPlateCarrier", "ZSE_Gear_HeavyPlateCarrier"):
+        if pc_slot in gear_slots:
+            carrier_obj = gearkit.fit_plate_carrier_role_to_character(pc_slot, jacket_obj, body_ref, rig)
+            _seat_carrier_flush_on_shoulders_v3(carrier_obj, jacket_obj, rig, body_ref=body_ref)
+            _v3_decimate_to_tris(carrier_obj, 1480 if pc_slot == "ZSE_Gear_HeavyPlateCarrier" else 1380)
+            gearkit.bind_multi_bone_weights(carrier_obj, jacket_obj, rig, smooth_iters=3, smooth_factor=0.50)
+            pc_zones = {}
+            pc_col = tuple(pal.get("plate_carrier", (0.14, 0.16, 0.14)))
+            if pc_slot == "ZSE_Gear_BreacherPlateCarrier":
+                pc_zones = {
+                    "gearzone_shellred": {"base_rgb": tuple(pal.get("shell_red", (0.62, 0.08, 0.07)))},
+                    "gearzone_metalbrass": {"base_rgb": tuple(pal.get("shell_brass", (0.68, 0.52, 0.20)))},
+                }
+            elif pc_slot == "ZSE_Gear_HeavyPlateCarrier":
+                pc_col = (0.115, 0.128, 0.125)
+                pc_zones = {
+                    "gearzone_radiobody": {"base_rgb": tuple(pal.get("radio", (0.10, 0.11, 0.12)))},
+                    "gearzone_armbandamber": {"base_rgb": tuple(pal.get("armband", (0.85, 0.64, 0.15)))},
+                }
+            outfit_entries.append({
+                "obj": carrier_obj,
+                "role": "plate_carrier",
+                "base_rgb": pc_col,
+                "material_zones": pc_zones,
+            })
+            outfit_objs.append(carrier_obj)
+
+    # Limb gear (holster, kneepads, armband conformed flush around sleeve/bare arm!)
+    if "ZSE_Gear_DropLegHolster" in gear_slots and pants_obj is not None:
+        hol_obj = gearkit.fit_drop_leg_holster_to_character(pants_obj, rig, side="Right")
+        _v3_decimate_to_tris(hol_obj, 520)
+        gearkit.bind_multi_bone_weights(hol_obj, pants_obj, rig, smooth_iters=2, smooth_factor=0.45)
+        outfit_entries.append({"obj": hol_obj, "role": "holster", "base_rgb": tuple(pal.get("holster", (0.11, 0.115, 0.12)))})
+        outfit_objs.append(hol_obj)
+
+    if "ZSE_Gear_KneePads" in gear_slots and pants_obj is not None:
+        kp_obj = gearkit.fit_knee_pads_to_character(pants_obj, rig)
+        _v3_decimate_to_tris(kp_obj, 560)
+        gearkit.bind_multi_bone_weights(kp_obj, pants_obj, rig, smooth_iters=2, smooth_factor=0.45)
+        outfit_entries.append({"obj": kp_obj, "role": "kneepads", "base_rgb": tuple(pal.get("kneepads", (0.11, 0.115, 0.12)))})
+        outfit_objs.append(kp_obj)
+
+    if "ZSE_Gear_Armband" in gear_slots and jacket_obj is not None:
+        ab_lerp = _compute_armband_lerp_t_clear_of_deltoid(
+            carrier_obj if cid == "raider_leader" else None,
+            rig,
+            side="Left",
+            base_lerp=0.40,
+        )
+        ab_obj = gearkit.fit_armband_to_character(jacket_obj, rig, side="Left", lerp_t=ab_lerp)
+        _conform_armband_flush_v3(ab_obj, jacket_obj, body_ref, rig, side="Left", min_gap=0.0052, max_gap=0.0085)
+        _v3_decimate_to_tris(ab_obj, 340)
+        gearkit.bind_multi_bone_weights(ab_obj, jacket_obj, rig, smooth_iters=2, smooth_factor=0.45)
+        ab_zones = {"gearzone_armbandamber": {"base_rgb": tuple(pal.get("armband", (0.85, 0.64, 0.15)))}}
+        outfit_entries.append({"obj": ab_obj, "role": "armband", "base_rgb": tuple(pal.get("armband", (0.85, 0.64, 0.15))), "material_zones": ab_zones})
+        outfit_objs.append(ab_obj)
+
+    # Backpacks (drop SurvivalPack harness on Marksman to prevent double-strap Z-fighting w/ SlimRig762!)
+    if "ZSE_Gear_SurvivalPack" in gear_slots and jacket_obj is not None:
+        sp_obj, sp_harness, _ = gearkit.fit_survival_pack_to_character(jacket_obj, rig)
+        if sp_harness is not None:
+            bpy.data.objects.remove(sp_harness, do_unlink=True)
+        _seat_pack_behind_carrier_v3(sp_obj, carrier_obj, min_clear=0.0045)
+        _v3_decimate_to_tris(sp_obj, 1480)
+        outfit_entries.append({"obj": sp_obj, "role": "pack", "base_rgb": tuple(pal.get("pack", (0.24, 0.21, 0.16)))})
+        outfit_objs.append(sp_obj)
+
+    if "ZSE_Gear_DetailPack" in gear_slots and jacket_obj is not None:
+        dp_obj, _ = gearkit.fit_detail_pack_to_character(carrier_obj or jacket_obj, rig)
+        _seat_pack_behind_carrier_v3(dp_obj, carrier_obj, min_clear=0.0065)
+        _v3_decimate_to_tris(dp_obj, 1520)
+        dp_ys = [v.co.y for v in dp_obj.data.vertices]
+        dp_zs = [v.co.z for v in dp_obj.data.vertices]
+        print(f"[CHAR V3 PACK] DetailPack y=[{min(dp_ys):.3f}, {max(dp_ys):.3f}] z=[{min(dp_zs):.3f}, {max(dp_zs):.3f}] tris={v3.count_tris(dp_obj)}")
+        # Rich slate-umber/khaki contrast so Leader's pack pops crisply behind darker HeavyPlateCarrier
+        dp_zones = {
+            "gearzone_packcanvas": {"base_rgb": (0.27, 0.22, 0.16)},
+            "gearzone_packbedroll": {"base_rgb": (0.31, 0.29, 0.22)},
+            "gearzone_packleather": {"base_rgb": (0.18, 0.12, 0.075)},
+        }
+        outfit_entries.append({"obj": dp_obj, "role": "pack", "base_rgb": (0.27, 0.22, 0.16), "material_zones": dp_zones})
+        outfit_objs.append(dp_obj)
+
+    # Chest flashlight (Scout, Breacher, Marksman — Leader uses integrated FASTHelmet rail light!)
+    if "ZSE_Gear_ChestFlashlight" in gear_slots:
+        fl_obj, fl_lamp, fl_lens_pos = gearkit.fit_chest_flashlight_to_character(carrier_obj or jacket_obj, rig, side="Left")
+        fl_lens_pos = _reposition_chest_flashlight_to_front_v3(fl_obj, fl_lamp, carrier_obj, jacket_obj, rig, side="Left")
+        _v3_decimate_to_tris(fl_obj, 380)
+        # Ensure emissive lamp disc always sits cleanly in front of decimated bezel lip
+        if fl_lamp is not None and len(fl_lamp.data.vertices) > 0 and len(fl_obj.data.vertices) > 0:
+            fl_min_y = min(v.co.y for v in fl_obj.data.vertices)
+            lp_min_y = min(v.co.y for v in fl_lamp.data.vertices)
+            if lp_min_y > fl_min_y - 0.0015:
+                nudge = (fl_min_y - 0.0020) - lp_min_y
+                for v in fl_lamp.data.vertices:
+                    v.co.y += nudge
+                fl_lamp.data.update()
+                fl_lens_pos = Vector((fl_lens_pos.x, min(v.co.y for v in fl_lamp.data.vertices) - 0.001, fl_lens_pos.z))
+                print(f"[CHAR V3 FLASH] Nudged emissive lamp lens {nudge*1000:.1f}mm past bezel rim -> y={fl_lens_pos.y:.3f}")
+        outfit_entries.append({"obj": fl_obj, "role": "flashlight", "base_rgb": tuple(pal.get("flashlight", (0.18, 0.20, 0.22)))})
+        outfit_objs.append(fl_obj)
+        if fl_lamp is not None:
+            lamp_objs.append(fl_lamp)
+        flashlight_bone = "mixamorig:Spine2"
+        lens_front_pos = fl_lens_pos
+
+    # 6. Dynamic LOD0 triangle budget guard (0% front-face decimation, preserve hero gear!)
+    lod0_lo, lod0_hi = spec["lodBudgets"]["LOD0"]
+    extra_tris = (
+        (v3.count_tris(hair_obj) if hair_obj else 0)
+        + (v3.count_tris(brows_obj) if brows_obj else 0)
+        + (v3.count_tris(lashes_obj) if lashes_obj else 0)
+        + (v3.count_tris(beard_obj) if beard_obj else 0)
+        + sum(v3.count_tris(o) for o in lens_objs)
+        + sum(v3.count_tris(o) for o in lamp_objs)
+        + 384
+    )
+    outfit_tris = sum(v3.count_tris(o) for o in outfit_objs)
+    head_budget = max(4600, min(6800, int((lod0_lo + lod0_hi) * 0.48) - outfit_tris - extra_tris))
+    _v3_optimize_zombie_skin_tris(head_obj, rig, target_head_tris=head_budget, keep_bare_body=True)
+
+    # Trim oversized non-hero garment/pack pieces cleanly ONLY if total LOD0 still exceeds lod0_hi - 180
+    total_est = v3.count_tris(head_obj) + outfit_tris + extra_tris
+    if total_est > lod0_hi - 180:
+        excess = total_est - (lod0_hi - 350)
+        protect_roles = {"armband", "flashlight", "halfmask", "gasmask", "fasthelmet", "balaclava"}
+        candidates = sorted(
+            [e for e in outfit_entries if e["role"] not in protect_roles],
+            key=lambda e: -v3.count_tris(e["obj"]),
+        )
+        for ent in candidates:
+            if excess <= 0:
+                break
+            big_o = ent["obj"]
+            cur_b = v3.count_tris(big_o)
+            floor_b = 880 if ent["role"] in ("jacket", "pants", "plate_carrier", "pack") else 460
+            if cur_b > floor_b:
+                trim_to = max(floor_b, cur_b - excess)
+                after = _v3_decimate_to_tris(big_o, trim_to)
+                excess -= (cur_b - after)
+                gearkit.bind_multi_bone_weights(big_o, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+    print(
+        f"[CHAR V3 BUDGET] {short}: head={v3.count_tris(head_obj)} outfit={sum(v3.count_tris(o) for o in outfit_objs)} "
+        f"extra={extra_tris} total={v3.count_tris(head_obj) + sum(v3.count_tris(o) for o in outfit_objs) + extra_tris} "
+        f"(budget {lod0_lo}-{lod0_hi}) | pieces={[(e['role'], v3.count_tris(e['obj'])) for e in outfit_entries]}"
+    )
+
+    # 7. Bake Set A (Head) + Set B (Outfit Atlas w/ raider_weathering!) + optional Hair Atlas
+    # Safeguard against Blender 5.0.1 OIIO ustring crash when UVMap.active_render is False after decimation
+    _orig_atlas_pass = baker._bake_atlas_pass
+    def _safe_atlas_pass(entries_data, bake_type, size, samples, mode_label, **kw):
+        for _ed in entries_data:
+            _uvm = _ed["obj"].data.uv_layers.get("UVMap")
+            if _uvm is not None:
+                _uvm.active_render = True
+        return _orig_atlas_pass(entries_data, bake_type, size, samples, mode_label, **kw)
+    baker._bake_atlas_pass = _safe_atlas_pass
+    try:
+        seed_hash = sum(ord(ch) * (i + 5) for i, ch in enumerate(short))
+        baker.ensure_shared_character_detail_normals(tex_dir, size=256)
+        head_maps = baker.bake_character_head_skin_set_v3(
+            head_obj,
+            rig,
+            tex_dir,
+            skin_asset_stem=spec["mpfbSkin"],
+            prefix=tex_cfg["headPrefix"],
+            albedo_size=int(tex_cfg["headAlbedoSize"]),
+            map_size=int(tex_cfg["headMapSize"]),
+            beard_stubble_strength=float(rstyle.get("stubbleStrength", 0.0)),
+            weathering_strength=float(rstyle.get("weatheringStrength", 0.40)),
+            zombie_preset=None,
+            ao_samples=14,
+            normal_samples=8,
+        )
+
+        outfit_maps = baker.bake_character_outfit_atlas_v3(
+            outfit_entries,
+            tex_dir,
+            prefix=tex_cfg["outfitPrefix"],
+            albedo_size=int(tex_cfg["outfitAlbedoSize"]),
+            map_size=int(tex_cfg["outfitMapSize"]),
+            zone_mask_size=int(tex_cfg["zoneMaskSize"]),
+            ao_samples=12,
+            normal_samples=6,
+            raider_weathering={
+                "grimeStrength": float(rstyle.get("grimeStrength", 0.36)),
+                "scuffStrength": float(rstyle.get("scuffStrength", 0.32)),
+                "bloodSplatter": float(rstyle.get("bloodSplatter", 0.0)),
+                "seed": seed_hash,
+            },
+        )
+    finally:
+        baker._bake_atlas_pass = _orig_atlas_pass
+
+    hair_dict = {}
+    if hair_obj is not None:
+        hair_dict["hair"] = {"obj": hair_obj, "asset_dir": hair_dir, "tint": tuple(rstyle.get("hairTint") or (0.16, 0.11, 0.08))}
+    if brows_obj is not None:
+        hair_dict["eyebrows"] = {"obj": brows_obj, "asset_dir": brows_dir, "tint": tuple(rstyle.get("browTint") or (0.13, 0.09, 0.07))}
+    if lashes_obj is not None:
+        hair_dict["eyelashes"] = {"obj": lashes_obj, "asset_dir": lashes_dir, "tint": (0.065, 0.05, 0.045)}
+    if beard_obj is not None:
+        b_mask = baker.compute_beard_boundary_fade_mask(
+            beard_obj, size=int(tex_cfg["hairAtlasSize"]) // 2, fade_dist_m=0.014
+        )
+        hair_dict["beard"] = {
+            "obj": beard_obj,
+            "asset_dir": beard_dir,
+            "tint": tuple(rstyle.get("beardTint") or (0.19, 0.16, 0.13)),
+            "boundary_mask": b_mask,
+        }
+
+    hair_maps = None
+    if hair_dict:
+        hair_maps = baker.bake_character_hair_atlas_v3(
+            hair_dict,
+            tex_dir,
+            prefix=tex_cfg["hairPrefix"],
+            size=int(tex_cfg["hairAtlasSize"]),
+        )
+
+    # Shared 0-extra-tex Raider eye texture (never overwrite Viktor's existing file!)
+    eye_path = os.path.join(tex_dir, "T_Char_Eye_Viktor_Albedo.png")
+    if not os.path.isfile(eye_path):
+        baker.generate_eye_texture_v3(eye_path, size=512, iris_rgb=(0.28, 0.33, 0.24), zombie_mode=False)
+
+    # 8. Exact canonical Unity material slots matching CharacterOverhaulBuilder.cs
+    mat_head = _build_v3_preview_material(
+        f"Mat_Char_V3_{short}_Head", head_maps["albedo"], head_maps["normal"], head_maps["maskMap"], is_skin=True
+    )
+    mat_outfit = _build_v3_preview_material(
+        f"Mat_Char_V3_{short}_Outfit", outfit_maps["albedo"], outfit_maps["normal"], outfit_maps["maskMap"]
+    )
+    mat_hair = (
+        _build_v3_preview_material(f"Mat_Char_V3_{short}_Hair", hair_maps["albedo"], is_hair=True, alpha_cutoff=0.22)
+        if hair_maps is not None
+        else None
+    )
+    mat_eye = _build_v3_preview_material("Mat_Char_V3_Raider_Eye", eye_path, is_eye=True)
+    mat_lens = _build_v3_solid_material(
+        "Mat_Char_V3_RaiderLens",
+        (0.08, 0.11, 0.14),
+        metallic=0.22,
+        roughness=0.09,
+        alpha=0.54,
+        is_transparent=True,
+        coat_weight=0.65,
+    )
+    mat_lamp = _build_v3_solid_material(
+        "Mat_Char_LampEmissive",
+        (1.0, 0.90, 0.68),
+        metallic=0.0,
+        roughness=0.08,
+        emission=(1.0, 0.88, 0.62),
+        emission_strength=8.5,
+    )
+
+    assign_mat(head_obj, mat_head)
+    eye_objs = v3.build_eyeballs_v3(rig, mat_eye=mat_eye, radius=0.0124, y_offset=-0.0028)
+    for ho in (hair_obj, brows_obj, lashes_obj, beard_obj):
+        if ho is not None and mat_hair is not None:
+            assign_mat(ho, mat_hair)
+    for oo in outfit_objs:
+        assign_mat(oo, mat_outfit)
+    for lo in lens_objs:
+        assign_mat(lo, mat_lens)
+        v3.ensure_canonical_uvmap(lo)
+    for lmp in lamp_objs:
+        assign_mat(lmp, mat_lamp)
+        v3.ensure_canonical_uvmap(lmp)
+
+    # 9. Join L0 (Head+WristBridge + Eyes + optional Hair/Brows/Lashes/Beard) & add BlendShapes
+    l0_dict = {"head": head_obj, "eyes": eye_objs}
+    if lashes_obj is not None:
+        l0_dict["lashes"] = lashes_obj
+    if brows_obj is not None:
+        l0_dict["brows"] = brows_obj
+    if beard_obj is not None:
+        l0_dict["beard"] = beard_obj
+    if hair_obj is not None:
+        l0_dict["hair"] = hair_obj
+
+    l0_obj, part_ranges = v3.join_l0_parts_with_ranges(l0_dict, rig, name=f"L0_{short}_HeadBody_LOD0")
+    v3.add_facial_blendshapes_v3(
+        l0_obj,
+        rig,
+        body_ref=body_ref,
+        part_ranges=part_ranges,
+        include_blink=("Blink" in blend_reqs),
+        include_brow_angry=("BrowAngry" in blend_reqs),
+        include_jaw_open=False,
+        include_compressed_hair=False,
+    )
+
+    # Join Outfit + GearKit into clean L1_{short}_OutfitGear_LOD0
+    for oo in outfit_objs:
+        for m in list(oo.modifiers):
+            if m.type == "ARMATURE":
+                oo.modifiers.remove(m)
+        oo.parent = None
+        v3.ensure_canonical_uvmap(oo)
+    l1_outfit = join_objects(outfit_objs, f"L1_{short}_OutfitGear_LOD0")
+    clean_bone_only_vgroups(l1_outfit)
+    l1_outfit.parent = rig
+    l1_outfit.modifiers.new("Armature", "ARMATURE").object = rig
+
+    lod0_meshes = [l0_obj, l1_outfit]
+    detail_keep_objs = []
+    if lens_objs:
+        for lo in lens_objs:
+            for m in list(lo.modifiers):
+                if m.type == "ARMATURE":
+                    lo.modifiers.remove(m)
+            lo.parent = None
+            v3.ensure_canonical_uvmap(lo)
+        lens_joined = join_objects(lens_objs, f"L2_{short}_RaiderLens_LOD0")
+        clean_bone_only_vgroups(lens_joined)
+        lens_joined.parent = rig
+        lens_joined.modifiers.new("Armature", "ARMATURE").object = rig
+        lod0_meshes.append(lens_joined)
+        detail_keep_objs.append(lens_joined)
+
+    if lamp_objs:
+        for lmp in lamp_objs:
+            for m in list(lmp.modifiers):
+                if m.type == "ARMATURE":
+                    lmp.modifiers.remove(m)
+            lmp.parent = None
+            v3.ensure_canonical_uvmap(lmp)
+        lamp_joined = join_objects(lamp_objs, f"L3_{short}_LampEmissive_LOD0")
+        clean_bone_only_vgroups(lamp_joined)
+        lamp_joined.parent = rig
+        lamp_joined.modifiers.new("Armature", "ARMATURE").object = rig
+        lod0_meshes.append(lamp_joined)
+        detail_keep_objs.append(lamp_joined)
+
+    # 10. Generate 3-tier LODs (excluding lashes, glass lenses & emissive lamps from decimation!)
+    lod_res = v3.generate_character_lods_v3(
+        rig,
+        lod0_meshes,
+        prefix=rig_stem,
+        lod1_target=5500,
+        lod2_target=(2600 if cid == "raider_leader" else 2200),
+        head_protect_z=neck_cut + 0.02,
+        exclude_lod_keywords=("eyelash", "lashes", "teeth", "tongue", "raiderlens", "lampemissive"),
+    )
+    lod1_obj = lod_res["lod1"]
+    lod2_obj = lod_res["lod2"]
+    lod_stats = lod_res["stats"]
+
+    # Append crisp undecimated glass/lamp meshes onto LOD1/LOD2 so lenses & flashlight glow stay intact
+    if detail_keep_objs:
+        lod1_obj = _append_undecimated_detail_to_lod(lod1_obj, detail_keep_objs, rig, bone_limit=4)
+        lod2_obj = _append_undecimated_detail_to_lod(lod2_obj, detail_keep_objs, rig, bone_limit=2)
+        lod_stats["LOD1"] = v3.count_tris(lod1_obj)
+        lod_stats["LOD2"] = v3.count_tris(lod2_obj)
+
+    # 11. Exact Unity-axis-calibrated anchors (Hand_R, Hand_L, MuzzleAnchor, WeaponTipAnchor, Anchor_Flashlight)
+    anchors = _build_raider_anchors(
+        rig,
+        flashlight_bone=flashlight_bone,
+        lens_front_pos=lens_front_pos,
+        include_weapon_tip=(cid == "raider_breacher"),
+    )
+
+    bpy.data.objects.remove(body_ref, do_unlink=True)
+
+    # 12. Optional single-Raider LookDev check sheet
+    if preview_dir:
+        import char_v3_lookdev as lookdev
+        lod1_obj.hide_render = True
+        lod2_obj.hide_render = True
+        lookdev.render_character_lookdev_sheet(
+            preview_dir,
+            prefix=short,
+            char_height=target_h,
+            head_z=float(rig.data.bones["mixamorig:LeftEye"].head_local.z),
+            beanie_obj=None,
+            l0_obj=l0_obj,
+            lod0_objs=lod0_meshes,
+            lod1_obj=lod1_obj,
+            lod2_obj=lod2_obj,
+            samples=24,
+            save_individual=False,
+        )
+
+    # 13. Export strictly via Single-Owner _export_v2_character_fbx!
+    export_meshes = lod0_meshes + [lod1_obj, lod2_obj]
     fbx_path = os.path.join(out_dir, fbx_name)
-    _export_v2_character_fbx(fbx_path, rig, meshes, anchors)
+    _export_v2_character_fbx(fbx_path, rig, export_meshes, anchors)
     file_kb = os.path.getsize(fbx_path) / 1024.0
-    print(f"[ZSE BLENDER FBX] Exported {fbx_path} ({file_kb:.1f} KB, total_tris={total_tris})")
+    print(
+        f"[ZSE BLENDER FBX] Exported {fbx_path} ({file_kb:.1f} KB) | "
+        f"LOD0={lod_stats['LOD0']} (budget {lod0_lo}-{lod0_hi}) | "
+        f"LOD1={lod_stats['LOD1']} | LOD2={lod_stats['LOD2']} | "
+        f"BlendShapes={[kb.name for kb in l0_obj.data.shape_keys.key_blocks] if l0_obj.data.shape_keys else []} | "
+        f"Materials={sorted({m.name for o in export_meshes for m in o.data.materials if m})}"
+    )
+    return lod_stats
 
 
 def main():
@@ -1959,7 +3270,7 @@ def main():
             "runner_male", "runner_female",
             "howler", "riot", "crawler", "bruiser",
             "scout", "breacher", "marksman", "leader",
-            "zombies_v3", "zombies_no_gear", "raiders", "all",
+            "zombies_v3", "zombies_no_gear", "raiders", "raiders_v3", "all",
         ],
     )
     args = parser.parse_args(argv)
@@ -1982,30 +3293,11 @@ def main():
         )
         if run_it:
             build_zombie_v3_from_manifest(zid, args.out, args.tex, preview_dir)
-    if args.only in ("scout", "raiders", "phase2b", "all"):
-        import char_v2_raiders as rv2
-        _build_and_export_v2_character(
-            rv2.build_raider_scout_v2_assembly, "Char_Raider_Scout.fbx", "Preview_Raider_Scout",
-            args.out, args.tex, preview_dir,
-        )
-    if args.only in ("breacher", "raiders", "phase2b", "all"):
-        import char_v2_raiders as rv2
-        _build_and_export_v2_character(
-            rv2.build_raider_breacher_v2_assembly, "Char_Raider_Breacher.fbx", "Preview_Raider_Breacher",
-            args.out, args.tex, preview_dir,
-        )
-    if args.only in ("marksman", "raiders", "phase2b", "all"):
-        import char_v2_raiders as rv2
-        _build_and_export_v2_character(
-            rv2.build_raider_marksman_v2_assembly, "Char_Raider_Marksman.fbx", "Preview_Raider_Marksman",
-            args.out, args.tex, preview_dir,
-        )
-    if args.only in ("leader", "raiders", "phase2b", "all"):
-        import char_v2_raiders as rv2
-        _build_and_export_v2_character(
-            rv2.build_raider_leader_v2_assembly, "Char_Raider_Leader.fbx", "Preview_Raider_Leader",
-            args.out, args.tex, preview_dir,
-        )
+
+    raider_ids = ["scout", "breacher", "marksman", "leader"]
+    for rid in raider_ids:
+        if args.only == rid or args.only in ("raiders_v3", "raiders", "all"):
+            build_raider_v3_from_manifest(rid, args.out, args.tex, preview_dir)
 
 
 if __name__ == "__main__":

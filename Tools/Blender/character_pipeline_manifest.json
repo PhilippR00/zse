@@ -990,6 +990,7 @@
     {
       "id": "raider_scout",
       "fbxStem": "Char_Raider_Scout",
+      "shortName": "RaiderScout",
       "package": 3,
       "role": "raider",
       "gender": "female",
@@ -1006,10 +1007,18 @@
         "race": { "asian": 0.0, "caucasian": 1.0, "african": 0.0 }
       },
       "faceMorphs": {
-        "cheek/l-cheek-bones-incr.target.gz": 0.32,
-        "cheek/r-cheek-bones-incr.target.gz": 0.32,
-        "chin/chin-prominent-incr.target.gz": 0.22,
-        "eyebrows/eyebrows-angle-down.target.gz": 0.16
+        "cheek/l-cheek-bones-incr.target.gz": 0.36,
+        "cheek/r-cheek-bones-incr.target.gz": 0.36,
+        "cheek/l-cheek-volume-decr.target.gz": 0.16,
+        "cheek/r-cheek-volume-decr.target.gz": 0.16,
+        "chin/chin-prominent-incr.target.gz": 0.24,
+        "chin/chin-triangle.target.gz": 0.22,
+        "eyebrows/eyebrows-angle-down.target.gz": 0.20,
+        "eyebrows/eyebrows-trans-down.target.gz": 0.10,
+        "head/head-oval.target.gz": 0.24,
+        "nose/nose-scale-vert-decr.target.gz": 0.12,
+        "nose/nose-width1-decr.target.gz": 0.18,
+        "mouth/mouth-upperlip-volume-decr.target.gz": 0.08
       },
       "mpfbSkin": "young_caucasian_female",
       "mpfbClothes": ["female_casualsuit02", "cortu_cargo_pants", "toigo_ankle_boots_female", "toigo_gloves_short"],
@@ -1023,7 +1032,8 @@
         "ZSE_Gear_TacticalCap",
         "ZSE_Gear_HalfMask",
         "ZSE_Gear_LightChestRig",
-        "ZSE_Gear_Armband"
+        "ZSE_Gear_Armband",
+        "ZSE_Gear_ChestFlashlight"
       ],
       "optionalGearSlots": [],
       "blendShapes": ["Blink", "BrowAngry"],
@@ -1038,11 +1048,33 @@
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
         "hairAtlasSize": 512
+      },
+      "palette": {
+        "jacket": [0.24, 0.27, 0.20],
+        "pants": [0.14, 0.15, 0.16],
+        "boots": [0.22, 0.15, 0.10],
+        "gloves": [0.15, 0.14, 0.13],
+        "rig": [0.19, 0.22, 0.18],
+        "cap": [0.20, 0.23, 0.19],
+        "halfmask": [0.14, 0.15, 0.14],
+        "armband": [0.85, 0.64, 0.15],
+        "flashlight": [0.18, 0.20, 0.22]
+      },
+      "raiderStyle": {
+        "stubbleStrength": 0.0,
+        "weatheringStrength": 0.30,
+        "grimeStrength": 0.32,
+        "scuffStrength": 0.28,
+        "hairTint": [0.16, 0.105, 0.075],
+        "browTint": [0.14, 0.095, 0.068],
+        "beardTint": null,
+        "iris": [0.24, 0.31, 0.29]
       }
     },
     {
       "id": "raider_breacher",
       "fbxStem": "Char_Raider_Breacher",
+      "shortName": "RaiderBreacher",
       "package": 3,
       "role": "raider",
       "gender": "male",
@@ -1059,9 +1091,17 @@
         "race": { "asian": 0.0, "caucasian": 1.0, "african": 0.0 }
       },
       "faceMorphs": {
-        "chin/chin-width-incr.target.gz": 0.36,
-        "forehead/forehead-trans-forward.target.gz": 0.25,
-        "eyebrows/eyebrows-trans-down.target.gz": 0.25
+        "chin/chin-width-incr.target.gz": 0.44,
+        "chin/chin-bones-incr.target.gz": 0.38,
+        "chin/chin-prominent-incr.target.gz": 0.30,
+        "head/head-square.target.gz": 0.34,
+        "forehead/forehead-trans-forward.target.gz": 0.32,
+        "eyebrows/eyebrows-trans-down.target.gz": 0.30,
+        "eyebrows/eyebrows-angle-down.target.gz": 0.26,
+        "cheek/l-cheek-bones-incr.target.gz": 0.28,
+        "cheek/r-cheek-bones-incr.target.gz": 0.28,
+        "nose/nose-width2-incr.target.gz": 0.24,
+        "nose/nose-curve-convex.target.gz": 0.20
       },
       "mpfbSkin": "middleage_caucasian_male",
       "mpfbClothes": [
@@ -1080,7 +1120,9 @@
       "gearKitSlots": [
         "ZSE_Gear_FM12GasMask",
         "ZSE_Gear_BreacherPlateCarrier",
-        "ZSE_Gear_Armband"
+        "ZSE_Gear_KneePads",
+        "ZSE_Gear_Armband",
+        "ZSE_Gear_ChestFlashlight"
       ],
       "optionalGearSlots": [],
       "blendShapes": ["BrowAngry"],
@@ -1095,11 +1137,36 @@
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
         "hairAtlasSize": 512
+      },
+      "palette": {
+        "jacket": [0.12, 0.15, 0.20],
+        "hood": [0.11, 0.14, 0.18],
+        "pants": [0.15, 0.17, 0.15],
+        "boots": [0.09, 0.09, 0.10],
+        "gloves": [0.11, 0.11, 0.12],
+        "plate_carrier": [0.14, 0.16, 0.14],
+        "gasmask": [0.09, 0.095, 0.10],
+        "kneepads": [0.11, 0.115, 0.12],
+        "shell_red": [0.62, 0.08, 0.07],
+        "shell_brass": [0.68, 0.52, 0.20],
+        "armband": [0.85, 0.64, 0.15],
+        "flashlight": [0.18, 0.20, 0.22]
+      },
+      "raiderStyle": {
+        "stubbleStrength": 0.65,
+        "weatheringStrength": 0.48,
+        "grimeStrength": 0.48,
+        "scuffStrength": 0.46,
+        "hairTint": null,
+        "browTint": null,
+        "beardTint": null,
+        "iris": [0.26, 0.27, 0.29]
       }
     },
     {
       "id": "raider_marksman",
       "fbxStem": "Char_Raider_Marksman",
+      "shortName": "RaiderMarksman",
       "package": 3,
       "role": "raider",
       "gender": "male",
@@ -1116,11 +1183,20 @@
         "race": { "asian": 0.0, "caucasian": 1.0, "african": 0.0 }
       },
       "faceMorphs": {
-        "cheek/l-cheek-bones-incr.target.gz": 0.34,
-        "cheek/r-cheek-bones-incr.target.gz": 0.34,
-        "nose/nose-hump-incr.target.gz": 0.28,
-        "head/head-age-incr.target.gz": 0.35,
-        "chin/chin-prominent-incr.target.gz": 0.28
+        "cheek/l-cheek-bones-incr.target.gz": 0.38,
+        "cheek/r-cheek-bones-incr.target.gz": 0.38,
+        "cheek/l-cheek-volume-decr.target.gz": 0.32,
+        "cheek/r-cheek-volume-decr.target.gz": 0.32,
+        "nose/nose-hump-incr.target.gz": 0.30,
+        "nose/nose-greek-incr.target.gz": 0.18,
+        "head/head-age-incr.target.gz": 0.42,
+        "head/head-rectangular.target.gz": 0.24,
+        "chin/chin-prominent-incr.target.gz": 0.30,
+        "eyes/l-eye-bag-incr.target.gz": 0.44,
+        "eyes/r-eye-bag-incr.target.gz": 0.44,
+        "eyebrows/eyebrows-angle-down.target.gz": 0.24,
+        "mouth/mouth-laugh-lines-in.target.gz": 0.36,
+        "mouth/mouth-angles-down.target.gz": 0.16
       },
       "mpfbSkin": "old_caucasian_male",
       "mpfbClothes": ["male_casualsuit02", "cortu_cargo_pants", "toigo_ankle_boots_male", "toigo_gloves_short"],
@@ -1132,9 +1208,11 @@
       "mpfbTongue": null,
       "gearKitSlots": [
         "ZSE_Gear_BoonieOrCapWithGoggles",
+        "ZSE_Gear_Scarf",
         "ZSE_Gear_SlimRig762",
         "ZSE_Gear_SurvivalPack",
-        "ZSE_Gear_Armband"
+        "ZSE_Gear_Armband",
+        "ZSE_Gear_ChestFlashlight"
       ],
       "optionalGearSlots": [],
       "blendShapes": ["Blink", "BrowAngry"],
@@ -1149,11 +1227,34 @@
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
         "hairAtlasSize": 512
+      },
+      "palette": {
+        "jacket": [0.28, 0.29, 0.21],
+        "pants": [0.19, 0.17, 0.15],
+        "boots": [0.21, 0.14, 0.09],
+        "gloves": [0.19, 0.13, 0.085],
+        "rig": [0.26, 0.18, 0.12],
+        "cap": [0.22, 0.25, 0.17],
+        "scarf": [0.18, 0.15, 0.12],
+        "pack": [0.24, 0.21, 0.16],
+        "armband": [0.85, 0.64, 0.15],
+        "flashlight": [0.18, 0.20, 0.22]
+      },
+      "raiderStyle": {
+        "stubbleStrength": 0.72,
+        "weatheringStrength": 0.56,
+        "grimeStrength": 0.44,
+        "scuffStrength": 0.38,
+        "hairTint": [0.22, 0.20, 0.18],
+        "browTint": [0.18, 0.16, 0.14],
+        "beardTint": [0.21, 0.18, 0.15],
+        "iris": [0.27, 0.32, 0.36]
       }
     },
     {
       "id": "raider_leader",
       "fbxStem": "Char_Raider_Leader",
+      "shortName": "RaiderLeader",
       "package": 3,
       "role": "raider",
       "gender": "male",
@@ -1170,10 +1271,18 @@
         "race": { "asian": 0.0, "caucasian": 1.0, "african": 0.0 }
       },
       "faceMorphs": {
-        "chin/chin-prominent-incr.target.gz": 0.42,
-        "chin/chin-width-incr.target.gz": 0.36,
-        "eyebrows/eyebrows-trans-down.target.gz": 0.28,
-        "head/head-rectangular.target.gz": 0.26
+        "chin/chin-prominent-incr.target.gz": 0.44,
+        "chin/chin-width-incr.target.gz": 0.40,
+        "chin/chin-bones-incr.target.gz": 0.36,
+        "eyebrows/eyebrows-trans-down.target.gz": 0.34,
+        "eyebrows/eyebrows-angle-down.target.gz": 0.30,
+        "forehead/forehead-trans-forward.target.gz": 0.30,
+        "head/head-rectangular.target.gz": 0.32,
+        "head/head-square.target.gz": 0.20,
+        "eyes/l-eye-bag-incr.target.gz": 0.28,
+        "eyes/r-eye-bag-incr.target.gz": 0.28,
+        "cheek/l-cheek-bones-incr.target.gz": 0.34,
+        "cheek/r-cheek-bones-incr.target.gz": 0.34
       },
       "mpfbSkin": "middleage_caucasian_male",
       "mpfbClothes": ["male_worksuit01", "cortu_cargo_pants", "culturalibre_male_boots", "toigo_gloves_medium"],
@@ -1188,6 +1297,7 @@
         "ZSE_Gear_Balaclava",
         "ZSE_Gear_HeavyPlateCarrier",
         "ZSE_Gear_DropLegHolster",
+        "ZSE_Gear_KneePads",
         "ZSE_Gear_DetailPack",
         "ZSE_Gear_Armband"
       ],
@@ -1204,6 +1314,30 @@
         "outfitMapSize": 1024,
         "zoneMaskSize": 512,
         "hairAtlasSize": 512
+      },
+      "palette": {
+        "jacket": [0.13, 0.14, 0.155],
+        "pants": [0.15, 0.165, 0.145],
+        "boots": [0.085, 0.085, 0.095],
+        "gloves": [0.10, 0.105, 0.115],
+        "plate_carrier": [0.15, 0.165, 0.145],
+        "helmet": [0.16, 0.17, 0.15],
+        "balaclava": [0.095, 0.10, 0.105],
+        "holster": [0.11, 0.115, 0.12],
+        "kneepads": [0.11, 0.115, 0.12],
+        "pack": [0.16, 0.17, 0.15],
+        "radio": [0.10, 0.11, 0.12],
+        "armband": [0.85, 0.64, 0.15]
+      },
+      "raiderStyle": {
+        "stubbleStrength": 0.55,
+        "weatheringStrength": 0.42,
+        "grimeStrength": 0.36,
+        "scuffStrength": 0.35,
+        "hairTint": null,
+        "browTint": [0.11, 0.09, 0.075],
+        "beardTint": null,
+        "iris": [0.30, 0.27, 0.21]
       }
     }
   ]

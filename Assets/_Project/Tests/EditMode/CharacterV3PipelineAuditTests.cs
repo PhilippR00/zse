@@ -24,6 +24,53 @@ namespace ZSE.Tests.EditMode
         private const string HubScenePath = "Assets/_Project/Scenes/Hub_Bunker.unity";
         private const string FpArmsPrefabPath = "Assets/_Project/Resources/Weapons/FP/FP_Viktor_Arms.prefab";
         private const string CharacterTexturesDir = "Assets/_Project/Art/Textures/Characters";
+        private const string CharacterMaterialsDir = "Assets/_Project/Art/Materials/Characters";
+        private const string CharacterModelsDir = "Assets/_Project/Art/Models/CharactersAndWeapons";
+
+        private struct RaiderV3AuditSpec
+        {
+            public string ShortName;
+            public string FbxPath;
+            public bool ExpectHairMat;
+            public bool ExpectBlink;
+            public bool ExpectWeaponTipAnchor;
+        }
+
+        private static readonly RaiderV3AuditSpec[] RaiderV3Specs =
+        {
+            new RaiderV3AuditSpec
+            {
+                ShortName = "RaiderScout",
+                FbxPath = CharacterModelsDir + "/Char_Raider_Scout.fbx",
+                ExpectHairMat = true,
+                ExpectBlink = true,
+                ExpectWeaponTipAnchor = false
+            },
+            new RaiderV3AuditSpec
+            {
+                ShortName = "RaiderBreacher",
+                FbxPath = CharacterModelsDir + "/Char_Raider_Breacher.fbx",
+                ExpectHairMat = false,
+                ExpectBlink = false,
+                ExpectWeaponTipAnchor = true
+            },
+            new RaiderV3AuditSpec
+            {
+                ShortName = "RaiderMarksman",
+                FbxPath = CharacterModelsDir + "/Char_Raider_Marksman.fbx",
+                ExpectHairMat = true,
+                ExpectBlink = true,
+                ExpectWeaponTipAnchor = false
+            },
+            new RaiderV3AuditSpec
+            {
+                ShortName = "RaiderLeader",
+                FbxPath = CharacterModelsDir + "/Char_Raider_Leader.fbx",
+                ExpectHairMat = false,
+                ExpectBlink = true,
+                ExpectWeaponTipAnchor = false
+            }
+        };
 
         private static readonly string[] RequiredShaderProperties =
         {
@@ -285,6 +332,282 @@ namespace ZSE.Tests.EditMode
         }
 
         [Test]
+        public void AllFourRaiderV3FbxModels_ValidHumanoid_ThreeLods_BlendShapes_Anchors_CharPbr_ZeroPlaster()
+        {
+            var failures = new List<string>();
+
+            for (int rIdx = 0; rIdx < RaiderV3Specs.Length; rIdx++)
+            {
+                RaiderV3AuditSpec spec = RaiderV3Specs[rIdx];
+                string label = spec.ShortName;
+                if (!File.Exists(spec.FbxPath))
+                {
+                    failures.Add($"{label}: missing FBX '{spec.FbxPath}'.");
+                    continue;
+                }
+
+                ModelImporter importer = AssetImporter.GetAtPath(spec.FbxPath) as ModelImporter;
+                if (importer == null)
+                {
+                    failures.Add($"{label}: could not load ModelImporter for '{spec.FbxPath}'.");
+                    continue;
+                }
+
+                if (importer.animationType != ModelImporterAnimationType.Human)
+                {
+                    failures.Add($"{label}: ModelImporter.animationType must be Human (got {importer.animationType}).");
+                }
+
+                UnityEngine.Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(spec.FbxPath);
+                Avatar humanAvatar = null;
+                bool hasLod0 = false;
+                bool hasLod1 = false;
+                bool hasLod2 = false;
+                var blendShapes = new HashSet<string>(StringComparer.Ordinal);
+
+                for (int i = 0; i < subAssets.Length; i++)
+                {
+                    UnityEngine.Object asset = subAssets[i];
+                    if (asset is Avatar av && av.isValid && av.isHuman)
+                    {
+                        humanAvatar = av;
+                    }
+                    else if (asset is Mesh mesh)
+                    {
+                        if (mesh.name.EndsWith("_LOD0", StringComparison.OrdinalIgnoreCase)) hasLod0 = true;
+                        if (mesh.name.EndsWith("_LOD1", StringComparison.OrdinalIgnoreCase)) hasLod1 = true;
+                        if (mesh.name.EndsWith("_LOD2", StringComparison.OrdinalIgnoreCase)) hasLod2 = true;
+
+                        for (int b = 0; b < mesh.blendShapeCount; b++)
+                        {
+                            blendShapes.Add(mesh.GetBlendShapeName(b));
+                        }
+                    }
+                }
+
+                if (humanAvatar == null) failures.Add($"{label}: missing valid Humanoid Avatar.");
+                if (!hasLod0) failures.Add($"{label}: missing '*_LOD0' mesh(es).");
+                if (!hasLod1) failures.Add($"{label}: missing '*_LOD1' mesh(es).");
+                if (!hasLod2) failures.Add($"{label}: missing '*_LOD2' mesh(es).");
+                if (!blendShapes.Contains("BrowAngry")) failures.Add($"{label}: missing BlendShape 'BrowAngry'.");
+                if (spec.ExpectBlink && !blendShapes.Contains("Blink")) failures.Add($"{label}: missing BlendShape 'Blink'.");
+
+                GameObject fbxPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(spec.FbxPath);
+                if (fbxPrefab == null)
+                {
+                    failures.Add($"{label}: could not load root GameObject for '{spec.FbxPath}'.");
+                    continue;
+                }
+
+                if (FindDescendantIgnoreCase(fbxPrefab.transform, "Anchor_Hand_R") == null)
+                {
+                    failures.Add($"{label}: missing required anchor 'Anchor_Hand_R'.");
+                }
+
+                if (FindDescendantIgnoreCase(fbxPrefab.transform, "MuzzleAnchor") == null)
+                {
+                    failures.Add($"{label}: missing required anchor 'MuzzleAnchor'.");
+                }
+
+                if (FindDescendantIgnoreCase(fbxPrefab.transform, "Anchor_Flashlight") == null)
+                {
+                    failures.Add($"{label}: missing required anchor 'Anchor_Flashlight'.");
+                }
+
+                if (spec.ExpectWeaponTipAnchor && FindDescendantIgnoreCase(fbxPrefab.transform, "WeaponTipAnchor") == null)
+                {
+                    failures.Add($"{label}: Breacher missing required anchor 'WeaponTipAnchor'.");
+                }
+
+                Renderer[] renderers = fbxPrefab.GetComponentsInChildren<Renderer>(includeInactive: true);
+                if (renderers.Length == 0)
+                {
+                    failures.Add($"{label}: zero renderers found on FBX.");
+                    continue;
+                }
+
+                var foundCharPbrMats = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    Material[] mats = renderers[i].sharedMaterials;
+                    if (mats == null) continue;
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        Material mat = mats[m];
+                        if (mat == null)
+                        {
+                            failures.Add($"{label}: null material slot {m} on renderer '{renderers[i].name}'.");
+                            continue;
+                        }
+
+                        if (mat.shader == null || mat.shader.name.IndexOf("Error", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            failures.Add($"{label}: invalid shader on material '{mat.name}'.");
+                        }
+                        else if (mat.HasProperty("_BumpMap"))
+                        {
+                            Texture bump = mat.GetTexture("_BumpMap");
+                            if (bump != null && bump.name.IndexOf("Plaster", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                failures.Add($"{label}: forbidden plaster normal '{bump.name}' on material '{mat.name}'.");
+                            }
+                        }
+
+                        if (mat.shader != null && string.Equals(mat.shader.name, CharacterPbrShaderName, StringComparison.Ordinal))
+                        {
+                            foundCharPbrMats.Add(mat.name);
+                        }
+                    }
+                }
+
+                string expectedHead = $"Mat_Char_V3_{spec.ShortName}_Head";
+                string expectedOutfit = $"Mat_Char_V3_{spec.ShortName}_Outfit";
+                if (!foundCharPbrMats.Contains(expectedHead))
+                {
+                    failures.Add($"{label}: missing '{CharacterPbrShaderName}' material '{expectedHead}'.");
+                }
+
+                if (!foundCharPbrMats.Contains(expectedOutfit))
+                {
+                    failures.Add($"{label}: missing '{CharacterPbrShaderName}' material '{expectedOutfit}'.");
+                }
+
+                if (spec.ExpectHairMat)
+                {
+                    string expectedHair = $"Mat_Char_V3_{spec.ShortName}_Hair";
+                    if (!foundCharPbrMats.Contains(expectedHair))
+                    {
+                        failures.Add($"{label}: missing '{CharacterPbrShaderName}' material '{expectedHair}'.");
+                    }
+                }
+            }
+
+            Assert.That(failures, Is.Empty, "Raider v3 FBX audit failures:\n- " + string.Join("\n- ", failures));
+        }
+
+        [Test]
+        public void RaiderV3Textures_FollowVramImportBudgetRules()
+        {
+            Assert.That(Directory.Exists(CharacterTexturesDir), Is.True, $"Missing directory '{CharacterTexturesDir}'.");
+            string[] files = Directory.GetFiles(CharacterTexturesDir, "T_Char_V3_Raider*.png", SearchOption.TopDirectoryOnly);
+            Assert.That(files.Length, Is.GreaterThan(0), "Expected T_Char_V3_Raider*.png textures to exist.");
+
+            var failures = new List<string>();
+            for (int i = 0; i < files.Length; i++)
+            {
+                string assetPath = files[i].Replace('\\', '/');
+                string fileName = Path.GetFileNameWithoutExtension(assetPath);
+                TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+                if (importer == null)
+                {
+                    failures.Add($"{fileName}: could not load TextureImporter.");
+                    continue;
+                }
+
+                bool isHair = fileName.EndsWith("_Hair_Albedo", StringComparison.OrdinalIgnoreCase);
+                bool isMaskMap = fileName.EndsWith("_MaskMap", StringComparison.OrdinalIgnoreCase);
+                bool isZoneMask = fileName.EndsWith("_ZoneMask", StringComparison.OrdinalIgnoreCase);
+                bool isNormal = fileName.EndsWith("_Normal", StringComparison.OrdinalIgnoreCase);
+                bool isAlbedo = !isHair && fileName.EndsWith("_Albedo", StringComparison.OrdinalIgnoreCase);
+
+                int maxAllowed = (isMaskMap || isZoneMask || isHair) ? 512 : 1024;
+                if (importer.maxTextureSize > maxAllowed)
+                {
+                    failures.Add($"{fileName}: maxTextureSize={importer.maxTextureSize} exceeds VRAM budget ({maxAllowed}).");
+                }
+
+                bool compressionValid = isMaskMap
+                    ? importer.textureCompression == TextureImporterCompression.CompressedHQ
+                    : (importer.textureCompression == TextureImporterCompression.Compressed ||
+                       importer.textureCompression == TextureImporterCompression.CompressedHQ);
+                if (!compressionValid)
+                {
+                    failures.Add($"{fileName}: invalid textureCompression={importer.textureCompression}.");
+                }
+
+                if (isMaskMap)
+                {
+                    if (importer.sRGBTexture) failures.Add($"{fileName}: MaskMap must be linear (sRGBTexture == false).");
+                    if (importer.alphaIsTransparency) failures.Add($"{fileName}: MaskMap must have alphaIsTransparency == false.");
+                }
+                else if (isZoneMask)
+                {
+                    if (importer.sRGBTexture) failures.Add($"{fileName}: ZoneMask must be linear (sRGBTexture == false).");
+                }
+                else if (isNormal)
+                {
+                    if (importer.textureType != TextureImporterType.NormalMap) failures.Add($"{fileName}: Normal must use TextureImporterType.NormalMap.");
+                    if (importer.sRGBTexture) failures.Add($"{fileName}: Normal must be linear (sRGBTexture == false).");
+                }
+                else if (isHair)
+                {
+                    if (!importer.sRGBTexture) failures.Add($"{fileName}: Hair_Albedo must be sRGB (sRGBTexture == true).");
+                    if (!importer.alphaIsTransparency) failures.Add($"{fileName}: Hair_Albedo must have alphaIsTransparency == true.");
+                }
+                else if (isAlbedo)
+                {
+                    if (!importer.sRGBTexture) failures.Add($"{fileName}: Albedo must be sRGB (sRGBTexture == true).");
+                }
+            }
+
+            Assert.That(failures, Is.Empty, "Raider v3 texture import audit failures:\n- " + string.Join("\n- ", failures));
+        }
+
+        [Test]
+        public void LegacyV2RaiderMaterialsAndTextures_AreRemoved_SharedTexturesPreserved()
+        {
+            var failures = new List<string>();
+
+            if (Directory.Exists(CharacterMaterialsDir))
+            {
+                string[] legacyMats = Directory.GetFiles(CharacterMaterialsDir, "Mat_Char_Raider_*.mat", SearchOption.TopDirectoryOnly);
+                for (int i = 0; i < legacyMats.Length; i++)
+                {
+                    failures.Add($"Legacy material still exists: {Path.GetFileName(legacyMats[i])}");
+                }
+            }
+
+            if (Directory.Exists(CharacterTexturesDir))
+            {
+                string[] legacyTexs = Directory.GetFiles(CharacterTexturesDir, "T_Char_Raider_*.png", SearchOption.TopDirectoryOnly);
+                for (int i = 0; i < legacyTexs.Length; i++)
+                {
+                    failures.Add($"Legacy texture still exists: {Path.GetFileName(legacyTexs[i])}");
+                }
+            }
+
+            string[] preservedSharedTextures =
+            {
+                "T_Char_Eye_Viktor_Albedo.png",
+                "T_Char_Eye_Zombie_Albedo.png",
+                "T_Char_WaxedCanvas_Olive_Normal.png"
+            };
+            for (int i = 0; i < preservedSharedTextures.Length; i++)
+            {
+                string sharedPath = Path.Combine(CharacterTexturesDir, preservedSharedTextures[i]);
+                if (!File.Exists(sharedPath))
+                {
+                    failures.Add($"Preserved shared texture missing: {preservedSharedTextures[i]}");
+                }
+            }
+
+            if (Directory.Exists(CharacterModelsDir))
+            {
+                string[] charMetas = Directory.GetFiles(CharacterModelsDir, "Char_*.fbx.meta", SearchOption.TopDirectoryOnly);
+                for (int i = 0; i < charMetas.Length; i++)
+                {
+                    string metaText = File.ReadAllText(charMetas[i]);
+                    if (metaText.IndexOf("Mat_Char_Raider_", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        failures.Add($"Stale 'Mat_Char_Raider_' reference found in {Path.GetFileName(charMetas[i])}");
+                    }
+                }
+            }
+
+            Assert.That(failures, Is.Empty, "Legacy v2 Raider cleanup audit failures:\n- " + string.Join("\n- ", failures));
+        }
+
+        [Test]
         public void CoopPlayerCallsignPalette_FourSlots_AreDistinctAndDeterministic()
         {
             Type paletteType = Type.GetType("ZSE.Game.Runtime.CoopPlayerCallsignPalette, ZSE.Game.Runtime");
@@ -393,6 +716,21 @@ namespace ZSE.Tests.EditMode
                     {
                         return all[t].gameObject;
                     }
+                }
+            }
+
+            return null;
+        }
+
+        private static Transform FindDescendantIgnoreCase(Transform root, string targetName)
+        {
+            if (root == null) return null;
+            Transform[] all = root.GetComponentsInChildren<Transform>(includeInactive: true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (string.Equals(all[i].name, targetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return all[i];
                 }
             }
 
