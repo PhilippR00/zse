@@ -465,7 +465,30 @@ namespace ZSE.Game.Runtime
             }
 
             smr = layerObj.GetComponent<SkinnedMeshRenderer>();
-            if (smr == null || smr.sharedMesh == null)
+            if (smr == null)
+            {
+                SkinnedMeshRenderer[] childSmrs = layerObj.GetComponentsInChildren<SkinnedMeshRenderer>(includeInactive: true);
+                for (int i = 0; i < childSmrs.Length; i++)
+                {
+                    SkinnedMeshRenderer candidate = childSmrs[i];
+                    if (candidate == null || candidate.sharedMesh == null)
+                    {
+                        continue;
+                    }
+
+                    int candidateIdx = candidate.sharedMesh.GetBlendShapeIndex(shapeName);
+                    if (candidateIdx >= 0)
+                    {
+                        smr = candidate;
+                        index = candidateIdx;
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            if (smr.sharedMesh == null)
             {
                 return false;
             }
@@ -817,7 +840,22 @@ namespace ZSE.Game.Runtime
         private GameObject FindChildByName(string childName)
         {
             Transform found = FindChildTransformByName(childName);
+            if (found == null && IsModularLayerName(childName))
+            {
+                found = FindChildTransformByName(childName + "_LOD0");
+            }
+
             return found != null ? found.gameObject : null;
+        }
+
+        private static bool IsModularLayerName(string childName)
+        {
+            return string.Equals(childName, Layer0BodyName, StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(childName, Layer1BaseName, StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(childName, Layer2JacketName, StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(childName, Layer3ArmorName, StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(childName, Layer4PackName, StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(childName, Layer4HeadName, StringComparison.OrdinalIgnoreCase);
         }
 
         private Transform FindChildTransformByName(string childName)

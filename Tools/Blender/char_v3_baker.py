@@ -1,0 +1,1407 @@
+"""
+ZSE Character-Pipeline v3 PBR & Atlas Baker (STRICT EXPORT-FREE, Pure bpy + numpy, 0 PIL)
+
+Consolidates every character into at most 2 PBR texture sets (+ shared detail normals):
+  - Set A (Head/Skin): real locally-installed MPFB2 CC0 skin diffuse + Cycles self-AO
+    + anatomical wrinkle/pore OpenGL normal + packed MaskMap [R=M, G=AO, B=DirtBlood, A=S]
+  - Set B (Outfit/Gear Atlas): deterministic non-overlapping UVAtlas across all garments
+    & GearKit pieces (returning exact affine UV transforms so FP_Viktor_Arms stays 1:1 synced!)
+    with Albedo, OpenGL Normal, packed MaskMap, and Co-op ZoneMask [R=Jacket, G=Pants/Beanie, B=Patch]
+  - Hair/Beard/Brows/Lashes 4-quadrant RGBA Atlas
+  - Procedural seamless 256x256 micro-detail normals (skin pores + cloth weave)
+  - Realistic polar eye texture generator
+
+STRICT SINGLE-OWNER RULE:
+This module is strictly export-free and uses only bpy, bmesh, mathutils, and numpy (no PIL).
+"""
+
+import math
+import os
+import bpy
+import bmesh
+import numpy as np
+from mathutils import Vector
+
+from bl_ext.user_default.mpfb.services.assetservice import AssetService
+
+
+# ---------------------------------------------------------------------------
+# Pure bpy + NumPy Image I/O (Zero PIL, Zero AgX Color Corruption)
+# ---------------------------------------------------------------------------
+
+def _load_rgba(path, target_size=None):
+    """Loads a PNG/JPG into (H, W, 4) float32 [0..1] (row 0 = bottom, Blender UV origin)."""
+    abs_p = os.path.abspath(path)
+    img = bpy.data.images.load(abs_p, check_existing=False)
+    try:
+        if target_size is not None:
+            tw, th = (target_size, target_size) if isinstance(target_size, int) else target_size
+            if img.size[0] != tw or img.size[1] != th:
+                img.scale(tw, th)
+        w, h = img.size[0], img.size[1]
+        buf = np.empty(w * h * 4, dtype=np.float32)
+        img.pixels.foreach_get(buf)
+        return buf.reshape((h, w, 4)).copy()
+    finally:
+        bpy.data.images.remove(img)
+
+
+def _save_rgba(arr, out_path, alpha=False):
+    """
+    Saves a (H, W, 4) float32 [0..1] array (row 0 = bottom) straight to 8-bit PNG
+    with ZERO view-transform / double-gamma conversion (colorspace='Non-Color' raw bytes).
+    Callers supply sRGB-encoded values for Albedo maps and linear values for data maps.
+    """
+    h, w, _ = arr.shape
+    abs_out = os.path.abspath(out_path)
+    os.makedirs(os.path.dirname(abs_out), exist_ok=True)
+    img = bpy.data.images.new("_V3TmpSave", width=w, height=h, alpha=alpha)
+    try:
+        img.colorspace_settings.name = "Non-Color"
+        img.pixels.foreach_set(np.clip(arr, 0.0, 1.0).astype(np.float32).ravel())
+        img.filepath_raw = abs_out
+        img.file_format = "PNG"
+        img.save(filepath=abs_out)
+    finally:
+        bpy.data.images.remove(img)
+    return abs_out
+
+
+def _box_blur_2d(arr, radius=3):
+    """Fast periodic separable box blur in pure NumPy."""
+    k = 2 * radius + 1
+    acc = np.zeros_like(arr, dtype=np.float32)
+    for dy in range(-radius, radius + 1):
+        acc += np.roll(arr, dy, axis=0)
+    acc /= float(k)
+    out = np.zeros_like(arr, dtype=np.float32)
+    for dx in range(-radius, radius + 1):
+        out += np.roll(acc, dx, axis=1)
+    return out / float(k)
+
+
+def _tileable_fbm(size, seed=17, octaves=(4, 8, 16, 32)):
+    """Deterministic seamlessly-tileable multi-octave height field [0..1] in pure NumPy."""
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
+    acc = np.zeros((size, size), dtype=np.float32)
+    amp = 1.0
+    amp_sum = 0.0
+    for freq in octaves:
+        grid = rng.random((freq, freq), dtype=np.float32)
+        gy = yy * freq
+        gx = xx * freq
+        iy0 = np.floor(gy).astype(np.int32) % freq
+        ix0 = np.floor(gx).astype(np.int32) % freq
+        iy1 = (iy0 + 1) % freq
+        ix1 = (ix0 + 1) % freq
+        fy = gy - np.floor(gy)
+        fx = gx - np.floor(gx)
+        sy = fy * fy * (3.0 - 2.0 * fy)
+        sx = fx * fx * (3.0 - 2.0 * fx)
+        v00 = grid[iy0, ix0]
+        v10 = grid[iy0, ix1]
+        v01 = grid[iy1, ix0]
+        v11 = grid[iy1, ix1]
+        top = v00 * (1.0 - sx) + v10 * sx
+        bot = v01 * (1.0 - sx) + v11 * sx
+        acc += (top * (1.0 - sy) + bot * sy) * amp
+        amp_sum += amp
+        amp *= 0.55
+    acc /= max(1e-6, amp_sum)
+    lo, hi = float(acc.min()), float(acc.max())
+    return (acc - lo) / max(1e-6, hi - lo)
+
+
+def _height_to_opengl_normal(height, strength=2.2):
+    """Converts a seamlessly-tileable height map [0..1] into OpenGL (+Y up) tangent-space normal RGBA."""
+    dx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5 * strength
+    dy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5 * strength
+    nx = -dx
+    ny = -dy
+    nz = np.ones_like(height, dtype=np.float32)
+    inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
+    out = np.ones((height.shape[0], height.shape[1], 4), dtype=np.float32)
+    out[:, :, 0] = nx * inv_len * 0.5 + 0.5
+    out[:, :, 1] = ny * inv_len * 0.5 + 0.5
+    out[:, :, 2] = nz * inv_len * 0.5 + 0.5
+    return out
+
+
+def _linear_to_srgb(arr):
+    c = np.clip(arr, 0.0, 1.0)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1.0 / 2.4) - 0.055).astype(np.float32)
+
+
+def _srgb_to_linear(arr):
+    c = np.clip(arr, 0.0, 1.0)
+    return np.where(c <= 0.04045, c / 12.92, np.power((c + 0.055) / 1.055, 2.4)).astype(np.float32)
+
+
+def _smoothstep_np(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0 + 1e-8), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _resolve_skin_diffuse_path(skin_stem):
+    AssetService.update_all_asset_lists()
+    needle = skin_stem.strip().lower()
+    for p in AssetService.list_mhmat_assets("skins"):
+        ps = str(p)
+        if os.path.splitext(os.path.basename(ps))[0].lower() == needle:
+            sdir = os.path.dirname(ps)
+            with open(ps, "r", encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    st = line.strip()
+                    if st.lower().startswith("diffusetexture"):
+                        parts = st.split(None, 1)
+                        if len(parts) == 2:
+                            cand = os.path.join(sdir, parts[1].strip())
+                            if os.path.isfile(cand):
+                                return os.path.abspath(cand)
+            for fn in sorted(os.listdir(sdir)):
+                if fn.lower().endswith((".png", ".jpg", ".tga")):
+                    return os.path.abspath(os.path.join(sdir, fn))
+    raise FileNotFoundError(f"MPFB2 skin diffuse for '{skin_stem}' not found.")
+
+
+def _find_mh_maps_in_dir(asset_dir):
+    """Auto-discovers diffuse, normal, and AO maps inside an MPFB2 asset directory."""
+    if not asset_dir or not os.path.isdir(asset_dir):
+        return {"diffuse": None, "normal": None, "ao": None}
+    res = {"diffuse": None, "normal": None, "ao": None}
+    files = sorted(os.listdir(asset_dir))
+    for fn in files:
+        low = fn.lower()
+        if not low.endswith((".png", ".jpg", ".tga")):
+            continue
+        fp = os.path.abspath(os.path.join(asset_dir, fn))
+        if "norm" in low:
+            res["normal"] = fp
+        elif "_ao" in low or low.endswith("ao.png"):
+            res["ao"] = fp
+        elif "spec" in low or "bump" in low:
+            continue
+        elif res["diffuse"] is None:
+            res["diffuse"] = fp
+    return res
+
+
+# ---------------------------------------------------------------------------
+# 1. Shared Seamless Micro-Detail Normals (Skin Pores & Cloth Weave)
+# ---------------------------------------------------------------------------
+
+def ensure_shared_character_detail_normals(tex_dir, size=256):
+    """
+    Procedurally generates two seamlessly-tileable OpenGL tangent-space detail normals:
+      - T_Char_Detail_SkinPores_Normal.png
+      - T_Char_Detail_ClothWeave_Normal.png
+    """
+    os.makedirs(tex_dir, exist_ok=True)
+    skin_path = os.path.abspath(os.path.join(tex_dir, "T_Char_Detail_SkinPores_Normal.png"))
+    cloth_path = os.path.abspath(os.path.join(tex_dir, "T_Char_Detail_ClothWeave_Normal.png"))
+
+    # Skin pores: dense full-coverage toroidal cellular micro-relief (0 scattered dots!)
+    rng = np.random.default_rng(4207)
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
+    grid_n = 28
+    # Jittered grid seed per cell for uniform organic human skin-pore packing (fast 3x3 wrap!)
+    jx = rng.uniform(0.18, 0.82, (grid_n, grid_n)).astype(np.float32)
+    jy = rng.uniform(0.18, 0.82, (grid_n, grid_n)).astype(np.float32)
+    gx = xx * grid_n
+    gy = yy * grid_n
+    cx = np.floor(gx).astype(np.int32)
+    cy = np.floor(gy).astype(np.int32)
+    d1 = np.full((size, size), 10.0, dtype=np.float32)
+    d2 = np.full((size, size), 10.0, dtype=np.float32)
+    for oy in (-1, 0, 1):
+        for ox in (-1, 0, 1):
+            nx = (cx + ox) % grid_n
+            ny = (cy + oy) % grid_n
+            px = (cx + ox) + jx[ny, nx]
+            py = (cy + oy) + jy[ny, nx]
+            dist = np.sqrt((gx - px) ** 2 + (gy - py) ** 2)
+            # Track closest (d1) & second-closest (d2) for Voronoi ridge skin micro-texture
+            m1 = dist < d1
+            d2 = np.where(m1, d1, np.minimum(d2, dist))
+            d1 = np.where(m1, dist, d1)
+    # Soft pore pits + fine polygonal skin ridges + delicate FBM variation
+    ridge = np.clip((d2 - d1) * 1.8, 0.0, 1.0)
+    pore_pit = np.clip(d1 * 1.65, 0.0, 1.0)
+    micro_fbm = _tileable_fbm(size, seed=103, octaves=(8, 16, 32, 64))
+    skin_h = pore_pit * 0.42 + ridge * 0.28 + micro_fbm * 0.30
+    _save_rgba(_height_to_opengl_normal(skin_h, strength=1.55), skin_path, alpha=False)
+
+    # Cloth weave: crisp twill / canvas warp-and-weft crossing with subtle yarn jitter
+    u_freq = 32.0
+    v_freq = 32.0
+    jitter = _tileable_fbm(size, seed=311, octaves=(8, 16, 32)) * 0.14
+    warp = 0.5 + 0.5 * np.cos(2.0 * math.pi * (xx * u_freq + jitter))
+    weft = 0.5 + 0.5 * np.cos(2.0 * math.pi * (yy * v_freq - jitter))
+    checker = np.sin(2.0 * math.pi * (xx * u_freq * 0.5 + yy * v_freq * 0.5)) >= 0.0
+    weave_h = np.where(checker, warp * 0.78 + weft * 0.22, weft * 0.78 + warp * 0.22)
+    weave_h = weave_h * 0.85 + _tileable_fbm(size, seed=509, octaves=(16, 32)) * 0.15
+    _save_rgba(_height_to_opengl_normal(weave_h, strength=1.9), cloth_path, alpha=False)
+
+    print(f"[CHAR V3 BAKER] Shared detail normals ready: {os.path.basename(skin_path)}, {os.path.basename(cloth_path)}")
+    return {"skinPores": skin_path, "clothWeave": cloth_path}
+
+
+# ---------------------------------------------------------------------------
+# 2. Set A — Real MPFB2 Skin Head Baker
+# ---------------------------------------------------------------------------
+
+def _paint_head_landmark_attrs(head_obj, rig, stubble_strength=0.45):
+    """
+    Paints vertex color landmark mask 'MaskV3Head' on head_obj:
+      R = beard/stubble zone (strictly jaw, chin, mustache, sideburns)
+      G = forehead / nasolabial / crow's feet wrinkle zone
+      B = oily specular T-zone (forehead, nose bridge, lips)
+      A = neck/lower-cheek dirt/crevice mask
+    """
+    mesh = head_obj.data
+    n_verts = len(mesh.vertices)
+    left_eye = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
+    right_eye = Vector(rig.data.bones["mixamorig:RightEye"].head_local)
+    eye_z = 0.5 * (left_eye.z + right_eye.z)
+    eye_x = 0.5 * (abs(left_eye.x) + abs(right_eye.x))
+    eye_y = 0.5 * (left_eye.y + right_eye.y)
+    head_base = Vector(rig.data.bones["mixamorig:Head"].head_local)
+    neck_base = Vector(rig.data.bones["mixamorig:Neck"].head_local)
+
+    lip_z = eye_z - 0.068
+    if "lips" in head_obj.vertex_groups:
+        lidx = head_obj.vertex_groups["lips"].index
+        lpts = [v.co.z for v in mesh.vertices if any(g.group == lidx and g.weight > 0.5 for g in v.groups)]
+        if lpts:
+            lip_z = sum(lpts) / len(lpts)
+
+    def ss(e0, e1, x):
+        t = max(0.0, min(1.0, (x - e0) / (e1 - e0 + 1e-8)))
+        return t * t * (3.0 - 2.0 * t)
+
+    def gauss(val, c, s):
+        d = (val - c) / max(1e-5, s)
+        return math.exp(-0.5 * d * d)
+
+    ca = mesh.color_attributes.get("MaskV3Head") or mesh.color_attributes.new("MaskV3Head", "FLOAT_COLOR", "CORNER")
+    vm = np.zeros((n_verts, 4), dtype=np.float32)
+
+    for v in mesh.vertices:
+        p = v.co
+        ax = abs(p.x)
+        # Front factor (-Y is forward in Blender!)
+        t_front = max(0.0, min(1.0, ((eye_y + 0.060) - p.y) / 0.085))
+        front = t_front * t_front * (3.0 - 2.0 * t_front)
+
+        # Groomed stubble shadow strictly under beard zone (jaw/chin/mustache/sideburn, never on cheeks)
+        cheek_line = lip_z + 0.010 + 0.30 * ax
+        below_line = 1.0 - ss(cheek_line - 0.008, cheek_line + 0.008, p.z)
+        above_neck = ss(neck_base.z + 0.040, neck_base.z + 0.068, p.z)
+        mustache = gauss(p.z, lip_z + 0.012, 0.007) * (1.0 - ss(0.022, 0.036, ax)) * front
+        mouth_r = math.sqrt((ax / 0.023) ** 2 + ((p.z - lip_z) / 0.0065) ** 2)
+        lip_cut = ss(0.75, 1.08, mouth_r)
+        stubble = min(1.0, max(below_line * above_neck * front * 0.85, mustache * 0.80)) * lip_cut * float(stubble_strength)
+
+        # Wrinkle zone: forehead lines, outer eye crow's feet, nasolabial folds
+        forehead = gauss(p.z, eye_z + 0.048, 0.018) * (1.0 - ss(0.032, 0.056, ax)) * front
+        crows = gauss(ax, eye_x + 0.026, 0.012) * gauss(p.z, eye_z, 0.012) * front
+        nasolab = gauss(ax, 0.024 + max(0.0, (eye_z - 0.02 - p.z) * 0.25), 0.007) * ss(lip_z - 0.006, eye_z - 0.018, p.z) * (1.0 - ss(eye_z - 0.012, eye_z, p.z)) * front
+        wrinkle = min(1.0, max(forehead * 0.90, crows * 0.72, nasolab * 0.78))
+
+        # T-zone smoothness (forehead center, nose bridge, lips)
+        nose_t = gauss(ax, 0.0, 0.014) * ss(lip_z + 0.012, eye_z - 0.004, p.z) * (1.0 - ss(eye_z + 0.008, eye_z + 0.020, p.z)) * front
+        lips_t = (1.0 - ss(0.72, 1.08, mouth_r)) * front
+        tzone = min(1.0, max(forehead * 0.75, nose_t * 0.95, lips_t * 1.0))
+
+        # Dirt/blood affinity mask (neck, lower jaw crease, nose/cheek recesses)
+        neck_dirt = (1.0 - ss(neck_base.z + 0.02, head_base.z + 0.04, p.z)) * ss(neck_base.z - 0.06, neck_base.z + 0.02, p.z)
+        cheek_scuff = gauss(ax, 0.046, 0.022) * gauss(p.z, eye_z - 0.030, 0.020) * front * 0.35
+        dirt_aff = min(1.0, max(neck_dirt * 0.78, cheek_scuff, stubble * 0.45))
+
+        vm[v.index] = (stubble, wrinkle, tzone, dirt_aff)
+
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            ca.data[li].color = tuple(vm[mesh.loops[li].vertex_index])
+    return ca
+
+
+def _cycles_bake_image(obj, bake_type, size, samples=16, margin=12, use_clear=True):
+    """Runs a Cycles bake on obj's active UV layer and returns (H, W, 4) float32 numpy array."""
+    scene = bpy.context.scene
+    prev_engine = scene.render.engine
+    prev_samples = scene.cycles.samples
+    prev_device = scene.cycles.device
+    prev_denoise = scene.cycles.use_denoising
+    prev_margin = scene.render.bake.margin
+    prev_clear = scene.render.bake.use_clear
+    prev_nspace = scene.render.bake.normal_space
+    prev_nr, prev_ng, prev_nb = scene.render.bake.normal_r, scene.render.bake.normal_g, scene.render.bake.normal_b
+
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = int(samples)
+    scene.cycles.use_denoising = False
+    scene.render.bake.margin = int(margin)
+    scene.render.bake.use_clear = use_clear
+
+    img = bpy.data.images.new(f"_V3Bake_{obj.name}_{bake_type}", width=size, height=size, alpha=False)
+    img.colorspace_settings.name = "Non-Color"
+
+    # Ensure at least one material exists, then inject active image target node into every slot
+    temp_fallback_mat = None
+    orig_mats_backup = None
+    if not obj.data.materials or all(m is None for m in obj.data.materials):
+        orig_mats_backup = list(obj.data.materials)
+        temp_fallback_mat = bpy.data.materials.new(f"_V3BakeFallback_{obj.name}")
+        temp_fallback_mat.use_nodes = True
+        obj.data.materials.clear()
+        obj.data.materials.append(temp_fallback_mat)
+
+    injected = []
+    for mat in obj.data.materials:
+        if mat is None or not mat.use_nodes:
+            continue
+        nt = mat.node_tree
+        tex_node = nt.nodes.new("ShaderNodeTexImage")
+        tex_node.image = img
+        for n in nt.nodes:
+            n.select = False
+        tex_node.select = True
+        nt.nodes.active = tex_node
+        injected.append((nt, tex_node))
+
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.context.view_layer.update()
+
+    try:
+        if bake_type == "NORMAL":
+            scene.render.bake.normal_space = "TANGENT"
+            scene.render.bake.normal_r = "POS_X"
+            scene.render.bake.normal_g = "POS_Y"  # OpenGL (+Y up) for Unity URP
+            scene.render.bake.normal_b = "POS_Z"
+            bpy.ops.object.bake(type="NORMAL")
+        elif bake_type == "AO":
+            bpy.ops.object.bake(type="AO")
+        else:
+            bpy.ops.object.bake(type="EMIT")
+        buf = np.empty(size * size * 4, dtype=np.float32)
+        img.pixels.foreach_get(buf)
+        return buf.reshape((size, size, 4)).copy()
+    finally:
+        for nt, tex_node in injected:
+            if tex_node.name in nt.nodes:
+                nt.nodes.remove(tex_node)
+        if temp_fallback_mat is not None:
+            obj.data.materials.clear()
+            for m in (orig_mats_backup or []):
+                obj.data.materials.append(m)
+            bpy.data.materials.remove(temp_fallback_mat)
+        bpy.data.images.remove(img)
+        scene.render.engine = prev_engine
+        scene.cycles.samples = prev_samples
+        scene.cycles.device = prev_device
+        scene.cycles.use_denoising = prev_denoise
+        scene.render.bake.margin = prev_margin
+        scene.render.bake.use_clear = prev_clear
+        scene.render.bake.normal_space = prev_nspace
+        scene.render.bake.normal_r, scene.render.bake.normal_g, scene.render.bake.normal_b = prev_nr, prev_ng, prev_nb
+
+
+def _bake_head_mask_channel(head_obj, size):
+    """Bakes vertex color attribute 'MaskV3Head' cleanly to an array via Cycles EMIT."""
+    orig_mats = list(head_obj.data.materials)
+    mat = bpy.data.materials.new("_TmpMaskHeadEmit")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    emit = nt.nodes.new("ShaderNodeEmission")
+    attr = nt.nodes.new("ShaderNodeAttribute")
+    attr.attribute_name = "MaskV3Head"
+    nt.links.new(attr.outputs["Color"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+    head_obj.data.materials.clear()
+    head_obj.data.materials.append(mat)
+    try:
+        rgb = _cycles_bake_image(head_obj, "EMIT", size, samples=4, margin=12)
+        # Alpha channel baked separately because Attribute.Color only carries RGB
+        nt.links.new(attr.outputs["Alpha"], emit.inputs["Color"])
+        alpha_arr = _cycles_bake_image(head_obj, "EMIT", size, samples=4, margin=12)
+        rgb[:, :, 3] = alpha_arr[:, :, 0]
+        return rgb
+    finally:
+        head_obj.data.materials.clear()
+        for m in orig_mats:
+            head_obj.data.materials.append(m)
+        bpy.data.materials.remove(mat)
+
+
+def _bake_head_wrinkle_normal(head_obj, size, samples=12):
+    """Bakes organic pores + forehead/nasolabial/crow's-feet wrinkles in Cycles (OpenGL +Y tangent normal)."""
+    orig_mats = list(head_obj.data.materials)
+    mat = bpy.data.materials.new("_TmpHeadNormalBake")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    attr = nt.nodes.new("ShaderNodeAttribute")
+    attr.attribute_name = "MaskV3Head"
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(attr.outputs["Color"], sep.inputs["Color"])
+
+    # Fine organic skin pores
+    n_pores = nt.nodes.new("ShaderNodeTexNoise")
+    n_pores.inputs["Scale"].default_value = 390.0
+    n_pores.inputs["Detail"].default_value = 7.0
+    n_pores.inputs["Roughness"].default_value = 0.65
+    nt.links.new(tc.outputs["Object"], n_pores.inputs["Vector"])
+
+    # Horizontal forehead & subtle expression waves masked by wrinkle vertex color (G)
+    wave = nt.nodes.new("ShaderNodeTexWave")
+    wave.wave_type = "BANDS"
+    wave.bands_direction = "Z"
+    wave.inputs["Scale"].default_value = 46.0
+    wave.inputs["Distortion"].default_value = 4.2
+    wave.inputs["Detail"].default_value = 3.0
+    nt.links.new(tc.outputs["Object"], wave.inputs["Vector"])
+
+    # Fine stubble follicle bump masked by stubble vertex color (R)
+    n_stub = nt.nodes.new("ShaderNodeTexNoise")
+    n_stub.inputs["Scale"].default_value = 620.0
+    n_stub.inputs["Detail"].default_value = 8.0
+    nt.links.new(tc.outputs["Object"], n_stub.inputs["Vector"])
+
+    mul_w = nt.nodes.new("ShaderNodeMath")
+    mul_w.operation = "MULTIPLY"
+    nt.links.new(wave.outputs["Fac"], mul_w.inputs[0])
+    nt.links.new(sep.outputs["Green"], mul_w.inputs[1])
+
+    mul_s = nt.nodes.new("ShaderNodeMath")
+    mul_s.operation = "MULTIPLY"
+    nt.links.new(n_stub.outputs["Fac"], mul_s.inputs[0])
+    nt.links.new(sep.outputs["Red"], mul_s.inputs[1])
+
+    add1 = nt.nodes.new("ShaderNodeMath")
+    add1.operation = "ADD"
+    nt.links.new(n_pores.outputs["Fac"], add1.inputs[0])
+    mul_w_str = nt.nodes.new("ShaderNodeMath")
+    mul_w_str.operation = "MULTIPLY"
+    mul_w_str.inputs[1].default_value = 1.65
+    nt.links.new(mul_w.outputs["Value"], mul_w_str.inputs[0])
+    nt.links.new(mul_w_str.outputs["Value"], add1.inputs[1])
+
+    add2 = nt.nodes.new("ShaderNodeMath")
+    add2.operation = "ADD"
+    nt.links.new(add1.outputs["Value"], add2.inputs[0])
+    mul_s_str = nt.nodes.new("ShaderNodeMath")
+    mul_s_str.operation = "MULTIPLY"
+    mul_s_str.inputs[1].default_value = 0.85
+    nt.links.new(mul_s.outputs["Value"], mul_s_str.inputs[0])
+    nt.links.new(mul_s_str.outputs["Value"], add2.inputs[1])
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.42
+    bump.inputs["Distance"].default_value = 0.0018
+    nt.links.new(add2.outputs["Value"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    head_obj.data.materials.clear()
+    head_obj.data.materials.append(mat)
+    try:
+        return _cycles_bake_image(head_obj, "NORMAL", size, samples=samples, margin=12)
+    finally:
+        head_obj.data.materials.clear()
+        for m in orig_mats:
+            head_obj.data.materials.append(m)
+        bpy.data.materials.remove(mat)
+
+
+def bake_character_head_skin_set_v3(
+    head_obj,
+    rig,
+    tex_dir,
+    skin_asset_stem="middleage_caucasian_male",
+    prefix="T_Char_V3_Viktor_Head",
+    albedo_size=2048,
+    map_size=1024,
+    beard_stubble_strength=0.45,
+    weathering_strength=0.20,
+    zombie_preset=None,
+    ao_samples=18,
+    normal_samples=10,
+):
+    """
+    Bakes Set A (Head/Skin) from a real locally installed MPFB2 CC0 skin diffuse texture:
+      - {prefix}_Albedo.png (2048 sRGB)
+      - {prefix}_Normal.png (1024 OpenGL +Y tangent-space normal)
+      - {prefix}_MaskMap.png (1024 RGBA Linear: R=Metallic, G=AO, B=DirtBlood, A=Smoothness)
+    """
+    os.makedirs(tex_dir, exist_ok=True)
+    skin_src = _resolve_skin_diffuse_path(skin_asset_stem)
+    _paint_head_landmark_attrs(head_obj, rig, stubble_strength=beard_stubble_strength)
+
+    # Temporarily hide other meshes so head self-AO has zero ghost shadows from hats/beards
+    saved_hide = {}
+    for o in bpy.data.objects:
+        if o != head_obj and o.type == "MESH":
+            saved_hide[o.name] = o.hide_render
+            o.hide_render = True
+
+    try:
+        ao_arr = _cycles_bake_image(head_obj, "AO", map_size, samples=ao_samples, margin=14)[:, :, 0]
+        mask_arr = _bake_head_mask_channel(head_obj, map_size)
+        norm_arr = _bake_head_wrinkle_normal(head_obj, map_size, samples=normal_samples)
+    finally:
+        for oname, hr in saved_hide.items():
+            o = bpy.data.objects.get(oname)
+            if o is not None:
+                o.hide_render = hr
+
+    # Remove temporary vertex color attribute so exported mesh stays lean
+    if "MaskV3Head" in head_obj.data.color_attributes:
+        head_obj.data.color_attributes.remove(head_obj.data.color_attributes["MaskV3Head"])
+
+    # Load real MPFB2 CC0 skin diffuse as sRGB-encoded float array
+    alb_srgb = _load_rgba(skin_src, albedo_size)
+    # Clean unused bottom-right MakeHuman watermark strip (row 0 = bottom in Blender!)
+    wm_h = int(albedo_size * 0.28)
+    wm_w = int(albedo_size * 0.04)
+    if wm_h > 4 and wm_w > 4:
+        border_col = np.median(alb_srgb[wm_h : wm_h + 16, -wm_w - 16 : -wm_w, :3], axis=(0, 1))
+        alb_srgb[:wm_h, -wm_w:, :3] = border_col[None, None, :]
+    alb_lin = _srgb_to_linear(alb_srgb[:, :, :3])
+
+    # Upsample map_size masks to albedo_size via bpy scale helper (zero PIL!)
+    def _resize_gray(g, target_sz):
+        if g.shape[0] == target_sz and g.shape[1] == target_sz:
+            return g
+        rgba = np.ones((g.shape[0], g.shape[1], 4), dtype=np.float32)
+        rgba[:, :, 0] = g
+        rgba[:, :, 1] = g
+        rgba[:, :, 2] = g
+        im = bpy.data.images.new("_TmpResz", width=g.shape[1], height=g.shape[0], alpha=False)
+        try:
+            im.colorspace_settings.name = "Non-Color"
+            im.pixels.foreach_set(rgba.ravel())
+            im.scale(target_sz, target_sz)
+            buf = np.empty(target_sz * target_sz * 4, dtype=np.float32)
+            im.pixels.foreach_get(buf)
+            return buf.reshape((target_sz, target_sz, 4))[:, :, 0].copy()
+        finally:
+            bpy.data.images.remove(im)
+
+    ao_hi = np.clip(_resize_gray(ao_arr, albedo_size), 0.25, 1.0)
+    stubble_hi = np.clip(_resize_gray(mask_arr[:, :, 0], albedo_size), 0.0, 1.0)
+    dirt_hi = np.clip(_resize_gray(mask_arr[:, :, 3], albedo_size), 0.0, 1.0)
+    grain_hi = _tileable_fbm(albedo_size, seed=733, octaves=(16, 32, 64))
+
+    # Optional zombie desaturation/necrosis grading (ready for Paket 2!)
+    if zombie_preset:
+        lum = 0.299 * alb_lin[:, :, 0] + 0.587 * alb_lin[:, :, 1] + 0.114 * alb_lin[:, :, 2]
+        desat = float(zombie_preset.get("desaturate", 0.55))
+        tint = np.array(zombie_preset.get("tintLinear", [0.68, 0.72, 0.62]), dtype=np.float32)
+        alb_lin = (alb_lin * (1.0 - desat) + lum[:, :, None] * desat) * tint[None, None, :]
+
+    # Natural subtle weathering & skin tone breakup (preserves real MPFB2 lips/ears/eyelids!)
+    weather_var = 1.0 + (grain_hi - 0.5) * (0.10 * weathering_strength)
+    alb_lin *= weather_var[:, :, None]
+
+    # Subtle groomed beard shadow strictly under 3D beard area (cool dark-ash charcoal)
+    stub_grain = 0.55 + 0.45 * _tileable_fbm(albedo_size, seed=919, octaves=(32, 64, 128))
+    stub_fac = (stubble_hi * stub_grain * 0.46)[:, :, None]
+    stub_col = np.array([0.048, 0.038, 0.032], dtype=np.float32)[None, None, :]
+    alb_lin = alb_lin * (1.0 - stub_fac) + stub_col * stub_fac
+
+    # Subtle neck/crevice weathering dirt
+    dirt_fac = (dirt_hi * (0.18 * weathering_strength))[:, :, None]
+    dirt_col = np.array([0.11, 0.082, 0.064], dtype=np.float32)[None, None, :]
+    alb_lin = alb_lin * (1.0 - dirt_fac) + dirt_col * dirt_fac
+
+    # Gentle Cycles AO multiplier in Albedo (leaves main shading for URP real-time lighting!)
+    alb_ao = 0.80 + 0.20 * ao_hi
+    alb_lin *= alb_ao[:, :, None]
+
+    alb_out = np.ones((albedo_size, albedo_size, 4), dtype=np.float32)
+    alb_out[:, :, :3] = _linear_to_srgb(alb_lin)
+    alb_path = _save_rgba(alb_out, os.path.join(tex_dir, f"{prefix}_Albedo.png"), alpha=False)
+
+    # Normal map (ensure Z positive, OpenGL +Y)
+    norm_arr[:, :, 3] = 1.0
+    norm_path = _save_rgba(norm_arr, os.path.join(tex_dir, f"{prefix}_Normal.png"), alpha=False)
+
+    # Packed MaskMap [R=Metallic, G=AO, B=DirtBloodMask, A=Smoothness]
+    ao_clamped = np.clip(0.35 + 0.65 * ao_arr, 0.35, 1.0)
+    cavity = np.clip((0.86 - ao_arr) / 0.56, 0.0, 1.0)
+    pore_var = _tileable_fbm(map_size, seed=613, octaves=(16, 32, 64))
+    tzone = np.clip(mask_arr[:, :, 2], 0.0, 1.0)
+    stubble_m = np.clip(mask_arr[:, :, 0], 0.0, 1.0)
+    dirt_m = np.clip(mask_arr[:, :, 3] * 0.65 + cavity * 0.55, 0.0, 1.0)
+
+    # Organic smoothness: cheeks 0.24..0.32, forehead/nose/lips 0.36..0.44, beard/pores 0.14..0.20
+    smooth = 0.26 + 0.06 * pore_var + 0.13 * tzone - 0.12 * np.clip(stubble_m * 1.8, 0.0, 1.0)
+    smooth = np.clip(smooth, 0.14, 0.44)
+
+    mask_rgba = np.zeros((map_size, map_size, 4), dtype=np.float32)
+    mask_rgba[:, :, 0] = 0.0            # R = Metallic
+    mask_rgba[:, :, 1] = ao_clamped     # G = Cycles AO
+    mask_rgba[:, :, 2] = dirt_m         # B = Dirt/Blood Mask
+    mask_rgba[:, :, 3] = smooth         # A = Smoothness
+    mask_path = _save_rgba(mask_rgba, os.path.join(tex_dir, f"{prefix}_MaskMap.png"), alpha=True)
+
+    print(f"[CHAR V3 BAKER] Head skin baked from '{os.path.basename(skin_src)}' -> {prefix}_*")
+    return {"albedo": alb_path, "normal": norm_path, "maskMap": mask_path, "sourceSkin": skin_src}
+
+
+# ---------------------------------------------------------------------------
+# 3. Set B — Consolidated Outfit & Gear Atlas Baker (Deterministic UVAtlas!)
+# ---------------------------------------------------------------------------
+
+_DEFAULT_ROLE_SPECS = {
+    "jacket":        {"base_rgb": (0.27, 0.31, 0.22), "metallic": 0.00, "smoothness": 0.20, "zone_rgb": (1.0, 0.0, 0.0), "weave": 340.0, "bump": 0.28},
+    "collar":        {"base_rgb": (0.34, 0.30, 0.24), "metallic": 0.00, "smoothness": 0.18, "zone_rgb": (0.35, 0.0, 0.0), "weave": 360.0, "bump": 0.22},
+    "pants":         {"base_rgb": (0.22, 0.25, 0.28), "metallic": 0.00, "smoothness": 0.20, "zone_rgb": (0.0, 1.0, 0.0), "weave": 380.0, "bump": 0.28},
+    "boots":         {"base_rgb": (0.26, 0.18, 0.12), "metallic": 0.02, "smoothness": 0.38, "zone_rgb": (0.0, 0.0, 0.0), "weave": 240.0, "bump": 0.26},
+    "gloves":        {"base_rgb": (0.21, 0.19, 0.17), "metallic": 0.02, "smoothness": 0.30, "zone_rgb": (0.0, 0.0, 0.0), "weave": 320.0, "bump": 0.25},
+    "pack":          {"base_rgb": (0.34, 0.25, 0.17), "metallic": 0.00, "smoothness": 0.26, "zone_rgb": (0.0, 0.0, 0.0), "weave": 280.0, "bump": 0.30},
+    "harness":       {"base_rgb": (0.22, 0.22, 0.20), "metallic": 0.00, "smoothness": 0.28, "zone_rgb": (0.0, 0.0, 0.0), "weave": 300.0, "bump": 0.26},
+    "beanie":        {"base_rgb": (0.20, 0.22, 0.24), "metallic": 0.00, "smoothness": 0.12, "zone_rgb": (0.0, 1.0, 0.0), "weave": 420.0, "bump": 0.38},
+    "patch":         {"base_rgb": (0.76, 0.74, 0.70), "metallic": 0.00, "smoothness": 0.16, "zone_rgb": (0.0, 0.0, 1.0), "weave": 460.0, "bump": 0.26},
+    "plate_carrier": {"base_rgb": (0.24, 0.26, 0.22), "metallic": 0.00, "smoothness": 0.28, "zone_rgb": (0.0, 0.0, 0.0), "weave": 300.0, "bump": 0.30},
+    "default":       {"base_rgb": (0.28, 0.28, 0.26), "metallic": 0.00, "smoothness": 0.22, "zone_rgb": (0.0, 0.0, 0.0), "weave": 320.0, "bump": 0.25},
+}
+
+_DEFAULT_GEARZONE_OVERRIDES = {
+    "gearzone_packcanvas":  {"base_rgb": (0.35, 0.26, 0.18), "metallic": 0.00, "smoothness": 0.22, "bump": 0.30},
+    "gearzone_packleather": {"base_rgb": (0.24, 0.15, 0.09), "metallic": 0.02, "smoothness": 0.40, "bump": 0.22},
+    "gearzone_packbedroll": {"base_rgb": (0.30, 0.33, 0.24), "metallic": 0.00, "smoothness": 0.14, "bump": 0.34},
+    "gearzone_metalbrass":  {"base_rgb": (0.58, 0.44, 0.18), "metallic": 0.78, "smoothness": 0.58, "bump": 0.08},
+    "gearzone_metaldark":   {"base_rgb": (0.28, 0.30, 0.32), "metallic": 0.76, "smoothness": 0.54, "bump": 0.08},
+    "gearzone_ambertag":    {"base_rgb": (0.76, 0.52, 0.14), "metallic": 0.00, "smoothness": 0.22, "bump": 0.16},
+    "gearzone_cordura":     {"base_rgb": (0.23, 0.25, 0.21), "metallic": 0.00, "smoothness": 0.28, "bump": 0.30},
+    "gearzone_webbing":     {"base_rgb": (0.18, 0.19, 0.17), "metallic": 0.00, "smoothness": 0.24, "bump": 0.32},
+}
+
+# Guaranteed non-overlapping deterministic atlas rectangles [u0, v0, u1, v1]
+_DEFAULT_ATLAS_RECTS = {
+    "jacket":        (0.015, 0.505, 0.490, 0.985),
+    "pants":         (0.510, 0.505, 0.985, 0.985),
+    "pack":          (0.015, 0.015, 0.425, 0.485),
+    "boots":         (0.445, 0.260, 0.675, 0.485),
+    "gloves":        (0.445, 0.015, 0.675, 0.240),
+    "harness":       (0.695, 0.260, 0.840, 0.485),
+    "beanie":        (0.860, 0.260, 0.985, 0.485),
+    "collar":        (0.695, 0.015, 0.835, 0.240),
+    "patch":         (0.855, 0.138, 0.985, 0.240),
+    "plate_carrier": (0.855, 0.015, 0.985, 0.118),
+}
+
+
+def _assign_atlas_rects(entries):
+    """Assigns guaranteed non-overlapping rectangles; uses deterministic defaults for known roles."""
+    used_rects = []
+    assigned = {}
+    unassigned = []
+    for idx, entry in enumerate(entries):
+        if entry.get("atlas_rect"):
+            r = tuple(float(x) for x in entry["atlas_rect"])
+            assigned[idx] = r
+            used_rects.append(r)
+        elif entry.get("role") in _DEFAULT_ATLAS_RECTS and entry.get("role") not in {entries[k].get("role") for k in assigned}:
+            r = _DEFAULT_ATLAS_RECTS[entry["role"]]
+            assigned[idx] = r
+            used_rects.append(r)
+        else:
+            unassigned.append(idx)
+
+    if unassigned:
+        # Pack any extra/custom roles cleanly inside spare bottom-right grid cells
+        n = len(unassigned)
+        cols = max(1, int(math.ceil(math.sqrt(n))))
+        rows = max(1, int(math.ceil(n / float(cols))))
+        free_rect = (0.695, 0.015, 0.985, 0.240)
+        fw = (free_rect[2] - free_rect[0]) / cols
+        fh = (free_rect[3] - free_rect[1]) / rows
+        pad = 0.006
+        for i, idx in enumerate(unassigned):
+            cx = i % cols
+            cy = i // cols
+            assigned[idx] = (
+                free_rect[0] + cx * fw + pad,
+                free_rect[1] + cy * fh + pad,
+                free_rect[0] + (cx + 1) * fw - pad,
+                free_rect[1] + (cy + 1) * fh - pad,
+            )
+    return assigned
+
+
+def _setup_uvatlast_layer(obj, rect, pad=0.004):
+    """
+    Preserves original 'UVMap', creates 'UVAtlas', and maps original UVs affinely
+    inside rect = (u0, v0, u1, v1) with gutter padding.
+    Returns affine UV transform metadata for FP_Viktor_Arms parity!
+    """
+    mesh = obj.data
+    if not mesh.uv_layers:
+        mesh.uv_layers.new(name="UVMap")
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.02, area_weight=0.0)
+        bpy.ops.object.mode_set(mode="OBJECT")
+
+    src_uv = mesh.uv_layers[0]
+    src_uv.name = "UVMap"
+    src_uv.active_render = True
+
+    if "UVAtlas" in mesh.uv_layers:
+        mesh.uv_layers.remove(mesh.uv_layers["UVAtlas"])
+    atlas_uv = mesh.uv_layers.new(name="UVAtlas")
+
+    n_loops = len(src_uv.data)
+    if n_loops == 0:
+        return {"rect": list(rect), "srcMin": [0.0, 0.0], "srcMax": [1.0, 1.0], "scale": [1.0, 1.0], "offset": [0.0, 0.0]}
+
+    raw = np.empty(n_loops * 2, dtype=np.float32)
+    src_uv.data.foreach_get("uv", raw)
+    uvs = raw.reshape((n_loops, 2))
+    umin, vmin = float(uvs[:, 0].min()), float(uvs[:, 1].min())
+    umax, vmax = float(uvs[:, 0].max()), float(uvs[:, 1].max())
+    du = max(1e-5, umax - umin)
+    dv = max(1e-5, vmax - vmin)
+
+    # For MPFB garments already cleanly inside [0, 1], preserve exact [0, 1] scale so FP arms match 1:1!
+    if umin >= -0.02 and vmin >= -0.02 and umax <= 1.02 and vmax <= 1.02 and du >= 0.35 and dv >= 0.35:
+        src_u0, src_v0, src_du, src_dv = 0.0, 0.0, 1.0, 1.0
+    else:
+        src_u0, src_v0, src_du, src_dv = umin, vmin, du, dv
+
+    ru0, rv0, ru1, rv1 = rect[0] + pad, rect[1] + pad, rect[2] - pad, rect[3] - pad
+    rw, rh = max(1e-4, ru1 - ru0), max(1e-4, rv1 - rv0)
+    su = rw / src_du
+    sv = rh / src_dv
+    ou = ru0 - src_u0 * su
+    ov = rv0 - src_v0 * sv
+
+    out_uvs = np.empty_like(uvs)
+    out_uvs[:, 0] = np.clip(uvs[:, 0] * su + ou, ru0, ru1)
+    out_uvs[:, 1] = np.clip(uvs[:, 1] * sv + ov, rv0, rv1)
+    atlas_uv.data.foreach_set("uv", out_uvs.ravel())
+
+    # Set UVAtlas active for baking targets, keep UVMap as active_render for source texture lookup!
+    mesh.uv_layers.active = atlas_uv
+    src_uv.active_render = True
+
+    return {
+        "rect": [round(float(x), 5) for x in rect],
+        "srcMin": [round(src_u0, 5), round(src_v0, 5)],
+        "srcMax": [round(src_u0 + src_du, 5), round(src_v0 + src_dv, 5)],
+        "scale": [round(float(su), 6), round(float(sv), 6)],
+        "offset": [round(float(ou), 6), round(float(ov), 6)],
+    }
+
+
+def _build_temp_source_material(slot_name, role_spec, src_maps, mode):
+    """
+    Constructs a temporary Cycles material reading from the preserved 'UVMap'
+    for baking into 'UVAtlas' under mode in {'ALBEDO', 'NORMAL', 'PROPS', 'ZONE'}.
+    """
+    mat = bpy.data.materials.new(f"_TmpV3Atlas_{mode}_{slot_name}")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+
+    base_rgb = role_spec["base_rgb"]
+    metallic = float(role_spec["metallic"])
+    smoothness = float(role_spec["smoothness"])
+    zone_rgb = role_spec["zone_rgb"]
+    weave_scale = float(role_spec["weave"])
+    bump_str = float(role_spec["bump"])
+
+    # Convert perceived sRGB role base_rgb to linear for Cycles shading/baking math
+    lin_r = float(_srgb_to_linear(np.array([base_rgb[0]], dtype=np.float32))[0])
+    lin_g = float(_srgb_to_linear(np.array([base_rgb[1]], dtype=np.float32))[0])
+    lin_b = float(_srgb_to_linear(np.array([base_rgb[2]], dtype=np.float32))[0])
+
+    if mode == "ZONE":
+        emit = nt.nodes.new("ShaderNodeEmission")
+        emit.inputs["Color"].default_value = (zone_rgb[0], zone_rgb[1], zone_rgb[2], 1.0)
+        nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+        return mat
+
+    if mode == "PROPS":
+        emit = nt.nodes.new("ShaderNodeEmission")
+        emit.inputs["Color"].default_value = (metallic, smoothness, 0.0, 1.0)
+        nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+        return mat
+
+    uv_node = nt.nodes.new("ShaderNodeUVMap")
+    uv_node.uv_map = "UVMap"
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+
+    if mode == "ALBEDO":
+        emit = nt.nodes.new("ShaderNodeEmission")
+        n_var = nt.nodes.new("ShaderNodeTexNoise")
+        n_var.inputs["Scale"].default_value = weave_scale * 0.14
+        n_var.inputs["Detail"].default_value = 5.0
+        n_var.inputs["Roughness"].default_value = 0.65
+        nt.links.new(tc.outputs["Object"], n_var.inputs["Vector"])
+
+        n_weave = nt.nodes.new("ShaderNodeTexNoise")
+        n_weave.inputs["Scale"].default_value = weave_scale
+        n_weave.inputs["Detail"].default_value = 6.0
+        nt.links.new(tc.outputs["Object"], n_weave.inputs["Vector"])
+
+        mix_c = nt.nodes.new("ShaderNodeMix")
+        mix_c.data_type = "RGBA"
+        mix_c.inputs["A"].default_value = (lin_r * 0.86, lin_g * 0.86, lin_b * 0.86, 1.0)
+        mix_c.inputs["B"].default_value = (min(1.0, lin_r * 1.12), min(1.0, lin_g * 1.12), min(1.0, lin_b * 1.12), 1.0)
+        nt.links.new(n_var.outputs["Fac"], mix_c.inputs["Factor"])
+
+        weave_ramp = nt.nodes.new("ShaderNodeMapRange")
+        weave_ramp.inputs["To Min"].default_value = 0.88
+        weave_ramp.inputs["To Max"].default_value = 1.08
+        nt.links.new(n_weave.outputs["Fac"], weave_ramp.inputs["Value"])
+
+        mul_w = nt.nodes.new("ShaderNodeMix")
+        mul_w.data_type = "RGBA"
+        mul_w.blend_type = "MULTIPLY"
+        mul_w.inputs["Factor"].default_value = 0.60
+        nt.links.new(mix_c.outputs["Result"], mul_w.inputs["A"])
+        nt.links.new(weave_ramp.outputs["Result"], mul_w.inputs["B"])
+
+        cur_out = mul_w.outputs["Result"]
+        # Blend artist MPFB2 AO map softly into garment albedo for authentic seam depth
+        ao_path = src_maps.get("ao")
+        if ao_path and os.path.isfile(ao_path):
+            im = bpy.data.images.load(ao_path, check_existing=True)
+            im.colorspace_settings.name = "Non-Color"
+            tex_ao = nt.nodes.new("ShaderNodeTexImage")
+            tex_ao.image = im
+            nt.links.new(uv_node.outputs["UV"], tex_ao.inputs["Vector"])
+            mul_ao = nt.nodes.new("ShaderNodeMix")
+            mul_ao.data_type = "RGBA"
+            mul_ao.blend_type = "MULTIPLY"
+            mul_ao.inputs["Factor"].default_value = 0.62
+            nt.links.new(cur_out, mul_ao.inputs["A"])
+            nt.links.new(tex_ao.outputs["Color"], mul_ao.inputs["B"])
+            cur_out = mul_ao.outputs["Result"]
+
+        nt.links.new(cur_out, emit.inputs["Color"])
+        nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+        return mat
+
+    # mode == "NORMAL"
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    # Fine weave/leather micro-bump in object coordinates
+    n_micro = nt.nodes.new("ShaderNodeTexNoise")
+    n_micro.inputs["Scale"].default_value = weave_scale
+    n_micro.inputs["Detail"].default_value = 6.0
+    n_micro.inputs["Roughness"].default_value = 0.62
+    nt.links.new(tc.outputs["Object"], n_micro.inputs["Vector"])
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = bump_str
+    bump.inputs["Distance"].default_value = 0.0022
+    nt.links.new(n_micro.outputs["Fac"], bump.inputs["Height"])
+
+    norm_path = src_maps.get("normal")
+    if norm_path and os.path.isfile(norm_path):
+        im_n = bpy.data.images.load(norm_path, check_existing=True)
+        im_n.colorspace_settings.name = "Non-Color"
+        tex_n = nt.nodes.new("ShaderNodeTexImage")
+        tex_n.image = im_n
+        nt.links.new(uv_node.outputs["UV"], tex_n.inputs["Vector"])
+        nmap = nt.nodes.new("ShaderNodeNormalMap")
+        nmap.uv_map = "UVMap"
+        nmap.inputs["Strength"].default_value = 1.05
+        nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
+        nt.links.new(nmap.outputs["Normal"], bump.inputs["Normal"])
+
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def _bake_atlas_pass(entries_data, bake_type, size, samples, mode_label, fill_rgba=(0.0, 0.0, 0.0, 1.0)):
+    """Bakes all outfit entries cumulatively into a single shared atlas image buffer."""
+    img = bpy.data.images.new(f"_V3Atlas_{mode_label}", width=size, height=size, alpha=True)
+    img.colorspace_settings.name = "Non-Color"
+    base_buf = np.empty((size, size, 4), dtype=np.float32)
+    base_buf[:, :, 0] = fill_rgba[0]
+    base_buf[:, :, 1] = fill_rgba[1]
+    base_buf[:, :, 2] = fill_rgba[2]
+    base_buf[:, :, 3] = fill_rgba[3]
+    img.pixels.foreach_set(base_buf.ravel())
+
+    scene = bpy.context.scene
+    prev_engine = scene.render.engine
+    prev_samples = scene.cycles.samples
+    prev_device = scene.cycles.device
+    prev_denoise = scene.cycles.use_denoising
+    prev_margin = scene.render.bake.margin
+    prev_clear = scene.render.bake.use_clear
+    prev_nspace = scene.render.bake.normal_space
+    prev_nr, prev_ng, prev_nb = scene.render.bake.normal_r, scene.render.bake.normal_g, scene.render.bake.normal_b
+
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = int(samples)
+    scene.cycles.use_denoising = False
+    scene.render.bake.margin = max(4, size // 128)
+    scene.render.bake.use_clear = False
+    if bake_type == "NORMAL":
+        scene.render.bake.normal_space = "TANGENT"
+        scene.render.bake.normal_r = "POS_X"
+        scene.render.bake.normal_g = "POS_Y"
+        scene.render.bake.normal_b = "POS_Z"
+
+    try:
+        for ed in entries_data:
+            obj = ed["obj"]
+            mats = ed["temp_mats"][mode_label]
+            obj.data.materials.clear()
+            injected = []
+            for m in mats:
+                obj.data.materials.append(m)
+                nt = m.node_tree
+                t = nt.nodes.new("ShaderNodeTexImage")
+                t.image = img
+                for n in nt.nodes:
+                    n.select = False
+                t.select = True
+                nt.nodes.active = t
+                injected.append((nt, t))
+
+            # Ensure UVAtlas is active target
+            obj.data.uv_layers.active = obj.data.uv_layers["UVAtlas"]
+            bpy.ops.object.select_all(action="DESELECT")
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.object.bake(type=bake_type)
+
+            for nt, t in injected:
+                if t.name in nt.nodes:
+                    nt.nodes.remove(t)
+
+        out = np.empty(size * size * 4, dtype=np.float32)
+        img.pixels.foreach_get(out)
+        return out.reshape((size, size, 4)).copy()
+    finally:
+        bpy.data.images.remove(img)
+        scene.render.engine = prev_engine
+        scene.cycles.samples = prev_samples
+        scene.cycles.device = prev_device
+        scene.cycles.use_denoising = prev_denoise
+        scene.render.bake.margin = prev_margin
+        scene.render.bake.use_clear = prev_clear
+        scene.render.bake.normal_space = prev_nspace
+        scene.render.bake.normal_r, scene.render.bake.normal_g, scene.render.bake.normal_b = prev_nr, prev_ng, prev_nb
+
+
+def bake_character_outfit_atlas_v3(
+    outfit_entries,
+    tex_dir,
+    prefix="T_Char_V3_Viktor_Outfit",
+    albedo_size=2048,
+    map_size=1024,
+    zone_mask_size=512,
+    ao_samples=14,
+    normal_samples=8,
+    pad=0.004,
+):
+    """
+    Consolidates all garments & gear meshes into ONE non-overlapping PBR UVAtlas:
+      - {prefix}_Albedo.png (2048 sRGB)
+      - {prefix}_Normal.png (1024 OpenGL +Y tangent normal preserving real MPFB2 cloth folds!)
+      - {prefix}_MaskMap.png (1024 RGBA Linear: R=Metallic, G=AO, B=WearDirtBlood, A=Smoothness)
+      - {prefix}_ZoneMask.png (512 RGBA Linear: R=Jacket, G=Pants/Beanie, B=Co-op Patch)
+    Finalizes 'UVAtlas' as the sole canonical 'UVMap' on every baked mesh and returns
+    the affine UV transform mapping for FP_Viktor_Arms parity.
+    """
+    os.makedirs(tex_dir, exist_ok=True)
+    valid_entries = [e for e in outfit_entries if e.get("obj") is not None and e["obj"].type == "MESH"]
+    if not valid_entries:
+        raise ValueError("bake_character_outfit_atlas_v3 received zero valid mesh objects.")
+
+    rects = _assign_atlas_rects(valid_entries)
+    uv_transforms = {}
+    entries_data = []
+    created_temp_mats = []
+
+    for idx, entry in enumerate(valid_entries):
+        obj = entry["obj"]
+        role = entry.get("role", "default")
+        rect = rects[idx]
+        tf = _setup_uvatlast_layer(obj, rect, pad=pad)
+        uv_transforms[role] = tf
+
+        base_spec = dict(_DEFAULT_ROLE_SPECS.get(role, _DEFAULT_ROLE_SPECS["default"]))
+        for k in ("base_rgb", "metallic", "smoothness", "zone_rgb", "weave", "bump"):
+            if k in entry and entry[k] is not None:
+                base_spec[k] = entry[k]
+
+        asset_dir = entry.get("asset_dir") or obj.get("v3_asset_dir")
+        src_maps = _find_mh_maps_in_dir(asset_dir)
+        for mk, ek in (("diffuse", "source_diffuse"), ("normal", "source_normal"), ("ao", "source_ao")):
+            if entry.get(ek):
+                src_maps[mk] = entry[ek]
+
+        mat_zones_in = entry.get("material_zones") or {}
+        mat_zones_low = {k.lower(): v for k, v in mat_zones_in.items()}
+        orig_mats = list(obj.data.materials)
+        slot_names = [m.name if m else f"Slot_{si}" for si, m in enumerate(orig_mats)] or ["Slot_0"]
+
+        temp_mats = {"ALBEDO": [], "NORMAL": [], "PROPS": [], "ZONE": []}
+        for sname in slot_names:
+            slot_spec = dict(base_spec)
+            slow = sname.lower()
+            # Apply GearZone_* defaults, then explicit entry overrides
+            for gz_key, gz_val in _DEFAULT_GEARZONE_OVERRIDES.items():
+                if gz_key in slow:
+                    slot_spec.update(gz_val)
+            for mk, mv in mat_zones_low.items():
+                if mk in slow:
+                    slot_spec.update(mv)
+            # If a jacket mesh contains a collar slot, assign collar color/zone cleanly
+            if role == "jacket" and "collar" in slow:
+                slot_spec.update(_DEFAULT_ROLE_SPECS["collar"])
+
+            for mode in ("ALBEDO", "NORMAL", "PROPS", "ZONE"):
+                tm = _build_temp_source_material(sname, slot_spec, src_maps, mode)
+                temp_mats[mode].append(tm)
+                created_temp_mats.append(tm)
+
+        entries_data.append({
+            "obj": obj,
+            "role": role,
+            "orig_mats": orig_mats,
+            "temp_mats": temp_mats,
+        })
+
+    # Hide non-outfit objects (head/hair/body_ref) during AO so outfits bake clean self-AO
+    saved_hide = {}
+    outfit_set = {ed["obj"] for ed in entries_data}
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o not in outfit_set:
+            saved_hide[o.name] = o.hide_render
+            o.hide_render = True
+
+    try:
+        alb_lin = _bake_atlas_pass(entries_data, "EMIT", albedo_size, samples=4, mode_label="ALBEDO", fill_rgba=(0.06, 0.06, 0.06, 1.0))
+        norm_arr = _bake_atlas_pass(entries_data, "NORMAL", map_size, samples=normal_samples, mode_label="NORMAL", fill_rgba=(0.5, 0.5, 1.0, 1.0))
+        ao_arr = _bake_atlas_pass(entries_data, "AO", map_size, samples=ao_samples, mode_label="ALBEDO", fill_rgba=(1.0, 1.0, 1.0, 1.0))[:, :, 0]
+        props_arr = _bake_atlas_pass(entries_data, "EMIT", map_size, samples=2, mode_label="PROPS", fill_rgba=(0.0, 0.20, 0.0, 1.0))
+        zone_arr = _bake_atlas_pass(entries_data, "EMIT", zone_mask_size, samples=2, mode_label="ZONE", fill_rgba=(0.0, 0.0, 0.0, 1.0))
+    finally:
+        for oname, hr in saved_hide.items():
+            o = bpy.data.objects.get(oname)
+            if o is not None:
+                o.hide_render = hr
+        for ed in entries_data:
+            obj = ed["obj"]
+            obj.data.materials.clear()
+            for m in ed["orig_mats"]:
+                obj.data.materials.append(m)
+        for tm in created_temp_mats:
+            if tm.name in bpy.data.materials:
+                bpy.data.materials.remove(tm)
+
+    # Composite subtle weathering, cavity grime & convex edge wear onto linear Albedo
+    def _upscale_scalar(g, target_sz):
+        if g.shape[0] == target_sz and g.shape[1] == target_sz:
+            return g
+        rgba = np.ones((g.shape[0], g.shape[1], 4), dtype=np.float32)
+        rgba[:, :, 0] = g
+        rgba[:, :, 1] = g
+        rgba[:, :, 2] = g
+        im = bpy.data.images.new("_TmpUp", width=g.shape[1], height=g.shape[0], alpha=False)
+        try:
+            im.colorspace_settings.name = "Non-Color"
+            im.pixels.foreach_set(rgba.ravel())
+            im.scale(target_sz, target_sz)
+            buf = np.empty(target_sz * target_sz * 4, dtype=np.float32)
+            im.pixels.foreach_get(buf)
+            return buf.reshape((target_sz, target_sz, 4))[:, :, 0].copy()
+        finally:
+            bpy.data.images.remove(im)
+
+    ao_hi = np.clip(_upscale_scalar(ao_arr, albedo_size), 0.28, 1.0)
+    cavity_hi = np.clip((0.84 - ao_hi) / 0.56, 0.0, 1.0)
+    blur_hi = _box_blur_2d(ao_hi, radius=5)
+    convex_hi = np.clip((ao_hi - blur_hi) * 4.5, 0.0, 1.0)
+
+    grime_lin = np.array([0.025, 0.020, 0.014], dtype=np.float32)[None, None, :]
+    col_lin = np.clip(alb_lin[:, :, :3], 0.0, 1.0)
+    col_lin = col_lin * (0.76 + 0.24 * ao_hi[:, :, None])
+    col_lin = col_lin * (1.0 - (cavity_hi * 0.24)[:, :, None]) + grime_lin * (cavity_hi * 0.24)[:, :, None]
+    col_lin = col_lin * (1.0 + (convex_hi * 0.16)[:, :, None])
+
+    alb_out = np.ones((albedo_size, albedo_size, 4), dtype=np.float32)
+    alb_out[:, :, :3] = _linear_to_srgb(col_lin)
+    alb_path = _save_rgba(alb_out, os.path.join(tex_dir, f"{prefix}_Albedo.png"), alpha=False)
+
+    norm_arr[:, :, 3] = 1.0
+    norm_path = _save_rgba(norm_arr, os.path.join(tex_dir, f"{prefix}_Normal.png"), alpha=False)
+
+    cavity_m = np.clip((0.84 - ao_arr) / 0.56, 0.0, 1.0)
+    blur_m = _box_blur_2d(ao_arr, radius=3)
+    convex_m = np.clip((ao_arr - blur_m) * 4.0, 0.0, 1.0)
+    wear_dirt_mask = np.clip(cavity_m * 0.72 + convex_m * 0.35, 0.0, 1.0)
+
+    mask_rgba = np.zeros((map_size, map_size, 4), dtype=np.float32)
+    mask_rgba[:, :, 0] = np.clip(props_arr[:, :, 0], 0.0, 1.0)  # Metallic
+    mask_rgba[:, :, 1] = np.clip(ao_arr, 0.28, 1.0)             # Cycles AO
+    mask_rgba[:, :, 2] = wear_dirt_mask                         # Wear/Dirt/Blood
+    mask_rgba[:, :, 3] = np.clip(props_arr[:, :, 1], 0.08, 0.85)  # Smoothness
+    mask_path = _save_rgba(mask_rgba, os.path.join(tex_dir, f"{prefix}_MaskMap.png"), alpha=True)
+
+    zone_arr[:, :, 3] = 1.0
+    zone_path = _save_rgba(np.clip(zone_arr, 0.0, 1.0), os.path.join(tex_dir, f"{prefix}_ZoneMask.png"), alpha=True)
+
+    # Make UVAtlas the sole canonical 'UVMap' on every baked mesh
+    for ed in entries_data:
+        mesh = ed["obj"].data
+        old_uv = mesh.uv_layers.get("UVMap")
+        new_uv = mesh.uv_layers.get("UVAtlas")
+        if new_uv is not None:
+            if old_uv is not None:
+                mesh.uv_layers.remove(old_uv)
+            new_uv.name = "UVMap"
+            mesh.uv_layers.active_index = 0
+            new_uv.active_render = True
+
+    print(f"[CHAR V3 BAKER] Outfit atlas baked ({len(entries_data)} meshes) -> {prefix}_*")
+    return {
+        "albedo": alb_path,
+        "normal": norm_path,
+        "maskMap": mask_path,
+        "zoneMask": zone_path,
+        "uvTransforms": uv_transforms,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 4. Hair / Beard / Eyebrows / Eyelashes 4-Quadrant RGBA Atlas Baker
+# ---------------------------------------------------------------------------
+
+def _make_procedural_eyebrow_card(q_size):
+    """Creates a realistic soft feathered eyebrow alpha-strand card if a brow asset lacks a PNG."""
+    yy, xx = np.mgrid[0:q_size, 0:q_size].astype(np.float32) / float(q_size)
+    rng = np.random.default_rng(5123)
+    alpha = np.zeros((q_size, q_size), dtype=np.float32)
+    # Draw crisp diagonal hair strokes across a gently arched eyebrow silhouette
+    for _ in range(360):
+        t = rng.uniform(0.06, 0.94)
+        arch = 0.44 + 0.14 * math.sin(t * math.pi)
+        half_w = 0.11 * (1.0 - 0.55 * (t ** 1.6))
+        cy = arch + rng.uniform(-half_w, half_w)
+        cx = t
+        ang = math.radians(18.0 + 36.0 * t + rng.uniform(-10.0, 10.0))
+        dx = xx - cx
+        dy = yy - cy
+        ca, sa = math.cos(ang), math.sin(ang)
+        u_l = dx * ca + dy * sa
+        v_l = -dx * sa + dy * ca
+        stroke = np.exp(-0.5 * ((u_l / 0.045) ** 2 + (v_l / 0.0045) ** 2))
+        alpha = np.maximum(alpha, stroke * rng.uniform(0.55, 1.0))
+    rgba = np.ones((q_size, q_size, 4), dtype=np.float32)
+    rgba[:, :, :3] = 0.80
+    rgba[:, :, 3] = np.clip(alpha, 0.0, 1.0)
+    return rgba
+
+
+def _find_hair_image(asset_dir):
+    if not asset_dir or not os.path.isdir(asset_dir):
+        return None
+    cands = []
+    for fn in sorted(os.listdir(asset_dir)):
+        low = fn.lower()
+        if low.endswith(".png") and "norm" not in low and "bump" not in low and "thumb" not in low:
+            cands.append(os.path.abspath(os.path.join(asset_dir, fn)))
+    if not cands:
+        return None
+    for c in cands:
+        if "diffuse" in os.path.basename(c).lower():
+            return c
+    return cands[0]
+
+
+def _tint_hair_card(arr, tint_rgb, shade_bias=0.45):
+    """Tints an RGBA hair/beard/brow/lash card naturally while preserving crisp soft alpha tips."""
+    out = arr.copy()
+    alpha = out[:, :, 3]
+    # If image is opaque RGB card (luminance mask), synthesize alpha cleanly from darkness
+    if float(alpha.min()) > 0.98:
+        lum_raw = 0.299 * out[:, :, 0] + 0.587 * out[:, :, 1] + 0.114 * out[:, :, 2]
+        if float(lum_raw.max() - lum_raw.min()) > 0.25:
+            alpha = np.clip(lum_raw, 0.0, 1.0)
+            out[:, :, 3] = alpha
+
+    lum = 0.299 * out[:, :, 0] + 0.587 * out[:, :, 1] + 0.114 * out[:, :, 2]
+    opaque = alpha > 0.20
+    p90 = float(np.percentile(lum[opaque], 90)) if np.any(opaque) else 0.70
+    lum_n = np.clip(lum / max(0.32, p90), 0.0, 1.0)
+    shade = shade_bias + 0.72 * lum_n
+    for c in range(3):
+        out[:, :, c] = np.clip(float(tint_rgb[c]) * shade, 0.0, 1.0)
+    return out
+
+
+def bake_character_hair_atlas_v3(
+    hair_parts,
+    tex_dir,
+    prefix="T_Char_V3_Viktor_Hair",
+    size=1024,
+    hair_rgb=(0.18, 0.13, 0.09),
+    beard_rgb=(0.16, 0.12, 0.09),
+    brow_rgb=(0.14, 0.10, 0.08),
+    lash_rgb=(0.06, 0.05, 0.045),
+    gutter_px=8,
+):
+    """
+    Packs Hair (Q0), Beard (Q1), Eyebrows (Q2), and Eyelashes (Q3) into one compact
+    RGBA alpha texture {prefix}_Albedo.png and remaps UVs of each mesh cleanly into
+    its padded quadrant so bilinear filtering & mipmaps never bleed across cards.
+
+    hair_parts: dict mapping slot in {'hair', 'beard', 'eyebrows', 'eyelashes'} ->
+      Blender object OR dict {'obj': obj, 'image': path_or_None, 'asset_dir': dir_or_None, 'tint': rgb}
+    """
+    os.makedirs(tex_dir, exist_ok=True)
+    half = size // 2
+    inner = half - 2 * gutter_px
+
+    quadrants = {
+        "hair":      (0, half, hair_rgb),      # top-left
+        "beard":     (half, half, beard_rgb),  # top-right
+        "eyebrows":  (0, 0, brow_rgb),         # bottom-left
+        "eyelashes": (half, 0, lash_rgb),      # bottom-right
+    }
+
+    atlas = np.zeros((size, size, 4), dtype=np.float32)
+    quad_meta = {}
+
+    for slot, (qx, qy, default_rgb) in quadrants.items():
+        spec = hair_parts.get(slot)
+        if not spec:
+            continue
+        if isinstance(spec, dict):
+            obj = spec.get("obj")
+            src_img = spec.get("image")
+            asset_dir = spec.get("asset_dir") or (obj.get("v3_asset_dir") if obj else None)
+            tint = spec.get("tint") or default_rgb
+        else:
+            obj = spec
+            src_img = None
+            asset_dir = obj.get("v3_asset_dir") if obj else None
+            tint = default_rgb
+
+        if src_img is None:
+            src_img = _find_hair_image(asset_dir)
+
+        if src_img and os.path.isfile(src_img):
+            card = _load_rgba(src_img, inner)
+        elif slot == "eyebrows":
+            card = _make_procedural_eyebrow_card(inner)
+        else:
+            card = np.ones((inner, inner, 4), dtype=np.float32)
+            card[:, :, :3] = 0.85
+
+        tinted = _tint_hair_card(card, tint, shade_bias=0.35 if slot == "eyebrows" else 0.45)
+        atlas[qy + gutter_px : qy + gutter_px + inner, qx + gutter_px : qx + gutter_px + inner, :] = tinted
+
+        # Remap UVs strictly into inner padded quadrant
+        u0 = (qx + gutter_px) / float(size)
+        v0 = (qy + gutter_px) / float(size)
+        u1 = (qx + gutter_px + inner) / float(size)
+        v1 = (qy + gutter_px + inner) / float(size)
+        quad_meta[slot] = [round(u0, 5), round(v0, 5), round(u1, 5), round(v1, 5)]
+
+        if obj is not None and obj.type == "MESH" and obj.data.uv_layers:
+            uv_layer = obj.data.uv_layers[0]
+            n_loops = len(uv_layer.data)
+            if n_loops > 0:
+                raw = np.empty(n_loops * 2, dtype=np.float32)
+                uv_layer.data.foreach_get("uv", raw)
+                uvs = raw.reshape((n_loops, 2))
+                # Clamp tiny out-of-range hair UVs (e.g. short04 v=1.003) cleanly inside [0, 1]
+                us = np.clip(uvs[:, 0], 0.0, 1.0)
+                vs = np.clip(uvs[:, 1], 0.0, 1.0)
+                out_uvs = np.empty_like(uvs)
+                out_uvs[:, 0] = u0 + us * (u1 - u0)
+                out_uvs[:, 1] = v0 + vs * (v1 - v0)
+                uv_layer.data.foreach_set("uv", out_uvs.ravel())
+
+    out_path = _save_rgba(atlas, os.path.join(tex_dir, f"{prefix}_Albedo.png"), alpha=True)
+    print(f"[CHAR V3 BAKER] Hair 4-quadrant RGBA atlas saved -> {os.path.basename(out_path)}")
+    return {"albedo": out_path, "quadrants": quad_meta}
+
+
+# ---------------------------------------------------------------------------
+# 5. Realistic Polar Eye Texture Generator
+# ---------------------------------------------------------------------------
+
+def generate_eye_texture_v3(
+    out_path,
+    size=512,
+    iris_rgb=(0.30, 0.35, 0.26),
+    sclera_rgb=(0.86, 0.83, 0.79),
+    zombie_mode=False,
+):
+    """Generates a realistic hazel-grey polar eye texture (iris centered at UV (0.5, 0.5))."""
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
+    dx = (xx - 0.5) * 2.0
+    dy = (yy - 0.5) * 2.0
+    r = np.sqrt(dx * dx + dy * dy)
+    ang = np.arctan2(dy, dx)
+
+    sclera = np.array(sclera_rgb, dtype=np.float32)[None, None, :]
+    edge_tint = np.clip((r - 0.52) / 0.48, 0.0, 1.0)[:, :, None]
+    vein_col = np.array([0.70, 0.44, 0.42] if not zombie_mode else [0.54, 0.24, 0.22], dtype=np.float32)[None, None, :]
+    sclera_fbm = _tileable_fbm(size, seed=821, octaves=(6, 12, 24))[:, :, None]
+    # Very delicate warm reddish corner blush (zero white lightning lines, zero dots!)
+    capillary = np.clip(1.0 - np.abs(sclera_fbm - 0.5) * 8.0, 0.0, 1.0)
+    blend_amt = (edge_tint ** 1.8) * (0.16 + 0.14 * capillary if not zombie_mode else 0.28 + 0.22 * capillary)
+    img = sclera * (1.0 - blend_amt) + vein_col * blend_amt
+
+    iris_r = 0.48
+    pupil_r = 0.19 if not zombie_mode else 0.13
+
+    fibers = (
+        0.50
+        + 0.24 * np.sin(ang * 42.0 + np.sin(ang * 13.0) * 1.3)
+        + 0.15 * np.sin(ang * 83.0 - r * 30.0)
+        + 0.11 * np.cos(ang * 131.0 + r * 12.0)
+    )
+    iris_col = np.array(iris_rgb, dtype=np.float32)[None, None, :]
+    collarette_col = iris_col * np.array([1.35, 1.12, 0.78], dtype=np.float32)[None, None, :]
+    radial_t = np.clip((r - pupil_r) / max(1e-4, iris_r - pupil_r), 0.0, 1.0)[:, :, None]
+    iris_shaded = (collarette_col * (1.0 - radial_t) + iris_col * radial_t) * (0.72 + 0.48 * fibers[:, :, None])
+
+    # Crisp dark limbal ring around iris edge
+    limbal = np.exp(-0.5 * ((r - (iris_r - 0.016)) / 0.020) ** 2)[:, :, None]
+    iris_shaded *= (1.0 - limbal * 0.62)
+
+    iris_mask = np.clip((iris_r + 0.012 - r) / 0.022, 0.0, 1.0)[:, :, None]
+    img = img * (1.0 - iris_mask) + iris_shaded * iris_mask
+
+    pupil_mask = np.clip((pupil_r + 0.012 - r) / 0.020, 0.0, 1.0)[:, :, None]
+    pupil_col = np.array([0.02, 0.02, 0.025] if not zombie_mode else [0.24, 0.26, 0.23], dtype=np.float32)[None, None, :]
+    img = img * (1.0 - pupil_mask) + pupil_col * pupil_mask
+
+    rgba = np.ones((size, size, 4), dtype=np.float32)
+    rgba[:, :, :3] = np.clip(img, 0.0, 1.0)
+    out = _save_rgba(rgba, out_path, alpha=False)
+    print(f"[CHAR V3 BAKER] Polar eye texture saved -> {os.path.basename(out)}")
+    return out
