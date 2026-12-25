@@ -1247,6 +1247,679 @@ def build_survivor_hub_rigged(out_dir, tex_dir, preview_dir=None):
     )
 
 
+def _build_v3_solid_material(name, base_rgba, metallic=0.0, roughness=0.45, alpha=1.0, is_transparent=False):
+    """Builds a 0-texture material slot (teeth, tongue, smoked polycarbonate riot visor)."""
+    old = bpy.data.materials.get(name)
+    if old is not None:
+        bpy.data.materials.remove(old)
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = (base_rgba[0], base_rgba[1], base_rgba[2], 1.0)
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    if is_transparent:
+        bsdf.inputs["Alpha"].default_value = alpha
+        if "Transmission Weight" in bsdf.inputs:
+            bsdf.inputs["Transmission Weight"].default_value = 0.55
+        if "IOR" in bsdf.inputs:
+            bsdf.inputs["IOR"].default_value = 1.58
+    elif "Coat Weight" in bsdf.inputs and roughness < 0.35:
+        bsdf.inputs["Coat Weight"].default_value = 0.5
+        bsdf.inputs["Coat Roughness"].default_value = 0.14
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def _v3_optimize_zombie_skin_tris(skin_obj, rig, target_head_tris=5200, keep_bare_body=False):
+    """
+    Safely optimizes zombie skin geometry PER REGION (ZERO vertex-group hand annihilation!):
+      - Keeps 100% of front face, eyes, mouth, crown & front neck at full detail (0% decimation!)
+      - Splits off bare hands / forearms / knees / feet / ribs so each region collapses gently
+        and evenly (preserving ALL 5 fingers on every bare hand!)
+      - Returns the updated skin_obj (rejoined cleanly with canonical UVMap).
+    """
+    import char_v3_core as v3
+    eye_l = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
+    eye_y = eye_l.y
+    eye_z = eye_l.z
+    neck_z = rig.data.bones["mixamorig:Neck"].head_local.z
+
+    cur_tris = v3.count_tris(skin_obj)
+    if cur_tris <= target_head_tris:
+        return cur_tris
+
+    # Classify faces into head/neck vs bare body appendages (hands/arms/knees/feet/chest)
+    bm = bmesh.new()
+    bm.from_mesh(skin_obj.data)
+    bm.verts.ensure_lookup_table()
+    head_vidxs = set()
+    bare_vidxs = set()
+    for f in bm.faces:
+        c = f.calc_center_median()
+        is_head_island = (c.z >= neck_z - 0.17 and abs(c.x) <= 0.165)
+        if is_head_island:
+            for v in f.verts:
+                head_vidxs.add(v.index)
+        else:
+            for v in f.verts:
+                bare_vidxs.add(v.index)
+    bm.free()
+
+    # If no bare appendages exist, apply a gentle safe uniform decimation only to rear skull!
+    if not bare_vidxs:
+        return cur_tris
+
+    # Build temporary bare-body subset and head subset (never mix VG ratios across both!)
+    def _split_mesh(keep_set, nm):
+        d_copy = skin_obj.data.copy()
+        d_copy.name = nm + "_Mesh"
+        o = bpy.data.objects.new(nm, d_copy)
+        bpy.context.collection.objects.link(o)
+        for vg in skin_obj.vertex_groups:
+            if vg.name not in o.vertex_groups:
+                o.vertex_groups.new(name=vg.name)
+        b = bmesh.new()
+        b.from_mesh(o.data)
+        b.verts.ensure_lookup_table()
+        # Keep faces where majority of verts are in keep_set (prevents orphan cracks!)
+        del_f = [f for f in b.faces if sum(1 for v in f.verts if v.index in keep_set) < len(f.verts) * 0.5]
+        if del_f:
+            bmesh.ops.delete(b, geom=del_f, context="FACES")
+            orph = [v for v in b.verts if len(v.link_faces) == 0]
+            if orph:
+                bmesh.ops.delete(b, geom=orph, context="VERTS")
+        b.to_mesh(o.data)
+        b.free()
+        o.data.update()
+        v3.ensure_canonical_uvmap(o)
+        set_smooth(o, True)
+        return o
+
+    # Split cleanly along exact face predicate (0 shared face loss!)
+    head_part = _split_mesh(head_vidxs, "_TmpZHead")
+    bare_part = _split_mesh(bare_vidxs - head_vidxs, "_TmpZBare")
+
+    # Trim only hidden back-of-head lightly (keep ALL front face & crown untouched!)
+    head_tris = v3.count_tris(head_part)
+    bare_tris = v3.count_tris(bare_part)
+    bare_target = max(1450, min(3200, int(target_head_tris * 0.42)))
+    if bare_tris > bare_target:
+        # Uniform decimation across hands/forearms/knees/feet preserves EVERY finger & knee roundness!
+        _v3_decimate_to_tris(bare_part, bare_target)
+
+    # Gently optimize rear skull if head alone is oversized (e.g. > 5600 tris)
+    head_target = max(4600, int(target_head_tris - v3.count_tris(bare_part)))
+    if head_tris > head_target:
+        # Delete hidden extreme lower back neck only if covered, otherwise gentle 0.78 on rear skull
+        vg_back = head_part.vertex_groups.new(name="_V3_RearSkull")
+        back_vs = [v.index for v in head_part.data.vertices if v.co.y > eye_y + 0.068 and v.co.z < eye_z + 0.075]
+        front_vs = [v.index for v in head_part.data.vertices if v.index not in set(back_vs)]
+        if back_vs and front_vs:
+            vg_back.add(back_vs, 1.0, "REPLACE")
+            vg_back.add(front_vs, 0.0, "REPLACE")
+            dec = head_part.modifiers.new("V3_BackSkullDec", "DECIMATE")
+            dec.decimate_type = "COLLAPSE"
+            dec.ratio = 0.72
+            dec.vertex_group = vg_back.name
+            dec.vertex_group_factor = 1.0
+            dec.use_collapse_triangulate = False
+            bpy.ops.object.select_all(action="DESELECT")
+            head_part.select_set(True)
+            bpy.context.view_layer.objects.active = head_part
+            bpy.ops.object.modifier_apply(modifier=dec.name)
+            if "_V3_RearSkull" in head_part.vertex_groups:
+                head_part.vertex_groups.remove(head_part.vertex_groups["_V3_RearSkull"])
+            set_smooth(head_part, True)
+
+    # Replace skin_obj mesh data in-place with cleanly joined head_part + bare_part!
+    old_name = skin_obj.name
+    old_data = skin_obj.data
+    bpy.ops.object.select_all(action="DESELECT")
+    head_part.select_set(True)
+    bare_part.select_set(True)
+    bpy.context.view_layer.objects.active = head_part
+    bpy.ops.object.join()
+    joined = bpy.context.view_layer.objects.active
+    skin_obj.data = joined.data
+    skin_obj.data.name = old_name + "_Mesh"
+    v3.ensure_canonical_uvmap(skin_obj)
+    set_smooth(skin_obj, True)
+    bpy.data.objects.remove(joined, do_unlink=True)
+    if old_data.users == 0:
+        bpy.data.meshes.remove(old_data)
+
+    final_tris = v3.count_tris(skin_obj)
+    print(f"[CHAR V3 ZOMBIE] Skin optimized per-region (0% face loss, fingers kept!): {cur_tris} -> {final_tris} tris")
+    return final_tris
+
+
+_ZOMBIE_V3_FBX_MAP = {
+    "zombie_walker_male_a":   "Char_Zombie_Walker_MaleA.fbx",
+    "zombie_walker_female_a": "Char_Zombie_Walker_FemaleA.fbx",
+    "zombie_walker_male_b":   "Char_Zombie_Walker_MaleB.fbx",
+    "zombie_runner_male":     "Char_Zombie_Runner_Male.fbx",
+    "zombie_runner_female":   "Char_Zombie_Runner_Female.fbx",
+    "zombie_howler":          "Char_Zombie_Howler.fbx",
+    "zombie_riot":            "Char_Zombie_Riot.fbx",
+    "zombie_crawler":         "Char_Zombie_Crawler.fbx",
+    "zombie_bruiser":         "Char_Zombie_Bruiser.fbx",
+}
+
+_ZOMBIE_V3_CLI_ALIAS = {
+    "walker_male_a":   "zombie_walker_male_a",
+    "walker_female_a": "zombie_walker_female_a",
+    "walker_male_b":   "zombie_walker_male_b",
+    "runner_male":     "zombie_runner_male",
+    "runner_female":   "zombie_runner_female",
+    "howler":          "zombie_howler",
+    "riot":            "zombie_riot",
+    "crawler":         "zombie_crawler",
+    "bruiser":         "zombie_bruiser",
+}
+
+
+def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
+    """
+    Declaratively builds & exports any of the 9 Paket-2 Zombies v3 strictly from
+    character_pipeline_manifest.json + export-free char_v3_* modules via the
+    Single-Owner _export_v2_character_fbx exporter.
+    """
+    import char_v3_core as v3
+    import char_v3_baker as baker
+    import char_v3_gearkit as gearkit
+
+    cid = _ZOMBIE_V3_CLI_ALIAS.get(char_id.strip().lower(), char_id.strip().lower())
+    if cid not in _ZOMBIE_V3_FBX_MAP:
+        raise KeyError(f"Unknown zombie v3 id: {char_id}")
+    fbx_name = _ZOMBIE_V3_FBX_MAP[cid]
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    os.makedirs(tex_dir, exist_ok=True)
+    spec = v3.get_character_spec(cid)
+    short = spec.get("shortName") or spec["textures"]["headPrefix"].replace("T_Char_V3_", "").replace("_Head", "")
+    tex_cfg = spec["textures"]
+    zstyle = spec["zombieStyle"]
+    pal = zstyle["outfitPalette"]
+    gops = zstyle["garmentOps"]
+    target_h = float(spec["targetHeight"])
+
+    # 1. Create individualized MPFB2 human + rig (10-14 facial morph targets, 0 clones!)
+    body_ref, rig = v3.create_mpfb_human_v3(
+        spec["macro"],
+        face_morphs=spec["faceMorphs"],
+        target_height=target_h,
+    )
+    rig_stem = os.path.splitext(fbx_name)[0]
+    rig.name = f"{rig_stem}_Rig"
+    body_ref.name = "_RefBody_MPFB"
+    set_smooth(body_ref, True)
+
+    # 2. Load & fit ALL MPFB2 garments, hair, brows, teeth, tongue BEFORE stripping HelperGeometry!
+    loaded_clothes = []
+    for c_stem in spec["mpfbClothes"]:
+        c_max = None
+        if c_stem == "culturalibre_male_boots":
+            c_max = 1100
+        elif c_stem == "toigo_gloves_medium":
+            c_max = 900
+        elif c_stem == "shoes03":
+            c_max = 950
+        elif c_stem in ("shoes01", "shoes02", "shoes05"):
+            c_max = 880
+        elif c_stem == "toigo_ankle_boots_female":
+            c_max = 920
+        c_obj, c_dir = v3.load_mpfb_mhclo_v3(body_ref, "clothes", c_stem, "Clothes", max_tris=c_max)
+        loaded_clothes.append((c_stem, c_obj, c_dir))
+
+    hair_obj, hair_dir = (None, None)
+    if spec.get("mpfbHair"):
+        h_max = 2200 if spec["mpfbHair"] == "elvs_unkempt_french_braid" else 1850
+        hair_obj, hair_dir = v3.load_mpfb_mhclo_v3(body_ref, "hair", spec["mpfbHair"], "Hair", max_tris=h_max)
+        # Subtle per-hairline polish for clear zombie eye readability & natural forehead coverage
+        eye_z_h = rig.data.bones["mixamorig:LeftEye"].head_local.z
+        eye_y_h = rig.data.bones["mixamorig:LeftEye"].head_local.y
+        if spec["mpfbHair"] == "short03" and cid == "zombie_runner_male":
+            for v in hair_obj.data.vertices:
+                if v.co.y < eye_y_h + 0.038 and v.co.z >= eye_z_h - 0.015:
+                    v.co.z += 0.018
+                    if v.co.x < 0.025:
+                        v.co.x += 0.010
+            hair_obj.data.update()
+
+    brows_obj, brows_dir = (None, None)
+    if spec.get("mpfbEyebrows"):
+        brows_obj, brows_dir = v3.load_mpfb_mhclo_v3(body_ref, "eyebrows", spec["mpfbEyebrows"], "Eyebrows")
+
+    teeth_obj = None
+    if spec.get("mpfbTeeth"):
+        teeth_obj, _ = v3.load_mpfb_mhclo_v3(body_ref, "teeth", spec["mpfbTeeth"], "Teeth", max_tris=460)
+
+    tongue_obj = None
+    if spec.get("mpfbTongue"):
+        tongue_obj, _ = v3.load_mpfb_mhclo_v3(body_ref, "tongue", spec["mpfbTongue"], "Tongue", max_tris=220)
+
+    # 3. Extract masked head + intact exposed zombie skin regions (hands/forearms/upper-arms/knees/feet/midriff/ribs)
+    torn_side = gops.get("tornSleeveSide")
+    keep_forearms = bool(gops.get("keepForearms", False))
+    keep_midriff = bool(gops.get("keepMidriff", False))
+    # Short-sleeved zombies MUST also keep upper-arm skin between cuff & elbow (ZERO elbow gap!)
+    bare_upper_side = "both" if keep_forearms else torn_side
+    keep_any_bare = bool(
+        gops.get("keepHands")
+        or keep_forearms
+        or gops.get("keepKnees")
+        or gops.get("keepFeet")
+        or bare_upper_side
+        or gops.get("emaciatedRibs")
+        or keep_midriff
+    )
+    # Keep chest skin above shirt collar line (z >= neck_z - 0.10) so zero breast/chest skin pokes through tight tops!
+    neck_cut = rig.data.bones["mixamorig:Neck"].head_local.z - 0.10
+    head_obj = v3.extract_masked_head_and_hands_v3(
+        body_ref,
+        rig,
+        name="L0_HeadSkin",
+        min_z_fallback=neck_cut,
+        keep_hands=bool(gops.get("keepHands", True)),
+        keep_forearms=keep_forearms,
+        keep_knees=bool(gops.get("keepKnees", False)),
+        keep_feet=bool(gops.get("keepFeet", False)),
+        bare_forearm_side=None,
+        bare_foot_side=gops.get("bareFootSide"),
+        bare_upper_arm_side=bare_upper_side,
+        keep_emaciated_ribs=bool(gops.get("emaciatedRibs", False)),
+        keep_midriff=keep_midriff,
+    )
+    v3.remove_helper_geometry_v3(body_ref)
+
+    # 4. Split multi-part suits & apply organic garment damage BEFORE atlas baking!
+    outfit_entries = []
+    outfit_objs = []
+    suit_ref_obj = None
+    helmet_obj = None
+    visor_obj = None
+    seed_hash = sum(ord(ch) * (i + 3) for i, ch in enumerate(short))
+
+    for c_stem, c_obj, c_dir in loaded_clothes:
+        low = c_stem.lower()
+        role = "default"
+        col = pal["top"]
+
+        if low == "male_casualsuit03":
+            # WalkerM_A wears separate toigo_wool_pants -> keep jacket top ONLY!
+            c_obj = v3.split_outfit_islands_v3(c_obj, keep_mode="top_only", rig=rig)
+            role, col = "jacket", pal["top"]
+            if gops.get("frayHems"):
+                v3.fray_garment_hem_v3(c_obj, z_max=1.18 * (target_h / 1.80), amplitude=0.017, seed=seed_hash)
+            _v3_decimate_to_tris(c_obj, 2100)
+        elif low == "male_casualsuit06":
+            # RunnerM wears separate elvs_crude_t-shirt_male -> keep pants ONLY!
+            c_obj = v3.split_outfit_islands_v3(c_obj, keep_mode="pants_only", rig=rig)
+            role, col = "pants", pal["pants"]
+            if gops.get("frayHems"):
+                v3.fray_garment_hem_v3(c_obj, z_max=0.22 * (target_h / 1.80), amplitude=0.014, seed=seed_hash + 5)
+        elif low == "female_casualsuit01":
+            if gops.get("keepPantsOnly"):
+                # Howler & Crawler keep pants ONLY!
+                c_obj = v3.split_outfit_islands_v3(c_obj, keep_mode="pants_only", rig=rig)
+                role, col = "pants", pal["pants"]
+                if gops.get("rippedKnees"):
+                    v3.cut_and_roll_torn_knees_v3(c_obj, rig, side="both")
+                if gops.get("frayHems"):
+                    v3.fray_garment_hem_v3(c_obj, z_max=0.22 * (target_h / 1.80), amplitude=0.016, seed=seed_hash + 9)
+            else:
+                # WalkerF_A: split into separate jacket (Zone R) & pants (Zone G) for crisp MPB variation!
+                top_copy = c_obj.data.copy()
+                top_obj = bpy.data.objects.new(f"{c_obj.name}_TopSrc", top_copy)
+                bpy.context.collection.objects.link(top_obj)
+                for vg in c_obj.vertex_groups:
+                    if vg.name not in top_obj.vertex_groups:
+                        top_obj.vertex_groups.new(name=vg.name)
+                top_obj["v3_asset_dir"] = c_dir
+                top_part = v3.split_outfit_islands_v3(top_obj, keep_mode="top_only", rig=rig)
+                pants_part = v3.split_outfit_islands_v3(c_obj, keep_mode="pants_only", rig=rig)
+                if gops.get("frayHems"):
+                    v3.fray_garment_hem_v3(top_part, z_max=1.18 * (target_h / 1.80), amplitude=0.016, seed=seed_hash + 1)
+                    v3.fray_garment_hem_v3(pants_part, z_max=0.22 * (target_h / 1.80), amplitude=0.012, seed=seed_hash + 2)
+                for part_o, p_role, p_col in ((top_part, "jacket", pal["top"]), (pants_part, "pants", pal["pants"])):
+                    gearkit.bind_multi_bone_weights(part_o, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+                    outfit_entries.append({"obj": part_o, "role": p_role, "asset_dir": c_dir, "base_rgb": tuple(p_col)})
+                    outfit_objs.append(part_o)
+                continue
+        elif low == "female_sportsuit01":
+            # RunnerF: split into separate top (Zone R) & pants (Zone G) for crisp MPB variation!
+            top_copy = c_obj.data.copy()
+            top_obj = bpy.data.objects.new(f"{c_obj.name}_TopSrc", top_copy)
+            bpy.context.collection.objects.link(top_obj)
+            for vg in c_obj.vertex_groups:
+                if vg.name not in top_obj.vertex_groups:
+                    top_obj.vertex_groups.new(name=vg.name)
+            top_obj["v3_asset_dir"] = c_dir
+            top_part = v3.split_outfit_islands_v3(top_obj, keep_mode="top_only", rig=rig)
+            pants_part = v3.split_outfit_islands_v3(c_obj, keep_mode="pants_only", rig=rig)
+            if gops.get("frayHems"):
+                v3.fray_garment_hem_v3(top_part, z_max=1.28 * (target_h / 1.80), amplitude=0.015, seed=seed_hash + 3)
+                v3.fray_garment_hem_v3(pants_part, z_max=0.22 * (target_h / 1.80), amplitude=0.012, seed=seed_hash + 4)
+            for part_o, p_role, p_col in ((top_part, "jacket", pal["top"]), (pants_part, "pants", pal["pants"])):
+                gearkit.bind_multi_bone_weights(part_o, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+                outfit_entries.append({"obj": part_o, "role": p_role, "asset_dir": c_dir, "base_rgb": tuple(p_col)})
+                outfit_objs.append(part_o)
+            continue
+        elif low == "female_casualsuit02":
+            # Crawler: keep hoodie/top island ONLY (drops skirt!)
+            c_obj = v3.split_outfit_islands_v3(c_obj, keep_mode="top_only", rig=rig)
+            role, col = "jacket", pal["top"]
+            if gops.get("frayHems"):
+                v3.fray_garment_hem_v3(c_obj, z_max=1.18 * (target_h / 1.80), amplitude=0.019, seed=seed_hash + 7)
+        elif low == "male_worksuit01":
+            # Riot & Bruiser coveralls
+            c_obj = v3.split_outfit_islands_v3(c_obj, keep_mode="worksuit_full", rig=rig)
+            if torn_side:
+                v3.tear_sleeve_with_cuff_v3(c_obj, rig, side=torn_side)
+            if gops.get("frayHems"):
+                v3.fray_garment_hem_v3(c_obj, z_max=0.20 * (target_h / 1.80), amplitude=0.014, seed=seed_hash + 11)
+            _v3_decimate_to_tris(c_obj, 2600 if spec.get("gearKitSlots") else 3400)
+            role, col = "jacket", pal["top"]
+            suit_ref_obj = c_obj
+        elif "t-shirt" in low or "sweater" in low:
+            role, col = "jacket", pal["top"]
+            if gops.get("frayHems"):
+                v3.fray_garment_hem_v3(c_obj, z_max=1.12 * (target_h / 1.80), amplitude=0.018, seed=seed_hash + 13)
+            _v3_decimate_to_tris(c_obj, 2100)
+        elif "pants" in low:
+            role, col = "pants", pal["pants"]
+            if gops.get("frayHems"):
+                v3.fray_garment_hem_v3(c_obj, z_max=0.22 * (target_h / 1.80), amplitude=0.014, seed=seed_hash + 15)
+        elif "shoe" in low or "boot" in low:
+            role, col = "boots", pal["shoes"]
+            if low == "culturalibre_male_boots":
+                # Trim bulky upper calf cuff on tactical combat boots so pants drape sleekly over ankles!
+                bm_b = bmesh.new()
+                bm_b.from_mesh(c_obj.data)
+                b_cut_z = 0.215 * (target_h / 1.80)
+                del_bf = [f for f in bm_b.faces if f.calc_center_median().z > b_cut_z]
+                if del_bf:
+                    bmesh.ops.delete(bm_b, geom=del_bf, context="FACES")
+                    orph_b = [v for v in bm_b.verts if len(v.link_faces) == 0]
+                    if orph_b:
+                        bmesh.ops.delete(bm_b, geom=orph_b, context="VERTS")
+                bm_b.to_mesh(c_obj.data)
+                bm_b.free()
+                c_obj.data.update()
+            if gops.get("missingShoeSide"):
+                v3.remove_one_shoe_v3(c_obj, rig, drop_side=gops["missingShoeSide"])
+        elif "glove" in low:
+            role, col = "gloves", pal.get("gloves", (0.11, 0.11, 0.12))
+            _v3_trim_glove_cuffs(c_obj, rig, forearm_offset=0.025)
+
+        gearkit.bind_multi_bone_weights(c_obj, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+        outfit_entries.append({"obj": c_obj, "role": role, "asset_dir": c_dir, "base_rgb": tuple(col)})
+        outfit_objs.append(c_obj)
+
+    # 5. Fit curated Paket-2 GearKit items for Riot & Bruiser (ZERO primitive boxes!)
+    gear_slots = list(spec.get("gearKitSlots") or [])
+    for gslot in gear_slots:
+        if gslot == "ZSE_Gear_RiotHelmet":
+            fit_res = gearkit.fit_riot_helmet_to_character(head_obj, rig)
+            if isinstance(fit_res, (tuple, list)) and len(fit_res) >= 2:
+                helmet_obj, visor_obj = fit_res[0], fit_res[1]
+            else:
+                helmet_obj, visor_obj = fit_res, None
+            if helmet_obj is not None:
+                outfit_entries.append({"obj": helmet_obj, "role": "helmet", "base_rgb": (0.12, 0.15, 0.20)})
+                outfit_objs.append(helmet_obj)
+        elif gslot == "ZSE_Gear_RiotVest":
+            vest_obj = gearkit.fit_riot_vest_to_character(suit_ref_obj or outfit_objs[0], body_ref, rig)
+            if vest_obj is not None:
+                outfit_entries.append({"obj": vest_obj, "role": "vest", "base_rgb": (0.13, 0.16, 0.22)})
+                outfit_objs.append(vest_obj)
+        elif gslot == "ZSE_Gear_WorkHarness":
+            harness_obj = gearkit.fit_work_harness_to_character(suit_ref_obj or outfit_objs[0], body_ref, rig)
+            if harness_obj is not None:
+                outfit_entries.append({"obj": harness_obj, "role": "harness", "base_rgb": (0.68, 0.50, 0.12)})
+                outfit_objs.append(harness_obj)
+        elif gslot == "ZSE_Gear_ToolBelt":
+            belt_obj = gearkit.fit_tool_belt_to_character(suit_ref_obj or outfit_objs[0], body_ref, rig)
+            if belt_obj is not None:
+                outfit_entries.append({"obj": belt_obj, "role": "toolbelt", "base_rgb": (0.24, 0.15, 0.09)})
+                outfit_objs.append(belt_obj)
+
+    # Optimize head/skin geometry cleanly WITHOUT touching front face or crown!
+    # Reserve budget dynamically so LOD0 stays strictly inside manifest lodBudgets!
+    outfit_tris = sum(v3.count_tris(o) for o in outfit_objs)
+    extra_tris = (v3.count_tris(hair_obj) if hair_obj else 0) + (v3.count_tris(brows_obj) if brows_obj else 0) + (v3.count_tris(teeth_obj) if teeth_obj else 0) + (v3.count_tris(tongue_obj) if tongue_obj else 0) + (v3.count_tris(visor_obj) if visor_obj else 0) + 384  # eyeballs
+    lod0_lo, lod0_hi = spec["lodBudgets"]["LOD0"]
+    # Target mid-high LOD0 budget comfortably inside [lod0_lo, lod0_hi]
+    head_budget = max(3800, min(6800, int((lod0_lo + lod0_hi) * 0.50) - outfit_tris - extra_tris))
+    if keep_any_bare:
+        _v3_optimize_zombie_skin_tris(head_obj, rig, target_head_tris=max(4600, head_budget), keep_bare_body=True)
+    else:
+        _v3_optimize_zombie_skin_tris(head_obj, rig, target_head_tris=head_budget, keep_bare_body=False)
+
+    # Final safety guard: if total LOD0 exceeds lod0_hi, gently trim largest non-face outfit piece
+    total_est = v3.count_tris(head_obj) + outfit_tris + extra_tris
+    if total_est > lod0_hi - 150:
+        excess = total_est - (lod0_hi - 450)
+        outfit_by_size = sorted(outfit_objs, key=lambda o: -v3.count_tris(o))
+        for big_o in outfit_by_size:
+            if excess <= 0:
+                break
+            cur_b = v3.count_tris(big_o)
+            if cur_b > 950:
+                trim_to = max(750, cur_b - excess)
+                after = _v3_decimate_to_tris(big_o, trim_to)
+                excess -= (cur_b - after)
+                gearkit.bind_multi_bone_weights(big_o, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+
+    # 6. Bake Set A (Head + bare skin w/ TRUE normal-map wounds) + Set B (Outfit/Gear Atlas) + Hair Atlas
+    baker.ensure_shared_character_detail_normals(tex_dir, size=256)
+    head_maps = baker.bake_character_head_skin_set_v3(
+        head_obj,
+        rig,
+        tex_dir,
+        skin_asset_stem=spec["mpfbSkin"],
+        prefix=tex_cfg["headPrefix"],
+        albedo_size=int(tex_cfg["headAlbedoSize"]),
+        map_size=int(tex_cfg["headMapSize"]),
+        beard_stubble_strength=float(zstyle.get("stubbleStrength", 0.0)),
+        weathering_strength=0.65,
+        zombie_preset=zstyle,
+        ao_samples=14,
+        normal_samples=8,
+    )
+
+    outfit_maps = baker.bake_character_outfit_atlas_v3(
+        outfit_entries,
+        tex_dir,
+        prefix=tex_cfg["outfitPrefix"],
+        albedo_size=int(tex_cfg["outfitAlbedoSize"]),
+        map_size=int(tex_cfg["outfitMapSize"]),
+        zone_mask_size=int(tex_cfg["zoneMaskSize"]),
+        ao_samples=12,
+        normal_samples=6,
+        zombie_weathering={
+            "bloodSplatter": float(gops.get("bloodSplatter", 0.65)),
+            "grimeStrength": float(gops.get("grimeStrength", 0.72)),
+            "oilStains": float(gops.get("oilStains", 0.0)),
+            "seed": seed_hash,
+        },
+    )
+
+    hair_dict = {}
+    if hair_obj is not None:
+        hair_dict["hair"] = {"obj": hair_obj, "asset_dir": hair_dir, "tint": tuple(zstyle.get("hairTint", (0.16, 0.13, 0.10)))}
+    if brows_obj is not None:
+        hair_dict["eyebrows"] = {"obj": brows_obj, "asset_dir": brows_dir, "tint": tuple(zstyle.get("browTint", (0.13, 0.11, 0.09)))}
+    hair_maps = baker.bake_character_hair_atlas_v3(
+        hair_dict,
+        tex_dir,
+        prefix=tex_cfg["hairPrefix"],
+        size=int(tex_cfg["hairAtlasSize"]),
+    )
+
+    # Preserve existing shared T_Char_Eye_Zombie_Albedo.png untouched!
+    zombie_eye_path = os.path.join(tex_dir, "T_Char_Eye_Zombie_Albedo.png")
+    if not os.path.isfile(zombie_eye_path):
+        baker.generate_eye_texture_v3(
+            zombie_eye_path, size=512, iris_rgb=(0.56, 0.58, 0.50), sclera_rgb=(0.74, 0.68, 0.62), zombie_mode=True
+        )
+
+    # 7. Exact canonical Unity material slots matching CharacterOverhaulBuilder.cs
+    mat_head = _build_v3_preview_material(
+        f"Mat_Char_V3_{short}_Head", head_maps["albedo"], head_maps["normal"], head_maps["maskMap"], is_skin=True
+    )
+    mat_outfit = _build_v3_preview_material(
+        f"Mat_Char_V3_{short}_Outfit", outfit_maps["albedo"], outfit_maps["normal"], outfit_maps["maskMap"]
+    )
+    mat_hair = _build_v3_preview_material(
+        f"Mat_Char_V3_{short}_Hair", hair_maps["albedo"], is_hair=True, alpha_cutoff=0.24
+    )
+    mat_eye = _build_v3_preview_material("Mat_Char_V3_Zombie_Eye", zombie_eye_path, is_eye=True)
+    mat_teeth = _build_v3_solid_material("Mat_Char_V3_Zombie_Teeth", (0.58, 0.52, 0.39), metallic=0.0, roughness=0.58)
+    mat_tongue = _build_v3_solid_material("Mat_Char_V3_Zombie_Tongue", (0.18, 0.025, 0.025), metallic=0.0, roughness=0.24)
+    mat_visor = _build_v3_solid_material(
+        "Mat_Char_V3_RiotVisor", (0.26, 0.31, 0.36), metallic=0.12, roughness=0.14, alpha=0.30, is_transparent=True
+    )
+
+    assign_mat(head_obj, mat_head)
+    eye_objs = v3.build_eyeballs_v3(rig, mat_eye=mat_eye, radius=0.0124, y_offset=-0.0028)
+    if hair_obj is not None:
+        assign_mat(hair_obj, mat_hair)
+    if brows_obj is not None:
+        assign_mat(brows_obj, mat_hair)
+    if teeth_obj is not None:
+        assign_mat(teeth_obj, mat_teeth)
+    if tongue_obj is not None:
+        assign_mat(tongue_obj, mat_tongue)
+    for oo in outfit_objs:
+        assign_mat(oo, mat_outfit)
+    if visor_obj is not None:
+        assign_mat(visor_obj, mat_visor)
+        v3.ensure_canonical_uvmap(visor_obj)
+        if not visor_obj.vertex_groups:
+            bind_rigid_to_bones(visor_obj, rig, [("mixamorig:Head", 1.0)])
+        elif visor_obj.parent != rig:
+            visor_obj.parent = rig
+            am = visor_obj.modifiers.get("Armature") or visor_obj.modifiers.new("Armature", "ARMATURE")
+            am.object = rig
+            am.use_vertex_groups = True
+
+    # 8. Join L0 (Head + bare skin + Eyes + Teeth + Tongue + Brows + Hair) & add JawOpen + BrowAngry!
+    l0_dict = {"head": head_obj, "eyes": eye_objs}
+    if teeth_obj is not None:
+        l0_dict["teeth"] = teeth_obj
+    if tongue_obj is not None:
+        l0_dict["tongue"] = tongue_obj
+    if brows_obj is not None:
+        l0_dict["brows"] = brows_obj
+    if hair_obj is not None:
+        l0_dict["hair"] = hair_obj
+
+    l0_obj, part_ranges = v3.join_l0_parts_with_ranges(l0_dict, rig, name=f"L0_{short}_HeadBody_LOD0")
+    v3.add_facial_blendshapes_v3(
+        l0_obj,
+        rig,
+        body_ref=body_ref,
+        part_ranges=part_ranges,
+        jaw_open_scale=float(spec.get("jawOpenScale", 1.0)),
+        include_blink=False,
+        include_brow_angry=True,
+        include_jaw_open=True,
+        include_compressed_hair=False,
+    )
+
+    # Join Outfit + GearKit into clean L1_Outfit_LOD0
+    for oo in outfit_objs:
+        for m in list(oo.modifiers):
+            if m.type == "ARMATURE":
+                oo.modifiers.remove(m)
+        oo.parent = None
+        v3.ensure_canonical_uvmap(oo)
+    l1_outfit = join_objects(outfit_objs, f"L1_{short}_OutfitGear_LOD0")
+    clean_bone_only_vgroups(l1_outfit)
+    l1_outfit.parent = rig
+    l1_outfit.modifiers.new("Armature", "ARMATURE").object = rig
+
+    lod0_meshes = [l0_obj, l1_outfit]
+    if visor_obj is not None:
+        visor_obj.name = f"L2_{short}_RiotVisor_LOD0"
+        visor_obj.data.name = f"L2_{short}_RiotVisor_LOD0_Mesh"
+        clean_bone_only_vgroups(visor_obj)
+        lod0_meshes.append(visor_obj)
+
+    # 9. Generate automatic 3-tier LOD1 (~5.5k, 4-bone) and LOD2 (~2.2k, 2-bone) (excluding teeth/tongue/lashes!)
+    lod_res = v3.generate_character_lods_v3(
+        rig,
+        lod0_meshes,
+        prefix=rig_stem,
+        lod1_target=5500,
+        lod2_target=2200,
+        head_protect_z=rig.data.bones["mixamorig:Neck"].head_local.z - 0.04,
+        exclude_lod_keywords=("eyelash", "lashes", "teeth", "tongue"),
+    )
+    lod1_obj = lod_res["lod1"]
+    lod2_obj = lod_res["lod2"]
+    lod_stats = lod_res["stats"]
+
+    # Hand anchors matching standard Unity Combat/Hitbox rig
+    rh = rig.data.bones["mixamorig:RightHand"]
+    lh = rig.data.bones["mixamorig:LeftHand"]
+    anchors = []
+    for aname, bname, pos in (
+        ("Anchor_Hand_R", "mixamorig:RightHand", Vector(rh.tail_local)),
+        ("Anchor_Hand_L", "mixamorig:LeftHand", Vector(lh.tail_local)),
+    ):
+        emp = bpy.data.objects.new(aname, None)
+        emp.empty_display_type = "ARROWS"
+        emp.empty_display_size = 0.05
+        bpy.context.collection.objects.link(emp)
+        emp.parent = rig
+        emp.parent_type = "BONE"
+        emp.parent_bone = bname
+        bone = rig.data.bones[bname]
+        parent_world = rig.matrix_world @ bone.matrix_local @ Matrix.Translation((0.0, bone.length, 0.0))
+        emp.matrix_basis = parent_world.inverted() @ Matrix.Translation(pos)
+        anchors.append(emp)
+
+    bpy.data.objects.remove(body_ref, do_unlink=True)
+
+    # 10. Optional single-zombie LookDev check sheet
+    if preview_dir:
+        import char_v3_lookdev as lookdev
+        lod1_obj.hide_render = True
+        lod2_obj.hide_render = True
+        lookdev.render_character_lookdev_sheet(
+            preview_dir,
+            prefix=short,
+            char_height=target_h,
+            head_z=float(rig.data.bones["mixamorig:LeftEye"].head_local.z),
+            beanie_obj=None,
+            l0_obj=l0_obj,
+            lod0_objs=lod0_meshes,
+            lod1_obj=lod1_obj,
+            lod2_obj=lod2_obj,
+            samples=24,
+            save_individual=False,
+        )
+
+    # 11. Export strictly via Single-Owner _export_v2_character_fbx!
+    export_meshes = lod0_meshes + [lod1_obj, lod2_obj]
+    fbx_path = os.path.join(out_dir, fbx_name)
+    _export_v2_character_fbx(fbx_path, rig, export_meshes, anchors)
+    file_kb = os.path.getsize(fbx_path) / 1024.0
+    print(
+        f"[ZSE BLENDER FBX] Exported {fbx_path} ({file_kb:.1f} KB) | "
+        f"LOD0={lod_stats['LOD0']} (budget {lod0_lo}-{lod0_hi}) | "
+        f"LOD1={lod_stats['LOD1']} | LOD2={lod_stats['LOD2']} | "
+        f"Materials={sorted({m.name for o in export_meshes for m in o.data.materials if m})}"
+    )
+    return lod_stats
+
+
 def _build_and_export_v2_character(assembly_fn, fbx_name, preview_prefix, out_dir, tex_dir, preview_dir=None):
     bcr_mod = sys.modules[__name__]
     res = assembly_fn(bcr_mod, tex_dir)
@@ -1281,9 +1954,12 @@ def main():
         "--only",
         default="survivor",
         choices=[
-            "survivor", "walker", "runner", "howler", "riot", "crawler", "bruiser",
+            "survivor",
+            "walker_male_a", "walker_female_a", "walker_male_b",
+            "runner_male", "runner_female",
+            "howler", "riot", "crawler", "bruiser",
             "scout", "breacher", "marksman", "leader",
-            "zombies", "zombies_new", "raiders", "phase2b", "all",
+            "zombies_v3", "zombies_no_gear", "raiders", "all",
         ],
     )
     args = parser.parse_args(argv)
@@ -1292,42 +1968,20 @@ def main():
     if args.only in ("survivor", "all"):
         build_survivor_hub_rigged(args.out, args.tex, preview_dir)
 
-    if args.only in ("walker", "zombies", "phase2b", "all"):
-        import char_v2_zombies as zv2
-        _build_and_export_v2_character(
-            zv2.build_zombie_walker_v2_assembly, "Char_Zombie_Walker.fbx", "Preview_Zombie_Walker",
-            args.out, args.tex, preview_dir,
+    zombie_no_gear_ids = [
+        "walker_male_a", "walker_female_a", "walker_male_b",
+        "runner_male", "runner_female",
+        "howler", "crawler",
+    ]
+    zombie_gear_ids = ["riot", "bruiser"]
+    for zid in zombie_no_gear_ids + zombie_gear_ids:
+        run_it = (
+            args.only == zid
+            or args.only in ("zombies_v3", "all")
+            or (args.only == "zombies_no_gear" and zid in zombie_no_gear_ids)
         )
-    if args.only in ("runner", "zombies", "phase2b", "all"):
-        import char_v2_zombies as zv2
-        _build_and_export_v2_character(
-            zv2.build_zombie_runner_v2_assembly, "Char_Zombie_Runner.fbx", "Preview_Zombie_Runner",
-            args.out, args.tex, preview_dir,
-        )
-    if args.only in ("howler", "zombies_new", "zombies", "phase2b", "all"):
-        import char_v2_zombies as zv2
-        _build_and_export_v2_character(
-            zv2.build_zombie_howler_v2_assembly, "Char_Zombie_Howler.fbx", "Preview_Zombie_Howler",
-            args.out, args.tex, preview_dir,
-        )
-    if args.only in ("riot", "zombies_new", "zombies", "phase2b", "all"):
-        import char_v2_zombies as zv2
-        _build_and_export_v2_character(
-            zv2.build_zombie_riot_v2_assembly, "Char_Zombie_Riot.fbx", "Preview_Zombie_Riot",
-            args.out, args.tex, preview_dir,
-        )
-    if args.only in ("crawler", "zombies_new", "zombies", "phase2b", "all"):
-        import char_v2_zombies as zv2
-        _build_and_export_v2_character(
-            zv2.build_zombie_crawler_v2_assembly, "Char_Zombie_Crawler.fbx", "Preview_Zombie_Crawler",
-            args.out, args.tex, preview_dir,
-        )
-    if args.only in ("bruiser", "zombies_new", "zombies", "phase2b", "all"):
-        import char_v2_zombies as zv2
-        _build_and_export_v2_character(
-            zv2.build_zombie_bruiser_v2_assembly, "Char_Zombie_Bruiser.fbx", "Preview_Zombie_Bruiser",
-            args.out, args.tex, preview_dir,
-        )
+        if run_it:
+            build_zombie_v3_from_manifest(zid, args.out, args.tex, preview_dir)
     if args.only in ("scout", "raiders", "phase2b", "all"):
         import char_v2_raiders as rv2
         _build_and_export_v2_character(

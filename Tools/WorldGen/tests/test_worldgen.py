@@ -277,6 +277,7 @@ class TestWorldGenPipeline(unittest.TestCase):
             "build_fp_weapons.py",
             "build_suburb_buildings_v3.py",
             "char_phase2b_builders.py",
+            "char_v2_zombies.py",
         }
         forbidden_legacy_fbx_exports = {
             "Env_Rowhouse_West.fbx",
@@ -314,6 +315,8 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Landmark_Grundschule_Portal.fbx",
             "Landmark_Turnhalle_Banner.fbx",
             "Landmark_Rathaus_Gable.fbx",
+            "Char_Zombie_Walker.fbx",
+            "Char_Zombie_Runner.fbx",
         }
         forbidden_imports = {Path(f).stem for f in forbidden_builder_files}
 
@@ -469,7 +472,6 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(script_exports.get("blender_common.py"), set())
         self.assertEqual(script_exports.get("char_skin_baker.py"), set())
         self.assertEqual(script_exports.get("char_v2_pipeline.py"), set())
-        self.assertEqual(script_exports.get("char_v2_zombies.py"), set())
         self.assertEqual(script_exports.get("char_v2_raiders.py"), set())
         self.assertEqual(script_exports.get("char_v3_core.py"), set())
         self.assertEqual(script_exports.get("char_v3_baker.py"), set())
@@ -481,11 +483,14 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(script_exports.get("env_v4_baker.py"), set())
         self.assertEqual(script_exports.get("prop_v4_baker.py"), set())
 
-        # Single character builder must own ALL 11 official Humanoid character FBXs
+        # Single character builder must own ALL 14 official Humanoid character FBXs (Viktor + 9 Zombies v3 + 4 Raiders)
         expected_characters_all = {
             "Char_Survivor_Hub.fbx",
-            "Char_Zombie_Walker.fbx",
-            "Char_Zombie_Runner.fbx",
+            "Char_Zombie_Walker_MaleA.fbx",
+            "Char_Zombie_Walker_FemaleA.fbx",
+            "Char_Zombie_Walker_MaleB.fbx",
+            "Char_Zombie_Runner_Male.fbx",
+            "Char_Zombie_Runner_Female.fbx",
             "Char_Zombie_Howler.fbx",
             "Char_Zombie_Riot.fbx",
             "Char_Zombie_Crawler.fbx",

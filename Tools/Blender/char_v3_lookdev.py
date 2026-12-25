@@ -379,3 +379,351 @@ def render_character_lookdev_sheet(
         _cleanup_studio(scene, temp_objs, world, fmat, prev_state)
 
     return rendered_paths
+
+
+def _wire_imported_zombie_materials_for_lookdev(tex_dir):
+    """Wires baked v3 PNG textures onto imported FBX materials so Cycles LookDev matches Unity URP."""
+    def _load_img(p, cs):
+        if not p or not os.path.isfile(p):
+            return None
+        ap = os.path.abspath(p)
+        for im in bpy.data.images:
+            if im.filepath and os.path.abspath(bpy.path.abspath(im.filepath)) == ap:
+                return im
+        im = bpy.data.images.load(ap)
+        try:
+            im.colorspace_settings.name = cs
+        except Exception:
+            pass
+        return im
+
+    for mat in list(bpy.data.materials):
+        mname = mat.name.split(".")[0]
+        if not mname.startswith("Mat_Char_V3_"):
+            continue
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+
+        if mname == "Mat_Char_V3_Zombie_Eye":
+            im = _load_img(os.path.join(tex_dir, "T_Char_Eye_Zombie_Albedo.png"), "sRGB")
+            if im:
+                t = nt.nodes.new("ShaderNodeTexImage")
+                t.image = im
+                nt.links.new(tc.outputs["UV"], t.inputs["Vector"])
+                nt.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = 0.08
+            continue
+        if mname == "Mat_Char_V3_Zombie_Teeth":
+            bsdf.inputs["Base Color"].default_value = (0.58, 0.52, 0.39, 1.0)
+            bsdf.inputs["Roughness"].default_value = 0.58
+            continue
+        if mname == "Mat_Char_V3_Zombie_Tongue":
+            bsdf.inputs["Base Color"].default_value = (0.18, 0.025, 0.025, 1.0)
+            bsdf.inputs["Roughness"].default_value = 0.24
+            continue
+        if mname == "Mat_Char_V3_RiotVisor":
+            bsdf.inputs["Base Color"].default_value = (0.26, 0.31, 0.36, 1.0)
+            bsdf.inputs["Metallic"].default_value = 0.12
+            bsdf.inputs["Roughness"].default_value = 0.14
+            bsdf.inputs["Alpha"].default_value = 0.30
+            if "IOR" in bsdf.inputs:
+                bsdf.inputs["IOR"].default_value = 1.58
+            continue
+
+        # Mat_Char_V3_<Short>_{Head,Outfit,Hair}
+        prefix = mname.replace("Mat_Char_V3_", "T_Char_V3_")
+        alb_im = _load_img(os.path.join(tex_dir, f"{prefix}_Albedo.png"), "sRGB")
+        if alb_im is None:
+            continue
+        t_alb = nt.nodes.new("ShaderNodeTexImage")
+        t_alb.image = alb_im
+        nt.links.new(tc.outputs["UV"], t_alb.inputs["Vector"])
+
+        if mname.endswith("_Hair"):
+            nt.links.new(t_alb.outputs["Color"], bsdf.inputs["Base Color"])
+            nt.links.new(t_alb.outputs["Alpha"], bsdf.inputs["Alpha"])
+            bsdf.inputs["Roughness"].default_value = 0.68
+            continue
+
+        color_out = t_alb.outputs["Color"]
+        mask_im = _load_img(os.path.join(tex_dir, f"{prefix}_MaskMap.png"), "Non-Color")
+        if mask_im is not None:
+            t_m = nt.nodes.new("ShaderNodeTexImage")
+            t_m.image = mask_im
+            nt.links.new(tc.outputs["UV"], t_m.inputs["Vector"])
+            sep = nt.nodes.new("ShaderNodeSeparateColor")
+            nt.links.new(t_m.outputs["Color"], sep.inputs["Color"])
+            ao_mul = nt.nodes.new("ShaderNodeMix")
+            ao_mul.data_type = "RGBA"
+            ao_mul.blend_type = "MULTIPLY"
+            ao_mul.inputs["Factor"].default_value = 0.35 if mname.endswith("_Head") else 0.48
+            nt.links.new(color_out, ao_mul.inputs["A"])
+            nt.links.new(sep.outputs["Green"], ao_mul.inputs["B"])
+            color_out = ao_mul.outputs["Result"]
+            nt.links.new(sep.outputs["Red"], bsdf.inputs["Metallic"])
+            inv_r = nt.nodes.new("ShaderNodeMath")
+            inv_r.operation = "SUBTRACT"
+            inv_r.inputs[0].default_value = 1.0
+            nt.links.new(t_m.outputs["Alpha"], inv_r.inputs[1])
+            nt.links.new(inv_r.outputs["Value"], bsdf.inputs["Roughness"])
+
+        nt.links.new(color_out, bsdf.inputs["Base Color"])
+        norm_im = _load_img(os.path.join(tex_dir, f"{prefix}_Normal.png"), "Non-Color")
+        if norm_im is not None:
+            t_n = nt.nodes.new("ShaderNodeTexImage")
+            t_n.image = norm_im
+            nt.links.new(tc.outputs["UV"], t_n.inputs["Vector"])
+            nm = nt.nodes.new("ShaderNodeNormalMap")
+            nm.inputs["Strength"].default_value = 0.92 if mname.endswith("_Head") else 1.08
+            nt.links.new(t_n.outputs["Color"], nm.inputs["Color"])
+            nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+def render_zombies_v3_lookdev_lineup(fbx_dir, out_png, tex_dir=None, samples=28):
+    """
+    Read-only studio LookDev showcase importing all 9 exported Zombies v3 FBXs:
+      - Row 0: Full-height 9-zombie lineup (1.62m..1.96m side-by-side comparison)
+      - Row 1: 9 Face close-ups (JawOpen engaged on Howler 0.95, Bruiser/Riot/Crawler/Walkers/Runners 0.45-0.65)
+      - Row 2: Riot & WalkerM_A LOD0/LOD1/LOD2 strips + Crawler torn-knees & missing-shoe close-up
+    Strictly read-only (ZERO export calls!).
+    """
+    abs_fbx_dir = os.path.abspath(fbx_dir)
+    abs_out_png = os.path.abspath(out_png)
+    os.makedirs(os.path.dirname(abs_out_png), exist_ok=True)
+    if tex_dir is None:
+        tex_dir = os.path.abspath(os.path.join(abs_fbx_dir, "..", "..", "Textures", "Characters"))
+
+    roster = [
+        ("WalkerM_A", "Char_Zombie_Walker_MaleA.fbx",   1.80, 0.55),
+        ("WalkerF_A", "Char_Zombie_Walker_FemaleA.fbx", 1.68, 0.48),
+        ("WalkerM_B", "Char_Zombie_Walker_MaleB.fbx",   1.77, 0.55),
+        ("RunnerM",   "Char_Zombie_Runner_Male.fbx",    1.75, 0.60),
+        ("RunnerF",   "Char_Zombie_Runner_Female.fbx",  1.66, 0.55),
+        ("Howler",    "Char_Zombie_Howler.fbx",         1.72, 0.95),
+        ("Riot",      "Char_Zombie_Riot.fbx",           1.84, 0.55),
+        ("Crawler",   "Char_Zombie_Crawler.fbx",        1.62, 0.58),
+        ("Bruiser",   "Char_Zombie_Bruiser.fbx",        1.96, 0.62),
+    ]
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    temp_objs, world, fmat, cam_obj, cam_data, prev_state = _setup_studio_lighting(scene)
+    scene.cycles.samples = int(samples)
+
+    # Widen studio floor for 9-character lineup
+    floor = bpy.data.objects.get("_V3StudioFloor")
+    if floor is not None:
+        floor.scale = (4.0, 2.2, 1.0)
+
+    loaded = []
+    spacing = 0.78
+    x_start = -0.5 * (len(roster) - 1) * spacing
+
+    for idx, (short, fbx_file, h_m, jaw_val) in enumerate(roster):
+        fp = os.path.join(abs_fbx_dir, fbx_file)
+        if not os.path.isfile(fp):
+            print(f"[LOOKDEV WARN] Missing {fp}")
+            continue
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.fbx(filepath=fp)
+        added = [o for o in bpy.data.objects if o not in before]
+        root_x = x_start + idx * spacing
+
+        rig = next((o for o in added if o.type == "ARMATURE"), None)
+        meshes = [o for o in added if o.type == "MESH"]
+        lod0 = [m for m in meshes if "_LOD1" not in m.name and "_LOD2" not in m.name]
+        lod1 = next((m for m in meshes if "_LOD1" in m.name), None)
+        lod2 = next((m for m in meshes if "_LOD2" in m.name), None)
+
+        for o in added:
+            if o.parent is None:
+                o.location.x += root_x
+        if rig is None:
+            for m in meshes:
+                m.location.x += root_x
+
+        loaded.append({
+            "short": short,
+            "height": h_m,
+            "jaw_val": jaw_val,
+            "x": root_x,
+            "rig": rig,
+            "lod0": lod0,
+            "lod1": lod1,
+            "lod2": lod2,
+            "all_meshes": meshes,
+        })
+
+    _wire_imported_zombie_materials_for_lookdev(tex_dir)
+    bpy.context.view_layer.update()
+
+    def _set_vis(item, mode):
+        for m in item["lod0"]:
+            m.hide_render = mode not in ("LOD0",)
+        if item["lod1"] is not None:
+            item["lod1"].hide_render = (mode != "LOD1")
+        if item["lod2"] is not None:
+            item["lod2"].hide_render = (mode != "LOD2")
+
+    def _set_jaw(item, val):
+        for m in item["lod0"]:
+            if m.data.shape_keys and "JawOpen" in m.data.shape_keys.key_blocks:
+                m.data.shape_keys.key_blocks["JawOpen"].value = float(val)
+            if m.data.shape_keys and "BrowAngry" in m.data.shape_keys.key_blocks:
+                m.data.shape_keys.key_blocks["BrowAngry"].value = 0.65 if val > 0.1 else 0.0
+
+    tmp_dir = os.path.join(os.path.dirname(abs_out_png), "_tmp_zombies_lineup")
+    os.makedirs(tmp_dir, exist_ok=True)
+    tmp_files = []
+
+    def _render_tile(tag, loc, target, lens, rx, ry):
+        scene.render.resolution_x = rx
+        scene.render.resolution_y = ry
+        cam_data.lens = lens
+        cam_obj.location = Vector(loc)
+        cam_obj.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+        p = os.path.join(tmp_dir, f"{tag}.png")
+        scene.render.filepath = p
+        bpy.ops.render.render(write_still=True)
+        tmp_files.append(p)
+        return _load_and_fit(p, rx, ry)
+
+    sheet_w = 2700
+    row0_h = 820
+    row1_h = 340
+    row2_h = 520
+    sheet_h = row0_h + row1_h + row2_h
+    sheet = np.empty((sheet_h, sheet_w, 4), dtype=np.float32)
+    sheet[:, :, 0] = 0.06
+    sheet[:, :, 1] = 0.07
+    sheet[:, :, 2] = 0.08
+    sheet[:, :, 3] = 1.0
+
+    try:
+        # Brighter wide lights for full 9-zombie row
+        key_l = bpy.data.objects.get("_V3Key")
+        fill_l = bpy.data.objects.get("_V3Fill")
+        rim_l = bpy.data.objects.get("_V3Rim")
+        if key_l:
+            key_l.location = Vector((2.6, -5.8, 3.6))
+            key_l.data.energy = 820.0
+            key_l.data.size = 4.2
+        if fill_l:
+            fill_l.location = Vector((-3.5, -5.0, 2.2))
+            fill_l.data.energy = 420.0
+            fill_l.data.size = 4.0
+        if rim_l:
+            rim_l.location = Vector((0.0, 5.2, 3.4))
+            rim_l.data.energy = 680.0
+            rim_l.data.size = 5.0
+
+        # ROW 0: All 9 full-body side by side (LOD0) — pulled back so WalkerM_A & Bruiser hands never crop!
+        for it in loaded:
+            _set_vis(it, "LOD0")
+            _set_jaw(it, it["jaw_val"] * 0.5)
+        r0 = _render_tile("row0_lineup", (0.0, -10.8, 1.38), (0.0, 0.0, 0.96), 42.0, sheet_w, row0_h)
+        _stamp_label(r0, "ZOMBIES V3 SMART-ROSTER (1.62M - 1.96M)  WALKER M/F/M  RUNNER M/F  HOWLER  RIOT  CRAWLER  BRUISER", x0=20, y_top=14, scale=2)
+        sheet[row1_h + row2_h : sheet_h, :, :] = r0
+
+        # ROW 1: 9 Face close-ups (JawOpen engaged!)
+        cw = sheet_w // 9
+        if key_l:
+            key_l.data.energy = 240.0
+            key_l.data.size = 1.6
+        if fill_l:
+            fill_l.data.energy = 110.0
+            fill_l.data.size = 1.8
+        for idx, it in enumerate(loaded):
+            for other in loaded:
+                for m in other["all_meshes"]:
+                    m.hide_render = (other is not it)
+            _set_vis(it, "LOD0")
+            _set_jaw(it, it["jaw_val"])
+            hz = it["height"] * 0.905
+            if it["rig"] and "mixamorig:LeftEye" in it["rig"].data.bones:
+                hz = it["rig"].location.z + it["rig"].data.bones["mixamorig:LeftEye"].head_local.z
+            if key_l:
+                key_l.location = Vector((it["x"] + 0.7, -1.6, hz + 0.35))
+                key_l.rotation_euler = (Vector((it["x"], 0.0, hz)) - key_l.location).to_track_quat("-Z", "Y").to_euler()
+            if fill_l:
+                fill_l.location = Vector((it["x"] - 0.8, -1.4, hz - 0.10))
+                fill_l.rotation_euler = (Vector((it["x"], 0.0, hz)) - fill_l.location).to_track_quat("-Z", "Y").to_euler()
+            tile = _render_tile(
+                f"face_{it['short']}",
+                (it["x"] + 0.10, -0.78, hz + 0.02),
+                (it["x"], -0.02, hz - 0.01),
+                58.0,
+                cw,
+                row1_h,
+            )
+            _stamp_label(tile, f"{it['short']} {it['height']:.2f}M", x0=8, y_top=8, scale=2)
+            sheet[row2_h : row2_h + row1_h, idx * cw : (idx + 1) * cw, :] = tile
+
+        # ROW 2: Riot LOD0/1/2 + WalkerM_A LOD0/1/2 + Crawler Knees/Foot + Bruiser Torso/Arm
+        r2_specs = []
+        riot_it = next((i for i in loaded if i["short"] == "Riot"), None)
+        wma_it = next((i for i in loaded if i["short"] == "WalkerM_A"), None)
+        crw_it = next((i for i in loaded if i["short"] == "Crawler"), None)
+        bru_it = next((i for i in loaded if i["short"] == "Bruiser"), None)
+        if riot_it:
+            r2_specs.extend([(riot_it, "LOD0", "RIOT LOD0", 0.96, 3.2), (riot_it, "LOD1", "RIOT LOD1", 0.96, 3.2), (riot_it, "LOD2", "RIOT LOD2", 0.96, 3.2)])
+        if wma_it:
+            r2_specs.extend([(wma_it, "LOD0", "WALKERMA LOD0", 0.94, 3.2), (wma_it, "LOD1", "WALKERMA LOD1", 0.94, 3.2), (wma_it, "LOD2", "WALKERMA LOD2", 0.94, 3.2)])
+        if crw_it:
+            r2_specs.append((crw_it, "LOD0", "CRAWLER KNEES/FOOT", 0.34, 1.55))
+        if bru_it:
+            r2_specs.append((bru_it, "LOD0", "BRUISER SLEEVE/BELT", 1.25, 1.95))
+
+        if r2_specs:
+            rw = sheet_w // len(r2_specs)
+            for idx, (it, mode, lbl, tz, dist) in enumerate(r2_specs):
+                for other in loaded:
+                    for m in other["all_meshes"]:
+                        m.hide_render = (other is not it)
+                _set_vis(it, mode)
+                _set_jaw(it, 0.0)
+                if key_l:
+                    key_l.location = Vector((it["x"] + 1.4, -2.5, tz + 0.9))
+                    key_l.data.energy = 320.0
+                    key_l.rotation_euler = (Vector((it["x"], 0.0, tz)) - key_l.location).to_track_quat("-Z", "Y").to_euler()
+                if fill_l:
+                    fill_l.location = Vector((it["x"] - 1.5, -2.2, tz + 0.3))
+                    fill_l.data.energy = 150.0
+                    fill_l.rotation_euler = (Vector((it["x"], 0.0, tz)) - fill_l.location).to_track_quat("-Z", "Y").to_euler()
+                t_tris = _count_tris(it["lod0"] if mode == "LOD0" else ([it["lod1"]] if mode == "LOD1" else [it["lod2"]]))
+                tile = _render_tile(
+                    f"r2_{idx}_{it['short']}_{mode}",
+                    (it["x"] + 0.55, -dist, tz + 0.14),
+                    (it["x"], 0.0, tz),
+                    48.0,
+                    rw,
+                    row2_h,
+                )
+                _stamp_label(tile, f"{lbl} {t_tris / 1000.0:.1f}K", x0=8, y_top=10, scale=2)
+                sheet[0:row2_h, idx * rw : (idx + 1) * rw, :] = tile
+
+        _save_sheet_rgba(sheet, abs_out_png)
+        print(f"[CHAR V3 LOOKDEV] Zombies v3 lineup saved -> {abs_out_png} ({sheet_w}x{sheet_h})")
+        return abs_out_png
+    finally:
+        for tp in tmp_files:
+            try:
+                if os.path.isfile(tp):
+                    os.remove(tp)
+            except OSError:
+                pass
+        try:
+            os.rmdir(tmp_dir)
+        except OSError:
+            pass
+        _cleanup_studio(scene, temp_objs, world, fmat, prev_state)
+
+
+def render_zombies_v3_lineup(fbx_dir, out_png, samples=28):
+    """Public alias invoking read-only render_zombies_v3_lookdev_lineup."""
+    return render_zombies_v3_lookdev_lineup(fbx_dir, out_png, samples=samples)

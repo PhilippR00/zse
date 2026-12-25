@@ -9,28 +9,48 @@ using ZSE.Core.Simulation;
 namespace ZSE.Tests.EditMode
 {
     /// <summary>
-    /// Issue #92: Static hitbox audit of all 6 v2 zombie prefabs (Prefabs + Resources copies).
-    /// Uses only prefab GameObjects/Colliders/Animators, SerializedObject and reflection so this file never references
-    /// ZSE.Game.Runtime types directly (EditMode asmdef + headless csproj compatibility).
+    /// Issue #92 + Zombies v3: Static hitbox audit of all 11 zombie prefabs (9 variants + 2 back-compat aliases,
+    /// Prefabs + Resources copies). Uses only prefab GameObjects/Colliders/Animators, SerializedObject and reflection
+    /// so this file never references ZSE.Game.Runtime types directly (EditMode asmdef + headless csproj compatibility).
     /// </summary>
     [TestFixture]
     public sealed class ZombieHitboxAuditTests
     {
         private const string RuntimeAssemblyName = "ZSE.Game.Runtime";
 
-        private static string[] GetArchetypeNames()
+        private struct ZombiePrefabSpec
         {
-            return new[] { "Walker", "Runner", "Howler", "Riot", "Crawler", "Bruiser" };
+            public string SuffixName;
+            public int ArchetypeIndex;
+            public int VariantIndex;
+        }
+
+        private static ZombiePrefabSpec[] GetPrefabSpecs()
+        {
+            return new[]
+            {
+                new ZombiePrefabSpec { SuffixName = "Walker_MaleA", ArchetypeIndex = (int)EnemyArchetype.Walker, VariantIndex = 0 },
+                new ZombiePrefabSpec { SuffixName = "Walker_FemaleA", ArchetypeIndex = (int)EnemyArchetype.Walker, VariantIndex = 1 },
+                new ZombiePrefabSpec { SuffixName = "Walker_MaleB", ArchetypeIndex = (int)EnemyArchetype.Walker, VariantIndex = 2 },
+                new ZombiePrefabSpec { SuffixName = "Walker", ArchetypeIndex = (int)EnemyArchetype.Walker, VariantIndex = 0 },
+                new ZombiePrefabSpec { SuffixName = "Runner_Male", ArchetypeIndex = (int)EnemyArchetype.Runner, VariantIndex = 0 },
+                new ZombiePrefabSpec { SuffixName = "Runner_Female", ArchetypeIndex = (int)EnemyArchetype.Runner, VariantIndex = 1 },
+                new ZombiePrefabSpec { SuffixName = "Runner", ArchetypeIndex = (int)EnemyArchetype.Runner, VariantIndex = 0 },
+                new ZombiePrefabSpec { SuffixName = "Howler", ArchetypeIndex = (int)EnemyArchetype.Howler, VariantIndex = 0 },
+                new ZombiePrefabSpec { SuffixName = "Riot", ArchetypeIndex = (int)EnemyArchetype.Riot, VariantIndex = 0 },
+                new ZombiePrefabSpec { SuffixName = "Crawler", ArchetypeIndex = (int)EnemyArchetype.Crawler, VariantIndex = 0 },
+                new ZombiePrefabSpec { SuffixName = "Bruiser", ArchetypeIndex = (int)EnemyArchetype.Bruiser, VariantIndex = 0 }
+            };
         }
 
         private static object[] PrefabCases()
         {
-            string[] names = GetArchetypeNames();
-            var cases = new object[names.Length * 2];
-            for (int i = 0; i < names.Length; i++)
+            ZombiePrefabSpec[] specs = GetPrefabSpecs();
+            var cases = new object[specs.Length * 2];
+            for (int i = 0; i < specs.Length; i++)
             {
-                cases[i * 2] = new object[] { names[i], "Prefabs/Enemies", i };
-                cases[(i * 2) + 1] = new object[] { names[i], "Resources/Enemies", i };
+                cases[i * 2] = new object[] { specs[i].SuffixName, "Prefabs/Enemies", specs[i].ArchetypeIndex };
+                cases[(i * 2) + 1] = new object[] { specs[i].SuffixName, "Resources/Enemies", specs[i].ArchetypeIndex };
             }
 
             return cases;
@@ -130,40 +150,60 @@ namespace ZSE.Tests.EditMode
         [Test]
         public void ZombieResourcesCopies_MatchPrefabTorsoCapsuleDimensions()
         {
-            string[] names = GetArchetypeNames();
-            for (int i = 0; i < names.Length; i++)
+            ZombiePrefabSpec[] specs = GetPrefabSpecs();
+            for (int i = 0; i < specs.Length; i++)
             {
-                GameObject a = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Prefabs/Enemies/Zombie_{names[i]}.prefab");
-                GameObject b = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Resources/Enemies/Zombie_{names[i]}.prefab");
-                Assert.That(a, Is.Not.Null, names[i]);
-                Assert.That(b, Is.Not.Null, names[i]);
+                string name = specs[i].SuffixName;
+                GameObject a = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Prefabs/Enemies/Zombie_{name}.prefab");
+                GameObject b = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Resources/Enemies/Zombie_{name}.prefab");
+                Assert.That(a, Is.Not.Null, name);
+                Assert.That(b, Is.Not.Null, name);
                 CapsuleCollider ca = a.GetComponent<CapsuleCollider>();
                 CapsuleCollider cb = b.GetComponent<CapsuleCollider>();
-                Assert.That(ca, Is.Not.Null, names[i]);
-                Assert.That(cb, Is.Not.Null, names[i]);
-                Assert.That(cb.radius, Is.EqualTo(ca.radius).Within(0.0005f), $"{names[i]} radius");
-                Assert.That(cb.height, Is.EqualTo(ca.height).Within(0.0005f), $"{names[i]} height");
-                Assert.That((cb.center - ca.center).magnitude, Is.LessThan(0.0005f), $"{names[i]} center");
+                Assert.That(ca, Is.Not.Null, name);
+                Assert.That(cb, Is.Not.Null, name);
+                Assert.That(cb.radius, Is.EqualTo(ca.radius).Within(0.0005f), $"{name} radius");
+                Assert.That(cb.height, Is.EqualTo(ca.height).Within(0.0005f), $"{name} height");
+                Assert.That((cb.center - ca.center).magnitude, Is.LessThan(0.0005f), $"{name} center");
             }
         }
 
         [Test]
         public void ZombiePrefabTorsoCapsules_MatchRuntimeVisualProfileDimensions()
         {
-            string[] names = GetArchetypeNames();
-            for (int i = 0; i < names.Length; i++)
+            ZombiePrefabSpec[] specs = GetPrefabSpecs();
+            for (int i = 0; i < specs.Length; i++)
             {
-                var archetype = (EnemyArchetype)i;
-                ZombieVisualProfile profile = ZombieVisualVariantPlanner.BuildProfile(archetype, 0, ZombieSpawnContext.OutdoorStreet);
+                var archetype = (EnemyArchetype)specs[i].ArchetypeIndex;
+                string name = specs[i].SuffixName;
+                ZombieVisualProfile profile = ZombieVisualVariantPlanner.BuildProfile(
+                    archetype,
+                    0,
+                    ZombieSpawnContext.OutdoorStreet,
+                    overrideVariantIndex: specs[i].VariantIndex);
                 float torsoScale = archetype == EnemyArchetype.Runner ? 0.72f : 0.777f;
                 float expectedHeight = Mathf.Clamp(profile.ColliderHeightMeters * torsoScale, 0.75f, 1.60f);
 
-                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Prefabs/Enemies/Zombie_{names[i]}.prefab");
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Prefabs/Enemies/Zombie_{name}.prefab");
+                Assert.That(prefab, Is.Not.Null, name);
                 CapsuleCollider cap = prefab.GetComponent<CapsuleCollider>();
+                Assert.That(cap, Is.Not.Null, name);
                 Assert.That(cap.radius, Is.EqualTo(profile.ColliderRadiusMeters).Within(0.001f),
-                    $"{names[i]}: prefab torso radius must match runtime profile (was NavMeshAgent radius before).");
-                Assert.That(cap.height, Is.EqualTo(expectedHeight).Within(0.002f), $"{names[i]}: prefab torso height.");
-                Assert.That(cap.center.y, Is.EqualTo(expectedHeight * 0.5f).Within(0.002f), $"{names[i]}: prefab torso center.");
+                    $"{name}: prefab torso radius must match runtime profile.");
+
+                Animator anim = prefab.GetComponentInChildren<Animator>(true);
+                Transform headBone = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+                if (headBone != null)
+                {
+                    float headAboveFeet = headBone.position.y - prefab.transform.position.y;
+                    if (headAboveFeet > 0.65f)
+                    {
+                        expectedHeight = Mathf.Min(expectedHeight, Mathf.Max(0.75f, headAboveFeet - 0.10f));
+                    }
+                }
+
+                Assert.That(cap.height, Is.EqualTo(expectedHeight).Within(0.002f), $"{name}: prefab torso height.");
+                Assert.That(cap.center.y, Is.EqualTo(expectedHeight * 0.5f).Within(0.002f), $"{name}: prefab torso center.");
             }
         }
 
@@ -240,12 +280,26 @@ namespace ZSE.Tests.EditMode
         {
             SkinnedMeshRenderer[] smrs = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             Assert.That(smrs.Length, Is.GreaterThan(0), $"{root.name}: missing SkinnedMeshRenderer.");
-            Bounds combined = smrs[0].bounds;
-            for (int i = 1; i < smrs.Length; i++)
+            bool hasBounds = false;
+            Bounds combined = new Bounds(root.transform.position, Vector3.zero);
+            for (int i = 0; i < smrs.Length; i++)
             {
-                combined.Encapsulate(smrs[i].bounds);
+                SkinnedMeshRenderer smr = smrs[i];
+                if (smr == null) continue;
+                // Exclude swung-up transparent RiotVisor so skull-crown height check stays strict.
+                if (smr.name.IndexOf("Visor", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (!hasBounds)
+                {
+                    combined = smr.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    combined.Encapsulate(smr.bounds);
+                }
             }
 
+            Assert.That(hasBounds, Is.True, $"{root.name}: no non-visor SkinnedMeshRenderer found.");
             return combined;
         }
 
