@@ -613,6 +613,12 @@ namespace ZSE.Game.Runtime
             _lastAmbientBaseVolume = Mathf.Clamp01(decision.BaseVolume);
             _lastAmbientWasIndoors = IsIndoor;
 
+            if (_ambienceLowPass != null)
+            {
+                _ambienceLowPass.cutoffFrequency = CurrentAmbienceCutoffHz;
+                _ambienceLowPass.enabled = true;
+            }
+
             float computedVol = PlayClipOnSource(_ambienceSource, clip, _lastAmbientBaseVolume, decision.Pitch, _ambientGain);
             LastPlayedAmbientClipName = clip.name;
             LastPlayedAmbientVolume = computedVol;
@@ -728,7 +734,7 @@ namespace ZSE.Game.Runtime
             if (_ambienceLowPass != null)
             {
                 _ambienceLowPass.cutoffFrequency = cutoffHz;
-                _ambienceLowPass.enabled = true;
+                _ambienceLowPass.enabled = _ambienceSource != null && _ambienceSource.clip != null;
             }
 
             if (_lastAmbientWasIndoors != IsIndoor)
@@ -820,32 +826,40 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            _ambienceSource = CreateOrGetChildSource(AmbienceChildName, bypassAllEffects: false);
-            _ambienceLowPass = _ambienceSource.GetComponent<AudioLowPassFilter>();
-            if (_ambienceLowPass == null)
+            _ambienceSource = CreateOrGetChildSource(AmbienceChildName, bypassAllEffects: false, attachLowPass: true, out _ambienceLowPass);
+            if (_ambienceLowPass != null)
             {
-                _ambienceLowPass = _ambienceSource.gameObject.AddComponent<AudioLowPassFilter>();
+                _ambienceLowPass.cutoffFrequency = CurrentAmbienceCutoffHz;
+                _ambienceLowPass.lowpassResonanceQ = 1.0f;
+                _ambienceLowPass.enabled = _ambienceSource != null && _ambienceSource.clip != null;
             }
 
-            _ambienceLowPass.cutoffFrequency = CurrentAmbienceCutoffHz;
-            _ambienceLowPass.lowpassResonanceQ = 1.0f;
-            _ambienceLowPass.enabled = true;
-
-            _survivalSource = CreateOrGetChildSource(SurvivalChildName, bypassAllEffects: false);
-            _itemUseSource = CreateOrGetChildSource(ItemUseChildName, bypassAllEffects: false);
-            _weaponFoleySource = CreateOrGetChildSource(WeaponFoleyChildName, bypassAllEffects: false);
-            _uiSource = CreateOrGetChildSource(UiChildName, bypassAllEffects: true);
+            _survivalSource = CreateOrGetChildSource(SurvivalChildName, bypassAllEffects: false, attachLowPass: false, out _);
+            _itemUseSource = CreateOrGetChildSource(ItemUseChildName, bypassAllEffects: false, attachLowPass: false, out _);
+            _weaponFoleySource = CreateOrGetChildSource(WeaponFoleyChildName, bypassAllEffects: false, attachLowPass: false, out _);
+            _uiSource = CreateOrGetChildSource(UiChildName, bypassAllEffects: true, attachLowPass: false, out _);
 
             _sourcesEnsured = true;
         }
 
-        private AudioSource CreateOrGetChildSource(string childName, bool bypassAllEffects)
+        private AudioSource CreateOrGetChildSource(
+            string childName,
+            bool bypassAllEffects,
+            bool attachLowPass,
+            out AudioLowPassFilter lowPass)
         {
             Transform existing = transform.Find(childName);
-            GameObject childGo = existing != null ? existing.gameObject : new GameObject(childName);
-            if (existing == null)
+            GameObject childGo;
+            bool createdNew = existing == null;
+            if (createdNew)
             {
+                childGo = new GameObject(childName);
+                childGo.SetActive(false);
                 childGo.transform.SetParent(transform, worldPositionStays: false);
+            }
+            else
+            {
+                childGo = existing.gameObject;
             }
 
             AudioSource src = childGo.GetComponent<AudioSource>();
@@ -864,6 +878,23 @@ namespace ZSE.Game.Runtime
                 src.bypassEffects = true;
                 src.bypassListenerEffects = true;
                 src.bypassReverbZones = true;
+            }
+
+            lowPass = null;
+            if (attachLowPass)
+            {
+                lowPass = childGo.GetComponent<AudioLowPassFilter>();
+                if (lowPass == null)
+                {
+                    lowPass = childGo.AddComponent<AudioLowPassFilter>();
+                }
+
+                lowPass.enabled = false;
+            }
+
+            if (createdNew)
+            {
+                childGo.SetActive(true);
             }
 
             return src;

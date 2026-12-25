@@ -458,10 +458,17 @@ namespace ZSE.Game.Runtime
             {
                 string childName = $"ZSE_SpatialVoice_{i:00}";
                 Transform existing = transform.Find(childName);
-                GameObject voiceGo = existing != null ? existing.gameObject : new GameObject(childName);
-                if (existing == null)
+                GameObject voiceGo;
+                bool createdNew = existing == null;
+                if (createdNew)
                 {
+                    voiceGo = new GameObject(childName);
+                    voiceGo.SetActive(false);
                     voiceGo.transform.SetParent(transform, false);
+                }
+                else
+                {
+                    voiceGo = existing.gameObject;
                 }
 
                 AudioSource src = voiceGo.GetComponent<AudioSource>();
@@ -489,6 +496,11 @@ namespace ZSE.Game.Runtime
                 lpf.cutoffFrequency = OpenCutoffHz;
                 lpf.lowpassResonanceQ = 1f;
                 lpf.enabled = false;
+
+                if (createdNew)
+                {
+                    voiceGo.SetActive(true);
+                }
 
                 _voices[i] = new VoiceState
                 {

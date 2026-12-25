@@ -354,6 +354,7 @@ namespace ZSE.Tests.PlayMode
 
             ambient.SurvivalDirector.Reset();
             ambient.StepDirectorsForTests(0.1f, true, false, true, 0.25f, 1f, false, false, null, 0f, 0f);
+            ambient.StepDirectorsForTests(0.80f, true, false, true, 0.25f, 1f, false, false, null, 0f, 0f);
             Assert.That(ambient.SurvivalFoleyAudioSource.volume, Is.EqualTo(0.52f * 0.4f).Within(0.01f),
                 "Unrouted SurvivalFoleyAudioSource fallback must scale by Effects channel gain.");
 
