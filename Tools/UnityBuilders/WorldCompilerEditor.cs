@@ -9200,7 +9200,7 @@ public static class WorldCompilerEditor
         if (isPipelineV4 && v4TerraceCandidates != null && v4TerraceCandidates.Count > 0)
         {
             count += BuildV4TerracesAndFurniture(
-                streetNode, v4ParcelsNode ?? dressingRoot, terrain, roads,
+                streetNode, v4ParcelsNode ?? dressingRoot, terrain, world, roads,
                 outDrivewayPaints, v4AccessDriveways, outWalkwayPaints, outV4PavedPolygons,
                 v4TerraceCandidates, registry, modelBoundsCache, mats, outV4TerracePolygons);
         }
@@ -11076,6 +11076,7 @@ public static class WorldCompilerEditor
         Transform streetNode,
         Transform parcelsNode,
         Terrain terrain,
+        Dictionary<string, object> world,
         List<(string kind, string surface, float width, List<Vector2> pts)> roads,
         List<(Vector2 a, Vector2 b, float halfWidth)> drivewayPaints,
         List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)> v4AccessDriveways,
@@ -11088,6 +11089,145 @@ public static class WorldCompilerEditor
         List<Vector2[]> outTerracePolygons)
     {
         if (candidates == null || candidates.Count == 0) return 0;
+
+        // Issue #132: Keep every terrace & its furniture strictly inside its owning cadastral lotPolygon,
+        // clear of neighboring lotPolygons, and clear of all placed Fence OBBs (ParcelFence/YardFence/etc.).
+        const float lotEdgeMargin = 0.22f; // edging (0.10m) + fence clearance (~0.12m)
+        const float furnLotMargin = 0.18f;
+        var lotPolysByOwner = new Dictionary<string, Vector2[]>(StringComparer.Ordinal);
+        var allLotPolys = new List<(string ownerRootName, Vector2[] poly)>();
+        Vector2[] ParseLotPoly(Dictionary<string, object> rec)
+        {
+            if (rec == null || !rec.TryGetValue("lotPolygon", out object lpObj) || !(lpObj is List<object> lpList) || lpList.Count < 3)
+                return null;
+            var poly = new Vector2[lpList.Count];
+            for (int pi = 0; pi < lpList.Count; pi++)
+            {
+                if (!(lpList[pi] is List<object> pt) || pt.Count < 2) return null;
+                poly[pi] = new Vector2(Num(pt[0]), Num(pt[1]));
+            }
+            return poly;
+        }
+        if (world != null)
+        {
+            if (world.TryGetValue("archetypeBuildings", out object abObj) && abObj is List<object> abList)
+            {
+                for (int bi = 0; bi < abList.Count; bi++)
+                {
+                    if (!(abList[bi] is Dictionary<string, object> ab)) continue;
+                    Vector2[] poly = ParseLotPoly(ab);
+                    if (poly == null || !ab.TryGetValue("id", out object idObj) || idObj == null) continue;
+                    string owner = $"Walkable_{Str(idObj)}";
+                    lotPolysByOwner[owner] = poly;
+                    allLotPolys.Add((owner, poly));
+                }
+            }
+            if (world.TryGetValue("pois", out object poiObj) && poiObj is List<object> poiList)
+            {
+                for (int pi = 0; pi < poiList.Count; pi++)
+                {
+                    if (!(poiList[pi] is Dictionary<string, object> poi)) continue;
+                    Vector2[] poly = ParseLotPoly(poi);
+                    if (poly == null) continue;
+                    string poiId = poi.TryGetValue("id", out object pidObj) && pidObj != null ? Str(pidObj) : string.Empty;
+                    string refOwner = string.Empty;
+                    if (poi.TryGetValue("buildingRef", out object brObj) && brObj != null)
+                        refOwner = $"Compiled_{Path.GetFileNameWithoutExtension(Str(brObj))}";
+                    if (!string.IsNullOrEmpty(poiId))
+                    {
+                        lotPolysByOwner[$"Compiled_{poiId}"] = poly;
+                        lotPolysByOwner[$"Walkable_{poiId}"] = poly;
+                    }
+                    if (!string.IsNullOrEmpty(refOwner))
+                        lotPolysByOwner[refOwner] = poly;
+                    allLotPolys.Add((!string.IsNullOrEmpty(refOwner) ? refOwner : $"Compiled_{poiId}", poly));
+                }
+            }
+        }
+
+        static bool SegmentsIntersect2D(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+        {
+            float Cross(Vector2 u, Vector2 v) => u.x * v.y - u.y * v.x;
+            float d1 = Cross(d - c, a - c);
+            float d2 = Cross(d - c, b - c);
+            float d3 = Cross(b - a, c - a);
+            float d4 = Cross(b - a, d - a);
+            if (((d1 > 0f && d2 < 0f) || (d1 < 0f && d2 > 0f)) &&
+                ((d3 > 0f && d4 < 0f) || (d3 < 0f && d4 > 0f)))
+            {
+                return true;
+            }
+            bool OnSeg(Vector2 p, Vector2 q, Vector2 r) =>
+                r.x >= Mathf.Min(p.x, q.x) - 1e-4f && r.x <= Mathf.Max(p.x, q.x) + 1e-4f &&
+                r.y >= Mathf.Min(p.y, q.y) - 1e-4f && r.y <= Mathf.Max(p.y, q.y) + 1e-4f;
+            if (Mathf.Abs(d1) <= 1e-4f && OnSeg(c, d, a)) return true;
+            if (Mathf.Abs(d2) <= 1e-4f && OnSeg(c, d, b)) return true;
+            if (Mathf.Abs(d3) <= 1e-4f && OnSeg(a, b, c)) return true;
+            if (Mathf.Abs(d4) <= 1e-4f && OnSeg(a, b, d)) return true;
+            return false;
+        }
+
+        static bool PolygonIntersectsQuad2D(Vector2[] poly, Vector2 q0, Vector2 q1, Vector2 q2, Vector2 q3)
+        {
+            Vector2[] edgesA = { q0, q1, q2, q3 };
+            for (int pi = 0; pi < poly.Length; pi++)
+            {
+                Vector2 pa = poly[pi];
+                Vector2 pb = poly[(pi + 1) % poly.Length];
+                for (int qi = 0; qi < 4; qi++)
+                {
+                    if (SegmentsIntersect2D(pa, pb, edgesA[qi], edgesA[(qi + 1) & 3])) return true;
+                }
+            }
+            return false;
+        }
+
+        bool IsPointStrictlyInsideLot(Vector2 p, Vector2[] lot, float margin)
+        {
+            return IsPointInPolygon2D(p, lot) && MinDistToPolygonEdge2D(p, lot) >= margin;
+        }
+
+        bool QuadViolatesLotBoundaries(Vector2[] samplePts, Vector2 q0, Vector2 q1, Vector2 q2, Vector2 q3, string ownerRootName, Vector2[] ownLot, float margin)
+        {
+            if (ownLot != null)
+            {
+                for (int i = 0; i < samplePts.Length; i++)
+                {
+                    if (!IsPointStrictlyInsideLot(samplePts[i], ownLot, margin)) return true;
+                }
+                if (PolygonIntersectsQuad2D(ownLot, q0, q1, q2, q3)) return true;
+            }
+            for (int li = 0; li < allLotPolys.Count; li++)
+            {
+                var other = allLotPolys[li];
+                if (ownLot != null && ReferenceEquals(other.poly, ownLot)) continue;
+                if (string.Equals(other.ownerRootName, ownerRootName, StringComparison.Ordinal)) continue;
+                for (int i = 0; i < samplePts.Length; i++)
+                {
+                    if (IsPointInPolygon2D(samplePts[i], other.poly) || MinDistToPolygonEdge2D(samplePts[i], other.poly) < margin)
+                        return true;
+                }
+                if (PolygonIntersectsQuad2D(other.poly, q0, q1, q2, q3)) return true;
+            }
+            return false;
+        }
+
+        bool QuadOverlapsAnyFence(Vector2 baseMid, Vector2 sideRDir, Vector2 outDir, float w, float d)
+        {
+            const float edgingPad = 0.14f;
+            float halfX = (w + edgingPad * 2f) * 0.5f;
+            float halfZ = (d + edgingPad) * 0.5f;
+            Vector2 obbCenter = baseMid + outDir * halfZ;
+            WorldObb2D terraceObb = new WorldObb2D(obbCenter.x, obbCenter.y, halfX, halfZ, sideRDir.x, sideRDir.y);
+            var entries = registry.Entries;
+            for (int ei = 0; ei < entries.Count; ei++)
+            {
+                var e = entries[ei];
+                if (e.Category != PlacementCategory.Fence) continue;
+                if (WorldObb2D.Intersects(in terraceObb, in e.Bounds)) return true;
+            }
+            return false;
+        }
 
         Material paverMat = mats.TryGetValue("Mat_V4_Courtyard_InterlockPavers", out Material pm4) ? pm4
             : (mats.TryGetValue("Mat_DrivewayPavers", out Material pm) ? pm : mats["Mat_Concrete"]);
@@ -11209,34 +11349,78 @@ public static class WorldCompilerEditor
         for (int ci = 0; ci < candidates.Count; ci++)
         {
             V4TerraceCandidate c = candidates[ci];
-            Vector2 p0L = c.Quad[0];
-            Vector2 p0R = c.Quad[1];
-            Vector2 p1R = c.Quad[2];
-            Vector2 p1L = c.Quad[3];
+            Vector2 baseMid = 0.5f * (c.Quad[0] + c.Quad[1]);
+            Vector2 sideRDir = (c.Quad[1] - c.Quad[0]).normalized;
+            lotPolysByOwner.TryGetValue(c.OwnerRootName, out Vector2[] ownLot);
 
-            if (IsPointBlockedForTerrace(c.Center, c.OwnerRootName) ||
-                IsPointBlockedForTerrace(p0L, c.OwnerRootName) ||
-                IsPointBlockedForTerrace(p0R, c.OwnerRootName) ||
-                IsPointBlockedForTerrace(p1R, c.OwnerRootName) ||
-                IsPointBlockedForTerrace(p1L, c.OwnerRootName) ||
-                IsPointBlockedForTerrace(0.5f * (p0L + p0R), c.OwnerRootName) ||
-                IsPointBlockedForTerrace(0.5f * (p1L + p1R), c.OwnerRootName) ||
-                IsPointBlockedForTerrace(0.5f * (p0L + p1L), c.OwnerRootName) ||
-                IsPointBlockedForTerrace(0.5f * (p0R + p1R), c.OwnerRootName))
-            {
-                continue;
-            }
+            // Issue #132: Fit strictly inside c.Quad (never clipping own house L-notches!), strictly inside
+            // own lotPolygon (with edging/fence margin), outside neighboring lotPolygons, and clear of all Fence OBBs.
+            float[] tryDepths = { c.Depth, Mathf.Min(c.Depth, 2.60f), Mathf.Min(c.Depth, 2.20f) };
+            float[] tryWidths = { c.Width, Mathf.Min(c.Width, 3.80f), Mathf.Min(c.Width, 3.20f) };
+            bool foundFitted = false;
+            Vector2 p0L = Vector2.zero, p0R = Vector2.zero, p1R = Vector2.zero, p1L = Vector2.zero;
+            float fittedWidth = 0f, fittedDepth = 0f;
 
-            // Ensure no overlap with previously accepted terrace
-            bool overlapsPrev = false;
-            if (outTerracePolygons != null)
+            for (int di = 0; di < tryDepths.Length && !foundFitted; di++)
             {
-                for (int pi = 0; pi < outTerracePolygons.Count; pi++)
+                float dTry = tryDepths[di];
+                if (dTry < 2.15f) continue;
+                if (di > 0 && Mathf.Abs(dTry - tryDepths[di - 1]) < 0.05f) continue;
+                for (int wi = 0; wi < tryWidths.Length && !foundFitted; wi++)
                 {
-                    if (IsPointInPolygon2D(c.Center, outTerracePolygons[pi])) { overlapsPrev = true; break; }
+                    float wTry = tryWidths[wi];
+                    if (wTry < 3.15f) continue;
+                    if (wi > 0 && Mathf.Abs(wTry - tryWidths[wi - 1]) < 0.05f) continue;
+
+                    float hw = wTry * 0.5f;
+                    Vector2 q0L = baseMid - sideRDir * hw;
+                    Vector2 q0R = baseMid + sideRDir * hw;
+                    Vector2 q1R = q0R + c.OutDir * dTry;
+                    Vector2 q1L = q0L + c.OutDir * dTry;
+                    Vector2 qCenter = 0.25f * (q0L + q0R + q1R + q1L);
+                    Vector2[] samplePts =
+                    {
+                        qCenter, q0L, q0R, q1R, q1L,
+                        0.5f * (q0L + q0R), 0.5f * (q1L + q1R),
+                        0.5f * (q0L + q1L), 0.5f * (q0R + q1R),
+                    };
+
+                    bool blocked = false;
+                    for (int si = 0; si < samplePts.Length; si++)
+                    {
+                        if (IsPointBlockedForTerrace(samplePts[si], c.OwnerRootName))
+                        {
+                            blocked = true;
+                            break;
+                        }
+                    }
+                    if (blocked) continue;
+                    if (QuadViolatesLotBoundaries(samplePts, q0L, q0R, q1R, q1L, c.OwnerRootName, ownLot, lotEdgeMargin)) continue;
+                    if (QuadOverlapsAnyFence(baseMid, sideRDir, c.OutDir, wTry, dTry)) continue;
+
+                    bool overlapsPrev = false;
+                    if (outTerracePolygons != null)
+                    {
+                        for (int pi = 0; pi < outTerracePolygons.Count && !overlapsPrev; pi++)
+                        {
+                            Vector2[] prevPoly = outTerracePolygons[pi];
+                            for (int si = 0; si < samplePts.Length; si++)
+                            {
+                                if (IsPointInPolygon2D(samplePts[si], prevPoly)) { overlapsPrev = true; break; }
+                            }
+                            if (!overlapsPrev && PolygonIntersectsQuad2D(prevPoly, q0L, q0R, q1R, q1L))
+                                overlapsPrev = true;
+                        }
+                    }
+                    if (overlapsPrev) continue;
+
+                    p0L = q0L; p0R = q0R; p1R = q1R; p1L = q1L;
+                    fittedWidth = wTry;
+                    fittedDepth = dTry;
+                    foundFitted = true;
                 }
             }
-            if (overlapsPrev) continue;
+            if (!foundFitted) continue;
 
             // Ensure consistent upward winding (+Y normal)
             Vector3 w0L = new Vector3(p0L.x, 0f, p0L.y);
@@ -11244,8 +11428,8 @@ public static class WorldCompilerEditor
             Vector3 w1L = new Vector3(p1L.x, 0f, p1L.y);
             bool flipWinding = Vector3.Cross(w1L - w0L, w0R - w0L).y < 0f;
 
-            int nx = Mathf.Max(4, Mathf.CeilToInt(c.Width / 0.80f));
-            int nz = Mathf.Max(4, Mathf.CeilToInt(c.Depth / 0.80f));
+            int nx = Mathf.Max(4, Mathf.CeilToInt(fittedWidth / 0.80f));
+            int nz = Mathf.Max(4, Mathf.CeilToInt(fittedDepth / 0.80f));
             int baseV = pv.Count;
             float zStagger = (accepted % 4) * 0.001f;
             for (int iz = 0; iz <= nz; iz++)
@@ -11302,7 +11486,6 @@ public static class WorldCompilerEditor
             EmitSlabSkirt(p1R, p0R);
 
             // Crisp granite curb edging along the 3 open edges (left, outward far edge, right)
-            Vector2 sideRDir = (p0R - p0L).normalized;
             EmitEdgingBar(p0L, p1L, -sideRDir);
             EmitEdgingBar(p1L, p1R, c.OutDir);
             EmitEdgingBar(p1R, p0R, sideRDir);
@@ -11312,45 +11495,86 @@ public static class WorldCompilerEditor
             Vector2 ex0R = p0R + sideRDir * 0.14f;
             Vector2 ex1R = p1R + sideRDir * 0.14f + c.OutDir * 0.14f;
             Vector2 ex1L = p1L - sideRDir * 0.14f + c.OutDir * 0.14f;
+            Vector2[] fittedQuad = { p0L, p0R, p1R, p1L };
             outTerracePolygons?.Add(new[] { ex0L, ex0R, ex1R, ex1L });
             accepted++;
 
-            // ~65% of terraces get a grounded PicnicTable or ParkBench under ParcelsAndGardens!
+            // ~65% of terraces get a grounded PicnicTable or ParkBench strictly inside the fitted terrace & lot!
             var tRng = new System.Random(c.Seed ^ 0x7E44ACE);
             if (tRng.NextDouble() < 0.65 && (hasPicnic || hasBench))
             {
-                bool usePicnic = hasPicnic && (!hasBench || tRng.NextDouble() < 0.60);
-                string fbx = usePicnic ? picnicFbx : benchFbx;
-                Bounds lb = GetModelLocalBounds(fbx, modelBoundsCache);
-                float alignLongYaw = lb.size.x > lb.size.z ? 0f : 90f;
-                float halfDepth = Mathf.Min(lb.extents.x, lb.extents.z);
-                float tanOff = usePicnic ? 0f : (float)(tRng.NextDouble() * 0.45 - 0.225);
-                float[] tryOutOffs =
+                bool preferPicnic = hasPicnic && (!hasBench || tRng.NextDouble() < 0.60);
+                var furnOptions = new List<string>(2);
+                if (preferPicnic) furnOptions.Add(picnicFbx);
+                if (hasBench) furnOptions.Add(benchFbx);
+                if (!preferPicnic && hasPicnic) furnOptions.Add(picnicFbx);
+
+                bool placedThisTerrace = false;
+                for (int fi = 0; fi < furnOptions.Count && !placedThisTerrace; fi++)
                 {
-                    Mathf.Clamp(Mathf.Max(usePicnic ? 2.25f : 2.35f, 1.45f + halfDepth), 1.75f, c.Depth - halfDepth - 0.08f),
-                    Mathf.Clamp(c.Depth - halfDepth - 0.05f, 1.85f, c.Depth + 0.10f),
-                };
-                for (int oi = 0; oi < tryOutOffs.Length; oi++)
-                {
-                    Vector2 fPos = c.DoorPos + c.OutDir * tryOutOffs[oi] + c.Tangent * tanOff;
-                    float fYaw = c.YawDeg + alignLongYaw + (float)(tRng.NextDouble() * 6.0 - 3.0);
+                    string fbx = furnOptions[fi];
+                    bool isPicnic = string.Equals(fbx, picnicFbx, StringComparison.Ordinal);
+                    Bounds lb = GetModelLocalBounds(fbx, modelBoundsCache);
+                    float alignLongYaw = lb.size.x > lb.size.z ? 0f : 90f;
+                    float halfDepth = Mathf.Min(lb.extents.x, lb.extents.z);
+                    float halfLong = Mathf.Max(lb.extents.x, lb.extents.z);
 
-                    Quaternion flatRot = Quaternion.Euler(0f, fYaw, 0f);
-                    WorldObb2D obb = ComputeCandidateObb(new Vector3(fPos.x, 0f, fPos.y), flatRot, Vector3.one, lb);
-                    if (!registry.CanPlace(in obb, PlacementCategory.StreetProp)) continue;
+                    // Strictly bound inside fitted terrace slab (never invert Clamp min/max or overshoot fittedDepth!)
+                    float minFurnOff = 0.90f + halfDepth;
+                    float maxFurnOff = fittedDepth - halfDepth - 0.12f;
+                    if (maxFurnOff < minFurnOff) continue;
+                    float maxTan = fittedWidth * 0.5f - halfLong - 0.18f;
+                    if (maxTan < 0f) continue;
 
-                    SampleObbCornerHeights(terrain, in obb, out float minH, out float maxH, out float avgH);
-                    if (maxH - minH > 0.45f) continue;
+                    float rawTanOff = isPicnic ? 0f : (float)(tRng.NextDouble() * 0.45 - 0.225);
+                    float tanOff = Mathf.Clamp(rawTanOff, -maxTan, maxTan);
+                    float preferredOff = Mathf.Max(isPicnic ? 2.25f : 2.35f, 1.45f + halfDepth);
+                    float[] tryOutOffs =
+                    {
+                        Mathf.Clamp(preferredOff, minFurnOff, maxFurnOff),
+                        maxFurnOff,
+                    };
+                    for (int oi = 0; oi < tryOutOffs.Length; oi++)
+                    {
+                        if (oi > 0 && Mathf.Abs(tryOutOffs[oi] - tryOutOffs[0]) < 0.05f) continue;
+                        Vector2 fPos = baseMid + c.OutDir * tryOutOffs[oi] + sideRDir * tanOff;
+                        float fYaw = c.YawDeg + alignLongYaw + (float)(tRng.NextDouble() * 6.0 - 3.0);
 
-                    float cy = terrain.SampleHeight(new Vector3(fPos.x, 0f, fPos.y));
-                    float sy = Mathf.Min(cy, avgH) + yOff - 0.015f;
-                    Quaternion finalRot = AlignObbToFourCornerTerrain(terrain, in obb, fYaw, 14f);
-                    string fName = $"TerraceFurniture_{accepted}_{placedFurn}";
-                    GameObject go = SpawnModule(fbx, fName, parcelsNode, new Vector3(fPos.x, sy, fPos.y), finalRot, mats, addCollider: true);
-                    MarkStaticModule(go);
-                    registry.Register(fName, in obb, PlacementCategory.StreetProp);
-                    placedFurn++;
-                    break;
+                        Quaternion flatRot = Quaternion.Euler(0f, fYaw, 0f);
+                        WorldObb2D obb = ComputeCandidateObb(new Vector3(fPos.x, 0f, fPos.y), flatRot, Vector3.one, lb);
+                        if (!registry.CanPlace(in obb, PlacementCategory.StreetProp)) continue;
+
+                        bool obbFitsTerraceAndLot = true;
+                        for (int k = 0; k < 4 && obbFitsTerraceAndLot; k++)
+                        {
+                            obb.GetCorner(k, out float kx, out float kz);
+                            Vector2 kp = new Vector2(kx, kz);
+                            if (!IsPointInPolygon2D(kp, fittedQuad)) { obbFitsTerraceAndLot = false; break; }
+                            if (ownLot != null && !IsPointStrictlyInsideLot(kp, ownLot, furnLotMargin)) { obbFitsTerraceAndLot = false; break; }
+                            for (int li = 0; li < allLotPolys.Count; li++)
+                            {
+                                var other = allLotPolys[li];
+                                if (ownLot != null && ReferenceEquals(other.poly, ownLot)) continue;
+                                if (string.Equals(other.ownerRootName, c.OwnerRootName, StringComparison.Ordinal)) continue;
+                                if (IsPointInPolygon2D(kp, other.poly)) { obbFitsTerraceAndLot = false; break; }
+                            }
+                        }
+                        if (!obbFitsTerraceAndLot) continue;
+
+                        SampleObbCornerHeights(terrain, in obb, out float minH, out float maxH, out float avgH);
+                        if (maxH - minH > 0.45f) continue;
+
+                        float cy = terrain.SampleHeight(new Vector3(fPos.x, 0f, fPos.y));
+                        float sy = Mathf.Min(cy, avgH) + yOff - 0.015f;
+                        Quaternion finalRot = AlignObbToFourCornerTerrain(terrain, in obb, fYaw, 14f);
+                        string fName = $"TerraceFurniture_{accepted}_{placedFurn}";
+                        GameObject go = SpawnModule(fbx, fName, parcelsNode, new Vector3(fPos.x, sy, fPos.y), finalRot, mats, addCollider: true);
+                        MarkStaticModule(go);
+                        registry.Register(fName, in obb, PlacementCategory.StreetProp);
+                        placedFurn++;
+                        placedThisTerrace = true;
+                        break;
+                    }
                 }
             }
         }

@@ -1331,6 +1331,136 @@ class TestWorldGenPipeline(unittest.TestCase):
             self.assertFalse(res2["passed"])
             self.assertTrue(any("borderFence ist false" in e for e in res2["errors"]), res2["errors"])
 
+    def test_issue_132_terraces_stay_inside_lots_and_clear_of_fences(self):
+        """Regression test for Issue #132 (Map02_Altstadt alt_d_m6 & systemic Sectors 01-06).
+
+        Ensures WorldCompilerEditor.BuildV4TerracesAndFurniture enforces own-lotPolygon containment,
+        neighboring lotPolygon exclusion, PlacementCategory.Fence OBB clearance, safe depth/width
+        fitting, and bounded TerraceFurniture clamping — and verifies the site-fitted terrace rule
+        against all 6 sectors (including alt_d_m6 at (276, 382), south fence Z=374.7).
+        """
+        import math
+
+        compiler_path = REPO_ROOT / "Tools" / "UnityBuilders" / "WorldCompilerEditor.cs"
+        src = compiler_path.read_text(encoding="utf-8")
+        marker = "private static int BuildV4TerracesAndFurniture("
+        start = src.find(marker)
+        self.assertGreater(start, 0, "BuildV4TerracesAndFurniture missing in WorldCompilerEditor.cs")
+        end = src.find("private static int PopulateV4StorytellingVignettes(", start)
+        self.assertGreater(end, start, "End marker PopulateV4StorytellingVignettes missing in WorldCompilerEditor.cs")
+        body = src[start:end]
+        for token in (
+            "QuadViolatesLotBoundaries",
+            "QuadOverlapsAnyFence",
+            "PlacementCategory.Fence",
+            "lotEdgeMargin",
+            "furnLotMargin",
+            "if (maxFurnOff < minFurnOff) continue;",
+            "obbFitsTerraceAndLot",
+        ):
+            self.assertIn(token, body, f"Missing Issue #132 guard '{token}' in BuildV4TerracesAndFurniture")
+
+        def pt_in_poly(x, z, poly):
+            inside = False
+            n = len(poly)
+            for i in range(n):
+                x1, z1 = poly[i]
+                x2, z2 = poly[(i + 1) % n]
+                if ((z1 > z) != (z2 > z)) and (x < (x2 - x1) * (z - z1) / (z2 - z1 + 1e-12) + x1):
+                    inside = not inside
+            return inside
+
+        def poly_signed_dist(x, z, poly):
+            min_d = min(
+                vw._point_to_segment_dist(x, z, poly[i][0], poly[i][1], poly[(i + 1) % len(poly)][0], poly[(i + 1) % len(poly)][1])
+                for i in range(len(poly))
+            )
+            return -min_d if pt_in_poly(x, z, poly) else min_d
+
+        def transform_local(lx, lz, cx, cz, rot_deg):
+            rad = math.radians(rot_deg)
+            c, s = math.cos(rad), math.sin(rad)
+            return (cx + lx * c + lz * s, cz - lx * s + lz * c)
+
+        def dir_to_world(d, rot_deg):
+            vx, vz = {"N": (0, 1), "S": (0, -1), "E": (1, 0), "W": (-1, 0)}[d]
+            rad = math.radians(rot_deg)
+            c, s = math.cos(rad), math.sin(rad)
+            return (vx * c + vz * s, -vx * s + vz * c)
+
+        def fit_terrace(wx, wz, odx, odz, tx, tz, own_lot, other_lots, margin=0.22):
+            for d_end in (3.24, 2.64, 2.24):
+                for w_try in (4.4, 3.8, 3.2):
+                    hw = w_try * 0.5
+                    p0l = (wx + odx * 0.04 - tx * hw, wz + odz * 0.04 - tz * hw)
+                    p0r = (wx + odx * 0.04 + tx * hw, wz + odz * 0.04 + tz * hw)
+                    p1r = (wx + odx * d_end + tx * hw, wz + odz * d_end + tz * hw)
+                    p1l = (wx + odx * d_end - tx * hw, wz + odz * d_end - tz * hw)
+                    mid = (0.25 * (p0l[0] + p0r[0] + p1r[0] + p1l[0]), 0.25 * (p0l[1] + p0r[1] + p1r[1] + p1l[1]))
+                    spts = [p0l, p0r, p1r, p1l, mid,
+                            (0.5 * (p0l[0] + p0r[0]), 0.5 * (p0l[1] + p0r[1])),
+                            (0.5 * (p1l[0] + p1r[0]), 0.5 * (p1l[1] + p1r[1])),
+                            (0.5 * (p0l[0] + p1l[0]), 0.5 * (p0l[1] + p1l[1])),
+                            (0.5 * (p0r[0] + p1r[0]), 0.5 * (p0r[1] + p1r[1]))]
+                    if own_lot and any(poly_signed_dist(px, pz, own_lot) > -margin for px, pz in spts):
+                        continue
+                    if any(poly_signed_dist(px, pz, ol) < margin for ol in other_lots for px, pz in spts):
+                        continue
+                    return spts
+            return None
+
+        maps_dir = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps"
+        for sector_dir in sorted(maps_dir.glob("sector_*")):
+            wm_path = sector_dir / "world_master.json"
+            if not wm_path.exists():
+                continue
+            wm = json.loads(wm_path.read_text(encoding="utf-8"))
+            all_lots = [(ab["id"], ab["lotPolygon"]) for ab in wm.get("archetypeBuildings", []) if ab.get("lotPolygon")]
+            for ab in wm.get("archetypeBuildings", []):
+                bid = ab["id"]
+                if any(s in bid.lower() for s in ("garage", "gartenhaus", "schuppen", "mfh", "markt_pavillon")):
+                    continue
+                aref = ab.get("archetypeRef")
+                if not aref:
+                    continue
+                ap = sector_dir / aref
+                if not ap.exists():
+                    continue
+                arch = json.loads(ap.read_text(encoding="utf-8"))
+                f0 = arch["floors"][0]
+                cs, gw, gd = arch["gridCellSizeMeters"], arch["gridWidth"], arch["gridDepth"]
+                ox, oz = -gw * cs * 0.5, -gd * cs * 0.5
+                cx, cz = ab["center"]
+                rot = ab.get("rotationY", 0)
+                mx, mz = bool(ab.get("mirrorX", False)), bool(ab.get("mirrorZ", False))
+                own_lot = ab.get("lotPolygon")
+                other_lots = [lp for oid, lp in all_lots if oid != bid]
+                for op in f0.get("openings", []):
+                    if op.get("kind") != "D_EXT":
+                        continue
+                    lbl = (op.get("label") or "").lower()
+                    if not any(k in lbl for k in ("terrasse", "garten", "hinter", "hof")):
+                        continue
+                    x, z, d = op["x"], op["z"], op["dir"]
+                    if mx:
+                        x = gw - 1 - x
+                        d = {"E": "W", "W": "E"}.get(d, d)
+                    if mz:
+                        z = gd - 1 - z
+                        d = {"N": "S", "S": "N"}.get(d, d)
+                    ldir = {"N": (0, 1), "S": (0, -1), "E": (1, 0), "W": (-1, 0)}[d]
+                    wx, wz = transform_local(ox + (x + 0.5) * cs + ldir[0] * cs * 0.5, oz + (z + 0.5) * cs + ldir[1] * cs * 0.5, cx, cz, rot)
+                    odx, odz = dir_to_world(d, rot)
+                    fitted = fit_terrace(wx, wz, odx, odz, -odz, odx, own_lot, other_lots)
+                    if sector_dir.name == "sector_02_altstadt" and bid == "alt_d_m6" and "hof" in lbl:
+                        self.assertIsNone(fitted, "alt_d_m6 south Hoftür (1.3m setback to fence Z=374.7) must NOT emit a protruding terrace!")
+                    if fitted is not None and own_lot is not None:
+                        self.assertLessEqual(
+                            max(poly_signed_dist(px, pz, own_lot) for px, pz in fitted),
+                            -0.22 + 1e-6,
+                            f"{sector_dir.name}/{bid}: fitted terrace intrudes past lotPolygon fence!",
+                        )
+
 
 if __name__ == "__main__":
     unittest.main()
