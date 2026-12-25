@@ -313,7 +313,8 @@ namespace ZSE.Tests.EditMode
             private static readonly string[] HollowStructureTokens =
             {
                 "ClarifierBasin",
-                "Nordtor",
+                "Nordtor_StoneArch",
+                "Landmark_Nordtor",
                 "Checkpoint_Arch",
                 "Checkpoint_QuarantineArch",
                 "WatchtowerGate",
@@ -1141,7 +1142,7 @@ namespace ZSE.Tests.EditMode
 
                             bool hasVolumeOverhead = subMeshCount >= 2 && boxVol > sumSubVol * 1.45f;
                             bool isSingleCoarseRootBox = bc.gameObject.GetComponent<MeshFilter>() == null && subMeshCount >= 1;
-                            bool isHollowLandmarkBox = ContainsAnyIgnoreCase(name, new[] { "ClarifierBasin", "Nordtor", "Checkpoint_Arch", "Checkpoint_QuarantineArch", "WatchtowerGate", "Skybridge", "DeliveryVan_Open", "SignGantry", "B54GantrySign", "Canopy", "Carport", "Tent", "Shelter", "BusStop" });
+                            bool isHollowLandmarkBox = ContainsAnyIgnoreCase(name, new[] { "ClarifierBasin", "Nordtor_StoneArch", "Landmark_Nordtor", "Checkpoint_Arch", "Checkpoint_QuarantineArch", "WatchtowerGate", "Skybridge", "DeliveryVan_Open", "SignGantry", "B54GantrySign", "Canopy", "Carport", "Tent", "Shelter", "BusStop" });
 
                             if (hasVolumeOverhead || isSingleCoarseRootBox || isHollowLandmarkBox)
                             {
@@ -1533,6 +1534,18 @@ namespace ZSE.Tests.EditMode
                 int skybridgeCount = 0;
                 int boxcarCount = 0;
                 int pipeBridgeCount = 0;
+                var siloZones = new List<(Vector2 center, float radius)>();
+                for (int si = 0; si < allTransforms.Count; si++)
+                {
+                    Transform st = allTransforms[si];
+                    if (st == null || !st.gameObject.activeInHierarchy || !st.name.StartsWith("Silo_", StringComparison.Ordinal))
+                        continue;
+                    if (TryComputeRendererBounds(st, out Bounds sb))
+                    {
+                        float sr = Math.Max(sb.extents.x, sb.extents.z);
+                        siloZones.Add((new Vector2(sb.center.x, sb.center.z), sr));
+                    }
+                }
 
                 for (int i = 0; i < allTransforms.Count; i++)
                 {
@@ -1678,6 +1691,18 @@ namespace ZSE.Tests.EditMode
                         {
                             if (!seg.name.StartsWith("PipeBridgeSeg_", StringComparison.Ordinal)) continue;
                             Vector3 midPos = seg.position;
+                            Vector2 midXZ = new Vector2(midPos.x, midPos.z);
+                            bool anchoredInSilo = false;
+                            for (int si = 0; si < siloZones.Count; si++)
+                            {
+                                if (Vector2.Distance(midXZ, siloZones[si].center) < siloZones[si].radius + 0.6f)
+                                {
+                                    anchoredInSilo = true;
+                                    break;
+                                }
+                            }
+                            if (anchoredInSilo) continue;
+
                             if (!Physics.Raycast(midPos + Vector3.up * 2.5f, Vector3.down, out RaycastHit gHit, 8.0f, ~0, QueryTriggerInteraction.Ignore))
                                 continue;
                             float groundY = gHit.point.y;

@@ -4303,6 +4303,7 @@ public static class WorldCompilerEditor
 
         // Pre-index stair clearance cells per floor (bottomEntry, runCells, topLanding) for BUG-028 & BUG-022
         var stairCellsByFloor = new Dictionary<int, HashSet<(int x, int z)>>();
+        var stairEntryLandingCellsByFloor = new Dictionary<int, HashSet<(int x, int z)>>();
         if (data.TryGetValue("stairs", out object preStairsObj) && preStairsObj is List<object> preStairsList)
         {
             foreach (object s in preStairsList)
@@ -4312,8 +4313,11 @@ public static class WorldCompilerEditor
                 int fTo = Int(st["toFloor"]);
                 if (!stairCellsByFloor.TryGetValue(fFrom, out var fromSet)) { fromSet = new HashSet<(int, int)>(); stairCellsByFloor[fFrom] = fromSet; }
                 if (!stairCellsByFloor.TryGetValue(fTo, out var toSet)) { toSet = new HashSet<(int, int)>(); stairCellsByFloor[fTo] = toSet; }
+                if (!stairEntryLandingCellsByFloor.TryGetValue(fFrom, out var fromEntrySet)) { fromEntrySet = new HashSet<(int, int)>(); stairEntryLandingCellsByFloor[fFrom] = fromEntrySet; }
+                if (!stairEntryLandingCellsByFloor.TryGetValue(fTo, out var toEntrySet)) { toEntrySet = new HashSet<(int, int)>(); stairEntryLandingCellsByFloor[fTo] = toEntrySet; }
                 var bc = (List<object>)st["bottomEntryCell"];
                 fromSet.Add((Int(bc[0]), Int(bc[1])));
+                fromEntrySet.Add((Int(bc[0]), Int(bc[1])));
                 foreach (object rc in (List<object>)st["runCells"])
                 {
                     var rcp = (List<object>)rc;
@@ -4321,6 +4325,7 @@ public static class WorldCompilerEditor
                 }
                 var tc = (List<object>)st["topLandingCell"];
                 toSet.Add((Int(tc[0]), Int(tc[1])));
+                toEntrySet.Add((Int(tc[0]), Int(tc[1])));
             }
         }
         var stairTopRunEdgesByFloor = new Dictionary<int, HashSet<(int ax, int az, int bx, int bz)>>();
@@ -4397,6 +4402,7 @@ public static class WorldCompilerEditor
                 }
             }
             stairCellsByFloor.TryGetValue(floorIdx, out var floorStairCells);
+            stairEntryLandingCellsByFloor.TryGetValue(floorIdx, out var floorStairEntryLandingCells);
             stairTopRunEdgesByFloor.TryGetValue(floorIdx, out var floorStairTopRunEdges);
             var floorLootAnchorCells = new HashSet<(int x, int z)>();
             if (fl.TryGetValue("anchors", out object preAncObj) && preAncObj is List<object> preAncList)
@@ -4934,6 +4940,14 @@ public static class WorldCompilerEditor
                         stairClearCenters.Add(new Vector3(ox + (sc.x + 0.5f) * cs, fy, oz + (sc.z + 0.5f) * cs));
                     }
                 }
+                var stairEntryCenters = new List<Vector3>();
+                if (floorStairEntryLandingCells != null)
+                {
+                    foreach (var sec in floorStairEntryLandingCells)
+                    {
+                        stairEntryCenters.Add(new Vector3(ox + (sec.x + 0.5f) * cs, fy, oz + (sec.z + 0.5f) * cs));
+                    }
+                }
 
                 fixedPropLocalBoundsPerFloor.TryGetValue(floorIdx, out List<Bounds> floorFixedProps);
                 foreach (object a in ancList)
@@ -4955,7 +4969,7 @@ public static class WorldCompilerEditor
                         ax, az, anchorRoom, fy, ox, oz, cs, gw, gd, tiles, rgrid, openings,
                         doorClearancesPerFloor[floorIdx], stairClearCenters,
                         lootLocalPositionsPerFloor[floorIdx], lootLocalBoundsPerFloor[floorIdx],
-                        floorFixedProps, crateMetrics);
+                        floorFixedProps, crateMetrics, stairEntryCenters);
                     SpawnLootCrateFromAnchor(
                         lootRoot.transform,
                         rootName,
@@ -6823,7 +6837,8 @@ public static class WorldCompilerEditor
         List<Vector3> existingLoots,
         List<Bounds> existingLootBounds,
         List<Bounds> fixedPropLocalBounds,
-        LootCrateMetrics metrics)
+        LootCrateMetrics metrics,
+        List<Vector3> stairEntryCenters = null)
     {
         const float wallBreathingMargin = 0.08f;
         Vector3 fallback = new Vector3(ox + (ax + 0.5f) * cs, fy, oz + (az + 0.5f) * cs);
@@ -6862,6 +6877,25 @@ public static class WorldCompilerEditor
             float dd = strictDoor ? 1.65f : 1.35f;
             if (IsLocalBoxBlockedByDoorsOrStairs(box, doors, stairCenters, doorHalfWidth: dw, doorHalfDepth: dd))
                 return false;
+
+            // Keep loot crates clear of stairwell bottomEntryCell / topLandingCell borders so entry corridors stay >= 1.45m wide!
+            if (stairEntryCenters != null && stairEntryCenters.Count > 0)
+            {
+                float halfCell = cs * 0.5f;
+                float minEntryEdgeGap = strictDoor ? 1.45f : 1.05f;
+                for (int si = 0; si < stairEntryCenters.Count; si++)
+                {
+                    Vector3 ec = stairEntryCenters[si];
+                    float eMinX = ec.x - halfCell;
+                    float eMaxX = ec.x + halfCell;
+                    float eMinZ = ec.z - halfCell;
+                    float eMaxZ = ec.z + halfCell;
+                    float dxGap = box.max.x < eMinX ? (eMinX - box.max.x) : (box.min.x > eMaxX ? (box.min.x - eMaxX) : 0f);
+                    float dzGap = box.max.z < eMinZ ? (eMinZ - box.max.z) : (box.min.z > eMaxZ ? (box.min.z - eMaxZ) : 0f);
+                    if (dxGap * dxGap + dzGap * dzGap < minEntryEdgeGap * minEntryEdgeGap)
+                        return false;
+                }
+            }
 
             // Enforce radial clearance from EVERY door center AND hinge (strictly >= 1.18m strict, >= 1.06m fallback — BUG-028!)
             float minRadial = strictDoor ? 1.18f : 1.06f;
@@ -8421,8 +8455,7 @@ public static class WorldCompilerEditor
             float width = Mathf.Max(2.0f, groundLocalBounds.size.x - 0.28f);
             float depth = Mathf.Max(2.0f, groundLocalBounds.size.z - 0.28f);
 
-            GameObject plinth = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            plinth.name = "FoundationPlinth_SlopeSkirt";
+            GameObject plinth = CreateProceduralBox("FoundationPlinth_SlopeSkirt", withCollider: true);
             plinth.transform.SetParent(house.transform, false);
             plinth.transform.localPosition = new Vector3(groundLocalBounds.center.x, centerLocalY, groundLocalBounds.center.z);
             plinth.transform.localScale = new Vector3(width, plinthHeight, depth);
@@ -9746,8 +9779,7 @@ public static class WorldCompilerEditor
                     void AddCurbSegment(string cname, float cx, float cz, float sx, float sz)
                     {
                         float cy = terrain.SampleHeight(new Vector3(cx, 0f, cz)) + 0.08f;
-                        GameObject cb = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                        cb.name = cname;
+                        GameObject cb = CreateProceduralBox(cname, withCollider: true);
                         cb.transform.SetParent(curbRoot, false);
                         cb.transform.position = new Vector3(cx, cy, cz);
                         cb.transform.localScale = new Vector3(sx, 0.22f, sz);
@@ -9772,13 +9804,10 @@ public static class WorldCompilerEditor
                     void AddStripe(string sname, float cx, float cz, float sx, float sz)
                     {
                         float sy = terrain.SampleHeight(new Vector3(cx, 0f, cz)) + 0.064f;
-                        GameObject st = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                        st.name = sname;
+                        GameObject st = CreateProceduralBox(sname, withCollider: false);
                         st.transform.SetParent(lineRoot, false);
                         st.transform.position = new Vector3(cx, sy, cz);
                         st.transform.localScale = new Vector3(sx, 0.012f, sz);
-                        Collider col = st.GetComponent<Collider>();
-                        if (col != null) UnityEngine.Object.DestroyImmediate(col);
                         var mr = st.GetComponent<MeshRenderer>();
                         mr.sharedMaterial = lotLineMat;
                         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -12101,13 +12130,11 @@ public static class WorldCompilerEditor
             const float rimH = 0.28f; // spans -0.14..+0.14 around terrainY+0.034
             void AddRim(string rName, Vector3 localPos, Vector3 scale, Material m, bool col)
             {
-                GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                cube.name = rName;
+                GameObject cube = CreateProceduralBox(rName, withCollider: col);
                 cube.transform.SetParent(root.transform, false);
                 cube.transform.localPosition = localPos;
                 cube.transform.localScale = scale;
                 cube.GetComponent<MeshRenderer>().sharedMaterial = m;
-                if (!col) UnityEngine.Object.DestroyImmediate(cube.GetComponent<Collider>());
                 MarkStaticModule(cube);
             }
             AddRim("Curb_N", new Vector3(0f, 0.02f, hz - rimW * 0.5f), new Vector3(size.x, rimH, rimW), curbMat, true);
@@ -21950,6 +21977,29 @@ public static class WorldCompilerEditor
         return false;
     }
 
+    private static GameObject CreateProceduralBox(string name, bool withCollider)
+    {
+        var go = new GameObject(name);
+        go.AddComponent<MeshFilter>().sharedMesh = GetOrCreateSolidUnderStairMesh();
+        go.AddComponent<MeshRenderer>();
+        if (withCollider) go.AddComponent<BoxCollider>().size = Vector3.one;
+        return go;
+    }
+
+    private static bool IsDecorOnlySubmeshRenderer(MeshRenderer mr)
+    {
+        if (mr == null) return true;
+        string n = mr.gameObject.name ?? string.Empty;
+        return n.IndexOf("Cable", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               n.IndexOf("Chain", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               n.IndexOf("Lamp", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               n.IndexOf("Poster", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               n.IndexOf("Banner", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               n.IndexOf("Sign", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               n.IndexOf("Beacon", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               n.IndexOf("Decal", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
     private static bool IsWaterSubmeshRenderer(MeshRenderer mr)
     {
         if (mr == null) return false;
@@ -21968,7 +22018,7 @@ public static class WorldCompilerEditor
         if (root == null) return;
         foreach (MeshRenderer mr in root.GetComponentsInChildren<MeshRenderer>(true))
         {
-            if (!mr.enabled || IsAlphaCutoutOrFoliageRenderer(mr)) continue;
+            if (!mr.enabled || IsAlphaCutoutOrFoliageRenderer(mr) || IsDecorOnlySubmeshRenderer(mr)) continue;
             MeshFilter mf = mr.GetComponent<MeshFilter>();
             if (mf == null || mf.sharedMesh == null) continue;
             if (mr.GetComponent<Collider>() == null)
@@ -22064,7 +22114,7 @@ public static class WorldCompilerEditor
 
             if (addCollider && useMeshCollider)
             {
-                if (mr.enabled && !IsAlphaCutoutOrFoliageRenderer(mr))
+                if (mr.enabled && !IsAlphaCutoutOrFoliageRenderer(mr) && !IsDecorOnlySubmeshRenderer(mr))
                 {
                     MeshFilter mfCol = mr.GetComponent<MeshFilter>();
                     if (mfCol != null && mfCol.sharedMesh != null && mr.GetComponent<Collider>() == null)

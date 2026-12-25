@@ -52,7 +52,7 @@ public static class MapQaDiagnosticAndScreenshotRunner
 
     private static readonly string[] HollowStructureTokens =
     {
-        "ClarifierBasin", "Nordtor", "Checkpoint_Arch", "Checkpoint_QuarantineArch", "WatchtowerGate",
+        "ClarifierBasin", "Nordtor_StoneArch", "Landmark_Nordtor", "Checkpoint_Arch", "Checkpoint_QuarantineArch", "WatchtowerGate",
         "Skybridge", "DeliveryVan_Open", "SignGantry", "B54GantrySign",
         "Canopy", "Carport", "Tent", "Shelter", "Arch", "Gantry", "Overpass", "Pier",
         "Prop_GardenGate", "ParcelGate_", "BackGardenGate_", "AllotmentFenceGate_", "BlockGardenFenceGate_", "BusStop",
@@ -892,7 +892,7 @@ public static class MapQaDiagnosticAndScreenshotRunner
 
                 bool hasOverhead = subCount >= 2 && boxVol > sumSubVol * 1.45f;
                 bool isRootBox = bc2.gameObject.GetComponent<MeshFilter>() == null && subCount >= 1;
-                bool isLandmarkBox = ContainsAnyIgnoreCase(name, new[] { "ClarifierBasin", "Nordtor", "Checkpoint_Arch", "Checkpoint_QuarantineArch", "WatchtowerGate", "Skybridge", "DeliveryVan_Open", "SignGantry", "B54GantrySign", "Canopy", "Carport", "Tent", "Shelter", "BusStop" });
+                bool isLandmarkBox = ContainsAnyIgnoreCase(name, new[] { "ClarifierBasin", "Nordtor_StoneArch", "Landmark_Nordtor", "Checkpoint_Arch", "Checkpoint_QuarantineArch", "WatchtowerGate", "Skybridge", "DeliveryVan_Open", "SignGantry", "B54GantrySign", "Canopy", "Carport", "Tent", "Shelter", "BusStop" });
                 if (hasOverhead || isRootBox || isLandmarkBox)
                 {
                     AddFinding(
@@ -1136,6 +1136,14 @@ public static class MapQaDiagnosticAndScreenshotRunner
         Physics.SyncTransforms();
         var tfs = new List<Transform>(8192);
         GetAllSceneObjects(scene, tfs);
+        var siloZones = new List<(Vector2 center, float radius)>();
+        for (int si = 0; si < tfs.Count; si++)
+        {
+            Transform st = tfs[si];
+            if (st == null || !st.gameObject.activeInHierarchy || !st.name.StartsWith("Silo_", StringComparison.Ordinal)) continue;
+            if (TryComputeRendererBounds(st, out Bounds sb))
+                siloZones.Add((new Vector2(sb.center.x, sb.center.z), Math.Max(sb.extents.x, sb.extents.z)));
+        }
         for (int i = 0; i < tfs.Count; i++)
         {
             Transform tf = tfs[i];
@@ -1209,6 +1217,12 @@ public static class MapQaDiagnosticAndScreenshotRunner
                 {
                     if (!seg.name.StartsWith("PipeBridgeSeg_", StringComparison.Ordinal)) continue;
                     Vector3 midPos = seg.position;
+                    Vector2 midXZ = new Vector2(midPos.x, midPos.z);
+                    bool inSilo = false;
+                    for (int si = 0; si < siloZones.Count; si++)
+                        if (Vector2.Distance(midXZ, siloZones[si].center) < siloZones[si].radius + 0.6f) { inSilo = true; break; }
+                    if (inSilo) continue;
+
                     if (!Physics.Raycast(midPos + Vector3.up * 2.5f, Vector3.down, out RaycastHit gHit, 8.0f, ~0, QueryTriggerInteraction.Ignore))
                         continue;
                     float gy = gHit.point.y;

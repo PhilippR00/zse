@@ -882,8 +882,35 @@ namespace ZSE.Tests.PlayMode
                 return;
             }
 
+            // Collect horizontal cylinder footprints of Silo_* tanks so tank-anchored PipeBridge end stubs are distinguished from open spans.
+            var siloFootprints = new List<(string name, Vector2 centerXZ, float radius)>();
+            foreach (Transform child in sf.transform)
+            {
+                if (!child.name.StartsWith("Silo_", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (TryComputeRendererBounds(child, out Bounds sb))
+                {
+                    float r = 0.5f * (sb.extents.x + sb.extents.z);
+                    siloFootprints.Add((child.name, new Vector2(sb.center.x, sb.center.z), r));
+                }
+                else
+                {
+                    Collider col = child.GetComponentInChildren<Collider>(false);
+                    if (col != null)
+                    {
+                        Bounds cb = col.bounds;
+                        float r = 0.5f * (cb.extents.x + cb.extents.z);
+                        siloFootprints.Add((child.name, new Vector2(cb.center.x, cb.center.z), r));
+                    }
+                }
+            }
+
             int pipeBridgeCount = 0;
             int pipeSegCount = 0;
+            int skippedSiloAnchorSegs = 0;
             foreach (Transform pb in sf.transform)
             {
                 if (!pb.name.StartsWith("PipeBridge_", StringComparison.Ordinal))
@@ -901,6 +928,26 @@ namespace ZSE.Tests.PlayMode
 
                     pipeSegCount++;
                     Vector3 cen = seg.position;
+                    Vector2 cenXZ = new Vector2(cen.x, cen.z);
+                    string anchoredSilo = null;
+                    for (int si = 0; si < siloFootprints.Count; si++)
+                    {
+                        var fp = siloFootprints[si];
+                        if (Vector2.Distance(cenXZ, fp.centerXZ) < fp.radius + 0.6f)
+                        {
+                            anchoredSilo = fp.name;
+                            break;
+                        }
+                    }
+
+                    if (anchoredSilo != null)
+                    {
+                        skippedSiloAnchorSegs++;
+                        TestContext.Out.WriteLine(
+                            $"[{sceneName}] [PipeBridge] Skipped tank-anchored stub '{pb.name}/{seg.name}' inside '{anchoredSilo}'.");
+                        continue;
+                    }
+
                     float groundY = TryFindGroundHit(cen + Vector3.up * 2.5f, 6.0f, null, out RaycastHit gh)
                         ? gh.point.y
                         : SampleTerrainYOrFallback(cen, cen.y);
@@ -936,7 +983,8 @@ namespace ZSE.Tests.PlayMode
             }
             else
             {
-                TestContext.Out.WriteLine($"[{sceneName}] Verified {pipeBridgeCount} PipeBridges ({pipeSegCount} spans).");
+                TestContext.Out.WriteLine(
+                    $"[{sceneName}] Verified {pipeBridgeCount} PipeBridges ({pipeSegCount - skippedSiloAnchorSegs}/{pipeSegCount} open spans checked, {skippedSiloAnchorSegs} tank-anchored skipped).");
             }
 
             // Werkstor Süd access check
