@@ -596,8 +596,12 @@ namespace ZSE.Tests.PlayMode
                 "[E] must prioritize interaction over right lean when not in ADS.");
 
             combat.SetAimDownSightsInput(true);
-            yield return null;
-            yield return null;
+            float adsDeadline = Time.realtimeSinceStartup + 1.5f;
+            while (Time.realtimeSinceStartup < adsDeadline && !combat.IsAimingDownSights)
+            {
+                yield return null;
+            }
+            Assert.That(combat.IsAimingDownSights, Is.True, "ADS must engage before verifying ADS [E] lean priority.");
             player.SetInteractableTargetInRange(true);
             for (int i = 0; i < 35; i++) player.StepLeanForTests(0.02f);
             Assert.That(player.LeanState.EffectiveLean, Is.GreaterThan(0.75f),
