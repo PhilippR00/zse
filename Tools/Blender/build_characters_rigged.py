@@ -680,42 +680,543 @@ def _export_v2_character_fbx(fbx_path, rig, meshes, anchors=None):
     )
 
 
+def _v3_decimate_to_tris(obj, target_tris, delimit_uv=False):
+    """Safely collapses a rigged or static mesh down to ~target_tris while preserving material boundaries & UVs."""
+    if obj is None or obj.type != "MESH" or target_tris <= 0:
+        return 0
+    cur_tris = sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons)
+    if cur_tris <= int(target_tris):
+        return cur_tris
+    saved_parent = obj.parent
+    saved_arms = [(m.name, m.object) for m in obj.modifiers if m.type == "ARMATURE"]
+    for m in list(obj.modifiers):
+        if m.type == "ARMATURE":
+            obj.modifiers.remove(m)
+    obj.parent = None
+    ratio = max(0.06, min(0.99, float(target_tris) / float(cur_tris)))
+    dec = obj.modifiers.new("V3_BudgetDecimate", "DECIMATE")
+    dec.decimate_type = "COLLAPSE"
+    dec.ratio = ratio
+    dec.delimit = {"MATERIAL"}
+    dec.use_collapse_triangulate = False
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=dec.name)
+    set_smooth(obj, True)
+    if obj.data.uv_layers:
+        obj.data.uv_layers[0].name = "UVMap"
+        obj.data.uv_layers.active_index = 0
+        obj.data.uv_layers[0].active_render = True
+    if saved_parent is not None:
+        obj.parent = saved_parent
+    for aname, aobj in saved_arms:
+        am = obj.modifiers.new(aname, "ARMATURE")
+        am.object = aobj
+        am.use_vertex_groups = True
+    return sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons)
+
+
+def _v3_optimize_hidden_head_tris(head_obj, rig, target_tris=5950):
+    """
+    Trims non-visible interior/back-of-head/lower-neck polygons while keeping the
+    ENTIRE front face, sealed collarbone/V-neck chest skin, and crown dome at 0% decimation!
+    """
+    eye_l = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
+    eye_y = eye_l.y
+    eye_z = eye_l.z
+    neck_z = rig.data.bones["mixamorig:Neck"].head_local.z
+
+    # Keep full front chest/clavicle/neck skin down to z=1.36 (abs(x)<0.135, y<0.065)
+    # so open shirt collar has ZERO black voids from any camera angle!
+    bm = bmesh.new()
+    bm.from_mesh(head_obj.data)
+    del_f = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        in_vneck_chest = (c.y < 0.065 and abs(c.x) < 0.135 and c.z >= 1.36)
+        if c.z < neck_z - 0.025 and not in_vneck_chest:
+            del_f.append(f)
+    if del_f:
+        bmesh.ops.delete(bm, geom=del_f, context="FACES")
+        orph = [v for v in bm.verts if len(v.link_faces) == 0]
+        if orph:
+            bmesh.ops.delete(bm, geom=orph, context="VERTS")
+    bm.to_mesh(head_obj.data)
+    bm.free()
+    head_obj.data.update()
+
+    cur_tris = sum(max(0, len(p.vertices) - 2) for p in head_obj.data.polygons)
+    if cur_tris <= target_tris:
+        return cur_tris
+
+    # Protect 100% of front face, crown dome (prevents spikes through beanie/hair!), and narrow front V-neck strip
+    vg_dec = head_obj.vertex_groups.get("_V3_NonFace") or head_obj.vertex_groups.new(name="_V3_NonFace")
+    nonface = []
+    face_prot = []
+    for v in head_obj.data.vertices:
+        p = v.co
+        is_front_face = (
+            p.y < eye_y + 0.058
+            and p.z >= eye_z - 0.125
+            and p.z <= eye_z + 0.068
+            and abs(p.x) <= 0.095
+        )
+        is_crown_dome = (p.z >= eye_z + 0.072 and p.y < eye_y + 0.065)
+        is_front_neck = (p.y < eye_y + 0.048 and p.z >= 1.36 and p.z < eye_z - 0.120 and abs(p.x) <= 0.078)
+        if is_front_face or is_crown_dome or is_front_neck:
+            face_prot.append(v.index)
+        else:
+            nonface.append(v.index)
+
+    if not nonface:
+        head_obj.vertex_groups.remove(vg_dec)
+        return cur_tris
+
+    vg_dec.add(nonface, 1.0, "REPLACE")
+    if face_prot:
+        vg_dec.add(face_prot, 0.0, "REPLACE")
+
+    nonface_set = set(nonface)
+    nonface_tris = sum(
+        max(0, len(p.vertices) - 2)
+        for p in head_obj.data.polygons
+        if any(vi in nonface_set for vi in p.vertices)
+    )
+    face_tris = max(1, cur_tris - nonface_tris)
+    desired_nonface = max(650, target_tris - face_tris)
+    nf_ratio = max(0.32, min(0.95, float(desired_nonface) / max(1.0, float(nonface_tris))))
+
+    dec = head_obj.modifiers.new("V3_BackHeadDecimate", "DECIMATE")
+    dec.decimate_type = "COLLAPSE"
+    dec.ratio = nf_ratio
+    dec.vertex_group = vg_dec.name
+    dec.vertex_group_factor = 1.0
+    dec.use_collapse_triangulate = False
+    bpy.ops.object.select_all(action="DESELECT")
+    head_obj.select_set(True)
+    bpy.context.view_layer.objects.active = head_obj
+    bpy.ops.object.modifier_apply(modifier=dec.name)
+    if "_V3_NonFace" in head_obj.vertex_groups:
+        head_obj.vertex_groups.remove(head_obj.vertex_groups["_V3_NonFace"])
+    set_smooth(head_obj, True)
+    final_tris = sum(max(0, len(p.vertices) - 2) for p in head_obj.data.polygons)
+    print(f"[CHAR V3] Head optimized (0% front-face/crown decimation!): {cur_tris} -> {final_tris} tris (protected={len(face_prot)} verts)")
+    return final_tris
+
+
+def _v3_trim_glove_cuffs(gloves_obj, rig, forearm_offset=0.014):
+    """Trims upper glove cuffs cleanly inside the jacket sleeves to guarantee 0% wrist clipping."""
+    bm = bmesh.new()
+    bm.from_mesh(gloves_obj.data)
+    del_faces = []
+    for side_prefix in ("Left", "Right"):
+        w_b = rig.data.bones[f"mixamorig:{side_prefix}Hand"]
+        fa_b = rig.data.bones[f"mixamorig:{side_prefix}ForeArm"]
+        wrist_p = Vector(w_b.head_local)
+        up_arm = (Vector(fa_b.head_local) - wrist_p).normalized()
+        for f in bm.faces:
+            c = f.calc_center_median()
+            if (c - wrist_p).length < 0.14 and (c - wrist_p).dot(up_arm) > forearm_offset:
+                del_faces.append(f)
+    if del_faces:
+        bmesh.ops.delete(bm, geom=list(set(del_faces)), context="FACES")
+        orphan = [v for v in bm.verts if len(v.link_faces) == 0]
+        if orphan:
+            bmesh.ops.delete(bm, geom=orphan, context="VERTS")
+    bm.to_mesh(gloves_obj.data)
+    bm.free()
+    gloves_obj.data.update()
+
+
+def _build_v3_preview_material(name, albedo_path, normal_path=None, mask_path=None, is_skin=False, is_hair=False, is_eye=False, alpha_cutoff=0.25):
+    """Builds a Cycles-accurate material wired to the newly baked v3 texture set (Unity slot name matches 1:1)."""
+    old = bpy.data.materials.get(name)
+    if old is not None:
+        bpy.data.materials.remove(old)
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    t_alb = nt.nodes.new("ShaderNodeTexImage")
+    t_alb.image = load_image_cached(albedo_path, "sRGB")
+    nt.links.new(tc.outputs["UV"], t_alb.inputs["Vector"])
+
+    if is_hair:
+        nt.links.new(t_alb.outputs["Color"], bsdf.inputs["Base Color"])
+        # Soft feathered alpha in Cycles preview (matches Unity ZSE/CharacterPBR dithered ClipHairDithered!)
+        nt.links.new(t_alb.outputs["Alpha"], bsdf.inputs["Alpha"])
+        bsdf.inputs["Roughness"].default_value = 0.68
+        if "Specular IOR Level" in bsdf.inputs:
+            bsdf.inputs["Specular IOR Level"].default_value = 0.34
+        return mat
+
+    if is_eye:
+        nt.links.new(t_alb.outputs["Color"], bsdf.inputs["Base Color"])
+        bsdf.inputs["Roughness"].default_value = 0.06
+        if "Coat Weight" in bsdf.inputs:
+            bsdf.inputs["Coat Weight"].default_value = 1.0
+            bsdf.inputs["Coat Roughness"].default_value = 0.02
+        return mat
+
+    color_out = t_alb.outputs["Color"]
+    if mask_path and os.path.isfile(mask_path):
+        t_mask = nt.nodes.new("ShaderNodeTexImage")
+        t_mask.image = load_image_cached(mask_path, "Non-Color")
+        nt.links.new(tc.outputs["UV"], t_mask.inputs["Vector"])
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(t_mask.outputs["Color"], sep.inputs["Color"])
+
+        # AO (G) gentle multiply for Cycles preview depth
+        ao_mul = nt.nodes.new("ShaderNodeMix")
+        ao_mul.data_type = "RGBA"
+        ao_mul.blend_type = "MULTIPLY"
+        ao_mul.inputs["Factor"].default_value = 0.35 if is_skin else 0.48
+        nt.links.new(color_out, ao_mul.inputs["A"])
+        nt.links.new(sep.outputs["Green"], ao_mul.inputs["B"])
+        color_out = ao_mul.outputs["Result"]
+
+        # Metallic (R)
+        nt.links.new(sep.outputs["Red"], bsdf.inputs["Metallic"])
+
+        # Roughness = 1 - Smoothness (A)
+        inv_r = nt.nodes.new("ShaderNodeMath")
+        inv_r.operation = "SUBTRACT"
+        inv_r.inputs[0].default_value = 1.0
+        nt.links.new(t_mask.outputs["Alpha"], inv_r.inputs[1])
+        nt.links.new(inv_r.outputs["Value"], bsdf.inputs["Roughness"])
+    else:
+        bsdf.inputs["Roughness"].default_value = 0.58 if is_skin else 0.78
+
+    nt.links.new(color_out, bsdf.inputs["Base Color"])
+
+    if normal_path and os.path.isfile(normal_path):
+        t_n = nt.nodes.new("ShaderNodeTexImage")
+        t_n.image = load_image_cached(normal_path, "Non-Color")
+        nt.links.new(tc.outputs["UV"], t_n.inputs["Vector"])
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = 0.78 if is_skin else 1.05
+        nt.links.new(t_n.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+
+    if is_skin:
+        if "Subsurface Weight" in bsdf.inputs:
+            bsdf.inputs["Subsurface Weight"].default_value = 0.05
+        if "Subsurface Scale" in bsdf.inputs:
+            bsdf.inputs["Subsurface Scale"].default_value = 0.005
+        if "Specular IOR Level" in bsdf.inputs:
+            bsdf.inputs["Specular IOR Level"].default_value = 0.36
+    elif "Sheen Weight" in bsdf.inputs:
+        bsdf.inputs["Sheen Weight"].default_value = 0.20
+
+    return mat
+
+
 def build_survivor_hub_rigged(out_dir, tex_dir, preview_dir=None):
     """
-    Builds Pilot Viktor (Char_Survivor_Hub.fbx) on the ZSE 3-Pillar Character-Pipeline v2:
-      - Pillar 1: Official MPFB2 CC0 .mhclo clothes/boots/gloves/hair + delete_group body masking,
-                  ZERO face decimation, Cycles UV-AO & weathering PBR bake.
-      - Pillar 2: Modular CC0 Quaternius Backpack + Plate Carrier + Beanie/Gaiter with
-                  Compressed_UnderVest & Compressed_Hair ShapeKeys + Multi-Bone DATA_TRANSFER weights.
-      - Pillar 3: Clean A-pose rest mixamo_unity 64-bone rig (native -Y -> Unity +Z; Mixamo provides clips).
+    Builds Hero Pilot Viktor v3 (Char_Survivor_Hub.fbx) from character_pipeline_manifest.json:
+      - 1.80m MPFB2 human with all 21 facial morph targets (0% face decimation!)
+      - Real MPFB2 assets: male_casualsuit05 (jacket+collar only), cortu_cargo_pants,
+        toigo_ankle_boots_male, toigo_gloves_short, short04, mindfront_eyebrows_05 (card carrier),
+        eyelashes01, wdg_scruffy_beard, polar eyeballs
+      - Curated GearKit: ZSE_Gear_SurvivalPack, ZSE_Gear_PackHarness, ZSE_Gear_Beanie, ZSE_Gear_CoopPatch
+      - Consolidated 2 main texture sets (Head + Outfit Atlas w/ ZoneMask) + Hair 4-Q RGBA Atlas + Eye + Detail Normals
+      - Exact uvTransforms persisted to Tools/Blender/char_v3_viktor_uv_cache.json for 1:1 FP_Viktor_Arms parity
+      - BlendShapes: Blink, BrowAngry, JawOpen, Compressed_Hair (L0), Compressed_UnderVest (L2)
+      - 3-tier LODs: LOD0 (14k-19k), Char_Survivor_LOD1 (~5.5k, 4-bone), Char_Survivor_LOD2 (~2.2k, 2-bone)
     """
-    import char_v2_pipeline as v2
+    import json
+    import char_v3_core as v3
+    import char_v3_baker as baker
+    import char_v3_gearkit as gearkit
+    import char_v3_lookdev as lookdev
 
-    bcr_mod = sys.modules[__name__]
-    parts = v2.build_viktor_v2_assembly(bcr_mod, tex_dir)
-    rig = parts["rig"]
-    l0_obj = parts["l0"]
-    l1_obj = parts["l1"]
-    l2_obj = parts["l2"]
-    l3_obj = parts.get("l3")
-    l4_pack = parts["l4_pack"]
-    l4_head = parts["l4_head"]
-    anc_cb = parts["anc_cb"]
-    anc_fa = parts["anc_fa"]
-    wp_cb = parts["wp_cb"]
-    wp_p9 = parts["wp_p9"]
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    os.makedirs(tex_dir, exist_ok=True)
+    spec = v3.get_character_spec("survivor_viktor")
+    tex_cfg = spec["textures"]
+    pal = spec["palette"]
 
-    export_meshes = [o for o in (l0_obj, l1_obj, l2_obj, l3_obj, l4_pack, l4_head, wp_cb, wp_p9) if o is not None]
-    total_tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in export_meshes)
+    # 1. Create 1.80m MPFB2 Viktor with all 21 face morphs; keep HelperGeometry until AFTER all .mhclo fits!
+    body_ref, rig = v3.create_mpfb_human_v3(
+        spec["macro"],
+        face_morphs=spec["faceMorphs"],
+        target_height=spec["targetHeight"],
+    )
+    rig.name = "Char_Survivor_Hub_Rig"
+    body_ref.name = "_RefBody_MPFB"
+    set_smooth(body_ref, True)
 
+    # 2. Fit all MPFB2 garments & facial hair assets BEFORE stripping HelperGeometry
+    suit_obj, suit_dir = v3.load_mpfb_mhclo_v3(body_ref, "clothes", "male_casualsuit05", "Clothes")
+    pants_obj, pants_dir = v3.load_mpfb_mhclo_v3(body_ref, "clothes", "cortu_cargo_pants", "Clothes")
+    boots_obj, boots_dir = v3.load_mpfb_mhclo_v3(body_ref, "clothes", "toigo_ankle_boots_male", "Clothes")
+    gloves_obj, gloves_dir = v3.load_mpfb_mhclo_v3(body_ref, "clothes", "toigo_gloves_short", "Clothes")
+    hair_obj, hair_dir = v3.load_mpfb_mhclo_v3(body_ref, "hair", spec["mpfbHair"], "Hair")
+    brows_obj, brows_dir = v3.load_mpfb_mhclo_v3(body_ref, "eyebrows", spec["mpfbEyebrows"], "Eyebrows")
+    lashes_obj, lashes_dir = v3.load_mpfb_mhclo_v3(body_ref, "eyelashes", spec["mpfbEyelashes"], "Eyelashes")
+    beard_asset = spec.get("mpfbBeard") or "grinsegold_beard_sigmund_wip"
+    beard_obj, beard_dir = v3.load_mpfb_mhclo_v3(body_ref, "clothes", beard_asset, "Clothes")
+
+    # Extract masked head skin (sealed V-neck chest down to 1.36m, 0% front-face decimation!), THEN strip helpers
+    head_obj = v3.extract_masked_head_and_hands_v3(
+        body_ref, rig, name="L0_HeadSkin", min_z_fallback=1.36, keep_hands=False
+    )
+    v3.remove_helper_geometry_v3(body_ref)
+    _v3_optimize_hidden_head_tris(head_obj, rig, target_tris=5950)
+
+    # Split jacket + collar only (discard casualsuit05 pants since Viktor wears cortu_cargo_pants!)
+    jacket_outer, collar_shirt = v3.split_casualsuit05_jacket_only(suit_obj, collar_clearance=0.004, rig=rig)
+    gearkit.bind_multi_bone_weights(jacket_outer, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+    gearkit.bind_multi_bone_weights(collar_shirt, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+
+    # Trim upper glove cuffs cleanly inside jacket sleeves BEFORE decimation (0% wrist clipping!)
+    _v3_trim_glove_cuffs(gloves_obj, rig, forearm_offset=0.015)
+
+    # 3. Fit curated GearKit assets onto jacket/body (0% lapel/strap clipping!)
+    pack_obj, harness_obj, pack_bounds = gearkit.fit_survival_pack_to_character(jacket_outer, rig)
+    beanie_obj = gearkit.fit_beanie_to_character(body_ref, rig)
+    patches_obj = gearkit.fit_coop_patches_to_character(jacket_outer, rig)
+
+    # 4. Budget-tuned LOD0 decimation (0% front-face decimation, delimit MATERIAL!) -> 14,000-19,000 tris total
+    _v3_decimate_to_tris(jacket_outer, 1680, delimit_uv=False)
+    _v3_decimate_to_tris(collar_shirt, 520, delimit_uv=False)
+    _v3_decimate_to_tris(boots_obj, 900, delimit_uv=False)
+    _v3_decimate_to_tris(gloves_obj, 880, delimit_uv=False)
+    _v3_decimate_to_tris(pack_obj, 2220, delimit_uv=False)
+    _v3_decimate_to_tris(harness_obj, 840, delimit_uv=False)
+    _v3_decimate_to_tris(beanie_obj, 1180, delimit_uv=False)
+    _v3_decimate_to_tris(patches_obj, 480, delimit_uv=False)
+
+    # Refresh clean weights onto decimated wearable gear
+    gearkit.bind_multi_bone_weights(jacket_outer, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+    gearkit.bind_multi_bone_weights(collar_shirt, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+    gearkit.bind_multi_bone_weights(boots_obj, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+    gearkit.bind_multi_bone_weights(gloves_obj, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+    gearkit.bind_multi_bone_weights(pants_obj, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+    gearkit.bind_multi_bone_weights(beard_obj, head_obj, rig, smooth_iters=2, smooth_factor=0.35)
+    gearkit.bind_multi_bone_weights(harness_obj, jacket_outer, rig, smooth_iters=3, smooth_factor=0.50)
+    gearkit.bind_multi_bone_weights(patches_obj, jacket_outer, rig, smooth_iters=2, smooth_factor=0.45)
+
+    # 5. Bake shared micro-detail normals + Set A (Head) + Set B (Outfit Atlas) + Hair Atlas + Eye
+    baker.ensure_shared_character_detail_normals(tex_dir, size=256)
+
+    head_maps = baker.bake_character_head_skin_set_v3(
+        head_obj,
+        rig,
+        tex_dir,
+        skin_asset_stem=spec["mpfbSkin"],
+        prefix=tex_cfg["headPrefix"],
+        albedo_size=int(tex_cfg["headAlbedoSize"]),
+        map_size=int(tex_cfg["headMapSize"]),
+        beard_stubble_strength=0.80,
+        weathering_strength=0.45,
+    )
+
+    outfit_entries = [
+        {"obj": jacket_outer, "role": "jacket",  "asset_dir": suit_dir,   "base_rgb": tuple(pal["jacket"])},
+        {"obj": collar_shirt, "role": "collar",  "asset_dir": suit_dir,   "base_rgb": tuple(pal["collar"])},
+        {"obj": patches_obj,  "role": "patch",   "base_rgb": tuple(pal["patch"]),
+         "material_zones": {
+             "gearzone_patchfabric": {"base_rgb": tuple(pal["patch"]), "zone_rgb": (0.0, 0.0, 1.0)},
+             "gearzone_patchvelcro": {"base_rgb": (0.14, 0.14, 0.13), "zone_rgb": (0.0, 0.0, 0.0)},
+             "gearzone_patchborder": {"base_rgb": (0.16, 0.16, 0.15), "zone_rgb": (0.0, 0.0, 0.0)},
+         }},
+        {"obj": pants_obj,    "role": "pants",   "asset_dir": pants_dir,  "base_rgb": tuple(pal["pants"])},
+        {"obj": boots_obj,    "role": "boots",   "asset_dir": boots_dir,  "base_rgb": tuple(pal["boots"])},
+        {"obj": gloves_obj,   "role": "gloves",  "asset_dir": gloves_dir, "base_rgb": tuple(pal["gloves"])},
+        {"obj": pack_obj,     "role": "pack",    "base_rgb": tuple(pal["pack"])},
+        {"obj": harness_obj,  "role": "harness", "base_rgb": tuple(pal["harness"])},
+        {"obj": beanie_obj,   "role": "beanie",  "base_rgb": tuple(pal["beanie"])},
+    ]
+    outfit_maps = baker.bake_character_outfit_atlas_v3(
+        outfit_entries,
+        tex_dir,
+        prefix=tex_cfg["outfitPrefix"],
+        albedo_size=int(tex_cfg["outfitAlbedoSize"]),
+        map_size=int(tex_cfg["outfitMapSize"]),
+        zone_mask_size=int(tex_cfg["zoneMaskSize"]),
+    )
+
+    # Persist exact uvTransforms deterministically for FP_Viktor_Arms parity!
+    uv_cache_path = os.path.join(SCRIPT_DIR, "char_v3_viktor_uv_cache.json")
+    with open(uv_cache_path, "w", encoding="utf-8") as fh:
+        json.dump(
+            {
+                "schemaVersion": "3.0",
+                "outfitPrefix": tex_cfg["outfitPrefix"],
+                "uvTransforms": outfit_maps["uvTransforms"],
+            },
+            fh,
+            indent=2,
+        )
+    print(f"[CHAR V3] Saved Viktor UV cache -> {uv_cache_path}")
+
+    beard_boundary_mask = baker.compute_beard_boundary_fade_mask(
+        beard_obj, size=int(tex_cfg["hairAtlasSize"]) // 2, fade_dist_m=0.014
+    )
+    hair_maps = baker.bake_character_hair_atlas_v3(
+        {
+            "hair":      {"obj": hair_obj,   "asset_dir": hair_dir,   "tint": tuple(pal["hair"])},
+            "beard":     {"obj": beard_obj,  "asset_dir": beard_dir,  "tint": tuple(pal["beard"]), "boundary_mask": beard_boundary_mask},
+            "eyebrows":  {"obj": brows_obj,  "asset_dir": brows_dir,  "tint": (0.21, 0.16, 0.12)},
+            "eyelashes": {"obj": lashes_obj, "asset_dir": lashes_dir, "tint": (0.07, 0.055, 0.048)},
+        },
+        tex_dir,
+        prefix=tex_cfg["hairPrefix"],
+        size=int(tex_cfg["hairAtlasSize"]),
+    )
+
+    eye_path = baker.generate_eye_texture_v3(
+        os.path.join(tex_dir, "T_Char_Eye_Viktor_Albedo.png"),
+        size=512,
+        iris_rgb=tuple(pal["iris"]),
+        zombie_mode=False,
+    )
+
+    # 6. Create canonical Unity material slots (1:1 match with CharacterOverhaulBuilder.cs)
+    mat_head = _build_v3_preview_material(
+        "Mat_Char_V3_Viktor_Head",
+        head_maps["albedo"],
+        head_maps["normal"],
+        head_maps["maskMap"],
+        is_skin=True,
+    )
+    mat_eye = _build_v3_preview_material("Mat_Char_V3_Viktor_Eye", eye_path, is_eye=True)
+    mat_hair = _build_v3_preview_material(
+        "Mat_Char_V3_Viktor_Hair", hair_maps["albedo"], is_hair=True, alpha_cutoff=0.22
+    )
+    mat_outfit = _build_v3_preview_material(
+        "Mat_Char_V3_Viktor_Outfit",
+        outfit_maps["albedo"],
+        outfit_maps["normal"],
+        outfit_maps["maskMap"],
+    )
+
+    # Fallback weapon materials (preserved identically for Attach_Weapon_*)
+    mat_metal = get_or_create_char_material(
+        "Mat_Char_Gunmetal", tex_dir, "T_Char_CorduraNylon_Slate",
+        base_tint=(0.36, 0.39, 0.42, 1.0), metallic=0.78, roughness=0.38, normal_strength=0.25, uv_scale=(3.0, 3.0),
+    )
+    mat_crowbar_red = get_or_create_char_material(
+        "Mat_Char_CrowbarRed", None, None,
+        base_tint=(0.24, 0.05, 0.04, 1.0), metallic=0.38, roughness=0.46,
+    )
+    mat_sole = get_or_create_char_material(
+        "Mat_Char_Survivor_Rubber", tex_dir, "T_Char_CorduraNylon_Slate",
+        base_tint=(0.28, 0.28, 0.27, 1.0), metallic=0.02, roughness=0.82, normal_strength=0.55, uv_scale=(3.2, 3.2),
+    )
+
+    # Assign exact materials prior to layer joins
+    assign_mat(head_obj, mat_head)
+    eye_objs = v3.build_eyeballs_v3(rig, mat_eye=mat_eye, radius=0.0124, y_offset=-0.0028)
+    for ho in (hair_obj, beard_obj, brows_obj, lashes_obj):
+        assign_mat(ho, mat_hair)
+    for oo in (jacket_outer, collar_shirt, patches_obj, pants_obj, boots_obj, gloves_obj, pack_obj, harness_obj, beanie_obj):
+        assign_mat(oo, mat_outfit)
+
+    # 7. Join canonical LOD0 Layer Meshes & add BlendShapes
+    l0_obj, part_ranges = v3.join_l0_parts_with_ranges(
+        {
+            "head": head_obj,
+            "eyes": eye_objs,
+            "lashes": lashes_obj,
+            "brows": brows_obj,
+            "beard": beard_obj,
+            "hair": hair_obj,
+        },
+        rig,
+        name="L0_Body_HeadHands_LOD0",
+    )
+    v3.add_facial_blendshapes_v3(
+        l0_obj,
+        rig,
+        body_ref=body_ref,
+        part_ranges=part_ranges,
+        include_blink=True,
+        include_brow_angry=True,
+        include_jaw_open=True,
+        include_compressed_hair=True,
+    )
+
+    for grp_obj in (pants_obj, boots_obj, gloves_obj, jacket_outer, collar_shirt, patches_obj, pack_obj, harness_obj, beanie_obj):
+        for m in list(grp_obj.modifiers):
+            if m.type == "ARMATURE":
+                grp_obj.modifiers.remove(m)
+        grp_obj.parent = None
+        v3.ensure_canonical_uvmap(grp_obj)
+
+    l1_obj = join_objects([pants_obj, boots_obj, gloves_obj], "L1_Base_CargoPantsBoots_LOD0")
+    clean_bone_only_vgroups(l1_obj)
+    l1_obj.parent = rig
+    l1_obj.modifiers.new("Armature", "ARMATURE").object = rig
+
+    l2_obj = join_objects([jacket_outer, collar_shirt, patches_obj], "L2_Outer_FieldJacket_LOD0")
+    clean_bone_only_vgroups(l2_obj)
+    v3.add_compressed_undervest_shapekey_v3(l2_obj, body_ref, default_value=0.0)
+    l2_obj.parent = rig
+    l2_obj.modifiers.new("Armature", "ARMATURE").object = rig
+
+    l4_pack = join_objects([pack_obj, harness_obj], "L4_Pack_SurvivalBackpack_LOD0")
+    clean_bone_only_vgroups(l4_pack)
+    l4_pack.parent = rig
+    l4_pack.modifiers.new("Armature", "ARMATURE").object = rig
+
+    l4_head = beanie_obj
+    l4_head.name = "L4_Head_Beanie_LOD0"
+    l4_head.data.name = "L4_Head_Beanie_LOD0_Mesh"
+    clean_bone_only_vgroups(l4_head)
+    l4_head.parent = rig
+    l4_head.modifiers.new("Armature", "ARMATURE").object = rig
+
+    # 8. Generate LOD1 (~5.5k, 4-bone) and LOD2 (~2.2k, 2-bone) while leaving LOD0 untouched!
+    lod0_layers = [l0_obj, l1_obj, l2_obj, l4_pack, l4_head]
+    lod_res = v3.generate_character_lods_v3(
+        rig,
+        lod0_layers,
+        prefix="Char_Survivor",
+        lod1_target=5500,
+        lod2_target=2200,
+        head_protect_z=1.50,
+    )
+    lod1_obj = lod_res["lod1"]
+    lod2_obj = lod_res["lod2"]
+    lod_stats = lod_res["stats"]
+
+    # 9. Bilateral weapon anchors on Spine2 + hand anchors + fallback loadout weapons
+    anc_cb, anc_fa, wp_cb, wp_p9 = build_loadout_weapon_attachments(
+        rig, mat_metal, mat_crowbar_red, mat_sole, pack_bounds=pack_bounds
+    )
+
+    # Delete body_ref BEFORE LookDev rendering and FBX export!
+    head_z = float(rig.data.bones["mixamorig:LeftEye"].head_local.z)
+    bpy.data.objects.remove(body_ref, do_unlink=True)
+
+    # 10. Optional LookDev Studio Contact Sheet & Individual PNGs
     if preview_dir:
-        render_preview_views(preview_dir, "Preview_Survivor_Hub", pose_frame=1)
-        l4_head.hide_render = True
-        if l0_obj.data.shape_keys and "Compressed_Hair" in l0_obj.data.shape_keys.key_blocks:
-            l0_obj.data.shape_keys.key_blocks["Compressed_Hair"].value = 0.0
-        render_preview_views(preview_dir, "Preview_Survivor_NoBeanie", pose_frame=1)
-        l4_head.hide_render = False
+        lod1_obj.hide_render = True
+        lod2_obj.hide_render = True
+        lookdev.render_character_lookdev_sheet(
+            preview_dir,
+            prefix="Viktor",
+            char_height=float(spec["targetHeight"]),
+            head_z=head_z,
+            beanie_obj=l4_head,
+            l0_obj=l0_obj,
+            lod0_objs=lod0_layers + [wp_cb, wp_p9],
+            lod1_obj=lod1_obj,
+            lod2_obj=lod2_obj,
+            samples=32,
+            save_individual=True,
+        )
 
+    # 11. Reset ALL ShapeKeys to 0.0 (Basis) & reset pose before exporting clean A-pose FBX
+    export_meshes = lod0_layers + [lod1_obj, lod2_obj, wp_cb, wp_p9]
     anchors = [o for o in (anc_cb, anc_fa) if o is not None]
     for hand_anc in ("Anchor_Hand_R", "Anchor_Hand_L"):
         ho = bpy.data.objects.get(hand_anc)
@@ -724,7 +1225,26 @@ def build_survivor_hub_rigged(out_dir, tex_dir, preview_dir=None):
 
     fbx_path = os.path.join(out_dir, "Char_Survivor_Hub.fbx")
     _export_v2_character_fbx(fbx_path, rig, export_meshes, anchors)
-    print(f"[ZSE BLENDER FBX] Exported {fbx_path} (total_tris={total_tris})")
+
+    print(
+        f"[ZSE BLENDER FBX] Exported {fbx_path} | "
+        f"LOD0={lod_stats['LOD0']} (per-mesh={lod_stats['perMeshLOD0']}) | "
+        f"LOD1={lod_stats['LOD1']} | LOD2={lod_stats['LOD2']}"
+    )
+    print(
+        f"[CHAR V3 SUMMARY] L0_BlendShapes="
+        f"{[kb.name for kb in l0_obj.data.shape_keys.key_blocks] if l0_obj.data.shape_keys else []} | "
+        f"L2_BlendShapes="
+        f"{[kb.name for kb in l2_obj.data.shape_keys.key_blocks] if l2_obj.data.shape_keys else []}"
+    )
+    print(
+        f"[CHAR V3 SUMMARY] Materials="
+        f"{sorted({m.name for o in export_meshes for m in o.data.materials if m})}"
+    )
+    print(
+        f"[CHAR V3 SUMMARY] UVs="
+        f"{ {o.name: [u.name for u in o.data.uv_layers] for o in export_meshes} }"
+    )
 
 
 def _build_and_export_v2_character(assembly_fn, fbx_name, preview_prefix, out_dir, tex_dir, preview_dir=None):

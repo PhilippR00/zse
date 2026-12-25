@@ -90,9 +90,11 @@ def count_total_tris(objs):
 
 
 def ensure_canonical_uvmap(obj, uv_name="UVMap"):
-    """Ensures the primary UV layer is named 'UVMap' and active so joins never lose UVs."""
+    """Ensures a single primary UV layer named 'UVMap' (drops duplicate layers so joins never create UVMap.001)."""
     if obj is None or obj.type != "MESH" or not obj.data.uv_layers:
         return None
+    while len(obj.data.uv_layers) > 1:
+        obj.data.uv_layers.remove(obj.data.uv_layers[-1])
     layer = obj.data.uv_layers[0]
     layer.name = uv_name
     obj.data.uv_layers.active_index = 0
@@ -606,7 +608,7 @@ def build_eyeballs_v3(rig, mat_eye=None, radius=0.0124, y_offset=-0.0028):
     for side, bname in (("L", "mixamorig:LeftEye"), ("R", "mixamorig:RightEye")):
         center = Vector(rig.data.bones[bname].head_local)
         bm = bmesh.new()
-        bmesh.ops.create_uvsphere(bm, u_segments=18, v_segments=12, radius=radius)
+        bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=radius)
         bmesh.ops.rotate(
             bm,
             cent=(0.0, 0.0, 0.0),
@@ -1005,14 +1007,22 @@ def add_facial_blendshapes_v3(
         for i in range(n_verts):
             p = basis_co[i].copy()
             if vert_role[i] == "hair":
-                t_up = max(0.0, min(1.0, (p.z - (eye_z - 0.02)) / 0.08))
                 to_center = head_center - p
                 dist = to_center.length
                 if dist > 0.02:
-                    pull = 0.016 + 0.016 * t_up
+                    if abs(p.x) > 0.056 and p.y < eye_y + 0.058 and p.z >= eye_z - 0.014:
+                        # Tuck stray front temple hairline cleanly inside lowered beanie cuff (0% specks!)
+                        t_tmp = _smoothstep(eye_z - 0.014, eye_z + 0.014, p.z)
+                        pull = 0.008 + 0.014 * t_tmp
+                    elif p.z < eye_z + 0.012:
+                        # Keep nape hair peeking organically beneath rear beanie cuff
+                        pull = 0.0020
+                    else:
+                        t_up = max(0.0, min(1.0, (p.z - (eye_z + 0.012)) / 0.055))
+                        pull = 0.013 + 0.021 * t_up
                     p = p + (to_center / dist) * pull
-                    if p.y > skull_back_y and p.z < eye_z - 0.005:
-                        p.z += 0.022
+                    if p.y > skull_back_y and p.z > eye_z + 0.006 and p.z < eye_z + 0.045:
+                        p.z += 0.009
             sk_hair.data[i].co = p
         created_keys["Compressed_Hair"] = sk_hair
 

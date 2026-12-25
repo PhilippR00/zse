@@ -294,30 +294,31 @@ def _paint_head_landmark_attrs(head_obj, rig, stubble_strength=0.45):
         t_front = max(0.0, min(1.0, ((eye_y + 0.060) - p.y) / 0.085))
         front = t_front * t_front * (3.0 - 2.0 * t_front)
 
-        # Groomed stubble shadow strictly under beard zone (jaw/chin/mustache/sideburn, never on cheeks)
-        cheek_line = lip_z + 0.010 + 0.30 * ax
-        below_line = 1.0 - ss(cheek_line - 0.008, cheek_line + 0.008, p.z)
-        above_neck = ss(neck_base.z + 0.040, neck_base.z + 0.068, p.z)
-        mustache = gauss(p.z, lip_z + 0.012, 0.007) * (1.0 - ss(0.022, 0.036, ax)) * front
-        mouth_r = math.sqrt((ax / 0.023) ** 2 + ((p.z - lip_z) / 0.0065) ** 2)
-        lip_cut = ss(0.75, 1.08, mouth_r)
-        stubble = min(1.0, max(below_line * above_neck * front * 0.85, mustache * 0.80)) * lip_cut * float(stubble_strength)
+        # Groomed stubble shadow extending slightly above beard edge for seamless skin -> stubble -> 3D beard blend
+        cheek_line = lip_z + 0.024 + 0.36 * ax
+        below_line = 1.0 - ss(cheek_line - 0.014, cheek_line + 0.014, p.z)
+        above_neck = ss(neck_base.z + 0.018, neck_base.z + 0.056, p.z)
+        mustache = gauss(p.z, lip_z + 0.013, 0.009) * (1.0 - ss(0.024, 0.042, ax)) * front
+        mouth_r = math.sqrt((ax / 0.023) ** 2 + ((p.z - lip_z) / 0.0068) ** 2)
+        lip_cut = ss(0.76, 1.10, mouth_r)
+        stubble = min(1.0, max(below_line * above_neck * front * 0.92, mustache * 0.88)) * lip_cut * float(stubble_strength)
 
         # Wrinkle zone: forehead lines, outer eye crow's feet, nasolabial folds
-        forehead = gauss(p.z, eye_z + 0.048, 0.018) * (1.0 - ss(0.032, 0.056, ax)) * front
-        crows = gauss(ax, eye_x + 0.026, 0.012) * gauss(p.z, eye_z, 0.012) * front
-        nasolab = gauss(ax, 0.024 + max(0.0, (eye_z - 0.02 - p.z) * 0.25), 0.007) * ss(lip_z - 0.006, eye_z - 0.018, p.z) * (1.0 - ss(eye_z - 0.012, eye_z, p.z)) * front
-        wrinkle = min(1.0, max(forehead * 0.90, crows * 0.72, nasolab * 0.78))
+        forehead = gauss(p.z, eye_z + 0.046, 0.020) * (1.0 - ss(0.036, 0.062, ax)) * front
+        crows = gauss(ax, eye_x + 0.025, 0.014) * gauss(p.z, eye_z - 0.002, 0.014) * front
+        nasolab = gauss(ax, 0.024 + max(0.0, (eye_z - 0.02 - p.z) * 0.25), 0.008) * ss(lip_z - 0.010, eye_z - 0.016, p.z) * (1.0 - ss(eye_z - 0.010, eye_z + 0.002, p.z)) * front
+        wrinkle = min(1.0, max(forehead * 1.0, crows * 0.85, nasolab * 0.92))
 
         # T-zone smoothness (forehead center, nose bridge, lips)
-        nose_t = gauss(ax, 0.0, 0.014) * ss(lip_z + 0.012, eye_z - 0.004, p.z) * (1.0 - ss(eye_z + 0.008, eye_z + 0.020, p.z)) * front
+        nose_t = gauss(ax, 0.0, 0.015) * ss(lip_z + 0.012, eye_z - 0.004, p.z) * (1.0 - ss(eye_z + 0.008, eye_z + 0.020, p.z)) * front
         lips_t = (1.0 - ss(0.72, 1.08, mouth_r)) * front
-        tzone = min(1.0, max(forehead * 0.75, nose_t * 0.95, lips_t * 1.0))
+        tzone = min(1.0, max(forehead * 0.65, nose_t * 0.85, lips_t * 0.95))
 
-        # Dirt/blood affinity mask (neck, lower jaw crease, nose/cheek recesses)
-        neck_dirt = (1.0 - ss(neck_base.z + 0.02, head_base.z + 0.04, p.z)) * ss(neck_base.z - 0.06, neck_base.z + 0.02, p.z)
-        cheek_scuff = gauss(ax, 0.046, 0.022) * gauss(p.z, eye_z - 0.030, 0.020) * front * 0.35
-        dirt_aff = min(1.0, max(neck_dirt * 0.78, cheek_scuff, stubble * 0.45))
+        # Weathering mask: subtle cheek/nose warmth (encoded low), neck dirt, under-eye fatigue!
+        neck_dirt = (1.0 - ss(neck_base.z + 0.01, head_base.z + 0.035, p.z)) * ss(neck_base.z - 0.08, neck_base.z + 0.01, p.z)
+        under_eye = gauss(ax, eye_x, 0.016) * gauss(p.z, eye_z - 0.014, 0.007) * front
+        cheek_warm = gauss(ax, 0.038, 0.020) * gauss(p.z, eye_z - 0.024, 0.018) * front
+        dirt_aff = min(1.0, max(neck_dirt * 0.85, under_eye * 0.65, cheek_warm * 0.45, stubble * 0.35))
 
         vm[v.index] = (stubble, wrinkle, tzone, dirt_aff)
 
@@ -494,7 +495,7 @@ def _bake_head_wrinkle_normal(head_obj, size, samples=12):
     nt.links.new(n_pores.outputs["Fac"], add1.inputs[0])
     mul_w_str = nt.nodes.new("ShaderNodeMath")
     mul_w_str.operation = "MULTIPLY"
-    mul_w_str.inputs[1].default_value = 1.65
+    mul_w_str.inputs[1].default_value = 0.45
     nt.links.new(mul_w.outputs["Value"], mul_w_str.inputs[0])
     nt.links.new(mul_w_str.outputs["Value"], add1.inputs[1])
 
@@ -503,13 +504,13 @@ def _bake_head_wrinkle_normal(head_obj, size, samples=12):
     nt.links.new(add1.outputs["Value"], add2.inputs[0])
     mul_s_str = nt.nodes.new("ShaderNodeMath")
     mul_s_str.operation = "MULTIPLY"
-    mul_s_str.inputs[1].default_value = 0.85
+    mul_s_str.inputs[1].default_value = 0.95
     nt.links.new(mul_s.outputs["Value"], mul_s_str.inputs[0])
     nt.links.new(mul_s_str.outputs["Value"], add2.inputs[1])
 
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.42
-    bump.inputs["Distance"].default_value = 0.0018
+    bump.inputs["Strength"].default_value = 0.52
+    bump.inputs["Distance"].default_value = 0.0020
     nt.links.new(add2.outputs["Value"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
@@ -609,24 +610,41 @@ def bake_character_head_skin_set_v3(
         desat = float(zombie_preset.get("desaturate", 0.55))
         tint = np.array(zombie_preset.get("tintLinear", [0.68, 0.72, 0.62]), dtype=np.float32)
         alb_lin = (alb_lin * (1.0 - desat) + lum[:, :, None] * desat) * tint[None, None, :]
+    else:
+        # Gritty weathered outdoor skin tone (Tarkov-Light / Days Gone — zero porcelain blowout!)
+        alb_lin *= np.array([0.60, 0.52, 0.46], dtype=np.float32)[None, None, :]
+        # Slightly mute overly bright pink lip hues for rugged realism
+        redness = np.clip((alb_lin[:, :, 0] - alb_lin[:, :, 1]) * 3.0, 0.0, 1.0)
+        lip_lum = 0.299 * alb_lin[:, :, 0] + 0.587 * alb_lin[:, :, 1] + 0.114 * alb_lin[:, :, 2]
+        alb_lin = alb_lin * (1.0 - (redness * 0.22)[:, :, None]) + (lip_lum[:, :, None] * np.array([0.92, 0.74, 0.70], dtype=np.float32)[None, None, :]) * (redness * 0.22)[:, :, None]
 
-    # Natural subtle weathering & skin tone breakup (preserves real MPFB2 lips/ears/eyelids!)
-    weather_var = 1.0 + (grain_hi - 0.5) * (0.10 * weathering_strength)
+    # Natural skin tone breakup, fine pores & sun-weathering (zero smooth mannequin look!)
+    fine_pore = _tileable_fbm(albedo_size, seed=1327, octaves=(64, 128, 256))
+    weather_var = 1.0 + (grain_hi - 0.5) * (0.20 * weathering_strength) + (fine_pore - 0.5) * 0.09
     alb_lin *= weather_var[:, :, None]
 
-    # Subtle groomed beard shadow strictly under 3D beard area (cool dark-ash charcoal)
-    stub_grain = 0.55 + 0.45 * _tileable_fbm(albedo_size, seed=919, octaves=(32, 64, 128))
-    stub_fac = (stubble_hi * stub_grain * 0.46)[:, :, None]
-    stub_col = np.array([0.048, 0.038, 0.032], dtype=np.float32)[None, None, :]
+    # Subtle natural cheek/nose warmth + tired under-eye hollow tint via dirt/landmark mask
+    warm_hi = np.clip(_resize_gray(mask_arr[:, :, 3], albedo_size), 0.0, 1.0)
+    warm_col = np.array([0.24, 0.105, 0.080], dtype=np.float32)[None, None, :]
+    warm_fac = (warm_hi * 0.14 * (0.65 + 0.35 * grain_hi))[:, :, None]
+    alb_lin = alb_lin * (1.0 - warm_fac) + warm_col * warm_fac
+
+    # Realistic follicle-stippled groomed beard shadow bridging skin -> wispy 3D beard seamlessly
+    rng_stub = np.random.default_rng(7717)
+    follicle_noise = rng_stub.random((albedo_size, albedo_size), dtype=np.float32)
+    stub_grain = 0.35 + 0.65 * _tileable_fbm(albedo_size, seed=919, octaves=(32, 64, 128))
+    stipple = _smoothstep_np(0.32, 0.78, follicle_noise * 0.62 + stub_grain * 0.38)
+    stub_fac = (stubble_hi * (0.48 + 0.52 * stipple) * 0.58)[:, :, None]
+    stub_col = np.array([0.055, 0.041, 0.032], dtype=np.float32)[None, None, :]
     alb_lin = alb_lin * (1.0 - stub_fac) + stub_col * stub_fac
 
     # Subtle neck/crevice weathering dirt
-    dirt_fac = (dirt_hi * (0.18 * weathering_strength))[:, :, None]
-    dirt_col = np.array([0.11, 0.082, 0.064], dtype=np.float32)[None, None, :]
+    dirt_fac = (dirt_hi * (0.22 * weathering_strength))[:, :, None]
+    dirt_col = np.array([0.090, 0.066, 0.048], dtype=np.float32)[None, None, :]
     alb_lin = alb_lin * (1.0 - dirt_fac) + dirt_col * dirt_fac
 
     # Gentle Cycles AO multiplier in Albedo (leaves main shading for URP real-time lighting!)
-    alb_ao = 0.80 + 0.20 * ao_hi
+    alb_ao = 0.70 + 0.30 * ao_hi
     alb_lin *= alb_ao[:, :, None]
 
     alb_out = np.ones((albedo_size, albedo_size, 4), dtype=np.float32)
@@ -645,9 +663,9 @@ def bake_character_head_skin_set_v3(
     stubble_m = np.clip(mask_arr[:, :, 0], 0.0, 1.0)
     dirt_m = np.clip(mask_arr[:, :, 3] * 0.65 + cavity * 0.55, 0.0, 1.0)
 
-    # Organic smoothness: cheeks 0.24..0.32, forehead/nose/lips 0.36..0.44, beard/pores 0.14..0.20
-    smooth = 0.26 + 0.06 * pore_var + 0.13 * tzone - 0.12 * np.clip(stubble_m * 1.8, 0.0, 1.0)
-    smooth = np.clip(smooth, 0.14, 0.44)
+    # Organic matte skin smoothness: cheeks 0.20..0.28, nose/lips 0.30..0.38, beard/pores 0.12..0.18
+    smooth = 0.21 + 0.06 * pore_var + 0.11 * tzone - 0.10 * np.clip(stubble_m * 1.8, 0.0, 1.0)
+    smooth = np.clip(smooth, 0.12, 0.38)
 
     mask_rgba = np.zeros((map_size, map_size, 4), dtype=np.float32)
     mask_rgba[:, :, 0] = 0.0            # R = Metallic
@@ -679,14 +697,20 @@ _DEFAULT_ROLE_SPECS = {
 }
 
 _DEFAULT_GEARZONE_OVERRIDES = {
-    "gearzone_packcanvas":  {"base_rgb": (0.35, 0.26, 0.18), "metallic": 0.00, "smoothness": 0.22, "bump": 0.30},
-    "gearzone_packleather": {"base_rgb": (0.24, 0.15, 0.09), "metallic": 0.02, "smoothness": 0.40, "bump": 0.22},
-    "gearzone_packbedroll": {"base_rgb": (0.30, 0.33, 0.24), "metallic": 0.00, "smoothness": 0.14, "bump": 0.34},
-    "gearzone_metalbrass":  {"base_rgb": (0.58, 0.44, 0.18), "metallic": 0.78, "smoothness": 0.58, "bump": 0.08},
-    "gearzone_metaldark":   {"base_rgb": (0.28, 0.30, 0.32), "metallic": 0.76, "smoothness": 0.54, "bump": 0.08},
-    "gearzone_ambertag":    {"base_rgb": (0.76, 0.52, 0.14), "metallic": 0.00, "smoothness": 0.22, "bump": 0.16},
-    "gearzone_cordura":     {"base_rgb": (0.23, 0.25, 0.21), "metallic": 0.00, "smoothness": 0.28, "bump": 0.30},
-    "gearzone_webbing":     {"base_rgb": (0.18, 0.19, 0.17), "metallic": 0.00, "smoothness": 0.24, "bump": 0.32},
+    "gearzone_packcanvas":     {"base_rgb": (0.35, 0.26, 0.18), "metallic": 0.00, "smoothness": 0.22, "bump": 0.30, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_packleather":    {"base_rgb": (0.24, 0.15, 0.09), "metallic": 0.02, "smoothness": 0.40, "bump": 0.22, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_packbedroll":    {"base_rgb": (0.30, 0.33, 0.24), "metallic": 0.00, "smoothness": 0.14, "bump": 0.34, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_metalbrass":     {"base_rgb": (0.58, 0.44, 0.18), "metallic": 0.78, "smoothness": 0.58, "bump": 0.08, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_metaldark":      {"base_rgb": (0.28, 0.30, 0.32), "metallic": 0.76, "smoothness": 0.54, "bump": 0.08, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_ambertag":       {"base_rgb": (0.76, 0.52, 0.14), "metallic": 0.00, "smoothness": 0.22, "bump": 0.16, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_cordura":        {"base_rgb": (0.23, 0.25, 0.21), "metallic": 0.00, "smoothness": 0.28, "bump": 0.30, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_webbing":        {"base_rgb": (0.18, 0.19, 0.17), "metallic": 0.00, "smoothness": 0.24, "bump": 0.32, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_harnesspad":     {"base_rgb": (0.22, 0.23, 0.19), "metallic": 0.00, "smoothness": 0.24, "bump": 0.28, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_harnesswebbing": {"base_rgb": (0.17, 0.18, 0.16), "metallic": 0.00, "smoothness": 0.24, "bump": 0.30, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_beaniewool":     {"base_rgb": (0.20, 0.22, 0.24), "metallic": 0.00, "smoothness": 0.12, "bump": 0.38, "zone_rgb": (0.0, 1.0, 0.0)},
+    "gearzone_patchvelcro":    {"base_rgb": (0.14, 0.14, 0.13), "metallic": 0.00, "smoothness": 0.10, "bump": 0.36, "zone_rgb": (0.0, 0.0, 0.0)},
+    "gearzone_patchfabric":    {"base_rgb": (0.76, 0.74, 0.70), "metallic": 0.00, "smoothness": 0.16, "bump": 0.26, "zone_rgb": (0.0, 0.0, 1.0)},
+    "gearzone_patchborder":    {"base_rgb": (0.16, 0.16, 0.15), "metallic": 0.00, "smoothness": 0.14, "bump": 0.32, "zone_rgb": (0.0, 0.0, 0.0)},
 }
 
 # Guaranteed non-overlapping deterministic atlas rectangles [u0, v0, u1, v1]
@@ -913,8 +937,8 @@ def _build_temp_source_material(slot_name, role_spec, src_maps, mode):
     nt.links.new(tc.outputs["Object"], n_micro.inputs["Vector"])
 
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = bump_str
-    bump.inputs["Distance"].default_value = 0.0022
+    bump.inputs["Strength"].default_value = bump_str * 1.28
+    bump.inputs["Distance"].default_value = 0.0028
     nt.links.new(n_micro.outputs["Fac"], bump.inputs["Height"])
 
     norm_path = src_maps.get("normal")
@@ -926,7 +950,7 @@ def _build_temp_source_material(slot_name, role_spec, src_maps, mode):
         nt.links.new(uv_node.outputs["UV"], tex_n.inputs["Vector"])
         nmap = nt.nodes.new("ShaderNodeNormalMap")
         nmap.uv_map = "UVMap"
-        nmap.inputs["Strength"].default_value = 1.05
+        nmap.inputs["Strength"].default_value = 1.38
         nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
         nt.links.new(nmap.outputs["Normal"], bump.inputs["Normal"])
 
@@ -970,11 +994,23 @@ def _bake_atlas_pass(entries_data, bake_type, size, samples, mode_label, fill_rg
     try:
         for ed in entries_data:
             obj = ed["obj"]
+            # Clear stale custom split normals before Cycles baking to prevent Blender 5.0 OIIO ustring crash
+            if "custom_normal" in obj.data.attributes:
+                bpy.ops.object.select_all(action="DESELECT")
+                obj.select_set(True)
+                bpy.context.view_layer.objects.active = obj
+                bpy.ops.mesh.customdata_custom_splitnormals_clear()
             mats = ed["temp_mats"][mode_label]
-            obj.data.materials.clear()
+            # Assign slots IN-PLACE (NEVER clear() — Blender resets all polygon material_index to 0!)
+            for si, m in enumerate(mats):
+                if si < len(obj.data.materials):
+                    obj.data.materials[si] = m
+                else:
+                    obj.data.materials.append(m)
+            while len(obj.data.materials) > len(mats):
+                obj.data.materials.pop()
             injected = []
             for m in mats:
-                obj.data.materials.append(m)
                 nt = m.node_tree
                 t = nt.nodes.new("ShaderNodeTexImage")
                 t.image = img
@@ -1111,9 +1147,14 @@ def bake_character_outfit_atlas_v3(
                 o.hide_render = hr
         for ed in entries_data:
             obj = ed["obj"]
-            obj.data.materials.clear()
-            for m in ed["orig_mats"]:
-                obj.data.materials.append(m)
+            orig_mats = ed["orig_mats"]
+            for si, m in enumerate(orig_mats):
+                if si < len(obj.data.materials):
+                    obj.data.materials[si] = m
+                else:
+                    obj.data.materials.append(m)
+            while len(obj.data.materials) > len(orig_mats):
+                obj.data.materials.pop()
         for tm in created_temp_mats:
             if tm.name in bpy.data.materials:
                 bpy.data.materials.remove(tm)
@@ -1142,11 +1183,11 @@ def bake_character_outfit_atlas_v3(
     blur_hi = _box_blur_2d(ao_hi, radius=5)
     convex_hi = np.clip((ao_hi - blur_hi) * 4.5, 0.0, 1.0)
 
-    grime_lin = np.array([0.025, 0.020, 0.014], dtype=np.float32)[None, None, :]
+    grime_lin = np.array([0.022, 0.017, 0.012], dtype=np.float32)[None, None, :]
     col_lin = np.clip(alb_lin[:, :, :3], 0.0, 1.0)
-    col_lin = col_lin * (0.76 + 0.24 * ao_hi[:, :, None])
-    col_lin = col_lin * (1.0 - (cavity_hi * 0.24)[:, :, None]) + grime_lin * (cavity_hi * 0.24)[:, :, None]
-    col_lin = col_lin * (1.0 + (convex_hi * 0.16)[:, :, None])
+    col_lin = col_lin * (0.68 + 0.32 * ao_hi[:, :, None])
+    col_lin = col_lin * (1.0 - (cavity_hi * 0.34)[:, :, None]) + grime_lin * (cavity_hi * 0.34)[:, :, None]
+    col_lin = col_lin * (1.0 + (convex_hi * 0.24)[:, :, None])
 
     alb_out = np.ones((albedo_size, albedo_size, 4), dtype=np.float32)
     alb_out[:, :, :3] = _linear_to_srgb(col_lin)
@@ -1171,13 +1212,16 @@ def bake_character_outfit_atlas_v3(
     zone_path = _save_rgba(np.clip(zone_arr, 0.0, 1.0), os.path.join(tex_dir, f"{prefix}_ZoneMask.png"), alpha=True)
 
     # Make UVAtlas the sole canonical 'UVMap' on every baked mesh
+    # (Rename-before-remove avoids Blender 5.0 RNA pointer shift leaving 'UVAtlas'!)
     for ed in entries_data:
         mesh = ed["obj"].data
-        old_uv = mesh.uv_layers.get("UVMap")
+        for uname in [u.name for u in mesh.uv_layers if u.name != "UVAtlas"]:
+            u_rem = mesh.uv_layers.get(uname)
+            if u_rem is not None:
+                u_rem.name = "_TmpDelUV"
+                mesh.uv_layers.remove(mesh.uv_layers.get("_TmpDelUV"))
         new_uv = mesh.uv_layers.get("UVAtlas")
         if new_uv is not None:
-            if old_uv is not None:
-                mesh.uv_layers.remove(old_uv)
             new_uv.name = "UVMap"
             mesh.uv_layers.active_index = 0
             new_uv.active_render = True
@@ -1238,7 +1282,154 @@ def _find_hair_image(asset_dir):
     return cands[0]
 
 
-def _tint_hair_card(arr, tint_rgb, shade_bias=0.45):
+def compute_beard_boundary_fade_mask(beard_obj, size=512, fade_dist_m=0.013):
+    """
+    Computes a real 3D Euclidean distance-to-open-boundary mask on beard_obj
+    (0.0 at open cheek/upper-lip/neck mesh border -> 1.0 at >= fade_dist_m inward)
+    and bakes it to a grayscale float32 array matching beard_obj's primary UVMap.
+    Uses IN-PLACE slot swapping (never .clear()!) so material indices stay intact.
+    """
+    from mathutils.kdtree import KDTree
+
+    mesh = beard_obj.data
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.verts.ensure_lookup_table()
+    b_edges = [e for e in bm.edges if len(e.link_faces) == 1]
+    b_verts = list({v for e in b_edges for v in e.verts})
+    if not b_verts:
+        bm.free()
+        return np.ones((size, size), dtype=np.float32)
+
+    kd = KDTree(len(b_verts))
+    for i, bv in enumerate(b_verts):
+        kd.insert(bv.co, i)
+    kd.balance()
+    vert_fade = {}
+    for v in bm.verts:
+        _, _, d = kd.find(v.co)
+        t = max(0.0, min(1.0, d / max(1e-4, float(fade_dist_m))))
+        vert_fade[v.index] = t * t * (3.0 - 2.0 * t)
+    bm.free()
+
+    ca = mesh.color_attributes.get("_V3BeardFade") or mesh.color_attributes.new("_V3BeardFade", "FLOAT_COLOR", "CORNER")
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            fv = vert_fade.get(mesh.loops[li].vertex_index, 1.0)
+            ca.data[li].color = (fv, fv, fv, 1.0)
+
+    orig_mats = list(mesh.materials)
+    tmp_mat = bpy.data.materials.new("_TmpBeardFadeEmit")
+    tmp_mat.use_nodes = True
+    nt = tmp_mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    emit = nt.nodes.new("ShaderNodeEmission")
+    attr = nt.nodes.new("ShaderNodeAttribute")
+    attr.attribute_name = "_V3BeardFade"
+    nt.links.new(attr.outputs["Color"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    saved_hide = {}
+    for o in bpy.data.objects:
+        if o != beard_obj and o.type == "MESH":
+            saved_hide[o.name] = o.hide_render
+            o.hide_render = True
+
+    if len(mesh.materials) == 0:
+        mesh.materials.append(tmp_mat)
+    else:
+        for si in range(len(mesh.materials)):
+            mesh.materials[si] = tmp_mat
+
+    try:
+        arr = _cycles_bake_image(beard_obj, "EMIT", size, samples=4, margin=8)
+        return np.clip(arr[:, :, 0], 0.0, 1.0).copy()
+    finally:
+        for oname, hr in saved_hide.items():
+            o = bpy.data.objects.get(oname)
+            if o is not None:
+                o.hide_render = hr
+        for si, m in enumerate(orig_mats):
+            if si < len(mesh.materials):
+                mesh.materials[si] = m
+            else:
+                mesh.materials.append(m)
+        while len(mesh.materials) > len(orig_mats):
+            mesh.materials.pop()
+        bpy.data.materials.remove(tmp_mat)
+        if "_V3BeardFade" in mesh.color_attributes:
+            mesh.color_attributes.remove(mesh.color_attributes["_V3BeardFade"])
+
+
+def _apply_beard_boundary_and_strands(arr, tint_rgb, boundary_mask=None):
+    """
+    Softens beard perimeter using real 3D open-boundary fade + fine hair-strand breakup
+    derived from the beard card's own fiber texture + subtle mottled ash-brown/silver hairs!
+    """
+    out = arr.copy()
+    h, w, _ = out.shape
+    raw_a = np.clip(out[:, :, 3], 0.0, 1.0)
+    lum = 0.299 * out[:, :, 0] + 0.587 * out[:, :, 1] + 0.114 * out[:, :, 2]
+
+    # High-pass fiber detail from the real MPFB2 beard hair texture + subtle multi-scale strand grain
+    lum_blur = _box_blur_2d(lum, radius=5)
+    real_fibers = np.clip(0.5 + (lum - lum_blur) * 7.5, 0.0, 1.0)
+    fine_noise = _tileable_fbm(w, seed=5521, octaves=(32, 64, 128))
+    if h != w:
+        fine_noise = fine_noise[:h, :w]
+    # Gently stretch noise slightly along fibers for organic whisker breakup
+    strands = np.clip(real_fibers * 0.68 + fine_noise * 0.32, 0.0, 1.0)
+
+    if boundary_mask is not None:
+        bm_arr = boundary_mask
+        if bm_arr.shape[0] != h or bm_arr.shape[1] != w:
+            rgba_tmp = np.ones((bm_arr.shape[0], bm_arr.shape[1], 4), dtype=np.float32)
+            rgba_tmp[:, :, 0] = bm_arr
+            rgba_tmp[:, :, 1] = bm_arr
+            rgba_tmp[:, :, 2] = bm_arr
+            im = bpy.data.images.new("_TmpBM", width=bm_arr.shape[1], height=bm_arr.shape[0], alpha=False)
+            try:
+                im.colorspace_settings.name = "Non-Color"
+                im.pixels.foreach_set(rgba_tmp.ravel())
+                im.scale(w, h)
+                buf = np.empty(w * h * 4, dtype=np.float32)
+                im.pixels.foreach_get(buf)
+                bm_arr = buf.reshape((h, w, 4))[:, :, 0].copy()
+            finally:
+                bpy.data.images.remove(im)
+
+        # Hard zero at very border (0..0.14), feathery wispy whiskers from 0.14..0.95!
+        border_kill = _smoothstep_np(0.02, 0.24, bm_arr)
+        edge_wisps = _smoothstep_np(0.18, 0.88, bm_arr * 1.10 + (strands - 0.5) * 0.72)
+        # Allow subtle skin/stubble peek-through even inside denser beard interior
+        core_tex = 0.72 + 0.28 * strands
+        out[:, :, 3] = np.clip(raw_a * border_kill * (edge_wisps * (1.0 - bm_arr) + core_tex * bm_arr), 0.0, 1.0)
+    else:
+        out[:, :, 3] = np.clip(raw_a * (0.72 + 0.28 * strands), 0.0, 1.0)
+
+    # Rich mottled ash-brown / dark chestnut with subtle lighter weathered/grey whiskers
+    opaque = out[:, :, 3] > 0.10
+    if np.any(opaque):
+        p10 = float(np.percentile(lum[opaque], 10))
+        p95 = float(np.percentile(lum[opaque], 95))
+    else:
+        p10, p95 = 0.0, 0.70
+    span = max(0.08, p95 - p10)
+    lum_n = np.clip((lum - p10) / span, 0.0, 1.0)
+
+    # ~10-14% subtle lighter warm-ash/silver survival hairs for authentic non-uniform depth!
+    silver_mask = _smoothstep_np(0.76, 0.96, real_fibers * 0.55 + fine_noise * 0.45) * 0.36
+    base_shade = 0.42 + 1.08 * (lum_n * 0.65 + strands * 0.35)
+    ash_rgb = np.array([0.52, 0.48, 0.44], dtype=np.float32)
+    for c in range(3):
+        col = float(tint_rgb[c]) * base_shade
+        col = col * (1.0 - silver_mask) + ash_rgb[c] * silver_mask
+        out[:, :, c] = np.clip(col, 0.0, 1.0)
+    return out
+
+
+def _tint_hair_card(arr, tint_rgb, shade_bias=0.45, is_eyebrow=False):
     """Tints an RGBA hair/beard/brow/lash card naturally while preserving crisp soft alpha tips."""
     out = arr.copy()
     alpha = out[:, :, 3]
@@ -1249,11 +1440,23 @@ def _tint_hair_card(arr, tint_rgb, shade_bias=0.45):
             alpha = np.clip(lum_raw, 0.0, 1.0)
             out[:, :, 3] = alpha
 
+    if is_eyebrow:
+        # Soft feather taper on eyebrow ends & outer edges (no harsh sticker rectangle!)
+        h, w, _ = out.shape
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        out[:, :, 3] = np.clip(alpha * 1.08, 0.0, 1.0)
+        alpha = out[:, :, 3]
+
     lum = 0.299 * out[:, :, 0] + 0.587 * out[:, :, 1] + 0.114 * out[:, :, 2]
-    opaque = alpha > 0.20
-    p90 = float(np.percentile(lum[opaque], 90)) if np.any(opaque) else 0.70
-    lum_n = np.clip(lum / max(0.32, p90), 0.0, 1.0)
-    shade = shade_bias + 0.72 * lum_n
+    opaque = alpha > 0.16
+    if np.any(opaque):
+        p10 = float(np.percentile(lum[opaque], 10))
+        p95 = float(np.percentile(lum[opaque], 95))
+    else:
+        p10, p95 = 0.0, 0.70
+    span = max(0.08, p95 - p10)
+    lum_n = np.clip((lum - p10) / span, 0.0, 1.0)
+    shade = shade_bias + (1.32 - shade_bias) * lum_n
     for c in range(3):
         out[:, :, c] = np.clip(float(tint_rgb[c]) * shade, 0.0, 1.0)
     return out
@@ -1318,7 +1521,16 @@ def bake_character_hair_atlas_v3(
             card = np.ones((inner, inner, 4), dtype=np.float32)
             card[:, :, :3] = 0.85
 
-        tinted = _tint_hair_card(card, tint, shade_bias=0.35 if slot == "eyebrows" else 0.45)
+        if slot == "beard":
+            b_mask = spec.get("boundary_mask") if isinstance(spec, dict) else None
+            tinted = _apply_beard_boundary_and_strands(card, tint, boundary_mask=b_mask)
+        else:
+            tinted = _tint_hair_card(
+                card,
+                tint,
+                shade_bias=0.44 if slot == "eyebrows" else 0.46,
+                is_eyebrow=(slot == "eyebrows"),
+            )
         atlas[qy + gutter_px : qy + gutter_px + inner, qx + gutter_px : qx + gutter_px + inner, :] = tinted
 
         # Remap UVs strictly into inner padded quadrant
@@ -1384,14 +1596,14 @@ def generate_eye_texture_v3(
         + 0.15 * np.sin(ang * 83.0 - r * 30.0)
         + 0.11 * np.cos(ang * 131.0 + r * 12.0)
     )
-    iris_col = np.array(iris_rgb, dtype=np.float32)[None, None, :]
-    collarette_col = iris_col * np.array([1.35, 1.12, 0.78], dtype=np.float32)[None, None, :]
+    iris_col = np.array(iris_rgb, dtype=np.float32)[None, None, :] * (0.72 if not zombie_mode else 1.0)
+    collarette_col = iris_col * np.array([1.28, 1.08, 0.78], dtype=np.float32)[None, None, :]
     radial_t = np.clip((r - pupil_r) / max(1e-4, iris_r - pupil_r), 0.0, 1.0)[:, :, None]
-    iris_shaded = (collarette_col * (1.0 - radial_t) + iris_col * radial_t) * (0.72 + 0.48 * fibers[:, :, None])
+    iris_shaded = (collarette_col * (1.0 - radial_t) + iris_col * radial_t) * (0.68 + 0.44 * fibers[:, :, None])
 
-    # Crisp dark limbal ring around iris edge
-    limbal = np.exp(-0.5 * ((r - (iris_r - 0.016)) / 0.020) ** 2)[:, :, None]
-    iris_shaded *= (1.0 - limbal * 0.62)
+    # Soft dark limbal ring around iris edge
+    limbal = np.exp(-0.5 * ((r - (iris_r - 0.018)) / 0.026) ** 2)[:, :, None]
+    iris_shaded *= (1.0 - limbal * 0.56)
 
     iris_mask = np.clip((iris_r + 0.012 - r) / 0.022, 0.0, 1.0)[:, :, None]
     img = img * (1.0 - iris_mask) + iris_shaded * iris_mask

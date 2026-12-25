@@ -563,35 +563,176 @@ def _is_arm_bone(bone_name):
     return any(bone_name.startswith(p) for p in ARM_BONE_PREFIXES)
 
 
+def _apply_atlas_uv_transform(obj, tf, pad=0.004):
+    """Remaps primary UVMap affinely into Viktor v3's consolidated outfit atlas slot."""
+    import numpy as np
+
+    mesh = obj.data
+    if not mesh.uv_layers:
+        return
+    uv_layer = mesh.uv_layers[0]
+    uv_layer.name = "UVMap"
+    n_loops = len(uv_layer.data)
+    if n_loops == 0:
+        return
+    raw = np.empty(n_loops * 2, dtype=np.float32)
+    uv_layer.data.foreach_get("uv", raw)
+    uvs = raw.reshape((n_loops, 2))
+    rect = tf["rect"]
+    ru0, rv0, ru1, rv1 = float(rect[0]) + pad, float(rect[1]) + pad, float(rect[2]) - pad, float(rect[3]) - pad
+    su, sv = float(tf["scale"][0]), float(tf["scale"][1])
+    ou, ov = float(tf["offset"][0]), float(tf["offset"][1])
+    out_uvs = np.empty_like(uvs)
+    out_uvs[:, 0] = np.clip(uvs[:, 0] * su + ou, ru0, ru1)
+    out_uvs[:, 1] = np.clip(uvs[:, 1] * sv + ov, rv0, rv1)
+    uv_layer.data.foreach_set("uv", out_uvs.ravel())
+
+
+def _create_v3_outfit_material(char_tex_dir, outfit_prefix="T_Char_V3_Viktor_Outfit"):
+    """Creates Mat_Char_V3_Viktor_Outfit matching Char_Survivor_Hub.fbx 1:1 (0 MB extra VRAM!)."""
+    name = "Mat_Char_V3_Viktor_Outfit"
+    old = bpy.data.materials.get(name)
+    if old is not None:
+        bpy.data.materials.remove(old)
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    alb_p = os.path.join(char_tex_dir, f"{outfit_prefix}_Albedo.png")
+    norm_p = os.path.join(char_tex_dir, f"{outfit_prefix}_Normal.png")
+    mask_p = os.path.join(char_tex_dir, f"{outfit_prefix}_MaskMap.png")
+
+    alb_node = None
+    if os.path.isfile(alb_p):
+        t_alb = nt.nodes.new("ShaderNodeTexImage")
+        t_alb.image = bpy.data.images.load(os.path.abspath(alb_p), check_existing=True)
+        nt.links.new(tc.outputs["UV"], t_alb.inputs["Vector"])
+        alb_node = t_alb.outputs["Color"]
+    if os.path.isfile(mask_p):
+        t_m = nt.nodes.new("ShaderNodeTexImage")
+        t_m.image = bpy.data.images.load(os.path.abspath(mask_p), check_existing=True)
+        t_m.image.colorspace_settings.name = "Non-Color"
+        nt.links.new(tc.outputs["UV"], t_m.inputs["Vector"])
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(t_m.outputs["Color"], sep.inputs["Color"])
+        if alb_node is not None:
+            ao_mul = nt.nodes.new("ShaderNodeMix")
+            ao_mul.data_type = "RGBA"
+            ao_mul.blend_type = "MULTIPLY"
+            ao_mul.inputs["Factor"].default_value = 0.48
+            nt.links.new(alb_node, ao_mul.inputs["A"])
+            nt.links.new(sep.outputs["Green"], ao_mul.inputs["B"])
+            nt.links.new(ao_mul.outputs["Result"], bsdf.inputs["Base Color"])
+        nt.links.new(sep.outputs["Red"], bsdf.inputs["Metallic"])
+        inv_r = nt.nodes.new("ShaderNodeMath")
+        inv_r.operation = "SUBTRACT"
+        inv_r.inputs[0].default_value = 1.0
+        nt.links.new(t_m.outputs["Alpha"], inv_r.inputs[1])
+        nt.links.new(inv_r.outputs["Value"], bsdf.inputs["Roughness"])
+    else:
+        if alb_node is not None:
+            nt.links.new(alb_node, bsdf.inputs["Base Color"])
+        bsdf.inputs["Roughness"].default_value = 0.78
+    if os.path.isfile(norm_p):
+        t_n = nt.nodes.new("ShaderNodeTexImage")
+        t_n.image = bpy.data.images.load(os.path.abspath(norm_p), check_existing=True)
+        t_n.image.colorspace_settings.name = "Non-Color"
+        nt.links.new(tc.outputs["UV"], t_n.inputs["Vector"])
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = 0.90
+        nt.links.new(t_n.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def _tuck_gloves_obj_cuff(rig, gloves_obj, radial_scale=0.62, full_t=1.035, fade_t=1.065):
+    """
+    Tucks the interior glove cuff radially inward BEFORE joining with sleeves into the
+    single-material Mat_Char_V3_Viktor_Outfit mesh (so zero glove corners can poke out
+    on sharp wrist bends even after material slot merging!).
+    """
+    for side in ("Left", "Right"):
+        sign_x = 1.0 if side == "Left" else -1.0
+        b_fore = rig.data.bones.get(f"mixamorig:{side}ForeArm")
+        b_hand = rig.data.bones.get(f"mixamorig:{side}Hand")
+        if b_fore is None or b_hand is None:
+            continue
+        fh = b_fore.head_local
+        hh = b_hand.head_local
+        axis = hh - fh
+        fl = axis.length
+        if fl < 1e-4:
+            continue
+        fd = axis / fl
+        cuff_offsets = []
+        for v in gloves_obj.data.vertices:
+            if (v.co.x * sign_x) <= 0.0:
+                continue
+            rel = v.co - fh
+            t = rel.dot(fd) / fl
+            if 0.96 <= t <= fade_t:
+                cuff_offsets.append(rel - fd * (t * fl))
+        if not cuff_offsets:
+            continue
+        c_off = sum(cuff_offsets, Vector((0.0, 0.0, 0.0))) / float(len(cuff_offsets))
+        for v in gloves_obj.data.vertices:
+            if (v.co.x * sign_x) <= 0.0:
+                continue
+            rel = v.co - fh
+            t = rel.dot(fd) / fl
+            if t >= fade_t:
+                continue
+            if t <= full_t:
+                blend = 1.0
+            else:
+                u = (fade_t - t) / max(1e-5, fade_t - full_t)
+                blend = u * u * (3.0 - 2.0 * u)
+            scale = 1.0 - blend * (1.0 - radial_scale)
+            axis_pt = fh + fd * (t * fl) + c_off
+            v.co = axis_pt + (v.co - axis_pt) * scale
+    gloves_obj.data.update()
+
+
 def build_fp_viktor_arms(char_tex_dir):
     """
-    Extracts the central, rigged Viktor v2 First-Person Arm-Rig directly from
-    char_v2_pipeline (MPFB2 male_casualsuit05 sleeves + toigo_gloves_short gloves
+    Extracts the central, rigged Viktor v3 First-Person Arm-Rig directly from
+    char_v3_core (MPFB2 male_casualsuit05 sleeves + toigo_gloves_short gloves
     + mixamo_unity arm/hand/finger bone hierarchy).
-    Uses Viktor v2's existing materials (Mat_Char_Survivor_Jacket & Mat_Char_Survivor_Rig)
-    -> 100% visual coherence at 0.0 MB extra VRAM!
+    Remaps sleeve & glove UVs identically into Viktor v3's consolidated outfit atlas
+    -> 1 Material (Mat_Char_V3_Viktor_Outfit), 0.0 MB extra VRAM, 100% 1st/3rd parity!
     Returns (rig_obj, arms_mesh_obj, stats_dict).
     """
-    import char_v2_pipeline as cv2
-    from char_skin_baker import get_viktor_macro, remove_helper_geometry
+    import char_v3_core as v3
+    import char_v3_baker as baker
+    import char_v3_gearkit as gearkit
 
     clear_scene()
+    spec = v3.get_character_spec("survivor_viktor")
+    outfit_prefix = spec["textures"]["outfitPrefix"]
 
-    # 1. Create normalized 1.80m MPFB2 Viktor with helper geometry intact for .mhclo fitting
-    body_ref, rig = cv2.create_mpfb_human_keep_helpers(get_viktor_macro(), target_height=1.80)
+    # 1. Create normalized 1.80m MPFB2 Viktor v3 (exact same macro + 21 faceMorphs!)
+    body_ref, rig = v3.create_mpfb_human_v3(
+        spec["macro"],
+        face_morphs=spec["faceMorphs"],
+        target_height=spec["targetHeight"],
+    )
     rig.name = "FP_Viktor_Arms_Rig"
 
-    # 2. Fit Viktor's exact MPFB2 CC0 jacket & gloves
-    suit_obj, _ = cv2.load_mpfb_mhclo(body_ref, "clothes", "male_casualsuit05", "Clothes")
-    gloves_obj, _ = cv2.load_mpfb_mhclo(body_ref, "clothes", "toigo_gloves_short", "Clothes")
-    remove_helper_geometry(body_ref)
+    # 2. Fit Viktor's exact MPFB2 CC0 jacket & gloves BEFORE HelperGeometry removal
+    suit_obj, _ = v3.load_mpfb_mhclo_v3(body_ref, "clothes", "male_casualsuit05", "Clothes")
+    gloves_obj, _ = v3.load_mpfb_mhclo_v3(body_ref, "clothes", "toigo_gloves_short", "Clothes")
+    v3.remove_helper_geometry_v3(body_ref)
 
-    jacket_outer, collar_shirt, pants_base = cv2.split_casualsuit05_into_jacket_and_pants(suit_obj)
+    jacket_outer, collar_shirt = v3.split_casualsuit05_jacket_only(suit_obj, collar_clearance=0.004, rig=rig)
     bpy.data.objects.remove(collar_shirt, do_unlink=True)
-    bpy.data.objects.remove(pants_base, do_unlink=True)
 
     # Refresh clean weights from body_ref onto jacket_outer BEFORE sleeve isolation
-    cv2.bind_multi_bone_gear(jacket_outer, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+    gearkit.bind_multi_bone_weights(jacket_outer, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
 
     # 3. Isolate ONLY the sleeves (upper arm -> cuff) from jacket_outer
     for m in list(jacket_outer.modifiers):
@@ -626,7 +767,6 @@ def build_fp_viktor_arms(char_tex_dir):
             torso_w += sum(dv[idx] for idx in torso_vg_idxs if idx in dv)
         arm_w /= max(1, len(f.verts))
         torso_w /= max(1, len(f.verts))
-        # Strictly keep ONLY sleeve + deltoid faces (ZERO torso skirt / waist pocket flaps!)
         if arm_w < 0.55 or torso_w > 0.30:
             del_faces.append(f)
     if del_faces:
@@ -676,17 +816,31 @@ def build_fp_viktor_arms(char_tex_dir):
     gloves_obj.data.update()
     ensure_canonical_uvmap(gloves_obj)
 
-    # 5. Wire Viktor v2's exact material names (shared in Unity at 0 MB extra VRAM!)
-    mat_jacket = _create_preview_char_mat(
-        "Mat_Char_Survivor_Jacket", char_tex_dir, "T_Char_Viktor_Jacket",
-        base_tint=(1.0, 1.0, 1.0, 1.0), roughness=0.78, uv_scale=1.0,
-    )
-    mat_gloves = _create_preview_char_mat(
-        "Mat_Char_Survivor_Rig", char_tex_dir, "T_Char_CorduraNylon_Slate",
-        base_tint=(0.34, 0.36, 0.39, 1.0), roughness=0.74, uv_scale=3.0,
-    )
-    assign_material(jacket_outer, mat_jacket)
-    assign_material(gloves_obj, mat_gloves)
+    # Tuck hidden glove cuff radially inside sleeve BEFORE joining (since both share 1 material!)
+    _tuck_gloves_obj_cuff(rig, gloves_obj)
+
+    # 5. Remap sleeve & glove UVs identically into Viktor v3's consolidated outfit atlas
+    uv_cache_path = os.path.join(SCRIPT_DIR, "char_v3_viktor_uv_cache.json")
+    uv_transforms = None
+    if os.path.isfile(uv_cache_path):
+        with open(uv_cache_path, "r", encoding="utf-8") as fh:
+            uv_transforms = json.load(fh).get("uvTransforms")
+
+    def _fallback_tf(role):
+        rect = baker._DEFAULT_ATLAS_RECTS[role]
+        pad = 0.004
+        ru0, rv0, ru1, rv1 = rect[0] + pad, rect[1] + pad, rect[2] - pad, rect[3] - pad
+        return {"rect": list(rect), "scale": [ru1 - ru0, rv1 - rv0], "offset": [ru0, rv0]}
+
+    tf_jacket = (uv_transforms or {}).get("jacket") or _fallback_tf("jacket")
+    tf_gloves = (uv_transforms or {}).get("gloves") or _fallback_tf("gloves")
+    _apply_atlas_uv_transform(jacket_outer, tf_jacket)
+    _apply_atlas_uv_transform(gloves_obj, tf_gloves)
+
+    # Single shared Viktor v3 outfit material (0 MB extra VRAM in Unity!)
+    mat_outfit = _create_v3_outfit_material(char_tex_dir, outfit_prefix=outfit_prefix)
+    assign_material(jacket_outer, mat_outfit)
+    assign_material(gloves_obj, mat_outfit)
 
     # Lightly optimize sleeves only if combined tris > 5200
     combined_tris = count_tris([jacket_outer, gloves_obj])
@@ -702,11 +856,11 @@ def build_fp_viktor_arms(char_tex_dir):
             bpy.context.view_layer.objects.active = jacket_outer
             bpy.ops.object.modifier_apply(modifier=dm.name)
 
-    # Join sleeves + gloves into one 2-material SkinnedMesh and transfer clean weights from body_ref
+    # Join sleeves + gloves into one single-material SkinnedMesh and transfer clean weights from body_ref
     arms_obj = join_mesh_objects([jacket_outer, gloves_obj], "FP_Viktor_Arms_Mesh")
     for p in arms_obj.data.polygons:
         p.use_smooth = True
-    cv2.bind_multi_bone_gear(arms_obj, body_ref, rig, smooth_iters=2, smooth_factor=0.30)
+    gearkit.bind_multi_bone_weights(arms_obj, body_ref, rig, smooth_iters=2, smooth_factor=0.30)
 
     # 6. Prune skeleton to FP_Arms_Root + L/R Shoulder -> Arm -> ForeArm -> Hand -> Fingers
     #    and shift origin to shoulder-center (0, 0, 0) so Unity weaponPivot alignment is effortless!
@@ -720,12 +874,10 @@ def build_fp_viktor_arms(char_tex_dir):
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
 
-    # Create clean FP_Arms_Root bone at origin (0, 0, 0)
     root_eb = rig.data.edit_bones.new("FP_Arms_Root")
     root_eb.head = Vector((0.0, 0.0, -0.05))
     root_eb.tail = Vector((0.0, 0.0, 0.05))
 
-    # Reparent LeftShoulder & RightShoulder to FP_Arms_Root, remove all non-arm bones
     for bn in ("mixamorig:LeftShoulder", "mixamorig:RightShoulder"):
         eb = rig.data.edit_bones.get(bn)
         if eb is not None:
@@ -739,7 +891,6 @@ def build_fp_viktor_arms(char_tex_dir):
     for eb in to_remove:
         rig.data.edit_bones.remove(eb)
 
-    # Shift all kept arm bones by -shoulder_center
     for eb in rig.data.edit_bones:
         if eb.name != "FP_Arms_Root":
             eb.head = eb.head + shift
@@ -747,7 +898,6 @@ def build_fp_viktor_arms(char_tex_dir):
 
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    # Shift mesh vertices by exact same delta and purge non-arm vertex groups
     for v in arms_obj.data.vertices:
         v.co += shift
     arms_obj.data.update()
@@ -757,7 +907,6 @@ def build_fp_viktor_arms(char_tex_dir):
         if vg.name not in kept_bone_names:
             arms_obj.vertex_groups.remove(vg)
 
-    # Re-normalize remaining arm weights (assign any stray shoulder-border vert to LeftArm/RightArm)
     l_sh_vg = arms_obj.vertex_groups.get("mixamorig:LeftShoulder") or arms_obj.vertex_groups.new(name="mixamorig:LeftShoulder")
     r_sh_vg = arms_obj.vertex_groups.get("mixamorig:RightShoulder") or arms_obj.vertex_groups.new(name="mixamorig:RightShoulder")
     for v in arms_obj.data.vertices:
@@ -770,7 +919,6 @@ def build_fp_viktor_arms(char_tex_dir):
     bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
     bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
 
-    # Cleanup reference body
     bpy.data.objects.remove(body_ref, do_unlink=True)
 
     tris = count_tris(arms_obj)
@@ -779,7 +927,7 @@ def build_fp_viktor_arms(char_tex_dir):
         "bones": len(rig.data.bones),
         "materials": [m.name for m in arms_obj.data.materials],
     }
-    print(f"[WEAPON V2 CORE] Built FP_Viktor_Arms: {tris} tris, {len(rig.data.bones)} bones, mats={stats['materials']}")
+    print(f"[WEAPON V2 CORE] Built FP_Viktor_Arms (v3 synced): {tris} tris, {len(rig.data.bones)} bones, mats={stats['materials']}")
     return rig, arms_obj, stats
 
 

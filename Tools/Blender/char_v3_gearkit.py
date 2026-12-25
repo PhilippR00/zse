@@ -2154,10 +2154,10 @@ def fit_beanie_to_head(beanie_obj, body_ref, rig):
     b_max_z = max(p.z for p in b_pts)
     b_h = max(0.08, b_max_z - b_min_z)
 
-    target_rim_z = eye_z + 0.028
-    target_crown_z = crown_z + 0.018
-    sx = (head_rx * 1.11) / b_rx
-    sy = (head_ry * 1.09) / b_ry
+    target_rim_z = eye_z + 0.014
+    target_crown_z = crown_z + 0.022
+    sx = (head_rx * 1.15) / b_rx
+    sy = (head_ry * 1.13) / b_ry
     sz = (target_crown_z - target_rim_z) / b_h
 
     # Initial proportional seat
@@ -2184,7 +2184,7 @@ def fit_beanie_to_head(beanie_obj, body_ref, rig):
                 loc_w = mw_b @ loc_cp
         if hit:
             surf_r = (loc_w - skull_center).length
-            min_clear = 0.0042
+            min_clear = 0.0068
             if d_len < surf_r + min_clear:
                 v.co = skull_center + d * (surf_r + min_clear)
     beanie_obj.data.update()
