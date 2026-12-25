@@ -232,14 +232,14 @@ Shader "ZSE/CharacterPBR"
                 half sin1 = sqrt(saturate(1.0h - t1DotH * t1DotH));
                 half sin2 = sqrt(saturate(1.0h - t2DotH * t2DotH));
 
-                half specPrimary = pow(sin1, 48.0h) * smoothstep(-1.0h, 0.0h, t1DotH) * 0.85h;
-                half specSecondary = pow(sin2, 16.0h) * 0.35h;
+                half specPrimary = pow(sin1, 56.0h) * smoothstep(-0.6h, 0.2h, t1DotH) * 0.30h;
+                half specSecondary = pow(sin2, 18.0h) * 0.18h;
 
-                half wrapNdotL = saturate(dot(normalWS, lightDir) * 0.65h + 0.35h);
+                half wrapNdotL = saturate(dot(normalWS, lightDir) * 0.70h + 0.30h);
                 half atten = (half)(light.distanceAttenuation * light.shadowAttenuation);
 
-                half3 warmTint = lerp(half3(1.0h, 0.96h, 0.92h), max(hairAlbedo * 1.6h, half3(0.25h, 0.20h, 0.16h)), 0.55h);
-                half3 aniso = specPrimary * half3(0.95h, 0.94h, 0.92h) + specSecondary * warmTint;
+                half3 hairTint = max(hairAlbedo * 1.45h, half3(0.10h, 0.08h, 0.06h));
+                half3 aniso = specPrimary * lerp(hairTint, half3(0.75h, 0.70h, 0.65h), 0.30h) + specSecondary * hairTint;
                 return light.color * (atten * wrapNdotL * specStrength) * aniso;
             }
 
@@ -288,10 +288,11 @@ Shader "ZSE/CharacterPBR"
                 smoothness = lerp(smoothness, max(smoothness, 0.76h), bloodFactor);
             #elif defined(_CHAR_MODE_HAIR)
                 albedo *= _BaseColor.rgb;
-                half rootShadow = lerp(1.0h - _HairRootShadow, 1.0h, saturate(input.uv.y));
+                half localV = frac(input.uv.y * 2.0h);
+                half rootShadow = lerp(1.0h - _HairRootShadow * 0.55h, 1.0h, saturate(localV));
                 albedo *= rootShadow;
-                metallic = min(metallic, 0.08h);
-                smoothness = min(smoothness, 0.34h);
+                metallic = 0.0h;
+                smoothness = 0.14h;
             #else
                 // Cloth / Outfit mode (default when no mode keyword is enabled)
                 if (_UseZoneMask > 0.5h)
@@ -300,8 +301,13 @@ Shader "ZSE/CharacterPBR"
                     half rW = saturate(zoneMask.r);
                     half gW = saturate(zoneMask.g);
                     half bW = saturate(zoneMask.b);
-                    albedo = lerp(albedo, albedo * _BaseColor.rgb, rW);
-                    albedo = lerp(albedo, albedo * _SecondaryTint.rgb, gW);
+                    half clothLuma = dot(albedo, half3(0.299h, 0.587h, 0.114h));
+                    half baseDelta = saturate(length(half3(1.0h, 1.0h, 1.0h) - _BaseColor.rgb) * 1.65h);
+                    half3 primaryCol = lerp(albedo * _BaseColor.rgb, _BaseColor.rgb * (clothLuma * 2.15h), baseDelta * 0.85h);
+                    half secDelta = saturate(length(half3(1.0h, 1.0h, 1.0h) - _SecondaryTint.rgb) * 1.65h);
+                    half3 secondaryCol = lerp(albedo * _SecondaryTint.rgb, _SecondaryTint.rgb * (clothLuma * 2.15h), secDelta * 0.72h);
+                    albedo = lerp(albedo, primaryCol, rW);
+                    albedo = lerp(albedo, secondaryCol, gW);
                     half patchDetail = lerp(0.72h, 1.18h, saturate(dot(baseSample.rgb, half3(0.299h, 0.587h, 0.114h))));
                     albedo = lerp(albedo, _PatchColor.rgb * patchDetail, bW);
                 }

@@ -482,19 +482,19 @@ public static class CharacterOverhaulBuilder
             detailNormalTexName: "T_Char_Detail_ClothWeave_Normal",
             bumpScale: 0.92f,
             occlusionStrength: 0.78f,
-            detailTiling: 24.0f,
-            detailBumpScale: 0.20f,
-            sheenStrength: 0.34f,
-            sheenColor: new Color(0.76f, 0.74f, 0.70f, 1f),
+            detailTiling: 38.0f,
+            detailBumpScale: 0.08f,
+            sheenStrength: 0.24f,
+            sheenColor: new Color(0.74f, 0.72f, 0.68f, 1f),
             patchColor: new Color(0.90f, 0.66f, 0.24f, 1f));
 
         dict["Mat_Char_V3_Viktor_Hair"] = BuildCharV3Hair(
             "Mat_Char_V3_Viktor_Hair",
             charPbr,
             albedoTexName: "T_Char_V3_Viktor_Hair_Albedo",
-            cutoff: 0.22f,
-            hairSpecStrength: 0.30f,
-            hairRootShadow: 0.35f);
+            cutoff: 0.26f,
+            hairSpecStrength: 0.16f,
+            hairRootShadow: 0.30f);
 
         dict["Mat_Char_V3_Viktor_Eye"] = BuildCharLit(
             "Mat_Char_V3_Viktor_Eye", urpLit, "T_Char_Eye_Viktor",
@@ -967,7 +967,8 @@ public static class CharacterOverhaulBuilder
         importer.animationType = ModelImporterAnimationType.Human;
         importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         importer.skinWeights = ModelImporterSkinWeights.Standard;
-        importer.importAnimation = true;
+        importer.importAnimation = false;
+        importer.humanDescription = new HumanDescription();
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
         importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
 
@@ -2255,7 +2256,8 @@ public static class CharacterOverhaulBuilder
         importer.animationType = ModelImporterAnimationType.Human;
         importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         importer.skinWeights = ModelImporterSkinWeights.Standard;
-        importer.importAnimation = true;
+        importer.importAnimation = false;
+        importer.humanDescription = new HumanDescription();
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
         importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
 
@@ -2564,8 +2566,18 @@ public static class CharacterOverhaulBuilder
         EditorUtility.SetDirty(appearance);
 
         // Tune Hub fill lights so Viktor's face, field jacket, cargo pants, laced boots & backpack read crisply without blown-out skin or crushed blacks
-        UpdateLight("Light_SurvivorFillFront", new Vector3(0.82f, 1.65f, -1.78f), 2.4f, 5.8f, new Color(0.96f, 0.93f, 0.90f, 1f));
-        UpdateLight("Light_SurvivorLowerFill", new Vector3(-0.35f, 0.56f, -1.80f), 6.0f, 5.2f, new Color(0.85f, 0.90f, 0.98f, 1f));
+        UpdateLight("Light_SurvivorFillFront", new Vector3(0.82f, 1.65f, -1.78f), 2.8f, 6.2f, new Color(0.96f, 0.93f, 0.90f, 1f));
+        UpdateLight("Light_SurvivorLowerFill", new Vector3(-0.35f, 0.56f, -1.80f), 5.5f, 5.4f, new Color(0.85f, 0.90f, 0.98f, 1f));
+
+        // Ensure ALL Hub_Bunker lights illuminate CharacterMask (Bit 1) alongside EnvironmentMask (Bit 0)!
+        ZseRenderingLayers.ConfigureAllWorldLightsInActiveScene(null);
+        foreach (Light hubLight in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include))
+        {
+            if (hubLight == null) continue;
+            EditorUtility.SetDirty(hubLight);
+            var urpLightData = hubLight.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
+            if (urpLightData != null) EditorUtility.SetDirty(urpLightData);
+        }
 
         // Wire HubBunkerSceneController references & clean full-body framing for AUSRÜSTUNG / CHARAKTER tabs
         HubBunkerSceneController sceneCtrl = UnityEngine.Object.FindAnyObjectByType<HubBunkerSceneController>();

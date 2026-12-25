@@ -330,6 +330,14 @@ def _paint_head_landmark_attrs(head_obj, rig, stubble_strength=0.45):
 
 def _cycles_bake_image(obj, bake_type, size, samples=16, margin=12, use_clear=True):
     """Runs a Cycles bake on obj's active UV layer and returns (H, W, 4) float32 numpy array."""
+    # Clear stale custom split normals on all scene meshes to prevent Blender 5.0.1 OIIO ustring crash
+    for sc_obj in bpy.data.objects:
+        if sc_obj.type == "MESH" and "custom_normal" in sc_obj.data.attributes:
+            bpy.ops.object.select_all(action="DESELECT")
+            sc_obj.select_set(True)
+            bpy.context.view_layer.objects.active = sc_obj
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+
     scene = bpy.context.scene
     prev_engine = scene.render.engine
     prev_samples = scene.cycles.samples
@@ -1342,6 +1350,12 @@ def compute_beard_boundary_fade_mask(beard_obj, size=512, fade_dist_m=0.013):
         for si in range(len(mesh.materials)):
             mesh.materials[si] = tmp_mat
 
+    if "custom_normal" in beard_obj.data.attributes:
+        bpy.ops.object.select_all(action="DESELECT")
+        beard_obj.select_set(True)
+        bpy.context.view_layer.objects.active = beard_obj
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+
     try:
         arr = _cycles_bake_image(beard_obj, "EMIT", size, samples=4, margin=8)
         return np.clip(arr[:, :, 0], 0.0, 1.0).copy()
@@ -1418,10 +1432,10 @@ def _apply_beard_boundary_and_strands(arr, tint_rgb, boundary_mask=None):
     span = max(0.08, p95 - p10)
     lum_n = np.clip((lum - p10) / span, 0.0, 1.0)
 
-    # ~10-14% subtle lighter warm-ash/silver survival hairs for authentic non-uniform depth!
-    silver_mask = _smoothstep_np(0.76, 0.96, real_fibers * 0.55 + fine_noise * 0.45) * 0.36
-    base_shade = 0.42 + 1.08 * (lum_n * 0.65 + strands * 0.35)
-    ash_rgb = np.array([0.52, 0.48, 0.44], dtype=np.float32)
+    # Subtle weathered ash-brown hair variation (zero silvery blowout in Unity URP linear lighting!)
+    silver_mask = _smoothstep_np(0.84, 0.98, real_fibers * 0.55 + fine_noise * 0.45) * 0.14
+    base_shade = 0.36 + 0.78 * (lum_n * 0.65 + strands * 0.35)
+    ash_rgb = np.array([0.26, 0.22, 0.18], dtype=np.float32)
     for c in range(3):
         col = float(tint_rgb[c]) * base_shade
         col = col * (1.0 - silver_mask) + ash_rgb[c] * silver_mask
@@ -1493,6 +1507,11 @@ def bake_character_hair_atlas_v3(
     }
 
     atlas = np.zeros((size, size, 4), dtype=np.float32)
+    # Pre-fill transparent background with deep dark-brown RGB so Unity mipmaps/bilinear never bleed white halos!
+    atlas[:, :, 0] = 0.12
+    atlas[:, :, 1] = 0.09
+    atlas[:, :, 2] = 0.07
+    atlas[:, :, 3] = 0.0
     quad_meta = {}
 
     for slot, (qx, qy, default_rgb) in quadrants.items():
@@ -1531,6 +1550,12 @@ def bake_character_hair_atlas_v3(
                 shade_bias=0.44 if slot == "eyebrows" else 0.46,
                 is_eyebrow=(slot == "eyebrows"),
             )
+        # Fill transparent pixels inside the card with dark tint RGB (zero white mipmap fringe!)
+        low_a = tinted[:, :, 3] < 0.04
+        if np.any(low_a):
+            tinted[low_a, 0] = float(tint[0]) * 0.65
+            tinted[low_a, 1] = float(tint[1]) * 0.65
+            tinted[low_a, 2] = float(tint[2]) * 0.65
         atlas[qy + gutter_px : qy + gutter_px + inner, qx + gutter_px : qx + gutter_px + inner, :] = tinted
 
         # Remap UVs strictly into inner padded quadrant

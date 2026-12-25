@@ -55,40 +55,40 @@ namespace ZSE.Game.Runtime
                     return new CallsignPreset(
                         0,
                         "Oliv",
-                        new Color(0.62f, 0.68f, 0.48f, 1.0f),
-                        new Color(0.44f, 0.47f, 0.50f, 1.0f),
+                        new Color(0.56f, 0.64f, 0.42f, 1.0f),
+                        new Color(0.42f, 0.45f, 0.49f, 1.0f),
                         new Color(0.898f, 0.663f, 0.235f, 1.0f),
-                        0.16f);
+                        0.14f);
 
                 case 1:
                     // Schieferblau: Steel/Slate-Blue Jacket, Charcoal Pants, Signal-Cyan Patch #44C2E8
                     return new CallsignPreset(
                         1,
                         "Schieferblau",
-                        new Color(0.46f, 0.57f, 0.68f, 1.0f),
-                        new Color(0.36f, 0.38f, 0.41f, 1.0f),
+                        new Color(0.34f, 0.50f, 0.68f, 1.0f),
+                        new Color(0.32f, 0.36f, 0.42f, 1.0f),
                         new Color(0.267f, 0.761f, 0.910f, 1.0f),
-                        0.14f);
+                        0.12f);
 
                 case 2:
                     // Rostbraun: Weathered Rust-Brown Jacket, Khaki-Charcoal Pants, Rescue-Orange/Red Patch #E85B3F
                     return new CallsignPreset(
                         2,
                         "Rostbraun",
-                        new Color(0.72f, 0.47f, 0.36f, 1.0f),
-                        new Color(0.48f, 0.45f, 0.40f, 1.0f),
+                        new Color(0.68f, 0.40f, 0.28f, 1.0f),
+                        new Color(0.44f, 0.40f, 0.35f, 1.0f),
                         new Color(0.910f, 0.357f, 0.247f, 1.0f),
-                        0.22f);
+                        0.18f);
 
                 default:
-                    // Sandgrau: Ash/Sand-Grey Jacket, Olive-Drab Pants, Lime/Sage Tactical Patch #8AD655
+                    // Sandgrau: Warm Desert Sand-Grey Jacket, Olive-Drab Pants, Lime/Sage Tactical Patch #8AD655
                     return new CallsignPreset(
                         3,
                         "Sandgrau",
-                        new Color(0.76f, 0.74f, 0.68f, 1.0f),
-                        new Color(0.48f, 0.51f, 0.41f, 1.0f),
+                        new Color(0.78f, 0.73f, 0.63f, 1.0f),
+                        new Color(0.45f, 0.49f, 0.38f, 1.0f),
                         new Color(0.541f, 0.839f, 0.333f, 1.0f),
-                        0.18f);
+                        0.14f);
             }
         }
 
