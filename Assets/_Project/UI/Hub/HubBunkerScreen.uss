@@ -6066,7 +6066,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-grow: 0;
     flex-shrink: 0;
     min-height: 20px;
-    max-height: 52px;
+    max-height: 64px;
 }
 
 .coop-friends-scroll .unity-scroller--horizontal {
@@ -6106,6 +6106,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-wrap: nowrap;
     align-items: center;
     min-height: 20px;
+    padding-bottom: 1px;
 }
 
 .coop-friends-empty {
@@ -6125,10 +6126,11 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-bottom-color: var(--zse-hairline);
     border-left-color: var(--zse-moss-bright);
     border-radius: var(--zse-radius-sm);
-    padding: 3px 8px;
+    padding: 4px 8px;
     margin-right: 8px;
     margin-bottom: 0;
     min-width: 256px;
+    min-height: 40px;
     flex-shrink: 0;
 }
 
@@ -6139,19 +6141,23 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .coop-friend-meta {
     flex-direction: column;
+    justify-content: center;
     margin-right: 10px;
+    flex-shrink: 0;
 }
 
 .coop-friend-name {
     color: var(--zse-text-primary);
     font-size: 11px;
     -unity-font-style: bold;
+    white-space: nowrap;
 }
 
 .coop-friend-sub {
     color: var(--zse-text-secondary);
     font-size: 10px;
     margin-top: 1px;
+    white-space: nowrap;
 }
 
 .coop-friend-join-btn {
@@ -6204,8 +6210,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .coop-friends-strip-compact .coop-friends-header { margin-bottom: 2px; }
 
 .coop-friends-strip-compact .coop-friends-scroll {
-    min-height: 18px;
-    max-height: 40px;
+    min-height: 20px;
+    max-height: 60px;
     flex-grow: 0;
     flex-shrink: 0;
 }
