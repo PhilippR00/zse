@@ -59,6 +59,7 @@ MonoBehaviour:
   _crewAndSkillsConfigJson: {fileID: 4900000, guid: 49697e996a430c7439562419f26d8795, type: 3}
   _weaponsConfigJson: {fileID: 0}
   _coopRaidConfigJson: {fileID: 0}
+  _zombieAudioConfigJson: {fileID: 0}
   _hubOverlay: {fileID: 6497648629914784959}
   _raidHud: {fileID: 7048325118285128919}
   _inventoryOverlay: {fileID: 0}

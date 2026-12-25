@@ -242,15 +242,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: 5105d9bca7093ba4ea79a7e5305b0854, type: 3}
       propertyPath: m_Size
-      value: 1.7158451
+      value: 1.7301924
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: 5105d9bca7093ba4ea79a7e5305b0854, type: 3}
       propertyPath: m_LocalReferencePoint.x
-      value: -0.00061410666
+      value: -0.00007760525
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: 5105d9bca7093ba4ea79a7e5305b0854, type: 3}
       propertyPath: m_LocalReferencePoint.y
-      value: 0.76723516
+      value: 0.76217806
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: 5105d9bca7093ba4ea79a7e5305b0854, type: 3}
+      propertyPath: m_LocalReferencePoint.z
+      value: 0.04530421
       objectReference: {fileID: 0}
     - target: {fileID: 4742473837712756890, guid: 5105d9bca7093ba4ea79a7e5305b0854, type: 3}
       propertyPath: m_LODs.Array.data[0].screenRelativeHeight
