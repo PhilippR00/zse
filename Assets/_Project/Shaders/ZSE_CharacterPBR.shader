@@ -4,6 +4,7 @@ Shader "ZSE/CharacterPBR"
     {
         [MainTexture] _BaseMap("Albedo (sRGB)", 2D) = "white" {}
         [MainColor] _BaseColor("Base Color", Color) = (1, 1, 1, 1)
+        _AlbedoGain("Albedo Gain", Range(0.5, 4.0)) = 1.0
         [NoScaleOffset] _BumpMap("Normal Map", 2D) = "bump" {}
         _BumpScale("Normal Scale", Range(0.0, 2.0)) = 1.0
         [NoScaleOffset] _MaskMap("MaskMap (R=Metallic, G=AO, B=DirtBloodMask, A=Smoothness)", 2D) = "white" {}
@@ -77,6 +78,7 @@ Shader "ZSE/CharacterPBR"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor;
+            half _AlbedoGain;
             half _BumpScale;
             half _MetallicScale;
             half _SmoothnessScale;
@@ -263,7 +265,7 @@ Shader "ZSE/CharacterPBR"
             #endif
 
                 half4 maskSample = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, input.uv);
-                half3 albedo = baseSample.rgb;
+                half3 albedo = baseSample.rgb * _AlbedoGain;
                 half metallic = saturate(maskSample.r * _MetallicScale);
                 half aoRaw = maskSample.g;
                 half dirtBloodMask = maskSample.b;
@@ -308,7 +310,7 @@ Shader "ZSE/CharacterPBR"
                     half3 secondaryCol = lerp(albedo * _SecondaryTint.rgb, _SecondaryTint.rgb * (clothLuma * 2.15h), secDelta * 0.72h);
                     albedo = lerp(albedo, primaryCol, rW);
                     albedo = lerp(albedo, secondaryCol, gW);
-                    half patchDetail = lerp(0.72h, 1.18h, saturate(dot(baseSample.rgb, half3(0.299h, 0.587h, 0.114h))));
+                    half patchDetail = lerp(0.72h, 1.18h, saturate(dot(baseSample.rgb * _AlbedoGain, half3(0.299h, 0.587h, 0.114h))));
                     albedo = lerp(albedo, _PatchColor.rgb * patchDetail, bW);
                 }
                 else

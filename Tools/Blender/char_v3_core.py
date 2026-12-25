@@ -1467,10 +1467,16 @@ def add_facial_blendshapes_v3(
                 mouth_expr = None
 
         # Extra anatomical lower-jaw/teeth/tongue rotation matching MPFB2 mouth-open amplitude
-        extra_amp = max(0.0, float(jaw_open_scale) - 0.85)
-        open_angle = math.radians(17.5) * float(jaw_open_scale) if mouth_expr is None else math.radians(11.0 * extra_amp + 5.0)
-        rot_mat = Matrix.Rotation(open_angle, 3, "X")
+        # (gentle extra rotation when mouth-open.target.gz already supplies full opening so lips never shear/tear!)
         scream_extra = max(0.0, float(jaw_open_scale) - 1.15)
+        extra_amp = max(0.0, float(jaw_open_scale) - 0.85)
+        if mouth_expr is None:
+            open_angle = math.radians(17.5) * float(jaw_open_scale)
+        elif scream_extra > 0.01:
+            open_angle = math.radians(4.5 + 5.5 * min(0.65, extra_amp))
+        else:
+            open_angle = math.radians(11.0 * extra_amp + 5.0)
+        rot_mat = Matrix.Rotation(open_angle, 3, "X")
 
         for i in range(n_verts):
             p = basis_co[i]
@@ -1482,7 +1488,7 @@ def add_facial_blendshapes_v3(
             if role == "teeth":
                 # Upper teeth stay rigidly at 0.0; lower teeth rotate cleanly with lower jaw behind lip!
                 if p.z < teeth_split_z:
-                    t_ang = math.radians(17.5) * float(jaw_open_scale)
+                    t_ang = math.radians(17.5) * min(1.25, float(jaw_open_scale)) if scream_extra > 0.01 else math.radians(17.5) * float(jaw_open_scale)
                     cand = jaw_pivot + Matrix.Rotation(t_ang, 3, "X") @ (p - jaw_pivot)
                     cand.y += 0.0025
                     sk_jaw.data[i].co = cand
@@ -1492,7 +1498,7 @@ def add_facial_blendshapes_v3(
 
             if role == "tongue":
                 tip_t = max(0.0, min(1.0, ((eye_y + 0.045) - p.y) / 0.060))
-                t_ang = math.radians(13.5 + 4.0 * tip_t) * float(jaw_open_scale)
+                t_ang = math.radians(13.5 + 4.0 * tip_t) * (min(1.22, float(jaw_open_scale)) if scream_extra > 0.01 else float(jaw_open_scale))
                 cand = jaw_pivot + Matrix.Rotation(t_ang, 3, "X") @ (p - jaw_pivot)
                 cand.z += 0.0025 * tip_t
                 sk_jaw.data[i].co = cand
@@ -1503,22 +1509,25 @@ def add_facial_blendshapes_v3(
                 pts_m, kd_m, deltas_m = mouth_expr
                 cand += _sample_idw_delta(kd_m, pts_m, deltas_m, p, k=3, max_dist=0.025)
 
-            # Strict parting line across mouth_z: upper lip stays UP (0.0 or snarls upward), lower lip/chin drops!
+            # Soft parting transition for scream shapes avoids shearing mouth corners while opening the jaw wide
+            part_band = 0.016 if scream_extra > 0.01 else 0.005
+            lat_lo, lat_hi = (0.040, 0.095) if scream_extra > 0.01 else (0.052, 0.090)
             if p.z <= mouth_z + 0.001:
                 t_f = max(0.0, min(1.0, ((jaw_pivot.y - 0.005) - p.y) / max(1e-4, (jaw_pivot.y - 0.005) - (eye_y - 0.012))))
                 w_front = t_f * t_f * (3.0 - 2.0 * t_f)
-                t_part = max(0.0, min(1.0, ((mouth_z + 0.001) - p.z) / 0.005))
+                t_part = max(0.0, min(1.0, ((mouth_z + 0.001) - p.z) / part_band))
                 w_part = t_part * t_part * (3.0 - 2.0 * t_part)
                 w_bot = _smoothstep(head_base_z - 0.075, head_base_z - 0.008, p.z)
-                w_lat = 1.0 - _smoothstep(0.052, 0.090, abs(p.x))
+                w_lat = 1.0 - _smoothstep(lat_lo, lat_hi, abs(p.x))
                 w = w_front * w_part * w_bot * w_lat
                 if w > 1e-4:
                     rotated = jaw_pivot + rot_mat @ (cand - jaw_pivot)
                     cand = cand.lerp(rotated, w)
-            elif scream_extra > 0.02 and p.y < eye_y + 0.012 and p.z <= mouth_z + 0.024 and abs(p.x) < 0.036:
-                # Snarling upper-lip lift on Howler / Runner screams revealing upper incisors!
-                w_up = (1.0 - abs(p.x) / 0.036) * (1.0 - _smoothstep(mouth_z + 0.008, mouth_z + 0.024, p.z))
-                cand.z += 0.0055 * scream_extra * w_up
+            elif scream_extra > 0.02 and p.y < eye_y + 0.012 and p.z <= mouth_z + 0.022 and abs(p.x) < 0.038:
+                # Smooth broad snarl across upper lip (no pinched Cupid's-bow M-peak!)
+                wx = 1.0 - _smoothstep(0.016, 0.038, abs(p.x))
+                wz = 1.0 - _smoothstep(mouth_z + 0.006, mouth_z + 0.022, p.z)
+                cand.z += 0.0032 * scream_extra * wx * wz
 
             sk_jaw.data[i].co = cand
         created_keys["JawOpen"] = sk_jaw

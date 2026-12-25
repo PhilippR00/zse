@@ -640,6 +640,14 @@ public static class CharacterOverhaulBuilder
             string outfitMat = $"Mat_Char_V3_{s}_Outfit";
             string hairMat = $"Mat_Char_V3_{s}_Hair";
 
+            float outfitGain = string.Equals(s, "Riot", StringComparison.OrdinalIgnoreCase) ? 2.55f
+                : (string.Equals(s, "Howler", StringComparison.OrdinalIgnoreCase) ? 1.65f : 2.35f);
+            Color patchColor = string.Equals(s, "Bruiser", StringComparison.OrdinalIgnoreCase)
+                ? new Color(0.76f, 0.56f, 0.18f, 1f)
+                : (string.Equals(s, "Riot", StringComparison.OrdinalIgnoreCase)
+                    ? new Color(0.46f, 0.49f, 0.52f, 1f)
+                    : Color.white);
+
             dict[headMat] = BuildCharV3Skin(
                 headMat,
                 charPbr,
@@ -648,11 +656,12 @@ public static class CharacterOverhaulBuilder
                 maskMapTexName: $"T_Char_V3_{s}_Head_MaskMap",
                 detailNormalTexName: "T_Char_Detail_SkinPores_Normal",
                 bumpScale: 0.72f,
-                occlusionStrength: 0.72f,
+                occlusionStrength: 0.44f,
                 detailTiling: 24.0f,
                 detailBumpScale: 0.10f,
-                sssStrength: 0.16f,
-                sssColor: new Color(0.54f, 0.24f, 0.20f, 1f));
+                sssStrength: 0.18f,
+                sssColor: new Color(0.54f, 0.26f, 0.22f, 1f),
+                albedoGain: 1.48f);
 
             dict[outfitMat] = BuildCharV3Cloth(
                 outfitMat,
@@ -663,20 +672,22 @@ public static class CharacterOverhaulBuilder
                 zoneMaskTexName: $"T_Char_V3_{s}_Outfit_ZoneMask",
                 detailNormalTexName: "T_Char_Detail_ClothWeave_Normal",
                 bumpScale: 0.90f,
-                occlusionStrength: 0.78f,
+                occlusionStrength: 0.48f,
                 detailTiling: 36.0f,
                 detailBumpScale: 0.08f,
-                sheenStrength: 0.22f,
-                sheenColor: new Color(0.68f, 0.66f, 0.62f, 1f),
-                patchColor: Color.white);
+                sheenStrength: 0.26f,
+                sheenColor: new Color(0.72f, 0.70f, 0.66f, 1f),
+                patchColor: patchColor,
+                albedoGain: outfitGain);
 
             dict[hairMat] = BuildCharV3Hair(
                 hairMat,
                 charPbr,
                 albedoTexName: $"T_Char_V3_{s}_Hair_Albedo",
-                cutoff: 0.24f,
-                hairSpecStrength: 0.14f,
-                hairRootShadow: 0.36f);
+                cutoff: 0.20f,
+                hairSpecStrength: 0.22f,
+                hairRootShadow: 0.24f,
+                albedoGain: 1.55f);
         }
 
         // Shared 0-extra-texture-set zombie materials
@@ -3108,7 +3119,8 @@ public static class CharacterOverhaulBuilder
         float detailTiling,
         float detailBumpScale,
         float sssStrength,
-        Color sssColor)
+        Color sssColor,
+        float albedoGain = 1.0f)
     {
         Material mat = LoadOrCreateMaterial(matName, charPbr);
         SetCharacterModeKeyword(mat, "_CHAR_MODE_SKIN");
@@ -3120,6 +3132,7 @@ public static class CharacterOverhaulBuilder
 
         if (albedo != null) mat.SetTexture("_BaseMap", albedo);
         mat.SetColor("_BaseColor", Color.white);
+        mat.SetFloat("_AlbedoGain", albedoGain);
         if (normal != null) mat.SetTexture("_BumpMap", normal);
         mat.SetFloat("_BumpScale", bumpScale);
         if (maskMap != null) mat.SetTexture("_MaskMap", maskMap);
@@ -3157,7 +3170,8 @@ public static class CharacterOverhaulBuilder
         float detailBumpScale,
         float sheenStrength,
         Color sheenColor,
-        Color patchColor)
+        Color patchColor,
+        float albedoGain = 1.0f)
     {
         Material mat = LoadOrCreateMaterial(matName, charPbr);
         SetCharacterModeKeyword(mat, "_CHAR_MODE_CLOTH");
@@ -3170,6 +3184,7 @@ public static class CharacterOverhaulBuilder
 
         if (albedo != null) mat.SetTexture("_BaseMap", albedo);
         mat.SetColor("_BaseColor", Color.white);
+        mat.SetFloat("_AlbedoGain", albedoGain);
         mat.SetColor("_SecondaryTint", Color.white);
         mat.SetColor("_PatchColor", patchColor);
         if (normal != null) mat.SetTexture("_BumpMap", normal);
@@ -3201,7 +3216,8 @@ public static class CharacterOverhaulBuilder
         string albedoTexName,
         float cutoff,
         float hairSpecStrength,
-        float hairRootShadow)
+        float hairRootShadow,
+        float albedoGain = 1.0f)
     {
         Material mat = LoadOrCreateMaterial(matName, charPbr);
         SetCharacterModeKeyword(mat, "_CHAR_MODE_HAIR");
@@ -3209,6 +3225,7 @@ public static class CharacterOverhaulBuilder
         Texture2D albedo = LoadCharTex(albedoTexName);
         if (albedo != null) mat.SetTexture("_BaseMap", albedo);
         mat.SetColor("_BaseColor", Color.white);
+        mat.SetFloat("_AlbedoGain", albedoGain);
         mat.SetTexture("_BumpMap", null);
         mat.SetTexture("_MaskMap", null);
         mat.SetTexture("_DetailBumpMap", null);
@@ -3449,7 +3466,14 @@ public static class CharacterOverhaulBuilder
                 SampleFirstAnimatorFrame(inst);
             }
 
-            // Ensure a clean daylight key light if Map01 happens to be configured dark.
+            // Disable Map01 directional sun during LookDev shots so our front-3/4 key light matches real frontal readability (restored in finally).
+            for (int i = 0; i < sceneLights.Length; i++)
+            {
+                if (sceneLights[i] != null && sceneLights[i].type == LightType.Directional)
+                {
+                    sceneLights[i].enabled = false;
+                }
+            }
             RenderSettings.fog = false;
             Vector3 lineupCenter = new Vector3(anchor.x, anchor.y + 0.96f, anchor.z);
             GameObject dayKeyGo = new GameObject("TempZombiesV3DayKey") { hideFlags = HideFlags.HideAndDontSave };
@@ -3457,9 +3481,9 @@ public static class CharacterOverhaulBuilder
             Light dayKey = dayKeyGo.AddComponent<Light>();
             dayKey.type = LightType.Directional;
             dayKey.color = new Color(1.0f, 0.96f, 0.90f, 1f);
-            dayKey.intensity = 1.55f;
+            dayKey.intensity = 2.05f;
             dayKey.shadows = LightShadows.Soft;
-            dayKeyGo.transform.rotation = Quaternion.Euler(32f, 200f, 0f);
+            dayKeyGo.transform.rotation = Quaternion.Euler(28f, 26f, 0f);
             ZseRenderingLayers.ConfigureLightRenderingLayers(dayKey, ZseRenderingLayers.WorldLightMask);
 
             // Shot 1: zombies_v3_day_lineup.png (1920x1080)
@@ -3485,10 +3509,11 @@ public static class CharacterOverhaulBuilder
             GameObject howlerInst = lineupInsts[5];
             SetBlendShapeWeightAll(howlerInst, "JawOpen", 100f);
             SetBlendShapeWeightAll(howlerInst, "BrowAngry", 65f);
+            ForceRefreshSkinnedMeshes(howlerInst);
             Vector3 howlerHead = GetHeadWorldFocus(howlerInst, 1.52f);
             cam.fieldOfView = 28f;
             cam.transform.position = howlerHead + new Vector3(0.24f, -0.04f, -0.78f);
-            cam.transform.LookAt(howlerHead - Vector3.up * 0.03f, Vector3.up);
+            cam.transform.LookAt(howlerHead - Vector3.up * 0.04f, Vector3.up);
             string shotHowler = Path.Combine(outDir, "zombies_v3_howler_closeup.png");
             RenderVerifyCameraToPng(cam, 1280, 960, shotHowler);
             writtenFiles.Add(shotHowler);
@@ -3503,12 +3528,12 @@ public static class CharacterOverhaulBuilder
             RenderVerifyCameraToPng(cam, 1280, 960, shotCrawler);
             writtenFiles.Add(shotCrawler);
 
-            // Shot 6: zombies_v3_bruiser_closeup.png (1280x960, oil coveralls, torn sleeve, harness & tool belt)
+            // Shot 6: zombies_v3_bruiser_closeup.png (1280x960, head, yellow harness, oil coveralls, torn sleeve & tool belt)
             GameObject bruiserInst = lineupInsts[8];
             Vector3 bruiserPos = bruiserInst.transform.position;
-            cam.fieldOfView = 36f;
-            cam.transform.position = bruiserPos + new Vector3(0.85f, 1.32f, -2.05f);
-            cam.transform.LookAt(bruiserPos + Vector3.up * 1.15f, Vector3.up);
+            cam.fieldOfView = 38f;
+            cam.transform.position = bruiserPos + new Vector3(0.88f, 1.48f, -2.45f);
+            cam.transform.LookAt(bruiserPos + Vector3.up * 1.24f, Vector3.up);
             string shotBruiser = Path.Combine(outDir, "zombies_v3_bruiser_closeup.png");
             RenderVerifyCameraToPng(cam, 1280, 960, shotBruiser);
             writtenFiles.Add(shotBruiser);
@@ -3520,7 +3545,7 @@ public static class CharacterOverhaulBuilder
             }
             dayKey.enabled = false;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.025f, 0.035f, 0.055f, 1f);
+            RenderSettings.ambientLight = new Color(0.032f, 0.045f, 0.072f, 1f);
             RenderSettings.ambientIntensity = 1.0f;
             RenderSettings.skybox = null;
             cam.clearFlags = CameraClearFlags.SolidColor;
@@ -3531,10 +3556,10 @@ public static class CharacterOverhaulBuilder
             Light flash = flashGo.AddComponent<Light>();
             flash.type = LightType.Spot;
             flash.color = new Color(1.0f, 0.96f, 0.88f, 1f);
-            flash.intensity = 65f;
-            flash.range = 28f;
-            flash.spotAngle = 64f;
-            flash.innerSpotAngle = 36f;
+            flash.intensity = 95f;
+            flash.range = 32f;
+            flash.spotAngle = 66f;
+            flash.innerSpotAngle = 38f;
             flash.shadows = LightShadows.Soft;
             ZseRenderingLayers.ConfigureLightRenderingLayers(flash, ZseRenderingLayers.WorldLightMask);
 
@@ -3546,12 +3571,15 @@ public static class CharacterOverhaulBuilder
             RenderVerifyCameraToPng(cam, 1920, 1080, shotNight);
             writtenFiles.Add(shotNight);
 
-            // Restore daylight for Shot 7
+            // Restore daylight for Shot 7 (keep backlit Map01 directional sun disabled while dayKey provides front-3/4 key)
             flash.enabled = false;
             dayKey.enabled = true;
             for (int i = 0; i < sceneLights.Length; i++)
             {
-                if (sceneLights[i] != null) sceneLights[i].enabled = savedLightEnabled[i];
+                if (sceneLights[i] != null && sceneLights[i].type != LightType.Directional)
+                {
+                    sceneLights[i].enabled = savedLightEnabled[i];
+                }
             }
             RenderSettings.ambientMode = savedAmbientMode;
             RenderSettings.ambientLight = savedAmbientLight;
@@ -3585,8 +3613,8 @@ public static class CharacterOverhaulBuilder
                 ZombieSpawnContext.MainPoiCommercial,
                 ZombieSpawnContext.CheckpointOrExfil
             };
-            float[] xOffsets = { -2.2f, -1.32f, -0.44f, 0.44f, 1.32f, 2.2f };
-            float[] zOffsets = { 0.15f, -0.25f, 0.10f, -0.20f, 0.18f, -0.15f };
+            float[] xOffsets = { -2.4f, -1.44f, -0.48f, 0.48f, 1.44f, 2.4f };
+            float[] zOffsets = { 0.45f, 0.25f, 0.42f, 0.28f, 0.46f, 0.26f };
 
             for (int w = 0; w < 6; w++)
             {
@@ -3721,6 +3749,25 @@ public static class CharacterOverhaulBuilder
             {
                 smr.SetBlendShapeWeight(idx, weight);
             }
+        }
+    }
+
+    private static void ForceRefreshSkinnedMeshes(GameObject go)
+    {
+        Animator anim = go.GetComponentInChildren<Animator>(true);
+        if (anim != null && anim.runtimeAnimatorController != null)
+        {
+            anim.Update(0f);
+        }
+
+        SkinnedMeshRenderer[] smrs = go.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        for (int i = 0; i < smrs.Length; i++)
+        {
+            SkinnedMeshRenderer smr = smrs[i];
+            if (smr == null) continue;
+            smr.forceMatrixRecalculationPerRender = true;
+            smr.enabled = false;
+            smr.enabled = true;
         }
     }
 

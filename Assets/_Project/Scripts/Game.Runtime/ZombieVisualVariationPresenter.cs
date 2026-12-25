@@ -369,15 +369,15 @@ namespace ZSE.Game.Runtime
             Color rawSkinTint = ComputeCleanGrittySkinTint(profile.SkinTint, profile.GrimeAmount01, profile.BloodAmount01);
 
             bool isSpecial = profile.Archetype != EnemyArchetype.Walker && profile.Archetype != EnemyArchetype.Runner;
-            float pbrOutfitBlend = isSpecial ? 0.32f : 0.62f;
+            float pbrOutfitBlend = isSpecial ? 0.26f : 0.68f;
             Color pbrUpperTint = Color.Lerp(Color.white, rawUpperTint, pbrOutfitBlend);
             Color pbrLowerTint = Color.Lerp(Color.white, rawLowerTint, pbrOutfitBlend);
-            Color pbrSkinTint = Color.Lerp(Color.white, rawSkinTint, 0.30f);
+            Color pbrSkinTint = Color.Lerp(Color.white, rawSkinTint, 0.24f);
 
-            float skinDirt = Mathf.Clamp01(profile.GrimeAmount01 * 0.65f);
-            float skinBlood = Mathf.Clamp01(profile.BloodAmount01 * 0.75f);
-            float outfitDirt = Mathf.Clamp01(profile.GrimeAmount01 * 0.72f);
-            float outfitBlood = Mathf.Clamp01(profile.BloodAmount01 * 0.68f);
+            float skinDirt = Mathf.Clamp01(profile.GrimeAmount01 * 0.58f);
+            float skinBlood = Mathf.Clamp01(profile.BloodAmount01 * 0.72f);
+            float outfitDirt = Mathf.Clamp01(profile.GrimeAmount01 * 0.62f);
+            float outfitBlood = Mathf.Clamp01(profile.BloodAmount01 * 0.66f);
 
             Color legacyUpperTint = _hasDedicatedArchetypeMesh ? Color.Lerp(Color.white, rawUpperTint, 0.28f) : rawUpperTint;
             Color legacyLowerTint = _hasDedicatedArchetypeMesh ? Color.Lerp(Color.white, rawLowerTint, 0.28f) : rawLowerTint;
@@ -482,24 +482,30 @@ namespace ZSE.Game.Runtime
 
         private static Color ComputeCleanGrittyClothingTint(SimColorRgb baseRgb, float grime01, float blood01, bool isLowerGarment)
         {
-            // Lift slightly above raw mid-dark multipliers so existing PBR albedo maps keep legible fabric variation.
-            float lift = isLowerGarment ? 1.12f : 1.42f;
+            // Keep hue variation distinct while normalizing luminance for ZSE/CharacterPBR's clothLuma * 2.15 zone blend
+            // so tinted Walkers/Runners never collapse into crushed charcoal-black under URP ACES Linear lighting.
+            float r = Mathf.Max(0.01f, baseRgb.R);
+            float g = Mathf.Max(0.01f, baseRgb.G);
+            float b = Mathf.Max(0.01f, baseRgb.B);
+            float maxCh = Mathf.Max(r, Mathf.Max(g, b));
+            float targetPeak = isLowerGarment ? 0.64f : 0.80f;
+            float normScale = targetPeak / maxCh;
             Color col = new Color(
-                Mathf.Clamp(baseRgb.R * lift, 0.18f, 0.94f),
-                Mathf.Clamp(baseRgb.G * lift, 0.18f, 0.94f),
-                Mathf.Clamp(baseRgb.B * lift, 0.18f, 0.94f),
+                Mathf.Clamp(r * normScale, 0.30f, 0.92f),
+                Mathf.Clamp(g * normScale, 0.30f, 0.92f),
+                Mathf.Clamp(b * normScale, 0.30f, 0.92f),
                 1f);
 
             if (isLowerGarment)
             {
-                col = Color.Lerp(col, ZseArtPalette.AsphaltSlate, 0.36f);
+                col = Color.Lerp(col, new Color(0.50f, 0.54f, 0.60f, 1f), 0.28f);
             }
 
-            float grimeMix = Mathf.Clamp01(grime01) * 0.24f;
-            col = Color.Lerp(col, ZseArtPalette.AutumnGroundAmbient, grimeMix);
+            float grimeMix = Mathf.Clamp01(grime01) * 0.14f;
+            col = Color.Lerp(col, new Color(0.54f, 0.48f, 0.42f, 1f), grimeMix);
 
-            float bloodMix = Mathf.Clamp01(blood01) * 0.18f;
-            col = Color.Lerp(col, ZseArtPalette.BloodStainDark, bloodMix);
+            float bloodMix = Mathf.Clamp01(blood01) * 0.14f;
+            col = Color.Lerp(col, new Color(0.58f, 0.20f, 0.18f, 1f), bloodMix);
 
             col.a = 1f;
             return col;
@@ -507,16 +513,21 @@ namespace ZSE.Game.Runtime
 
         private static Color ComputeCleanGrittySkinTint(SimColorRgb skinRgb, float grime01, float blood01)
         {
-            const float skinLift = 1.48f;
+            // Subtle necrotic hue shift centered close to 1.0 (ZSE/CharacterPBR skin multiplies _BaseColor directly).
+            float r = Mathf.Max(0.01f, skinRgb.R);
+            float g = Mathf.Max(0.01f, skinRgb.G);
+            float b = Mathf.Max(0.01f, skinRgb.B);
+            float maxCh = Mathf.Max(r, Mathf.Max(g, b));
+            float normScale = 0.92f / maxCh;
             Color col = new Color(
-                Mathf.Clamp(skinRgb.R * skinLift, 0.38f, 0.92f),
-                Mathf.Clamp(skinRgb.G * skinLift, 0.38f, 0.92f),
-                Mathf.Clamp(skinRgb.B * skinLift, 0.36f, 0.88f),
+                Mathf.Clamp(r * normScale, 0.68f, 0.98f),
+                Mathf.Clamp(g * normScale, 0.68f, 0.98f),
+                Mathf.Clamp(b * normScale, 0.64f, 0.94f),
                 1f);
 
-            col = Color.Lerp(col, ZseArtPalette.ZombieSkinPale, 0.18f);
-            col = Color.Lerp(col, ZseArtPalette.AutumnGroundAmbient, Mathf.Clamp01(grime01) * 0.14f);
-            col = Color.Lerp(col, ZseArtPalette.BloodStainDark, Mathf.Clamp01(blood01) * 0.14f);
+            col = Color.Lerp(col, ZseArtPalette.ZombieSkinPale, 0.14f);
+            col = Color.Lerp(col, new Color(0.70f, 0.64f, 0.58f, 1f), Mathf.Clamp01(grime01) * 0.10f);
+            col = Color.Lerp(col, new Color(0.72f, 0.36f, 0.32f, 1f), Mathf.Clamp01(blood01) * 0.10f);
             col.a = 1f;
             return col;
         }
