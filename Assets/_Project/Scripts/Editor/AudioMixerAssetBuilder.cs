@@ -481,20 +481,22 @@ namespace ZSE.Game.Editor
 
         private static Type ResolveType(string fullName)
         {
-            Type fromEditor = typeof(EditorWindow).Assembly.GetType(fullName, throwOnError: false);
+            Type fromEditorWindow = typeof(EditorWindow).Assembly.GetType(fullName, throwOnError: false);
+            if (fromEditorWindow != null)
+            {
+                return fromEditorWindow;
+            }
+
+            Type fromEditor = typeof(UnityEditor.Editor).Assembly.GetType(fullName, throwOnError: false);
             if (fromEditor != null)
             {
                 return fromEditor;
             }
 
-            Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
-            for (int i = 0; i < assemblies.Length; i++)
+            Type fromCoreModule = Type.GetType(fullName + ", UnityEditor.CoreModule", throwOnError: false);
+            if (fromCoreModule != null)
             {
-                Type found = assemblies[i].GetType(fullName, throwOnError: false);
-                if (found != null)
-                {
-                    return found;
-                }
+                return fromCoreModule;
             }
 
             throw new TypeLoadException($"Could not resolve UnityEditor audio type '{fullName}'.");

@@ -280,6 +280,8 @@ namespace ZSE.Tests.PlayMode
                 "Routed AmbienceAudioSource must not double-scale with Ambient or Master gain.");
 
             // 5. Survival foley heartbeat at hp=0.25 (severity 0.5 -> Lerp(0.34, 0.70, 0.5) = 0.52f).
+            // Tick 1 fires both initial heartbeat and low-HP heavy breath; tick 2 (dt=0.80s > 0.75s pulse interval,
+            // < 1.65s breath interval) isolates a pure heartbeat pulse on SurvivalFoleyAudioSource.
             ambient.SurvivalDirector.Reset();
             ambient.StepDirectorsForTests(
                 deltaSeconds: 0.1f,
@@ -293,7 +295,24 @@ namespace ZSE.Tests.PlayMode
                 usingItemId: null,
                 useDurationSeconds: 0f,
                 useProgress01: 0f);
-            Assert.That(ambient.HeartbeatPlayCount, Is.EqualTo(1));
+            int hbAfterFirst = ambient.HeartbeatPlayCount;
+            int breathAfterFirst = ambient.HeavyBreathPlayCount;
+            Assert.That(hbAfterFirst, Is.GreaterThanOrEqualTo(1));
+
+            ambient.StepDirectorsForTests(
+                deltaSeconds: 0.80f,
+                inRaid: true,
+                isNight: false,
+                isAlive: true,
+                hpRatio01: 0.25f,
+                moveStaminaRatio01: 1f,
+                isSprinting: false,
+                isUsingItem: false,
+                usingItemId: null,
+                useDurationSeconds: 0f,
+                useProgress01: 0f);
+            Assert.That(ambient.HeartbeatPlayCount, Is.EqualTo(hbAfterFirst + 1));
+            Assert.That(ambient.HeavyBreathPlayCount, Is.EqualTo(breathAfterFirst));
             Assert.That(ambient.SurvivalFoleyAudioSource.volume, Is.EqualTo(0.52f).Within(0.005f),
                 "Routed SurvivalFoleyAudioSource must not double-scale with Effects or Master gain.");
 
@@ -417,9 +436,12 @@ namespace ZSE.Tests.PlayMode
             ambient.StopAll();
             ambient.SurvivalDirector.Reset();
 
-            // 1. Low HP (0.25) triggers heartbeat, healing to 0.80 silences immediately.
+            // 1. Low HP (0.25) triggers heartbeat (and low-HP heavy breath on first tick; tick 2 at dt=0.80s
+            // isolates the pure heartbeat pulse clip), healing to 0.80 silences immediately.
             ambient.StepDirectorsForTests(0.1f, true, false, true, hpRatio01: 0.25f, moveStaminaRatio01: 1f, isSprinting: false, false, null, 0f, 0f);
             Assert.That(ambient.HeartbeatPlayCount, Is.GreaterThanOrEqualTo(1));
+            ambient.StepDirectorsForTests(0.80f, true, false, true, hpRatio01: 0.25f, moveStaminaRatio01: 1f, isSprinting: false, false, null, 0f, 0f);
+            Assert.That(ambient.HeartbeatPlayCount, Is.GreaterThanOrEqualTo(2));
             Assert.That(ambient.LastPlayedSurvivalClipName, Does.StartWith("heartbeat_pulse_"));
 
             int hbAfterHeal = ambient.HeartbeatPlayCount;
