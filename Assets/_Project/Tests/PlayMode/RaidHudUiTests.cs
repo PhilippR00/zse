@@ -226,5 +226,81 @@ namespace ZSE.Tests.PlayMode
             Object.Destroy(hudGo);
             Object.Destroy(camGo);
         }
+
+        [UnityTest]
+        public IEnumerator RaidHud_ExtractionBanner_ShowsExtraktionInCountdown_ForQuietAndLoudZones()
+        {
+            var camGo = new GameObject("RaidHudExtractionTestCamera");
+            Camera cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.08f, 0.10f, 0.13f);
+
+            var hudGo = new GameObject("RaidHudExtractionTest");
+            hudGo.SetActive(false);
+
+            PanelRenderer panelRenderer = hudGo.AddComponent<PanelRenderer>();
+#if UNITY_EDITOR
+            panelRenderer.panelSettings = UnityEditor.AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
+            panelRenderer.visualTreeAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(RaidHudUxmlPath);
+            Assert.That(panelRenderer.panelSettings, Is.Not.Null);
+            Assert.That(panelRenderer.visualTreeAsset, Is.Not.Null);
+#endif
+            RaidHudController controller = hudGo.AddComponent<RaidHudController>();
+            hudGo.SetActive(true);
+            yield return null;
+
+            SetPanelRenderer(panelRenderer);
+            simulate.FrameUpdate();
+
+            VisualElement extractionCard = rootVisualElement.Q("extraction-card");
+            Label extractionCountdown = rootVisualElement.Q<Label>("extraction-countdown-value");
+            Assert.That(extractionCard, Is.Not.Null);
+            Assert.That(extractionCountdown, Is.Not.Null);
+
+            // Quiet edge extraction (mirrors Issue #135 screenshot state: 0.3s remaining)
+            controller.SetHudVisible(true);
+            controller.SetExtractionBanner(true, "RUHIGE RAND-EXTRAKTION", isLoud: false, progress01: 0.9625f, remainingSeconds: 0.3);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+
+            Assert.That(controller.IsExtractionVisible, Is.True);
+            Assert.That(controller.CurrentExtractionTitleText, Is.EqualTo("RUHIGE RAND-EXTRAKTION"));
+            Assert.That(controller.CurrentExtractionCountdownText, Is.EqualTo("Extraktion in 0.3s"));
+            Assert.That(extractionCountdown.text, Is.EqualTo("Extraktion in 0.3s"));
+            Assert.That(extractionCard.ClassListContains("extraction-card-loud"), Is.False);
+            Assert.That(extractionCountdown.layout.width, Is.GreaterThan(0f));
+            Assert.That(extractionCountdown.layout.height, Is.GreaterThan(0f));
+            Assert.That(extractionCountdown.worldBound.xMin, Is.GreaterThanOrEqualTo(extractionCard.worldBound.xMin - 1.5f),
+                "Extraktions-Countdown ragt links über die Karte hinaus.");
+            Assert.That(extractionCountdown.worldBound.xMax, Is.LessThanOrEqualTo(extractionCard.worldBound.xMax + 1.5f),
+                "Extraktions-Countdown ragt rechts über die Karte hinaus.");
+            Assert.That(extractionCountdown.worldBound.yMax, Is.LessThanOrEqualTo(extractionCard.worldBound.yMax + 1.5f),
+                "Extraktions-Countdown ragt unten über die Karte hinaus.");
+
+            // Loud early extraction with longer countdown (20.0s)
+            controller.SetExtractionBanner(true, "LAUTE KURZ-EXTRAKTION · ALARM!", isLoud: true, progress01: 0.0f, remainingSeconds: 20.0);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+
+            Assert.That(controller.IsExtractionVisible, Is.True);
+            Assert.That(controller.CurrentExtractionTitleText, Is.EqualTo("LAUTE KURZ-EXTRAKTION · ALARM!"));
+            Assert.That(controller.CurrentExtractionCountdownText, Is.EqualTo("Extraktion in 20.0s"));
+            Assert.That(extractionCard.ClassListContains("extraction-card-loud"), Is.True);
+            Assert.That(extractionCountdown.worldBound.xMax, Is.LessThanOrEqualTo(extractionCard.worldBound.xMax + 1.5f),
+                "Lauter Extraktions-Countdown (20.0s) ragt rechts über die Karte hinaus.");
+
+            // Non-positive and non-finite edge cases clamp cleanly to 0.0s
+            controller.SetExtractionBanner(true, "RUHIGE RAND-EXTRAKTION", isLoud: false, progress01: 1.0f, remainingSeconds: -1.5);
+            simulate.FrameUpdate();
+            Assert.That(controller.CurrentExtractionCountdownText, Is.EqualTo("Extraktion in 0.0s"));
+            Assert.That(RaidHudController.FormatExtractionCountdown(double.NaN), Is.EqualTo("Extraktion in 0.0s"));
+            Assert.That(RaidHudController.FormatExtractionCountdown(double.PositiveInfinity), Is.EqualTo("Extraktion in 0.0s"));
+
+            // Leaving the zone hides the banner
+            controller.SetExtractionBanner(false, string.Empty, isLoud: false, progress01: 0f, remainingSeconds: 0.0);
+            simulate.FrameUpdate();
+            Assert.That(controller.IsExtractionVisible, Is.False);
+
+            Object.Destroy(hudGo);
+            Object.Destroy(camGo);
+        }
     }
 }
