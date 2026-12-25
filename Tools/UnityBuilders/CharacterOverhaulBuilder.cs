@@ -3799,7 +3799,7 @@ public static class CharacterOverhaulBuilder
         Animator anim = raiderInst.GetComponentInChildren<Animator>(true);
         Transform rightHandBone = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
         Transform handAnchor = FindDescendantByName(raiderInst.transform, "Anchor_Hand_R");
-        Transform mountParent = rightHandBone != null ? rightHandBone : handAnchor;
+        Transform mountParent = handAnchor != null ? handAnchor : rightHandBone;
         if (mountParent == null) return;
 
         string chosenPath = primaryResourcePath;
@@ -3814,7 +3814,10 @@ public static class CharacterOverhaulBuilder
         GameObject wInst = UnityEngine.Object.Instantiate(weaponPrefab, mountParent, false);
         wInst.name = "MotionVerifyWeapon";
         string weaponId = ResolveWeaponIdFromResourcePath(chosenPath);
-        RaiderEnemyController.ApplyRoleWeaponHandPose(weaponId, wInst.transform, rightHandBone, handAnchor, isFirearm: true);
+        bool usePistolPose = anim != null &&
+            anim.runtimeAnimatorController != null &&
+            anim.runtimeAnimatorController.name.IndexOf("Firearm", StringComparison.OrdinalIgnoreCase) >= 0;
+        RaiderEnemyController.ApplyRoleWeaponHandPose(weaponId, wInst.transform, rightHandBone, handAnchor, isFirearm: true, usePistolHandPose: usePistolPose);
         Collider[] wCols = wInst.GetComponentsInChildren<Collider>(true);
         for (int c = 0; c < wCols.Length; c++)
         {
@@ -4726,11 +4729,11 @@ public static class CharacterOverhaulBuilder
                 ForceLodZeroOnHierarchy(inst);
                 SampleFirstAnimatorFrame(inst, "Idle_Combat", 0.2f);
 
-                // Equip matching role weapon cleanly via shared RaiderEnemyController.ApplyRoleWeaponHandPose.
+                // Equip matching role weapon cleanly via shared RaiderEnemyController.ApplyRoleWeaponHandPose on Anchor_Hand_R.
                 Animator lookDevAnim = inst.GetComponentInChildren<Animator>(true);
                 Transform rightHandBone = lookDevAnim != null && lookDevAnim.isHuman ? lookDevAnim.GetBoneTransform(HumanBodyBones.RightHand) : null;
                 Transform handAnchor = FindDescendantByName(inst.transform, "Anchor_Hand_R");
-                Transform mountParent = rightHandBone != null ? rightHandBone : handAnchor;
+                Transform mountParent = handAnchor != null ? handAnchor : rightHandBone;
                 GameObject weaponPrefab = Resources.Load<GameObject>(spec.WeaponResourcePath);
                 if (mountParent != null && weaponPrefab != null)
                 {
@@ -4738,7 +4741,13 @@ public static class CharacterOverhaulBuilder
                     wInst.name = $"LookDevWeapon_{spec.Role}";
                     wInst.hideFlags = HideFlags.HideAndDontSave;
                     string weaponId = ResolveWeaponIdFromResourcePath(spec.WeaponResourcePath);
-                    RaiderEnemyController.ApplyRoleWeaponHandPose(weaponId, wInst.transform, rightHandBone, handAnchor, isFirearm: true);
+                    RaiderEnemyController.ApplyRoleWeaponHandPose(
+                        weaponId,
+                        wInst.transform,
+                        rightHandBone,
+                        handAnchor,
+                        isFirearm: true,
+                        usePistolHandPose: spec.Role == RaiderRole.Scout);
                     Collider[] wCols = wInst.GetComponentsInChildren<Collider>(true);
                     for (int c = 0; c < wCols.Length; c++)
                     {

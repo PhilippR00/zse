@@ -3994,7 +3994,7 @@ def build_fm12_gasmask_asset(mats):
     parts.append(_make_lathe(
         "FM12_FilterBand",
         [(0.0426, -0.040), (0.0428, -0.050)],
-        segs=18, axis="Y", mat=mats["armband_amber"], xform=flt_xf, cap_start=False, cap_end=False,
+        segs=18, axis="Y", mat=mats["metal_dark"], xform=flt_xf, cap_start=False, cap_end=False,
     ))
 
     # 5) 5-point rubber head harness straps wrapping behind skull to rear cradle pad
@@ -5766,15 +5766,10 @@ def _separate_material_slot_to_object(src_obj, mat_name_target, new_obj_name):
     if orphans:
         bmesh.ops.delete(bm_src, geom=orphans, context="VERTS")
 
-    # Remap remaining material slots on src_obj without the extracted slot
-    keep_mats = [m for i, m in enumerate(src_obj.data.materials) if i != target_idx]
-    for f in bm_src.faces:
-        if f.material_index > target_idx:
-            f.material_index -= 1
-
+    # Blender's materials.pop(index=target_idx) natively remaps remaining polygon material_index values ONCE!
+    # Do NOT manually decrement f.material_index in bmesh before pop(), or every higher slot double-shifts!
     bm_src.to_mesh(src_obj.data)
     bm_src.free()
-    # Pop ONLY the extracted material slot (NEVER .clear(), which resets all remaining poly material_index to 0!)
     src_obj.data.materials.pop(index=target_idx)
     src_obj.data.update()
     _ensure_canonical_uvmap(src_obj)

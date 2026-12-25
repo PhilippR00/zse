@@ -2919,24 +2919,27 @@ namespace ZSE.Game.Runtime
         }
 
         /// <summary>
-        /// Aligns a <c>WP_*_World</c> weapon instance onto a Humanoid Raider's <see cref="HumanBodyBones.RightHand"/>
-        /// using the calibrated <see cref="WeaponVisualCatalog"/> <c>WorldHandEuler</c> and <c>Anchor_Grip_R</c> offset
-        /// (never stacking against the skewed palm-basis rotation on Raider FBXs' <c>Anchor_Hand_R</c>).
-        /// Shared by runtime <see cref="AttachRoleWeaponModel"/> and Editor look-dev/motion-verify builders.
+        /// Aligns a <c>WP_*_World</c> weapon instance onto a Humanoid Raider's <c>Anchor_Hand_R</c>
+        /// (exact world-aligned <c>Matrix.Identity(4)</c> basis matching Viktor's <c>Char_Survivor_Hub.fbx</c>
+        /// and <see cref="SurvivorAppearanceRig"/>), using <see cref="WeaponVisualCatalog"/> <c>WorldHandEuler</c>
+        /// and <c>Anchor_Grip_R</c> offset.
+        /// When the Raider uses the pistol-pose controller (<c>AC_Raider_Firearm</c>, e.g. Scout holding <c>WP_Smg9mm_World</c>),
+        /// <paramref name="usePistolHandPose"/> selects <c>gun_pistol_9mm</c>'s calibrated wrist Euler so the barrel aims forward.
         /// </summary>
         public static void ApplyRoleWeaponHandPose(
             string weaponId,
             Transform weaponTransform,
             Transform rightHandBone,
             Transform handAnchor,
-            bool isFirearm)
+            bool isFirearm,
+            bool usePistolHandPose = false)
         {
             if (weaponTransform == null)
             {
                 return;
             }
 
-            Transform mountParent = rightHandBone != null ? rightHandBone : handAnchor;
+            Transform mountParent = handAnchor != null ? handAnchor : rightHandBone;
             if (mountParent != null && weaponTransform.parent != mountParent)
             {
                 weaponTransform.SetParent(mountParent, worldPositionStays: false);
@@ -2945,15 +2948,18 @@ namespace ZSE.Game.Runtime
             weaponTransform.localScale = Vector3.one;
 
             WeaponVisualCatalog.Shared.TryGetWeapon(weaponId, out WeaponVisualEntry entry);
-            Vector3 handPos = entry != null ? entry.WorldHandPos : Vector3.zero;
-            if (mountParent != null && handAnchor != null && handAnchor != mountParent)
+            WeaponVisualEntry poseEntry = entry;
+            if (usePistolHandPose && WeaponVisualCatalog.Shared.TryGetWeapon("gun_pistol_9mm", out WeaponVisualEntry pistolEntry))
             {
-                handPos += mountParent.InverseTransformPoint(handAnchor.position);
+                poseEntry = pistolEntry;
             }
 
-            Vector3 handEuler = entry != null && entry.WorldHandEuler.sqrMagnitude > 0.01f
-                ? entry.WorldHandEuler
-                : (isFirearm ? new Vector3(52.0f, 191.9f, 246.3f) : new Vector3(35.1f, 141.9f, 171.3f));
+            Vector3 handPos = entry != null ? entry.WorldHandPos : Vector3.zero;
+            Vector3 handEuler = poseEntry != null && poseEntry.WorldHandEuler.sqrMagnitude > 0.01f
+                ? poseEntry.WorldHandEuler
+                : (isFirearm
+                    ? (usePistolHandPose ? new Vector3(345.7f, 130.1f, 108.7f) : new Vector3(52.0f, 191.9f, 246.3f))
+                    : new Vector3(35.1f, 141.9f, 171.3f));
 
             Quaternion targetRot = Quaternion.Euler(handEuler);
             weaponTransform.localPosition = Vector3.zero;
@@ -3207,11 +3213,17 @@ namespace ZSE.Game.Runtime
                 ? activeAnim.GetBoneTransform(HumanBodyBones.RightHand)
                 : null;
 
-            Transform mountParent = rightHandBone != null ? rightHandBone : handAnchor;
+            Transform mountParent = handAnchor != null ? handAnchor : rightHandBone;
             if (mountParent == null && activeModel != null)
             {
                 mountParent = activeModel.transform;
             }
+
+            bool usePistolHandPose = isFirearm &&
+                (role == RaiderRole.Scout ||
+                 (activeAnim != null &&
+                  activeAnim.runtimeAnimatorController != null &&
+                  activeAnim.runtimeAnimatorController.name.IndexOf("Firearm", StringComparison.OrdinalIgnoreCase) >= 0));
 
             if (_baseFirearmMuzzleAnchor == null && activeModel != null)
             {
@@ -3223,7 +3235,7 @@ namespace ZSE.Game.Runtime
                 string.Equals(_attachedWeaponResourcePath, resPath, StringComparison.Ordinal) &&
                 (mountParent == null || _activeRoleWeaponInstance.transform.IsChildOf(mountParent)))
             {
-                ApplyRoleWeaponHandPose(weaponId, _activeRoleWeaponInstance.transform, rightHandBone, handAnchor, isFirearm);
+                ApplyRoleWeaponHandPose(weaponId, _activeRoleWeaponInstance.transform, rightHandBone, handAnchor, isFirearm, usePistolHandPose);
                 RebindWeaponAnchorsFromInstance(_activeRoleWeaponInstance.transform, isFirearm, activeModel);
                 return;
             }
@@ -3253,7 +3265,7 @@ namespace ZSE.Game.Runtime
 
             GameObject inst = Instantiate(weaponPrefab, mountParent, false);
             inst.name = $"RoleWeapon_{role}";
-            ApplyRoleWeaponHandPose(weaponId, inst.transform, rightHandBone, handAnchor, isFirearm);
+            ApplyRoleWeaponHandPose(weaponId, inst.transform, rightHandBone, handAnchor, isFirearm, usePistolHandPose);
 
             Collider[] weaponCols = inst.GetComponentsInChildren<Collider>(includeInactive: true);
             for (int i = 0; i < weaponCols.Length; i++)

@@ -615,10 +615,10 @@ def extract_masked_head_and_hands_v3(
         if keep_emaciated_ribs and c.y < 0.055 and abs(c.x) <= 0.165 and (spine2_z - 0.04) <= c.z <= (neck_z + 0.02):
             keep_it = True
 
-        # Midriff/waist band for crop-top garments (e.g. RunnerF female_sportsuit01!)
+        # Midriff/waist band for crop-top or heavy forward-bending torso garments (e.g. Bruiser Charge!)
         if not keep_it and keep_midriff:
             hips_z = rig.data.bones["mixamorig:Hips"].head_local.z if "mixamorig:Hips" in rig.data.bones else 0.90
-            if abs(c.x) <= 0.175 and (hips_z - 0.02) <= c.z <= (spine2_z + 0.12):
+            if abs(c.x) <= 0.185 and (hips_z - 0.04) <= c.z <= (spine2_z + 0.12):
                 keep_it = True
 
         if not keep_it and dvert_layer is not None:
@@ -833,48 +833,129 @@ def cut_and_roll_torn_knees_v3(pants_obj, rig, side="both"):
     return pants_obj
 
 
-def tear_sleeve_with_cuff_v3(suit_obj, rig, side="right"):
+def tear_sleeve_with_cuff_v3(suit_obj, rig, side="right", body_ref=None):
     """
-    Trims one sleeve above/around elbow on Bruiser and rolls/frays a jagged torn fabric
-    cuff rim exposing bulky bruised bare arm skin underneath.
+    Trims one sleeve cleanly at mid-upper-arm (~50% shoulder -> elbow) on Bruiser and
+    rolls/frays a clean torn fabric cuff rim exposing bulky bare arm skin underneath.
+    Removes ALL forearm/hand-weighted faces and any detached wrist cuff islands regardless
+    of arm bend or radial distance from the upper-arm axis.
     """
     is_right = (side == "right")
-    arm_bn = "mixamorig:RightArm" if is_right else "mixamorig:LeftArm"
-    fa_bn = "mixamorig:RightForeArm" if is_right else "mixamorig:LeftForeArm"
+    side_pfx = "Right" if is_right else "Left"
+    arm_bn = f"mixamorig:{side_pfx}Arm"
+    fa_bn = f"mixamorig:{side_pfx}ForeArm"
+    ha_bn = f"mixamorig:{side_pfx}Hand"
     if arm_bn not in rig.data.bones or fa_bn not in rig.data.bones:
         return suit_obj
 
     p_sh = Vector(rig.data.bones[arm_bn].head_local)
     p_el = Vector(rig.data.bones[fa_bn].head_local)
+    p_wr = Vector(rig.data.bones[ha_bn].head_local) if ha_bn in rig.data.bones else (p_el + (p_el - p_sh))
+    p_tip = Vector(rig.data.bones[ha_bn].tail_local) if ha_bn in rig.data.bones else (p_wr + (p_wr - p_el) * 0.45)
     axis = p_el - p_sh
     arm_len = max(0.08, axis.length)
     axis_n = axis / arm_len
 
+    def _seg_dist(pt, a, b):
+        ab = b - a
+        l2 = ab.length_squared
+        if l2 < 1e-8:
+            return (pt - a).length
+        t = max(0.0, min(1.0, (pt - a).dot(ab) / l2))
+        return (pt - (a + ab * t)).length
+
+    # Build optional bone-weight lookup from suit_obj or body_ref (catches detached cuffs even when bent off-axis!)
+    lower_vg_names = {fa_bn, ha_bn}
+    lower_suit_idxs = {vg.index for vg in suit_obj.vertex_groups if vg.name in lower_vg_names}
+    kd_body = None
+    body_is_lower = []
+    if body_ref is not None and body_ref.type == "MESH":
+        b_lower_idxs = {vg.index for vg in body_ref.vertex_groups if vg.name in lower_vg_names}
+        if b_lower_idxs:
+            b_verts = body_ref.data.vertices
+            kd_body = KDTree(len(b_verts))
+            for i, bv in enumerate(b_verts):
+                kd_body.insert(bv.co, i)
+                w_low = sum(g.weight for g in bv.groups if g.group in b_lower_idxs)
+                body_is_lower.append(w_low >= 0.22)
+            kd_body.balance()
+
     bm = bmesh.new()
     bm.from_mesh(suit_obj.data)
     bm.verts.ensure_lookup_table()
+    dvert_layer = bm.verts.layers.deform.active
 
     del_faces = []
     for f in bm.faces:
         c = f.calc_center_median()
         if (is_right and c.x > -0.14) or ((not is_right) and c.x < 0.14):
             continue
+
+        # 1) Delete ANY face weighted to ForeArm/Hand (on suit_obj or nearest body_ref vertex)
+        is_lower_bone = False
+        if dvert_layer is not None and lower_suit_idxs:
+            for v in f.verts:
+                dv = v[dvert_layer]
+                if any(gi in dv and dv[gi] >= 0.15 for gi in lower_suit_idxs):
+                    is_lower_bone = True
+                    break
+        if not is_lower_bone and kd_body is not None:
+            for v in f.verts:
+                _loc, b_idx, b_dist = kd_body.find(v.co)
+                if b_dist <= 0.085 and body_is_lower[b_idx]:
+                    is_lower_bone = True
+                    break
+        if not is_lower_bone:
+            # 2) Delete ANY face close to ForeArm -> Hand -> HandTip segment (no rad_dist blindspot!)
+            if _seg_dist(c, p_el, p_wr) <= 0.135 or _seg_dist(c, p_wr, p_tip) <= 0.125:
+                is_lower_bone = True
+
+        if is_lower_bone:
+            del_faces.append(f)
+            continue
+
+        # 3) Organic tear at mid-upper-arm (~0.50 shoulder -> elbow, smooth amplitude, no shoulder sawtooth)
         rel = c - p_sh
         proj = rel.dot(axis_n)
         rad_vec = rel - axis_n * proj
         rad_dist = rad_vec.length
-        if rad_dist > 0.125:
+        if rad_dist > 0.155:
             continue
         ang = math.atan2(rad_vec.z, rad_vec.y)
-        # Jagged organic tear line at mid-upper-arm (~46%..66% shoulder -> elbow)
-        cut_t = 0.56 + 0.09 * math.sin(ang * 3.0 + 0.8) + 0.04 * math.cos(ang * 6.0 - 1.1)
+        cut_t = 0.50 + 0.055 * math.sin(ang * 3.0 + 0.8) + 0.025 * math.cos(ang * 5.0 - 1.1)
         if proj > arm_len * cut_t:
             del_faces.append(f)
 
     if del_faces:
         bmesh.ops.delete(bm, geom=del_faces, context="FACES")
+
+        # 4) Remove any orphaned/detached small sleeve-cuff island remaining past the upper-arm midpoint on torn side
+        bm.verts.ensure_lookup_table()
+        visited = set()
+        extra_del_v = []
+        for v in bm.verts:
+            if v.index in visited:
+                continue
+            comp = []
+            stack = [v]
+            visited.add(v.index)
+            while stack:
+                cur = stack.pop()
+                comp.append(cur)
+                for e in cur.link_edges:
+                    ov = e.other_vert(cur)
+                    if ov.index not in visited:
+                        visited.add(ov.index)
+                        stack.append(ov)
+            if len(comp) < 220:
+                cx = sum(u.co.x for u in comp) / len(comp)
+                if (is_right and cx < -0.26) or ((not is_right) and cx > 0.26):
+                    extra_del_v.extend(comp)
+        if extra_del_v:
+            bmesh.ops.delete(bm, geom=extra_del_v, context="VERTS")
+
         bm.edges.ensure_lookup_table()
-        cut_center = p_sh + axis_n * (arm_len * 0.55)
+        cut_center = p_sh + axis_n * (arm_len * 0.50)
         cuff_edges = []
         for e in bm.edges:
             if len(e.link_faces) != 1:
@@ -885,7 +966,7 @@ def tear_sleeve_with_cuff_v3(suit_obj, rig, side="right"):
             rel = mid - p_sh
             proj = rel.dot(axis_n)
             rad_d = (rel - axis_n * proj).length
-            if arm_len * 0.30 <= proj <= arm_len * 0.90 and rad_d <= 0.135:
+            if arm_len * 0.30 <= proj <= arm_len * 0.78 and rad_d <= 0.145:
                 cuff_edges.append(e)
         _curl_open_boundary_cuff(bm, cuff_edges, cut_center, out_push=0.0022, fold_len=0.0048, thickness=0.0016)
 
@@ -1500,15 +1581,35 @@ def add_facial_blendshapes_v3(
             except FileNotFoundError:
                 mouth_expr = None
 
-        # Measure front neck wall Y so submental vertices NEVER fold backward behind/into the neck!
+        # Measure ACTUAL front neck wall Y (strictly below chin/lips, around neck_z!)
+        neck_z = rig.data.bones["mixamorig:Neck"].head_local.z if "mixamorig:Neck" in rig.data.bones else (head_base_z - 0.10)
         neck_front_pts = [
             basis_co[i].y for i in range(n_verts)
             if vert_role[i] == "head"
-            and (head_base_z - 0.048) <= basis_co[i].z <= (head_base_z - 0.008)
+            and (neck_z - 0.010) <= basis_co[i].z <= (neck_z + 0.032)
             and abs(basis_co[i].x) < 0.036
             and basis_co[i].y < eye_y + 0.065
         ]
-        neck_front_y = min(neck_front_pts) if neck_front_pts else (eye_y + 0.018)
+        neck_front_y = min(neck_front_pts) if neck_front_pts else (eye_y + 0.036)
+        lower_lip_pts = [
+            basis_co[i].y for i in range(n_verts)
+            if vert_role[i] == "head"
+            and (mouth_z - 0.032) <= basis_co[i].z <= (mouth_z + 0.002)
+            and abs(basis_co[i].x) < 0.028
+            and basis_co[i].y < eye_y + 0.025
+        ]
+        lower_lip_y = min(lower_lip_pts) if lower_lip_pts else (eye_y - 0.016)
+        tongue_pts = [basis_co[i] for i in range(n_verts) if vert_role[i] == "tongue"]
+        if tongue_pts:
+            t_max_y = max(tp.y for tp in tongue_pts)
+            t_back = [tp for tp in tongue_pts if tp.y >= t_max_y - 0.016]
+            tongue_root = Vector((
+                sum(tp.x for tp in t_back) / len(t_back),
+                sum(tp.y for tp in t_back) / len(t_back),
+                sum(tp.z for tp in t_back) / len(t_back),
+            ))
+        else:
+            tongue_root = Vector((0.0, eye_y + 0.060, mouth_z - 0.004))
 
         # Single gentle clamped extra jaw rotation when mouth-open.target.gz already supplies full opening
         scream_extra = max(0.0, float(jaw_open_scale) - 1.15)
@@ -1541,21 +1642,28 @@ def add_facial_blendshapes_v3(
                 continue
 
             if role == "tongue":
-                tip_t = max(0.0, min(1.0, ((eye_y + 0.045) - p.y) / 0.060))
-                t_scale = min(1.14, float(jaw_open_scale)) if scream_extra > 0.01 else float(jaw_open_scale)
-                t_ang = math.radians(12.5 + 3.2 * tip_t) * t_scale
-                cand = jaw_pivot + Matrix.Rotation(t_ang, 3, "X") @ (p - jaw_pivot)
-                cand.z += 0.0022 * tip_t
-                cand.y += 0.0020
+                # Shorten around tongue root (0.72x), retract +10mm back (+Y), rotate gently <= 6 deg,
+                # and strictly clamp INSIDE the open screaming oral cavity (never pierces chin/neck!)
+                p_short = tongue_root + (p - tongue_root) * 0.72
+                tip_t = max(0.0, min(1.0, ((tongue_root.y) - p_short.y) / 0.055))
+                t_ang = min(math.radians(6.0), math.radians(4.2 + 1.8 * tip_t) * min(1.0, float(jaw_open_scale)))
+                cand = jaw_pivot + Matrix.Rotation(t_ang, 3, "X") @ (p_short - jaw_pivot)
+                cand.y += 0.010
+                cand.z = max(cand.z, mouth_z - 0.022)
+                cand.y = max(cand.y, lower_lip_y + 0.006)
                 sk_jaw.data[i].co = cand
                 continue
 
             cand = p.copy()
             if mouth_expr is not None:
                 pts_m, kd_m, deltas_m = mouth_expr
-                cand += _sample_idw_delta(kd_m, pts_m, deltas_m, p, k=3, max_dist=0.025)
+                d_m = _sample_idw_delta(kd_m, pts_m, deltas_m, p, k=3, max_dist=0.025)
+                # Softly fade mouth-open delta below chin into front neck so no horizontal shelf/slit forms under chin!
+                if p.z < mouth_z - 0.024:
+                    d_m *= _smoothstep(neck_z + 0.008, mouth_z - 0.024, p.z)
+                cand += d_m
 
-            # Soft parting gated strictly anterior to jaw pivot and ABOVE front neck wall (0 chin/neck tearing!)
+            # Soft parting gated strictly anterior to jaw pivot and smoothly faded across chin -> neck (0 slit/tearing!)
             part_band = 0.014 if scream_extra > 0.01 else 0.006
             lat_lo, lat_hi = (0.036, 0.082) if scream_extra > 0.01 else (0.046, 0.084)
             if p.z <= mouth_z + 0.001 and p.y < jaw_pivot.y - 0.015:
@@ -1563,7 +1671,7 @@ def add_facial_blendshapes_v3(
                 w_front = t_f * t_f * (3.0 - 2.0 * t_f)
                 t_part = max(0.0, min(1.0, ((mouth_z + 0.001) - p.z) / part_band))
                 w_part = t_part * t_part * (3.0 - 2.0 * t_part)
-                w_bot = _smoothstep(head_base_z - 0.028, head_base_z + 0.008, p.z)
+                w_bot = _smoothstep(neck_z + 0.012, mouth_z - 0.012, p.z)
                 w_lat = 1.0 - _smoothstep(lat_lo, lat_hi, abs(p.x))
                 w = w_front * w_part * w_bot * w_lat
                 if w > 1e-4:
@@ -1574,14 +1682,11 @@ def add_facial_blendshapes_v3(
                 wz = 1.0 - _smoothstep(mouth_z + 0.005, mouth_z + 0.020, p.z)
                 cand.z += 0.0026 * scream_extra * wx * wz
 
-            # Clamp submental skin strictly in front of / above front neck wall (eliminates inverted triangles & slit!)
-            if p.z < mouth_z - 0.022 and p.y > eye_y - 0.032 and abs(p.x) < 0.052:
-                max_back_y = neck_front_y - 0.0015
-                if cand.y > max_back_y and p.y <= max_back_y + 0.016:
+            # Prevent submental skin from clipping backward INTO the actual neck wall (never pull chin forward!)
+            if p.z < mouth_z - 0.024 and p.y > eye_y + 0.005 and abs(p.x) < 0.048:
+                max_back_y = neck_front_y - 0.003
+                if cand.y > max_back_y and p.y < max_back_y:
                     cand.y = max_back_y
-                min_drop_z = head_base_z - 0.026
-                if cand.z < min_drop_z and p.z >= min_drop_z - 0.004:
-                    cand.z = min_drop_z
 
             sk_jaw.data[i].co = cand
         created_keys["JawOpen"] = sk_jaw

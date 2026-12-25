@@ -473,15 +473,34 @@ def _v3_decimate_to_tris(obj, target_tris, delimit_uv=False):
             obj.modifiers.remove(m)
     obj.parent = None
     ratio = max(0.06, min(0.99, float(target_tris) / float(cur_tris)))
+    hero_verts = set()
+    if "v3_lod_protect" in obj.data.attributes:
+        _pattr = obj.data.attributes["v3_lod_protect"]
+        if len(_pattr.data) == len(obj.data.vertices):
+            hero_verts = {i for i, d in enumerate(_pattr.data) if int(d.value) > 0}
+    _vg_prot_name = None
+    if hero_verts:
+        _vg_p = obj.vertex_groups.get("_LOD_Protect") or obj.vertex_groups.new(name="_LOD_Protect")
+        _all_i = set(range(len(obj.data.vertices)))
+        _non_p = sorted(_all_i - hero_verts)
+        if _non_p:
+            _vg_p.add(_non_p, 1.0, "REPLACE")
+        _vg_p.add(sorted(hero_verts), 0.02, "REPLACE")
+        _vg_prot_name = _vg_p.name
     dec = obj.modifiers.new("V3_BudgetDecimate", "DECIMATE")
     dec.decimate_type = "COLLAPSE"
     dec.ratio = ratio
     dec.delimit = {"MATERIAL"}
+    if _vg_prot_name is not None:
+        dec.vertex_group = _vg_prot_name
+        dec.vertex_group_factor = 1.0
     dec.use_collapse_triangulate = False
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.modifier_apply(modifier=dec.name)
+    if _vg_prot_name is not None and _vg_prot_name in obj.vertex_groups:
+        obj.vertex_groups.remove(obj.vertex_groups[_vg_prot_name])
     set_smooth(obj, True)
     if obj.data.uv_layers:
         obj.data.uv_layers[0].name = "UVMap"
@@ -1310,7 +1329,8 @@ def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
     # 3. Extract masked head + intact exposed zombie skin regions (hands/forearms/upper-arms/knees/feet/midriff/ribs)
     torn_side = gops.get("tornSleeveSide")
     keep_forearms = bool(gops.get("keepForearms", False))
-    keep_midriff = bool(gops.get("keepMidriff", False))
+    # Bruiser bends steeply forward in Charge: keep waist/belly skin so zero transparent belt gap can ever open!
+    keep_midriff = bool(gops.get("keepMidriff", False)) or (cid == "zombie_bruiser")
     # Short-sleeved zombies keep both upper arms; Bruiser (1 long + 1 torn sleeve) keeps torn side ONLY!
     bare_forearm_side = torn_side if (torn_side and cid == "zombie_bruiser") else None
     bare_upper_side = torn_side if torn_side else ("both" if keep_forearms else None)
@@ -1377,10 +1397,20 @@ def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
             c_obj = v3.split_outfit_islands_v3(c_obj, keep_mode="top_only", rig=rig)
             role, col = "jacket", pal["top"]
             if torn_side and cid == "zombie_bruiser":
-                # Bruiser: 1 real long left sleeve to wrist + 1 cleanly torn right upper-arm sleeve!
-                v3.tear_sleeve_with_cuff_v3(c_obj, rig, side=torn_side)
+                # Bruiser: 1 real long left sleeve to wrist + 1 cleanly torn right upper-arm sleeve (no detached cuff!)
+                v3.tear_sleeve_with_cuff_v3(c_obj, rig, side=torn_side, body_ref=body_ref)
+                # Pull shirt hem -6cm lower over pants waistband so Charge forward bend never opens a gap!
+                hips_z_b = rig.data.bones["mixamorig:Hips"].head_local.z
+                sp1_z_b = rig.data.bones["mixamorig:Spine1"].head_local.z
+                hem_hi = max(hips_z_b + 0.22, sp1_z_b + 0.04)
+                for bv in c_obj.data.vertices:
+                    if abs(bv.co.x) < 0.24 and bv.co.z < hem_hi:
+                        t_hem = max(0.0, min(1.0, (hem_hi - bv.co.z) / 0.16))
+                        bv.co.z -= 0.060 * t_hem
+                c_obj.data.update()
             if gops.get("frayHems"):
-                v3.fray_garment_hem_v3(c_obj, z_max=1.18 * (target_h / 1.80), amplitude=0.013, seed=seed_hash)
+                hem_z_top = (1.12 if cid == "zombie_bruiser" else 1.18) * (target_h / 1.80)
+                v3.fray_garment_hem_v3(c_obj, z_max=hem_z_top, amplitude=0.013, seed=seed_hash)
             _v3_decimate_to_tris(c_obj, 2100)
             suit_ref_obj = c_obj
         elif low == "male_casualsuit06":
@@ -1515,7 +1545,32 @@ def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
     sh_z_z = 0.5 * (rig.data.bones["mixamorig:LeftShoulder"].head_local.z + rig.data.bones["mixamorig:RightShoulder"].head_local.z)
     hips_z_z = rig.data.bones["mixamorig:Hips"].head_local.z
     if cid in ("zombie_walker_female_a", "zombie_crawler", "zombie_runner_female") and _z_jackets:
-        _push_object_outside_obj(_z_jackets[0], head_obj, min_clear=0.0032, z_min=sh_z_z - 0.10, y_max=0.03)
+        # Smoothly blend upper-chest collarbone clearance (zero razor-sharp horizontal Z cliff across bust!)
+        _j_fem = _z_jackets[0]
+        _z_lo_f = sh_z_z - 0.15
+        _z_hi_f = sh_z_z - 0.05
+        _moved_f = 0
+        for _fv in _j_fem.data.vertices:
+            if _fv.co.y > 0.03 or _fv.co.z < _z_lo_f:
+                continue
+            _tf = max(0.0, min(1.0, (_fv.co.z - _z_lo_f) / max(1e-4, _z_hi_f - _z_lo_f)))
+            _wf = _tf * _tf * (3.0 - 2.0 * _tf)
+            _hit, _loc, _nrm, _ = head_obj.closest_point_on_mesh(_fv.co)
+            if _hit and (_fv.co - _loc).dot(_nrm) < 0.0040:
+                _target_co = _loc + _nrm * 0.0040
+                _fv.co = _fv.co.lerp(_target_co, _wf)
+                _moved_f += 1
+        if _moved_f:
+            _j_fem.data.update()
+            print(f"[CHAR V3 CLEAR] Smoothly cleared {_moved_f} collarbone verts on '{_j_fem.name}' (z=[{_z_lo_f:.3f},{_z_hi_f:.3f}])")
+        if cid in ("zombie_walker_female_a", "zombie_runner_female"):
+            # Protect female_casualsuit01 upper-chest panel from collapsing into a sparse horizontal strip!
+            _pa_f = _j_fem.data.attributes.get("v3_lod_protect") or _j_fem.data.attributes.new("v3_lod_protect", "INT", "POINT")
+            _pvals_f = [
+                1 if (_fv.co.y < 0.02 and (sh_z_z - 0.18) <= _fv.co.z <= (sh_z_z + 0.04) and abs(_fv.co.x) < 0.15) else 0
+                for _fv in _j_fem.data.vertices
+            ]
+            _pa_f.data.foreach_set("value", _pvals_f)
     if _z_jackets and _z_pants and cid in ("zombie_walker_male_b", "zombie_runner_female", "zombie_riot", "zombie_bruiser"):
         _push_object_outside_obj(_z_jackets[0], _z_pants[0], min_clear=0.0038, z_max=hips_z_z + 0.16)
     if _z_pants and _z_boots and cid in ("zombie_bruiser", "zombie_riot"):
@@ -1556,24 +1611,45 @@ def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
                         for ro in _h_refs_sh:
                             hit, loc, _, _ = ro.ray_cast(Vector((hv.co.x, hv.co.y, _neck_z_h + 0.08)), Vector((0.0, 0.0, -1.0)))
                             if hit and (_sh_z_h - 0.08) <= loc.z <= (_neck_z_h - 0.018):
-                                best_z = max(best_z, loc.z + 0.009)
+                                best_z = max(best_z, loc.z + 0.010)
                         hv.co.z = min(best_z, _neck_z_h - 0.005)
                     elif hv.co.y < _torso_cy_h:
                         best_y = hv.co.y
                         for ro in _h_refs:
                             hit, loc, _, _ = ro.ray_cast(Vector((hv.co.x, -0.65, hv.co.z)), Vector((0.0, 1.0, 0.0)))
                             if hit and loc.y < _torso_cy_h:
-                                best_y = min(best_y, loc.y - 0.009)
+                                best_y = min(best_y, loc.y - 0.010)
                         hv.co.y = best_y
                     else:
                         best_y = hv.co.y
                         for ro in _h_refs:
                             hit, loc, _, _ = ro.ray_cast(Vector((hv.co.x, 0.65, hv.co.z)), Vector((0.0, -1.0, 0.0)))
                             if hit and loc.y > _torso_cy_h:
-                                best_y = max(best_y, loc.y + 0.009)
+                                best_y = max(best_y, loc.y + 0.010)
                         hv.co.y = best_y
                 harness_obj.data.update()
+                # Note: Do NOT call _push_object_outside_obj (closest_point_on_mesh) on single-sided
+                # male_casualsuit03 — inward/open-collar normals pull WorkHarness straps inside the shirt!
                 gearkit.bind_multi_bone_weights(harness_obj, suit_ref_obj or outfit_objs[0], rig, smooth_iters=3, smooth_factor=0.50)
+                # Strip ALL non-Spine groups so arms/hips NEVER pull or clip WorkHarness straps!
+                _spine_allowed = {"mixamorig:Spine", "mixamorig:Spine1", "mixamorig:Spine2"}
+                for _bn_sp in _spine_allowed:
+                    if _bn_sp not in harness_obj.vertex_groups:
+                        harness_obj.vertex_groups.new(name=_bn_sp)
+                for _vg in list(harness_obj.vertex_groups):
+                    if _vg.name not in _spine_allowed:
+                        harness_obj.vertex_groups.remove(_vg)
+                _sp1_z_h = rig.data.bones["mixamorig:Spine1"].head_local.z
+                _vg_sp1 = harness_obj.vertex_groups["mixamorig:Spine1"]
+                _vg_sp2 = harness_obj.vertex_groups["mixamorig:Spine2"]
+                for _hv in harness_obj.data.vertices:
+                    _ws = [(_g.group, _g.weight) for _g in _hv.groups if _g.weight > 1e-4]
+                    _wsum = sum(w for _, w in _ws)
+                    if _wsum <= 1e-4:
+                        (_vg_sp2 if _hv.co.z >= _sp1_z_h else _vg_sp1).add([_hv.index], 1.0, "REPLACE")
+                    elif abs(_wsum - 1.0) > 1e-3:
+                        for _gi, _gw in _ws:
+                            harness_obj.vertex_groups[_gi].add([_hv.index], _gw / _wsum, "REPLACE")
                 outfit_entries.append({"obj": harness_obj, "role": "harness", "base_rgb": (0.46, 0.33, 0.11)})
                 outfit_objs.append(harness_obj)
         elif gslot == "ZSE_Gear_ToolBelt":
@@ -1617,7 +1693,11 @@ def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
                         bv.co.y = _hips_b.y + (bv.co.y - _hips_b.y) * _sy_req
                     belt_obj.data.update()
                     print(f"[CHAR V3 BELT] Expanded ToolBelt flush outside shirt/pants: sx={_sx_req:.3f} sy={_sy_req:.3f}")
-                gearkit.bind_multi_bone_weights(belt_obj, suit_ref_obj or outfit_objs[0], rig, smooth_iters=3, smooth_factor=0.50)
+                # Lock ToolBelt (belt + pouches + hammer) 100% rigidly to mixamorig:Hips (0 arm/hand/leg warping!)
+                for _mod in list(belt_obj.modifiers):
+                    if _mod.type == "ARMATURE":
+                        belt_obj.modifiers.remove(_mod)
+                bind_rigid_to_bones(belt_obj, rig, [("mixamorig:Hips", 1.0)])
                 outfit_entries.append({"obj": belt_obj, "role": "toolbelt", "base_rgb": (0.24, 0.15, 0.09)})
                 outfit_objs.append(belt_obj)
 
@@ -1633,14 +1713,19 @@ def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
     else:
         _v3_optimize_zombie_skin_tris(head_obj, rig, target_head_tris=head_budget, keep_bare_body=False)
 
-    # Final safety guard: if total LOD0 exceeds lod0_hi, gently trim largest non-face outfit piece
+    # Final safety guard: if total LOD0 exceeds lod0_hi, gently trim largest non-protected outfit piece
     total_est = v3.count_tris(head_obj) + outfit_tris + extra_tris
     if total_est > lod0_hi - 150:
         excess = total_est - (lod0_hi - 450)
-        outfit_by_size = sorted(outfit_objs, key=lambda o: -v3.count_tris(o))
-        for big_o in outfit_by_size:
+        _protected_z_roles = {"toolbelt", "harness"}
+        outfit_by_size = sorted(
+            [e for e in outfit_entries if e["role"] not in _protected_z_roles],
+            key=lambda e: -v3.count_tris(e["obj"]),
+        )
+        for _ent in outfit_by_size:
             if excess <= 0:
                 break
+            big_o = _ent["obj"]
             cur_b = v3.count_tris(big_o)
             if cur_b > 950:
                 trim_to = max(750, cur_b - excess)
@@ -1913,17 +1998,16 @@ def _build_raider_anchors(rig, flashlight_bone, lens_front_pos, include_weapon_t
       - WeaponTipAnchor (child of Anchor_Hand_R, local (0, 0.02, 0.48), Breacher only)
       - Anchor_Flashlight (on Spine2 or Head, strictly forward Blender -Y -> Unity +Z, up +Z -> +Y)
     """
-    bx, by, _bz, palm_center = _compute_hand_palm_hollow(rig)
-    want_fwd = (by * 0.96 - bx * 0.28).normalized()
-    want_up = (bx * 0.96 + by * 0.28).normalized()
-    anc_r = _make_bone_parented_unity_anchor(
-        rig,
-        "Anchor_Hand_R",
-        "mixamorig:RightHand",
-        palm_center + want_up * 0.020 - want_fwd * 0.004,
-        want_up,
-        want_fwd,
-    )
+    rh = rig.data.bones["mixamorig:RightHand"]
+    anc_r = bpy.data.objects.new("Anchor_Hand_R", None)
+    anc_r.empty_display_type = "ARROWS"
+    anc_r.empty_display_size = 0.06
+    bpy.context.collection.objects.link(anc_r)
+    anc_r.parent = rig
+    anc_r.parent_type = "BONE"
+    anc_r.parent_bone = "mixamorig:RightHand"
+    rh_parent_world = (rig.matrix_world @ rh.matrix_local) @ Matrix.Translation((0.0, rh.length, 0.0))
+    anc_r.matrix_basis = rh_parent_world.inverted() @ (Matrix.Translation(Vector(rh.tail_local)) @ Matrix.Identity(4))
 
     lh = rig.data.bones["mixamorig:LeftHand"]
     anc_l = bpy.data.objects.new("Anchor_Hand_L", None)
@@ -2106,12 +2190,12 @@ def _trim_bare_forearm_inside_glove_cuff_v3(head_obj, rig, cuff_in_from_wrist=0.
     print(f"[CHAR V3 WRIST] Trimmed {len(del_f)} bare palm/wrist faces inside glove cuff (<{cuff_in_from_wrist*1000:.0f}mm)")
 
 
-def _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=True):
+def _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=True, keep_front_neck_above=0.035):
     """
     Removes occluded scalp, ears, lower face, lips & chin skin faces strictly inside
     a worn Balaclava while preserving:
       - eye/eyelid/brow aperture ring for Blink + BrowAngry
-      - FULL 360° neck cylinder below neck_z + 0.035 (ZERO white sky gap at collar!)
+      - FULL 360° neck cylinder below neck_z + keep_front_neck_above (ZERO white sky gap at collar!)
       - all bare arm/forearm skin (abs(x) > 0.175)
     """
     eye_l = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
@@ -2127,7 +2211,7 @@ def _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=True):
         if abs(c.x) > 0.175:
             continue
         # Keep full sealed 360-degree neck & collarbone cylinder cleanly down inside shirt/carrier collar!
-        if c.z < neck_z + 0.035:
+        if c.z < neck_z + keep_front_neck_above:
             continue
         in_aperture = (
             abs(c.x) <= 0.068
@@ -2850,13 +2934,17 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
                 v.co = head_c_b + (v.co - head_c_b) * 0.91
         balaclava_obj.data.update()
         _push_object_outside_obj(balaclava_obj, head_obj, min_clear=0.0045, z_max=eye_b.z - 0.012)
+        if cid == "raider_breacher":
+            # Seal lower chin/jaw face flap cleanly forward & -6mm lower so ZERO pink chin strip peeks below FM12!
+            _push_object_outside_obj(balaclava_obj, head_obj, min_clear=0.0065, y_max=eye_b.y + 0.055, z_min=neck_z_b - 0.020, z_max=eye_b.z - 0.045)
         # CRITICAL ORDER: bind weights against FULL UNCULLED head_obj BEFORE culling occluded chin/skin faces!
         gearkit.bind_multi_bone_weights(balaclava_obj, head_obj, rig, smooth_iters=2, smooth_factor=0.45)
         if hood_obj is not None:
             _push_object_outside_obj(hood_obj, head_obj, min_clear=0.0045)
             _push_object_outside_obj(hood_obj, balaclava_obj, min_clear=0.0038)
             gearkit.bind_multi_bone_weights(hood_obj, head_obj, rig, smooth_iters=2, smooth_factor=0.45)
-        _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=True)
+        _keep_nk_front = 0.004 if cid == "raider_breacher" else 0.035
+        _cull_head_skin_inside_balaclava_v3(head_obj, rig, keep_back_neck=True, keep_front_neck_above=_keep_nk_front)
         _ensure_outward_normals_v3(balaclava_obj, lambda p, hc=head_c_b: Vector((0.0, hc.y, min(hc.z, p.z))))
         bal_col = (0.085, 0.098, 0.118) if cid == "raider_breacher" else tuple(pal.get("balaclava", (0.095, 0.10, 0.105)))
         outfit_entries.append({"obj": balaclava_obj, "role": "balaclava", "base_rgb": bal_col})
@@ -3036,12 +3124,22 @@ def build_raider_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
         _v3_decimate_to_tris(gm_obj, 1580)
         eye_y_gm = float(rig.data.bones["mixamorig:LeftEye"].head_local.y)
         eye_z_gm = float(rig.data.bones["mixamorig:LeftEye"].head_local.z)
+        # Seal lower FM12 chin skirt -6mm downward over chin/neck (eliminates pink chin strip under mask!)
+        for _mv in gm_obj.data.vertices:
+            if _mv.co.z < eye_z_gm - 0.068 and _mv.co.y < eye_y_gm + 0.015:
+                _t_chin = max(0.0, min(1.0, ((eye_z_gm - 0.068) - _mv.co.z) / 0.036))
+                _mv.co.z -= 0.006 * _t_chin
+        gm_obj.data.update()
         if hood_obj is not None:
             # Gently push ONLY rear mask head-straps behind skull clear of hood (0% distortion to front mask!)
             _push_object_outside_obj(gm_obj, hood_obj, min_clear=0.0030, y_min=eye_y_gm + 0.045)
         hc_gm = Vector((0.0, eye_y_gm + 0.088, eye_z_gm - 0.015))
         _ensure_outward_normals_v3(gm_obj, lambda p, hc=hc_gm: hc)
-        outfit_entries.append({"obj": gm_obj, "role": "gasmask", "base_rgb": tuple(pal.get("gasmask", (0.09, 0.095, 0.10)))})
+        # Force ALL FM12 hardware/strap/filter-band slots strictly dark gunmetal (zone_rgb=(0,0,0), zero yellow!)
+        gm_zones = {
+            "gearzone_armbandamber": {"base_rgb": (0.14, 0.145, 0.15), "metallic": 0.72, "smoothness": 0.42, "zone_rgb": (0.0, 0.0, 0.0)},
+        }
+        outfit_entries.append({"obj": gm_obj, "role": "gasmask", "base_rgb": tuple(pal.get("gasmask", (0.09, 0.095, 0.10))), "material_zones": gm_zones})
         outfit_objs.append(gm_obj)
         if gm_lens is not None:
             _ensure_outward_normals_v3(gm_lens, lambda p, hc=hc_gm: hc)
