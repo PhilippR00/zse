@@ -465,12 +465,12 @@ public static class CharacterOverhaulBuilder
             normalTexName: "T_Char_V3_Viktor_Head_Normal",
             maskMapTexName: "T_Char_V3_Viktor_Head_MaskMap",
             detailNormalTexName: "T_Char_Detail_SkinPores_Normal",
-            bumpScale: 0.85f,
-            occlusionStrength: 0.65f,
-            detailTiling: 18.0f,
-            detailBumpScale: 0.22f,
-            sssStrength: 0.44f,
-            sssColor: new Color(0.86f, 0.30f, 0.18f, 1f));
+            bumpScale: 0.42f,
+            occlusionStrength: 0.58f,
+            detailTiling: 24.0f,
+            detailBumpScale: 0.09f,
+            sssStrength: 0.48f,
+            sssColor: new Color(0.88f, 0.32f, 0.19f, 1f));
 
         dict["Mat_Char_V3_Viktor_Outfit"] = BuildCharV3Cloth(
             "Mat_Char_V3_Viktor_Outfit",
