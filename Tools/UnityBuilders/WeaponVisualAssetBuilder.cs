@@ -713,7 +713,7 @@ public static class WeaponVisualAssetBuilder
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
         importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
 
-        foreach (string slot in new[] { "Mat_Char_Survivor_Jacket", "Mat_Char_Survivor_Rig" })
+        foreach (string slot in new[] { "Mat_Char_Survivor_Jacket", "Mat_Char_Survivor_Rig", "Mat_Char_V3_Viktor_Outfit" })
         {
             if (charMats.TryGetValue(slot, out Material mat) && mat != null)
             {
@@ -743,6 +743,7 @@ public static class WeaponVisualAssetBuilder
             foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
             {
                 r.shadowCastingMode = ShadowCastingMode.Off;
+                r.renderingLayerMask = ZseRenderingLayers.FirstPersonViewmodelMask;
                 if (r is SkinnedMeshRenderer smr)
                 {
                     smr.updateWhenOffscreen = true;

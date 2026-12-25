@@ -310,6 +310,64 @@ public static class CharacterOverhaulBuilder
             if (importer == null) continue;
 
             string fileName = Path.GetFileNameWithoutExtension(path);
+            bool isDetailNormal =
+                fileName.StartsWith("T_Char_Detail_", StringComparison.OrdinalIgnoreCase) &&
+                fileName.EndsWith("_Normal", StringComparison.OrdinalIgnoreCase);
+            bool isV3 = fileName.StartsWith("T_Char_V3_", StringComparison.OrdinalIgnoreCase);
+            bool isV3Viktor = fileName.StartsWith("T_Char_V3_Viktor_", StringComparison.OrdinalIgnoreCase);
+            bool isV3HairAlbedo = isV3 && fileName.EndsWith("_Hair_Albedo", StringComparison.OrdinalIgnoreCase);
+            bool isV3MaskMap = isV3 && fileName.EndsWith("_MaskMap", StringComparison.OrdinalIgnoreCase);
+            bool isV3ZoneMask = isV3 && fileName.EndsWith("_ZoneMask", StringComparison.OrdinalIgnoreCase);
+            bool isV3Normal = isV3 && fileName.EndsWith("_Normal", StringComparison.OrdinalIgnoreCase);
+            bool isV3Albedo = isV3 && fileName.EndsWith("_Albedo", StringComparison.OrdinalIgnoreCase);
+
+            if (isDetailNormal || isV3HairAlbedo || isV3MaskMap || isV3ZoneMask || isV3Normal || isV3Albedo)
+            {
+                bool v3Dirty = false;
+                TextureImporterType desiredType = (isDetailNormal || isV3Normal)
+                    ? TextureImporterType.NormalMap
+                    : TextureImporterType.Default;
+                bool desiredSrgb = isV3Albedo || isV3HairAlbedo;
+                TextureWrapMode v3Wrap = isDetailNormal ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                TextureImporterCompression desiredCompression = isV3MaskMap
+                    ? TextureImporterCompression.CompressedHQ
+                    : TextureImporterCompression.Compressed;
+                int v3MaxSize = isDetailNormal
+                    ? 256
+                    : (isV3ZoneMask
+                        ? 512
+                        : ((isV3Albedo && isV3Viktor && !isV3HairAlbedo) ? 2048 : 1024));
+
+                if (importer.textureType != desiredType) { importer.textureType = desiredType; v3Dirty = true; }
+                if (importer.sRGBTexture != desiredSrgb) { importer.sRGBTexture = desiredSrgb; v3Dirty = true; }
+                if (importer.wrapMode != v3Wrap) { importer.wrapMode = v3Wrap; v3Dirty = true; }
+                if (importer.textureCompression != desiredCompression) { importer.textureCompression = desiredCompression; v3Dirty = true; }
+                if (importer.maxTextureSize != v3MaxSize) { importer.maxTextureSize = v3MaxSize; v3Dirty = true; }
+
+                if (isV3MaskMap)
+                {
+                    if (importer.alphaSource != TextureImporterAlphaSource.FromInput) { importer.alphaSource = TextureImporterAlphaSource.FromInput; v3Dirty = true; }
+                    if (importer.alphaIsTransparency) { importer.alphaIsTransparency = false; v3Dirty = true; }
+                }
+                else if (isV3HairAlbedo)
+                {
+                    if (importer.alphaSource != TextureImporterAlphaSource.FromInput) { importer.alphaSource = TextureImporterAlphaSource.FromInput; v3Dirty = true; }
+                    if (!importer.alphaIsTransparency) { importer.alphaIsTransparency = true; v3Dirty = true; }
+                    if (importer.anisoLevel != 8) { importer.anisoLevel = 8; v3Dirty = true; }
+                }
+                else if (isDetailNormal || isV3Normal || isV3Albedo)
+                {
+                    if (importer.anisoLevel != 8) { importer.anisoLevel = 8; v3Dirty = true; }
+                }
+
+                if (v3Dirty)
+                {
+                    importer.SaveAndReimport();
+                }
+
+                continue;
+            }
+
             bool isSkinHero = fileName.IndexOf("_Skin", StringComparison.OrdinalIgnoreCase) >= 0;
             bool isEye = fileName.StartsWith("T_Char_Eye_", StringComparison.OrdinalIgnoreCase);
             bool isHairCard = fileName.IndexOf("_Hair", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -329,9 +387,7 @@ public static class CharacterOverhaulBuilder
                                  fileName.StartsWith("T_Char_Zombie_Runner_", StringComparison.OrdinalIgnoreCase) ||
                                  isNewZombieArchetypeV2 ||
                                  isNewRaiderV2 ||
-                                 fileName.StartsWith("T_Char_Zombie_Eyebrow", StringComparison.OrdinalIgnoreCase) ||
-                                 fileName.StartsWith("T_Char_Raider_Firearm_", StringComparison.OrdinalIgnoreCase) ||
-                                 fileName.StartsWith("T_Char_Raider_Melee_", StringComparison.OrdinalIgnoreCase);
+                                 fileName.StartsWith("T_Char_Zombie_Eyebrow", StringComparison.OrdinalIgnoreCase);
             bool isLinearAoOrMs = fileName.EndsWith("_AO", StringComparison.OrdinalIgnoreCase) ||
                                   fileName.EndsWith("_MetallicSmoothness", StringComparison.OrdinalIgnoreCase);
             TextureWrapMode desiredWrap = (isSkinHero || isEye || isHairCard || isBakedCharUv)
@@ -396,10 +452,55 @@ public static class CharacterOverhaulBuilder
     {
         Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
         if (urpLit == null) throw new Exception("URP Lit shader not found.");
+        Shader charPbr = Shader.Find("ZSE/CharacterPBR");
+        if (charPbr == null) throw new Exception("ZSE/CharacterPBR shader not found.");
 
         var dict = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
 
-        // Calibrated for URP Linear HDR + ACES Tonemapping in moody Bunker lighting (natural weathered skin, no pale blow-out)
+        // Character Pipeline v3 (Viktor Pilot): ZSE/CharacterPBR Skin / Cloth / Hair + glossy Eye
+        dict["Mat_Char_V3_Viktor_Head"] = BuildCharV3Skin(
+            "Mat_Char_V3_Viktor_Head",
+            charPbr,
+            albedoTexName: "T_Char_V3_Viktor_Head_Albedo",
+            normalTexName: "T_Char_V3_Viktor_Head_Normal",
+            maskMapTexName: "T_Char_V3_Viktor_Head_MaskMap",
+            detailNormalTexName: "T_Char_Detail_SkinPores_Normal",
+            bumpScale: 0.42f,
+            occlusionStrength: 0.58f,
+            detailTiling: 24.0f,
+            detailBumpScale: 0.09f,
+            sssStrength: 0.48f,
+            sssColor: new Color(0.88f, 0.32f, 0.19f, 1f));
+
+        dict["Mat_Char_V3_Viktor_Outfit"] = BuildCharV3Cloth(
+            "Mat_Char_V3_Viktor_Outfit",
+            charPbr,
+            albedoTexName: "T_Char_V3_Viktor_Outfit_Albedo",
+            normalTexName: "T_Char_V3_Viktor_Outfit_Normal",
+            maskMapTexName: "T_Char_V3_Viktor_Outfit_MaskMap",
+            zoneMaskTexName: "T_Char_V3_Viktor_Outfit_ZoneMask",
+            detailNormalTexName: "T_Char_Detail_ClothWeave_Normal",
+            bumpScale: 0.92f,
+            occlusionStrength: 0.78f,
+            detailTiling: 38.0f,
+            detailBumpScale: 0.08f,
+            sheenStrength: 0.24f,
+            sheenColor: new Color(0.74f, 0.72f, 0.68f, 1f),
+            patchColor: new Color(0.90f, 0.66f, 0.24f, 1f));
+
+        dict["Mat_Char_V3_Viktor_Hair"] = BuildCharV3Hair(
+            "Mat_Char_V3_Viktor_Hair",
+            charPbr,
+            albedoTexName: "T_Char_V3_Viktor_Hair_Albedo",
+            cutoff: 0.26f,
+            hairSpecStrength: 0.16f,
+            hairRootShadow: 0.30f);
+
+        dict["Mat_Char_V3_Viktor_Eye"] = BuildCharLit(
+            "Mat_Char_V3_Viktor_Eye", urpLit, "T_Char_Eye_Viktor",
+            Color.white, metallic: 0.0f, smoothness: 0.92f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.0f);
+
+        // Calibrated legacy Survivor materials retained for fallback weapons & backwards compatibility
         dict["Mat_Char_Survivor_Skin"] = BuildCharLit(
             "Mat_Char_Survivor_Skin", urpLit, "T_Char_Survivor_Skin",
             new Color(0.82f, 0.75f, 0.70f, 1f), metallic: 0.0f, smoothness: 0.16f, bumpScale: 0.28f, Vector2.one, occlusionStrength: 0.45f);
@@ -668,7 +769,7 @@ public static class CharacterOverhaulBuilder
         dict["Mat_Char_Raider_Scout_Jacket"] = BuildCharLitCustomMaps(
             "Mat_Char_Raider_Scout_Jacket", urpLit,
             "T_Char_Raider_Scout_Jacket_Albedo",
-            "T_Char_Raider_Firearm_Parka_Normal",
+            "T_Char_WaxedCanvas_Olive_Normal",
             "T_Char_Raider_Scout_Jacket_AO",
             null,
             Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.80f, Vector2.one, occlusionStrength: 0.68f);
@@ -676,7 +777,7 @@ public static class CharacterOverhaulBuilder
         dict["Mat_Char_Raider_Scout_Pants"] = BuildCharLitCustomMaps(
             "Mat_Char_Raider_Scout_Pants", urpLit,
             "T_Char_Raider_Scout_Pants_Albedo",
-            "T_Char_Raider_Firearm_Pants_Normal",
+            "T_Char_RipstopCargo_Slate_Normal",
             "T_Char_Raider_Scout_Pants_AO",
             null,
             Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
@@ -701,7 +802,7 @@ public static class CharacterOverhaulBuilder
         dict["Mat_Char_Raider_Breacher_Hoodie"] = BuildCharLitCustomMaps(
             "Mat_Char_Raider_Breacher_Hoodie", urpLit,
             "T_Char_Raider_Breacher_Hoodie_Albedo",
-            "T_Char_Raider_Melee_Hoodie_Normal",
+            "T_Char_RipstopCargo_Slate_Normal",
             "T_Char_Raider_Breacher_Hoodie_AO",
             null,
             Color.white, metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.78f, Vector2.one, occlusionStrength: 0.68f);
@@ -709,7 +810,7 @@ public static class CharacterOverhaulBuilder
         dict["Mat_Char_Raider_Breacher_Pants"] = BuildCharLitCustomMaps(
             "Mat_Char_Raider_Breacher_Pants", urpLit,
             "T_Char_Raider_Breacher_Pants_Albedo",
-            "T_Char_Raider_Melee_Pants_Normal",
+            "T_Char_RipstopCargo_Slate_Normal",
             "T_Char_Raider_Breacher_Pants_AO",
             null,
             Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
@@ -726,7 +827,7 @@ public static class CharacterOverhaulBuilder
         dict["Mat_Char_Raider_Marksman_Parka"] = BuildCharLitCustomMaps(
             "Mat_Char_Raider_Marksman_Parka", urpLit,
             "T_Char_Raider_Marksman_Parka_Albedo",
-            "T_Char_Raider_Firearm_Parka_Normal",
+            "T_Char_WaxedCanvas_Olive_Normal",
             "T_Char_Raider_Marksman_Parka_AO",
             null,
             Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.80f, Vector2.one, occlusionStrength: 0.68f);
@@ -734,7 +835,7 @@ public static class CharacterOverhaulBuilder
         dict["Mat_Char_Raider_Marksman_Pants"] = BuildCharLitCustomMaps(
             "Mat_Char_Raider_Marksman_Pants", urpLit,
             "T_Char_Raider_Marksman_Pants_Albedo",
-            "T_Char_Raider_Firearm_Pants_Normal",
+            "T_Char_RipstopCargo_Slate_Normal",
             "T_Char_Raider_Marksman_Pants_AO",
             null,
             Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
@@ -759,7 +860,7 @@ public static class CharacterOverhaulBuilder
         dict["Mat_Char_Raider_Leader_Jacket"] = BuildCharLitCustomMaps(
             "Mat_Char_Raider_Leader_Jacket", urpLit,
             "T_Char_Raider_Leader_Jacket_Albedo",
-            "T_Char_Raider_Firearm_Parka_Normal",
+            "T_Char_WaxedCanvas_Olive_Normal",
             "T_Char_Raider_Leader_Jacket_AO",
             null,
             Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.80f, Vector2.one, occlusionStrength: 0.68f);
@@ -767,7 +868,7 @@ public static class CharacterOverhaulBuilder
         dict["Mat_Char_Raider_Leader_Pants"] = BuildCharLitCustomMaps(
             "Mat_Char_Raider_Leader_Pants", urpLit,
             "T_Char_Raider_Leader_Pants_Albedo",
-            "T_Char_Raider_Firearm_Pants_Normal",
+            "T_Char_RipstopCargo_Slate_Normal",
             "T_Char_Raider_Leader_Pants_AO",
             null,
             Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
@@ -796,40 +897,34 @@ public static class CharacterOverhaulBuilder
             null,
             Color.white, metallic: 0.0f, smoothness: 0.24f, bumpScale: 0.66f, Vector2.one, occlusionStrength: 0.70f);
 
-        // Shared legacy-named Raider materials (guarded so missing legacy _Firearm/_Melee maps never throw)
-        bool hasOldFirearmParka = LoadCharTex("T_Char_Raider_Firearm_Parka_Albedo") != null;
-        dict["Mat_Char_Raider_Firearm_Parka"] = hasOldFirearmParka
-            ? BuildCharLit("Mat_Char_Raider_Firearm_Parka", urpLit, "T_Char_Raider_Firearm_Parka", Color.white, 0.0f, 0.22f, 0.80f, Vector2.one, 0.68f)
-            : BuildCharLit("Mat_Char_Raider_Firearm_Parka", urpLit, "T_Char_WaxedCanvas_Olive", Color.white, 0.0f, 0.22f, 0.75f, new Vector2(2.4f, 2.4f), 0.65f);
+        // Shared legacy-named Raider materials mapped directly onto active shared PBR textures
+        dict["Mat_Char_Raider_Firearm_Parka"] = BuildCharLit(
+            "Mat_Char_Raider_Firearm_Parka", urpLit, "T_Char_WaxedCanvas_Olive",
+            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.75f, new Vector2(2.4f, 2.4f), occlusionStrength: 0.65f);
 
-        bool hasOldFirearmPants = LoadCharTex("T_Char_Raider_Firearm_Pants_Albedo") != null;
-        dict["Mat_Char_Raider_Firearm_Pants"] = hasOldFirearmPants
-            ? BuildCharLit("Mat_Char_Raider_Firearm_Pants", urpLit, "T_Char_Raider_Firearm_Pants", Color.white, 0.0f, 0.18f, 0.75f, Vector2.one, 0.65f)
-            : BuildCharLit("Mat_Char_Raider_Firearm_Pants", urpLit, "T_Char_RipstopCargo_Slate", Color.white, 0.0f, 0.18f, 0.68f, new Vector2(2.6f, 2.6f), 0.60f);
+        dict["Mat_Char_Raider_Firearm_Pants"] = BuildCharLit(
+            "Mat_Char_Raider_Firearm_Pants", urpLit, "T_Char_RipstopCargo_Slate",
+            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.68f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.60f);
 
-        bool hasOldFirearmVest = LoadCharTex("T_Char_Raider_Firearm_Vest_Albedo") != null;
-        dict["Mat_Char_Raider_Firearm_Rig"] = hasOldFirearmVest
-            ? BuildCharLit("Mat_Char_Raider_Firearm_Rig", urpLit, "T_Char_Raider_Firearm_Vest", Color.white, 0.04f, 0.28f, 0.0f, Vector2.one, 0.70f)
-            : BuildCharLit("Mat_Char_Raider_Firearm_Rig", urpLit, "T_Char_CorduraNylon_Slate", Color.white, 0.04f, 0.28f, 0.65f, new Vector2(3.0f, 3.0f), 0.65f);
+        dict["Mat_Char_Raider_Firearm_Rig"] = BuildCharLit(
+            "Mat_Char_Raider_Firearm_Rig", urpLit, "T_Char_CorduraNylon_Slate",
+            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.65f, new Vector2(3.0f, 3.0f), occlusionStrength: 0.65f);
 
-        bool hasOldMeleeHoodie = LoadCharTex("T_Char_Raider_Melee_Hoodie_Albedo") != null;
-        dict["Mat_Char_Raider_Melee_Hoodie"] = hasOldMeleeHoodie
-            ? BuildCharLit("Mat_Char_Raider_Melee_Hoodie", urpLit, "T_Char_Raider_Melee_Hoodie", Color.white, 0.0f, 0.20f, 0.78f, Vector2.one, 0.68f)
-            : BuildCharLit("Mat_Char_Raider_Melee_Hoodie", urpLit, "T_Char_RipstopCargo_Slate", new Color(0.36f, 0.42f, 0.48f, 1f), 0.0f, 0.20f, 0.72f, new Vector2(2.6f, 2.6f), 0.65f);
+        dict["Mat_Char_Raider_Melee_Hoodie"] = BuildCharLit(
+            "Mat_Char_Raider_Melee_Hoodie", urpLit, "T_Char_RipstopCargo_Slate",
+            new Color(0.36f, 0.42f, 0.48f, 1f), metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.72f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.65f);
 
         dict["Mat_Char_Raider_Melee_Hood"] = BuildCharLit(
             "Mat_Char_Raider_Melee_Hood", urpLit, "T_Char_RipstopCargo_Slate",
             new Color(0.36f, 0.42f, 0.48f, 1f), metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.72f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.65f);
 
-        bool hasOldMeleePants = LoadCharTex("T_Char_Raider_Melee_Pants_Albedo") != null;
-        dict["Mat_Char_Raider_Melee_Pants"] = hasOldMeleePants
-            ? BuildCharLit("Mat_Char_Raider_Melee_Pants", urpLit, "T_Char_Raider_Melee_Pants", Color.white, 0.0f, 0.18f, 0.75f, Vector2.one, 0.65f)
-            : BuildCharLit("Mat_Char_Raider_Melee_Pants", urpLit, "T_Char_RipstopCargo_Slate", Color.white, 0.0f, 0.18f, 0.68f, new Vector2(2.6f, 2.6f), 0.60f);
+        dict["Mat_Char_Raider_Melee_Pants"] = BuildCharLit(
+            "Mat_Char_Raider_Melee_Pants", urpLit, "T_Char_RipstopCargo_Slate",
+            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.68f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.60f);
 
-        bool hasOldMeleeVest = LoadCharTex("T_Char_Raider_Melee_Vest_Albedo") != null;
-        dict["Mat_Char_Raider_Melee_Rig"] = hasOldMeleeVest
-            ? BuildCharLit("Mat_Char_Raider_Melee_Rig", urpLit, "T_Char_Raider_Melee_Vest", Color.white, 0.04f, 0.28f, 0.0f, Vector2.one, 0.70f)
-            : BuildCharLit("Mat_Char_Raider_Melee_Rig", urpLit, "T_Char_CorduraNylon_Slate", Color.white, 0.04f, 0.28f, 0.65f, new Vector2(3.0f, 3.0f), 0.65f);
+        dict["Mat_Char_Raider_Melee_Rig"] = BuildCharLit(
+            "Mat_Char_Raider_Melee_Rig", urpLit, "T_Char_CorduraNylon_Slate",
+            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.65f, new Vector2(3.0f, 3.0f), occlusionStrength: 0.65f);
 
         dict["Mat_Char_Raider_Collar"] = BuildCharLit(
             "Mat_Char_Raider_Collar", urpLit, "T_Char_CorduraNylon_Slate",
@@ -843,15 +938,13 @@ public static class CharacterOverhaulBuilder
             "Mat_Char_Raider_Rig", urpLit, "T_Char_CorduraNylon_Slate",
             new Color(0.60f, 0.64f, 0.68f, 1f), metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.74f, new Vector2(3.0f, 3.0f), occlusionStrength: 0.64f);
 
-        bool hasMaskTex = LoadCharTex("T_Char_Raider_Firearm_Mask_Albedo") != null;
-        dict["Mat_Char_Raider_Mask"] = hasMaskTex
-            ? BuildCharLit("Mat_Char_Raider_Mask", urpLit, "T_Char_Raider_Firearm_Mask", Color.white, 0.0f, 0.14f, 0.72f, Vector2.one, 0.65f)
-            : BuildCharLit("Mat_Char_Raider_Mask", urpLit, "T_Char_CorduraNylon_Slate", new Color(0.18f, 0.19f, 0.21f, 1f), 0.0f, 0.18f, 0.55f, new Vector2(3.0f, 3.0f), 0.65f);
+        dict["Mat_Char_Raider_Mask"] = BuildCharLit(
+            "Mat_Char_Raider_Mask", urpLit, "T_Char_CorduraNylon_Slate",
+            new Color(0.18f, 0.19f, 0.21f, 1f), metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.55f, new Vector2(3.0f, 3.0f), occlusionStrength: 0.65f);
 
-        bool hasBandanaTex = LoadCharTex("T_Char_Raider_Melee_Bandana_Albedo") != null;
-        dict["Mat_Char_Raider_Bandana"] = hasBandanaTex
-            ? BuildCharLit("Mat_Char_Raider_Bandana", urpLit, "T_Char_Raider_Melee_Bandana", Color.white, 0.05f, 0.32f, 0.0f, Vector2.one, 0.68f)
-            : BuildCharLit("Mat_Char_Raider_Bandana", urpLit, "T_Char_RipstopCargo_Slate", new Color(0.32f, 0.20f, 0.18f, 1f), 0.02f, 0.22f, 0.55f, new Vector2(2.6f, 2.6f), 0.65f);
+        dict["Mat_Char_Raider_Bandana"] = BuildCharLit(
+            "Mat_Char_Raider_Bandana", urpLit, "T_Char_RipstopCargo_Slate",
+            new Color(0.32f, 0.20f, 0.18f, 1f), metallic: 0.02f, smoothness: 0.22f, bumpScale: 0.55f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.65f);
 
         dict["Mat_Char_Raider_Visor"] = BuildCharSolid(
             "Mat_Char_Raider_Visor", urpLit, new Color(0.06f, 0.07f, 0.09f, 1f), metallic: 0.18f, smoothness: 0.78f);
@@ -874,7 +967,8 @@ public static class CharacterOverhaulBuilder
         importer.animationType = ModelImporterAnimationType.Human;
         importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         importer.skinWeights = ModelImporterSkinWeights.Standard;
-        importer.importAnimation = true;
+        importer.importAnimation = false;
+        importer.humanDescription = new HumanDescription();
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
         importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
 
@@ -1587,6 +1681,7 @@ public static class CharacterOverhaulBuilder
             }
 
             EnableSkinnedMeshOffscreenUpdates(modelInst);
+            ConfigureCharacterLodGroup(modelInst);
             ZseRenderingLayers.ApplyRendererLayerMask(modelInst.transform, ZseRenderingLayers.CharacterMask);
 
             Animator anim = modelInst.GetComponent<Animator>() ?? modelInst.GetComponentInChildren<Animator>(true);
@@ -1710,6 +1805,7 @@ public static class CharacterOverhaulBuilder
             ApplyCharMaterials(modelInst, charMats);
             ApplyCompressedUnderVestBlendShape(modelInst);
             EnableSkinnedMeshOffscreenUpdates(modelInst);
+            ConfigureCharacterLodGroup(modelInst);
             ZseRenderingLayers.ApplyRendererLayerMask(modelInst.transform, ZseRenderingLayers.CharacterMask);
 
             Animator anim = modelInst.GetComponent<Animator>() ?? modelInst.GetComponentInChildren<Animator>(true);
@@ -1832,6 +1928,7 @@ public static class CharacterOverhaulBuilder
             ApplyCharMaterials(firearmInst, charMats);
             ApplyCompressedUnderVestBlendShape(firearmInst);
             EnableSkinnedMeshOffscreenUpdates(firearmInst);
+            ConfigureCharacterLodGroup(firearmInst);
             ZseRenderingLayers.ApplyRendererLayerMask(firearmInst.transform, ZseRenderingLayers.CharacterMask);
 
             Animator firearmAnim = firearmInst.GetComponent<Animator>() ?? firearmInst.GetComponentInChildren<Animator>(true);
@@ -1849,6 +1946,7 @@ public static class CharacterOverhaulBuilder
             ApplyCharMaterials(meleeInst, charMats);
             ApplyCompressedUnderVestBlendShape(meleeInst);
             EnableSkinnedMeshOffscreenUpdates(meleeInst);
+            ConfigureCharacterLodGroup(meleeInst);
             ZseRenderingLayers.ApplyRendererLayerMask(meleeInst.transform, ZseRenderingLayers.CharacterMask);
 
             Animator meleeAnim = meleeInst.GetComponent<Animator>() ?? meleeInst.GetComponentInChildren<Animator>(true);
@@ -2158,7 +2256,8 @@ public static class CharacterOverhaulBuilder
         importer.animationType = ModelImporterAnimationType.Human;
         importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         importer.skinWeights = ModelImporterSkinWeights.Standard;
-        importer.importAnimation = true;
+        importer.importAnimation = false;
+        importer.humanDescription = new HumanDescription();
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
         importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
 
@@ -2463,11 +2562,22 @@ public static class CharacterOverhaulBuilder
         SurvivorAppearanceRig appearance = survivorInst.GetComponent<SurvivorAppearanceRig>() ?? survivorInst.AddComponent<SurvivorAppearanceRig>();
         appearance.AutoResolveReferencesIfNeeded();
         appearance.SyncBlendShapesFromCurrentLayerStates();
+        ConfigureCharacterLodGroup(survivorInst);
         EditorUtility.SetDirty(appearance);
 
         // Tune Hub fill lights so Viktor's face, field jacket, cargo pants, laced boots & backpack read crisply without blown-out skin or crushed blacks
-        UpdateLight("Light_SurvivorFillFront", new Vector3(0.82f, 1.65f, -1.78f), 2.4f, 5.8f, new Color(0.96f, 0.93f, 0.90f, 1f));
-        UpdateLight("Light_SurvivorLowerFill", new Vector3(-0.35f, 0.56f, -1.80f), 6.0f, 5.2f, new Color(0.85f, 0.90f, 0.98f, 1f));
+        UpdateLight("Light_SurvivorFillFront", new Vector3(0.82f, 1.65f, -1.78f), 2.8f, 6.2f, new Color(0.96f, 0.93f, 0.90f, 1f));
+        UpdateLight("Light_SurvivorLowerFill", new Vector3(-0.35f, 0.56f, -1.80f), 5.5f, 5.4f, new Color(0.85f, 0.90f, 0.98f, 1f));
+
+        // Ensure ALL Hub_Bunker lights illuminate CharacterMask (Bit 1) alongside EnvironmentMask (Bit 0)!
+        ZseRenderingLayers.ConfigureAllWorldLightsInActiveScene(null);
+        foreach (Light hubLight in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include))
+        {
+            if (hubLight == null) continue;
+            EditorUtility.SetDirty(hubLight);
+            var urpLightData = hubLight.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
+            if (urpLightData != null) EditorUtility.SetDirty(urpLightData);
+        }
 
         // Wire HubBunkerSceneController references & clean full-body framing for AUSRÜSTUNG / CHARAKTER tabs
         HubBunkerSceneController sceneCtrl = UnityEngine.Object.FindAnyObjectByType<HubBunkerSceneController>();
@@ -2505,6 +2615,555 @@ public static class CharacterOverhaulBuilder
             if (color.HasValue) l.color = color.Value;
             EditorUtility.SetDirty(l);
         }
+    }
+
+    public static void ConfigureCharacterLodGroup(GameObject root)
+    {
+        if (root == null) return;
+
+        Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+        var lod0 = new List<Renderer>(renderers.Length);
+        var lod1 = new List<Renderer>(renderers.Length);
+        var lod2 = new List<Renderer>(renderers.Length);
+
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r == null) continue;
+
+            if (r is SkinnedMeshRenderer smr)
+            {
+                smr.updateWhenOffscreen = true;
+            }
+
+            string rName = r.name;
+            if (rName.EndsWith("_LOD1", StringComparison.OrdinalIgnoreCase))
+            {
+                lod1.Add(r);
+            }
+            else if (rName.EndsWith("_LOD2", StringComparison.OrdinalIgnoreCase))
+            {
+                lod2.Add(r);
+            }
+            else if (rName.EndsWith("_LOD0", StringComparison.OrdinalIgnoreCase) ||
+                     IsUnderHierarchyPrefix(r.transform, root.transform, "Attach_Weapon_"))
+            {
+                lod0.Add(r);
+            }
+        }
+
+        if (lod0.Count > 0 && lod1.Count > 0 && lod2.Count > 0)
+        {
+            LODGroup lodGroup = root.GetComponent<LODGroup>() ?? root.AddComponent<LODGroup>();
+            lodGroup.fadeMode = LODFadeMode.None;
+            lodGroup.SetLODs(new[]
+            {
+                new LOD(0.14f, lod0.ToArray()),
+                new LOD(0.055f, lod1.ToArray()),
+                new LOD(0.008f, lod2.ToArray())
+            });
+            lodGroup.RecalculateBounds();
+        }
+
+        ZseRenderingLayers.ApplyRendererLayerMask(root.transform, ZseRenderingLayers.CharacterMask);
+    }
+
+    private static bool IsUnderHierarchyPrefix(Transform candidate, Transform rootStop, string prefix)
+    {
+        Transform cur = candidate;
+        while (cur != null && cur != rootStop)
+        {
+            if (cur.name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            cur = cur.parent;
+        }
+
+        return false;
+    }
+
+    public static string CaptureCharacterV3PilotGateShots()
+    {
+        const string outDir = "Temp/CharV3Verify";
+        Directory.CreateDirectory(outDir);
+
+        var writtenFiles = new List<string>(5);
+        RenderTexture prevActiveRt = RenderTexture.active;
+        var tempMaterials = new List<Material>(4);
+        UnityEngine.SceneManagement.Scene prevScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        bool prevSceneWasCleanHub = prevScene.IsValid() && prevScene.isLoaded && !prevScene.isDirty &&
+                                    UnityEngine.SceneManagement.SceneManager.sceneCount == 1 &&
+                                    string.Equals(prevScene.path, HubBunkerScenePath, StringComparison.OrdinalIgnoreCase);
+
+        try
+        {
+            // Shots 1-3: Active Hub_Bunker.unity lighting (never marks scene dirty or saves!)
+            UnityEngine.SceneManagement.Scene hubScene = prevSceneWasCleanHub
+                ? prevScene
+                : EditorSceneManager.OpenScene(HubBunkerScenePath, OpenSceneMode.Single);
+
+            GameObject hero = FindObjectInSceneByName(hubScene, "HubSurvivorHero");
+            if (hero == null)
+            {
+                throw new Exception($"CaptureCharacterV3PilotGateShots: Missing 'HubSurvivorHero' in {HubBunkerScenePath}.");
+            }
+
+            LODGroup heroLod = hero.GetComponent<LODGroup>() ?? hero.GetComponentInChildren<LODGroup>(true);
+            Camera mainCam = Camera.main ?? FindFirstCameraInScene(hubScene);
+            GameObject hubCamGo = new GameObject("TempCharV3VerifyCam") { hideFlags = HideFlags.HideAndDontSave };
+            Camera hubCam = hubCamGo.AddComponent<Camera>();
+            hubCam.clearFlags = mainCam != null ? mainCam.clearFlags : CameraClearFlags.SolidColor;
+            hubCam.backgroundColor = mainCam != null ? mainCam.backgroundColor : new Color(0.08f, 0.09f, 0.11f, 1f);
+            hubCam.cullingMask = mainCam != null ? mainCam.cullingMask : ~0;
+            hubCam.allowHDR = true;
+            hubCam.nearClipPlane = 0.05f;
+            hubCam.farClipPlane = 80f;
+
+            var hubUrp = hubCamGo.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            if (mainCam != null)
+            {
+                var mainUrp = mainCam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+                hubUrp.renderPostProcessing = mainUrp != null && mainUrp.renderPostProcessing;
+            }
+
+            try
+            {
+                if (heroLod != null) heroLod.ForceLOD(0);
+
+                Animator heroAnim = hero.GetComponent<Animator>() ?? hero.GetComponentInChildren<Animator>(true);
+                Transform headBone = heroAnim != null && heroAnim.isHuman
+                    ? heroAnim.GetBoneTransform(HumanBodyBones.Head)
+                    : null;
+                Vector3 heroPos = hero.transform.position;
+                Vector3 heroFwd = hero.transform.forward;
+                heroFwd.y = 0f;
+                heroFwd = heroFwd.sqrMagnitude > 1e-4f ? heroFwd.normalized : Vector3.back;
+
+                Vector3 faceFocus = headBone != null
+                    ? headBone.position + (Vector3.up * 0.04f)
+                    : heroPos + (Vector3.up * 1.62f);
+
+                // 1. hub_viktor_closeup.png (1280x960)
+                Vector3 closeDir = Quaternion.AngleAxis(18f, Vector3.up) * heroFwd;
+                hubCam.fieldOfView = 34f;
+                hubCam.transform.position = faceFocus + (closeDir * 0.80f) + (Vector3.up * 0.01f);
+                hubCam.transform.LookAt(faceFocus - (Vector3.up * 0.06f), Vector3.up);
+                string shotClose = Path.Combine(outDir, "hub_viktor_closeup.png");
+                RenderVerifyCameraToPng(hubCam, 1280, 960, shotClose);
+                writtenFiles.Add(shotClose);
+
+                // 2. hub_viktor_full.png (1280x960)
+                Vector3 fullFocus = heroPos + (Vector3.up * 0.94f);
+                Vector3 fullDir = Quaternion.AngleAxis(22f, Vector3.up) * heroFwd;
+                hubCam.fieldOfView = 40f;
+                hubCam.transform.position = fullFocus + (fullDir * 2.85f) + (Vector3.up * 0.22f);
+                hubCam.transform.LookAt(fullFocus, Vector3.up);
+                string shotFull = Path.Combine(outDir, "hub_viktor_full.png");
+                RenderVerifyCameraToPng(hubCam, 1280, 960, shotFull);
+                writtenFiles.Add(shotFull);
+
+                // 3. hub_viktor_back.png (1280x960)
+                Vector3 backFocus = heroPos + (Vector3.up * 1.12f);
+                Vector3 backDir = Quaternion.AngleAxis(-24f, Vector3.up) * (-heroFwd);
+                hubCam.fieldOfView = 42f;
+                hubCam.transform.position = backFocus + (backDir * 2.25f) + (Vector3.up * 0.22f);
+                hubCam.transform.LookAt(backFocus, Vector3.up);
+                string shotBack = Path.Combine(outDir, "hub_viktor_back.png");
+                RenderVerifyCameraToPng(hubCam, 1280, 960, shotBack);
+                writtenFiles.Add(shotBack);
+            }
+            finally
+            {
+                if (heroLod != null) heroLod.ForceLOD(-1);
+                UnityEngine.Object.DestroyImmediate(hubCamGo);
+            }
+
+            // Shot 4: coop_4player_lineup.png (1920x1080) in isolated daylight preview scene
+            UnityEngine.SceneManagement.Scene lineupScene = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                SetupCharVerifyStudio(lineupScene, tempMaterials);
+                GameObject lineupCamGo = new GameObject("CharV3LineupCam");
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(lineupCamGo, lineupScene);
+                Camera lineupCam = lineupCamGo.AddComponent<Camera>();
+                ConfigureCharVerifyCamera(lineupCam, lineupScene, fov: 38f);
+                lineupCam.transform.position = new Vector3(0f, 1.30f, 4.65f);
+                lineupCam.transform.LookAt(new Vector3(0f, 0.96f, 0f), Vector3.up);
+
+                GameObject survivorFbx = AssetDatabase.LoadAssetAtPath<GameObject>(SurvivorFbxPath);
+                if (survivorFbx == null) throw new Exception($"Missing {SurvivorFbxPath}");
+                RuntimeAnimatorController coopAc = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(SurvivorCoopControllerPath)
+                    ?? AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(SurvivorControllerPath);
+
+                float[] slotPositionsX = { -2.10f, -0.70f, 0.70f, 2.10f };
+                for (int slot = 0; slot < 4; slot++)
+                {
+                    GameObject holder = new GameObject($"LineupAvatar_Slot{slot}");
+                    UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(holder, lineupScene);
+                    holder.transform.position = new Vector3(slotPositionsX[slot], 0f, 0f);
+                    holder.transform.rotation = Quaternion.Euler(0f, 14f, 0f);
+
+                    var avatar = holder.AddComponent<CoopRemotePlayerAvatar>();
+                    avatar.Initialize((ulong)slot, $"Slot {slot}", survivorFbx, coopAc);
+                    avatar.AppearanceRig?.SyncBlendShapesFromCurrentLayerStates();
+                    avatar.ApplyCallsignSlot(slot);
+
+                    LODGroup lg = holder.GetComponentInChildren<LODGroup>(true);
+                    if (lg != null) lg.ForceLOD(0);
+
+                    Animator anim = avatar.CharacterAnimator;
+                    if (anim != null && anim.runtimeAnimatorController != null)
+                    {
+                        anim.Update(0.05f);
+                    }
+                }
+
+                string shotLineup = Path.Combine(outDir, "coop_4player_lineup.png");
+                RenderVerifyCameraToPng(lineupCam, 1920, 1080, shotLineup);
+                writtenFiles.Add(shotLineup);
+            }
+            finally
+            {
+                if (lineupScene.IsValid()) EditorSceneManager.ClosePreviewScene(lineupScene);
+            }
+
+            // Shot 5: fp_viktor_arms_v3.png (1280x720) in isolated daylight preview scene
+            UnityEngine.SceneManagement.Scene fpScene = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                SetupCharVerifyStudio(fpScene, tempMaterials);
+
+                GameObject playerRoot = new GameObject("CharV3FpPlayerRoot");
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(playerRoot, fpScene);
+
+                GameObject camTarget = new GameObject("CameraTarget");
+                camTarget.transform.SetParent(playerRoot.transform, false);
+                camTarget.transform.localPosition = new Vector3(0f, 1.55f, 0f);
+
+                Camera fpCam = camTarget.AddComponent<Camera>();
+                ConfigureCharVerifyCamera(fpCam, fpScene, fov: 68f);
+
+                GameObject weaponPivot = new GameObject("WeaponPivot");
+                weaponPivot.transform.SetParent(camTarget.transform, false);
+                weaponPivot.transform.localPosition = new Vector3(0.32f, -0.28f, 0.44f);
+
+                var bridge = playerRoot.AddComponent<PlayerCombatBridge>();
+                var so = new SerializedObject(bridge);
+                SerializedProperty pivotProp = so.FindProperty("_weaponPivot");
+                if (pivotProp != null) pivotProp.objectReferenceValue = weaponPivot.transform;
+                SerializedProperty originProp = so.FindProperty("_attackOriginOverride");
+                if (originProp != null) originProp.objectReferenceValue = camTarget.transform;
+                SerializedProperty fovProp = so.FindProperty("_defaultBaseFov");
+                if (fovProp != null) fovProp.floatValue = 68f;
+                TextAsset combatJson = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/combat_noise.json");
+                if (combatJson != null) so.FindProperty("_combatConfigJson").objectReferenceValue = combatJson;
+                TextAsset weaponsJson = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/weapons.json");
+                if (weaponsJson != null) so.FindProperty("_weaponsConfigJson").objectReferenceValue = weaponsJson;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                bridge.ConfigureWeaponCatalog(WeaponCatalogConfig.Default());
+                bridge.SetBaseFieldOfView(68f);
+                bridge.EquipWeaponsAndAttachments("melee_crowbar", "gun_carbine_556", WeaponAttachmentFlags.None, totalAmmo: 30, switchToFirearm: true);
+                bridge.SetAimDownSightsInput(false);
+                bridge.SyncWeaponVisuals();
+
+                FpWeaponArmsController arms = bridge.FpArmsController;
+                if (arms != null && arms.IsArmsVisible)
+                {
+                    arms.SolveArmsNow(0f);
+                }
+
+                string shotFp = Path.Combine(outDir, "fp_viktor_arms_v3.png");
+                RenderVerifyCameraToPng(fpCam, 1280, 720, shotFp);
+                writtenFiles.Add(shotFp);
+            }
+            finally
+            {
+                if (fpScene.IsValid()) EditorSceneManager.ClosePreviewScene(fpScene);
+            }
+
+            var sb = new System.Text.StringBuilder(256);
+            sb.Append($"CaptureCharacterV3PilotGateShots OK: {writtenFiles.Count} PNGs -> {outDir}/");
+            for (int i = 0; i < writtenFiles.Count; i++)
+            {
+                long len = File.Exists(writtenFiles[i]) ? new FileInfo(writtenFiles[i]).Length : 0;
+                sb.Append($" | {Path.GetFileName(writtenFiles[i])} ({len / 1024} KB)");
+            }
+
+            string result = sb.ToString();
+            Debug.Log("[ZSE] " + result);
+            return result;
+        }
+        finally
+        {
+            RenderTexture.active = prevActiveRt;
+            for (int i = 0; i < tempMaterials.Count; i++)
+            {
+                if (tempMaterials[i] != null) UnityEngine.Object.DestroyImmediate(tempMaterials[i]);
+            }
+        }
+    }
+
+    private static void SetupCharVerifyStudio(UnityEngine.SceneManagement.Scene scene, List<Material> tempMaterials)
+    {
+        Shader litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        Material floorMat = new Material(litShader) { color = new Color(0.28f, 0.30f, 0.32f, 1f) };
+        Material wallMat = new Material(litShader) { color = new Color(0.36f, 0.38f, 0.40f, 1f) };
+        tempMaterials.Add(floorMat);
+        tempMaterials.Add(wallMat);
+
+        GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        floor.name = "CharVerifyFloor";
+        floor.transform.position = Vector3.zero;
+        floor.transform.localScale = new Vector3(3f, 1f, 3f);
+        floor.GetComponent<Renderer>().sharedMaterial = floorMat;
+        ZseRenderingLayers.ApplyRendererLayerMask(floor.transform, ZseRenderingLayers.EnvironmentMask);
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(floor, scene);
+
+        GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        wall.name = "CharVerifyBackdrop";
+        wall.transform.position = new Vector3(0f, 2.2f, -4.5f);
+        wall.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+        wall.transform.localScale = new Vector3(14f, 6f, 1f);
+        wall.GetComponent<Renderer>().sharedMaterial = wallMat;
+        ZseRenderingLayers.ApplyRendererLayerMask(wall.transform, ZseRenderingLayers.EnvironmentMask);
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(wall, scene);
+
+        Light key = CreateCharVerifyDirectional(scene, "CharVerifyKey", new Vector3(34f, 145f, 0f), new Color(1.0f, 0.96f, 0.90f, 1f), 1.65f, LightShadows.Soft);
+        ZseRenderingLayers.ConfigureLightRenderingLayers(key, ZseRenderingLayers.WorldLightMask);
+
+        Light rim = CreateCharVerifyDirectional(scene, "CharVerifyRim", new Vector3(24f, -32f, 0f), new Color(0.76f, 0.86f, 1.0f, 1f), 0.72f, LightShadows.None);
+        ZseRenderingLayers.ConfigureLightRenderingLayers(rim, ZseRenderingLayers.WorldLightMask);
+
+        Light fill = CreateCharVerifyDirectional(scene, "CharVerifyFill", new Vector3(12f, -142f, 0f), new Color(0.92f, 0.94f, 0.98f, 1f), 0.58f, LightShadows.None);
+        ZseRenderingLayers.ConfigureLightRenderingLayers(fill, ZseRenderingLayers.WorldLightMask);
+    }
+
+    private static Light CreateCharVerifyDirectional(UnityEngine.SceneManagement.Scene scene, string name, Vector3 euler, Color color, float intensity, LightShadows shadows)
+    {
+        var go = new GameObject(name);
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, scene);
+        go.transform.rotation = Quaternion.Euler(euler);
+        Light l = go.AddComponent<Light>();
+        l.type = LightType.Directional;
+        l.color = color;
+        l.intensity = intensity;
+        l.shadows = shadows;
+        return l;
+    }
+
+    private static void ConfigureCharVerifyCamera(Camera cam, UnityEngine.SceneManagement.Scene scene, float fov)
+    {
+        cam.scene = scene;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.24f, 0.26f, 0.28f, 1f);
+        cam.fieldOfView = fov;
+        cam.nearClipPlane = 0.02f;
+        cam.farClipPlane = 60f;
+        cam.cullingMask = ~0;
+        cam.allowHDR = true;
+    }
+
+    private static void RenderVerifyCameraToPng(Camera cam, int width, int height, string outputPath)
+    {
+        RenderTexture rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
+        rt.antiAliasing = 1;
+        RenderTexture prevActive = RenderTexture.active;
+        RenderTexture prevTarget = cam.targetTexture;
+        Texture2D tex = null;
+        try
+        {
+            cam.targetTexture = rt;
+            RenderTexture.active = rt;
+            cam.Render();
+
+            tex = new Texture2D(width, height, TextureFormat.RGB24, mipChain: false);
+            tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            tex.Apply(updateMipmaps: false, makeNoLongerReadable: false);
+            File.WriteAllBytes(outputPath, tex.EncodeToPNG());
+        }
+        finally
+        {
+            cam.targetTexture = prevTarget;
+            RenderTexture.active = prevActive;
+            RenderTexture.ReleaseTemporary(rt);
+            if (tex != null) UnityEngine.Object.DestroyImmediate(tex);
+        }
+    }
+
+    private static GameObject FindObjectInSceneByName(UnityEngine.SceneManagement.Scene scene, string objectName)
+    {
+        GameObject[] roots = scene.GetRootGameObjects();
+        for (int i = 0; i < roots.Length; i++)
+        {
+            Transform[] all = roots[i].GetComponentsInChildren<Transform>(includeInactive: true);
+            for (int t = 0; t < all.Length; t++)
+            {
+                if (string.Equals(all[t].name, objectName, StringComparison.Ordinal))
+                {
+                    return all[t].gameObject;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static Camera FindFirstCameraInScene(UnityEngine.SceneManagement.Scene scene)
+    {
+        GameObject[] roots = scene.GetRootGameObjects();
+        for (int i = 0; i < roots.Length; i++)
+        {
+            Camera cam = roots[i].GetComponentInChildren<Camera>(includeInactive: false);
+            if (cam != null) return cam;
+        }
+
+        return null;
+    }
+
+    private static void SetCharacterModeKeyword(Material mat, string activeKeyword)
+    {
+        mat.DisableKeyword("_CHAR_MODE_SKIN");
+        mat.DisableKeyword("_CHAR_MODE_CLOTH");
+        mat.DisableKeyword("_CHAR_MODE_HAIR");
+        mat.EnableKeyword(activeKeyword);
+    }
+
+    private static Material BuildCharV3Skin(
+        string matName,
+        Shader charPbr,
+        string albedoTexName,
+        string normalTexName,
+        string maskMapTexName,
+        string detailNormalTexName,
+        float bumpScale,
+        float occlusionStrength,
+        float detailTiling,
+        float detailBumpScale,
+        float sssStrength,
+        Color sssColor)
+    {
+        Material mat = LoadOrCreateMaterial(matName, charPbr);
+        SetCharacterModeKeyword(mat, "_CHAR_MODE_SKIN");
+
+        Texture2D albedo = LoadCharTex(albedoTexName);
+        Texture2D normal = LoadCharTex(normalTexName);
+        Texture2D maskMap = LoadCharTex(maskMapTexName);
+        Texture2D detail = LoadCharTex(detailNormalTexName);
+
+        if (albedo != null) mat.SetTexture("_BaseMap", albedo);
+        mat.SetColor("_BaseColor", Color.white);
+        if (normal != null) mat.SetTexture("_BumpMap", normal);
+        mat.SetFloat("_BumpScale", bumpScale);
+        if (maskMap != null) mat.SetTexture("_MaskMap", maskMap);
+        mat.SetFloat("_MetallicScale", 1.0f);
+        mat.SetFloat("_SmoothnessScale", 1.0f);
+        mat.SetFloat("_OcclusionStrength", occlusionStrength);
+        if (detail != null) mat.SetTexture("_DetailBumpMap", detail);
+        mat.SetFloat("_DetailTiling", detailTiling);
+        mat.SetFloat("_DetailBumpScale", detailBumpScale);
+        mat.SetTexture("_ZoneMaskMap", null);
+        mat.SetFloat("_UseZoneMask", 0.0f);
+        mat.SetFloat("_SssStrength", sssStrength);
+        mat.SetColor("_SssColor", sssColor);
+        mat.SetFloat("_DirtAmount", 0.0f);
+        mat.SetFloat("_BloodAmount", 0.0f);
+        mat.SetColor("_EmissionColor", Color.black);
+        mat.SetFloat("_Cull", 2.0f);
+        mat.renderQueue = -1;
+
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    private static Material BuildCharV3Cloth(
+        string matName,
+        Shader charPbr,
+        string albedoTexName,
+        string normalTexName,
+        string maskMapTexName,
+        string zoneMaskTexName,
+        string detailNormalTexName,
+        float bumpScale,
+        float occlusionStrength,
+        float detailTiling,
+        float detailBumpScale,
+        float sheenStrength,
+        Color sheenColor,
+        Color patchColor)
+    {
+        Material mat = LoadOrCreateMaterial(matName, charPbr);
+        SetCharacterModeKeyword(mat, "_CHAR_MODE_CLOTH");
+
+        Texture2D albedo = LoadCharTex(albedoTexName);
+        Texture2D normal = LoadCharTex(normalTexName);
+        Texture2D maskMap = LoadCharTex(maskMapTexName);
+        Texture2D zoneMask = LoadCharTex(zoneMaskTexName);
+        Texture2D detail = LoadCharTex(detailNormalTexName);
+
+        if (albedo != null) mat.SetTexture("_BaseMap", albedo);
+        mat.SetColor("_BaseColor", Color.white);
+        mat.SetColor("_SecondaryTint", Color.white);
+        mat.SetColor("_PatchColor", patchColor);
+        if (normal != null) mat.SetTexture("_BumpMap", normal);
+        mat.SetFloat("_BumpScale", bumpScale);
+        if (maskMap != null) mat.SetTexture("_MaskMap", maskMap);
+        if (zoneMask != null) mat.SetTexture("_ZoneMaskMap", zoneMask);
+        mat.SetFloat("_UseZoneMask", 1.0f);
+        mat.SetFloat("_MetallicScale", 1.0f);
+        mat.SetFloat("_SmoothnessScale", 1.0f);
+        mat.SetFloat("_OcclusionStrength", occlusionStrength);
+        if (detail != null) mat.SetTexture("_DetailBumpMap", detail);
+        mat.SetFloat("_DetailTiling", detailTiling);
+        mat.SetFloat("_DetailBumpScale", detailBumpScale);
+        mat.SetFloat("_SheenStrength", sheenStrength);
+        mat.SetColor("_SheenColor", sheenColor);
+        mat.SetFloat("_DirtAmount", 0.0f);
+        mat.SetFloat("_BloodAmount", 0.0f);
+        mat.SetColor("_EmissionColor", Color.black);
+        mat.SetFloat("_Cull", 2.0f);
+        mat.renderQueue = -1;
+
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    private static Material BuildCharV3Hair(
+        string matName,
+        Shader charPbr,
+        string albedoTexName,
+        float cutoff,
+        float hairSpecStrength,
+        float hairRootShadow)
+    {
+        Material mat = LoadOrCreateMaterial(matName, charPbr);
+        SetCharacterModeKeyword(mat, "_CHAR_MODE_HAIR");
+
+        Texture2D albedo = LoadCharTex(albedoTexName);
+        if (albedo != null) mat.SetTexture("_BaseMap", albedo);
+        mat.SetColor("_BaseColor", Color.white);
+        mat.SetTexture("_BumpMap", null);
+        mat.SetTexture("_MaskMap", null);
+        mat.SetTexture("_DetailBumpMap", null);
+        mat.SetFloat("_DetailBumpScale", 0.0f);
+        mat.SetTexture("_ZoneMaskMap", null);
+        mat.SetFloat("_UseZoneMask", 0.0f);
+        mat.SetFloat("_MetallicScale", 0.0f);
+        mat.SetFloat("_SmoothnessScale", 0.28f);
+        mat.SetFloat("_OcclusionStrength", 0.0f);
+        mat.SetFloat("_Cutoff", cutoff);
+        mat.SetFloat("_HairSpecStrength", hairSpecStrength);
+        mat.SetFloat("_HairRootShadow", hairRootShadow);
+        mat.SetFloat("_DirtAmount", 0.0f);
+        mat.SetFloat("_BloodAmount", 0.0f);
+        mat.SetColor("_EmissionColor", Color.black);
+        mat.SetFloat("_Cull", 0.0f);
+        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+
+        EditorUtility.SetDirty(mat);
+        return mat;
     }
 
     private static Material BuildCharLit(

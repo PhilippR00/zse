@@ -370,8 +370,8 @@ def _get_shared_materials(bcr, tex_dir):
             mat_hair.node_tree.links.new(tex_h.outputs["Alpha"], bsdf_h.inputs["Alpha"])
 
     mat_mask = bcr.get_or_create_char_material(
-        "Mat_Char_Raider_Mask", tex_dir, "T_Char_Raider_Firearm_Mask",
-        base_tint=(0.76, 0.78, 0.64, 1.0), metallic=0.0, roughness=0.90, normal_strength=0.65, uv_scale=(1.0, 1.0),
+        "Mat_Char_Raider_Mask", tex_dir, "T_Char_CorduraNylon_Slate",
+        base_tint=(0.76, 0.78, 0.64, 1.0), metallic=0.0, roughness=0.90, normal_strength=0.65, uv_scale=(3.0, 3.0),
     )
     # Use clean tileable Cordura for rubber gasmask/balaclava so NO random UV blotches show!
     mat_bandana = bcr.get_or_create_char_material(
@@ -2043,8 +2043,8 @@ def build_raider_scout_v2_assembly(bcr_mod, tex_dir):
     _bake_role_tex_set(rig_core, tex_dir, "T_Char_Raider_Scout_Rig", (0.085, 0.092, 0.098), None, cordura_w, 1024, 512, 16, 0.26, 0.16)
     _bake_role_tex_set(cap_obj, tex_dir, "T_Char_Raider_Scout_Cap", (0.135, 0.142, 0.108), None, canvas_w, 512, 512, 16, 0.22, 0.14)
 
-    mat_j = _make_role_material(bcr_mod, "Mat_Char_Raider_Scout_Jacket", tex_dir, "T_Char_Raider_Scout_Jacket", "T_Char_Raider_Firearm_Parka_Normal.png", normal_strength=0.78, roughness=0.78)
-    mat_p = _make_role_material(bcr_mod, "Mat_Char_Raider_Scout_Pants", tex_dir, "T_Char_Raider_Scout_Pants", "T_Char_Raider_Firearm_Pants_Normal.png", normal_strength=0.75, roughness=0.82)
+    mat_j = _make_role_material(bcr_mod, "Mat_Char_Raider_Scout_Jacket", tex_dir, "T_Char_Raider_Scout_Jacket", "T_Char_WaxedCanvas_Olive_Normal.png", normal_strength=0.78, roughness=0.78)
+    mat_p = _make_role_material(bcr_mod, "Mat_Char_Raider_Scout_Pants", tex_dir, "T_Char_Raider_Scout_Pants", "T_Char_RipstopCargo_Slate_Normal.png", normal_strength=0.75, roughness=0.82)
     mat_r = _make_role_material(bcr_mod, "Mat_Char_Raider_Scout_Rig", tex_dir, "T_Char_Raider_Scout_Rig", None, normal_strength=0.0, metallic=0.04, roughness=0.74)
     mat_c = _make_role_material(bcr_mod, "Mat_Char_Raider_Scout_Cap", tex_dir, "T_Char_Raider_Scout_Cap", None, normal_strength=0.0, roughness=0.86)
 
@@ -2194,8 +2194,8 @@ def build_raider_breacher_v2_assembly(bcr_mod, tex_dir):
         g.hide_render = False
     _bake_role_tex_set(vest_core, tex_dir, "T_Char_Raider_Breacher_Vest", (0.095, 0.098, 0.086), None, cordura_w, 1024, 512, 16, 0.28, 0.20)
 
-    mat_h = _make_role_material(bcr_mod, "Mat_Char_Raider_Breacher_Hoodie", tex_dir, "T_Char_Raider_Breacher_Hoodie", "T_Char_Raider_Melee_Hoodie_Normal.png", normal_strength=0.92, roughness=0.84)
-    mat_p = _make_role_material(bcr_mod, "Mat_Char_Raider_Breacher_Pants", tex_dir, "T_Char_Raider_Breacher_Pants", "T_Char_Raider_Melee_Pants_Normal.png", normal_strength=0.78, roughness=0.84)
+    mat_h = _make_role_material(bcr_mod, "Mat_Char_Raider_Breacher_Hoodie", tex_dir, "T_Char_Raider_Breacher_Hoodie", "T_Char_RipstopCargo_Slate_Normal.png", normal_strength=0.92, roughness=0.84)
+    mat_p = _make_role_material(bcr_mod, "Mat_Char_Raider_Breacher_Pants", tex_dir, "T_Char_Raider_Breacher_Pants", "T_Char_RipstopCargo_Slate_Normal.png", normal_strength=0.78, roughness=0.84)
     mat_v = _make_role_material(bcr_mod, "Mat_Char_Raider_Breacher_Vest", tex_dir, "T_Char_Raider_Breacher_Vest", None, normal_strength=0.0, metallic=0.04, roughness=0.72)
 
     _swap_mat(l2_hoodie, mat_h_tmp, mat_h)
@@ -2339,7 +2339,7 @@ def build_raider_marksman_v2_assembly(bcr_mod, tex_dir):
     _bake_role_tex_set(pack_obj, tex_dir, "T_Char_Raider_Marksman_Pack", (0.140, 0.130, 0.095), None, canvas_w, 1024, 512, 16, 0.28, 0.18)
 
     mat_p = _make_role_material(bcr_mod, "Mat_Char_Raider_Marksman_Parka", tex_dir, "T_Char_Raider_Marksman_Parka", None, normal_strength=0.0, roughness=0.84)
-    mat_pt = _make_role_material(bcr_mod, "Mat_Char_Raider_Marksman_Pants", tex_dir, "T_Char_Raider_Marksman_Pants", "T_Char_Raider_Firearm_Pants_Normal.png", normal_strength=0.72, roughness=0.84)
+    mat_pt = _make_role_material(bcr_mod, "Mat_Char_Raider_Marksman_Pants", tex_dir, "T_Char_Raider_Marksman_Pants", "T_Char_RipstopCargo_Slate_Normal.png", normal_strength=0.72, roughness=0.84)
     mat_r = _make_role_material(bcr_mod, "Mat_Char_Raider_Marksman_Rig", tex_dir, "T_Char_Raider_Marksman_Rig", None, normal_strength=0.0, roughness=0.76)
     mat_pk = _make_role_material(bcr_mod, "Mat_Char_Raider_Marksman_Pack", tex_dir, "T_Char_Raider_Marksman_Pack", None, normal_strength=0.0, roughness=0.82)
 
@@ -2479,8 +2479,8 @@ def build_raider_leader_v2_assembly(bcr_mod, tex_dir):
     _bake_role_tex_set(helmet_core, tex_dir, "T_Char_Raider_Leader_Helmet", (0.048, 0.052, 0.054), None, cordura_w, 1024, 512, 16, 0.24, 0.22)
     _bake_role_tex_set(pack_obj, tex_dir, "T_Char_Raider_Leader_Pack", (0.092, 0.098, 0.086), None, cordura_w, 1024, 512, 16, 0.28, 0.18)
 
-    mat_j = _make_role_material(bcr_mod, "Mat_Char_Raider_Leader_Jacket", tex_dir, "T_Char_Raider_Leader_Jacket", "T_Char_Raider_Firearm_Parka_Normal.png", normal_strength=0.75, roughness=0.78)
-    mat_p = _make_role_material(bcr_mod, "Mat_Char_Raider_Leader_Pants", tex_dir, "T_Char_Raider_Leader_Pants", "T_Char_Raider_Firearm_Pants_Normal.png", normal_strength=0.72, roughness=0.82)
+    mat_j = _make_role_material(bcr_mod, "Mat_Char_Raider_Leader_Jacket", tex_dir, "T_Char_Raider_Leader_Jacket", "T_Char_WaxedCanvas_Olive_Normal.png", normal_strength=0.75, roughness=0.78)
+    mat_p = _make_role_material(bcr_mod, "Mat_Char_Raider_Leader_Pants", tex_dir, "T_Char_Raider_Leader_Pants", "T_Char_RipstopCargo_Slate_Normal.png", normal_strength=0.72, roughness=0.82)
     mat_a = _make_role_material(bcr_mod, "Mat_Char_Raider_Leader_Armor", tex_dir, "T_Char_Raider_Leader_Armor", None, normal_strength=0.0, metallic=0.06, roughness=0.70)
     mat_hl = _make_role_material(bcr_mod, "Mat_Char_Raider_Leader_Helmet", tex_dir, "T_Char_Raider_Leader_Helmet", None, normal_strength=0.0, metallic=0.14, roughness=0.58)
     mat_pk = _make_role_material(bcr_mod, "Mat_Char_Raider_Leader_Pack", tex_dir, "T_Char_Raider_Leader_Pack", None, normal_strength=0.0, metallic=0.04, roughness=0.74)

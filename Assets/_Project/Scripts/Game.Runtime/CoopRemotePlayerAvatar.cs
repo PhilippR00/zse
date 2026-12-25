@@ -107,8 +107,12 @@ namespace ZSE.Game.Runtime
         private float _lastExplicitVfxTime = -10f;
         private int _cachedFirearmPelletCount = 1;
 
+        private MaterialPropertyBlock _callsignMpb;
+        private int _callsignSlotIndex;
+
         public ulong ClientId => _clientId;
         public string DisplayName => _displayName;
+        public int CallsignSlotIndex => _callsignSlotIndex;
         public SurvivorAppearanceRig AppearanceRig => _appearanceRig;
         public bool HasValidHumanoidAvatar => _appearanceRig != null && _appearanceRig.HasValidHumanoidAvatar;
         public bool IsDead => _isDead;
@@ -225,6 +229,12 @@ namespace ZSE.Game.Runtime
             {
                 Renderer r = _renderersBuffer[i];
                 if (r == null || !r.enabled) continue;
+                string rName = r.name;
+                if (rName.EndsWith("_LOD1", StringComparison.OrdinalIgnoreCase) ||
+                    rName.EndsWith("_LOD2", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
                 if (!any)
                 {
                     combined = r.bounds;
@@ -295,7 +305,9 @@ namespace ZSE.Game.Runtime
                 _appearanceRig = model.GetComponent<SurvivorAppearanceRig>() ?? model.AddComponent<SurvivorAppearanceRig>();
                 _appearanceRig.AutoResolveReferencesIfNeeded();
                 _appearanceRig.ConfigureAnimator();
+                ConfigureLodGroupIfPresent(model);
                 ZseRenderingLayers.ApplyRendererLayerMask(model.transform, ZseRenderingLayers.CharacterMask);
+                ApplyCallsignSlot(CoopPlayerCallsignPalette.ResolveSlotIndex(clientId));
             }
             else
             {
@@ -309,6 +321,92 @@ namespace ZSE.Game.Runtime
                 _visualModelTransform = fallback.transform;
                 ZseRenderingLayers.ApplyRendererLayerMask(fallback.transform, ZseRenderingLayers.CharacterMask);
             }
+        }
+
+        public void ApplyCallsignSlot(int slotIndex)
+        {
+            _callsignSlotIndex = ((slotIndex % CoopPlayerCallsignPalette.SlotCount) + CoopPlayerCallsignPalette.SlotCount) % CoopPlayerCallsignPalette.SlotCount;
+            if (_visualModelTransform == null)
+            {
+                return;
+            }
+
+            if (_callsignMpb == null)
+            {
+                _callsignMpb = new MaterialPropertyBlock();
+            }
+
+            CoopPlayerCallsignPalette.ApplyToAvatar(_visualModelTransform, _callsignSlotIndex, _callsignMpb);
+        }
+
+        private static void ConfigureLodGroupIfPresent(GameObject model)
+        {
+            if (model == null ||
+                model.GetComponent<LODGroup>() != null ||
+                model.GetComponentInChildren<LODGroup>(includeInactive: true) != null)
+            {
+                return;
+            }
+
+            Renderer[] renderers = model.GetComponentsInChildren<Renderer>(includeInactive: true);
+            var lod0 = new List<Renderer>(renderers.Length);
+            var lod1 = new List<Renderer>(renderers.Length);
+            var lod2 = new List<Renderer>(renderers.Length);
+
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null) continue;
+
+                if (r is SkinnedMeshRenderer smr)
+                {
+                    smr.updateWhenOffscreen = true;
+                }
+
+                string name = r.name;
+                if (name.EndsWith("_LOD1", StringComparison.OrdinalIgnoreCase))
+                {
+                    lod1.Add(r);
+                }
+                else if (name.EndsWith("_LOD2", StringComparison.OrdinalIgnoreCase))
+                {
+                    lod2.Add(r);
+                }
+                else if (name.EndsWith("_LOD0", StringComparison.OrdinalIgnoreCase) ||
+                         IsUnderHierarchyPrefix(r.transform, model.transform, "Attach_Weapon_"))
+                {
+                    lod0.Add(r);
+                }
+            }
+
+            if (lod0.Count > 0 && lod1.Count > 0 && lod2.Count > 0)
+            {
+                LODGroup lodGroup = model.AddComponent<LODGroup>();
+                lodGroup.fadeMode = LODFadeMode.None;
+                lodGroup.SetLODs(new[]
+                {
+                    new LOD(0.14f, lod0.ToArray()),
+                    new LOD(0.055f, lod1.ToArray()),
+                    new LOD(0.008f, lod2.ToArray())
+                });
+                lodGroup.RecalculateBounds();
+            }
+        }
+
+        private static bool IsUnderHierarchyPrefix(Transform candidate, Transform rootStop, string prefix)
+        {
+            Transform cur = candidate;
+            while (cur != null && cur != rootStop)
+            {
+                if (cur.name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                cur = cur.parent;
+            }
+
+            return false;
         }
 
         public void ApplyReplicatedState(
@@ -707,6 +805,16 @@ namespace ZSE.Game.Runtime
                 {
                     float rawMinY = minContactY - _visualModelTransform.localPosition.y;
                     desiredOffset = Mathf.Clamp(groundY - rawMinY, -0.45f, 0.35f);
+                }
+
+                if (TryComputeWorldRendererBounds(out Bounds downedWb))
+                {
+                    float rawBoundsMinY = downedWb.min.y - _visualModelTransform.localPosition.y;
+                    float penetration = (groundY - 0.04f) - (rawBoundsMinY + desiredOffset);
+                    if (penetration > 0.0f && penetration <= 0.35f)
+                    {
+                        desiredOffset = Mathf.Clamp(desiredOffset + penetration, -0.45f, 0.35f);
+                    }
                 }
             }
             else if (TryComputeWorldRendererBounds(out Bounds wb))
