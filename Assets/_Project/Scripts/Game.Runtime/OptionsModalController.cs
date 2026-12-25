@@ -134,6 +134,7 @@ namespace ZSE.Game.Runtime
         private bool _showRaidPauseCard;
         private bool _openedFromRaid;
         private bool _raidQuitArmed;
+        private float _lastUiVolumePreviewTime = -10f;
         private OptionsCategory _activeCategory = OptionsCategory.Display;
         private GameSettingsState _currentSettings = GameSettingsState.CreateDefault();
         private string _statusMessage = "Einstellungen werden sofort übernommen und lokal gespeichert.";
@@ -152,6 +153,8 @@ namespace ZSE.Game.Runtime
         public event Action ResumeRaidRequested;
         public event Action QuitGameRequested;
         public event Action UiClickFeedbackRequested;
+        public event Action UiConfirmFeedbackRequested;
+        public event Action UiErrorFeedbackRequested;
 
         private void Awake()
         {
@@ -273,6 +276,7 @@ namespace ZSE.Game.Runtime
                     ControlsSettingsState.FormatMouseSensitivity(_currentSettings.Controls.MouseSensitivity));
                 _statusMessage = "Ungültiger Wert — Mausempfindlichkeit bleibt bei "
                     + ControlsSettingsState.FormatMouseSensitivity(_currentSettings.Controls.MouseSensitivity) + "×.";
+                UiErrorFeedbackRequested?.Invoke();
                 Render();
                 return false;
             }
@@ -448,9 +452,9 @@ namespace ZSE.Game.Runtime
             if (_raidPauseBugReportBtn != null) _raidPauseBugReportBtn.clicked += HandleOpenBugReportFromPause;
             if (_raidPauseQuitBtn != null) _raidPauseQuitBtn.clicked += HandleQuitGameClicked;
             if (_btnClose != null) _btnClose.clicked += HandleClose;
-            if (_btnDefaults != null) _btnDefaults.clicked += HandleResetAllDefaults;
+            if (_btnDefaults != null) _btnDefaults.clicked += HandleResetDefaultsClicked;
             if (_btnQuit != null) _btnQuit.clicked += HandleQuitGameClicked;
-            if (_btnDone != null) _btnDone.clicked += HandleClose;
+            if (_btnDone != null) _btnDone.clicked += HandleDoneClicked;
             if (_btnBackPause != null) _btnBackPause.clicked += HandleBackToPauseMenu;
 
             if (_tabDisplayBtn != null) _tabDisplayBtn.clicked += HandleSelectDisplayTab;
@@ -523,9 +527,9 @@ namespace ZSE.Game.Runtime
             if (_raidPauseBugReportBtn != null) _raidPauseBugReportBtn.clicked -= HandleOpenBugReportFromPause;
             if (_raidPauseQuitBtn != null) _raidPauseQuitBtn.clicked -= HandleQuitGameClicked;
             if (_btnClose != null) _btnClose.clicked -= HandleClose;
-            if (_btnDefaults != null) _btnDefaults.clicked -= HandleResetAllDefaults;
+            if (_btnDefaults != null) _btnDefaults.clicked -= HandleResetDefaultsClicked;
             if (_btnQuit != null) _btnQuit.clicked -= HandleQuitGameClicked;
-            if (_btnDone != null) _btnDone.clicked -= HandleClose;
+            if (_btnDone != null) _btnDone.clicked -= HandleDoneClicked;
             if (_btnBackPause != null) _btnBackPause.clicked -= HandleBackToPauseMenu;
 
             if (_tabDisplayBtn != null) _tabDisplayBtn.clicked -= HandleSelectDisplayTab;
@@ -627,9 +631,15 @@ namespace ZSE.Game.Runtime
             Close(notify: true);
         }
 
-        private void HandleResetAllDefaults()
+        private void HandleDoneClicked()
         {
-            UiClickFeedbackRequested?.Invoke();
+            UiConfirmFeedbackRequested?.Invoke();
+            Close(notify: true);
+        }
+
+        private void HandleResetDefaultsClicked()
+        {
+            UiConfirmFeedbackRequested?.Invoke();
             _currentSettings = GameSettingsState.CreateDefault();
             _statusMessage = "Alle Einstellungen auf Standardwerte zurückgesetzt und gespeichert.";
             RebuildResolutionChoices();
@@ -910,6 +920,13 @@ namespace ZSE.Game.Runtime
             _statusMessage = string.Format(CultureInfo.InvariantCulture, "UI-Lautstärke: {0} % übernommen.", pct);
             RenderAudioLabelsOnly();
             SettingsChanged?.Invoke(_currentSettings.Clone(), _statusMessage);
+
+            float now = Time.unscaledTime;
+            if (now - _lastUiVolumePreviewTime >= 0.12f)
+            {
+                _lastUiVolumePreviewTime = now;
+                UiClickFeedbackRequested?.Invoke();
+            }
         }
 
         private void HandleMuteInBackgroundChanged(ChangeEvent<bool> evt)

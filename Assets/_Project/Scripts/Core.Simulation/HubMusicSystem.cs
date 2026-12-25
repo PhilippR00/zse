@@ -271,6 +271,11 @@ namespace ZSE.Core.Simulation
 
         public float ComputeEffectiveSourceVolume(AudioSettingsState audioSettings)
         {
+            return ComputeEffectiveSourceVolume(audioSettings, isRoutedToMixer: false);
+        }
+
+        public float ComputeEffectiveSourceVolume(AudioSettingsState audioSettings, bool isRoutedToMixer)
+        {
             float baseVolume = SimMath.ClampFinite(
                 Config.BaseHubMusicVolume,
                 0f,
@@ -280,7 +285,7 @@ namespace ZSE.Core.Simulation
                 ? SimMath.ClampFinite(audioSettings.EffectiveMusicGain, 0f, 1f, 1f)
                 : 1f;
             float envelope = SimMath.ClampFinite(FadeEnvelope01, 0f, 1f, 0f);
-            return Math.Clamp(baseVolume * musicGain * envelope, 0f, 1f);
+            return AudioMixerRoutingRules.ComputeSourceVolume(baseVolume * envelope, musicGain, isRoutedToMixer);
         }
 
         private void AdvanceFadeIn(float dt)

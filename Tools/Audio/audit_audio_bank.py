@@ -48,6 +48,9 @@ REQUIRED_ENTRY_FIELDS = (
 MANAGED_SUBDIRS = (
     Path("Assets/_Project/Resources/Audio/Zombies"),
     Path("Assets/_Project/Resources/Audio/Footsteps"),
+    Path("Assets/_Project/Resources/Audio/Ambience"),
+    Path("Assets/_Project/Resources/Audio/Foley"),
+    Path("Assets/_Project/Resources/Audio/UI"),
 )
 
 

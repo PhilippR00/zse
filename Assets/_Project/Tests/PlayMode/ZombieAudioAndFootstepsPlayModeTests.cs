@@ -6,6 +6,7 @@ using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.Audio;
 using ZSE.Core.Simulation;
 using ZSE.Game.Runtime;
 using UnityEngine.TestTools;
@@ -42,6 +43,7 @@ namespace ZSE.Tests.PlayMode
 
             _tempObjects.Clear();
             AudioListener.volume = 1f;
+            AudioSettingsApplier.Apply(GameSettingsState.CreateDefault(), isApplicationFocused: true);
             yield return null;
         }
 
@@ -100,7 +102,11 @@ namespace ZSE.Tests.PlayMode
                 Assert.That(pool.GetVoiceLowPass(i), Is.Not.Null, $"Voice {i} AudioLowPassFilter missing.");
             }
 
-            // Master=0.5, Effects=0.4 -> AudioListener.volume=0.5 and pool.CurrentEffectsGain=0.4 (NO 0.2 double scaling).
+            // Master=0.5, Effects=0.4 -> AudioListener.volume=0.5, EffectsVolumeDb=LinearGainToDecibels(0.4),
+            // pool.CurrentEffectsGain=0.4 telemetry, and routed AudioSource.volume keeps pure Base * Occlusion (0.36f).
+            AudioMixer masterMixer = AudioSettingsApplier.LoadMasterMixer();
+            Assert.That(masterMixer, Is.Not.Null, "ZSE_MasterMixer must load via AudioSettingsApplier.LoadMasterMixer().");
+
             GameSettingsState settings = GameSettingsState.CreateDefault();
             settings.Audio.MasterVolume = 0.5f;
             settings.Audio.EffectsVolume = 0.4f;
@@ -110,6 +116,8 @@ namespace ZSE.Tests.PlayMode
 
             Assert.That(AudioListener.volume, Is.EqualTo(0.5f).Within(0.001f));
             Assert.That(pool.CurrentEffectsGain, Is.EqualTo(0.4f).Within(0.001f));
+            Assert.That(masterMixer.GetFloat(AudioMixerRoutingRules.EffectsVolumeParam, out float effectsDb), Is.True);
+            Assert.That(effectsDb, Is.EqualTo(AudioMixerRoutingRules.LinearGainToDecibels(0.4f)).Within(0.15f));
 
             bool played = audio.PlayWorldZombieVocal(
                 entityId: 700,
@@ -119,17 +127,23 @@ namespace ZSE.Tests.PlayMode
                 isNight: false);
             Assert.That(played, Is.True);
             AudioSource activeVoice = pool.GetVoiceSource(0);
-            Assert.That(activeVoice.volume, Is.EqualTo(0.36f * 0.4f).Within(0.005f),
-                "Active spatial voice volume must scale by Effects gain only (not Master * Effects).");
+            Assert.That(activeVoice.outputAudioMixerGroup, Is.Not.Null,
+                "Spatial pool voice must route to the Effects AudioMixerGroup.");
+            Assert.That(activeVoice.outputAudioMixerGroup.name, Is.EqualTo(AudioMixerRoutingRules.EffectsGroupName));
+            Assert.That(activeVoice.volume, Is.EqualTo(0.36f).Within(0.005f),
+                "Routed spatial voice volume must equal pure Base * Occlusion (no Effects or Master double-scaling).");
 
-            // Muted=true -> both AudioListener.volume and pool.CurrentEffectsGain drop to 0 immediately.
+            // Muted=true -> AudioListener.volume=0, pool.CurrentEffectsGain=0, and EffectsVolumeDb=-80 dB.
             settings.Audio.Muted = true;
             AudioSettingsApplier.Apply(settings, isApplicationFocused: true);
             audio.ApplyAudioSettings(settings);
 
             Assert.That(AudioListener.volume, Is.EqualTo(0f).Within(0.001f));
             Assert.That(pool.CurrentEffectsGain, Is.EqualTo(0f).Within(0.001f));
-            Assert.That(activeVoice.volume, Is.EqualTo(0f).Within(0.001f));
+            Assert.That(masterMixer.GetFloat(AudioMixerRoutingRules.EffectsVolumeParam, out float mutedEffectsDb), Is.True);
+            Assert.That(mutedEffectsDb, Is.EqualTo(AudioMixerRoutingRules.MinDecibels).Within(0.15f));
+            Assert.That(activeVoice.volume, Is.EqualTo(0.36f).Within(0.005f),
+                "Routed spatial voice volume must remain unscaled while Master and EffectsVolumeDb mute the output.");
 
             // Managed sibling pool must be cleaned up when ZseProceduralAudio is destroyed.
             GameObject poolGo = pool.gameObject;

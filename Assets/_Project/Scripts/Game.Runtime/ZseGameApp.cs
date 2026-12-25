@@ -3,6 +3,7 @@ using System.Globalization;
 using Unity.Netcode;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 using ZSE.Core.Simulation;
 
@@ -56,6 +57,7 @@ namespace ZSE.Game.Runtime
         private SteamRuntimeManager _steamRuntime;
         private CoopSessionController _coopSession;
         private HubMusicController _hubMusicController;
+        private AudioMixer _masterMixer;
 
         public ProfileSaveStore SaveStore => _saveStore;
         public GameSettingsStore SettingsStore => _settingsStore;
@@ -67,6 +69,7 @@ namespace ZSE.Game.Runtime
         public CoopSessionController CoopSessionOrNull => _coopSession;
         public HubMusicController HubMusicController => EnsureHubMusicController();
         public HubMusicController HubMusicControllerOrNull => _hubMusicController;
+        public AudioMixer MasterMixer => EnsureMasterMixer();
         public CoopRaidConfig CoopRaidConfig => _coopRaidConfig ?? (_coopRaidConfig = JsonConfigLoader.LoadCoopRaidConfig(_coopRaidConfigJson));
         public bool CanEditLocalHubProfile => _session != null && _session.Phase != GameLoopPhase.InRaid;
         public ProfileCatalogState Catalog => _catalog;
@@ -136,6 +139,15 @@ namespace ZSE.Game.Runtime
             InitializeIfNeeded();
         }
 
+        private void Start()
+        {
+            if (_initialized && _gameSettings != null)
+            {
+                // Guard against Unity resetting AudioMixer exposed parameters to default snapshot on Awake.
+                AudioSettingsApplier.Apply(_gameSettings, Application.isFocused, EnsureMasterMixer());
+            }
+        }
+
         private void OnDestroy()
         {
             if (_hubMusicController != null)
@@ -144,10 +156,22 @@ namespace ZSE.Game.Runtime
                 _hubMusicController = null;
             }
 
+            _masterMixer = null;
+
             if (Instance == this)
             {
                 Instance = null;
             }
+        }
+
+        private AudioMixer EnsureMasterMixer()
+        {
+            if (_masterMixer == null)
+            {
+                _masterMixer = Resources.Load<AudioMixer>(AudioMixerRoutingRules.MasterMixerResourcePath);
+            }
+
+            return _masterMixer;
         }
 
         public void InitializeIfNeeded()
@@ -175,7 +199,7 @@ namespace ZSE.Game.Runtime
                 : new GameSettingsStore(_customSettingsRootOverride);
             _gameSettings = _settingsStore.Load();
             _lastAppliedDisplay = DisplaySettingsApplier.Apply(_gameSettings);
-            AudioSettingsApplier.Apply(_gameSettings);
+            AudioSettingsApplier.Apply(_gameSettings, Application.isFocused, EnsureMasterMixer());
 
             ReloadCatalogFromDisk();
             _initialized = true;
@@ -300,7 +324,7 @@ namespace ZSE.Game.Runtime
         {
             if (_initialized && _gameSettings != null)
             {
-                AudioSettingsApplier.Apply(_gameSettings, hasFocus);
+                AudioSettingsApplier.Apply(_gameSettings, hasFocus, EnsureMasterMixer());
             }
         }
 
@@ -347,7 +371,7 @@ namespace ZSE.Game.Runtime
 
             _settingsStore.Save(_gameSettings);
             _lastAppliedDisplay = DisplaySettingsApplier.Apply(_gameSettings);
-            AudioSettingsApplier.Apply(_gameSettings);
+            AudioSettingsApplier.Apply(_gameSettings, Application.isFocused, EnsureMasterMixer());
 
             string hhmm = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
             LastSaveStatusMessage = string.Format(CultureInfo.InvariantCulture, "EINSTELLUNGEN GESPEICHERT · {0}", hhmm);

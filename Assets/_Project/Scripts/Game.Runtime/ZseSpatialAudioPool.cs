@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Audio;
 using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
@@ -75,6 +76,36 @@ namespace ZSE.Game.Runtime
             _director = director;
             _effectsGain = SanitizeGain(initialEffectsGain);
             EnsureVoicesCreated();
+            RefreshMixerRouting();
+        }
+
+        public void RefreshMixerRouting(AudioMixer mixerOverride = null)
+        {
+            EnsureVoicesCreated();
+            AudioMixerGroup effectsGroup = AudioSettingsApplier.ResolveMixerGroup(AudioMixerRoutingRules.EffectsGroupName, mixerOverride);
+            if (_voices == null)
+            {
+                return;
+            }
+
+            bool isRouted = effectsGroup != null;
+            for (int i = 0; i < _voices.Length; i++)
+            {
+                AudioSource src = _voices[i].Source;
+                if (src == null)
+                {
+                    continue;
+                }
+
+                src.outputAudioMixerGroup = effectsGroup;
+                if (_voices[i].Active)
+                {
+                    src.volume = AudioMixerRoutingRules.ComputeSourceVolume(
+                        _voices[i].BaseVolume * _voices[i].OcclusionVolumeFactor,
+                        _effectsGain,
+                        isRouted);
+                }
+            }
         }
 
         public void BindDirector(ZombieAudioDirector director)
@@ -101,7 +132,11 @@ namespace ZSE.Game.Runtime
             {
                 if (_voices[i].Active && _voices[i].Source != null)
                 {
-                    _voices[i].Source.volume = _voices[i].BaseVolume * _voices[i].OcclusionVolumeFactor * _effectsGain;
+                    bool isRouted = _voices[i].Source.outputAudioMixerGroup != null;
+                    _voices[i].Source.volume = AudioMixerRoutingRules.ComputeSourceVolume(
+                        _voices[i].BaseVolume * _voices[i].OcclusionVolumeFactor,
+                        _effectsGain,
+                        isRouted);
                 }
             }
         }
@@ -423,10 +458,17 @@ namespace ZSE.Game.Runtime
             {
                 string childName = $"ZSE_SpatialVoice_{i:00}";
                 Transform existing = transform.Find(childName);
-                GameObject voiceGo = existing != null ? existing.gameObject : new GameObject(childName);
-                if (existing == null)
+                GameObject voiceGo;
+                bool createdNew = existing == null;
+                if (createdNew)
                 {
+                    voiceGo = new GameObject(childName);
+                    voiceGo.SetActive(false);
                     voiceGo.transform.SetParent(transform, false);
+                }
+                else
+                {
+                    voiceGo = existing.gameObject;
                 }
 
                 AudioSource src = voiceGo.GetComponent<AudioSource>();
@@ -455,6 +497,11 @@ namespace ZSE.Game.Runtime
                 lpf.lowpassResonanceQ = 1f;
                 lpf.enabled = false;
 
+                if (createdNew)
+                {
+                    voiceGo.SetActive(true);
+                }
+
                 _voices[i] = new VoiceState
                 {
                     Source = src,
@@ -477,6 +524,7 @@ namespace ZSE.Game.Runtime
             ActiveVocalVoiceCount = 0;
             ActiveFootstepVoiceCount = 0;
             _initialized = true;
+            RefreshMixerRouting();
         }
 
         private void ActivateVoice(
@@ -561,7 +609,11 @@ namespace ZSE.Game.Runtime
 
             if (v.Source != null)
             {
-                v.Source.volume = v.BaseVolume * atten.VolumeFactor * _effectsGain;
+                bool isRouted = v.Source.outputAudioMixerGroup != null;
+                v.Source.volume = AudioMixerRoutingRules.ComputeSourceVolume(
+                    v.BaseVolume * atten.VolumeFactor,
+                    _effectsGain,
+                    isRouted);
             }
 
             if (updateTelemetry)
