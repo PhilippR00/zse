@@ -1209,7 +1209,7 @@ class TestWorldGenPipeline(unittest.TestCase):
 
             # Verify all 3 Gate-2 CAD overview sheets exist
             for suffix in ("main_pois", "secondary_pois", "archetypes_new"):
-                sheet = sdir / "previews" / f"{code}_v4_cad_{suffix}.png"
+                sheet = REPO_ROOT / "Docs" / "Art" / "WorldGenPreviews" / sdir.name / f"{code}_v4_cad_{suffix}.png"
                 self.assertTrue(sheet.exists() and sheet.stat().st_size > 20000, f"Missing/empty CAD sheet: {sheet}")
 
         self.assertEqual(total_pois, 50)

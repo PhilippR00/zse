@@ -1,8 +1,7 @@
 """
 ZSE WorldGen — Deterministic Sector Floorplan Authoring Builder
-Generates all 20 bespoke walkable building_*.json floorplans for:
+Generates all 10 bespoke walkable building_*.json floorplans for:
   - sector_01_lindenstrasse (10 POIs: 4 Main + 6 Secondary)
-  - sector_02_altstadt      (10 POIs: 4 Main + 6 Secondary)
 Each floorplan is synced directly to world_master.json & terrain_metadata.json,
 validated by validate_floorplan.py, and rendered to individual CAD PNGs + overview sheets.
 
@@ -875,575 +874,6 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
     return out
 
 
-def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
-    pois = {p["id"]: p for p in world["pois"]}
-    pads = {k: v["padElevationMeters"] for k, v in meta["pois"].items()}
-    sid = world["sectorId"]
-    out = {}
-
-    # 1. Grundschule Am Wall (10x7, 2G, Main)
-    p = pois["poi_grundschule"]
-    t0, r0 = _rect_grid(10, 7, "school_hall")
-    t1, r1 = _rect_grid(10, 7, "school_hall")
-    stair, rails = _apply_standard_stair(t0, r0, t1, r1, "school_hall")
-    _fill_room(r0, 6, 0, 9, 2, "office_archive")
-    _fill_room(r0, 0, 4, 4, 6, "classroom")
-    _fill_room(r0, 5, 4, 9, 6, "teachers_lounge")
-    _fill_room(r1, 0, 0, 1, 2, "office_archive")
-    _fill_room(r1, 0, 4, 4, 6, "classroom")
-    _fill_room(r1, 5, 4, 9, 6, "teachers_lounge")
-    out[p["id"]] = _make_building(
-        sid, p, pads[p["id"]], "W", "Schulhof & Schulring (Westen)",
-        {"groundExteriorMaterial": "Mat_ClinkerBrick", "upperExteriorMaterial": "Mat_ClinkerBrick", "interiorWallMaterial": "Mat_Interior_WallPlaster", "floorMaterial": "Mat_Interior_FloorTile", "roofStyle": "gable_terracotta", "roofMaterial": "Mat_RoofTiles_Terracotta", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"gutters": True, "downspouts": True, "beltCornice": True}, "heroLandmark": "Grundschule_ClockPortal"},
-        {
-            "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
-            "school_hall": {"label": "Schulflur", "roomType": "school_hall", "lootTier": "none", "antidoteEligible": False},
-            "classroom": {"label": "Klassenzimmer", "roomType": "classroom", "lootTier": "supply", "antidoteEligible": False},
-            "teachers_lounge": {"label": "Lehrerzimmer", "roomType": "teachers_lounge", "lootTier": "supply", "antidoteEligible": False},
-            "office_archive": {"label": "Sekretariat / Technik", "roomType": "office_archive", "lootTier": "tech", "antidoteEligible": False},
-        },
-        [
-            {
-                "floorIndex": 0, "code": "F0", "label": "Erdgeschoss (Schulfoyer, Klassen & Sekretariat)",
-                "tiles": t0, "roomGrid": r0,
-                "openings": [
-                    {"x": 0, "z": 3, "dir": "W", "kind": "D_EXT", "label": "Schulhof-Portal"},
-                    {"x": 9, "z": 3, "dir": "E", "kind": "D_EXT", "label": "Ost-Ausgang"},
-                    {"x": 3, "z": 6, "dir": "N", "kind": "D_EXT", "label": "Nordwall-Tür"},
-                    {"x": 0, "z": 1, "dir": "W", "kind": "WIN"},
-                    {"x": 0, "z": 5, "dir": "W", "kind": "WIN"},
-                    {"x": 1, "z": 6, "dir": "N", "kind": "WIN"},
-                    {"x": 5, "z": 6, "dir": "N", "kind": "WIN"},
-                    {"x": 7, "z": 6, "dir": "N", "kind": "WIN"},
-                    {"x": 8, "z": 6, "dir": "N", "kind": "WIN"},
-                    {"x": 9, "z": 1, "dir": "E", "kind": "WIN"},
-                    {"x": 9, "z": 5, "dir": "E", "kind": "WIN"},
-                    {"x": 7, "z": 0, "dir": "S", "kind": "WIN"},
-                    {"x": 8, "z": 0, "dir": "S", "kind": "WIN"},
-                    {"x": 1, "z": 1, "dir": "S", "kind": "D_INT"},
-                    {"x": 6, "z": 2, "dir": "N", "kind": "D_INT"},
-                    {"x": 2, "z": 3, "dir": "N", "kind": "D_INT"},
-                    {"x": 7, "z": 3, "dir": "N", "kind": "D_INT"},
-                    {"x": 4, "z": 5, "dir": "E", "kind": "D_INT"},
-                ],
-                "anchors": [
-                    {"x": 8, "z": 1, "kind": "LOOT_TECH", "label": "Sekretariat-Funk"},
-                    {"x": 7, "z": 5, "kind": "LOOT_MED", "label": "Schul-Sanitätskasten"},
-                ],
-            },
-            {
-                "floorIndex": 1, "code": "F1", "label": "1. Obergeschoss (Klassenräume & Lehrmittel)",
-                "tiles": t1, "roomGrid": r1,
-                "openings": rails + [
-                    {"x": 0, "z": 1, "dir": "W", "kind": "WIN"},
-                    {"x": 0, "z": 3, "dir": "W", "kind": "WIN"},
-                    {"x": 0, "z": 5, "dir": "W", "kind": "WIN"},
-                    {"x": 1, "z": 6, "dir": "N", "kind": "WIN"},
-                    {"x": 3, "z": 6, "dir": "N", "kind": "WIN"},
-                    {"x": 6, "z": 6, "dir": "N", "kind": "WIN"},
-                    {"x": 8, "z": 6, "dir": "N", "kind": "WIN"},
-                    {"x": 9, "z": 5, "dir": "E", "kind": "WIN"},
-                    {"x": 9, "z": 2, "dir": "E", "kind": "WIN"},
-                    {"x": 7, "z": 0, "dir": "S", "kind": "WIN"},
-                    {"x": 1, "z": 2, "dir": "E", "kind": "D_INT"},
-                    {"x": 2, "z": 3, "dir": "N", "kind": "D_INT"},
-                    {"x": 7, "z": 3, "dir": "N", "kind": "D_INT"},
-                    {"x": 4, "z": 5, "dir": "E", "kind": "D_INT"},
-                ],
-                "anchors": [
-                    {"x": 0, "z": 1, "kind": "LOOT_TECH", "label": "Lehrmittel-Elektronik"},
-                    {"x": 1, "z": 5, "kind": "LOOT_SUPPLY", "label": "Rucksack-Depot"},
-                ],
-            },
-        ],
-        [stair],
-        [
-            {"zoneId": "f0_school", "floorIndex": 0, "rooms": ["school_hall", "classroom", "teachers_lounge", "office_archive"], "minCount": 2, "maxCount": 3, "walkerWeight": 0.55, "runnerWeight": 0.45},
-            {"zoneId": "f1_school", "floorIndex": 1, "rooms": ["school_hall", "classroom", "teachers_lounge", "office_archive"], "minCount": 1, "maxCount": 3, "walkerWeight": 0.55, "runnerWeight": 0.45},
-        ],
-    )
-
-    # 2. Turnhalle (Not-Lazarett) (9x6, 1G, Main, Antidot)
-    p = pois["poi_turnhalle_lazarett"]
-    t0, r0 = _rect_grid(9, 6, "gym_court")
-    _fill_room(r0, 0, 0, 2, 2, "triage_supply")
-    _fill_room(r0, 0, 3, 2, 5, "gym_locker")
-    out[p["id"]] = _make_building(
-        sid, p, pads[p["id"]], "E", "Schulhof (Osten)",
-        {"groundExteriorMaterial": "Mat_Concrete", "upperExteriorMaterial": "Mat_CorrugatedMetal", "interiorWallMaterial": "Mat_Interior_WallSage", "floorMaterial": "Mat_Interior_FloorConcrete", "roofStyle": "industrial_flat", "roofMaterial": "Mat_Roof_BitumenFlat", "windowFrameMaterial": "Mat_MetalDark", "facadeAccents": {"downspouts": True}, "heroLandmark": "Turnhalle_RedCrossBanner"},
-        {
-            "gym_court": {"label": "Lazarett-Halle", "roomType": "gym_court", "lootTier": "med_high", "antidoteEligible": True},
-            "triage_supply": {"label": "Antidot-Depot", "roomType": "triage_supply", "lootTier": "med_high", "antidoteEligible": True},
-            "gym_locker": {"label": "Umkleide & Gerät", "roomType": "gym_locker", "lootTier": "supply", "antidoteEligible": False},
-        },
-        [{
-            "floorIndex": 0, "code": "F0", "label": "Erdgeschoss (Turnhalle · Not-Lazarett)",
-            "tiles": t0, "roomGrid": r0,
-            "openings": [
-                {"x": 8, "z": 3, "dir": "E", "kind": "D_EXT", "label": "Haupteingang Schulhof"},
-                {"x": 5, "z": 0, "dir": "S", "kind": "D_EXT", "label": "Süd-Tor"},
-                {"x": 0, "z": 4, "dir": "W", "kind": "D_EXT", "label": "Notausgang West"},
-                {"x": 8, "z": 1, "dir": "E", "kind": "WIN"},
-                {"x": 8, "z": 5, "dir": "E", "kind": "WIN"},
-                {"x": 4, "z": 5, "dir": "N", "kind": "WIN"},
-                {"x": 6, "z": 5, "dir": "N", "kind": "WIN"},
-                {"x": 0, "z": 1, "dir": "W", "kind": "WIN_BOARDED"},
-                {"x": 2, "z": 1, "dir": "E", "kind": "D_INT"},
-                {"x": 2, "z": 4, "dir": "E", "kind": "D_INT"},
-                {"x": 1, "z": 2, "dir": "N", "kind": "D_INT"},
-            ],
-            "anchors": [
-                {"x": 5, "z": 3, "kind": "LOOT_MED", "label": "Feldbett-Triage"},
-                {"x": 1, "z": 1, "kind": "LOOT_MED", "label": "Not-Lazarett-Antidot"},
-                {"x": 1, "z": 4, "kind": "LOOT_SUPPLY", "label": "Umkleide-Vorräte"},
-                {"x": 7, "z": 4, "kind": "LOOT_TECH", "label": "Notstrom-Technik"},
-            ],
-        }],
-        [],
-        [
-            {"zoneId": "f0_gym", "floorIndex": 0, "rooms": ["gym_court"], "minCount": 2, "maxCount": 4, "walkerWeight": 0.55, "runnerWeight": 0.45},
-            {"zoneId": "f0_locker", "floorIndex": 0, "rooms": ["triage_supply", "gym_locker"], "minCount": 1, "maxCount": 2, "walkerWeight": 0.55, "runnerWeight": 0.45},
-        ],
-    )
-
-    # 3. Altes Rathaus & Bürgeramt (8x7, 2G, Main)
-    p = pois["poi_altstadt_rathaus"]
-    t0, r0 = _rect_grid(8, 7, "civic_foyer")
-    t1, r1 = _rect_grid(8, 7, "corridor")
-    stair, rails = _apply_standard_stair(t0, r0, t1, r1, "corridor")
-    _fill_room(r0, 6, 0, 7, 3, "office_archive")
-    _fill_room(r0, 0, 4, 3, 6, "council_hall")
-    _fill_room(r0, 4, 4, 7, 6, "office_archive")
-    _fill_room(r1, 0, 0, 1, 2, "office_archive")
-    _fill_room(r1, 0, 3, 4, 6, "council_hall")
-    _fill_room(r1, 5, 3, 7, 6, "office_archive")
-    out[p["id"]] = _make_building(
-        sid, p, pads[p["id"]], "W", "Marktplatz (Südwesten)",
-        {"groundExteriorMaterial": "Mat_Plaster_OldTownCream", "upperExteriorMaterial": "Mat_Plaster_OldTownCream", "interiorWallMaterial": "Mat_Interior_WallWarm", "floorMaterial": "Mat_Interior_FloorTile", "roofStyle": "gable_terracotta", "roofMaterial": "Mat_RoofTiles_Terracotta", "windowFrameMaterial": "Mat_Trim_WarmWood", "facadeAccents": {"gutters": True, "downspouts": True, "beltCornice": True, "shutters": True}, "heroLandmark": "Rathaus_GableArch"},
-        {
-            "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
-            "corridor": {"label": "Galerie-Flur", "roomType": "corridor", "lootTier": "none", "antidoteEligible": False},
-            "civic_foyer": {"label": "Bürger-Foyer", "roomType": "civic_foyer", "lootTier": "supply", "antidoteEligible": False},
-            "council_hall": {"label": "Ratssaal / Krisenstab", "roomType": "council_hall", "lootTier": "tech", "antidoteEligible": False},
-            "office_archive": {"label": "Archiv & Funk", "roomType": "office_archive", "lootTier": "tech", "antidoteEligible": False},
-        },
-        [
-            {
-                "floorIndex": 0, "code": "F0", "label": "Erdgeschoss (Bürger-Foyer & Krisenstab)",
-                "tiles": t0, "roomGrid": r0,
-                "openings": [
-                    {"x": 0, "z": 2, "dir": "W", "kind": "D_EXT", "label": "Rathaus-Portal"},
-                    {"x": 5, "z": 6, "dir": "N", "kind": "D_EXT", "label": "Hinterhof Nord"},
-                    {"x": 0, "z": 5, "dir": "W", "kind": "WIN"},
-                    {"x": 2, "z": 6, "dir": "N", "kind": "WIN"},
-                    {"x": 7, "z": 4, "dir": "E", "kind": "WIN"},
-                    {"x": 7, "z": 1, "dir": "E", "kind": "WIN_BOARDED"},
-                    {"x": 1, "z": 1, "dir": "S", "kind": "D_INT"},
-                    {"x": 5, "z": 2, "dir": "E", "kind": "D_INT"},
-                    {"x": 2, "z": 3, "dir": "N", "kind": "D_INT"},
-                    {"x": 5, "z": 3, "dir": "N", "kind": "D_INT"},
-                    {"x": 3, "z": 5, "dir": "E", "kind": "D_INT"},
-                ],
-                "anchors": [
-                    {"x": 1, "z": 5, "kind": "LOOT_TECH", "label": "Krisenstab-Funk"},
-                    {"x": 6, "z": 1, "kind": "LOOT_SUPPLY", "label": "Notfall-Vorrat"},
-                ],
-            },
-            {
-                "floorIndex": 1, "code": "F1", "label": "1. Obergeschoss (Großer Ratssaal & Büro)",
-                "tiles": t1, "roomGrid": r1,
-                "openings": rails + [
-                    {"x": 0, "z": 1, "dir": "W", "kind": "WIN"},
-                    {"x": 0, "z": 4, "dir": "W", "kind": "WIN"},
-                    {"x": 2, "z": 6, "dir": "N", "kind": "WIN"},
-                    {"x": 6, "z": 6, "dir": "N", "kind": "WIN"},
-                    {"x": 7, "z": 4, "dir": "E", "kind": "WIN"},
-                    {"x": 7, "z": 1, "dir": "E", "kind": "WIN"},
-                    {"x": 1, "z": 2, "dir": "E", "kind": "D_INT"},
-                    {"x": 2, "z": 2, "dir": "N", "kind": "D_INT"},
-                    {"x": 6, "z": 2, "dir": "N", "kind": "D_INT"},
-                    {"x": 4, "z": 5, "dir": "E", "kind": "D_INT"},
-                ],
-                "anchors": [
-                    {"x": 2, "z": 5, "kind": "LOOT_TECH", "label": "Ratssaal-Technik"},
-                    {"x": 6, "z": 4, "kind": "LOOT_MED", "label": "Bürgermeister-Medkit"},
-                ],
-            },
-        ],
-        [stair],
-        [
-            {"zoneId": "f0_rathaus", "floorIndex": 0, "rooms": ["civic_foyer", "council_hall", "office_archive"], "minCount": 2, "maxCount": 3, "walkerWeight": 0.6, "runnerWeight": 0.4},
-            {"zoneId": "f1_rathaus", "floorIndex": 1, "rooms": ["council_hall", "office_archive", "corridor"], "minCount": 1, "maxCount": 2, "walkerWeight": 0.6, "runnerWeight": 0.4},
-        ],
-    )
-
-    # 4. Markt-Apotheke & Drogerie (7x6, 2G, Main, Antidot)
-    p = pois["poi_markt_apotheke"]
-    t0, r0 = _rect_grid(7, 6, "pharmacy_sales")
-    t1, r1 = _rect_grid(7, 6, "corridor")
-    stair, rails = _apply_standard_stair(t0, r0, t1, r1, "corridor")
-    _fill_room(r0, 0, 1, 2, 3, "pharmacy_backroom")
-    _fill_room(r0, 0, 4, 2, 5, "pharmacy_storage")
-    _fill_room(r1, 0, 0, 1, 2, "bedroom")
-    _fill_room(r1, 0, 3, 3, 5, "living_room")
-    _fill_room(r1, 4, 3, 6, 5, "office_archive")
-    out[p["id"]] = _make_building(
-        sid, p, pads[p["id"]], "E", "Marktplatz (Nordosten)",
-        {"groundExteriorMaterial": "Mat_ClinkerBrick", "upperExteriorMaterial": "Mat_HalfTimber_Altstadt", "interiorWallMaterial": "Mat_Interior_WallSage", "floorMaterial": "Mat_Interior_FloorTile", "roofStyle": "gable_brown", "roofMaterial": "Mat_RoofTiles_WeatheredBrown", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"chimney": True, "dormers": True, "gutters": True, "downspouts": True, "beltCornice": True, "shutters": True}, "heroLandmark": "MarktApotheke_Sign"},
-        {
-            "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
-            "corridor": {"label": "Flur", "roomType": "corridor", "lootTier": "none", "antidoteEligible": False},
-            "pharmacy_sales": {"label": "Markt-Apotheke", "roomType": "pharmacy_sales", "lootTier": "med_standard", "antidoteEligible": True},
-            "pharmacy_backroom": {"label": "Rezeptur-Labor", "roomType": "pharmacy_backroom", "lootTier": "med_high", "antidoteEligible": True},
-            "pharmacy_storage": {"label": "Drogerie-Lager", "roomType": "pharmacy_storage", "lootTier": "supply", "antidoteEligible": False},
-            "living_room": {"label": "Apotheker-Wohnung", "roomType": "living_room", "lootTier": "supply", "antidoteEligible": False},
-            "bedroom": {"label": "Schlafkammer", "roomType": "bedroom", "lootTier": "supply", "antidoteEligible": False},
-            "office_archive": {"label": "Kontor & Tresor", "roomType": "office_archive", "lootTier": "med_high", "antidoteEligible": True},
-        },
-        [
-            {
-                "floorIndex": 0, "code": "F0", "label": "Erdgeschoss (Apotheke & Drogerie)",
-                "tiles": t0, "roomGrid": r0,
-                "openings": [
-                    {"x": 6, "z": 3, "dir": "E", "kind": "D_EXT", "label": "Markt-Eingang"},
-                    {"x": 0, "z": 4, "dir": "W", "kind": "D_EXT", "label": "Schmiedegasse"},
-                    {"x": 6, "z": 1, "dir": "E", "kind": "WIN_SHOP"},
-                    {"x": 6, "z": 2, "dir": "E", "kind": "WIN_SHOP"},
-                    {"x": 6, "z": 4, "dir": "E", "kind": "WIN_SHOP"},
-                    {"x": 4, "z": 5, "dir": "N", "kind": "WIN_SHOP"},
-                    {"x": 5, "z": 5, "dir": "N", "kind": "WIN_SHOP"},
-                    {"x": 0, "z": 2, "dir": "W", "kind": "WIN_BOARDED"},
-                    {"x": 1, "z": 1, "dir": "S", "kind": "D_INT"},
-                    {"x": 2, "z": 2, "dir": "E", "kind": "D_INT"},
-                    {"x": 2, "z": 4, "dir": "E", "kind": "D_INT"},
-                    {"x": 1, "z": 3, "dir": "N", "kind": "D_INT"},
-                ],
-                "anchors": [
-                    {"x": 1, "z": 2, "kind": "LOOT_MED", "label": "Rezeptur-Antidot"},
-                    {"x": 1, "z": 5, "kind": "LOOT_SUPPLY", "label": "Drogerie-Vorräte"},
-                ],
-            },
-            {
-                "floorIndex": 1, "code": "F1", "label": "1. Obergeschoss (Wohnung & Kontor)",
-                "tiles": t1, "roomGrid": r1,
-                "openings": rails + [
-                    {"x": 0, "z": 4, "dir": "W", "kind": "WIN"},
-                    {"x": 2, "z": 5, "dir": "N", "kind": "WIN"},
-                    {"x": 5, "z": 5, "dir": "N", "kind": "WIN"},
-                    {"x": 6, "z": 4, "dir": "E", "kind": "WIN"},
-                    {"x": 6, "z": 1, "dir": "E", "kind": "WIN"},
-                    {"x": 1, "z": 2, "dir": "E", "kind": "D_INT"},
-                    {"x": 2, "z": 2, "dir": "N", "kind": "D_INT"},
-                    {"x": 5, "z": 2, "dir": "N", "kind": "D_INT"},
-                    {"x": 3, "z": 4, "dir": "E", "kind": "D_INT"},
-                ],
-                "anchors": [
-                    {"x": 5, "z": 4, "kind": "LOOT_MED", "label": "Kontor-Giftschrank"},
-                    {"x": 1, "z": 4, "kind": "LOOT_SUPPLY", "label": "Wohnungs-Vorräte"},
-                ],
-            },
-        ],
-        [stair],
-        [
-            {"zoneId": "f0_mapo", "floorIndex": 0, "rooms": ["pharmacy_sales", "pharmacy_backroom", "pharmacy_storage"], "minCount": 1, "maxCount": 3, "walkerWeight": 0.6, "runnerWeight": 0.4},
-            {"zoneId": "f1_mapo", "floorIndex": 1, "rooms": ["living_room", "office_archive", "corridor", "bedroom"], "minCount": 1, "maxCount": 2, "walkerWeight": 0.6, "runnerWeight": 0.4},
-        ],
-    )
-
-    # 5. Pfarrheim & Hilfsstation (7x6, 2G, Secondary, Antidot)
-    p = pois["poi_pfarrheim_ost"]
-    t0, r0 = _rect_grid(7, 6, "parish_hall")
-    t1, r1 = _rect_grid(7, 6, "corridor")
-    stair, rails = _apply_standard_stair(t0, r0, t1, r1, "corridor")
-    _fill_room(r0, 4, 1, 6, 3, "soup_kitchen")
-    _fill_room(r0, 6, 0, 6, 0, "soup_kitchen")
-    _fill_room(r0, 4, 4, 6, 5, "triage_supply")
-    _fill_room(r1, 0, 0, 1, 2, "office_archive")
-    _fill_room(r1, 0, 3, 3, 5, "parish_hall")
-    _fill_room(r1, 4, 3, 6, 5, "living_quarter")
-    out[p["id"]] = _make_building(
-        sid, p, pads[p["id"]], "W", "Kirchgasse Ost (Westen)",
-        {"groundExteriorMaterial": "Mat_Clinker_DarkBrown", "upperExteriorMaterial": "Mat_Plaster_OldTownCream", "interiorWallMaterial": "Mat_Interior_WallWarm", "floorMaterial": "Mat_Interior_WoodFloor", "roofStyle": "hip_terracotta", "roofMaterial": "Mat_RoofTiles_Terracotta", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"chimney": True, "dormers": True, "gutters": True, "downspouts": True, "beltCornice": True, "entranceCanopy": True}, "heroLandmark": None},
-        {
-            "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
-            "corridor": {"label": "Flur", "roomType": "corridor", "lootTier": "none", "antidoteEligible": False},
-            "parish_hall": {"label": "Gemeindesaal", "roomType": "parish_hall", "lootTier": "supply", "antidoteEligible": False},
-            "soup_kitchen": {"label": "Suppenküche", "roomType": "soup_kitchen", "lootTier": "supply", "antidoteEligible": False},
-            "triage_supply": {"label": "Hilfs-Medizinraum", "roomType": "triage_supply", "lootTier": "med_high", "antidoteEligible": True},
-            "office_archive": {"label": "Pfarrbüro", "roomType": "office_archive", "lootTier": "tech", "antidoteEligible": False},
-            "living_quarter": {"label": "Unterkunft", "roomType": "living_quarter", "lootTier": "supply", "antidoteEligible": False},
-        },
-        [
-            {
-                "floorIndex": 0, "code": "F0", "label": "Erdgeschoss (Saal, Küche & Hilfsstation)",
-                "tiles": t0, "roomGrid": r0,
-                "openings": [
-                    {"x": 0, "z": 3, "dir": "W", "kind": "D_EXT", "label": "Kirchplatz-Portal"},
-                    {"x": 5, "z": 5, "dir": "N", "kind": "D_EXT", "label": "Garteneingang"},
-                    {"x": 0, "z": 4, "dir": "W", "kind": "WIN"},
-                    {"x": 2, "z": 5, "dir": "N", "kind": "WIN"},
-                    {"x": 6, "z": 2, "dir": "E", "kind": "WIN"},
-                    {"x": 1, "z": 1, "dir": "S", "kind": "D_INT"},
-                    {"x": 3, "z": 2, "dir": "E", "kind": "D_INT"},
-                    {"x": 3, "z": 4, "dir": "E", "kind": "D_INT"},
-                    {"x": 5, "z": 3, "dir": "N", "kind": "D_INT"},
-                ],
-                "anchors": [
-                    {"x": 6, "z": 5, "kind": "LOOT_MED", "label": "Hilfsstation-Antidot"},
-                    {"x": 5, "z": 2, "kind": "LOOT_SUPPLY", "label": "Suppenküchen-Konserven"},
-                ],
-            },
-            {
-                "floorIndex": 1, "code": "F1", "label": "1. Obergeschoss (Gruppenraum & Büro)",
-                "tiles": t1, "roomGrid": r1,
-                "openings": rails + [
-                    {"x": 0, "z": 4, "dir": "W", "kind": "WIN"},
-                    {"x": 2, "z": 5, "dir": "N", "kind": "WIN"},
-                    {"x": 5, "z": 5, "dir": "N", "kind": "WIN"},
-                    {"x": 6, "z": 4, "dir": "E", "kind": "WIN"},
-                    {"x": 1, "z": 2, "dir": "E", "kind": "D_INT"},
-                    {"x": 2, "z": 2, "dir": "N", "kind": "D_INT"},
-                    {"x": 5, "z": 2, "dir": "N", "kind": "D_INT"},
-                ],
-                "anchors": [
-                    {"x": 1, "z": 4, "kind": "LOOT_SUPPLY", "label": "Spenden-Kisten"},
-                    {"x": 0, "z": 1, "kind": "LOOT_TECH", "label": "Pfarrbüro-Funk"},
-                ],
-            },
-        ],
-        [stair],
-        [
-            {"zoneId": "f0_pfarr", "floorIndex": 0, "rooms": ["parish_hall", "soup_kitchen", "triage_supply"], "minCount": 1, "maxCount": 2, "walkerWeight": 0.65, "runnerWeight": 0.35},
-            {"zoneId": "f1_pfarr", "floorIndex": 1, "rooms": ["parish_hall", "living_quarter", "corridor"], "minCount": 1, "maxCount": 2, "walkerWeight": 0.65, "runnerWeight": 0.35},
-        ],
-    )
-
-    # 6. Altes Postamt (6x5, 1G)
-    p = pois["poi_postamt_ost"]
-    t0, r0 = _rect_grid(6, 5, "post_counter")
-    _fill_room(r0, 0, 2, 2, 4, "mail_sorting")
-    _fill_room(r0, 3, 3, 5, 4, "office_archive")
-    out[p["id"]] = _make_building(
-        sid, p, pads[p["id"]], "N", "Marktstraße Ost (Norden)",
-        {"groundExteriorMaterial": "Mat_Plaster_WarmSand", "upperExteriorMaterial": "Mat_Plaster_WarmSand", "interiorWallMaterial": "Mat_Interior_WallPlaster", "floorMaterial": "Mat_Interior_FloorTile", "roofStyle": "hip_slate", "roofMaterial": "Mat_RoofSlate", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"chimney": True, "gutters": True, "downspouts": True, "entranceCanopy": True}, "heroLandmark": None},
-        {
-            "post_counter": {"label": "Schalterhalle", "roomType": "post_counter", "lootTier": "supply", "antidoteEligible": False},
-            "mail_sorting": {"label": "Paket-Sortierung", "roomType": "mail_sorting", "lootTier": "tech", "antidoteEligible": False},
-            "office_archive": {"label": "Tresor-Büro", "roomType": "office_archive", "lootTier": "tech", "antidoteEligible": False},
-        },
-        [{
-            "floorIndex": 0, "code": "F0", "label": "Erdgeschoss (Postamt)",
-            "tiles": t0, "roomGrid": r0,
-            "openings": [
-                {"x": 5, "z": 1, "dir": "E", "kind": "D_EXT", "label": "Schalter-Eingang"},
-                {"x": 1, "z": 4, "dir": "N", "kind": "D_EXT", "label": "Paket-Rampe"},
-                {"x": 4, "z": 0, "dir": "S", "kind": "WIN_SHOP"},
-                {"x": 2, "z": 0, "dir": "S", "kind": "WIN_SHOP"},
-                {"x": 0, "z": 3, "dir": "W", "kind": "WIN_BOARDED"},
-                {"x": 2, "z": 2, "dir": "E", "kind": "D_INT"},
-                {"x": 4, "z": 2, "dir": "N", "kind": "D_INT"},
-                {"x": 2, "z": 3, "dir": "E", "kind": "D_INT"},
-            ],
-            "anchors": [
-                {"x": 1, "z": 3, "kind": "LOOT_TECH", "label": "Unzugestellte Pakete"},
-                {"x": 4, "z": 4, "kind": "LOOT_TECH", "label": "Post-Tresor"},
-            ],
-        }],
-        [],
-        [{"zoneId": "f0_post", "floorIndex": 0, "rooms": ["post_counter", "mail_sorting", "office_archive"], "minCount": 1, "maxCount": 3, "walkerWeight": 0.65, "runnerWeight": 0.35}],
-    )
-
-    # 7. Eisenwaren & Werkstatt (6x5, 1G)
-    p = pois["poi_eisenwaren_sued"]
-    t0, r0 = _rect_grid(6, 5, "hardware_shop")
-    _fill_room(r0, 3, 2, 5, 4, "workshop_parts")
-    out[p["id"]] = _make_building(
-        sid, p, pads[p["id"]], "W", "Südtorstraße (Westen)",
-        {"groundExteriorMaterial": "Mat_ClinkerBrick", "upperExteriorMaterial": "Mat_ClinkerBrick", "interiorWallMaterial": "Mat_Interior_WallPlaster", "floorMaterial": "Mat_Interior_FloorConcrete", "roofStyle": "gable_brown", "roofMaterial": "Mat_RoofTiles_WeatheredBrown", "windowFrameMaterial": "Mat_Trim_WarmWood", "facadeAccents": {"chimney": True, "gutters": True, "downspouts": True, "entranceCanopy": True}, "heroLandmark": None},
-        {
-            "hardware_shop": {"label": "Eisenwarenladen", "roomType": "hardware_shop", "lootTier": "supply", "antidoteEligible": False},
-            "workshop_parts": {"label": "Werkzeug-Lager", "roomType": "workshop_parts", "lootTier": "tech", "antidoteEligible": False},
-        },
-        [{
-            "floorIndex": 0, "code": "F0", "label": "Erdgeschoss (Eisenwaren & Werkbank)",
-            "tiles": t0, "roomGrid": r0,
-            "openings": [
-                {"x": 0, "z": 2, "dir": "W", "kind": "D_EXT", "label": "Laden-Eingang"},
-                {"x": 4, "z": 4, "dir": "N", "kind": "D_EXT", "label": "Hof-Ausgang"},
-                {"x": 0, "z": 1, "dir": "W", "kind": "WIN_SHOP"},
-                {"x": 0, "z": 3, "dir": "W", "kind": "WIN_SHOP"},
-                {"x": 5, "z": 2, "dir": "E", "kind": "WIN_BOARDED"},
-                {"x": 2, "z": 3, "dir": "E", "kind": "D_INT"},
-                {"x": 4, "z": 1, "dir": "N", "kind": "D_INT"},
-            ],
-            "anchors": [
-                {"x": 1, "z": 3, "kind": "LOOT_SUPPLY", "label": "Werkzeug-Regal"},
-                {"x": 4, "z": 3, "kind": "LOOT_TECH", "label": "Bunker-Materialien"},
-            ],
-        }],
-        [],
-        [{"zoneId": "f0_hw", "floorIndex": 0, "rooms": ["hardware_shop", "workshop_parts"], "minCount": 1, "maxCount": 3, "walkerWeight": 0.65, "runnerWeight": 0.35}],
-    )
-
-    # 8. Eck-Bäckerei & Wohnhaus (6x5, 2G)
-    p = pois["poi_baeckerei_sw"]
-    t0, r0 = _rect_grid(6, 5, "bakery_shop")
-    t1, r1 = _rect_grid(6, 5, "corridor")
-    stair, rails = _apply_standard_stair(t0, r0, t1, r1, "corridor")
-    _fill_room(r0, 0, 1, 2, 4, "bakery_oven")
-    _fill_room(r1, 0, 0, 1, 2, "bedroom")
-    _fill_room(r1, 0, 3, 2, 4, "living_room")
-    _fill_room(r1, 3, 2, 5, 4, "kitchen")
-    out[p["id"]] = _make_building(
-        sid, p, pads[p["id"]], "E", "Schmiedegasse (Osten)",
-        {"groundExteriorMaterial": "Mat_Plaster_OldTownCream", "upperExteriorMaterial": "Mat_HalfTimber_Altstadt", "interiorWallMaterial": "Mat_Interior_WallWarm", "floorMaterial": "Mat_Interior_WoodFloor", "roofStyle": "gable_terracotta", "roofMaterial": "Mat_RoofTiles_Terracotta", "windowFrameMaterial": "Mat_Trim_WarmWood", "facadeAccents": {"chimney": True, "dormers": True, "gutters": True, "downspouts": True, "beltCornice": True, "shutters": True, "entranceCanopy": True}, "heroLandmark": None},
-        {
-            "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
-            "corridor": {"label": "Flur", "roomType": "corridor", "lootTier": "none", "antidoteEligible": False},
-            "bakery_shop": {"label": "Bäckerei-Laden", "roomType": "bakery_shop", "lootTier": "supply", "antidoteEligible": False},
-            "bakery_oven": {"label": "Backstube & Mehl", "roomType": "bakery_oven", "lootTier": "supply", "antidoteEligible": False},
-            "living_room": {"label": "Wohnstube", "roomType": "living_room", "lootTier": "supply", "antidoteEligible": False},
-            "kitchen": {"label": "Vorratsküche", "roomType": "kitchen", "lootTier": "supply", "antidoteEligible": False},
-            "bedroom": {"label": "Schlafkammer", "roomType": "bedroom", "lootTier": "supply", "antidoteEligible": False},
-        },
-        [
-            {
-                "floorIndex": 0, "code": "F0", "label": "Erdgeschoss (Bäckerei & Backstube)",
-                "tiles": t0, "roomGrid": r0,
-                "openings": [
-                    {"x": 5, "z": 2, "dir": "E", "kind": "D_EXT", "label": "Bäckerei-Tür"},
-                    {"x": 1, "z": 4, "dir": "N", "kind": "D_EXT", "label": "Backstuben-Hof"},
-                    {"x": 5, "z": 3, "dir": "E", "kind": "WIN_SHOP"},
-                    {"x": 4, "z": 4, "dir": "N", "kind": "WIN_SHOP"},
-                    {"x": 0, "z": 2, "dir": "W", "kind": "WIN_BOARDED"},
-                    {"x": 1, "z": 1, "dir": "S", "kind": "D_INT"},
-                    {"x": 2, "z": 2, "dir": "E", "kind": "D_INT"},
-                ],
-                "anchors": [
-                    {"x": 4, "z": 3, "kind": "LOOT_SUPPLY", "label": "Theken-Vorräte"},
-                    {"x": 1, "z": 3, "kind": "LOOT_SUPPLY", "label": "Mehl- & Konservenlager"},
-                ],
-            },
-            {
-                "floorIndex": 1, "code": "F1", "label": "1. Obergeschoss (Bäckerwohnung)",
-                "tiles": t1, "roomGrid": r1,
-                "openings": rails + [
-                    {"x": 0, "z": 3, "dir": "W", "kind": "WIN"},
-                    {"x": 2, "z": 4, "dir": "N", "kind": "WIN"},
-                    {"x": 4, "z": 4, "dir": "N", "kind": "WIN"},
-                    {"x": 5, "z": 3, "dir": "E", "kind": "WIN"},
-                    {"x": 1, "z": 1, "dir": "E", "kind": "D_INT"},
-                    {"x": 2, "z": 3, "dir": "S", "kind": "D_INT"},
-                    {"x": 4, "z": 1, "dir": "N", "kind": "D_INT"},
-                ],
-                "anchors": [
-                    {"x": 4, "z": 3, "kind": "LOOT_SUPPLY", "label": "Speisekammer"},
-                    {"x": 1, "z": 4, "kind": "LOOT_MED", "label": "Haus-Verbandkasten"},
-                ],
-            },
-        ],
-        [stair],
-        [
-            {"zoneId": "f0_bak", "floorIndex": 0, "rooms": ["bakery_shop", "bakery_oven"], "minCount": 0, "maxCount": 2, "walkerWeight": 0.7, "runnerWeight": 0.3},
-            {"zoneId": "f1_bak", "floorIndex": 1, "rooms": ["living_room", "kitchen", "bedroom", "corridor"], "minCount": 0, "maxCount": 2, "walkerWeight": 0.7, "runnerWeight": 0.3},
-        ],
-    )
-
-    # 9. Nordtor-Wachhaus (6x4, 1G)
-    p = pois["poi_nordtor_wache"]
-    t0, r0 = _rect_grid(6, 4, "guard_room")
-    _fill_room(r0, 3, 0, 5, 3, "armory")
-    out[p["id"]] = _make_building(
-        sid, p, pads[p["id"]], "W", "Rathausstraße Nordtor",
-        {"groundExteriorMaterial": "Mat_Clinker_DarkBrown", "upperExteriorMaterial": "Mat_Clinker_DarkBrown", "interiorWallMaterial": "Mat_Interior_WallPlaster", "floorMaterial": "Mat_Interior_FloorConcrete", "roofStyle": "hip_slate", "roofMaterial": "Mat_RoofSlate", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"chimney": True, "gutters": True, "downspouts": True, "entranceCanopy": True}, "heroLandmark": None},
-        {
-            "guard_room": {"label": "Tor-Wachstube", "roomType": "guard_room", "lootTier": "supply", "antidoteEligible": False},
-            "armory": {"label": "Munitions-Kammer", "roomType": "armory", "lootTier": "tech", "antidoteEligible": False},
-        },
-        [{
-            "floorIndex": 0, "code": "F0", "label": "Erdgeschoss (Nordtor-Wachhaus)",
-            "tiles": t0, "roomGrid": r0,
-            "openings": [
-                {"x": 0, "z": 1, "dir": "W", "kind": "D_EXT", "label": "Tor-Eingang West"},
-                {"x": 4, "z": 3, "dir": "N", "kind": "D_EXT", "label": "Nordwall-Ausgang"},
-                {"x": 1, "z": 0, "dir": "S", "kind": "WIN"},
-                {"x": 5, "z": 1, "dir": "E", "kind": "WIN_BOARDED"},
-                {"x": 2, "z": 2, "dir": "E", "kind": "D_INT"},
-            ],
-            "anchors": [
-                {"x": 1, "z": 2, "kind": "LOOT_SUPPLY", "label": "Wach-Rucksack"},
-                {"x": 4, "z": 1, "kind": "LOOT_TECH", "label": "9mm-Munitionskiste"},
-            ],
-        }],
-        [],
-        [{"zoneId": "f0_nwache", "floorIndex": 0, "rooms": ["guard_room", "armory"], "minCount": 1, "maxCount": 3, "walkerWeight": 0.6, "runnerWeight": 0.4}],
-    )
-
-    # 10. Bürgerhaus Nordost (6x5, 2G)
-    p = pois["poi_buergerhaus_no"]
-    t0, r0 = _rect_grid(6, 5, "living_room")
-    t1, r1 = _rect_grid(6, 5, "corridor")
-    stair, rails = _apply_standard_stair(t0, r0, t1, r1, "corridor")
-    _fill_room(r0, 3, 1, 5, 4, "kitchen")
-    _fill_room(r1, 0, 0, 1, 2, "bedroom")
-    _fill_room(r1, 0, 3, 2, 4, "living_quarter")
-    _fill_room(r1, 3, 2, 5, 4, "office_archive")
-    out[p["id"]] = _make_building(
-        sid, p, pads[p["id"]], "E", "Ostwall (Osten)",
-        {"groundExteriorMaterial": "Mat_Plaster_MutedSage", "upperExteriorMaterial": "Mat_HalfTimber_Altstadt", "interiorWallMaterial": "Mat_Interior_WallWarm", "floorMaterial": "Mat_Interior_WoodFloor", "roofStyle": "gable_terracotta", "roofMaterial": "Mat_RoofTiles_Terracotta", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"chimney": True, "dormers": True, "gutters": True, "downspouts": True, "beltCornice": True, "shutters": True, "entranceCanopy": True}, "heroLandmark": None},
-        {
-            "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
-            "corridor": {"label": "Flur", "roomType": "corridor", "lootTier": "none", "antidoteEligible": False},
-            "living_room": {"label": "Stube", "roomType": "living_room", "lootTier": "supply", "antidoteEligible": False},
-            "kitchen": {"label": "Küche", "roomType": "kitchen", "lootTier": "supply", "antidoteEligible": False},
-            "bedroom": {"label": "Kammer", "roomType": "bedroom", "lootTier": "supply", "antidoteEligible": False},
-            "living_quarter": {"label": "Dachstube", "roomType": "living_quarter", "lootTier": "supply", "antidoteEligible": False},
-            "office_archive": {"label": "Werkstatt-Zimmer", "roomType": "office_archive", "lootTier": "tech", "antidoteEligible": False},
-        },
-        [
-            {
-                "floorIndex": 0, "code": "F0", "label": "Erdgeschoss (Stube & Küche)",
-                "tiles": t0, "roomGrid": r0,
-                "openings": [
-                    {"x": 5, "z": 2, "dir": "E", "kind": "D_EXT", "label": "Ostwall-Tür"},
-                    {"x": 1, "z": 4, "dir": "N", "kind": "D_EXT", "label": "Hof-Tür Nord"},
-                    {"x": 0, "z": 2, "dir": "W", "kind": "WIN"},
-                    {"x": 4, "z": 4, "dir": "N", "kind": "WIN"},
-                    {"x": 1, "z": 1, "dir": "S", "kind": "D_INT"},
-                    {"x": 2, "z": 2, "dir": "E", "kind": "D_INT"},
-                ],
-                "anchors": [
-                    {"x": 4, "z": 3, "kind": "LOOT_SUPPLY", "label": "Küchen-Vorräte"},
-                    {"x": 1, "z": 3, "kind": "LOOT_SUPPLY", "label": "Truhe"},
-                ],
-            },
-            {
-                "floorIndex": 1, "code": "F1", "label": "1. Obergeschoss (Kammern & Werkstatt)",
-                "tiles": t1, "roomGrid": r1,
-                "openings": rails + [
-                    {"x": 0, "z": 3, "dir": "W", "kind": "WIN"},
-                    {"x": 2, "z": 4, "dir": "N", "kind": "WIN"},
-                    {"x": 5, "z": 3, "dir": "E", "kind": "WIN"},
-                    {"x": 1, "z": 1, "dir": "E", "kind": "D_INT"},
-                    {"x": 2, "z": 3, "dir": "S", "kind": "D_INT"},
-                    {"x": 4, "z": 1, "dir": "N", "kind": "D_INT"},
-                ],
-                "anchors": [
-                    {"x": 4, "z": 3, "kind": "LOOT_TECH", "label": "Werkzeug-Kiste"},
-                    {"x": 1, "z": 4, "kind": "LOOT_SUPPLY", "label": "Kleiderschrank"},
-                ],
-            },
-        ],
-        [stair],
-        [
-            {"zoneId": "f0_bh", "floorIndex": 0, "rooms": ["living_room", "kitchen"], "minCount": 0, "maxCount": 2, "walkerWeight": 0.65, "runnerWeight": 0.35},
-            {"zoneId": "f1_bh", "floorIndex": 1, "rooms": ["living_quarter", "office_archive", "bedroom", "corridor"], "minCount": 0, "maxCount": 2, "walkerWeight": 0.65, "runnerWeight": 0.35},
-        ],
-    )
-
-    return out
-
-
 def _make_archetype(
     building_id: str,
     archetype_id: str,
@@ -2103,7 +1533,8 @@ def build_sector_01_archetypes() -> int:
     sdir = REPO_ROOT / "Assets/_Project/Data/Maps/sector_01_lindenstrasse"
     arch_dir = sdir / "buildings" / "archetypes"
     arch_dir.mkdir(parents=True, exist_ok=True)
-    cad_dir = sdir / "previews" / "floorplans" / "archetypes"
+    pdir = REPO_ROOT / "Docs" / "Art" / "WorldGenPreviews" / "sector_01_lindenstrasse"
+    cad_dir = pdir / "floorplans" / "archetypes"
     cad_dir.mkdir(parents=True, exist_ok=True)
 
     res_paths = []
@@ -2130,12 +1561,12 @@ def build_sector_01_archetypes() -> int:
     rp.render_floorplan_sheet(
         res_paths,
         "PIPELINE v4 · SEKTOR 01 LINDENSTRASSE — WOHN-ARCHETYPEN (5 Gebäude)",
-        sdir / "previews" / "sector_01_v4_cad_archetypes_residential.png",
+        pdir / "sector_01_v4_cad_archetypes_residential.png",
     )
     rp.render_floorplan_sheet(
         util_paths,
         "PIPELINE v4 · SEKTOR 01 LINDENSTRASSE — NUTZ-ARCHETYPEN (2 Gebäude)",
-        sdir / "previews" / "sector_01_v4_cad_archetypes_utility.png",
+        pdir / "sector_01_v4_cad_archetypes_utility.png",
     )
 
     print(f"\n=== ARCHETYPES SUMMARY: {total_ok} PASS / {total_fail} FAIL ===")
@@ -2145,7 +1576,6 @@ def build_sector_01_archetypes() -> int:
 def build_all(sector_ids=None, include_archetypes: bool = True) -> int:
     builders = {
         "sector_01_lindenstrasse": _build_sector_01_buildings,
-        "sector_02_altstadt": _build_sector_02_buildings,
     }
     if sector_ids is None:
         sector_ids = list(builders.keys())
@@ -2156,6 +1586,7 @@ def build_all(sector_ids=None, include_archetypes: bool = True) -> int:
     for sector_id in sector_ids:
         fn = builders[sector_id]
         sdir = REPO_ROOT / "Assets/_Project/Data/Maps" / sector_id
+        pdir = REPO_ROOT / "Docs" / "Art" / "WorldGenPreviews" / sector_id
         world = json.loads((sdir / "world_master.json").read_text(encoding="utf-8"))
         meta = json.loads((sdir / "terrain_metadata.json").read_text(encoding="utf-8"))
         bmap = fn(world, meta)
@@ -2175,7 +1606,8 @@ def build_all(sector_ids=None, include_archetypes: bool = True) -> int:
             else:
                 total_fail += 1
 
-            cad_out = sdir / "previews" / "floorplans" / f"{bdata['buildingId']}_cad.png"
+            cad_out = pdir / "floorplans" / f"{bdata['buildingId']}_cad.png"
+            cad_out.parent.mkdir(parents=True, exist_ok=True)
             rp.render_building(out_path, cad_out)
 
             if poi["tier"] == "main":
@@ -2183,29 +1615,17 @@ def build_all(sector_ids=None, include_archetypes: bool = True) -> int:
             else:
                 sec_paths.append(out_path)
 
-        if sector_id == "sector_01_lindenstrasse":
-            rp.render_floorplan_sheet(
-                main_paths,
-                f"PIPELINE v4 · {world['displayName'].upper()} — HAUPT-POIs (4 Gebäude)",
-                sdir / "previews" / "sector_01_v4_cad_main_pois.png",
-            )
-            rp.render_floorplan_sheet(
-                sec_paths,
-                f"PIPELINE v4 · {world['displayName'].upper()} — NEBEN-POIs (6 Gebäude)",
-                sdir / "previews" / "sector_01_v4_cad_secondary_pois.png",
-            )
-        else:
-            # Keep sector_02 legacy Gate-2 sheet naming untouched
-            rp.render_floorplan_sheet(
-                main_paths,
-                f"GATE 2 · {world['displayName'].upper()} — HAUPT-POIs (4 Gebäude)",
-                sdir / "previews" / f"{sector_id}_gate2_main_pois.png",
-            )
-            rp.render_floorplan_sheet(
-                sec_paths,
-                f"GATE 2 · {world['displayName'].upper()} — NEBEN-POIs (6 Gebäude)",
-                sdir / "previews" / f"{sector_id}_gate2_secondary_pois.png",
-            )
+        pdir.mkdir(parents=True, exist_ok=True)
+        rp.render_floorplan_sheet(
+            main_paths,
+            f"PIPELINE v4 · {world['displayName'].upper()} — HAUPT-POIs (4 Gebäude)",
+            pdir / "sector_01_v4_cad_main_pois.png",
+        )
+        rp.render_floorplan_sheet(
+            sec_paths,
+            f"PIPELINE v4 · {world['displayName'].upper()} — NEBEN-POIs (6 Gebäude)",
+            pdir / "sector_01_v4_cad_secondary_pois.png",
+        )
 
     arch_rc = 0
     if include_archetypes:

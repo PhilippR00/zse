@@ -2329,7 +2329,8 @@ def main() -> int:
             all_ok = False
             print(f"[ERROR] {code} failed or had warnings: errors={len(res['errors'])}, warnings={len(res['warnings'])}")
 
-        preview_path = out_dir / "previews" / f"{code}_coordinate_map_v4.png"
+        preview_path = REPO_ROOT / "Docs" / "Art" / "WorldGenPreviews" / out_dir.name / f"{code}_coordinate_map_v4.png"
+        preview_path.parent.mkdir(parents=True, exist_ok=True)
         rp.render_world_map(world_path, preview_path)
 
     return 0 if all_ok else 1

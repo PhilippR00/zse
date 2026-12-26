@@ -66,7 +66,8 @@ def build_all(only_codes: set[str] | None = None, skip_world_regen: bool = False
             continue
         arch_dir = sdir / "buildings" / "archetypes"
         arch_dir.mkdir(parents=True, exist_ok=True)
-        cad_arch_dir = sdir / "previews" / "floorplans" / "archetypes"
+        pdir = REPO_ROOT / "Docs" / "Art" / "WorldGenPreviews" / sector_id
+        cad_arch_dir = pdir / "floorplans" / "archetypes"
         cad_arch_dir.mkdir(parents=True, exist_ok=True)
 
         paths = []
@@ -87,6 +88,8 @@ def build_all(only_codes: set[str] | None = None, skip_world_regen: bool = False
         if only_codes and code not in only_codes:
             continue
 
+        pdir = REPO_ROOT / "Docs" / "Art" / "WorldGenPreviews" / sector_id
+        pdir.mkdir(parents=True, exist_ok=True)
         world_path = sdir / "world_master.json"
         if not skip_world_regen:
             wdata = world_builder()
@@ -95,7 +98,7 @@ def build_all(only_codes: set[str] | None = None, skip_world_regen: bool = False
             world_v4._snap_parcel_walkways_to_doors(sdir, wdata)
             world_path.write_text(json.dumps(wdata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             world_v4.gt.generate_terrain(world_path)
-            rp.render_world_map(world_path, sdir / "previews" / f"{code}_coordinate_map_v4.png")
+            rp.render_world_map(world_path, pdir / f"{code}_coordinate_map_v4.png")
 
         world = json.loads(world_path.read_text(encoding="utf-8"))
         meta = json.loads((sdir / "terrain_metadata.json").read_text(encoding="utf-8"))
@@ -123,7 +126,8 @@ def build_all(only_codes: set[str] | None = None, skip_world_regen: bool = False
             else:
                 total_poi_fail += 1
 
-            cad_out = sdir / "previews" / "floorplans" / f"{bdata['buildingId']}_cad.png"
+            cad_out = pdir / "floorplans" / f"{bdata['buildingId']}_cad.png"
+            cad_out.parent.mkdir(parents=True, exist_ok=True)
             rp.render_building(out_path, cad_out)
 
             if poi["tier"] == "main":
@@ -136,19 +140,19 @@ def build_all(only_codes: set[str] | None = None, skip_world_regen: bool = False
         rp.render_floorplan_sheet(
             main_paths,
             f"PIPELINE v4 (GATE 2) · {disp} — HAUPT-POIs ({len(main_paths)} Gebäude)",
-            sdir / "previews" / f"{code}_v4_cad_main_pois.png",
+            pdir / f"{code}_v4_cad_main_pois.png",
         )
         rp.render_floorplan_sheet(
             sec_paths,
             f"PIPELINE v4 (GATE 2) · {disp} — NEBEN-POIs ({len(sec_paths)} Gebäude)",
-            sdir / "previews" / f"{code}_v4_cad_secondary_pois.png",
+            pdir / f"{code}_v4_cad_secondary_pois.png",
         )
         arch_paths = arch_paths_by_code.get(code, [])
         if arch_paths:
             rp.render_floorplan_sheet(
                 arch_paths,
                 f"PIPELINE v4 (GATE 2) · {disp} — NEUE SEKTOR-ARCHETYPEN ({len(arch_paths)} Typen)",
-                sdir / "previews" / f"{code}_v4_cad_archetypes_new.png",
+                pdir / f"{code}_v4_cad_archetypes_new.png",
             )
 
     print(
