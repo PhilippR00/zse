@@ -43,7 +43,6 @@ public static class WorldCompilerEditor
     private const string PropRoot = "Assets/_Project/Art/Models/Architecture/InteriorProps";
     private const string EnvModelRoot = "Assets/_Project/Art/Models/Environment";
     private const string V2ModelRoot = "Assets/_Project/Art/Models/Environment/V2";
-    private const string V3BuildingRoot = "Assets/_Project/Art/Models/Environment/V3/Buildings";
     private const string V3VehicleRoot = "Assets/_Project/Art/Models/Environment/V3/Vehicles";
     private const string V3StreetRoot = "Assets/_Project/Art/Models/Environment/V3/Streetscape";
     private const string V4ApocModelRoot = "Assets/_Project/Art/Models/Environment/V4/ApocDressing";
@@ -281,7 +280,6 @@ public static class WorldCompilerEditor
         float worldSize = Num(world["worldSizeMeters"]);
         int worldSeed = Int(world["seed"]);
         bool isPipelineV4 = IsPipelineV4(world);
-        bool zeroFakeFillers = IsZeroFakeFillers(world);
 
         string layerPreset = "suburb_autumn";
         if (world.TryGetValue("terrain", out object tObj) && tObj is Dictionary<string, object> tDict
@@ -336,7 +334,6 @@ public static class WorldCompilerEditor
         // Central 2D-OBB placement registry (zero interpenetration, strict clearances & grass-free object footprints)
         var placementRegistry = new WorldPlacementRegistry();
         var modelBoundsCache = new Dictionary<string, Bounds>(StringComparer.OrdinalIgnoreCase);
-        var modelGroundBoundsCache = new Dictionary<string, Bounds>(StringComparer.OrdinalIgnoreCase);
 
         // 2. Build 16-bit Unity Terrain from terrain_heightmap.raw + terrain_splatmap.png
         Terrain terrain = BuildSectorTerrain(envRoot.transform, sectorDirRel, sectorId, world, terrainLayers, mats, isPipelineV4);
@@ -491,9 +488,9 @@ public static class WorldCompilerEditor
         var v4TerracePolygons = new List<Vector2[]>();
         int dressingCount = PopulateWorldV2Environment(
             dressingRoot.transform, world, terrain, roadPolylines, poiRects, mats, worldSeed,
-            placementRegistry, modelBoundsCache, modelGroundBoundsCache,
+            placementRegistry, modelBoundsCache,
             streetLights, drivewayPaints, walkwayPaints, pavedZones,
-            isPipelineV4: isPipelineV4, zeroFakeFillers: zeroFakeFillers, outV4PavedPolygons: v4PavedPolygons,
+            isPipelineV4: isPipelineV4, outV4PavedPolygons: v4PavedPolygons,
             outV4AccessDriveways: v4AccessDriveways, outV4TerracePolygons: v4TerracePolygons,
             v4TerraceCandidates: v4TerraceCandidates,
             exteriorDoors: exteriorDoorPositions,
@@ -586,7 +583,7 @@ public static class WorldCompilerEditor
     {
         return CaptureSectorShowcase(
             Map01ScenePath,
-            "Assets/_Project/Data/Maps/sector_01_lindenstrasse/previews",
+            "Docs/Art/WorldGenPreviews/sector_01_lindenstrasse",
             "map01",
             new (string name, Vector2 xz, float heightAboveGround, Vector2 lookXz, float lookHeightAboveGround, bool night)[]
             {
@@ -602,7 +599,7 @@ public static class WorldCompilerEditor
     {
         return CaptureSectorShowcase(
             Map02ScenePath,
-            "Assets/_Project/Data/Maps/sector_02_altstadt/previews",
+            "Docs/Art/WorldGenPreviews/sector_02_altstadt",
             "map02",
             new (string name, Vector2 xz, float heightAboveGround, Vector2 lookXz, float lookHeightAboveGround, bool night)[]
             {
@@ -616,11 +613,11 @@ public static class WorldCompilerEditor
 
     /// <summary>
     /// Pipeline v3 (AP 6): Renders all 12 deterministic Final Showcase screenshots (6 Map01 + 6 Map02)
-    /// into Docs/Art/PipelineV3/ (matching before_* / gate_ap3_* camera angles 1:1 on Map01) and refreshes previews/.
+    /// into Temp/PipelineV3/ (legacy archive removed) and refreshes Docs/Art/WorldGenPreviews/.
     /// </summary>
     public static string CapturePipelineV3FinalShowcase()
     {
-        string outDir = "Docs/Art/PipelineV3";
+        string outDir = "Temp/PipelineV3"; // Legacy Pipeline v3 capture (Docs/Art/PipelineV3 archived); writes to Temp/ if invoked manually.
 
         string r1 = CaptureSectorShowcase(
             Map01ScenePath,
@@ -2803,16 +2800,6 @@ public static class WorldCompilerEditor
         return false;
     }
 
-    private static bool IsZeroFakeFillers(Dictionary<string, object> world)
-    {
-        if (world != null && world.TryGetValue("worldDetails", out object wdObj) && wdObj is Dictionary<string, object> wd
-            && wd.TryGetValue("zeroFakeFillers", out object zfObj) && zfObj != null)
-        {
-            return Convert.ToBoolean(zfObj, CultureInfo.InvariantCulture);
-        }
-        return false;
-    }
-
     private static string CaptureSectorShowcase(
         string scenePath,
         string outDirRel,
@@ -3387,51 +3374,6 @@ public static class WorldCompilerEditor
     }
 
     /// <summary>
-    /// Computes ground-level local XZ bounds (vertices with localY &lt;= maxLocalY) so house foundation
-    /// plinths align flush with ground-floor walls &amp; porch posts rather than protruding under roof eaves.
-    /// </summary>
-    private static Bounds GetModelGroundBounds(string fbxPath, Dictionary<string, Bounds> cache, float maxLocalY = 1.6f)
-    {
-        if (cache.TryGetValue(fbxPath, out Bounds cached))
-        {
-            return cached;
-        }
-
-        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
-        if (asset == null)
-        {
-            throw new Exception($"Missing FBX asset for ground bounds query: {fbxPath}");
-        }
-
-        Bounds b = new Bounds(Vector3.zero, Vector3.one);
-        bool has = false;
-        Matrix4x4 rootInv = asset.transform.worldToLocalMatrix;
-        foreach (MeshFilter mf in asset.GetComponentsInChildren<MeshFilter>(true))
-        {
-            if (mf.sharedMesh == null) continue;
-            Matrix4x4 toRoot = rootInv * mf.transform.localToWorldMatrix;
-            Vector3[] verts = mf.sharedMesh.vertices;
-            for (int i = 0; i < verts.Length; i++)
-            {
-                Vector3 pt = toRoot.MultiplyPoint3x4(verts[i]);
-                if (pt.y <= maxLocalY)
-                {
-                    if (!has) { b = new Bounds(pt, Vector3.zero); has = true; }
-                    else b.Encapsulate(pt);
-                }
-            }
-        }
-
-        if (!has)
-        {
-            b = GetModelLocalBounds(fbxPath, new Dictionary<string, Bounds>(StringComparer.OrdinalIgnoreCase));
-        }
-
-        cache[fbxPath] = b;
-        return b;
-    }
-
-    /// <summary>
     /// Automatically compensates models whose length axis is local X instead of local Z (e.g. Prop_AbandonedCar.fbx).
     /// </summary>
     private static float GetVehicleYawCorrection(Bounds localBounds)
@@ -3663,119 +3605,6 @@ public static class WorldCompilerEditor
         n++;
 
         avgY = sum / n;
-    }
-
-    private struct BuildingAccessSpec
-    {
-        public Vector2[] FrontDoors;
-        public (Vector2 LocalPos, float Width)[] GarageDoors;
-        public bool IsWideGarageForecourt;
-    }
-
-    /// <summary>
-    /// Exact local Unity XZ coordinates of front doors and integrated garage doors for all 12 Pipeline v3
-    /// building archetypes (Blender (bx, by) -> Unity (-bx, -by), street front = local +Z).
-    /// Drives BUG-027 (mandatory unblocked garage driveways) and BUG-014 (paved front-door walkways).
-    /// </summary>
-    private static BuildingAccessSpec GetBuildingAccessMetadata(string fbxPath)
-    {
-        string fn = Path.GetFileNameWithoutExtension(fbxPath) ?? string.Empty;
-        switch (fn)
-        {
-            case "Env_Suburb_Bungalow_70s":
-                return new BuildingAccessSpec
-                {
-                    FrontDoors = new[] { new Vector2(-0.85f, 1.60f) },
-                    GarageDoors = new[] { (new Vector2(-3.95f, 4.22f), 2.75f) },
-                    IsWideGarageForecourt = false,
-                };
-            case "Env_Suburb_GarageRow":
-                return new BuildingAccessSpec
-                {
-                    FrontDoors = Array.Empty<Vector2>(),
-                    GarageDoors = new[]
-                    {
-                        (new Vector2(3.45f, 3.10f), 2.62f),
-                        (new Vector2(0.00f, 3.10f), 2.62f),
-                        (new Vector2(-3.45f, 3.10f), 2.62f),
-                    },
-                    IsWideGarageForecourt = true,
-                };
-            case "Env_Commercial_WorkshopHall":
-                return new BuildingAccessSpec
-                {
-                    FrontDoors = new[] { new Vector2(-3.40f, 4.90f) },
-                    GarageDoors = new[] { (new Vector2(2.40f, 4.90f), 3.82f) },
-                    IsWideGarageForecourt = false,
-                };
-            case "Env_Rural_BarnOrUtility":
-                return new BuildingAccessSpec
-                {
-                    FrontDoors = new[] { new Vector2(-3.10f, 3.70f) },
-                    GarageDoors = new[] { (new Vector2(0.80f, 3.70f), 3.25f) },
-                    IsWideGarageForecourt = false,
-                };
-            case "Env_Suburb_EFH_Gable50s":
-                return new BuildingAccessSpec
-                {
-                    FrontDoors = new[] { new Vector2(1.60f, 4.30f) },
-                    GarageDoors = Array.Empty<(Vector2, float)>(),
-                };
-            case "Env_Suburb_SemiDetached_HipRoof":
-                return new BuildingAccessSpec
-                {
-                    FrontDoors = new[] { new Vector2(1.45f, 4.50f), new Vector2(-1.45f, 4.50f) },
-                    GarageDoors = Array.Empty<(Vector2, float)>(),
-                };
-            case "Env_Suburb_EFH_HalfHip_Bay":
-                return new BuildingAccessSpec
-                {
-                    FrontDoors = new[] { new Vector2(2.30f, 3.80f) },
-                    GarageDoors = Array.Empty<(Vector2, float)>(),
-                };
-            case "Env_Suburb_MultiFamily_3F":
-                return new BuildingAccessSpec
-                {
-                    FrontDoors = new[] { new Vector2(0.00f, 5.00f) },
-                    GarageDoors = Array.Empty<(Vector2, float)>(),
-                };
-            case "Env_Suburb_Modern_ShedRoof":
-                return new BuildingAccessSpec
-                {
-                    FrontDoors = new[] { new Vector2(-2.80f, 2.20f) },
-                    GarageDoors = Array.Empty<(Vector2, float)>(),
-                };
-            case "Env_Altstadt_Townhouse_Steep":
-                return new BuildingAccessSpec
-                {
-                    FrontDoors = new[] { new Vector2(2.60f, 5.10f) },
-                    GarageDoors = Array.Empty<(Vector2, float)>(),
-                };
-            case "Env_Altstadt_HalfTimber":
-                return new BuildingAccessSpec
-                {
-                    FrontDoors = new[] { new Vector2(1.80f, 4.50f) },
-                    GarageDoors = Array.Empty<(Vector2, float)>(),
-                };
-            case "Env_Altstadt_CornerShop":
-                return new BuildingAccessSpec
-                {
-                    FrontDoors = new[] { new Vector2(4.15f, 4.15f) },
-                    GarageDoors = Array.Empty<(Vector2, float)>(),
-                };
-            default:
-                return new BuildingAccessSpec
-                {
-                    FrontDoors = new[] { new Vector2(0.0f, 3.5f) },
-                    GarageDoors = Array.Empty<(Vector2, float)>(),
-                };
-        }
-    }
-
-    private static Vector2 TransformLocalXZ(Vector2 rootXZ, Quaternion rot, Vector3 scale, Vector2 localXZ)
-    {
-        Vector3 w = new Vector3(rootXZ.x, 0f, rootXZ.y) + rot * Vector3.Scale(new Vector3(localXZ.x, 0f, localXZ.y), scale);
-        return new Vector2(w.x, w.z);
     }
 
     private static Quaternion AlignObbToFourCornerTerrain(
@@ -7999,13 +7828,11 @@ public static class WorldCompilerEditor
         int seed,
         WorldPlacementRegistry registry,
         Dictionary<string, Bounds> modelBoundsCache,
-        Dictionary<string, Bounds> modelGroundBoundsCache,
         List<Light> outStreetLights,
         List<(Vector2 a, Vector2 b, float halfWidth)> outDrivewayPaints,
         List<(Vector2 a, Vector2 b, float halfWidth)> outWalkwayPaints,
         List<(Vector2 center, float radius)> outPavedZones,
         bool isPipelineV4 = false,
-        bool zeroFakeFillers = false,
         List<Vector2[]> outV4PavedPolygons = null,
         List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)> outV4AccessDriveways = null,
         List<Vector2[]> outV4TerracePolygons = null,
@@ -8033,7 +7860,6 @@ public static class WorldCompilerEditor
         bool curbsEnabled = true;
         float curbHeight = 0.13f;
         float curbWidth = 0.28f;
-        float drivewayChance = isAltstadt ? 0.78f : 0.88f;
         float drivewayCarChance = isAltstadt ? 0.58f : 0.68f;
         float streetCarDensity = isAltstadt ? 0.30f : 0.34f;
         float streetTreeSpacing = isAltstadt ? 28f : 26f;
@@ -8050,7 +7876,6 @@ public static class WorldCompilerEditor
             }
             if (wd.TryGetValue("parcels", out object pObj) && pObj is Dictionary<string, object> pCfg)
             {
-                if (pCfg.TryGetValue("drivewayChance", out object dc)) drivewayChance = Num(dc);
                 if (pCfg.TryGetValue("drivewayCarChance", out object dcc)) drivewayCarChance = Num(dcc);
                 if (pCfg.TryGetValue("streetParkedCarDensity", out object scd)) streetCarDensity = Num(scd);
             }
@@ -8071,7 +7896,6 @@ public static class WorldCompilerEditor
         var blockedInfillZones = new List<(Vector2 pos, float radius)>();
         var drivewayCutouts = new List<(Vector2 pos, float radius)>();
         var placedTrees = new List<Vector2>();
-        int placedParcelCount = 0;
 
         foreach (object o in (List<object>)world["playerSpawns"])
         {
@@ -8442,28 +8266,6 @@ public static class WorldCompilerEditor
             $"{V2ModelRoot}/Prop_Fence_MetalMesh_4m.fbx",
         };
 
-        // Dynamic slope foundation plinth computed from real ground-level local mesh bounds (BUG-005)
-        void AttachSlopeFoundationPlinth(GameObject house, Bounds groundLocalBounds, float minCornerTerrainY, Material plinthMat)
-        {
-            float scaleY = Mathf.Max(0.1f, house.transform.localScale.y);
-            float topLocalY = 0.02f;
-            float neededBottomLocalY = (minCornerTerrainY - 0.90f - house.transform.position.y) / scaleY;
-            float bottomLocalY = Mathf.Min(-1.8f, neededBottomLocalY);
-            float plinthHeight = Mathf.Max(1.6f, topLocalY - bottomLocalY);
-            float centerLocalY = 0.5f * (topLocalY + bottomLocalY);
-
-            // Slight inset keeps concrete slope skirt cleanly flush under brick walls without protruding shelves
-            float width = Mathf.Max(2.0f, groundLocalBounds.size.x - 0.28f);
-            float depth = Mathf.Max(2.0f, groundLocalBounds.size.z - 0.28f);
-
-            GameObject plinth = CreateProceduralBox("FoundationPlinth_SlopeSkirt", withCollider: true);
-            plinth.transform.SetParent(house.transform, false);
-            plinth.transform.localPosition = new Vector3(groundLocalBounds.center.x, centerLocalY, groundLocalBounds.center.z);
-            plinth.transform.localScale = new Vector3(width, plinthHeight, depth);
-            plinth.GetComponent<MeshRenderer>().sharedMaterial = plinthMat;
-            MarkStaticModule(plinth);
-        }
-
         // Unified OBB-checked, 4-wheel slope-grounded v3 vehicle spawner with explicit surfaceElevationOffset, paint palette & subtle flat-tire tilt!
         bool TrySpawnVehicle(
             Transform parent,
@@ -8806,443 +8608,8 @@ public static class WorldCompilerEditor
         Transform barricadeNode = CreateChild(dressingRoot, "BarricadesAndLandmarks").transform;
         Transform infillNode = CreateChild(dressingRoot, "BlockInfill").transform;
 
-        // =========================================================================
-        // A) RESIDENTIAL & TOWN PARCELS (100% Pipeline v3: 12 Distinct Archetypes + District/Height Zoning + BuildingStylePalette)
-        // =========================================================================
-        string[] suburbSide12F =
-        {
-            $"{V3BuildingRoot}/Env_Suburb_EFH_Gable50s.fbx",
-            $"{V3BuildingRoot}/Env_Suburb_Bungalow_70s.fbx",
-            $"{V3BuildingRoot}/Env_Suburb_SemiDetached_HipRoof.fbx",
-            $"{V3BuildingRoot}/Env_Suburb_EFH_HalfHip_Bay.fbx",
-            $"{V3BuildingRoot}/Env_Suburb_Modern_ShedRoof.fbx",
-        };
-        string[] suburbMainMix =
-        {
-            $"{V3BuildingRoot}/Env_Suburb_MultiFamily_3F.fbx",
-            $"{V3BuildingRoot}/Env_Suburb_SemiDetached_HipRoof.fbx",
-            $"{V3BuildingRoot}/Env_Suburb_EFH_HalfHip_Bay.fbx",
-            $"{V3BuildingRoot}/Env_Suburb_EFH_Gable50s.fbx",
-        };
-        string[] altstadtMainModels =
-        {
-            $"{V3BuildingRoot}/Env_Altstadt_Townhouse_Steep.fbx",
-            $"{V3BuildingRoot}/Env_Altstadt_HalfTimber.fbx",
-            $"{V3BuildingRoot}/Env_Altstadt_CornerShop.fbx",
-        };
-        string[] altstadtSideModels =
-        {
-            $"{V3BuildingRoot}/Env_Altstadt_HalfTimber.fbx",
-            $"{V3BuildingRoot}/Env_Altstadt_Townhouse_Steep.fbx",
-            $"{V3BuildingRoot}/Env_Suburb_EFH_Gable50s.fbx",
-            $"{V3BuildingRoot}/Env_Suburb_SemiDetached_HipRoof.fbx",
-        };
-        string[] commercialPerimeterModels =
-        {
-            $"{V3BuildingRoot}/Env_Commercial_WorkshopHall.fbx",
-            $"{V3BuildingRoot}/Env_Suburb_GarageRow.fbx",
-            $"{V3BuildingRoot}/Env_Rural_BarnOrUtility.fbx",
-        };
-        string[] suburbInfill12F =
-        {
-            $"{V3BuildingRoot}/Env_Suburb_Bungalow_70s.fbx",
-            $"{V3BuildingRoot}/Env_Suburb_EFH_Gable50s.fbx",
-            $"{V3BuildingRoot}/Env_Suburb_Modern_ShedRoof.fbx",
-        };
-
-        string LookupDistrictTheme(Vector2 pt)
-        {
-            string bestTheme = isAltstadt ? "historic_market" : "residential_clinker";
-            float bestD = 1e9f;
-            for (int di = 0; di < districts.Count; di++)
-            {
-                float dd = Vector2.Distance(pt, districts[di].center);
-                if (dd < bestD)
-                {
-                    bestD = dd;
-                    bestTheme = districts[di].theme;
-                }
-            }
-            return bestTheme;
-        }
-
-        string PickV3BuildingArchetype(Vector2 pt, string roadKind, string theme, bool isInfill)
-        {
-            bool isOuterPerimeter = pt.x < 78f || pt.x > worldSize - 78f || pt.y < 78f || pt.y > worldSize - 78f;
-            bool isCommercialZone = theme.IndexOf("industrial", StringComparison.OrdinalIgnoreCase) >= 0
-                                 || theme.IndexOf("military", StringComparison.OrdinalIgnoreCase) >= 0;
-
-            if (isCommercialZone || (!isAltstadt && isOuterPerimeter))
-            {
-                return commercialPerimeterModels[rng.Next(commercialPerimeterModels.Length)];
-            }
-
-            if (isAltstadt)
-            {
-                if (roadKind == "main_road" && !isInfill)
-                {
-                    return altstadtMainModels[rng.Next(altstadtMainModels.Length)];
-                }
-                return altstadtSideModels[rng.Next(altstadtSideModels.Length)];
-            }
-
-            // Suburb strict height zoning: 1-2F on side streets & residential infill, 3F anchors only on main roads!
-            if (isInfill)
-            {
-                return suburbInfill12F[rng.Next(suburbInfill12F.Length)];
-            }
-            if (roadKind == "main_road")
-            {
-                return suburbMainMix[rng.Next(suburbMainMix.Length)];
-            }
-            return suburbSide12F[rng.Next(suburbSide12F.Length)];
-        }
-
-        float houseSpacing = isAltstadt ? 23f : 27f;
-        float setbackExtra = isAltstadt ? 11.8f : 14.5f;
-
-        if (!(isPipelineV4 && zeroFakeFillers))
-        {
-        for (int ri = 0; ri < roads.Count; ri++)
-        {
-            var rd = roads[ri];
-            if (rd.kind != "main_road" && rd.kind != "side_street") continue;
-
-            for (int i = 0; i < rd.pts.Count - 1; i++)
-            {
-                Vector2 a = rd.pts[i];
-                Vector2 b = rd.pts[i + 1];
-                float len = Vector2.Distance(a, b);
-                if (len < 24f) continue;
-                Vector2 dir = (b - a) / len;
-                Vector2 perp = new Vector2(-dir.y, dir.x);
-                float roadYaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
-
-                for (float d = 18f; d < len - 18f; d += houseSpacing)
-                {
-                    for (int sideSign = -1; sideSign <= 1; sideSign += 2)
-                    {
-                        Vector2 toHouse = perp * sideSign;
-                        Vector2 roadEdgePt = a + dir * d + toHouse * (rd.width * 0.5f);
-                        if (IsNearOtherRoadIntersection(roadEdgePt, ri, 9.5f)) continue;
-
-                        Vector2 cand = a + dir * d + toHouse * (rd.width * 0.5f + setbackExtra);
-                        if (!IsClearOfSpecialZones(cand.x, cand.y, 4.5f)) continue;
-                        if (!IsClearOfInfillZones(cand.x, cand.y, 4.5f)) continue;
-
-                        string parcelTheme = LookupDistrictTheme(cand);
-                        string modelPath = PickV3BuildingArchetype(cand, rd.kind, parcelTheme, isInfill: false);
-                        Bounds houseLocalB = GetModelLocalBounds(modelPath, modelBoundsCache);
-                        Bounds houseGroundB = GetModelGroundBounds(modelPath, modelGroundBoundsCache, maxLocalY: 1.6f);
-                        float scaleVar = 0.94f + (float)(rng.NextDouble() * 0.09);
-                        Vector3 houseScale = new Vector3(scaleVar, 0.96f + (float)(rng.NextDouble() * 0.08), scaleVar);
-                        float houseYaw = roadYaw + (sideSign > 0 ? 90f : -90f);
-                        Quaternion houseRot = Quaternion.Euler(0f, houseYaw, 0f);
-
-                        WorldObb2D houseObb = ComputeCandidateObb(new Vector3(cand.x, 0f, cand.y), houseRot, houseScale, houseLocalB);
-
-                        // Ensure house footprint (incl. porch & eaves) stays well clear of sidewalk/curb (BUG-005)
-                        if (!IsObbClearOfAllRoads(in houseObb, roadPad: 4.2f)) continue;
-                        if (!IsClearOfPoisOnly(houseObb.CenterX, houseObb.CenterZ, poiRects, 7.5f)) continue;
-                        if (!registry.CanPlace(in houseObb, PlacementCategory.FillerBuilding)) continue;
-
-                        // BUG-020 & BUG-018: Sample all 9 footprint points (4 corners + 4 edge midpoints + center);
-                        // reject slopes > 1.95m (keeps downhill plinth & step skirts well within 2.80m SKIRT_DEPTH)
-                        // and place house base Y >= maxFootprintTerrainY + 0.12m so terrain NEVER cuts entrances/doors!
-                        SampleObbFootprintMinMaxHeights(terrain, in houseObb, out float minH, out float maxH, out float avgH);
-                        if (maxH - minH > 1.95f) continue;
-
-                        float hy = maxH + 0.12f;
-                        string houseName = $"ParcelHouse_{placedParcelCount:00}";
-                        GameObject house = SpawnModule(modelPath, houseName, parcelsNode, new Vector3(cand.x, hy, cand.y), houseRot, mats, addCollider: true);
-                        house.transform.localScale = houseScale;
-                        ApplyBuildingStylePalette(house, mats, seed, placedParcelCount, parcelTheme, isAltstadt, modelPath);
-                        if (!modelPath.Contains("/V3/Buildings/"))
-                        {
-                            AttachSlopeFoundationPlinth(house, houseGroundB, minH, mats["Mat_Concrete"]);
-                        }
-                        MarkStaticModule(house);
-                        registry.Register(houseName, in houseObb, PlacementCategory.FillerBuilding);
-                        placedParcelCount++;
-                        count++;
-
-                        int parcelGroupId = nextGroupId++;
-                        BuildingAccessSpec access = GetBuildingAccessMetadata(modelPath);
-                        float swW = rd.kind == "main_road" ? 2.4f : 1.8f;
-                        float swOuterDepth = curbWidth + swW;
-
-                        // Compute exact house extent along street (+dir / -dir) and depth into parcel (+toHouse) from real OBB corners!
-                        float maxPosDir = 0f;
-                        float maxNegDir = 0f;
-                        float maxToHouse = 0f;
-                        for (int ci = 0; ci < 4; ci++)
-                        {
-                            houseObb.GetCorner(ci, out float cx, out float cz);
-                            Vector2 rel = new Vector2(cx - cand.x, cz - cand.y);
-                            float projDir = Vector2.Dot(rel, dir);
-                            if (projDir > maxPosDir) maxPosDir = projDir;
-                            if (-projDir > maxNegDir) maxNegDir = -projDir;
-                            float projBack = Vector2.Dot(rel, toHouse);
-                            if (projBack > maxToHouse) maxToHouse = projBack;
-                        }
-
-                        var parcelDriveCorridors = new List<(float lat, float halfW)>();
-                        var parcelWalkwayLats = new List<float>();
-
-                        // BUG-027: Mandatory straight paved driveway from EVERY integrated garage door to the street!
-                        float preferredSide = (rng.NextDouble() < 0.5) ? 1f : -1f;
-                        bool hasDriveway = false;
-                        float chosenDriveSide = preferredSide;
-
-                        if (access.GarageDoors != null && access.GarageDoors.Length > 0)
-                        {
-                            float driveHeading = Mathf.Atan2(toHouse.x, toHouse.y) * Mathf.Rad2Deg;
-                            if (access.IsWideGarageForecourt)
-                            {
-                                float minLat = float.MaxValue, maxLat = float.MinValue, targetDepth = 0f;
-                                foreach (var gd in access.GarageDoors)
-                                {
-                                    Vector2 gw = TransformLocalXZ(cand, houseRot, houseScale, gd.LocalPos);
-                                    float gl = Vector2.Dot(gw - roadEdgePt, dir);
-                                    float gdDepth = Vector2.Dot(gw - roadEdgePt, toHouse);
-                                    if (gl < minLat) minLat = gl;
-                                    if (gl > maxLat) maxLat = gl;
-                                    if (gdDepth > targetDepth) targetDepth = gdDepth;
-                                }
-                                float midLat = 0.5f * (minLat + maxLat);
-                                float dwHalfW = (maxLat - minLat) * 0.5f + 1.85f;
-                                Vector2 dStart = roadEdgePt + dir * midLat;
-                                Vector2 dEnd = roadEdgePt + dir * midLat + toHouse * (targetDepth + 0.35f);
-
-                                hasDriveway = true;
-                                chosenDriveSide = midLat >= 0f ? 1f : -1f;
-                                drivewayCutouts.Add((dStart, dwHalfW + 0.12f));
-                                outDrivewayPaints.Add((dStart + toHouse * 0.01f, dEnd, dwHalfW));
-                                parcelDriveCorridors.Add((midLat, dwHalfW));
-                            }
-                            else
-                            {
-                                foreach (var gd in access.GarageDoors)
-                                {
-                                    Vector2 gw = TransformLocalXZ(cand, houseRot, houseScale, gd.LocalPos);
-                                    float gLat = Vector2.Dot(gw - roadEdgePt, dir);
-                                    float gDepth = Vector2.Dot(gw - roadEdgePt, toHouse);
-                                    float dwHalfW = Mathf.Max(1.85f, gd.Width * houseScale.x * 0.5f + 0.45f);
-                                    Vector2 dStart = roadEdgePt + dir * gLat;
-                                    Vector2 dEnd = roadEdgePt + dir * gLat + toHouse * (gDepth + 0.35f);
-
-                                    hasDriveway = true;
-                                    chosenDriveSide = gLat >= 0f ? 1f : -1f;
-                                    drivewayCutouts.Add((dStart, dwHalfW + 0.12f));
-                                    outDrivewayPaints.Add((dStart + toHouse * 0.01f, dEnd, dwHalfW));
-                                    parcelDriveCorridors.Add((gLat, dwHalfW));
-
-                                    // Optional parked car in front of garage ONLY if setback allows safe road + building clearance
-                                    if (gDepth > 7.6f && rng.NextDouble() < drivewayCarChance * 0.65f)
-                                    {
-                                        Vector2 carPt = roadEdgePt + dir * gLat + toHouse * (swOuterDepth + 3.2f);
-                                        float carYaw = driveHeading + (rng.NextDouble() < 0.5 ? 0f : 180f) + (float)(rng.NextDouble() * 4.0 - 2.0);
-                                        string carFbx = carportSafeVehicleModels[rng.Next(carportSafeVehicleModels.Length)];
-                                        TrySpawnVehicle(streetNode, "DrivewayCar", carPt, carYaw, carFbx,
-                                            groupId: parcelGroupId, mustClearAllRoads: true, roadPad: 2.6f,
-                                            surfaceElevationOffset: 0.036f);
-                                    }
-                                }
-                            }
-                        }
-                        else if (rng.NextDouble() < drivewayChance)
-                        {
-                            // No integrated garage: place side driveway cleanly beside the house with >= 1.55m clearance (BUG-001)
-                            float[] trySides = { preferredSide, -preferredSide };
-                            foreach (float trySide in trySides)
-                            {
-                                float houseExtent = trySide > 0f ? maxPosDir : maxNegDir;
-                                float offset = houseExtent + 1.55f + 1.65f; // wall/porch + 1.55m clearance + half driveway width
-                                Vector2 dStart = roadEdgePt + dir * (trySide * offset);
-                                Vector2 dEnd = cand + dir * (trySide * offset) + toHouse * 2.0f;
-                                Vector2 dMid = Vector2.Lerp(dStart + toHouse * 2.5f, dEnd, 0.55f);
-
-                                if (IsNearOtherRoadIntersection(dStart, ri, 6.5f)) continue;
-                                if (!IsClearOfPoisOnly(dEnd.x, dEnd.y, poiRects, 3.0f)) continue;
-                                if (!IsClearOfSpecialZones(dMid.x, dMid.y, 2.5f)) continue;
-
-                                float driveLen = Vector2.Distance(dStart, dEnd);
-                                float driveHeading = Mathf.Atan2(toHouse.x, toHouse.y) * Mathf.Rad2Deg;
-                                WorldObb2D driveProbe = WorldObb2D.FromCenterExtentsYaw(dMid.x, dMid.y, 1.55f, Mathf.Max(2.2f, driveLen * 0.35f), driveHeading);
-                                if (!registry.CanPlace(in driveProbe, PlacementCategory.Vehicle, parcelGroupId)) continue;
-
-                                hasDriveway = true;
-                                chosenDriveSide = trySide;
-
-                                drivewayCutouts.Add((dStart, 1.95f + 0.12f));
-                                outDrivewayPaints.Add((dStart + toHouse * 0.01f, dEnd, 1.95f));
-                                parcelDriveCorridors.Add((trySide * offset, 1.95f));
-
-                                // Optional Carport over rear half of driveway (suburban Map01)
-                                bool hasCarport = false;
-                                if (!isAltstadt && rng.NextDouble() < 0.34)
-                                {
-                                    hasCarport = TrySpawnGroundedProp(
-                                        parcelsNode, "Carport", dMid, driveHeading,
-                                        $"{V2ModelRoot}/Prop_Carport.fbx",
-                                        PlacementCategory.Carport,
-                                        addCollider: false, alignToSlope: false,
-                                        maxCornerDelta: 0.70f, ySink: -0.02f, minRoadEdgePad: 3.2f,
-                                        groupId: parcelGroupId);
-                                }
-
-                                // Logically parked car centered on the paved driveway (compact car only under Carport!)
-                                if (rng.NextDouble() < drivewayCarChance)
-                                {
-                                    float carYaw = driveHeading + (rng.NextDouble() < 0.5 ? 0f : 180f) + (float)(rng.NextDouble() * 5.0 - 2.5);
-                                    string carFbx = hasCarport
-                                        ? carportSafeVehicleModels[rng.Next(carportSafeVehicleModels.Length)]
-                                        : vehicleModels[rng.Next(vehicleModels.Length)];
-                                    TrySpawnVehicle(streetNode, "DrivewayCar", dMid, carYaw, carFbx,
-                                        groupId: parcelGroupId, mustClearAllRoads: true, roadPad: 2.6f,
-                                        surfaceElevationOffset: 0.036f);
-                                }
-
-                                break;
-                            }
-                        }
-
-                        // BUG-014: Paved front-door walkway from outer sidewalk edge directly to every front entrance!
-                        if (access.FrontDoors != null)
-                        {
-                            foreach (Vector2 fLocal in access.FrontDoors)
-                            {
-                                Vector2 fWorld = TransformLocalXZ(cand, houseRot, houseScale, fLocal);
-                                float fLat = Vector2.Dot(fWorld - roadEdgePt, dir);
-                                float fDepth = Vector2.Dot(fWorld - roadEdgePt, toHouse);
-                                if (fDepth > swOuterDepth + 0.55f)
-                                {
-                                    Vector2 wStart = roadEdgePt + dir * fLat + toHouse * (swOuterDepth - 0.06f);
-                                    Vector2 wEnd = roadEdgePt + dir * fLat + toHouse * (fDepth + 0.40f);
-                                    outWalkwayPaints.Add((wStart, wEnd, 0.72f));
-                                    parcelWalkwayLats.Add(fLat);
-                                }
-                            }
-                        }
-
-                        // German Mülltonnen-Box neatly on parcel front grass beside driveway (0 overlap with driveways, walkways, or sidewalks!)
-                        if (hasDriveway && parcelDriveCorridors.Count > 0)
-                        {
-                            var primaryCorridor = parcelDriveCorridors[0];
-                            float binSide = primaryCorridor.lat >= 0f ? -1f : 1f;
-                            Vector2 binPt = roadEdgePt + dir * (primaryCorridor.lat + binSide * (primaryCorridor.halfW + 1.45f)) + toHouse * (swOuterDepth + 1.95f);
-                            if (IsClearOfDriveways(binPt.x, binPt.y, 1.05f) && IsClearOfWalkways(binPt.x, binPt.y, 0.95f))
-                            {
-                                TrySpawnGroundedProp(
-                                    parcelsNode, "TrashBox", binPt, houseYaw,
-                                    $"{V3StreetRoot}/Prop_TrashBinEnclosure_V3.fbx",
-                                    PlacementCategory.StreetProp,
-                                    addCollider: false, alignToSlope: false,
-                                    maxCornerDelta: 0.45f, ySink: 0.02f, minRoadEdgePad: swOuterDepth + 0.85f);
-                            }
-                        }
-
-                        // Front Yard Fence / Hedge / Low Wall along sidewalk border (STRICTLY open at every garage driveway & front walkway!)
-                        string parcelFence = isAltstadt
-                            ? fenceModels[rng.NextDouble() < 0.55 ? 2 : (rng.NextDouble() < 0.5 ? 1 : 0)]
-                            : fenceModels[rng.Next(fenceModels.Length)];
-                        Vector2 fenceLineCenter = roadEdgePt + toHouse * (swOuterDepth + 0.48f);
-                        float[] frontOffsets = { -8.0f, -4.0f, 0.0f, 4.0f, 8.0f };
-                        foreach (float off in frontOffsets)
-                        {
-                            float segMin = off - 2.0f;
-                            float segMax = off + 2.0f;
-                            bool blocked = false;
-                            foreach (var dc in parcelDriveCorridors)
-                            {
-                                if (segMax > dc.lat - dc.halfW - 0.35f && segMin < dc.lat + dc.halfW + 0.35f)
-                                {
-                                    blocked = true;
-                                    break;
-                                }
-                            }
-                            if (!blocked)
-                            {
-                                foreach (float wLat in parcelWalkwayLats)
-                                {
-                                    if (segMax > wLat - 1.15f && segMin < wLat + 1.15f)
-                                    {
-                                        blocked = true;
-                                        break;
-                                    }
-                                }
-                            }
-                            if (blocked) continue;
-                            Vector2 segPos = fenceLineCenter + dir * off;
-                            TrySpawnFenceSegment(parcelsNode, "FrontFence", segPos, dir, parcelFence, addCollider: true, groupId: parcelGroupId);
-                        }
-
-                        // BUG-019 / Issue #89: Closed backyard enclosure using the SAME fence type & matching gate as the parcel front!
-                        string rearFence = parcelFence;
-                        string rearGateFbx = ResolveMatchingGardenGateFbx(rearFence);
-                        Vector2 backyardCenter = cand + toHouse * (maxToHouse + 6.4f);
-                        if (IsClearOfRoadsAndPois(backyardCenter.x, backyardCenter.y, 4.5f, 5.5f) && IsClearOfSpecialZones(backyardCenter.x, backyardCenter.y, 2f))
-                        {
-                            float gardenLeft = -(Mathf.Max(5.8f, maxNegDir + 0.8f));
-                            float gardenRight = Mathf.Max(5.8f, maxPosDir + 0.8f);
-                            float gardenStartBack = maxToHouse + 0.35f;
-                            float gardenEndBack = maxToHouse + 12.2f;
-
-                            // Left & Right side walls connecting house rear corners to backyard rear corners (3 x 4m segments each)
-                            for (int s = 0; s < 3; s++)
-                            {
-                                float depthOff = gardenStartBack + 2.0f + s * 3.95f;
-                                Vector2 leftSeg = cand + dir * gardenLeft + toHouse * depthOff;
-                                Vector2 rightSeg = cand + dir * gardenRight + toHouse * depthOff;
-                                TrySpawnFenceSegment(parcelsNode, "SideFence", leftSeg, toHouse, rearFence, addCollider: true, groupId: parcelGroupId);
-                                TrySpawnFenceSegment(parcelsNode, "SideFence", rightSeg, toHouse, rearFence, addCollider: true, groupId: parcelGroupId);
-                            }
-
-                            // Rear wall closing the backyard completely, with 1 open walkable garden gate in the center!
-                            float backSpan = gardenRight - gardenLeft;
-                            int backSegs = Mathf.Max(3, Mathf.RoundToInt(backSpan / 4.0f));
-                            int gateSegIdx = backSegs / 2;
-                            for (int bIdx = 0; bIdx < backSegs; bIdx++)
-                            {
-                                float lat = Mathf.Lerp(gardenLeft, gardenRight, (bIdx + 0.5f) / backSegs);
-                                Vector2 backSeg = cand + dir * lat + toHouse * gardenEndBack;
-                                string segFbx = (bIdx == gateSegIdx) ? rearGateFbx : rearFence;
-                                string segName = (bIdx == gateSegIdx) ? "BackGardenGate" : "BackFence";
-                                TrySpawnFenceSegment(parcelsNode, segName, backSeg, dir, segFbx, addCollider: true, groupId: parcelGroupId);
-                            }
-
-                            double gRoll = rng.NextDouble();
-                            if (gRoll < 0.45)
-                            {
-                                TrySpawnGroundedProp(
-                                    parcelsNode, "GardenShed", backyardCenter, houseYaw + 180f,
-                                    $"{V2ModelRoot}/Prop_GardenShed.fbx",
-                                    PlacementCategory.Shed,
-                                    addCollider: true, alignToSlope: false,
-                                    maxCornerDelta: 0.95f, ySink: -0.05f, minRoadEdgePad: 4.5f);
-                            }
-                            else
-                            {
-                                string gProp = gRoll < 0.72 ? $"{V2ModelRoot}/Prop_RaisedGardenBed.fbx"
-                                    : (gRoll < 0.88 ? $"{V2ModelRoot}/Prop_PicnicTable.fbx" : $"{V2ModelRoot}/Prop_Woodpile.fbx");
-                                TrySpawnGroundedProp(
-                                    parcelsNode, "GardenProp", backyardCenter, houseYaw, gProp,
-                                    PlacementCategory.StructureProp,
-                                    addCollider: true, alignToSlope: true,
-                                    maxCornerDelta: 0.65f, ySink: 0.04f, minRoadEdgePad: 3.5f);
-                            }
-
-                            Vector2 bushPt = backyardCenter + dir * (chosenDriveSide * 3.6f) - toHouse * 1.4f;
-                            TrySpawnBush(foliageNode, "GardenBush", bushPt.x, bushPt.y, 0.85f, 1.30f);
-
-                            Vector2 treePt = backyardCenter - dir * (chosenDriveSide * 4.2f) + toHouse * 2.2f;
-                            TrySpawnTree(foliageNode, "GardenTree", treePt.x, treePt.y, PickTreeForTheme("residential", allowBare: false), 0.72f, 1.05f, 6.5f);
-                        }
-                    }
-                }
-            }
-        }
-        } // end !(isPipelineV4 && zeroFakeFillers)
+        // Pipeline v3 fake ParcelHouse_* filler FBXs (V3/Buildings/) were retired;
+        // all sectors now compile walkable Pipeline v4 archetypeBuildings and cadastral parcels below.
 
         // Pipeline v4: 56/59 Cadastral lotPolygon Parcels (fences/hedges, gaps at driveway/walkway, open garden gates, mailboxes, trash boxes, driveway cars!)
         Transform v4ParcelsNode = null;
@@ -10100,37 +9467,8 @@ public static class WorldCompilerEditor
                         continue;
                     }
                     double roll = rng.NextDouble();
-                    if (roll < 0.28 && slope < 8.5f)
-                    {
-                        string infillBuilding = PickV3BuildingArchetype(cellPt, "side_street", theme, isInfill: true);
-                        Bounds bLocal = GetModelLocalBounds(infillBuilding, modelBoundsCache);
-                        Bounds bGround = GetModelGroundBounds(infillBuilding, modelGroundBoundsCache, maxLocalY: 1.6f);
-                        float yaw = rng.Next(4) * 90f;
-                        Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
-                        Vector3 scale = Vector3.one * 0.88f;
-                        WorldObb2D bObb = ComputeCandidateObb(new Vector3(jx, 0f, jz), rot, scale, bLocal);
-
-                        if (IsObbClearOfAllRoads(in bObb, roadPad: 5.5f) && registry.CanPlace(in bObb, PlacementCategory.FillerBuilding))
-                        {
-                            SampleObbFootprintMinMaxHeights(terrain, in bObb, out float minH, out float maxH, out _);
-                            if (maxH - minH <= 1.95f)
-                            {
-                                float hy = maxH + 0.12f;
-                                string bName = $"CourtyardInfill_{count}";
-                                GameObject bld = SpawnModule(infillBuilding, bName, infillNode, new Vector3(jx, hy, jz), rot, mats, addCollider: true);
-                                bld.transform.localScale = scale;
-                                ApplyBuildingStylePalette(bld, mats, seed, count + 1000, theme, isAltstadt, infillBuilding);
-                                if (!infillBuilding.Contains("/V3/Buildings/"))
-                                {
-                                    AttachSlopeFoundationPlinth(bld, bGround, minH, mats["Mat_Concrete"]);
-                                }
-                                MarkStaticModule(bld);
-                                registry.Register(bName, in bObb, PlacementCategory.FillerBuilding);
-                                count++;
-                            }
-                        }
-                    }
-                    else if (roll < 0.52)
+                    // Pipeline v3 CourtyardInfill_* FBXs (V3/Buildings/) retired; fall back to garden plots/foliage on non-v4 maps.
+                    if (roll < 0.52)
                     {
                         int blkGroup = nextGroupId++;
                         TrySpawnGroundedProp(
@@ -21757,122 +21095,6 @@ public static class WorldCompilerEditor
         }
         string defKey = isPipelineV4 && mats.ContainsKey("Mat_V4_Interior_WallPeeling") ? "Mat_V4_Interior_WallPeeling" : "Mat_Interior_WallPlaster";
         return mats.TryGetValue(defKey, out Material plain) ? plain : null;
-    }
-
-    /// <summary>
-    /// Pipeline v3 (AP 4) BuildingStylePalette: deterministically assigns all 8 semantic material slots
-    /// per house instance according to district theme &amp; contrast anchors (bright PVC/wood frames against dark clinker!).
-    /// </summary>
-    private static void ApplyBuildingStylePalette(
-        GameObject house,
-        Dictionary<string, Material> mats,
-        int worldSeed,
-        int parcelIndex,
-        string districtTheme,
-        bool isAltstadt,
-        string fbxPath)
-    {
-        if (house == null) return;
-        int h = Math.Abs(worldSeed * 31 + parcelIndex * 997 + (fbxPath?.GetHashCode() ?? 0));
-        string fileName = Path.GetFileNameWithoutExtension(fbxPath ?? string.Empty);
-
-        bool isCommercial = fileName.Contains("WorkshopHall") || fileName.Contains("GarageRow") || fileName.Contains("BarnOrUtility")
-                         || (districtTheme != null && (districtTheme.Contains("industrial") || districtTheme.Contains("military")));
-        bool isFlatRoofModel = fileName.Contains("Bungalow_70s") || fileName.Contains("GarageRow") || fileName.Contains("WorkshopHall");
-        bool isHalfTimberModel = fileName.Contains("HalfTimber");
-
-        string wallGName, wallUName, roofName, frameName, doorName;
-
-        if (isCommercial)
-        {
-            string[] gOpts = { "Mat_Concrete", "Mat_ClinkerBrick", "Mat_CorrugatedMetal", "Mat_Plaster_WarmSand" };
-            string[] uOpts = { "Mat_CorrugatedMetal", "Mat_Concrete", "Mat_Plaster_OldTownCream" };
-            string[] rOpts = { "Mat_Roof_BitumenFlat", "Mat_RoofSlate", "Mat_RoofTiles_WeatheredBrown" };
-            wallGName = gOpts[h % gOpts.Length];
-            wallUName = uOpts[(h / 3) % uOpts.Length];
-            roofName = isFlatRoofModel ? "Mat_Roof_BitumenFlat" : rOpts[(h / 5) % rOpts.Length];
-            frameName = (wallGName == "Mat_ClinkerBrick") ? "Mat_Trim_WhitePVC" : "Mat_Trim_Zinc";
-            doorName = fileName.Contains("Barn") ? "Mat_Trim_WarmWood" : "Mat_MetalDark";
-        }
-        else if (isAltstadt || fileName.Contains("Altstadt_"))
-        {
-            // Altstadt: Fachwerk / OldTownCream / MutedSage / WarmSand + Terracotta/Brown/Slate roofs
-            (string g, string u, string fr)[] altRecipes =
-            {
-                ("Mat_Plaster_OldTownCream", "Mat_HalfTimber_Altstadt", "Mat_Trim_WarmWood"),
-                ("Mat_ClinkerBrick",         "Mat_Plaster_OldTownCream", "Mat_Trim_WhitePVC"),
-                ("Mat_Plaster_MutedSage",    "Mat_HalfTimber_Altstadt", "Mat_Trim_WhitePVC"),
-                ("Mat_Plaster_WarmSand",     "Mat_Plaster_OldTownCream", "Mat_Trim_WarmWood"),
-                ("Mat_Clinker_DarkBrown",    "Mat_Plaster_OldTownCream", "Mat_Trim_WhitePVC"),
-                ("Mat_Plaster_OldTownCream", "Mat_Plaster_MutedSage",   "Mat_Trim_WarmWood"),
-            };
-            var rec = isHalfTimberModel ? altRecipes[h % 3] : altRecipes[h % altRecipes.Length];
-            wallGName = rec.g;
-            wallUName = isHalfTimberModel ? "Mat_HalfTimber_Altstadt" : rec.u;
-            frameName = rec.fr;
-            string[] rOpts = { "Mat_RoofTiles_Terracotta", "Mat_RoofTiles_WeatheredBrown", "Mat_RoofTiles_Terracotta", "Mat_RoofSlate" };
-            roofName = rOpts[(h / 7) % rOpts.Length];
-            doorName = "Mat_Wood_PaintedDoor";
-        }
-        else
-        {
-            // Suburb: WarmSand / OldTownCream / KlinkerRot / MutedSage + Terracotta/Slate/Brown + bright PVC/Wood contrast anchors!
-            (string g, string u, string fr)[] subRecipes =
-            {
-                ("Mat_Plaster_WarmSand",     "Mat_Plaster_WarmSand",     "Mat_Trim_WhitePVC"),
-                ("Mat_ClinkerBrick",         "Mat_Plaster_OldTownCream", "Mat_Trim_WhitePVC"),
-                ("Mat_Plaster_OldTownCream", "Mat_Plaster_OldTownCream", "Mat_Trim_WarmWood"),
-                ("Mat_Plaster_MutedSage",    "Mat_Plaster_OldTownCream", "Mat_Trim_WhitePVC"),
-                ("Mat_Clinker_DarkBrown",    "Mat_Plaster_WarmSand",     "Mat_Trim_WhitePVC"),
-                ("Mat_ClinkerBrick",         "Mat_ClinkerBrick",         "Mat_Trim_WhitePVC"),
-                ("Mat_Plaster_WarmSand",     "Mat_Plaster_MutedSage",    "Mat_Trim_WarmWood"),
-            };
-            var rec = subRecipes[h % subRecipes.Length];
-            wallGName = rec.g;
-            wallUName = rec.u;
-            frameName = rec.fr;
-            string[] rOpts = { "Mat_RoofTiles_Terracotta", "Mat_RoofSlate", "Mat_RoofTiles_WeatheredBrown", "Mat_RoofTiles_Terracotta" };
-            roofName = isFlatRoofModel ? "Mat_Roof_BitumenFlat" : rOpts[(h / 7) % rOpts.Length];
-            doorName = ((h / 11) % 2 == 0) ? "Mat_Wood_PaintedDoor" : "Mat_Trim_WarmWood";
-        }
-
-        // Hard contrast rule: dark clinker ground ALWAYS gets bright white PVC window frames!
-        if (wallGName == "Mat_Clinker_DarkBrown" || wallGName == "Mat_ClinkerBrick")
-        {
-            frameName = "Mat_Trim_WhitePVC";
-        }
-
-        Material GetM(string name, string fallback) => mats.TryGetValue(name, out Material m) ? m : mats[fallback];
-        Material mWallG = GetM(wallGName, "Mat_Plaster_WarmSand");
-        Material mWallU = GetM(wallUName, "Mat_Plaster_OldTownCream");
-        Material mPlinth = GetM("Mat_Concrete", "Mat_Concrete");
-        Material mRoof = GetM(roofName, "Mat_RoofTiles_Terracotta");
-        Material mFrame = GetM(frameName, "Mat_Trim_WhitePVC");
-        Material mGlass = GetM("Mat_WindowDark", "Mat_WindowDark");
-        Material mTrim = GetM("Mat_Trim_Zinc", "Mat_MetalDark");
-        Material mDoor = GetM(doorName, "Mat_Wood_PaintedDoor");
-
-        foreach (MeshRenderer mr in house.GetComponentsInChildren<MeshRenderer>(true))
-        {
-            Material[] shared = mr.sharedMaterials;
-            bool changed = false;
-            for (int i = 0; i < shared.Length; i++)
-            {
-                if (shared[i] == null) continue;
-                string raw = shared[i].name;
-                int dot = raw.IndexOf('.');
-                string mn = dot > 0 ? raw.Substring(0, dot) : raw;
-                if (mn.Equals("Slot_WallGround", StringComparison.OrdinalIgnoreCase)) { shared[i] = mWallG; changed = true; }
-                else if (mn.Equals("Slot_WallUpper", StringComparison.OrdinalIgnoreCase)) { shared[i] = mWallU; changed = true; }
-                else if (mn.Equals("Slot_Plinth", StringComparison.OrdinalIgnoreCase)) { shared[i] = mPlinth; changed = true; }
-                else if (mn.Equals("Slot_Roof", StringComparison.OrdinalIgnoreCase)) { shared[i] = mRoof; changed = true; }
-                else if (mn.Equals("Slot_WindowFrame", StringComparison.OrdinalIgnoreCase)) { shared[i] = mFrame; changed = true; }
-                else if (mn.Equals("Slot_WindowGlass", StringComparison.OrdinalIgnoreCase)) { shared[i] = mGlass; changed = true; }
-                else if (mn.Equals("Slot_TrimGutter", StringComparison.OrdinalIgnoreCase)) { shared[i] = mTrim; changed = true; }
-                else if (mn.Equals("Slot_Door", StringComparison.OrdinalIgnoreCase)) { shared[i] = mDoor; changed = true; }
-            }
-            if (changed) mr.sharedMaterials = shared;
-        }
     }
 
     private static void EnsureV2Material(
