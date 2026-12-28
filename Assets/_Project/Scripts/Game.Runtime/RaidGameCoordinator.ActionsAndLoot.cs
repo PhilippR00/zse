@@ -59,6 +59,15 @@ namespace ZSE.Game.Runtime
 
         public RaiderOutpostChestInteractable FindAvailableOutpostChest(Vector3 playerPosition)
         {
+            Vector3 eyePos = ResolveEyePositionForInteraction(playerPosition, out Transform ignoredRoot);
+            return FindAvailableOutpostChest(playerPosition, eyePos, ignoredRoot);
+        }
+
+        public RaiderOutpostChestInteractable FindAvailableOutpostChest(
+            Vector3 playerPosition,
+            Vector3 eyePosition,
+            Transform ignoredPlayerRoot)
+        {
             RaiderOutpostRuntime outpost = ResolveOutpostRuntime();
             if (outpost == null)
             {
@@ -66,12 +75,64 @@ namespace ZSE.Game.Runtime
             }
 
             RaiderOutpostChestInteractable chest = outpost.OutpostChest;
-            if (chest != null && chest.IsLocked && chest.IsPlayerInRange(playerPosition))
+            if (chest != null &&
+                chest.IsLocked &&
+                chest.IsPlayerInRange(playerPosition) &&
+                chest.HasLineOfSight(eyePosition, ignoredPlayerRoot))
             {
                 return chest;
             }
 
             return null;
+        }
+
+        private Vector3 ResolveLocalPlayerEyePosition()
+        {
+            if (_playerController == null)
+            {
+                return Vector3.zero;
+            }
+
+            Vector3 camLocal = _playerController.CurrentCameraTargetLocalPosition;
+            if (camLocal.sqrMagnitude > 0.0001f)
+            {
+                return _playerController.transform.TransformPoint(camLocal);
+            }
+
+            return _playerController.FootWorldPosition + Vector3.up * 1.55f;
+        }
+
+        private Vector3 ResolveEyePositionForInteraction(Vector3 worldPosition, out Transform ignoredPlayerRoot)
+        {
+            ignoredPlayerRoot = null;
+            if (_playerController != null)
+            {
+                Vector3 bodyPos = _playerController.transform.position;
+                Vector3 footPos = _playerController.FootWorldPosition;
+                if ((worldPosition - bodyPos).sqrMagnitude < 0.09f ||
+                    (worldPosition - footPos).sqrMagnitude < 0.09f)
+                {
+                    ignoredPlayerRoot = _playerController.transform;
+                    return ResolveLocalPlayerEyePosition();
+                }
+            }
+
+            return worldPosition + Vector3.up * 0.52f;
+        }
+
+        private Vector3 ResolveEyePositionForClient(ulong clientId, Vector3 worldPosition)
+        {
+            if (_participantSystem != null && _participantSystem.TryGetParticipant(clientId, out CoopRaidParticipantState p))
+            {
+                float dx = worldPosition.x - p.Position.X;
+                float dz = worldPosition.z - p.Position.Z;
+                if ((dx * dx) + (dz * dz) < 2.25f)
+                {
+                    return new Vector3(worldPosition.x, p.Position.Y + 1.52f, worldPosition.z);
+                }
+            }
+
+            return worldPosition + Vector3.up * 0.52f;
         }
 
         public void ApplyClientOutpostChestOpened(
@@ -135,6 +196,7 @@ namespace ZSE.Game.Runtime
                 if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned && _playerController != null)
                 {
                     Vector3 checkPos = _playerController.transform.position;
+                    Vector3 eyePos = ResolveLocalPlayerEyePosition();
                     RaiderTripwireInteractable nearTripwire = FindNearestDisarmableTripwire(checkPos);
                     if (nearTripwire != null)
                     {
@@ -142,11 +204,16 @@ namespace ZSE.Game.Runtime
                         return true;
                     }
 
-                    RaiderOutpostChestInteractable nearChest = FindAvailableOutpostChest(checkPos);
+                    RaiderOutpostChestInteractable nearChest = FindAvailableOutpostChest(checkPos, eyePos, _playerController.transform);
                     if (nearChest != null)
                     {
                         _cachedNetAuth.RequestClientOpenOutpostChestServerRpc(_playerController.FootWorldPosition);
                         return true;
+                    }
+
+                    if (FindNearestAvailableLoot(checkPos, eyePos, _playerController.transform) == null)
+                    {
+                        return false;
                     }
 
                     _cachedNetAuth.RequestClientLootNearestServerRpc(_playerController.FootWorldPosition);
@@ -170,13 +237,15 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            Vector3 eyePos = ResolveEyePositionForInteraction(worldPosition, out Transform ignoredRoot);
+
             RaiderTripwireInteractable nearTripwire = FindNearestDisarmableTripwire(worldPosition);
             if (nearTripwire != null)
             {
                 return nearTripwire.TryDisarmOnHost(this);
             }
 
-            RaiderOutpostChestInteractable nearChest = FindAvailableOutpostChest(worldPosition);
+            RaiderOutpostChestInteractable nearChest = FindAvailableOutpostChest(worldPosition, eyePos, ignoredRoot);
             if (nearChest != null)
             {
                 bool opened = nearChest.TryOpenOnHost(this, out string feedbackMessage);
@@ -195,7 +264,7 @@ namespace ZSE.Game.Runtime
                 return opened;
             }
 
-            LootContainerInteractable nearest = FindNearestAvailableLoot(worldPosition);
+            LootContainerInteractable nearest = FindNearestAvailableLoot(worldPosition, eyePos, ignoredRoot);
             if (nearest == null)
             {
                 return false;
@@ -249,7 +318,8 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            LootContainerInteractable nearest = FindNearestAvailableLoot(worldPosition);
+            Vector3 clientEyePos = ResolveEyePositionForClient(clientId, worldPosition);
+            LootContainerInteractable nearest = FindNearestAvailableLoot(worldPosition, clientEyePos, ignoredPlayerRoot: null);
             if (nearest == null)
             {
                 return false;
@@ -2162,12 +2232,18 @@ namespace ZSE.Game.Runtime
 
         private LootContainerInteractable FindNearestAvailableLoot(Vector3 playerPos)
         {
+            Vector3 eyePos = ResolveEyePositionForInteraction(playerPos, out Transform ignoredRoot);
+            return FindNearestAvailableLoot(playerPos, eyePos, ignoredRoot);
+        }
+
+        private LootContainerInteractable FindNearestAvailableLoot(Vector3 playerPos, Vector3 eyePos, Transform ignoredPlayerRoot)
+        {
             LootContainerInteractable best = null;
             float bestDistSq = float.MaxValue;
             for (int i = 0; i < _lootContainers.Length; i++)
             {
                 LootContainerInteractable c = _lootContainers[i];
-                if (c == null || c.IsLooted || !c.IsPlayerInRange(playerPos))
+                if (c == null || c.IsLooted || !c.IsPlayerInRange(playerPos) || !c.HasLineOfSight(eyePos, ignoredPlayerRoot))
                 {
                     continue;
                 }
@@ -2183,7 +2259,7 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < _dynamicLootContainers.Count; i++)
             {
                 LootContainerInteractable c = _dynamicLootContainers[i];
-                if (c == null || c.IsLooted || !c.IsPlayerInRange(playerPos))
+                if (c == null || c.IsLooted || !c.IsPlayerInRange(playerPos) || !c.HasLineOfSight(eyePos, ignoredPlayerRoot))
                 {
                     continue;
                 }
@@ -2199,7 +2275,7 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < _worldSeedLootContainers.Count; i++)
             {
                 LootContainerInteractable c = _worldSeedLootContainers[i];
-                if (c == null || c.IsLooted || !c.IsPlayerInRange(playerPos))
+                if (c == null || c.IsLooted || !c.IsPlayerInRange(playerPos) || !c.HasLineOfSight(eyePos, ignoredPlayerRoot))
                 {
                     continue;
                 }
@@ -3278,6 +3354,7 @@ namespace ZSE.Game.Runtime
             }
 
             Vector3 bodyPos = _playerController.transform.position;
+            Vector3 eyePos = ResolveLocalPlayerEyePosition();
             Vector3 footPos = _playerController.FootWorldPosition;
             if (FindNearestDownedTeammateInRange(footPos, out _, out _, out _, out _))
             {
@@ -3289,12 +3366,12 @@ namespace ZSE.Game.Runtime
                 return true;
             }
 
-            if (FindAvailableOutpostChest(bodyPos) != null)
+            if (FindAvailableOutpostChest(bodyPos, eyePos, _playerController.transform) != null)
             {
                 return true;
             }
 
-            return FindNearestAvailableLoot(bodyPos) != null;
+            return FindNearestAvailableLoot(bodyPos, eyePos, _playerController.transform) != null;
         }
 
         private void EnsureItemUseCancelSubscription()

@@ -222,7 +222,7 @@
     },
     {
       "id": "mod_red_dot",
-      "displayName": "Rotpunkt-Optik",
+      "displayName": "Rotpunktvisier",
       "category": "WeaponAttachment",
       "valueCredits": 240,
       "maxStack": 1,

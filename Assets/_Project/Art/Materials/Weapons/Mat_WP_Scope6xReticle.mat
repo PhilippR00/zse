@@ -25,13 +25,13 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _DotRadius: 0.018
-    - _ParallaxStrength: 0.02
+    - _DotRadius: 0.007
+    - _ParallaxStrength: 0.015
     - _ReticleStyle: 2
-    - _RingIntensity: 0.4
+    - _RingIntensity: 0
     - _RingRadius: 0.26
     - _RingThickness: 0.012
     m_Colors:
-    - _ReticleColor: {r: 2.4192157, g: 0.6807843, b: 0.5227451, a: 1}
+    - _ReticleColor: {r: 2, g: 0.06, b: 0.05, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

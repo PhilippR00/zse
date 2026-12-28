@@ -2,13 +2,13 @@ Shader "ZSE/ReflexReticle"
 {
     Properties
     {
-        [HDR] _ReticleColor("Reticle HDR Color", Color) = (3.40, 0.52, 0.36, 1.0)
-        _DotRadius("Center 2-MOA Dot Radius", Range(0.008, 0.12)) = 0.036
-        _RingRadius("Outer Ring Radius", Range(0.10, 0.45)) = 0.25
-        _RingThickness("Outer Ring Thickness", Range(0.004, 0.05)) = 0.014
-        _RingIntensity("Outer Ring Intensity", Range(0.0, 1.0)) = 0.55
-        _ParallaxStrength("Optical Parallax Depth", Range(0.0, 0.35)) = 0.12
-        _ReticleStyle("Reticle Style (0=RedDot, 1=3xACOG, 2=6xMilDot)", Range(0, 2)) = 0
+        [HDR] _ReticleColor("Reticle HDR Color", Color) = (2.40, 0.08, 0.06, 1.0)
+        _DotRadius("Center Dot Radius", Range(0.004, 0.12)) = 0.018
+        _RingRadius("Outer Ring Radius", Range(0.10, 0.45)) = 0.26
+        _RingThickness("Outer Ring Thickness", Range(0.004, 0.05)) = 0.012
+        _RingIntensity("Outer Ring Intensity", Range(0.0, 1.0)) = 0.0
+        _ParallaxStrength("Optical Parallax Depth", Range(0.0, 0.35)) = 0.06
+        _ReticleStyle("Reticle Style (0=RedDot, 1=3xCrosshair, 2=6xCrosshair)", Range(0, 2)) = 0
     }
 
     SubShader
@@ -77,105 +77,106 @@ Shader "ZSE/ReflexReticle"
                 return output;
             }
 
-            float DistToSegment(float2 p, float2 a, float2 b)
-            {
-                float2 pa = p - a;
-                float2 ba = b - a;
-                float denom = max(dot(ba, ba), 1e-6);
-                float h = saturate(dot(pa, ba) / denom);
-                return length(pa - ba * h);
-            }
-
             half4 ReticleFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
                 float2 pRaw = input.uv - 0.5;
-                // Circular optical window clip so reticle never bleeds past the reflex housing aperture
-                float apertureDist = length(pRaw);
-                half apertureMask = (half)(1.0 - smoothstep(0.42, 0.48, apertureDist));
-
                 // Subtle view-ray optical parallax so the reticle floats inside the sight glass
                 float3 vOS = normalize(input.viewDirOS);
-                float2 parallaxShift = clamp(vOS.xy * _ParallaxStrength, -0.14, 0.14);
+                float2 parallaxShift = clamp(vOS.xy * _ParallaxStrength, -0.08, 0.08);
                 float2 p = pRaw + parallaxShift;
 
                 float r = length(p);
-                float aa = max(fwidth(r), 0.003);
-                float aaX = max(fwidth(p.x), 0.002);
-                float aaY = max(fwidth(p.y), 0.002);
+                float aa = max(fwidth(r), 0.0022);
+                float aaX = max(fwidth(p.x), 0.0018);
+                float aaY = max(fwidth(p.y), 0.0018);
                 float ax = abs(p.x);
                 float ay = abs(p.y);
 
+                half apertureMask = 1.0h;
                 half intensity = 0.0h;
-
-                // Style 0: Analytic 2-MOA center dot + segmented 40-MOA outer tactical ring
-                half dotCore = (half)(1.0 - smoothstep(_DotRadius - aa, _DotRadius + aa, r));
-                half dotHalo = (half)exp(-r * r / max(1e-4, _DotRadius * _DotRadius * 3.8)) * 0.35h;
-                float ringDist = abs(r - _RingRadius);
-                half ringLine = (half)(1.0 - smoothstep(_RingThickness * 0.5 - aa, _RingThickness * 0.5 + aa, ringDist));
-                half gapMask = (half)(smoothstep(0.018, 0.036, min(ax, ay)));
-                half outerRing = ringLine * gapMask * _RingIntensity;
-                half style0 = saturate(dotCore + dotHalo + outerRing);
-
-                // Style 1: 3x Tactical ACOG chevron + vertical BDC ladder (3 distance ticks) + fine side stadia
-                float2 apex = float2(0.0, 0.014);
-                float2 legL = float2(-0.056, -0.044);
-                float2 legR = float2(0.056, -0.044);
-                float chevDist = min(DistToSegment(p, apex, legL), DistToSegment(p, apex, legR));
-                half chevCore = (half)(1.0 - smoothstep(0.0075 - aa, 0.0075 + aa, chevDist));
-                half chevHalo = (half)exp(-chevDist * chevDist / 0.00055) * 0.28h;
-
-                half bdcSpine = (half)(1.0 - smoothstep(0.0038 - aaX, 0.0038 + aaX, ax))
-                    * (half)(smoothstep(-0.36, -0.345, p.y) * (1.0 - smoothstep(-0.055, -0.048, p.y)));
-                half tick1 = (half)(1.0 - smoothstep(0.0034 - aaY, 0.0034 + aaY, abs(p.y + 0.12)))
-                    * (half)(1.0 - smoothstep(0.048 - aaX, 0.048 + aaX, ax));
-                half tick2 = (half)(1.0 - smoothstep(0.0032 - aaY, 0.0032 + aaY, abs(p.y + 0.20)))
-                    * (half)(1.0 - smoothstep(0.036 - aaX, 0.036 + aaX, ax));
-                half tick3 = (half)(1.0 - smoothstep(0.0030 - aaY, 0.0030 + aaY, abs(p.y + 0.28)))
-                    * (half)(1.0 - smoothstep(0.026 - aaX, 0.026 + aaX, ax));
-                half horizLine1 = (half)(1.0 - smoothstep(0.0032 - aaY, 0.0032 + aaY, ay))
-                    * (half)(smoothstep(0.092, 0.100, ax) * (1.0 - smoothstep(0.37, 0.39, ax)));
-                half style1 = saturate(chevCore + chevHalo + max(max(bdcSpine, horizLine1), max(tick1, max(tick2, tick3))) * 0.78h);
-
-                // Style 2: 6x Sniper Mil-Dot full precision crosshair + outer duplex posts + Mil-Dots + illuminated dot
-                half innerH = (half)(1.0 - smoothstep(0.0026 - aaY, 0.0026 + aaY, ay))
-                    * (half)(1.0 - smoothstep(0.41, 0.43, ax));
-                half innerV = (half)(1.0 - smoothstep(0.0026 - aaX, 0.0026 + aaX, ax))
-                    * (half)(1.0 - smoothstep(0.41, 0.43, ay));
-                half postH = (half)(1.0 - smoothstep(0.0105 - aaY, 0.0105 + aaY, ay))
-                    * (half)(smoothstep(0.225, 0.238, ax) * (1.0 - smoothstep(0.42, 0.44, ax)));
-                half postV = (half)(1.0 - smoothstep(0.0105 - aaX, 0.0105 + aaX, ax))
-                    * (half)(smoothstep(0.225, 0.238, ay) * (1.0 - smoothstep(0.42, 0.44, ay)));
-
-                half milDots = 0.0h;
-                [unroll]
-                for (int i = 1; i <= 3; i++)
-                {
-                    float offset = i * 0.06;
-                    float dMin = min(
-                        min(length(p - float2(offset, 0.0)), length(p + float2(offset, 0.0))),
-                        min(length(p - float2(0.0, offset)), length(p + float2(0.0, offset))));
-                    milDots = max(milDots, (half)(1.0 - smoothstep(0.0075 - aa, 0.0075 + aa, dMin)));
-                }
-
-                half centerDot2 = (half)(1.0 - smoothstep(max(_DotRadius, 0.014h) - aa, max(_DotRadius, 0.014h) + aa, r));
-                half centerHalo2 = (half)exp(-r * r / max(1e-4, _DotRadius * _DotRadius * 3.0)) * 0.30h;
-                half reticleLines2 = max(max(innerH, innerV) * 0.62h, max(max(postH, postV) * 0.85h, milDots * 0.82h));
-                half style2 = saturate(max(reticleLines2, centerDot2 + centerHalo2));
 
                 if (_ReticleStyle < 0.5h)
                 {
-                    intensity = style0;
+                    // Style 0: Small crisp red dot only (open reflex window, rectangular-rounded aperture clip)
+                    float2 boxD = abs(pRaw) - float2(0.42, 0.39);
+                    float boxDist = length(max(boxD, 0.0)) + min(max(boxD.x, boxD.y), 0.0);
+                    apertureMask = (half)(1.0 - smoothstep(0.0, 0.035, boxDist));
+
+                    half dotCore = (half)(1.0 - smoothstep(_DotRadius - aa, _DotRadius + aa, r));
+                    half dotHalo = (half)exp(-r * r / max(1e-5, _DotRadius * _DotRadius * 1.45)) * 0.14h;
+                    half outerRing = 0.0h;
+                    if (_RingIntensity > 0.001h)
+                    {
+                        float ringDist = abs(r - _RingRadius);
+                        half ringLine = (half)(1.0 - smoothstep(_RingThickness * 0.5 - aa, _RingThickness * 0.5 + aa, ringDist));
+                        half gapMask = (half)(smoothstep(0.018, 0.036, min(ax, ay)));
+                        outerRing = ringLine * gapMask * _RingIntensity;
+                    }
+                    intensity = saturate(dotCore + dotHalo + outerRing);
                 }
                 else if (_ReticleStyle < 1.5h)
                 {
-                    intensity = style1;
+                    // Style 1: 3x scope thin crisp red crosshair + subtle fine BDC ticks + slim outer posts
+                    float apertureDist = length(pRaw);
+                    apertureMask = (half)(1.0 - smoothstep(0.42, 0.48, apertureDist));
+
+                    float halfLineW = 0.0016;
+                    half innerH = (half)(1.0 - smoothstep(halfLineW - aaY, halfLineW + aaY, ay))
+                        * (half)(1.0 - smoothstep(0.42, 0.45, ax));
+                    half innerV = (half)(1.0 - smoothstep(halfLineW - aaX, halfLineW + aaX, ax))
+                        * (half)(1.0 - smoothstep(0.42, 0.45, ay));
+
+                    half tick1 = (half)(1.0 - smoothstep(0.0014 - aaY, 0.0014 + aaY, abs(p.y + 0.10)))
+                        * (half)(1.0 - smoothstep(0.032 - aaX, 0.032 + aaX, ax));
+                    half tick2 = (half)(1.0 - smoothstep(0.0014 - aaY, 0.0014 + aaY, abs(p.y + 0.19)))
+                        * (half)(1.0 - smoothstep(0.024 - aaX, 0.024 + aaX, ax));
+                    half tick3 = (half)(1.0 - smoothstep(0.0014 - aaY, 0.0014 + aaY, abs(p.y + 0.28)))
+                        * (half)(1.0 - smoothstep(0.016 - aaX, 0.016 + aaX, ax));
+
+                    half postH = (half)(1.0 - smoothstep(0.0046 - aaY, 0.0046 + aaY, ay))
+                        * (half)(smoothstep(0.28, 0.292, ax) * (1.0 - smoothstep(0.43, 0.46, ax)));
+                    half postV = (half)(1.0 - smoothstep(0.0046 - aaX, 0.0046 + aaX, ax))
+                        * (half)(smoothstep(0.28, 0.292, ay) * (1.0 - smoothstep(0.43, 0.46, ay)));
+
+                    half centerDot = (half)(1.0 - smoothstep(_DotRadius - aa, _DotRadius + aa, r));
+                    half centerHalo = (half)exp(-r * r / max(1e-5, _DotRadius * _DotRadius * 1.4)) * 0.10h;
+                    half lines = max(max(innerH, innerV) * 0.85h, max(max(tick1, max(tick2, tick3)) * 0.72h, max(postH, postV) * 0.90h));
+                    intensity = saturate(max(lines, centerDot + centerHalo));
                 }
                 else
                 {
-                    intensity = style2;
+                    // Style 2: 6x sniper thin crisp red Mil-Dot precision crosshair + slim outer duplex posts
+                    float apertureDist = length(pRaw);
+                    apertureMask = (half)(1.0 - smoothstep(0.42, 0.48, apertureDist));
+
+                    float halfLineW = 0.0014;
+                    half innerH = (half)(1.0 - smoothstep(halfLineW - aaY, halfLineW + aaY, ay))
+                        * (half)(1.0 - smoothstep(0.43, 0.46, ax));
+                    half innerV = (half)(1.0 - smoothstep(halfLineW - aaX, halfLineW + aaX, ax))
+                        * (half)(1.0 - smoothstep(0.43, 0.46, ay));
+                    half postH = (half)(1.0 - smoothstep(0.0040 - aaY, 0.0040 + aaY, ay))
+                        * (half)(smoothstep(0.30, 0.312, ax) * (1.0 - smoothstep(0.43, 0.46, ax)));
+                    half postV = (half)(1.0 - smoothstep(0.0040 - aaX, 0.0040 + aaX, ax))
+                        * (half)(smoothstep(0.30, 0.312, ay) * (1.0 - smoothstep(0.43, 0.46, ay)));
+
+                    half milDots = 0.0h;
+                    [unroll]
+                    for (int i = 1; i <= 4; i++)
+                    {
+                        float offset = i * 0.06;
+                        float dMin = min(
+                            min(length(p - float2(offset, 0.0)), length(p + float2(offset, 0.0))),
+                            min(length(p - float2(0.0, offset)), length(p + float2(0.0, offset))));
+                        milDots = max(milDots, (half)(1.0 - smoothstep(0.0038 - aa, 0.0038 + aa, dMin)));
+                    }
+
+                    half centerDot2 = (half)(1.0 - smoothstep(_DotRadius - aa, _DotRadius + aa, r));
+                    half centerHalo2 = (half)exp(-r * r / max(1e-5, _DotRadius * _DotRadius * 1.4)) * 0.10h;
+                    half lines2 = max(max(innerH, innerV) * 0.85h, max(max(postH, postV) * 0.90h, milDots * 0.78h));
+                    intensity = saturate(max(lines2, centerDot2 + centerHalo2));
                 }
 
                 intensity *= apertureMask;

@@ -569,7 +569,7 @@
       "itemId": "mod_red_dot",
       "flag": "Optic",
       "modSlot": "Optic",
-      "displayName": "Rotpunkt-Optik",
+      "displayName": "Rotpunktvisier",
       "weightKg": 0.22,
       "noiseRadiusMultiplier": 1.0,
       "noiseIntensityMultiplier": 1.0,

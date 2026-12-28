@@ -1764,7 +1764,7 @@ namespace ZSE.Core.Simulation
                         itemId = "mod_red_dot",
                         flag = "Optic",
                         modSlot = "Optic",
-                        displayName = "Rotpunkt-Optik",
+                        displayName = "Rotpunktvisier",
                         weightKg = 0.22f,
                         spreadHipMultiplier = 0.90f,
                         spreadAdsMultiplier = 0.55f,

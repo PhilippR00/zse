@@ -29,6 +29,9 @@ namespace ZSE.Game.Runtime
         private const float GroundedStickVelocity = -2f;
         private const float CrouchHeightReductionMeters = 0.52f;
         private const float LandingCameraKickBasePitchDegrees = 1.6f;
+        private const int CursorLockDeltaIgnoreFrames = 4;
+        private const int SpawnDeltaIgnoreFrames = 8;
+        private const float SpawnDeltaIgnoreSeconds = 0.25f;
 
         [SerializeField] private InputActionAsset _inputActions;
         [SerializeField] private PlayerCombatBridge _combatBridge;
@@ -64,6 +67,8 @@ namespace ZSE.Game.Runtime
         private float _yawDegrees;
         private float _pitchDegrees;
         private bool _cursorLockedForRaid;
+        private int _ignoreMouseLookFrames;
+        private float _ignoreMouseLookUntilUnscaledTime;
         private bool _inventoryOverlayOpen;
         private float _moveSpeedMultiplier = 1.0f;
         private float _mouseSensitivityMultiplier = ControlsSettingsState.DefaultMouseSensitivity;
@@ -246,6 +251,7 @@ namespace ZSE.Game.Runtime
             CaptureStandingCameraPosIfNeeded();
             CaptureStandingCapsuleGeometryIfNeeded();
             _yawDegrees = transform.eulerAngles.y;
+            _pitchDegrees = Mathf.Clamp(_defaultPitchDegrees, _minPitchDegrees, _maxPitchDegrees);
         }
 
         private void CaptureStandingCameraPosIfNeeded()
@@ -334,10 +340,47 @@ namespace ZSE.Game.Runtime
         public void SyncLookFromTransform()
         {
             _verticalVelocity = 0f;
-            _yawDegrees = transform.eulerAngles.y;
-            _pitchDegrees = _defaultPitchDegrees;
+            float cleanYaw = Mathf.Repeat(transform.eulerAngles.y, 360f);
+            transform.rotation = Quaternion.Euler(0f, cleanYaw, 0f);
+            _yawDegrees = cleanYaw;
+            _pitchDegrees = Mathf.Clamp(_defaultPitchDegrees, _minPitchDegrees, _maxPitchDegrees);
+            ArmMouseLookDeltaGuard(SpawnDeltaIgnoreFrames, SpawnDeltaIgnoreSeconds);
             ResetCameraKick();
             ApplyCameraRigRotation();
+        }
+
+        /// <summary>
+        /// Issue #153: Forces eye-level horizon pitch (0°) and arms the mouse-delta spike guard on raid spawn.
+        /// </summary>
+        public void ResetLookToHorizon()
+        {
+            _pitchDegrees = Mathf.Clamp(0f, _minPitchDegrees, _maxPitchDegrees);
+            _cameraRollDegrees = 0f;
+            float cleanYaw = Mathf.Repeat(transform.eulerAngles.y, 360f);
+            _yawDegrees = cleanYaw;
+            transform.rotation = Quaternion.Euler(0f, cleanYaw, 0f);
+            ArmMouseLookDeltaGuard(SpawnDeltaIgnoreFrames, SpawnDeltaIgnoreSeconds);
+            ResetCameraKick();
+            ApplyCameraRigRotation();
+        }
+
+        public bool IsMouseLookDeltaGuardActive => _ignoreMouseLookFrames > 0 || Time.unscaledTime < _ignoreMouseLookUntilUnscaledTime;
+
+        private void ArmMouseLookDeltaGuard(int frames, float minSeconds = 0f)
+        {
+            if (frames > _ignoreMouseLookFrames)
+            {
+                _ignoreMouseLookFrames = frames;
+            }
+
+            if (minSeconds > 0f)
+            {
+                float deadline = Time.unscaledTime + minSeconds;
+                if (deadline > _ignoreMouseLookUntilUnscaledTime)
+                {
+                    _ignoreMouseLookUntilUnscaledTime = deadline;
+                }
+            }
         }
 
         public void TeleportTo(Vector3 worldPosition, Quaternion worldRotation)
@@ -984,6 +1027,18 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            if (_ignoreMouseLookFrames > 0 || Time.unscaledTime < _ignoreMouseLookUntilUnscaledTime)
+            {
+                if (_ignoreMouseLookFrames > 0)
+                {
+                    _ignoreMouseLookFrames--;
+                }
+
+                // Drain hardware delta spike during scene load / cursor-lock transition without rotating camera
+                _ = mouse.delta.ReadValue();
+                return false;
+            }
+
             Vector2 lookDelta = mouse.delta.ReadValue();
             if (lookDelta.sqrMagnitude > 0.0001f)
             {
@@ -1557,9 +1612,14 @@ namespace ZSE.Game.Runtime
 
         private void SetCursorLock(bool locked)
         {
+            bool newlyLocked = locked && (!_cursorLockedForRaid || Cursor.lockState != CursorLockMode.Locked);
             _cursorLockedForRaid = locked;
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
+            if (newlyLocked)
+            {
+                ArmMouseLookDeltaGuard(CursorLockDeltaIgnoreFrames);
+            }
         }
     }
 }

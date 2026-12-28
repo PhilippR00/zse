@@ -1487,101 +1487,144 @@ def build_mod_suppressor(att_entry):
 
 def build_mod_red_dot(att_entry):
     """
-    Blender 5.0 Hard-Surface Reflex Red-Dot Sight (WP_Mod_RedDot):
+    Blender 5.0 Hard-Surface Open Reflex Red-Dot Sight (WP_Mod_RedDot):
+      - Matches T_UI_Icon_ModRedDot.png silhouette:
+          * Picatinny rail clamp base with side locking bar & round cross-bolt nut
+          * Low stepped rear emitter deck with twin slotted adjustment dials & side screw detail
+          * Wide open angled protective front hood / window frame (NO tubular scope body!)
       - Origin (0,0,0) = bottom center of Picatinny clamp base, -Y forward (+Z Unity), +Z up
-      - Rugged Aimpoint Micro / Holosun-style housing with genuine Picatinny clamp,
-        open tubular/beveled sight frame, windage & elevation turrets, battery cap.
       - Separate child meshes (NOT baked into opaque housing!):
           * RedDot_Glass       -> Mat_WP_ReflexGlass (ZSE/ReflexGlass transparent Fresnel)
-          * RedDot_ReticleQuad -> Mat_WP_ReflexReticle (ZSE/ReflexReticle additive SDF)
-      - Anchor_Reticle centered at exact optical reticle center (0, 0, 0.032).
+          * RedDot_ReticleQuad -> Mat_WP_ReflexReticle (ZSE/ReflexReticle pinpoint red dot SDF)
+      - Anchor_Reticle centered at exact optical reticle center (0, -0.013, 0.033).
     """
     clear_scene()
     parts = []
     reticle_z = 0.033
 
-    # 1. Genuine Picatinny rail mount + slim skeletonized riser
-    parts.extend(make_picatinny_clamp("Optic", length_y=0.048, z_base=0.0, width_x=0.025))
-    parts.append(make_hs_box("Optic_RiserDeck", (0.024, 0.044, 0.0065), (0.0, 0.0, 0.0125), bevel=0.0012, segments=2, mat="Zone_AnodizedAlu"))
+    # 1. Picatinny rail clamp base + lower dovetail locking plate & cross-bolt knob
+    parts.extend(make_picatinny_clamp("Optic", length_y=0.056, z_base=0.0, width_x=0.025))
+    parts.append(make_hs_cylinder("Optic_ClampNutSlot", 0.0030, 0.0030, 0.0074, 10, (0.0155, 0.0, 0.0045), (0.0, math.pi * 0.5, 0.0), bevel=0.0005, mat="Zone_DarkSteel"))
 
-    # 2. Hollow octagonal/chamfered reflex tube body (CLEAR open sightline along Y!)
-    # Build an open-ended thick-walled beveled octagonal ring extruded along Y from y=+0.024 (rear) to y=-0.028 (front)
+    # 2. Low stepped deck & rear emitter body (matches flat rear deck in T_UI_Icon_ModRedDot.png)
+    parts.append(make_hs_box("Optic_BaseDeck", (0.0268, 0.060, 0.0085), (0.0, 0.004, 0.0132), bevel=0.0012, segments=1, mat="Zone_AnodizedAlu"))
+    # Rear emitter/battery housing block behind open hood
+    parts.append(make_hs_box("Optic_RearDeck", (0.0258, 0.036, 0.0088), (0.0, 0.017, 0.0185), bevel=0.0014, segments=1, mat="Zone_AnodizedAlu"))
+    # Chamfered tail bevel cap at very back of deck (+Y rear)
+    parts.append(make_hs_box("Optic_RearTail", (0.0226, 0.012, 0.0068), (0.0, 0.033, 0.0172), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
+    # Subtle side armor rails + hex bolt heads & latch bar matching icon flank detail
+    for sx, side_tag in ((1.0, "L"), (-1.0, "R")):
+        parts.append(make_hs_box(f"Optic_SidePlate_{side_tag}", (0.0032, 0.024, 0.0062), (sx * 0.0132, 0.008, 0.0174), bevel=0.0007, segments=1, mat="Zone_DarkSteel"))
+        parts.append(make_hs_cylinder(f"Optic_HexRear_{side_tag}", 0.0020, 0.0020, 0.0022, 6, (sx * 0.0145, 0.019, 0.0174), (0.0, math.pi * 0.5, 0.0), bevel=0.0003, mat="Zone_GunmetalSteel"))
+        parts.append(make_hs_cylinder(f"Optic_HexMid_{side_tag}", 0.0020, 0.0020, 0.0022, 6, (sx * 0.0145, -0.002, 0.0174), (0.0, math.pi * 0.5, 0.0), bevel=0.0003, mat="Zone_GunmetalSteel"))
+
+    # Twin low-profile slotted adjustment dials on rear deck + recessed emitter trough
+    parts.append(make_hs_cylinder("Optic_ElevDial", 0.0046, 0.0046, 0.0034, 12, (0.0, 0.023, 0.0238), (0.0, 0.0, 0.0), bevel=0.0006, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("Optic_WindDial", 0.0038, 0.0038, 0.0030, 10, (-0.0085, 0.009, 0.0234), (0.0, 0.0, 0.0), bevel=0.0005, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_box("Optic_EmitterBridge", (0.0062, 0.010, 0.0028), (0.0045, 0.009, 0.0228), bevel=0.0006, segments=1, mat="Zone_DarkSteel"))
+    # Side brightness control button pod on left flank (+X Blender = -X Unity)
+    parts.append(make_hs_box("Optic_BtnBar", (0.0030, 0.012, 0.0042), (0.0146, 0.008, 0.0178), bevel=0.0006, segments=1, mat="Zone_GripRubber"))
+    # Small side windage lock screw on right flank (-X Blender)
+    parts.append(make_hs_cylinder("Optic_SideLock", 0.0032, 0.0032, 0.0028, 10, (-0.0148, 0.018, 0.0180), (0.0, math.pi * 0.5, 0.0), bevel=0.0004, mat="Zone_GunmetalSteel"))
+    # Small rear latch nub below tail (matches icon's rear underside knob)
+    parts.append(make_hs_cylinder("Optic_RearLatch", 0.0040, 0.0036, 0.0055, 10, (0.0105, 0.028, 0.0095), (0.0, 0.0, 0.0), bevel=0.0006, mat="Zone_DarkSteel"))
+
+    # 3. Wide open chamfered protective hood/shroud (CLEAR rectangular-chamfered window along Y!)
+    z_bot_out, z_top_out = 0.0180, 0.0472
+    z_bot_in, z_top_in = 0.0222, 0.0438
+
+    def hood_y_rear(z_val):
+        t = (z_val - z_bot_out) / max(1e-5, z_top_out - z_bot_out)
+        # Rear pillar sweeps forward from y=+0.007 at deck level to y=-0.004 at roof (matches icon!)
+        return 0.0070 * (1.0 - t) + (-0.0045) * t
+
+    def hood_y_front(z_val):
+        t = (z_val - z_bot_out) / max(1e-5, z_top_out - z_bot_out)
+        # Front visor overhangs gently forward toward -Y
+        return -0.0235 * (1.0 - t) + (-0.0268) * t
+
+    # 12-point symmetric chamfered-rectangle window profile (flat bottom, angled side shoulders, flat top)
+    outer_pts = [
+        (-0.0138, z_bot_out),
+        ( 0.0138, z_bot_out),
+        ( 0.0172, 0.0224),
+        ( 0.0172, 0.0368),
+        ( 0.0160, 0.0424),
+        ( 0.0124, 0.0462),
+        ( 0.0080, z_top_out),
+        (-0.0080, z_top_out),
+        (-0.0124, 0.0462),
+        (-0.0160, 0.0424),
+        (-0.0172, 0.0368),
+        (-0.0172, 0.0224),
+    ]
+    inner_pts = [
+        (-0.0102, z_bot_in),
+        ( 0.0102, z_bot_in),
+        ( 0.0134, 0.0252),
+        ( 0.0134, 0.0366),
+        ( 0.0126, 0.0406),
+        ( 0.0098, 0.0432),
+        ( 0.0064, z_top_in),
+        (-0.0064, z_top_in),
+        (-0.0098, 0.0432),
+        (-0.0126, 0.0406),
+        (-0.0134, 0.0366),
+        (-0.0134, 0.0252),
+    ]
+
     bm = bmesh.new()
-    n_seg = 16
-    r_in = 0.0122
-    r_out = 0.0156
-    y_rear = 0.024
-    y_front = -0.028
-
-    def ring_verts(y_val, radius):
-        vs = []
-        for i in range(n_seg):
-            a = 2.0 * math.pi * i / n_seg + (math.pi / n_seg)
-            # Slightly squircle/tactical profile (flat bottom & subtle top shoulders)
-            cx = math.cos(a) * radius * 1.06
-            cz = math.sin(a) * radius * 0.98
-            vs.append(bm.verts.new((cx, y_val, reticle_z + cz)))
-        return vs
-
-    in_r = ring_verts(y_rear, r_in)
-    out_r = ring_verts(y_rear, r_out)
-    in_f = ring_verts(y_front, r_in)
-    out_f = ring_verts(y_front, r_out)
-
-    for i in range(n_seg):
-        j = (i + 1) % n_seg
-        # Outer wall
+    out_r = [bm.verts.new((px, hood_y_rear(pz), pz)) for px, pz in outer_pts]
+    out_f = [bm.verts.new((px, hood_y_front(pz), pz)) for px, pz in outer_pts]
+    in_r = [bm.verts.new((px, hood_y_rear(pz), pz)) for px, pz in inner_pts]
+    in_f = [bm.verts.new((px, hood_y_front(pz), pz)) for px, pz in inner_pts]
+    n_p = len(outer_pts)
+    for i in range(n_p):
+        j = (i + 1) % n_p
         bm.faces.new((out_r[i], out_f[i], out_f[j], out_r[j]))
-        # Inner bore wall
         bm.faces.new((in_r[j], in_f[j], in_f[i], in_r[i]))
-        # Rear rim
         bm.faces.new((out_r[i], out_r[j], in_r[j], in_r[i]))
-        # Front rim
         bm.faces.new((out_f[j], out_f[i], in_f[i], in_f[j]))
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    rim_edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(45.0)]
+    rim_edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(38.0)]
     if rim_edges:
-        bmesh.ops.bevel(bm, geom=rim_edges, offset=0.0010, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
-    tube_mesh = bpy.data.meshes.new("Optic_Tube_Mesh")
-    bm.to_mesh(tube_mesh)
+        bmesh.ops.bevel(bm, geom=rim_edges, offset=0.0009, segments=1, profile=0.5, affect="EDGES", clamp_overlap=True)
+    hood_mesh = bpy.data.meshes.new("Optic_Hood_Mesh")
+    bm.to_mesh(hood_mesh)
     bm.free()
-    tube_obj = bpy.data.objects.new("Optic_Tube", tube_mesh)
-    bpy.context.collection.objects.link(tube_obj)
-    set_smooth_weighted(tube_obj, 35.0)
-    assign_material(tube_obj, "Zone_AnodizedAlu")
-    parts.append(tube_obj)
+    hood_obj = bpy.data.objects.new("Optic_Hood", hood_mesh)
+    bpy.context.collection.objects.link(hood_obj)
+    set_smooth_weighted(hood_obj, 34.0)
+    assign_material(hood_obj, "Zone_AnodizedAlu")
+    parts.append(hood_obj)
 
-    # 3. Structural saddle cradle connecting tube bottom to riser deck
-    parts.append(make_hs_box("Optic_Saddle", (0.022, 0.044, 0.0075), (0.0, -0.002, 0.0178), bevel=0.0012, segments=2, mat="Zone_DarkSteel"))
-
-    # 4. Elevation turret (top), Windage turret (right = -X Blender -> +X Unity), Battery/Brightness dial (left-top)
-    parts.append(make_hs_cylinder("Optic_ElevTurret", 0.0046, 0.0046, 0.0065, 14, (0.0, -0.004, reticle_z + 0.0175), (0, 0, 0), bevel=0.0007, mat="Zone_GunmetalSteel"))
-    parts.append(make_hs_cylinder("Optic_WindTurret", 0.0044, 0.0044, 0.0065, 14, (-0.0185, -0.004, reticle_z), (0, math.pi * 0.5, 0), bevel=0.0007, mat="Zone_GunmetalSteel"))
-    parts.append(make_hs_cylinder("Optic_BatteryCap", 0.0072, 0.0072, 0.0080, 16, (-0.0145, -0.006, reticle_z + 0.0115), (0, math.radians(52.0), 0), bevel=0.0009, mat="Zone_DarkSteel"))
-    # Subtle brightness +/- rubber buttons on left flank (+X Blender)
-    parts.append(make_hs_box("Optic_BtnPod", (0.0042, 0.016, 0.0075), (0.0168, 0.002, reticle_z + 0.002), bevel=0.0008, segments=1, mat="Zone_GripRubber"))
+    # Sturdy inner window bezel sill block tying hood bottom cleanly to base deck
+    parts.append(make_hs_box("Optic_WindowSill", (0.0285, 0.030, 0.0060), (0.0, -0.009, 0.0176), bevel=0.0010, segments=1, mat="Zone_DarkSteel"))
 
     housing_obj = join_mesh_objects(parts, att_entry["fbxName"])
     bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
     bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
     smart_unwrap_uv(housing_obj, angle_deg=56.0, margin=0.018)
 
-    # 5. Separate transparent Reflex Glass disc inside front aperture (y = -0.020)
+    # 4. Separate slightly curved anti-reflective Reflex Glass window matching inner chamfered rectangle
     bm_gl = bmesh.new()
-    gl_verts = []
-    for i in range(20):
-        a = 2.0 * math.pi * i / 20
-        gl_verts.append(bm_gl.verts.new((math.cos(a) * 0.0124, -0.020, reticle_z + math.sin(a) * 0.0118)))
-    gl_center = bm_gl.verts.new((0.0, -0.0208, reticle_z))
-    for i in range(20):
-        j = (i + 1) % 20
-        bm_gl.faces.new((gl_center, gl_verts[i], gl_verts[j]))
+    gl_y_base = -0.0192
+    gl_ring = []
+    for px, pz in inner_pts:
+        gx = px * 0.99
+        gz = reticle_z + (pz - reticle_z) * 0.99
+        gl_ring.append(bm_gl.verts.new((gx, gl_y_base, gz)))
+    gl_center = bm_gl.verts.new((0.0, gl_y_base - 0.0020, reticle_z))
+    n_g = len(gl_ring)
+    for i in range(n_g):
+        j = (i + 1) % n_g
+        bm_gl.faces.new((gl_center, gl_ring[i], gl_ring[j]))
     bmesh.ops.recalc_face_normals(bm_gl, faces=bm_gl.faces)
     uv_gl = bm_gl.loops.layers.uv.new("UVMap")
     for f in bm_gl.faces:
         for lp in f.loops:
-            lp[uv_gl].uv = (lp.vert.co.x / 0.025 + 0.5, (lp.vert.co.z - reticle_z) / 0.025 + 0.5)
+            lp[uv_gl].uv = (lp.vert.co.x / 0.027 + 0.5, (lp.vert.co.z - reticle_z) / 0.023 + 0.5)
     gl_mesh = bpy.data.meshes.new("RedDot_Glass_Mesh")
     bm_gl.to_mesh(gl_mesh)
     bm_gl.free()
@@ -1592,13 +1635,13 @@ def build_mod_red_dot(att_entry):
         p.use_smooth = True
     assign_material(glass_obj, get_or_create_special_material("Mat_WP_ReflexGlass", (0.28, 0.62, 0.68, 0.14), alpha=0.14))
 
-    # 6. Separate SDF Reticle Quad centered EXACTLY at Anchor_Reticle (0, -0.014, reticle_z)
+    # 5. Separate SDF Reticle Quad centered EXACTLY at Anchor_Reticle (0, -0.013, reticle_z)
     bm_rq = bmesh.new()
-    hw = 0.0112
-    v0 = bm_rq.verts.new((-hw, -0.014, reticle_z - hw))
-    v1 = bm_rq.verts.new((hw, -0.014, reticle_z - hw))
-    v2 = bm_rq.verts.new((hw, -0.014, reticle_z + hw))
-    v3 = bm_rq.verts.new((-hw, -0.014, reticle_z + hw))
+    hw = 0.0108
+    v0 = bm_rq.verts.new((-hw, -0.013, reticle_z - hw))
+    v1 = bm_rq.verts.new((hw, -0.013, reticle_z - hw))
+    v2 = bm_rq.verts.new((hw, -0.013, reticle_z + hw))
+    v3 = bm_rq.verts.new((-hw, -0.013, reticle_z + hw))
     face_rq = bm_rq.faces.new((v0, v1, v2, v3))
     uv_rq = bm_rq.loops.layers.uv.new("UVMap")
     uv_coords = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
@@ -1614,13 +1657,13 @@ def build_mod_red_dot(att_entry):
         reticle_obj,
         get_or_create_special_material(
             "Mat_WP_ReflexReticle",
-            (0.95, 0.14, 0.10, 1.0),
+            (0.95, 0.06, 0.05, 1.0),
             alpha=0.0,
-            emission=(1.0, 0.18, 0.12, 1.0),
-            emission_strength=4.5,
+            emission=(1.0, 0.06, 0.05, 1.0),
+            emission_strength=3.6,
         ),
     )
-    # Give Blender preview a crisp center dot alpha mask on Mat_WP_ReflexReticle (Unity uses ZSE/ReflexReticle SDF!)
+    # Give Blender preview a tiny crisp center red dot alpha mask (Unity uses ZSE/ReflexReticle SDF!)
     rmat = reticle_obj.data.materials[0]
     rnt = rmat.node_tree
     rbsdf = rnt.nodes.get("Principled BSDF")
@@ -1634,16 +1677,16 @@ def build_mod_red_dot(att_entry):
         rnt.links.new(rmap.outputs["Vector"], rlen.inputs[0])
         rlt = rnt.nodes.new("ShaderNodeMath")
         rlt.operation = "LESS_THAN"
-        rlt.inputs[1].default_value = 0.065
+        rlt.inputs[1].default_value = 0.026
         rnt.links.new(rlen.outputs["Value"], rlt.inputs[0])
         rnt.links.new(rlt.outputs["Value"], rbsdf.inputs["Alpha"])
 
     anchors = {
-        "Anchor_Reticle": ((0.0, -0.014, reticle_z), (0.0, 0.0, 0.0)),
+        "Anchor_Reticle": ((0.0, -0.013, reticle_z), (0.0, 0.0, 0.0)),
     }
     anchor_objs = create_anchor_empties(housing_obj, anchors)
     total_t = count_tris([housing_obj, glass_obj, reticle_obj])
-    print(f"[WEAPON V2 CORE] Built {housing_obj.name}: {total_t} tris (housing + Glass + ReticleQuad + Anchor_Reticle)")
+    print(f"[WEAPON V2 CORE] Built open reflex {housing_obj.name}: {total_t} tris (housing + Glass + ReticleQuad + Anchor_Reticle)")
     return housing_obj, anchor_objs, [glass_obj, reticle_obj], {"preserve_existing_uv": False}
 
 

@@ -119,6 +119,9 @@ namespace ZSE.Game.Runtime
         private float _pendingClientFireModeDeadline;
         private float _clientAutoFireCooldown;
         private int _clientBurstShotsRemaining;
+        private bool _viewmodelsAllowed = true;
+        private bool _unarmedPunchNextLeft;
+        private bool _unarmedPunchActiveLeft;
 
         private bool? _adsInputOverride;
         private bool? _crouchOverrideForTest;
@@ -334,6 +337,7 @@ namespace ZSE.Game.Runtime
         /// </summary>
         public void SetFirstPersonViewmodelsVisible(bool visible)
         {
+            _viewmodelsAllowed = visible;
             if (_weaponPivot != null)
             {
                 _weaponPivot.gameObject.SetActive(visible);
@@ -341,7 +345,7 @@ namespace ZSE.Game.Runtime
 
             if (_fpArmsController != null)
             {
-                _fpArmsController.SetArmsVisible(visible);
+                _fpArmsController.SetArmsVisible(visible && _fpArmsController.HasBoundPose);
             }
         }
         public Vector3 ActiveMuzzleWorldPosition => ResolveMuzzleWorldPosition();
@@ -1530,6 +1534,11 @@ namespace ZSE.Game.Runtime
             {
                 _activeMeleeSwingDuration = ResolveMeleeSwingDuration(ActiveMeleeStats.WeaponId);
                 _meleeSwingTimer = _activeMeleeSwingDuration;
+                if (_combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Unarmed)
+                {
+                    _unarmedPunchActiveLeft = _unarmedPunchNextLeft;
+                    _unarmedPunchNextLeft = !_unarmedPunchNextLeft;
+                }
                 LastFireWasSuppressed = false;
                 LastShotPelletCount = 1;
                 hitTarget = ResolveMeleeHit(origin, dir, result, out killedTarget);
@@ -1681,6 +1690,11 @@ namespace ZSE.Game.Runtime
                 bool isBlade = profile.MeleeCategory == MeleeWeaponCategory.Blade;
                 _activeMeleeSwingDuration = ResolveMeleeSwingDuration(meleeStats.WeaponId);
                 _meleeSwingTimer = _activeMeleeSwingDuration;
+                if (_combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Unarmed)
+                {
+                    _unarmedPunchActiveLeft = _unarmedPunchNextLeft;
+                    _unarmedPunchNextLeft = !_unarmedPunchNextLeft;
+                }
                 LastFireWasSuppressed = false;
                 LastShotPelletCount = 1;
                 LastMeleeHitStopSeconds = 0f;
@@ -2637,6 +2651,17 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            if (_combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Unarmed)
+            {
+                _fpArmsController.BindToUnarmedFists();
+                if (!_viewmodelsAllowed)
+                {
+                    _fpArmsController.SetArmsVisible(false);
+                }
+
+                return;
+            }
+
             GameObject activeGo = null;
             string activeId = string.Empty;
             if (_combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Firearm && _combatState.HasFirearm)
@@ -2657,6 +2682,10 @@ namespace ZSE.Game.Runtime
             }
 
             _fpArmsController.BindToWeapon(activeGo, entry);
+            if (!_viewmodelsAllowed)
+            {
+                _fpArmsController.SetArmsVisible(false);
+            }
 
             if (activeGo != null && entry != null && entry.AssetVersion >= 2)
             {
@@ -3375,6 +3404,14 @@ namespace ZSE.Game.Runtime
                 _meleeSwingTimer = Mathf.Max(0f, _meleeSwingTimer - dt);
                 float progress = 1f - (_meleeSwingTimer / Mathf.Max(0.05f, _activeMeleeSwingDuration));
                 CombatImpactRules.EvaluateMeleeSwingPhase(progress, out float swingArc01, out float windup01, out _);
+                if (_fpArmsController != null && _fpArmsController.IsUnarmedFistsMode)
+                {
+                    _fpArmsController.SetUnarmedPunchSwing(swingArc01, windup01, _unarmedPunchActiveLeft);
+                    _weaponPivot.localPosition = restingPos + bobOffset + motionPos;
+                    _weaponPivot.localRotation = restingRot * swayRot * motionRot;
+                    return;
+                }
+
                 EvaluateMeleePose(ActiveMeleeWeaponId, swingArc01, windup01, out Vector3 swingOffset, out Quaternion swingRot);
 
                 if (_meleeBounceTimer > 0f)
@@ -3389,6 +3426,11 @@ namespace ZSE.Game.Runtime
                 _weaponPivot.localPosition = restingPos + bobOffset + motionPos + swingOffset;
                 _weaponPivot.localRotation = restingRot * swayRot * motionRot * swingRot;
                 return;
+            }
+
+            if (_fpArmsController != null && _fpArmsController.IsUnarmedFistsMode)
+            {
+                _fpArmsController.SetUnarmedPunchSwing(0f, 0f, _unarmedPunchActiveLeft);
             }
 
             if (_recoilTimer > 0f)
