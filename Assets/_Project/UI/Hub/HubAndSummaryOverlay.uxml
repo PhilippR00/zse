@@ -11,10 +11,6 @@
                         <ui:Label name="summary-outcome-title" text="EXTRAHIERT" class="modal-title outcome-extracted" />
                         <ui:Label name="summary-outcome-subtitle" text="Einsatz erfolgreich abgeschlossen" class="modal-subtitle" />
                     </ui:VisualElement>
-                    <ui:VisualElement class="profile-badges">
-                        <ui:Label name="summary-xp-gained" text="+120 XP" class="profile-badge badge-xp" />
-                        <ui:Label name="summary-credits-gained" text="+100 CR" class="profile-badge badge-credits" />
-                    </ui:VisualElement>
                 </ui:VisualElement>
 
                 <!-- Sektion 1: Run-Statistiken (keine Gesamt-Kontostände, keine Item-Listen) -->

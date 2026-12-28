@@ -443,24 +443,40 @@ namespace ZSE.Game.Runtime
             return Mathf.Lerp(0.97f, 1.03f, t);
         }
 
+        /// <summary>
+        /// Vivid signal red for Runner zombie tops (Issue #163) so Runners stand out immediately in combat.
+        /// </summary>
+        public static Color RunnerSignalRed => new Color(0.90f, 0.14f, 0.14f, 1f);
+
         private void ApplyTintPropertyBlocks(ZombieVisualProfile profile, Renderer[] visualRenderers)
         {
-            Color rawUpperTint = ComputeCleanGrittyClothingTint(profile.ClothingTint, profile.GrimeAmount01, profile.BloodAmount01, isLowerGarment: false);
+            bool isRunner = profile.Archetype == EnemyArchetype.Runner;
+            Color rawUpperTint = isRunner
+                ? RunnerSignalRed
+                : ComputeCleanGrittyClothingTint(profile.ClothingTint, profile.GrimeAmount01, profile.BloodAmount01, isLowerGarment: false);
             Color rawLowerTint = ComputeCleanGrittyClothingTint(profile.ClothingTint, profile.GrimeAmount01, profile.BloodAmount01 * 0.55f, isLowerGarment: true);
             Color rawSkinTint = ComputeCleanGrittySkinTint(profile.SkinTint, profile.GrimeAmount01, profile.BloodAmount01);
 
-            bool isSpecial = profile.Archetype != EnemyArchetype.Walker && profile.Archetype != EnemyArchetype.Runner;
+            bool isSpecial = profile.Archetype != EnemyArchetype.Walker && !isRunner;
             float pbrOutfitBlend = isSpecial ? 0.26f : 0.68f;
-            Color pbrUpperTint = Color.Lerp(Color.white, rawUpperTint, pbrOutfitBlend);
+            // On ZSE/CharacterPBR Runner outfits, keep _BaseColor pure white so the shader preserves the baked
+            // vivid signal-red T-shirt (non-white _BaseColor triggers clothLuma * 2.15 darkening!).
+            Color pbrUpperTint = isRunner ? Color.white : Color.Lerp(Color.white, rawUpperTint, pbrOutfitBlend);
             Color pbrLowerTint = Color.Lerp(Color.white, rawLowerTint, pbrOutfitBlend);
             Color pbrSkinTint = Color.Lerp(Color.white, rawSkinTint, 0.24f);
 
             float skinDirt = Mathf.Clamp01(profile.GrimeAmount01 * 0.58f);
             float skinBlood = Mathf.Clamp01(profile.BloodAmount01 * 0.72f);
-            float outfitDirt = Mathf.Clamp01(profile.GrimeAmount01 * 0.62f);
-            float outfitBlood = Mathf.Clamp01(profile.BloodAmount01 * 0.66f);
+            float outfitDirt = isRunner
+                ? Mathf.Min(Mathf.Clamp01(profile.GrimeAmount01 * 0.62f), 0.14f)
+                : Mathf.Clamp01(profile.GrimeAmount01 * 0.62f);
+            float outfitBlood = isRunner
+                ? Mathf.Min(Mathf.Clamp01(profile.BloodAmount01 * 0.66f), 0.16f)
+                : Mathf.Clamp01(profile.BloodAmount01 * 0.66f);
 
-            Color legacyUpperTint = _hasDedicatedArchetypeMesh ? Color.Lerp(Color.white, rawUpperTint, 0.28f) : rawUpperTint;
+            Color legacyUpperTint = isRunner
+                ? RunnerSignalRed
+                : (_hasDedicatedArchetypeMesh ? Color.Lerp(Color.white, rawUpperTint, 0.28f) : rawUpperTint);
             Color legacyLowerTint = _hasDedicatedArchetypeMesh ? Color.Lerp(Color.white, rawLowerTint, 0.28f) : rawLowerTint;
             Color legacySkinTint = _hasDedicatedArchetypeMesh ? Color.Lerp(Color.white, rawSkinTint, 0.35f) : rawSkinTint;
 

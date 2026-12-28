@@ -421,7 +421,7 @@ namespace ZSE.Game.Runtime
                     _uiController.SetMainMenuVisible(!openHubDirectly);
                     if (openHubDirectly)
                     {
-                        _uiController.SelectTab(HubBunkerTab.Deploy, notify: false);
+                        _uiController.SelectTab(HubBunkerTab.Loadout, notify: false);
                     }
                 }
 

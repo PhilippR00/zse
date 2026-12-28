@@ -678,58 +678,164 @@ def build_grundschule_portal_clock(out_dir):
 
 # ---------------------------------------------------------------------------
 # 7. Landmark_Turnhalle_RedCrossTriage.fbx — building_turnhalle_lazarett
-#    22x14m (ox=-11, oz=-7), 1F flat_parapet (roofY=3.5m), frontSide=E (ux=+11.0)
-#    D_EXT Ost-Eingang at (10,2) E -> ux=+11.0, uz=-2.0
-#    D_EXT Ambulanz-Zufahrt at (9,1) S -> ux=+8.0, uz=-5.0 (recessed notch x=9..10, z=0)
+#    24x36m (ox=-12, oz=-18), 1F modular base (roofY=3.5m), frontSide=E (ux=+12.0)
+#    Raised sports-hall clerestory volume over gym_court (ux in [-12, +4], uz in [-18, +18], uy=3.5..6.35m)
+#    D_EXT Haupteingang Turnhalle at (11,8) E -> ux=+12.0, uz=-1.0
+#    D_EXT Not-OP Zufahrt at (11,1) E -> ux=+12.0, uz=-15.0
+#    NO oversized Red Cross roof billboards — authentic German Schulturnhalle with
+#    3D raised "TURNHALLE" fascia letters & subtle triage plaque by the doorway!
 # ---------------------------------------------------------------------------
+
+def _make_turnhalle_letters(objs, text: str, ux_face: float, uy_center: float, uz_left: float, char_h: float = 0.62, char_w: float = 0.44, spacing: float = 0.14, thick: float = 0.08, mat: str = "Mat_Plaster_OldTownCream"):
+    """Builds crisp 3D extruded block letters reading left-to-right when viewed from East (+X) facing West (-X).
+    In Unity's left-handed frame, looking along -X with +Y up gives RIGHT = +Z and LEFT = -Z."""
+    glyphs = {
+        "T": [(0.0, 0.84, 1.0, 0.16), (0.40, 0.0, 0.20, 0.84)],
+        "U": [(0.0, 0.0, 0.20, 1.0), (0.80, 0.0, 0.20, 1.0), (0.20, 0.0, 0.60, 0.16)],
+        "R": [(0.0, 0.0, 0.20, 1.0), (0.20, 0.84, 0.64, 0.16), (0.20, 0.45, 0.64, 0.15), (0.78, 0.50, 0.20, 0.44)],
+        "N": [(0.0, 0.0, 0.20, 1.0), (0.80, 0.0, 0.20, 1.0)],
+        "H": [(0.0, 0.0, 0.20, 1.0), (0.80, 0.0, 0.20, 1.0), (0.20, 0.43, 0.60, 0.16)],
+        "A": [(0.0, 0.0, 0.20, 0.90), (0.80, 0.0, 0.20, 0.90), (0.14, 0.84, 0.72, 0.16), (0.20, 0.34, 0.60, 0.15)],
+        "L": [(0.0, 0.0, 0.20, 1.0), (0.20, 0.0, 0.80, 0.16)],
+        "E": [(0.0, 0.0, 0.20, 1.0), (0.20, 0.84, 0.80, 0.16), (0.20, 0.43, 0.66, 0.15), (0.20, 0.0, 0.80, 0.16)],
+    }
+    uy_base = uy_center - char_h * 0.5
+    cur_uz = uz_left
+    for ci, ch in enumerate(text):
+        rects = glyphs.get(ch, [])
+        for ri, (rx, ry, rw, rh) in enumerate(rects):
+            w_z = rw * char_w
+            h_y = rh * char_h
+            # Standing at +X looking -X (Unity left-handed): LEFT is -Z, RIGHT is +Z!
+            center_z = cur_uz + (rx + rw * 0.5) * char_w
+            center_y = uy_base + (ry + rh * 0.5) * char_h
+            objs.append(make_ubox(
+                f"Turnhalle_Letter_{ci}_{ch}_{ri}",
+                (thick, h_y, w_z),
+                uloc=(ux_face, center_y, center_z),
+                mat=mat,
+                bevel=0.008,
+            ))
+        if ch == "N":
+            # Smooth angled diagonal bar from top-left (0.12, 0.94) to bottom-right (0.88, 0.06)
+            dx_z = 0.74 * char_w
+            dy_y = 0.86 * char_h
+            diag_len = math.hypot(dx_z, dy_y)
+            ang = math.atan2(dx_z, dy_y)
+            # In Blender, make_ubox maps (thick, h_y, w_z) -> (thick, w_z, h_y); rotating around Blender X tilts Y toward Z
+            objs.append(make_box(
+                f"Turnhalle_Letter_{ci}_N_diag",
+                (thick, 0.19 * char_w, diag_len),
+                loc=u2b(ux_face, uy_base + 0.50 * char_h, cur_uz + 0.50 * char_w),
+                rot=(-ang, 0.0, 0.0),
+                mat=mat,
+                bevel=0.008,
+            ))
+        elif ch == "R":
+            # Crisp diagonal leg from (0.52, 0.48) to (0.90, 0.0)
+            dx_z = 0.36 * char_w
+            dy_y = 0.48 * char_h
+            diag_len = math.hypot(dx_z, dy_y)
+            ang = math.atan2(dx_z, dy_y)
+            objs.append(make_box(
+                f"Turnhalle_Letter_{ci}_R_leg",
+                (thick, 0.20 * char_w, diag_len),
+                loc=u2b(ux_face, uy_base + 0.24 * char_h, cur_uz + 0.72 * char_w),
+                rot=(-ang, 0.0, 0.0),
+                mat=mat,
+                bevel=0.008,
+            ))
+        cur_uz += (char_w + spacing)
+
 
 def build_turnhalle_red_cross_triage(out_dir):
     clear_scene()
     objs = []
-    # Main East triage entrance canopy (ux in [+10.95, +13.65], uz in [-4.6, +3.0], clear height 2.86m)
-    objs.append(make_ubox("Triage_CanopyDeck", (2.70, 0.22, 7.60), uloc=(12.30, 3.00, -0.80), mat="Mat_MetalDark", bevel=0.020))
-    objs.append(make_ubox("Triage_CanopyCoping", (2.82, 0.06, 7.72), uloc=(12.32, 3.16, -0.80), mat="Mat_Trim_Zinc", bevel=0.010))
-    objs.append(make_ubox("Triage_HazardFascia", (0.14, 0.44, 7.64), uloc=(13.62, 3.08, -0.80), mat="Mat_QuarantineYellow", bevel=0.014))
-    # Ribbed soffit beams & recessed amber triage lamps
-    for rz in (-3.6, -2.0, -0.4, 1.2, 2.4):
-        objs.append(make_ubox(f"Triage_Rib_{rz:.1f}", (2.48, 0.08, 0.09), uloc=(12.24, 2.85, rz), mat="Mat_MetalDark", bevel=0.005))
+
+    # 1. Raised German Schulturnhalle clerestory upper hall volume over gym_court (ux in [-12, +4], uz in [-18, +18])
+    #    Raises the sports hall roof from 3.5m to 6.35m while lower side wing (ux in [+4, +12]) stays 3.5m!
+    hall_cx = -4.0
+    hall_w = 16.08
+    hall_d = 36.08
+    # Brick lower band (uy = 3.45..4.15)
+    objs.append(make_ubox("GymHall_ClinkerBand", (hall_w, 0.72, hall_d), uloc=(hall_cx, 3.80, 0.0), mat="Mat_ClinkerBrick", bevel=0.02))
+    # Recessed translucent-dark clerestory ribbon windows along East/West/North/South walls (uy = 4.16..5.32)
+    objs.append(make_ubox("GymHall_ClerestoryCore", (hall_w - 0.34, 1.18, hall_d - 0.34), uloc=(hall_cx, 4.74, 0.0), mat="Mat_WindowDark"))
+    # Vertical dark-steel window mullions every 3.0m along East/West + every 3.2m along North/South
+    for mz in (-17.6, -14.4, -11.2, -8.0, -4.8, -1.6, 1.6, 4.8, 8.0, 11.2, 14.4, 17.6):
+        for sx in (-12.02, 4.02):
+            objs.append(make_ubox(f"GymHall_MullionEW_{sx:.1f}_{mz:.1f}", (0.16, 1.24, 0.14), uloc=(sx, 4.74, mz), mat="Mat_MetalDark", bevel=0.008))
+    for mx in (-11.6, -8.0, -4.0, 0.0, 3.6):
+        for sz in (-18.02, 18.02):
+            objs.append(make_ubox(f"GymHall_MullionNS_{mx:.1f}_{sz:.1f}", (0.14, 1.24, 0.16), uloc=(mx, 4.74, sz), mat="Mat_MetalDark", bevel=0.008))
+    # Clerestory sill & lintel bands
+    objs.append(make_ubox("GymHall_Sill", (hall_w + 0.18, 0.12, hall_d + 0.18), uloc=(hall_cx, 4.18, 0.0), mat="Mat_Trim_Zinc", bevel=0.012))
+    objs.append(make_ubox("GymHall_UpperFascia", (hall_w + 0.24, 0.92, hall_d + 0.24), uloc=(hall_cx, 5.78, 0.0), mat="Mat_MetalDark", bevel=0.02))
+    objs.append(make_ubox("GymHall_RoofDeck", (hall_w + 0.32, 0.22, hall_d + 0.32), uloc=(hall_cx, 6.26, 0.0), mat="Mat_Trim_Zinc", bevel=0.02))
+    # Subtle sport-hall facade stripe along the upper fascia
+    objs.append(make_ubox("GymHall_RoofStripeE", (0.08, 0.18, hall_d + 0.20), uloc=(4.12, 5.50, 0.0), mat="Mat_QuarantineYellow", bevel=0.006))
+    objs.append(make_ubox("GymHall_RoofStripeW", (0.08, 0.18, hall_d + 0.20), uloc=(-12.12, 5.50, 0.0), mat="Mat_QuarantineYellow", bevel=0.006))
+
+    # Crisp roof-edge coping on lower East side wing (ux in [+4, +12], uz in [-18, +18], uy=3.5m)
+    objs.append(make_ubox("SideWing_CopingE", (0.30, 0.14, 36.24), uloc=(12.04, 3.56, 0.0), mat="Mat_Trim_Zinc", bevel=0.012))
+    objs.append(make_ubox("SideWing_CopingN", (8.24, 0.14, 0.30), uloc=(8.0, 3.56, 18.04), mat="Mat_Trim_Zinc", bevel=0.012))
+    objs.append(make_ubox("SideWing_CopingS", (8.24, 0.14, 0.30), uloc=(8.0, 3.56, -18.04), mat="Mat_Trim_Zinc", bevel=0.012))
+
+    # 2. Main East Foyer Entrance Canopy (centered on Haupteingang ux=+12.0, uz=-1.0, clear height 2.86m)
+    objs.append(make_ubox("Gym_CanopyDeck", (2.75, 0.24, 7.60), uloc=(13.38, 3.00, -1.0), mat="Mat_MetalDark", bevel=0.020))
+    objs.append(make_ubox("Gym_CanopyCoping", (2.86, 0.07, 7.72), uloc=(13.40, 3.16, -1.0), mat="Mat_Trim_Zinc", bevel=0.010))
+    objs.append(make_ubox("Gym_CanopyFasciaTrim", (0.10, 0.16, 7.64), uloc=(14.76, 3.02, -1.0), mat="Mat_Trim_Zinc", bevel=0.008))
+    # Ribbed soffit beams & recessed entrance lamps
+    for rz in (-3.8, -2.4, -1.0, 0.4, 1.8):
+        objs.append(make_ubox(f"Gym_CanopyRib_{rz:.1f}", (2.52, 0.08, 0.09), uloc=(13.32, 2.85, rz), mat="Mat_MetalDark", bevel=0.005))
     for lz in (-2.8, -1.0, 0.8):
-        objs.append(make_ubox(f"Triage_LightBox_{lz:.1f}", (0.30, 0.055, 0.96), uloc=(12.28, 2.86, lz), mat="Mat_MetalDark", bevel=0.005))
-        objs.append(make_ubox(f"Triage_LightGlow_{lz:.1f}", (0.18, 0.025, 0.84), uloc=(12.28, 2.835, lz), mat="Mat_AmberEmissive"))
-    # Anchored H-columns clear of Ost-Eingang (uz=-2.0 stays wide open between -4.2 and +0.4)
-    for cz in (-4.20, 0.40, 2.65):
-        make_h_column(objs, f"Triage_HCol_{cz:.1f}", u2b(13.38, 0.0, cz)[:2], 2.90, mat="Mat_MetalDark", base_mat="Mat_Concrete", w=0.22)
-    # Downspout & conduit along east corner
-    objs.append(make_cyl("Triage_Downspout", 0.05, 0.05, 2.98, 10, loc=u2b(11.12, 1.49, 2.88), mat="Mat_Trim_Zinc"))
+        objs.append(make_ubox(f"Gym_LightBox_{lz:.1f}", (0.30, 0.055, 0.96), uloc=(13.32, 2.86, lz), mat="Mat_MetalDark", bevel=0.005))
+        objs.append(make_ubox(f"Gym_LightGlow_{lz:.1f}", (0.18, 0.025, 0.84), uloc=(13.32, 2.835, lz), mat="Mat_AmberEmissive"))
+    # Anchored steel H-columns keeping Haupteingang (uz=-1.0) wide open
+    for cz in (-4.40, 2.40):
+        make_h_column(objs, f"Gym_HCol_{cz:.1f}", u2b(14.48, 0.0, cz)[:2], 2.90, mat="Mat_MetalDark", base_mat="Mat_Concrete", w=0.22)
+    # Corner zinc rainwater downspout along East facade
+    objs.append(make_cyl("Gym_DownspoutN", 0.05, 0.05, 3.45, 10, loc=u2b(12.12, 1.72, 17.65), mat="Mat_Trim_Zinc"))
+    objs.append(make_cyl("Gym_DownspoutS", 0.05, 0.05, 3.45, 10, loc=u2b(12.12, 1.72, -17.65), mat="Mat_Trim_Zinc"))
 
-    # Cantilevered South ambulance airlock awning (no columns blocking vehicle approach!)
-    objs.append(make_ubox("Amb_CanopyDeck", (2.60, 0.16, 1.65), uloc=(8.0, 2.96, -5.80), mat="Mat_MetalDark", bevel=0.016))
-    objs.append(make_ubox("Amb_HazardTrim", (2.64, 0.28, 0.10), uloc=(8.0, 3.00, -6.62), mat="Mat_QuarantineYellow", bevel=0.010))
-    for ax in (6.92, 9.08):
-        objs.append(make_ubox(f"Amb_Bracket_{ax:.2f}", (0.09, 0.09, 1.38), uloc=(ax, 2.58, -5.56), urot=(0.48, 0.0, 0.0), mat="Mat_MetalDark", bevel=0.005))
+    # 3. Clean architectural 3D "TURNHALLE" fascia sign above Foyer (NO giant Red Cross billboards!)
+    sign_w = 6.90
+    objs.append(make_ubox("Turnhalle_SignBack", (0.20, 1.18, sign_w), uloc=(12.16, 4.18, -1.0), mat="Mat_MetalDark", bevel=0.020))
+    objs.append(make_ubox("Turnhalle_SignTrimTop", (0.24, 0.07, sign_w + 0.08), uloc=(12.18, 4.80, -1.0), mat="Mat_Trim_Zinc", bevel=0.006))
+    objs.append(make_ubox("Turnhalle_SignTrimBot", (0.24, 0.07, sign_w + 0.08), uloc=(12.18, 3.56, -1.0), mat="Mat_Trim_Zinc", bevel=0.006))
+    # Rear steel brackets anchored to flat side-wing roof (uy=3.5m)
+    for sz in (-3.6, -1.0, 1.6):
+        objs.append(make_ubox(f"Turnhalle_SignPost_{sz:.1f}", (0.12, 1.15, 0.12), uloc=(11.98, 4.02, sz), mat="Mat_MetalDark", bevel=0.006))
+        objs.append(make_ubox(f"Turnhalle_SignBrace_{sz:.1f}", (1.10, 0.09, 0.09), uloc=(11.45, 3.92, sz), urot=(0.0, 0.0, 0.72), mat="Mat_MetalDark", bevel=0.005))
+    # 9 letters "TURNHALLE": total width = 9*0.44 + 8*0.14 = 5.08m -> centered at uz=-1.0 => uz_left = -1.0 - 2.54 = -3.54
+    _make_turnhalle_letters(objs, "TURNHALLE", ux_face=12.28, uy_center=4.18, uz_left=-3.54, char_h=0.62, char_w=0.44, spacing=0.14, thick=0.08, mat="Mat_Plaster_OldTownCream")
 
-    # Oversized East rooftop/parapet Rotkreuz-Triage banner with steel rear A-frame braces
-    objs.append(make_ubox("Triage_BannerBack", (0.20, 1.72, 6.80), uloc=(11.08, 4.46, -0.80), mat="Mat_MetalDark", bevel=0.022))
-    objs.append(make_ubox("Triage_BannerFace", (0.08, 1.46, 6.46), uloc=(11.20, 4.46, -0.80), mat="Mat_Plaster_OldTownCream", bevel=0.012))
-    objs.append(make_ubox("Triage_BannerTopStripe", (0.10, 0.16, 6.50), uloc=(11.22, 5.14, -0.80), mat="Mat_QuarantineYellow", bevel=0.006))
-    objs.append(make_ubox("Triage_BannerBotStripe", (0.10, 0.16, 6.50), uloc=(11.22, 3.78, -0.80), mat="Mat_QuarantineYellow", bevel=0.006))
-    # Prominent glowing central Red Cross + two flanking triage crosses
-    for cz, arm_len, arm_w in ((-0.80, 1.12, 0.34), (-3.10, 0.72, 0.22), (1.50, 0.72, 0.22)):
-        objs.append(make_ubox(f"Triage_CrossH_{cz:.1f}", (0.08, arm_w, arm_len), uloc=(11.26, 4.46, cz), mat="Mat_EmissiveRedCross", bevel=0.008))
-        objs.append(make_ubox(f"Triage_CrossV_{cz:.1f}", (0.08, arm_len, arm_w), uloc=(11.26, 4.46, cz), mat="Mat_EmissiveRedCross", bevel=0.008))
-    # Rear steel truss struts anchored down onto flat roof (uy=3.5m)
-    for sz in (-3.6, -0.8, 2.0):
-        objs.append(make_ubox(f"Triage_StrutPost_{sz:.1f}", (0.12, 1.68, 0.12), uloc=(10.88, 4.34, sz), mat="Mat_MetalDark", bevel=0.006))
-        objs.append(make_ubox(f"Triage_StrutDiag_{sz:.1f}", (1.58, 0.10, 0.10), uloc=(10.22, 4.18, sz), urot=(0.0, 0.0, 0.78), mat="Mat_MetalDark", bevel=0.005))
+    # Small, restrained emergency-triage notice plaque next to main entrance (NOT a hospital banner!)
+    objs.append(make_ubox("TriageNote_Frame", (0.06, 0.64, 0.64), uloc=(12.06, 1.88, -3.55), mat="Mat_MetalDark", bevel=0.008))
+    objs.append(make_ubox("TriageNote_Plate", (0.05, 0.54, 0.54), uloc=(12.09, 1.88, -3.55), mat="Mat_Plaster_OldTownCream", bevel=0.004))
+    objs.append(make_ubox("TriageNote_CrossH", (0.04, 0.11, 0.34), uloc=(12.115, 1.88, -3.55), mat="Mat_EmissiveRedCross"))
+    objs.append(make_ubox("TriageNote_CrossV", (0.04, 0.34, 0.11), uloc=(12.115, 1.88, -3.55), mat="Mat_EmissiveRedCross"))
 
-    # 3 rooftop industrial ventilator / HVAC assemblies on flat gym roof (uy=3.5m)
-    for tag, vx in (("A", -6.0), ("B", -1.0), ("C", 4.0)):
-        objs.append(make_ubox(f"Gym_VentSkid_{tag}", (2.06, 0.10, 1.56), uloc=(vx, 3.60, 0.60), mat="Mat_MetalDark", bevel=0.008))
-        objs.append(make_ubox(f"Gym_VentBody_{tag}", (1.88, 0.96, 1.38), uloc=(vx, 4.12, 0.60), mat="Mat_Trim_Zinc" if tag != "B" else "Mat_Concrete", bevel=0.024))
-        objs.append(make_cyl(f"Gym_VentFan_{tag}", 0.42, 0.42, 0.20, 14, loc=u2b(vx, 4.68, 0.60), mat="Mat_MetalDark", bevel=0.01))
-        for li in range(3):
-            objs.append(make_ubox(f"Gym_VentLouver_{tag}_{li}", (0.04, 0.10, 0.92), uloc=(vx + 0.95, 3.88 + li * 0.22, 0.60), mat="Mat_MetalDark"))
-    objs.append(make_ubox("Gym_VentDuct", (10.4, 0.34, 0.38), uloc=(-1.0, 3.88, 0.60), mat="Mat_Trim_Zinc", bevel=0.012))
+    # 4. Cantilevered South ambulance bay awning over Not-OP Zufahrt (ux=+12.0, uz=-15.0, no columns blocking stretchers!)
+    objs.append(make_ubox("NotOp_CanopyDeck", (1.90, 0.16, 3.20), uloc=(12.95, 2.94, -15.0), mat="Mat_MetalDark", bevel=0.016))
+    objs.append(make_ubox("NotOp_HazardTrim", (0.10, 0.22, 3.24), uloc=(13.92, 2.96, -15.0), mat="Mat_QuarantineYellow", bevel=0.010))
+    for az in (-16.35, -13.65):
+        objs.append(make_ubox(f"NotOp_Bracket_{az:.2f}", (1.55, 0.09, 0.09), uloc=(12.68, 2.60, az), urot=(0.0, 0.0, 0.44), mat="Mat_MetalDark", bevel=0.005))
+
+    # 5. 3 rooftop HVAC / ventilation units cleanly seated on the lower East wing roof (ux=7.8, uy=3.5m)
+    for tag, vz in (("A", -9.5), ("B", 5.5), ("C", 13.0)):
+        objs.append(make_ubox(f"Gym_VentSkid_{tag}", (1.80, 0.10, 2.06), uloc=(7.8, 3.58, vz), mat="Mat_MetalDark", bevel=0.008))
+        objs.append(make_ubox(f"Gym_VentBody_{tag}", (1.60, 0.88, 1.88), uloc=(7.8, 4.06, vz), mat="Mat_Trim_Zinc" if tag != "B" else "Mat_Concrete", bevel=0.022))
+        objs.append(make_cyl(f"Gym_VentFan_{tag}", 0.40, 0.40, 0.18, 14, loc=u2b(7.8, 4.58, vz), mat="Mat_MetalDark", bevel=0.01))
+    objs.append(make_ubox("Gym_VentDuct", (0.34, 0.34, 22.8), uloc=(6.3, 3.84, 1.75), mat="Mat_Trim_Zinc", bevel=0.012))
+    for tag, vz in (("A", -9.5), ("B", 5.5), ("C", 13.0)):
+        objs.append(make_ubox(f"Gym_VentBranch_{tag}", (0.76, 0.30, 0.32), uloc=(6.72, 3.84, vz), mat="Mat_Trim_Zinc", bevel=0.010))
+
+    # 6. Rooftop ventilation skylights / extraction cowls on raised sports-hall roof (uy=6.37m)
+    for skz in (-11.0, 0.0, 11.0):
+        objs.append(make_ubox(f"GymHall_SkylightFrame_{skz:.0f}", (3.20, 0.24, 4.40), uloc=(-4.0, 6.46, skz), mat="Mat_MetalDark", bevel=0.016))
+        objs.append(make_ubox(f"GymHall_SkylightGlass_{skz:.0f}", (2.82, 0.18, 4.02), uloc=(-4.0, 6.54, skz), mat="Mat_WindowDark", bevel=0.012))
+
     export_fbx(objs, os.path.join(out_dir, "Landmark_Turnhalle_RedCrossTriage.fbx"))
 
 

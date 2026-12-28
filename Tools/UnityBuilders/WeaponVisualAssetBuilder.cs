@@ -573,14 +573,13 @@ public static class WeaponVisualAssetBuilder
         {
             reticleMat.shader = reflexReticle;
         }
-        Color hdrRed = ZseArtPalette.MedicalInfectionRed * 3.5f;
-        hdrRed.a = 1f;
+        Color hdrRed = new Color(2.40f, 0.08f, 0.06f, 1.0f);
         reticleMat.SetColor("_ReticleColor", hdrRed);
-        reticleMat.SetFloat("_DotRadius", 0.042f);
+        reticleMat.SetFloat("_DotRadius", 0.018f);
         reticleMat.SetFloat("_RingRadius", 0.26f);
-        reticleMat.SetFloat("_RingThickness", 0.016f);
-        reticleMat.SetFloat("_RingIntensity", 0.55f);
-        reticleMat.SetFloat("_ParallaxStrength", 0.10f);
+        reticleMat.SetFloat("_RingThickness", 0.012f);
+        reticleMat.SetFloat("_RingIntensity", 0.0f);
+        reticleMat.SetFloat("_ParallaxStrength", 0.06f);
         reticleMat.SetFloat("_ReticleStyle", 0.0f);
         EditorUtility.SetDirty(reticleMat);
         dict["Mat_WP_ReflexReticle"] = reticleMat;
@@ -596,14 +595,13 @@ public static class WeaponVisualAssetBuilder
         {
             scope3xMat.shader = reflexReticle;
         }
-        Color hdrTacticalAmberRed = Color.Lerp(ZseArtPalette.MedicalInfectionRed, ZseArtPalette.QuarantineAmber, 0.30f) * 3.25f;
-        hdrTacticalAmberRed.a = 1f;
-        scope3xMat.SetColor("_ReticleColor", hdrTacticalAmberRed);
-        scope3xMat.SetFloat("_DotRadius", 0.024f);
+        Color hdrScope3xRed = new Color(2.10f, 0.07f, 0.06f, 1.0f);
+        scope3xMat.SetColor("_ReticleColor", hdrScope3xRed);
+        scope3xMat.SetFloat("_DotRadius", 0.009f);
         scope3xMat.SetFloat("_RingRadius", 0.26f);
-        scope3xMat.SetFloat("_RingThickness", 0.014f);
-        scope3xMat.SetFloat("_RingIntensity", 0.45f);
-        scope3xMat.SetFloat("_ParallaxStrength", 0.03f);
+        scope3xMat.SetFloat("_RingThickness", 0.012f);
+        scope3xMat.SetFloat("_RingIntensity", 0.0f);
+        scope3xMat.SetFloat("_ParallaxStrength", 0.02f);
         scope3xMat.SetFloat("_ReticleStyle", 1.0f);
         EditorUtility.SetDirty(scope3xMat);
         dict["Mat_WP_Scope3xReticle"] = scope3xMat;
@@ -619,14 +617,13 @@ public static class WeaponVisualAssetBuilder
         {
             scope6xMat.shader = reflexReticle;
         }
-        Color hdrSniperRed = ZseArtPalette.MedicalInfectionRed * 3.1f;
-        hdrSniperRed.a = 1f;
+        Color hdrSniperRed = new Color(2.00f, 0.06f, 0.05f, 1.0f);
         scope6xMat.SetColor("_ReticleColor", hdrSniperRed);
-        scope6xMat.SetFloat("_DotRadius", 0.018f);
+        scope6xMat.SetFloat("_DotRadius", 0.007f);
         scope6xMat.SetFloat("_RingRadius", 0.26f);
         scope6xMat.SetFloat("_RingThickness", 0.012f);
-        scope6xMat.SetFloat("_RingIntensity", 0.40f);
-        scope6xMat.SetFloat("_ParallaxStrength", 0.02f);
+        scope6xMat.SetFloat("_RingIntensity", 0.0f);
+        scope6xMat.SetFloat("_ParallaxStrength", 0.015f);
         scope6xMat.SetFloat("_ReticleStyle", 2.0f);
         EditorUtility.SetDirty(scope6xMat);
         dict["Mat_WP_Scope6xReticle"] = scope6xMat;

@@ -344,50 +344,71 @@ def build_pois(world: dict, meta: dict) -> dict[str, dict]:
     )
 
     # ------------------------------------------------------------------
-    # 3. poi_turnhalle_lazarett (22x14m = 11x7, 1G, Main, [ANTIDOT])
-    #    Stützenfreie Halle, Triage-Zone, Umkleiden/Duschen, Geräteraum,
-    #    Not-OP-Abteil (Antidot), Ambulanz-Nische SO.
+    # 3. poi_turnhalle_lazarett (24x36m = 12x18, 1G, Main, [ANTIDOT])
+    #    Echte große deutsche Schulturnhalle:
+    #      - Große stützenfreie Sporthalle (gym_court: 16x36m = 8x18) mit Feldbetten & Lazarett-Kisten
+    #      - Eingangsbereich / Foyer (gym_foyer: 8x8m)
+    #      - Umkleiden (gym_locker: 8x8m)
+    #      - Toiletten & Duschen (bathroom: 8x6m)
+    #      - Geräteraum & Med-Lager (storage_alcove: 8x6m)
+    #      - Not-OP / Antidot-Abteil (emergency_op: 8x8m)
     # ------------------------------------------------------------------
     p = pois["poi_turnhalle_lazarett"]
-    t0, r0 = rect_grid(11, 7, "gym_court")
+    t0, r0 = rect_grid(12, 18, "gym_court")
 
-    fill_room(r0, 0, 0, 2, 1, "storage_alcove")
-    fill_room(r0, 0, 2, 2, 4, "gym_locker")
-    fill_room(r0, 0, 5, 2, 6, "bathroom")
-    fill_room(r0, 3, 0, 7, 6, "gym_court")
-    fill_room(r0, 8, 0, 8, 0, "gym_court")
-    fill_room(r0, 8, 1, 10, 1, "triage_airlock")
-    fill_room(r0, 8, 2, 10, 3, "triage_ward")
-    fill_room(r0, 8, 4, 10, 6, "emergency_op")
-
-    carve_outside(t0, r0, 9, 0, 10, 0)
+    # Main open gymnasium court (West wing: 16m x 36m = 576 m²)
+    fill_room(r0, 0, 0, 7, 17, "gym_court")
+    # Functional East wing (8m wide) facing Schulhof-Zufahrt
+    fill_room(r0, 8, 0, 11, 3, "emergency_op")
+    fill_room(r0, 8, 4, 11, 6, "storage_alcove")
+    fill_room(r0, 8, 7, 11, 10, "gym_foyer")
+    fill_room(r0, 8, 11, 11, 14, "gym_locker")
+    fill_room(r0, 8, 15, 11, 17, "bathroom")
 
     f0_ops = [
-        _op(9, 1, "S", "D_EXT", "Ambulanz-Zufahrt"),
-        _op(10, 2, "E", "D_EXT", "Ost-Eingang"),
-        _op(5, 6, "N", "D_EXT", "Nord-Ausgang"),
-        _op(0, 1, "W", "D_EXT", "Geräte-Tor"),
-        # Windows
-        _op(4, 0, "S", "WIN"),
+        # 5 exterior doors across all 4 facades (anti-camping compliant)
+        _op(11, 8, "E", "D_EXT", "Haupteingang Turnhalle"),
+        _op(11, 1, "E", "D_EXT", "Not-OP Zufahrt"),
+        _op(3, 0, "S", "D_EXT", "Süd-Ausgang"),
+        _op(3, 17, "N", "D_EXT", "Nord-Ausgang"),
+        _op(0, 8, "W", "D_EXT", "Notausgang West"),
+        # Wide daylight windows around the big sports hall + side wing
+        _op(0, 2, "W", "WIN"),
+        _op(0, 3, "W", "WIN"),
+        _op(0, 5, "W", "WIN"),
+        _op(0, 6, "W", "WIN"),
+        _op(0, 10, "W", "WIN"),
+        _op(0, 11, "W", "WIN"),
+        _op(0, 13, "W", "WIN"),
+        _op(0, 14, "W", "WIN"),
+        _op(0, 16, "W", "WIN"),
+        _op(1, 0, "S", "WIN"),
+        _op(5, 0, "S", "WIN"),
         _op(6, 0, "S", "WIN"),
-        _op(3, 6, "N", "WIN"),
-        _op(4, 6, "N", "WIN"),
-        _op(6, 6, "N", "WIN"),
-        _op(7, 6, "N", "WIN"),
-        _op(10, 5, "E", "WIN_BOARDED"),
-        _op(0, 6, "N", "WIN"),
-        _op(0, 4, "W", "WIN"),
-        # Interior connections
-        _op(2, 1, "E", "D_INT"),
-        _op(2, 3, "E", "D_INT"),
-        _op(1, 4, "N", "D_INT"),
-        _op(8, 0, "N", "OPEN"),
-        _op(7, 1, "E", "D_INT"),
-        _op(9, 1, "N", "D_INT"),
-        _op(7, 2, "E", "OPEN"),
-        _op(7, 3, "E", "OPEN"),
-        _op(9, 3, "N", "D_INT"),
-        _op(7, 5, "E", "D_INT"),
+        _op(9, 0, "S", "WIN"),
+        _op(10, 0, "S", "WIN"),
+        _op(1, 17, "N", "WIN"),
+        _op(5, 17, "N", "WIN"),
+        _op(6, 17, "N", "WIN"),
+        _op(9, 17, "N", "WIN"),
+        _op(10, 17, "N", "WIN"),
+        _op(11, 4, "E", "WIN"),
+        _op(11, 6, "E", "WIN"),
+        _op(11, 7, "E", "WIN"),
+        _op(11, 10, "E", "WIN"),
+        _op(11, 12, "E", "WIN"),
+        _op(11, 13, "E", "WIN"),
+        _op(11, 16, "E", "WIN"),
+        # Interior connections: wide OPEN portals into gym_court, doors to functional rooms
+        _op(8, 8, "W", "OPEN"),
+        _op(8, 9, "W", "OPEN"),
+        _op(9, 10, "N", "D_INT"),
+        _op(9, 7, "S", "D_INT"),
+        _op(9, 14, "N", "D_INT"),
+        _op(8, 12, "W", "D_INT"),
+        _op(8, 5, "W", "OPEN"),
+        _op(9, 4, "S", "D_INT"),
+        _op(8, 2, "W", "D_INT"),
     ]
 
     out[p["id"]] = make_poi_building(
@@ -397,36 +418,35 @@ def build_pois(world: dict, meta: dict) -> dict[str, dict]:
         "E",
         "Schulhof-Zufahrt",
         {
-            "groundExteriorMaterial": "Mat_Concrete",
-            "upperExteriorMaterial": "Mat_Concrete",
+            "groundExteriorMaterial": "Mat_ClinkerBrick",
+            "upperExteriorMaterial": "Mat_ClinkerBrick",
             "interiorWallMaterial": "Mat_Interior_WallPlaster",
-            "floorMaterial": "Mat_Interior_FloorConcrete",
+            "floorMaterial": "Mat_Interior_WoodFloor",
             "roofStyle": "flat_parapet",
             "roofMaterial": "Mat_Roof_BitumenFlat",
             "windowFrameMaterial": "Mat_MetalDark",
-            "facadeAccents": {"gutters": True, "downspouts": True, "entranceCanopy": True},
+            "facadeAccents": {"gutters": True, "downspouts": True, "entranceCanopy": False},
             "heroLandmark": p["heroLandmark"],
         },
         {
-            "gym_court": room_def("Turnhalle", "gym_court", "med"),
-            "gym_locker": room_def("Umkleide", "gym_locker", "supply"),
-            "bathroom": room_def("Duschen", "bathroom", "supply"),
-            "storage_alcove": room_def("Geräteraum", "storage_alcove", "supply"),
-            "triage_airlock": room_def("Triage-Schleuse", "triage_airlock", "med"),
-            "triage_ward": room_def("Triage-Zone", "triage_ward", "med"),
+            "gym_court": room_def("Große Turnhalle", "gym_court", "med"),
+            "gym_foyer": room_def("Eingangsbereich", "gym_foyer", "supply"),
+            "gym_locker": room_def("Umkleiden", "gym_locker", "supply"),
+            "bathroom": room_def("Toiletten & Duschen", "bathroom", "supply"),
+            "storage_alcove": room_def("Geräteraum & Med-Lager", "storage_alcove", "supply"),
             "emergency_op": room_def("Not-OP", "emergency_op", "med", antidote=True),
         },
         [
-            _floor(0, "F0", "EG (Turnhalle & Not-Lazarett)", t0, r0, f0_ops, [
-                _anc(10, 6, "LOOT_MED", "Not-OP Antidot"),
-                _anc(5, 3, "LOOT_MED", "Triage-Koffer"),
-                _anc(0, 3, "LOOT_SUPPLY", "Spind-Vorrat"),
-                _anc(1, 0, "LOOT_SUPPLY", "Feldbett-Kiste"),
+            _floor(0, "F0", "EG (Turnhalle, Foyer, Umkleiden & Not-Lazarett)", t0, r0, f0_ops, [
+                _anc(10, 0, "LOOT_MED", "Not-OP Antidot"),
+                _anc(4, 5, "LOOT_MED", "Lazarett-Arzneimittel"),
+                _anc(4, 12, "LOOT_MED", "Feldbett-Med-Kiste"),
+                _anc(10, 13, "LOOT_SUPPLY", "Umkleide-Vorrat"),
             ]),
         ],
         [],
         [
-            _zone("f0_court", 0, ["gym_court", "triage_ward", "triage_airlock"], 2, 4, 0.55, 0.45),
+            _zone("f0_court", 0, ["gym_court", "gym_foyer"], 2, 4, 0.55, 0.45),
             _zone("f0_side", 0, ["gym_locker", "storage_alcove", "bathroom", "emergency_op"], 1, 2, 0.55, 0.45),
         ],
     )
@@ -922,7 +942,7 @@ def build_pois(world: dict, meta: dict) -> dict[str, dict]:
         [
             _floor(0, "F0", "EG (Café & Backstube)", t0, r0, f0_ops, [
                 _anc(6, 4, "LOOT_SUPPLY", "Backofen-Vorrat"),
-                _anc(1, 1, "LOOT_SUPPLY", "Mehl-Säcke"),
+                _anc(3, 2, "LOOT_SUPPLY", "Mehl-Säcke"),
             ]),
             _floor(1, "F1", "OG (Bäcker-Wohnung)", t1, r1, f1_ops, [
                 _anc(0, 4, "LOOT_SUPPLY", "Bäcker-Kiste"),

@@ -51,6 +51,10 @@ namespace ZSE.Tests.PlayMode
             Assert.That(rootVisualElement.Q("summary-secure-list"), Is.Null, "Issue #63: Secure items list must be removed.");
             Assert.That(rootVisualElement.Q("summary-lost-list"), Is.Null, "Issue #63: Lost items list must be removed.");
 
+            // Issue #169 regression guards: redundant header XP/Credits pills must be removed
+            Assert.That(rootVisualElement.Q("summary-xp-gained"), Is.Null, "Issue #169: Redundant header XP pill must be removed.");
+            Assert.That(rootVisualElement.Q("summary-credits-gained"), Is.Null, "Issue #169: Redundant header Credits pill must be removed.");
+
             var session = new HubRaidSession(ItemsAndLoadoutsConfig.Default());
             int returnClicks = 0;
             controller.ReturnToHubRequested += () =>
@@ -90,7 +94,6 @@ namespace ZSE.Tests.PlayMode
             Assert.That(rootVisualElement.Q<Label>("summary-duration-value").text, Is.EqualTo("02:05"));
             Assert.That(rootVisualElement.Q<Label>("summary-looted-items-value").text, Is.EqualTo("3 Items"));
             Assert.That(rootVisualElement.Q<Label>("summary-earned-credits-value").text, Is.EqualTo("+100 CR"));
-            Assert.That(rootVisualElement.Q<Label>("summary-credits-gained").text, Is.EqualTo("+100 CR"));
             Assert.That(rootVisualElement.Q<Label>("summary-kills-value").text, Is.EqualTo("4"));
             Assert.That(rootVisualElement.Q<Label>("summary-zombies-value").text, Is.EqualTo("3"));
             Assert.That(rootVisualElement.Q<Label>("summary-raider-value").text, Is.EqualTo("1"));
@@ -99,7 +102,7 @@ namespace ZSE.Tests.PlayMode
 
             // v2: Base 100 + 3 loot * 14 (42) + 3 zombies * 18 (54) + 1 raider * 35 (35) + 2 headshots * 6 (12) = 243 XP
             // Level 1: 243 / 650 XP, 407 to Level 2
-            Assert.That(rootVisualElement.Q<Label>("summary-xp-gained").text, Is.EqualTo("+243 XP"));
+            Assert.That(rootVisualElement.Q<Label>("summary-run-xp-label").text, Is.EqualTo("+243 XP in diesem Run"));
             Assert.That(rootVisualElement.Q<Label>("summary-level-label").text, Is.EqualTo("LEVEL 1 · VORSTADT-ÜBERLEBENDER"));
             Assert.That(rootVisualElement.Q<Label>("summary-xp-progress-text").text, Is.EqualTo("243 / 650 XP"));
             Assert.That(rootVisualElement.Q<Label>("summary-xp-remaining-text").text, Is.EqualTo("Noch 407 XP bis Level 2"));

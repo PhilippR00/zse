@@ -1372,6 +1372,83 @@ namespace ZSE.Core.Simulation
     }
 
     /// <summary>
+    /// Shared pure-C# multi-floor navigation, target-floor NavMesh sampling tolerance, and 3D arrival rules
+    /// (Issue #165: prevents zombies/raiders from flattening noise/target Y onto their own floor or declaring
+    /// arrival while still standing directly above/below the sound on another storey).
+    /// </summary>
+    public static class FloorAwareNavigationRules
+    {
+        public const float MaxSameFloorVerticalDeltaMeters = 1.6f;
+        public const float DefaultFloorSampleRadiusMeters = 1.75f;
+        public const float FallbackFloorSampleRadiusMeters = 2.6f;
+        public const float FallbackFloorVerticalDeltaMeters = 2.2f;
+        public const float CrossFloorInvestigateTimeoutBonusSeconds = 6.0f;
+
+        public static bool IsWithinArrival3D(
+            SimVector3 selfPosition,
+            SimVector3 targetPosition,
+            float horizontalToleranceMeters,
+            float maxVerticalDeltaMeters = MaxSameFloorVerticalDeltaMeters)
+        {
+            if (!SimMath.IsFinite(selfPosition.X) || !SimMath.IsFinite(selfPosition.Y) || !SimMath.IsFinite(selfPosition.Z) ||
+                !SimMath.IsFinite(targetPosition.X) || !SimMath.IsFinite(targetPosition.Y) || !SimMath.IsFinite(targetPosition.Z))
+            {
+                return false;
+            }
+
+            float dx = selfPosition.X - targetPosition.X;
+            float dz = selfPosition.Z - targetPosition.Z;
+            float hTol = Math.Max(0f, horizontalToleranceMeters);
+            if ((dx * dx) + (dz * dz) > (hTol * hTol))
+            {
+                return false;
+            }
+
+            return Math.Abs(targetPosition.Y - selfPosition.Y) <= Math.Max(0f, maxVerticalDeltaMeters);
+        }
+
+        public static bool IsSampledNavPointOnTargetFloor(
+            SimVector3 rawTarget,
+            SimVector3 sampledNavPoint,
+            float maxVerticalDeltaMeters = MaxSameFloorVerticalDeltaMeters)
+        {
+            float dy = Math.Abs(sampledNavPoint.Y - rawTarget.Y);
+            return SimMath.IsFinite(dy) && dy <= Math.Max(0f, maxVerticalDeltaMeters);
+        }
+
+        public static float ComputeFloorAwareInvestigateTimeout(
+            float baseTimeoutSeconds,
+            SimVector3 selfPosition,
+            SimVector3 noisePosition)
+        {
+            float safeBase = Math.Max(1.0f, SimMath.SanitizeFinite(baseTimeoutSeconds, 8.0f));
+            float dy = Math.Abs(noisePosition.Y - selfPosition.Y);
+            if (SimMath.IsFinite(dy) && dy > MaxSameFloorVerticalDeltaMeters)
+            {
+                return Math.Max(safeBase, safeBase + CrossFloorInvestigateTimeoutBonusSeconds);
+            }
+
+            return safeBase;
+        }
+
+        public static bool HasDestinationChanged3D(
+            SimVector3 currentDest,
+            SimVector3 desiredDest,
+            float horizontalThresholdSq = 0.16f,
+            float verticalThresholdMeters = 0.6f)
+        {
+            float dx = currentDest.X - desiredDest.X;
+            float dz = currentDest.Z - desiredDest.Z;
+            if ((dx * dx) + (dz * dz) > Math.Max(0f, horizontalThresholdSq))
+            {
+                return true;
+            }
+
+            return Math.Abs(currentDest.Y - desiredDest.Y) > Math.Max(0f, verticalThresholdMeters);
+        }
+    }
+
+    /// <summary>
     /// Deterministic pure-C# zombie AI state machine (Walker, Runner, Howler, Riot, Crawler, Bruiser) supporting sight cone,
     /// noise perception via <see cref="NoiseEventBus"/>, special archetype phases, ambient traits, chase/attack cooldowns, and death.
     /// </summary>
@@ -2170,7 +2247,10 @@ namespace ZSE.Core.Simulation
                 {
                     WakeUpIfDormant();
                     CurrentTargetPosition = heard.Position;
-                    _investigateTimerRemaining = Config.InvestigateTimeoutSeconds;
+                    _investigateTimerRemaining = FloorAwareNavigationRules.ComputeFloorAwareInvestigateTimeout(
+                        Config.InvestigateTimeoutSeconds,
+                        selfPosition,
+                        heard.Position);
                     if (State != EnemyAiState.Chase)
                     {
                         _enteredChaseViaHerding = false;
@@ -2195,7 +2275,10 @@ namespace ZSE.Core.Simulation
                     {
                         _enteredChaseViaHerding = false;
                         State = EnemyAiState.InvestigateNoise;
-                        _investigateTimerRemaining = Config.InvestigateTimeoutSeconds * 0.6f;
+                        _investigateTimerRemaining = FloorAwareNavigationRules.ComputeFloorAwareInvestigateTimeout(
+                            Config.InvestigateTimeoutSeconds * 0.6f,
+                            selfPosition,
+                            CurrentTargetPosition);
                     }
                     else
                     {
@@ -2229,8 +2312,12 @@ namespace ZSE.Core.Simulation
             if (State == EnemyAiState.InvestigateNoise)
             {
                 _investigateTimerRemaining -= dt;
-                float distToInvestigate = SimVector3.DistanceXZ(selfPosition, CurrentTargetPosition);
-                if (_investigateTimerRemaining <= 0f || distToInvestigate <= ArrivalToleranceMeters)
+                bool arrived = FloorAwareNavigationRules.IsWithinArrival3D(
+                    selfPosition,
+                    CurrentTargetPosition,
+                    ArrivalToleranceMeters,
+                    FloorAwareNavigationRules.MaxSameFloorVerticalDeltaMeters);
+                if (_investigateTimerRemaining <= 0f || arrived)
                 {
                     _enteredChaseViaHerding = false;
                     State = EnemyAiState.IdlePatrol;

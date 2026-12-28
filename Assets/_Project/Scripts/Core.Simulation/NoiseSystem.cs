@@ -136,7 +136,10 @@ namespace ZSE.Core.Simulation
                 }
 
                 float effectiveRadius = candidate.RadiusMeters * listenerHearingMultiplier;
-                float dist = SimVector3.DistanceXZ(listenerPosition, candidate.Position);
+                float dx = listenerPosition.X - candidate.Position.X;
+                float dy = listenerPosition.Y - candidate.Position.Y;
+                float dz = listenerPosition.Z - candidate.Position.Z;
+                float dist = (float)Math.Sqrt((dx * dx) + (dy * dy) + (dz * dz));
                 if (dist > effectiveRadius)
                 {
                     continue;

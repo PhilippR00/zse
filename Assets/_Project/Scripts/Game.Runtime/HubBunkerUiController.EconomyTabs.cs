@@ -16,14 +16,8 @@ namespace ZSE.Game.Runtime
             SectorCatalogConfig sCfg = _sectorCatalog ?? SectorCatalogConfig.Default();
             ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
             PlayerProfileState profile = _session != null ? _session.Profile : null;
-            int credits = profile != null ? profile.Credits : 0;
             int freeCells = profile != null ? profile.StashGrid.FreeCells : StashGridTotalCells;
             int totalCells = profile != null ? profile.StashGrid.TotalCells : StashGridTotalCells;
-
-            if (_traderCreditsPill != null)
-            {
-                _traderCreditsPill.text = string.Format(CultureInfo.InvariantCulture, "GUTHABEN: {0} CR", credits);
-            }
 
             if (_traderStashCellsPill != null)
             {

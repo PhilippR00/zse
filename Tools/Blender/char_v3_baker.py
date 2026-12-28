@@ -1843,9 +1843,17 @@ def bake_character_outfit_atlas_v3(
         mud_col = np.array([0.026, 0.020, 0.014], dtype=np.float32)[None, None, :]
         dry_blood_col = np.array([0.022, 0.0025, 0.002], dtype=np.float32)[None, None, :]
         fresh_blood_col = np.array([0.072, 0.004, 0.0028], dtype=np.float32)[None, None, :]
-        col_lin = col_lin * (1.0 - mud_hi[:, :, None] * 0.52 * hem_dirt_hi[:, :, None]) + mud_col * (mud_hi[:, :, None] * 0.52 * hem_dirt_hi[:, :, None])
+        # Optional: preserve bright signal-red Runner T-shirt readability on ZoneMask.R (#163)
+        preserve_r_vivid = bool(zombie_weathering.get("preserveZoneRVivid", False))
+        mud_weight = 0.52 * hem_dirt_hi
+        blood_weight = np.full((albedo_size, albedo_size), 0.88, dtype=np.float32)
+        if preserve_r_vivid:
+            zone_r_hi = np.clip(_upscale_scalar(zone_arr[:, :, 0], albedo_size), 0.0, 1.0)
+            mud_weight = mud_weight * (1.0 - zone_r_hi * 0.86)
+            blood_weight = blood_weight * (1.0 - zone_r_hi * 0.78)
+        col_lin = col_lin * (1.0 - mud_hi[:, :, None] * mud_weight[:, :, None]) + mud_col * (mud_hi[:, :, None] * mud_weight[:, :, None])
         b_col = dry_blood_col * 0.74 + fresh_blood_col * 0.26
-        col_lin = col_lin * (1.0 - splat_hi[:, :, None] * 0.88) + b_col * (splat_hi[:, :, None] * 0.88)
+        col_lin = col_lin * (1.0 - splat_hi[:, :, None] * blood_weight[:, :, None]) + b_col * (splat_hi[:, :, None] * blood_weight[:, :, None])
 
         # Boost cloth-fold normal relief slightly for gritty weathered garments!
         n_x = (norm_arr[:, :, 0] * 2.0 - 1.0) * 1.28
@@ -1881,6 +1889,10 @@ def bake_character_outfit_atlas_v3(
         blood_field_m = blood_macro_m * 0.62 + blood_speck_m * 0.38
         splat_m = _smoothstep_np(thresh_hi, thresh_hi + 0.14, blood_field_m) * island_m
         mud_m = _smoothstep_np(0.38, 0.85, grime_fbm_m) * grime_amt * island_m
+        if preserve_r_vivid:
+            zone_r_m = np.clip(_upscale_scalar(zone_arr[:, :, 0], map_size), 0.0, 1.0)
+            splat_m = splat_m * (1.0 - zone_r_m * 0.78)
+            mud_m = mud_m * (1.0 - zone_r_m * 0.86)
         wear_dirt_mask = np.clip(np.maximum(wear_dirt_mask, np.maximum(mud_m * 0.80, splat_m)), 0.0, 1.0)
         smooth_out = np.clip(smooth_out * (1.0 - splat_m * 0.82) + 0.72 * (splat_m * 0.82), 0.08, 0.84)
         if oil_amt > 0.02:

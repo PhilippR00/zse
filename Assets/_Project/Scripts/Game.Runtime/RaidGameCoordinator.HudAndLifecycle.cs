@@ -573,11 +573,15 @@ namespace ZSE.Game.Runtime
             }
 
             // Lift by CapsuleCenterHeightAboveFeet so CharacterController feet sit flush on ground with 0 underground tunneling!
+            // Issue #153: Strip any residual pitch/roll and enforce eye-level horizon pitch (0°) with mouse-delta spike guard.
+            float flatSpawnYaw = Mathf.Repeat(targetRot.eulerAngles.y, 360f);
+            targetRot = Quaternion.Euler(0f, flatSpawnYaw, 0f);
             Vector3 capsuleSpawnPos = groundFootPos + (Vector3.up * _playerController.CapsuleCenterHeightAboveFeet);
             _playerController.TeleportTo(capsuleSpawnPos, targetRot);
+            _playerController.ResetLookToHorizon();
 
             HostSquadSpawnPosition = groundFootPos;
-            HostSquadSpawnYawDegrees = Mathf.Repeat(targetRot.eulerAngles.y, 360f);
+            HostSquadSpawnYawDegrees = flatSpawnYaw;
             HasValidHostSquadSpawn = true;
 
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
@@ -593,6 +597,7 @@ namespace ZSE.Game.Runtime
 
             _clientOutcomeRecorded = false;
             _clientViewingSpectatorInsteadOfSummary = false;
+            _playerController?.ResetLookToHorizon();
             _hubOverlay?.SetSummaryTemporarilyHiddenForSpectator(false);
             _hubOverlay?.SetCoopSpectateAvailability(false);
             _combatBridge?.SetFirstPersonViewmodelsVisible(true);
@@ -1078,9 +1083,11 @@ namespace ZSE.Game.Runtime
                 }
                 else
                 {
-                    RaiderTripwireInteractable nearTripwire = FindNearestDisarmableTripwire(_playerController.transform.position);
+                    Vector3 hostBodyPos = _playerController.transform.position;
+                    Vector3 hostEyePos = ResolveLocalPlayerEyePosition();
+                    RaiderTripwireInteractable nearTripwire = FindNearestDisarmableTripwire(hostBodyPos);
                     RaiderOutpostChestInteractable nearChest = nearTripwire == null
-                        ? FindAvailableOutpostChest(_playerController.transform.position)
+                        ? FindAvailableOutpostChest(hostBodyPos, hostEyePos, _playerController.transform)
                         : null;
                     if (nearTripwire != null)
                     {
@@ -1096,7 +1103,7 @@ namespace ZSE.Game.Runtime
                     }
                     else
                     {
-                        LootContainerInteractable near = FindNearestAvailableLoot(_playerController.transform.position);
+                        LootContainerInteractable near = FindNearestAvailableLoot(hostBodyPos, hostEyePos, _playerController.transform);
                         if (near != null)
                         {
                             if (near != _lastPromptContainer)
@@ -1520,9 +1527,11 @@ namespace ZSE.Game.Runtime
             string clientPrompt = _toastMessage;
             if (string.IsNullOrEmpty(clientPrompt) && !_spectatorState.IsSpectating && _playerController != null)
             {
-                RaiderTripwireInteractable nearTripwire = FindNearestDisarmableTripwire(_playerController.transform.position);
+                Vector3 clientBodyPos = _playerController.transform.position;
+                Vector3 clientEyePos = ResolveLocalPlayerEyePosition();
+                RaiderTripwireInteractable nearTripwire = FindNearestDisarmableTripwire(clientBodyPos);
                 RaiderOutpostChestInteractable nearChest = nearTripwire == null
-                    ? FindAvailableOutpostChest(_playerController.transform.position)
+                    ? FindAvailableOutpostChest(clientBodyPos, clientEyePos, _playerController.transform)
                     : null;
                 if (nearTripwire != null)
                 {
@@ -1534,7 +1543,7 @@ namespace ZSE.Game.Runtime
                 }
                 else
                 {
-                    LootContainerInteractable nearDrop = FindNearestAvailableLoot(_playerController.transform.position);
+                    LootContainerInteractable nearDrop = FindNearestAvailableLoot(clientBodyPos, clientEyePos, _playerController.transform);
                     if (nearDrop != null)
                     {
                         clientPrompt = nearDrop.DestroyOnLoot

@@ -48,6 +48,8 @@
     <Compile Include="InventoryListAndRaidModdingTests.cs" />
     <Compile Include="FpCombatMotionAndSwayTests.cs" />
     <Compile Include="FpLeanDamageAndItemUseTests.cs" />
+    <Compile Include="OpticsAndLootBugfixTests.cs" />
+    <Compile Include="AiNavigationBugfixTests.cs" />
   </ItemGroup>
 
 </Project>

@@ -5118,6 +5118,16 @@ public static class WorldCompilerEditor
                     isPipelineV4 ? 7.8f : 11.0f,
                     castShadows: false);
             }
+
+            // Enlarged 24x36m Turnhalle (Not-Lazarett) needs evenly spaced ceiling illumination across the gym hall, foyer & locker wing.
+            if (string.Equals(buildingId, "building_turnhalle_lazarett", StringComparison.OrdinalIgnoreCase))
+            {
+                CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_HallS", new Vector3(-4.0f, 3.0f, -11.0f), new Color(1.0f, 0.94f, 0.84f), 2.5f, 9.0f, castShadows: false);
+                CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_HallC", new Vector3(-4.0f, 3.0f, 0.0f), new Color(1.0f, 0.94f, 0.84f), 2.5f, 9.0f, castShadows: false);
+                CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_HallN", new Vector3(-4.0f, 3.0f, 11.0f), new Color(1.0f, 0.94f, 0.84f), 2.5f, 9.0f, castShadows: false);
+                CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_Foyer", new Vector3(8.0f, 2.9f, -1.0f), new Color(0.95f, 0.93f, 0.88f), 2.2f, 8.8f, castShadows: false);
+                CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_Locker", new Vector3(8.0f, 2.9f, 7.0f), new Color(0.88f, 0.93f, 1.0f), 1.9f, 8.0f, castShadows: false);
+            }
         }
 
         // J) Dynamic Room-Based Enemy Spawn Zone
@@ -6949,6 +6959,7 @@ public static class WorldCompilerEditor
     {
         int gw = Int(data["gridWidth"]);
         int gd = Int(data["gridDepth"]);
+        string buildingId = data.TryGetValue("buildingId", out object bIdObj) && bIdObj != null ? Str(bIdObj) : string.Empty;
         var roomsMeta = (Dictionary<string, object>)data["rooms"];
         var floors = (List<object>)data["floors"];
         var propBoundsCache = new Dictionary<string, Bounds>(StringComparer.OrdinalIgnoreCase);
@@ -7166,11 +7177,138 @@ public static class WorldCompilerEditor
                      (roomHasStairDoor && cells.Count <= 6));
                 bool isBedroom = rtype.IndexOf("bedroom", StringComparison.OrdinalIgnoreCase) >= 0;
                 bool isClassroom = rtype.IndexOf("classroom", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool isTurnhalle = string.Equals(buildingId, "building_turnhalle_lazarett", StringComparison.OrdinalIgnoreCase);
                 bool isSchoolOrGym = isClassroom || rtype.IndexOf("teachers_lounge", StringComparison.OrdinalIgnoreCase) >= 0 || rtype.IndexOf("gym_court", StringComparison.OrdinalIgnoreCase) >= 0;
-                int maxPropsForRoom = isSchoolOrGym && cells.Count >= 9 ? 4 : (cells.Count >= 9 ? 2 : 1);
+                int maxPropsForRoom = isTurnhalle && rtype.IndexOf("gym_locker", StringComparison.OrdinalIgnoreCase) >= 0
+                    ? 4
+                    : (isTurnhalle && (rtype.IndexOf("emergency_op", StringComparison.OrdinalIgnoreCase) >= 0 || rtype.IndexOf("storage", StringComparison.OrdinalIgnoreCase) >= 0)
+                        ? 3
+                        : (isSchoolOrGym && cells.Count >= 9 ? 4 : (cells.Count >= 9 ? 2 : 1)));
                 int roomPlaced = 0;
                 bool roomHasBed = false;
                 bool roomHasChalkboard = false;
+
+                // Dedicated logical field-hospital layout inside the enlarged 24x36m Turnhalle (Issues #156 & #157):
+                // Organized parallel rows of field beds with wide walkable central/cross aisles & medical supply crates/shelves.
+                if (isTurnhalle && string.Equals(rtype, "gym_court", StringComparison.OrdinalIgnoreCase))
+                {
+                    var courtSpecs = new (string fbx, string tag, float ux, float uz, float yaw)[]
+                    {
+                        // West ward column (head against West wall, feet facing East — keeps wide central aisle open!)
+                        ($"{PropRoot}/Prop_HospitalBed_V4.fbx", "FieldBed_W0", -9.6f, -15.0f, 90f),
+                        ($"{PropRoot}/Prop_HospitalBed_V4.fbx", "FieldBed_W1", -9.6f, -12.0f, 90f),
+                        ($"{PropRoot}/Prop_HospitalBed_V4.fbx", "FieldBed_W2", -9.6f, -4.6f, 90f),
+                        ($"{PropRoot}/Prop_HospitalBed_V4.fbx", "FieldBed_W3", -9.6f, 3.6f, 90f),
+                        ($"{PropRoot}/Prop_HospitalBed_V4.fbx", "FieldBed_W4", -9.6f, 10.8f, 90f),
+                        ($"{PropRoot}/Prop_HospitalBed_V4.fbx", "FieldBed_W5", -9.6f, 13.8f, 90f),
+                        // East ward column (clear of OPEN foyer doors at uz=-1/+1, storage at -7, locker at +7, OP at -13!)
+                        ($"{PropRoot}/Prop_HospitalBed_V4.fbx", "FieldBed_E0", 1.2f, -10.0f, 270f),
+                        ($"{PropRoot}/Prop_HospitalBed_V4.fbx", "FieldBed_E1", 1.2f, -4.0f, 270f),
+                        ($"{PropRoot}/Prop_HospitalBed_V4.fbx", "FieldBed_E2", 1.2f, 4.0f, 270f),
+                        ($"{PropRoot}/Prop_HospitalBed_V4.fbx", "FieldBed_E3", 1.2f, 10.6f, 270f),
+                        ($"{PropRoot}/Prop_HospitalBed_V4.fbx", "FieldBed_E4", 1.2f, 13.8f, 270f),
+                        // Medical supply shelves, pallets & medicine crates positioned cleanly alongside bays & end walls
+                        ($"{PropRoot}/Prop_MedShelf_2m.fbx", "MedShelf_W0", -11.0f, -7.2f, 90f),
+                        ($"{PropRoot}/Prop_MedShelf_2m.fbx", "MedShelf_N0", 0.0f, 16.9f, 180f),
+                        ($"{PropRoot}/Prop_PalletStack_V3.fbx", "MedPallet_S0", -9.4f, -16.8f, 0f),
+                        ($"{PropRoot}/Prop_PalletStack_V3.fbx", "MedPallet_W1", -10.6f, 7.2f, 90f),
+                        ($"{PropRoot}/Prop_CardboardBoxes_V3.fbx", "MedBoxes_S0", 0.2f, -16.6f, 18f),
+                        ($"{PropRoot}/Prop_CardboardBoxes_V3.fbx", "MedBoxes_N0", -9.6f, 16.6f, -12f),
+                        ($"{PropRoot}/Prop_CardboardBoxes_V3.fbx", "MedBoxes_W2", -9.4f, -13.5f, 4f),
+                        ($"{PropRoot}/Prop_CardboardBoxes_V3.fbx", "MedBoxes_E2", 1.8f, 12.2f, -8f),
+                    };
+
+                    for (int si = 0; si < courtSpecs.Length; si++)
+                    {
+                        var sp = courtSpecs[si];
+                        if (!File.Exists(sp.fbx)) continue;
+                        Vector3 cand = new Vector3(sp.ux, fy, sp.uz);
+                        GameObject prop = SpawnModule(sp.fbx, $"Prop_{floorIdx}_{rid}_{sp.tag}", propsRoot, cand, Quaternion.Euler(0f, sp.yaw, 0f), mats, addCollider: true);
+                        Physics.SyncTransforms();
+
+                        Collider[] pCols = prop.GetComponentsInChildren<Collider>(false);
+                        bool blocked = pCols.Length == 0;
+                        Bounds unionW = new Bounds(prop.transform.position, Vector3.zero);
+                        Bounds unionL = new Bounds(cand, Vector3.zero);
+                        bool hasB = false;
+                        foreach (Collider pc in pCols)
+                        {
+                            Bounds wb = pc.bounds;
+                            if (!hasB)
+                            {
+                                unionW = wb;
+                                unionL = TransformBounds(worldToBuildingLocal, wb);
+                                hasB = true;
+                            }
+                            else
+                            {
+                                unionW.Encapsulate(wb);
+                                unionL.Encapsulate(TransformBounds(worldToBuildingLocal, wb));
+                            }
+                        }
+
+                        if (!blocked && hasB)
+                        {
+                            if (!IsLocalFootprintInsideRoom(unionL, rid, ox, oz, cs, gw, gd, tiles, rgrid, wallClearanceMargin: 0.14f))
+                                blocked = true;
+                            if (!blocked && IsLocalBoxBlockedByDoorsOrStairs(unionL, floorDoors, stairLocalPositions, stairClearHalf: 1.25f))
+                                blocked = true;
+                            if (!blocked && floorOpenClearances.Count > 0 &&
+                                IsLocalBoxBlockedByDoorsOrStairs(unionL, floorOpenClearances, null, doorHalfWidth: 0.95f, doorHalfDepth: 1.45f, leafPad: 0.0f))
+                                blocked = true;
+                            if (!blocked)
+                            {
+                                for (int di = 0; di < floorDoors.Count; di++)
+                                {
+                                    var fd = floorDoors[di];
+                                    float cxC = Mathf.Clamp(fd.CenterLocal.x, unionL.min.x, unionL.max.x);
+                                    float czC = Mathf.Clamp(fd.CenterLocal.z, unionL.min.z, unionL.max.z);
+                                    if (Vector2.Distance(new Vector2(fd.CenterLocal.x, fd.CenterLocal.z), new Vector2(cxC, czC)) < 1.25f)
+                                    {
+                                        blocked = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (!blocked)
+                            {
+                                for (int li = 0; li < worldLootBounds.Count; li++)
+                                {
+                                    Bounds expandedLoot = worldLootBounds[li];
+                                    expandedLoot.Expand(0.30f);
+                                    if (unionW.Intersects(expandedLoot)) { blocked = true; break; }
+                                }
+                            }
+                            if (!blocked)
+                            {
+                                for (int oi = 0; oi < placedPropBoundsFloor.Count; oi++)
+                                {
+                                    Bounds expanded = placedPropBoundsFloor[oi];
+                                    expanded.Expand(0.18f);
+                                    if (unionW.Intersects(expanded)) { blocked = true; break; }
+                                }
+                            }
+                        }
+
+                        if (blocked)
+                        {
+                            UnityEngine.Object.DestroyImmediate(prop);
+                            continue;
+                        }
+
+                        MarkStaticModule(prop);
+                        MarkNotWalkableNavMeshModifier(prop);
+                        placedPropsFloor.Add(cand);
+                        if (hasB)
+                        {
+                            placedPropBoundsFloor.Add(unionW);
+                            placedPropLocalBoundsFloor.Add(unionL);
+                        }
+                        roomPlaced++;
+                        placed++;
+                    }
+                    continue;
+                }
 
                 // Baseline reachable loot crates before placing furniture in this room (Issue #87)
                 AreRoomPortalsWalkablyConnected(
@@ -7759,6 +7897,10 @@ public static class WorldCompilerEditor
         {
             if (rt.Contains("bath") || rt.Contains("wc") || rt.Contains("washroom"))
                 return new[] { $"{PropRoot}/Prop_BathroomVanity_V4.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
+            if (rt.Contains("gym_locker"))
+                return new[] { $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{V2ModelRoot}/Prop_ParkBench.fbx" };
+            if (rt.Contains("gym_foyer"))
+                return new[] { $"{PropRoot}/Prop_OfficeDesk.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
             if (rt.Contains("operating") || rt.Contains("surgery") || rt.Contains("op_") || rt.Contains("shock") || rt.Contains("autopsy"))
                 return new[] { $"{PropRoot}/Prop_OperatingTable_V4.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
             if (rt.Contains("lab") || rt.Contains("pathology") || rt.Contains("steril") || rt.Contains("morgue"))
@@ -7787,7 +7929,7 @@ public static class WorldCompilerEditor
             if (rt.Contains("workshop") || rt.Contains("garage") || rt.Contains("hardware") || rt.Contains("garden_shed"))
                 return new[] { $"{PropRoot}/Prop_Workbench_V3.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_StorageRack.fbx" };
             if (rt.Contains("storage") || rt.Contains("stock") || rt.Contains("parts") || rt.Contains("armory") || rt.Contains("electrical") || rt.Contains("pantry") || rt.Contains("alcove"))
-                return new[] { $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
+                return new[] { $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
             if (rt.Contains("market") || rt.Contains("bakery") || rt.Contains("shop") || rt.Contains("counter") || rt.Contains("post"))
                 return new[] { $"{PropRoot}/Prop_PharmacyCounter_V4.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx" };
             if (rt.Contains("office") || rt.Contains("study") || rt.Contains("guard") || rt.Contains("reception"))
@@ -11991,18 +12133,18 @@ public static class WorldCompilerEditor
             var acc = AccOf("pz_schulcampus_hof");
 
             SpawnLotLamp(grp, "CourtyardLamp_Sch_0", new Vector2(166.0f, 394.0f), new Vector2(186.0f, 412.0f), 4, true, checkRoads: true, lotPoly: poly);
-            SpawnLotLamp(grp, "CourtyardLamp_Sch_1", new Vector2(114.0f, 392.0f), new Vector2(106.0f, 374.0f), 5, true, checkRoads: true, lotPoly: poly);
+            SpawnLotLamp(grp, "CourtyardLamp_Sch_1", new Vector2(116.0f, 396.0f), new Vector2(104.0f, 398.0f), 5, true, checkRoads: true, lotPoly: poly);
 
-            // Turnhalle Not-Lazarett triage zone (SW apron)
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Tent", pTriage, new Vector2(106.0f, 376.0f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Str1", pStretcher, new Vector2(104.0f, 370.5f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Str2", pStretcher, new Vector2(112.0f, 373.5f), 18f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "LotVehicle_sch_RTW", vRtw, new Vector2(120.0f, 372.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Gen", pGen, new Vector2(96.0f, 381.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Flood", pFlood, new Vector2(96.0f, 370.0f), 45f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_SB", pSandbag, new Vector2(116.0f, 366.0f), 12f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Warn", pWarn, new Vector2(122.0f, 382.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Boxes", pBoxes, new Vector2(102.0f, 382.0f), -16f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            // Turnhalle Not-Lazarett triage zone (shifted north of the enlarged 24x36m Turnhalle footprint z=[350..386])
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Tent", pTriage, new Vector2(102.0f, 399.0f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Str1", pStretcher, new Vector2(100.0f, 393.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Str2", pStretcher, new Vector2(108.5f, 396.5f), 18f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_sch_RTW", vRtw, new Vector2(118.0f, 394.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Gen", pGen, new Vector2(91.0f, 404.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Flood", pFlood, new Vector2(91.5f, 392.0f), 45f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_SB", pSandbag, new Vector2(114.0f, 389.5f), 12f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Warn", pWarn, new Vector2(120.5f, 403.5f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Boxes", pBoxes, new Vector2(98.0f, 405.0f), -16f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
 
             // Grundschule east schoolyard (benches, bike racks, planter island, parked cars, dumpster & pallets)
             SpawnPlanterIsland(grp, "ParkingIsland_Schule_0", new Vector2(176.0f, 398.5f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
@@ -12022,8 +12164,8 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Picnic0", pPicnic, new Vector2(184.0f, 404.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Picnic1", pPicnic, new Vector2(192.0f, 404.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bench3", pBench, new Vector2(148.0f, 412.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "LotVehicle_sch_Van", vVan, new Vector2(134.0f, 356.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Boxes2", pBoxes, new Vector2(126.0f, 368.0f), 28f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_sch_Van", vVan, new Vector2(134.0f, 367.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Boxes2", pBoxes, new Vector2(118.0f, 384.0f), 28f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Drums", pDrums, new Vector2(146.0f, 348.0f), 42f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
         }
 
@@ -13593,6 +13735,8 @@ public static class WorldCompilerEditor
             {
                 GameObject basinGo = SpawnModule(fbx, goName, sfRoot, new Vector3(cb.Center.x, terY, cb.Center.y), Quaternion.Euler(0f, rotY, 0f), mats, addCollider: true);
                 MarkStaticModule(basinGo);
+                // Issue #164: Exclude elevated clarifier basin rims/tops from NavMesh so zombies never spawn or path onto unreachable basins.
+                MarkNotWalkableNavMeshModifier(basinGo);
             }
             else
             {
@@ -14448,7 +14592,6 @@ public static class WorldCompilerEditor
 
         int ribbonCount = 0;
         const float stepLen = 0.50f;
-        const float innerCornerFilletRadius = 1.2f;
         float halfCurb = curbWidth * 0.5f;
 
         bool IsCurbSampleBlocked(int selfRoadIdx, Vector2 p, Vector2 rightDir)
@@ -14521,6 +14664,7 @@ public static class WorldCompilerEditor
             var rd = roads[ri];
             if (rd.kind != "main_road" && rd.kind != "side_street" && rd.kind != "highway") continue;
             float offset = rd.width * 0.5f + halfCurb;
+            float innerCornerFilletRadius = (rd.kind == "main_road" || rd.kind == "highway") ? 3.1f : 2.8f;
 
             // Filter consecutive duplicate points so every segment has positive length
             var pts = new List<Vector2>(rd.pts.Count);
@@ -14575,7 +14719,8 @@ public static class WorldCompilerEditor
                     {
                         float tanHalf = Mathf.Tan(theta * 0.5f);
                         float maxSafeTrim = Mathf.Min(segLens[k - 1], segLens[k]) * 0.42f;
-                        float desiredTrim = (offset + innerCornerFilletRadius) * tanHalf;
+                        // Match road asphalt & sidewalk tangent trim points (refHalfW + filletR) identically so curb hugs road curve flush!
+                        float desiredTrim = (rd.width * 0.5f + innerCornerFilletRadius) * tanHalf;
                         float trim = Mathf.Min(desiredTrim, maxSafeTrim);
                         trimEnd[k - 1] = trim;
                         trimStart[k] = trim;
@@ -14636,7 +14781,7 @@ public static class WorldCompilerEditor
                     if (nextCorner < segCount && cornerHasArc[nextCorner])
                     {
                         float arcLen = cornerRadius[nextCorner] * cornerTheta[nextCorner];
-                        int arcSteps = Mathf.Clamp(Mathf.CeilToInt(arcLen / 0.75f), 3, 12);
+                        int arcSteps = Mathf.Clamp(Mathf.CeilToInt(arcLen / 0.40f), 8, 28);
                         for (int aIdx = 1; aIdx < arcSteps; aIdx++)
                         {
                             float u = aIdx / (float)arcSteps;
@@ -14948,6 +15093,253 @@ public static class WorldCompilerEditor
             }
         }
 
+        // Helper: slerp 2D unit direction vectors without foldbacks (Issue #167)
+        static Vector2 SlerpRoad2D(Vector2 fromDir, Vector2 toDir, float t)
+        {
+            float angA = Mathf.Atan2(fromDir.y, fromDir.x);
+            float angB = Mathf.Atan2(toDir.y, toDir.x);
+            float delta = Mathf.DeltaAngle(angA * Mathf.Rad2Deg, angB * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+            float ang = angA + delta * t;
+            return new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+        }
+
+        // Helper: emit a terrain-following paired strip with 5-vertex crowned cross-section (skirtL, left, center, right, skirtR)
+        // Guarantees strictly monotone, non-folding convex triangles around tight road bends (Issue #167).
+        void EmitCrownedPairedStrip(
+            List<Vector3> verts, List<Vector2> uvs, List<int> tris,
+            List<(Vector2 leftPt, Vector2 rightPt, Vector2 centerPt)> rows,
+            float edgeOffY, float crownOffY, float skirtDropY, float uvScale,
+            int tuckSkipRoadIdx = -1,
+            Func<Vector2, bool, bool, int, float> tuckClearanceFn = null)
+        {
+            if (rows.Count < 2) return;
+            int baseIdx = verts.Count;
+            float distAccum = 0f;
+            for (int k = 0; k < rows.Count; k++)
+            {
+                Vector2 pL = rows[k].leftPt;
+                Vector2 pC = rows[k].centerPt;
+                Vector2 pR = rows[k].rightPt;
+                if (k > 0) distAccum += Vector2.Distance(rows[k - 1].centerPt, pC);
+
+                float oL = edgeOffY;
+                float oC = crownOffY;
+                float oR = edgeOffY;
+                if (tuckClearanceFn != null && tuckSkipRoadIdx >= 0)
+                {
+                    if (tuckClearanceFn(pL, false, false, tuckSkipRoadIdx) < -0.05f) oL = 0.016f;
+                    if (tuckClearanceFn(pC, false, false, tuckSkipRoadIdx) < -0.05f) oC = 0.018f;
+                    if (tuckClearanceFn(pR, false, false, tuckSkipRoadIdx) < -0.05f) oR = 0.016f;
+                }
+
+                float yL = terrain.SampleHeight(new Vector3(pL.x, 0f, pL.y));
+                float yC = terrain.SampleHeight(new Vector3(pC.x, 0f, pC.y));
+                float yR = terrain.SampleHeight(new Vector3(pR.x, 0f, pR.y));
+
+                verts.Add(new Vector3(pL.x, yL - skirtDropY, pL.y)); // 0: left skirt bottom
+                verts.Add(new Vector3(pL.x, yL + oL, pL.y));         // 1: left top edge
+                verts.Add(new Vector3(pC.x, yC + oC, pC.y));         // 2: center crown
+                verts.Add(new Vector3(pR.x, yR + oR, pR.y));         // 3: right top edge
+                verts.Add(new Vector3(pR.x, yR - skirtDropY, pR.y)); // 4: right skirt bottom
+
+                float v = distAccum * uvScale;
+                float uSpan = Vector2.Distance(pL, pR) * uvScale;
+                uvs.Add(new Vector2(-0.1f, v));
+                uvs.Add(new Vector2(0f, v));
+                uvs.Add(new Vector2(uSpan * 0.5f, v));
+                uvs.Add(new Vector2(uSpan, v));
+                uvs.Add(new Vector2(uSpan + 0.1f, v));
+            }
+            for (int k = 0; k < rows.Count - 1; k++)
+            {
+                int a = baseIdx + k * 5;
+                int b = baseIdx + (k + 1) * 5;
+                for (int q = 0; q < 4; q++)
+                {
+                    tris.Add(a + q); tris.Add(b + q); tris.Add(b + q + 1);
+                    tris.Add(a + q); tris.Add(b + q + 1); tris.Add(a + q + 1);
+                }
+            }
+        }
+
+        // Helper: build smooth, concentric, non-folding paired edge rows (offL < offR relative to road rightDir)
+        // matching BuildCurbsMeshForRoads exact tangent trim points & inner fillet radius (Issue #167).
+        List<(Vector2 leftPt, Vector2 rightPt, Vector2 centerPt)> BuildFilletedRoadRows(
+            List<Vector2> rawPts,
+            float refHalfW,
+            float innerFilletR,
+            float offL,
+            float offR,
+            float stepM,
+            float arcStepM,
+            float extendEndpointsM)
+        {
+            var pts = new List<Vector2>(rawPts.Count);
+            for (int i = 0; i < rawPts.Count; i++)
+            {
+                if (pts.Count == 0 || Vector2.Distance(pts[pts.Count - 1], rawPts[i]) >= 0.4f)
+                    pts.Add(rawPts[i]);
+            }
+            var rows = new List<(Vector2 leftPt, Vector2 rightPt, Vector2 centerPt)>(256);
+            if (pts.Count < 2) return rows;
+
+            if (extendEndpointsM > 0.01f)
+            {
+                Vector2 d0 = (pts[1] - pts[0]).normalized;
+                Vector2 dN = (pts[pts.Count - 1] - pts[pts.Count - 2]).normalized;
+                pts[0] -= d0 * extendEndpointsM;
+                pts[pts.Count - 1] += dN * extendEndpointsM;
+            }
+
+            int segCount = pts.Count - 1;
+            var segDirs = new Vector2[segCount];
+            var segRights = new Vector2[segCount];
+            var segLens = new float[segCount];
+            for (int i = 0; i < segCount; i++)
+            {
+                segLens[i] = Vector2.Distance(pts[i], pts[i + 1]);
+                segDirs[i] = (pts[i + 1] - pts[i]) / Mathf.Max(0.001f, segLens[i]);
+                segRights[i] = new Vector2(segDirs[i].y, -segDirs[i].x);
+            }
+
+            var trimStart = new float[segCount];
+            var trimEnd = new float[segCount];
+            var hasCorner = new bool[segCount];
+            var cTheta = new float[segCount];
+            var cTrim = new float[segCount];
+            var cTurnSign = new float[segCount];
+            var cRCenter = new float[segCount];
+            var cOrigin = new Vector2[segCount];
+
+            for (int k = 1; k < segCount; k++)
+            {
+                Vector2 dir0 = segDirs[k - 1];
+                Vector2 dir1 = segDirs[k];
+                float dot = Mathf.Clamp(Vector2.Dot(dir0, dir1), -1f, 1f);
+                float theta = Mathf.Acos(dot);
+                if (theta < 0.03f || theta > 2.95f) continue;
+
+                float cross = dir0.x * dir1.y - dir0.y * dir1.x;
+                float turnSign = cross < 0f ? 1f : -1f; // right-turn => +right is inner
+                float tanHalf = Mathf.Tan(theta * 0.5f);
+                float maxSafeTrim = Mathf.Min(segLens[k - 1], segLens[k]) * 0.42f;
+                float desiredTrim = (refHalfW + innerFilletR) * tanHalf;
+                float trim = Mathf.Min(desiredTrim, maxSafeTrim);
+                float rCenterEff = Mathf.Max(0f, (trim / Mathf.Max(0.001f, tanHalf)) - refHalfW);
+                Vector2 inNorm0 = segRights[k - 1] * turnSign;
+
+                trimEnd[k - 1] = trim;
+                trimStart[k] = trim;
+                hasCorner[k] = true;
+                cTheta[k] = theta;
+                cTrim[k] = trim;
+                cTurnSign[k] = turnSign;
+                cRCenter[k] = rCenterEff;
+                cOrigin[k] = pts[k] + inNorm0 * (refHalfW + rCenterEff) - dir0 * trim;
+            }
+
+            Vector2 EvalCornerPt(int k, float signedOff, float u)
+            {
+                Vector2 dir0 = segDirs[k - 1];
+                Vector2 dir1 = segDirs[k];
+                float turnSign = cTurnSign[k];
+                Vector2 inNorm0 = segRights[k - 1] * turnSign;
+                Vector2 inNorm1 = segRights[k] * turnSign;
+                float trim = cTrim[k];
+                float dFromCenter = signedOff * turnSign;
+                if (dFromCenter >= 0f)
+                {
+                    // Inner side: concentric circular arc tangent to straight inner edge (never folds!)
+                    float rArc = cRCenter[k] - (dFromCenter - refHalfW);
+                    if (rArc >= 0.05f)
+                    {
+                        Vector2 radDir = SlerpRoad2D(-inNorm0, -inNorm1, u);
+                        return cOrigin[k] + radDir * rArc;
+                    }
+                    return cOrigin[k];
+                }
+                else
+                {
+                    // Outer side: tangent straight lead-in, circular arc around pts[k] at exact radius dOut, tangent lead-out
+                    float dOut = -dFromCenter;
+                    Vector2 outNorm0 = -inNorm0;
+                    Vector2 outNorm1 = -inNorm1;
+                    float arcLen = dOut * cTheta[k];
+                    float totalLen = trim + arcLen + trim;
+                    float s = u * totalLen;
+                    if (s <= trim)
+                        return pts[k] + outNorm0 * dOut - dir0 * (trim - s);
+                    if (s <= trim + arcLen)
+                    {
+                        float au = arcLen > 1e-4f ? (s - trim) / arcLen : 0.5f;
+                        return pts[k] + SlerpRoad2D(outNorm0, outNorm1, au) * dOut;
+                    }
+                    return pts[k] + outNorm1 * dOut + dir1 * (s - trim - arcLen);
+                }
+            }
+
+            void AddRow(Vector2 pL, Vector2 pR)
+            {
+                if (rows.Count > 0)
+                {
+                    var prev = rows[rows.Count - 1];
+                    Vector2 prevSpan = prev.rightPt - prev.leftPt;
+                    if (prevSpan.sqrMagnitude > 1e-6f)
+                    {
+                        Vector2 prevRight = prevSpan.normalized;
+                        Vector2 prevFwd = new Vector2(-prevRight.y, prevRight.x);
+                        // Clamp tight inner-corner foldback to pivot cleanly without inverted top-face triangles (Issue #167)
+                        if (Vector2.Dot(pL - prev.leftPt, prevFwd) < 0f) pL = prev.leftPt;
+                        if (Vector2.Dot(pR - prev.rightPt, prevFwd) < 0f) pR = prev.rightPt;
+                    }
+                    if (Vector2.Distance(prev.leftPt, pL) < 0.03f &&
+                        Vector2.Distance(prev.rightPt, pR) < 0.03f)
+                    {
+                        return;
+                    }
+                }
+                Vector2 pC = 0.5f * (pL + pR);
+                rows.Add((pL, pR, pC));
+            }
+
+            for (int i = 0; i < segCount; i++)
+            {
+                float usableStart = trimStart[i];
+                float usableEnd = segLens[i] - trimEnd[i];
+                if (usableEnd >= usableStart + 0.02f)
+                {
+                    float usableLen = usableEnd - usableStart;
+                    int steps = Mathf.Max(1, Mathf.CeilToInt(usableLen / stepM));
+                    for (int s = 0; s <= steps; s++)
+                    {
+                        float dist = usableStart + usableLen * (s / (float)steps);
+                        Vector2 c = pts[i] + segDirs[i] * dist;
+                        AddRow(c + segRights[i] * offL, c + segRights[i] * offR);
+                    }
+                }
+                else
+                {
+                    float dist = 0.5f * (usableStart + usableEnd);
+                    Vector2 c = pts[i] + segDirs[i] * dist;
+                    AddRow(c + segRights[i] * offL, c + segRights[i] * offR);
+                }
+
+                int nextCorner = i + 1;
+                if (nextCorner < segCount && hasCorner[nextCorner])
+                {
+                    float outerSpan = Mathf.Max(Mathf.Abs(offL), Mathf.Abs(offR), cRCenter[nextCorner] + refHalfW);
+                    float arcLen = outerSpan * cTheta[nextCorner];
+                    int arcSteps = Mathf.Clamp(Mathf.CeilToInt(arcLen / Mathf.Max(0.25f, arcStepM)), 8, 28);
+                    for (int aIdx = 1; aIdx < arcSteps; aIdx++)
+                    {
+                        float u = aIdx / (float)arcSteps;
+                        AddRow(EvalCornerPt(nextCorner, offL, u), EvalCornerPt(nextCorner, offR, u));
+                    }
+                }
+            }
+            return rows;
+        }
+
         // Helper: sample a polyline continuously every stepM with smooth averaged miter rightDir at bends
         List<(Vector2 pt, Vector2 rightDir)> SampleContinuousRoadPolyline(List<Vector2> rawPts, float stepM, float extendEndpointsM)
         {
@@ -15217,11 +15609,11 @@ public static class WorldCompilerEditor
             {
                 float edgeY = isPipelineV4 ? (0.036f + (mainIdx % 2) * 0.004f) : (0.032f + (mainIdx % 3) * 0.005f);
                 float crownY = edgeY + 0.010f;
-                var samples = SampleContinuousRoadPolyline(rd.pts, 2.0f, 0.0f);
+                var rows = BuildFilletedRoadRows(rd.pts, halfW, 3.1f, -halfW, halfW, 2.0f, 0.40f, 0.0f);
                 if (isCobble)
-                    EmitCrownedStrip(roadCobbleV, roadCobbleU, roadCobbleT, samples, halfW, edgeY, crownY, 0.08f, 0.28f);
+                    EmitCrownedPairedStrip(roadCobbleV, roadCobbleU, roadCobbleT, rows, edgeY, crownY, 0.08f, 0.28f);
                 else
-                    EmitCrownedStrip(roadAsphaltV, roadAsphaltU, roadAsphaltT, samples, halfW, edgeY, crownY, 0.08f, 0.18f);
+                    EmitCrownedPairedStrip(roadAsphaltV, roadAsphaltU, roadAsphaltT, rows, edgeY, crownY, 0.08f, 0.18f);
                 mainIdx++;
             }
             else if (rd.kind == "side_street")
@@ -15229,56 +15621,19 @@ public static class WorldCompilerEditor
                 float edgeY = isPipelineV4 ? (0.028f + (sideIdx % 3) * 0.002f) : (0.024f + (sideIdx % 3) * 0.002f);
                 float crownY = edgeY + (isPipelineV4 ? 0.006f : 0.008f);
                 float extM = isPipelineV4 ? 0.0f : 0.60f;
-                var samples = SampleContinuousRoadPolyline(rd.pts, isPipelineV4 ? 1.5f : 2.0f, extM);
+                var rows = BuildFilletedRoadRows(rd.pts, halfW, 2.8f, -halfW, halfW, isPipelineV4 ? 1.5f : 2.0f, 0.40f, extM);
                 if (isPipelineV4 && !isCobble)
                 {
                     // Tuck side_street vertices strictly underneath main_road carriageway so sloped T-junctions NEVER poke through!
-                    int baseIdx = roadAsphaltV.Count;
-                    float distAccum = 0f;
-                    for (int k = 0; k < samples.Count; k++)
-                    {
-                        if (k > 0) distAccum += Vector2.Distance(samples[k - 1].pt, samples[k].pt);
-                        Vector2 c = samples[k].pt;
-                        Vector2 r = samples[k].rightDir;
-                        Vector2 pL = c - r * halfW;
-                        Vector2 pR = c + r * halfW;
-                        float cL = SignedClearanceToRoads(pL, false, false, ri, out _, out _);
-                        float cC = SignedClearanceToRoads(c, false, false, ri, out _, out _);
-                        float cR = SignedClearanceToRoads(pR, false, false, ri, out _, out _);
-                        float oL = cL < -0.05f ? 0.016f : edgeY;
-                        float oC = cC < -0.05f ? 0.018f : crownY;
-                        float oR = cR < -0.05f ? 0.016f : edgeY;
-                        float yL = terrain.SampleHeight(new Vector3(pL.x, 0f, pL.y));
-                        float yC = terrain.SampleHeight(new Vector3(c.x, 0f, c.y));
-                        float yR = terrain.SampleHeight(new Vector3(pR.x, 0f, pR.y));
-                        roadAsphaltV.Add(new Vector3(pL.x, yL - 0.08f, pL.y));
-                        roadAsphaltV.Add(new Vector3(pL.x, yL + oL, pL.y));
-                        roadAsphaltV.Add(new Vector3(c.x,  yC + oC, c.y));
-                        roadAsphaltV.Add(new Vector3(pR.x, yR + oR, pR.y));
-                        roadAsphaltV.Add(new Vector3(pR.x, yR - 0.08f, pR.y));
-                        float v = distAccum * 0.18f;
-                        float uSpan = halfW * 2f * 0.18f;
-                        roadAsphaltU.Add(new Vector2(-0.1f, v));
-                        roadAsphaltU.Add(new Vector2(0f, v));
-                        roadAsphaltU.Add(new Vector2(uSpan * 0.5f, v));
-                        roadAsphaltU.Add(new Vector2(uSpan, v));
-                        roadAsphaltU.Add(new Vector2(uSpan + 0.1f, v));
-                    }
-                    for (int k = 0; k < samples.Count - 1; k++)
-                    {
-                        int a = baseIdx + k * 5;
-                        int b = baseIdx + (k + 1) * 5;
-                        for (int q = 0; q < 4; q++)
-                        {
-                            roadAsphaltT.Add(a + q); roadAsphaltT.Add(b + q); roadAsphaltT.Add(b + q + 1);
-                            roadAsphaltT.Add(a + q); roadAsphaltT.Add(b + q + 1); roadAsphaltT.Add(a + q + 1);
-                        }
-                    }
+                    EmitCrownedPairedStrip(
+                        roadAsphaltV, roadAsphaltU, roadAsphaltT, rows, edgeY, crownY, 0.08f, 0.18f,
+                        tuckSkipRoadIdx: ri,
+                        tuckClearanceFn: (pt, incS, incA, skipIdx) => SignedClearanceToRoads(pt, incS, incA, skipIdx, out _, out _));
                 }
                 else if (isCobble)
-                    EmitCrownedStrip(roadCobbleV, roadCobbleU, roadCobbleT, samples, halfW, edgeY, crownY, 0.08f, 0.28f);
+                    EmitCrownedPairedStrip(roadCobbleV, roadCobbleU, roadCobbleT, rows, edgeY, crownY, 0.08f, 0.28f);
                 else
-                    EmitCrownedStrip(roadAsphaltV, roadAsphaltU, roadAsphaltT, samples, halfW, edgeY, crownY, 0.08f, 0.18f);
+                    EmitCrownedPairedStrip(roadAsphaltV, roadAsphaltU, roadAsphaltT, rows, edgeY, crownY, 0.08f, 0.18f);
                 sideIdx++;
             }
             else if (rd.kind == "alley")
@@ -15628,26 +15983,31 @@ public static class WorldCompilerEditor
             // so ZERO grass strip can ever peek between road asphalt and sidewalk!
             float innerOff = halfW + 0.02f;
             float outerOff = halfW + curbWidth + swW;
-            float edgeOutOff = outerOff + 0.14f;
 
             // Main road sidewalks sit 6-8mm higher than side street sidewalks for 0 Z-fighting at corners!
             float yInner = isMain ? 0.096f : 0.088f;
             float yOuter = isMain ? 0.074f : 0.068f;
             float yEdging = isMain ? 0.082f : 0.076f;
 
-            // Fine 0.45m sampling + binary-search boundary snap guarantees 0.00m gap at EVERY driveway edge!
-            var roadSamples = SampleContinuousRoadPolyline(rd.pts, 0.45f, 0.0f);
+            float innerFilletR = isMain ? 3.1f : 2.8f;
+
+            // Fine 0.45m sampling + smooth concentric corner arcs matching road & curbs + binary-search boundary snap!
             for (int sideSign = -1; sideSign <= 1; sideSign += 2)
             {
-                bool EvaluateSidewalkBlocked(Vector2 cPos, Vector2 rDir, out Vector2 pIn, out Vector2 pOut, out Vector2 pEdge)
+                float offL = sideSign > 0 ? innerOff : -outerOff;
+                float offR = sideSign > 0 ? outerOff : -innerOff;
+                var swRows = BuildFilletedRoadRows(rd.pts, halfW, innerFilletR, offL, offR, 0.45f, 0.40f, 0.0f);
+
+                bool EvaluateSidewalkBlockedRow(Vector2 rowL, Vector2 rowR, out Vector2 pIn, out Vector2 pOut, out Vector2 pEdge)
                 {
-                    Vector2 outDir = rDir * sideSign;
-                    pIn = cPos + outDir * innerOff;
-                    Vector2 pQ1 = cPos + outDir * Mathf.Lerp(innerOff, outerOff, 0.25f);
-                    Vector2 pMid = cPos + outDir * (0.5f * (innerOff + outerOff));
-                    Vector2 pQ3 = cPos + outDir * Mathf.Lerp(innerOff, outerOff, 0.75f);
-                    pOut = cPos + outDir * outerOff;
-                    pEdge = cPos + outDir * edgeOutOff;
+                    pIn = sideSign > 0 ? rowL : rowR;
+                    pOut = sideSign > 0 ? rowR : rowL;
+                    Vector2 pQ1 = Vector2.Lerp(pIn, pOut, 0.25f);
+                    Vector2 pMid = Vector2.Lerp(pIn, pOut, 0.50f);
+                    Vector2 pQ3 = Vector2.Lerp(pIn, pOut, 0.75f);
+                    Vector2 outVec = pOut - pIn;
+                    float outLen = outVec.magnitude;
+                    pEdge = outLen > 1e-4f ? pOut + (outVec / outLen) * 0.14f : pOut;
                     return
                         IsPointOnAnyCarriageway(pIn, ri, -0.02f, 0.04f) ||
                         (isPipelineV4 && IsPointOnAnyCarriageway(pQ1, ri, 0.01f, 0.04f)) ||
@@ -15671,31 +16031,27 @@ public static class WorldCompilerEditor
                 var curLe = new List<(Vector2 leftPt, Vector2 rightPt, float yOffLeft, float yOffRight)>();
                 bool prevSwBlocked = true;
 
-                for (int si = 0; si < roadSamples.Count; si++)
+                for (int si = 0; si < swRows.Count; si++)
                 {
-                    Vector2 c = roadSamples[si].pt;
-                    Vector2 rDir = roadSamples[si].rightDir;
-                    bool swBlocked = EvaluateSidewalkBlocked(c, rDir, out Vector2 pIn, out Vector2 pOut, out Vector2 pEdge);
+                    Vector2 rowL = swRows[si].leftPt;
+                    Vector2 rowR = swRows[si].rightPt;
+                    bool swBlocked = EvaluateSidewalkBlockedRow(rowL, rowR, out Vector2 pIn, out Vector2 pOut, out Vector2 pEdge);
 
                     if (si > 0 && swBlocked != prevSwBlocked)
                     {
-                        // Binary-search exact boundary within the 0.45m step (6 iterations -> <7mm accuracy!)
-                        Vector2 cPrev = roadSamples[si - 1].pt;
-                        Vector2 rPrev = roadSamples[si - 1].rightDir;
+                        // Binary-search exact boundary within the step (6 iterations -> <7mm accuracy!)
+                        Vector2 prevL = swRows[si - 1].leftPt;
+                        Vector2 prevR = swRows[si - 1].rightPt;
                         float lo = 0f, hi = 1f;
                         for (int it = 0; it < 6; it++)
                         {
                             float midT = 0.5f * (lo + hi);
-                            Vector2 cM = Vector2.Lerp(cPrev, c, midT);
-                            Vector2 rM = Vector2.Lerp(rPrev, rDir, midT).normalized;
-                            bool midBlocked = EvaluateSidewalkBlocked(cM, rM, out _, out _, out _);
+                            bool midBlocked = EvaluateSidewalkBlockedRow(Vector2.Lerp(prevL, rowL, midT), Vector2.Lerp(prevR, rowR, midT), out _, out _, out _);
                             if (midBlocked == prevSwBlocked) lo = midT;
                             else hi = midT;
                         }
                         float validT = prevSwBlocked ? hi : lo;
-                        Vector2 cEdge = Vector2.Lerp(cPrev, c, validT);
-                        Vector2 rEdge = Vector2.Lerp(rPrev, rDir, validT).normalized;
-                        if (!EvaluateSidewalkBlocked(cEdge, rEdge, out Vector2 bIn, out Vector2 bOut, out _))
+                        if (!EvaluateSidewalkBlockedRow(Vector2.Lerp(prevL, rowL, validT), Vector2.Lerp(prevR, rowR, validT), out Vector2 bIn, out Vector2 bOut, out _))
                         {
                             if (!prevSwBlocked && curSw.Count >= 1)
                             {
@@ -16946,7 +17302,7 @@ public static class WorldCompilerEditor
                 main.maxParticles = 140;
                 main.startColor = isLoud
                     ? new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.20f, 0.10f, 0.90f), new Color(1.0f, 0.42f, 0.12f, 0.82f))
-                    : new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.56f, 0.06f, 0.90f), new Color(1.0f, 0.78f, 0.16f, 0.82f));
+                    : new ParticleSystem.MinMaxGradient(new Color(0.12f, 0.88f, 0.24f, 0.90f), new Color(0.28f, 0.98f, 0.36f, 0.82f));
 
                 var em = ps.emission;
                 em.enabled = true;
@@ -16979,9 +17335,9 @@ public static class WorldCompilerEditor
                         }
                         : new[]
                         {
-                            new GradientColorKey(new Color(1.0f, 0.72f, 0.16f), 0.0f),
-                            new GradientColorKey(new Color(1.0f, 0.52f, 0.06f), 0.45f),
-                            new GradientColorKey(new Color(0.92f, 0.46f, 0.10f), 1.0f),
+                            new GradientColorKey(new Color(0.24f, 0.96f, 0.36f), 0.0f),
+                            new GradientColorKey(new Color(0.10f, 0.82f, 0.22f), 0.45f),
+                            new GradientColorKey(new Color(0.14f, 0.56f, 0.20f), 1.0f),
                         },
                     new[]
                     {
@@ -17005,6 +17361,12 @@ public static class WorldCompilerEditor
             }
 
             Light childLight = inst.GetComponentInChildren<Light>(true);
+            if (!isLoud && childLight != null)
+            {
+                // Issue #168: Match quiet tunnel beacon lighting to the new green smoke signal flare.
+                childLight.color = new Color(0.18f, 0.92f, 0.34f);
+                EditorUtility.SetDirty(childLight);
+            }
             if (isLoud && loudLight == null) loudLight = childLight;
             if (!isLoud && quietLight == null) quietLight = childLight;
             count++;
@@ -21042,9 +21404,16 @@ public static class WorldCompilerEditor
     private static Material PickInteriorFloorMaterial(string buildingId, string roomId, string roomType, Dictionary<string, Material> mats, bool isPipelineV4 = false)
     {
         string rt = $"{roomType}_{roomId}".ToLowerInvariant();
-        if (rt.Contains("medical") || rt.Contains("pharmacy") || rt.Contains("clinic") || rt.Contains("triage") || rt.Contains("bath") || rt.Contains("wc"))
+        if (rt.Contains("medical") || rt.Contains("pharmacy") || rt.Contains("clinic") || rt.Contains("triage") ||
+            rt.Contains("emergency_op") || rt.Contains("operating") || rt.Contains("bath") || rt.Contains("wc") ||
+            rt.Contains("gym_foyer") || rt.Contains("gym_locker"))
         {
             return mats.TryGetValue("Mat_Interior_FloorTile", out Material medTile) ? medTile : null;
+        }
+        if (rt.Contains("gym_court"))
+        {
+            // Sprung-wood gymnasium parquet floor (Issues #156/#157) instead of cold grey concrete/tiles!
+            return mats.TryGetValue("Mat_Interior_WoodFloor", out Material gymWood) ? gymWood : null;
         }
         if (rt.Contains("living") || rt.Contains("bedroom") || rt.Contains("residential") || rt.Contains("kitchen") ||
             rt.Contains("apartment") || rt.Contains("parish") || rt.Contains("study"))
@@ -21054,7 +21423,7 @@ public static class WorldCompilerEditor
         }
         if (rt.Contains("workshop") || rt.Contains("garage") || rt.Contains("storage") || rt.Contains("stock") ||
             rt.Contains("parts") || rt.Contains("industrial") || rt.Contains("electrical") || rt.Contains("armory") ||
-            rt.Contains("guard") || rt.Contains("gym_court") || rt.Contains("hardware") || rt.Contains("shed"))
+            rt.Contains("guard") || rt.Contains("hardware") || rt.Contains("shed"))
         {
             return mats.TryGetValue("Mat_Interior_FloorConcrete", out Material conc) ? conc : null;
         }
@@ -21075,7 +21444,8 @@ public static class WorldCompilerEditor
     private static Material PickInteriorWallMaterial(string buildingId, string roomId, string roomType, Dictionary<string, Material> mats, bool isPipelineV4 = false)
     {
         string rt = $"{roomType}_{roomId}".ToLowerInvariant();
-        if (rt.Contains("medical") || rt.Contains("pharmacy") || rt.Contains("clinic") || rt.Contains("triage") || rt.Contains("bath") || rt.Contains("wc"))
+        if (rt.Contains("medical") || rt.Contains("pharmacy") || rt.Contains("clinic") || rt.Contains("triage") ||
+            rt.Contains("emergency_op") || rt.Contains("operating") || rt.Contains("bath") || rt.Contains("wc"))
         {
             string k = isPipelineV4 && mats.ContainsKey("Mat_V4_Interior_WallSage") ? "Mat_V4_Interior_WallSage" : "Mat_Interior_WallSage";
             return mats.TryGetValue(k, out Material sage) ? sage : null;

@@ -131,7 +131,7 @@ namespace ZSE.Tests.PlayMode
             DispatchPointerDown(bRow, bCenter, new Vector2(12f, 12f));
             DispatchPointerMove(backdrop, secPanel.worldBound.center);
             simulate.FrameUpdate();
-            Assert.That(overlay.IsDragging, Is.True, "Dragging >= 5px must activate list drag ghost.");
+            Assert.That(overlay.IsDragging, Is.True, "Holding LMB and dragging >= 9px must activate list drag ghost.");
             Assert.That(overlay.DragPreviewIsValid, Is.True, "Dragging bandage into 3-slot Secure Container must preview valid.");
             DispatchPointerUp(backdrop, secPanel.worldBound.center);
             simulate.FrameUpdate();
@@ -196,7 +196,7 @@ namespace ZSE.Tests.PlayMode
         {
             using var evt = PointerDownEvent.GetPooled();
             evt.target = target;
-            SetPointerFields(evt, 0, panelPos, localPos);
+            SetPointerFields(evt, 0, panelPos, localPos, pressedButtons: 1);
             target.SendEvent(evt);
         }
 
@@ -204,7 +204,7 @@ namespace ZSE.Tests.PlayMode
         {
             using var evt = PointerMoveEvent.GetPooled();
             evt.target = target;
-            SetPointerFields(evt, 0, panelPos, panelPos);
+            SetPointerFields(evt, 0, panelPos, panelPos, pressedButtons: 1);
             target.SendEvent(evt);
         }
 
@@ -212,16 +212,17 @@ namespace ZSE.Tests.PlayMode
         {
             using var evt = PointerUpEvent.GetPooled();
             evt.target = target;
-            SetPointerFields(evt, 0, panelPos, panelPos);
+            SetPointerFields(evt, 0, panelPos, panelPos, pressedButtons: 0);
             target.SendEvent(evt);
         }
 
-        private static void SetPointerFields<T>(PointerEventBase<T> evt, int pointerId, Vector2 panelPos, Vector2 localPos) where T : PointerEventBase<T>, new()
+        private static void SetPointerFields<T>(PointerEventBase<T> evt, int pointerId, Vector2 panelPos, Vector2 localPos, int pressedButtons) where T : PointerEventBase<T>, new()
         {
             // Use reflection cleanly on base PointerEventBase internal setters so tests work identically to real OS pointer events
             System.Type baseType = typeof(PointerEventBase<T>);
             baseType.GetProperty("pointerId")?.SetValue(evt, pointerId);
             baseType.GetProperty("button")?.SetValue(evt, 0);
+            baseType.GetProperty("pressedButtons")?.SetValue(evt, pressedButtons);
             baseType.GetProperty("position")?.SetValue(evt, new Vector3(panelPos.x, panelPos.y, 0f));
             baseType.GetProperty("localPosition")?.SetValue(evt, new Vector3(localPos.x, localPos.y, 0f));
         }

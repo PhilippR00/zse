@@ -565,7 +565,8 @@ namespace ZSE.Tests.PlayMode
                     43UL,
                     "ListBagTester",
                     listLoadout,
-                    maxHealth: 100f);
+                    maxHealth: 100f,
+                    initialPosition: new SimVector3(tempChestGo.transform.position.x, tempChestGo.transform.position.y, tempChestGo.transform.position.z));
                 // Fill secure container with 3 distinct entries -> 4th distinct entry is rejected.
                 Assert.That(listParticipant.Loadout.TryAddInitialSecureItem("med_antidote", 1), Is.True);
                 Assert.That(listParticipant.Loadout.TryAddInitialSecureItem("mod_suppressor", 1), Is.True);

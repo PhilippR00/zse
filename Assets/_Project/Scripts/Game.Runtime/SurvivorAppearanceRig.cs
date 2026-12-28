@@ -445,7 +445,8 @@ namespace ZSE.Game.Runtime
             if (_layer4Head != null) _layer4Head.SetActive(showHeadgear);
 
             bool effectiveArmorVisible = showArmor && _layer3Armor != null;
-            SyncBlendShapes(effectiveArmorVisible, showHeadgear);
+            bool effectiveHeadgearVisible = showHeadgear && _layer4Head != null;
+            SyncBlendShapes(effectiveArmorVisible, effectiveHeadgearVisible);
         }
 
         public void SyncBlendShapesFromCurrentLayerStates()

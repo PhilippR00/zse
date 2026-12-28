@@ -337,7 +337,6 @@ namespace ZSE.Game.Runtime
         private VisualElement _crewRolesRowBottom;
 
         // Tab 5: Traders
-        private Label _traderCreditsPill;
         private Label _traderStashCellsPill;
         private VisualElement _traderFeedbackBanner;
         private Label _traderFeedbackText;
@@ -488,7 +487,7 @@ namespace ZSE.Game.Runtime
         private CrewAndSkillsConfig _crewAndSkillsConfig;
         private int _hubTreatmentCostCredits = 200;
         private bool _showMainMenu = true;
-        private HubBunkerTab _activeTab = HubBunkerTab.Deploy;
+        private HubBunkerTab _activeTab = HubBunkerTab.Loadout;
         private StashFilterCategory _stashFilter = StashFilterCategory.All;
         private string _selectedSectorId = ProfileSaveRecord.DefaultSectorId;
         private string _selectedTraderId = "trader_medic";
@@ -1067,8 +1066,13 @@ namespace ZSE.Game.Runtime
 
         public void SetMainMenuVisible(bool showMainMenu)
         {
+            bool enteringHub = _showMainMenu && !showMainMenu;
             _showMainMenu = showMainMenu;
             _pendingDeleteProfileId = string.Empty;
+            if (enteringHub)
+            {
+                _activeTab = HubBunkerTab.Loadout;
+            }
             Render();
         }
 
@@ -1463,7 +1467,6 @@ namespace ZSE.Game.Runtime
             _crewRolesRowTop = Root.Q("crew-roles-row-top");
             _crewRolesRowBottom = Root.Q("crew-roles-row-bottom");
 
-            _traderCreditsPill = Root.Q<Label>("trader-credits-pill");
             _traderStashCellsPill = Root.Q<Label>("trader-stash-cells-pill");
             _traderFeedbackBanner = Root.Q("trader-feedback-banner");
             _traderFeedbackText = Root.Q<Label>("trader-feedback-text");

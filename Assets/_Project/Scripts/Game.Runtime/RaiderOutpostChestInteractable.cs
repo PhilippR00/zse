@@ -26,6 +26,7 @@ namespace ZSE.Game.Runtime
         private Material _runtimeFallbackStrapMat;
         private Material _runtimeFallbackAccentMat;
         private readonly RaycastHit[] _groundHits = new RaycastHit[8];
+        private readonly RaycastHit[] _losHits = new RaycastHit[32];
         private RaidGameCoordinator _cachedCoordinator;
 
         public bool IsOpened { get; private set; }
@@ -74,6 +75,11 @@ namespace ZSE.Game.Runtime
 
             delta.y = 0f;
             return delta.sqrMagnitude <= (_interactRangeMeters * _interactRangeMeters);
+        }
+
+        public bool HasLineOfSight(Vector3 playerEyePosition, Transform ignoredPlayerRoot = null)
+        {
+            return LootContainerInteractable.HasLineOfSightToTarget(playerEyePosition, transform, ignoredPlayerRoot, _losHits);
         }
 
         public string GetInteractionPrompt(bool playerHasKey)
@@ -182,6 +188,17 @@ namespace ZSE.Game.Runtime
             if (participant == null || participant.Loadout == null)
             {
                 feedbackMessage = "Spieler-Inventar nicht verfügbar.";
+                return false;
+            }
+
+            Vector3 participantEyePos = new Vector3(
+                participant.Position.X,
+                participant.Position.Y + 1.52f,
+                participant.Position.Z);
+            if (!IsPlayerInRange(new Vector3(participant.Position.X, participant.Position.Y, participant.Position.Z)) ||
+                !HasLineOfSight(participantEyePos))
+            {
+                feedbackMessage = "Kein freier Blick auf die Außenposten-Truhe.";
                 return false;
             }
 

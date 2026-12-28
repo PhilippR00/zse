@@ -71,10 +71,16 @@ namespace ZSE.Game.Runtime
         private float _lastRightPalmFwdOffset = 0.086f;
         private float _lastLeftPalmFwdOffset = 0.082f;
         private bool _armsVisible;
+        private bool _isUnarmedFistsMode;
+        private float _unarmedSwingArc01;
+        private float _unarmedWindup01;
+        private bool _unarmedPunchLeft;
         private bool _initialized;
 
         public bool HasValidRig => _initialized && _armsInstance != null && _rightArm.IsValid && _leftArm.IsValid;
         public bool IsArmsVisible => _armsVisible && _armsInstance != null && _armsInstance.activeInHierarchy;
+        public bool IsUnarmedFistsMode => _isUnarmedFistsMode;
+        public bool HasBoundPose => _isUnarmedFistsMode || _anchorGripR != null;
         public WeaponGripType ActiveGripType => _activeGripType;
         public bool IsUsingVerticalGrip => _isUsingVerticalGrip;
         public bool HasLeftGripAnchor => _anchorGripL != null;
@@ -139,6 +145,10 @@ namespace ZSE.Game.Runtime
 
         public void BindToWeapon(GameObject activeWeaponGo, WeaponVisualEntry visualEntry)
         {
+            _isUnarmedFistsMode = false;
+            _unarmedSwingArc01 = 0f;
+            _unarmedWindup01 = 0f;
+
             if (activeWeaponGo == null || visualEntry == null || visualEntry.AssetVersion < 2)
             {
                 SetArmsVisible(false);
@@ -172,6 +182,44 @@ namespace ZSE.Game.Runtime
                 ApplyFingerPoses(_leftArm, _activeGripType, isRight: false, _isUsingVerticalGrip, _activeVisualEntry);
                 SolveArmsNow(_lastAdsBlend01);
             }
+        }
+
+        /// <summary>
+        /// Issue #152: Binds FP_Viktor_Arms into a clean, stateless clenched-fist boxing guard pose
+        /// when the player is Unarmed ("Fäuste (Not-Nahkampf)").
+        /// </summary>
+        public void BindToUnarmedFists(GameObject armsPrefabOverride = null)
+        {
+            _anchorGripR = null;
+            _anchorGripL = null;
+            _anchorMag = null;
+            _reloadLeftHandBlend01 = 0f;
+            _reloadLeftHandLocalOffset = Vector3.zero;
+            _activeVisualEntry = null;
+            _isUsingVerticalGrip = false;
+            _unarmedSwingArc01 = 0f;
+            _unarmedWindup01 = 0f;
+
+            EnsureInitialized(armsPrefabOverride);
+            if (!HasValidRig)
+            {
+                _isUnarmedFistsMode = false;
+                SetArmsVisible(false);
+                return;
+            }
+
+            _isUnarmedFistsMode = true;
+            SetArmsVisible(true);
+            ApplyClenchedFistPose(_rightArm);
+            ApplyClenchedFistPose(_leftArm);
+            SolveArmsNow(0f);
+        }
+
+        public void SetUnarmedPunchSwing(float swingArc01, float windup01, bool isLeftPunch = false)
+        {
+            _unarmedSwingArc01 = float.IsNaN(swingArc01) || float.IsInfinity(swingArc01) ? 0f : Mathf.Clamp01(swingArc01);
+            _unarmedWindup01 = float.IsNaN(windup01) || float.IsInfinity(windup01) ? 0f : Mathf.Clamp01(windup01);
+            _unarmedPunchLeft = isLeftPunch;
         }
 
         private static Transform ResolveLeftGripAnchor(Transform weaponRoot, out bool isVerticalGrip)
@@ -231,7 +279,7 @@ namespace ZSE.Game.Runtime
 
         private void LateUpdate()
         {
-            if (!_armsVisible || !HasValidRig || _anchorGripR == null)
+            if (!_armsVisible || !HasValidRig || (!_isUnarmedFistsMode && _anchorGripR == null))
             {
                 return;
             }
@@ -246,12 +294,23 @@ namespace ZSE.Game.Runtime
                 _lastAdsBlend01 = Mathf.Clamp01(adsBlend01);
             }
 
-            if (!HasValidRig || _anchorGripR == null)
+            if (!HasValidRig)
             {
                 return;
             }
 
             Transform camSpace = _armsInstance.transform.parent != null ? _armsInstance.transform.parent : transform;
+
+            if (_isUnarmedFistsMode)
+            {
+                SolveUnarmedBoxGuardPose(camSpace);
+                return;
+            }
+
+            if (_anchorGripR == null)
+            {
+                return;
+            }
 
             // 1. Compute exact wrist target positions & anatomical palm orientations from weapon anchors + data overrides
             Vector3 rPalmOffset = _activeVisualEntry != null ? _activeVisualEntry.FpRightPalmOffset : Vector3.zero;
@@ -354,6 +413,107 @@ namespace ZSE.Game.Runtime
             Vector3 leftPoleWorld = camSpace.TransformPoint(leftPoleCam);
             SolveTwoBoneArm(ref _rightArm, rWristWorld, rFwd, rPalm, rightPoleWorld);
             SolveTwoBoneArm(ref _leftArm, lWristWorld, lFwd, lPalm, leftPoleWorld);
+        }
+
+        /// <summary>
+        /// Issue #152: Stateless clenched-fist boxing-guard solver in CameraTarget space.
+        /// Resets shoulders, arm bones, and all finger phalanges every call so LateUpdate never
+        /// accumulates twist or drift and elbows hinge cleanly without ForeArm candy-wrap.
+        /// </summary>
+        private void SolveUnarmedBoxGuardPose(Transform camSpace)
+        {
+            // Keep fingers statelessly curled into clean clenched fists every solve
+            ApplyClenchedFistPose(_rightArm);
+            ApplyClenchedFistPose(_leftArm);
+
+            float arc = _unarmedSwingArc01;
+            float windup = _unarmedWindup01;
+
+            // Natural lower-right dominant guard & slightly lower/forward left lead guard
+            Vector3 rWristCam = new Vector3(0.20f, -0.22f, 0.36f);
+            Vector3 rFwdCam = new Vector3(-0.30f, 0.62f, 0.72f).normalized;
+            Vector3 rPalmCam = new Vector3(-0.88f, -0.22f, -0.42f).normalized;
+
+            Vector3 lWristCam = new Vector3(-0.24f, -0.26f, 0.40f);
+            Vector3 lFwdCam = new Vector3(0.28f, 0.64f, 0.71f).normalized;
+            Vector3 lPalmCam = new Vector3(0.88f, -0.22f, -0.42f).normalized;
+
+            // Animate jab/cross punch cleanly forward along aim axis while keeping off-hand tucked
+            if (arc > 0.0001f || windup > 0.0001f)
+            {
+                if (_unarmedPunchLeft)
+                {
+                    lWristCam += new Vector3(0.17f * arc - 0.04f * windup, 0.14f * arc - 0.03f * windup, 0.24f * arc - 0.06f * windup);
+                    lFwdCam = Vector3.Slerp(lFwdCam, new Vector3(0.10f, 0.22f, 0.97f).normalized, arc).normalized;
+                    lPalmCam = Vector3.Slerp(lPalmCam, new Vector3(0.22f, -0.95f, 0.21f).normalized, arc).normalized;
+                    rWristCam += new Vector3(0.03f * arc, -0.04f * arc, -0.05f * arc);
+                }
+                else
+                {
+                    rWristCam += new Vector3(-0.16f * arc + 0.04f * windup, 0.14f * arc - 0.03f * windup, 0.26f * arc - 0.06f * windup);
+                    rFwdCam = Vector3.Slerp(rFwdCam, new Vector3(-0.10f, 0.22f, 0.97f).normalized, arc).normalized;
+                    rPalmCam = Vector3.Slerp(rPalmCam, new Vector3(-0.22f, -0.95f, 0.21f).normalized, arc).normalized;
+                    lWristCam += new Vector3(-0.03f * arc, -0.04f * arc, -0.05f * arc);
+                }
+            }
+
+            rPalmCam = (rPalmCam - rFwdCam * Vector3.Dot(rPalmCam, rFwdCam)).normalized;
+            lPalmCam = (lPalmCam - lFwdCam * Vector3.Dot(lPalmCam, lFwdCam)).normalized;
+
+            float safeFovDeg = ResolveSafeVerticalFov(camSpace);
+            float tanHalfV = Mathf.Tan(safeFovDeg * 0.5f * Mathf.Deg2Rad);
+            float rootSafeY = Mathf.Min(-0.36f, -(0.10f * tanHalfV + 0.16f));
+            _armsInstance.transform.localPosition = new Vector3(0.0f, rootSafeY, -0.20f);
+            _armsInstance.transform.localRotation = Quaternion.identity;
+
+            if (_rightArm.Shoulder != null) _rightArm.Shoulder.localPosition = _rightArm.BindLocalShoulderPos;
+            if (_leftArm.Shoulder != null) _leftArm.Shoulder.localPosition = _leftArm.BindLocalShoulderPos;
+
+            SolveShoulderAndPoleForHand(
+                rWristCam, rFwdCam, isRight: true, _rightArm.UpperLength, _rightArm.ForeLength, tanHalfV, Vector3.zero,
+                out Vector3 shRCam, out Vector3 rightPoleCam);
+            SolveShoulderAndPoleForHand(
+                lWristCam, lFwdCam, isRight: false, _leftArm.UpperLength, _leftArm.ForeLength, tanHalfV, Vector3.zero,
+                out Vector3 shLCam, out Vector3 leftPoleCam);
+
+            if (_rightArm.Shoulder != null)
+            {
+                Vector3 shRWorld = camSpace.TransformPoint(shRCam);
+                _rightArm.Shoulder.position += (shRWorld - _rightArm.UpperArm.position);
+            }
+            if (_leftArm.Shoulder != null)
+            {
+                Vector3 shLWorld = camSpace.TransformPoint(shLCam);
+                _leftArm.Shoulder.position += (shLWorld - _leftArm.UpperArm.position);
+            }
+
+            Vector3 rWristWorld = camSpace.TransformPoint(rWristCam);
+            Vector3 lWristWorld = camSpace.TransformPoint(lWristCam);
+            Vector3 rFwdWorld = camSpace.TransformDirection(rFwdCam).normalized;
+            Vector3 lFwdWorld = camSpace.TransformDirection(lFwdCam).normalized;
+            Vector3 rPalmWorld = camSpace.TransformDirection(rPalmCam).normalized;
+            Vector3 lPalmWorld = camSpace.TransformDirection(lPalmCam).normalized;
+
+            _lastRightPalmFwdOffset = Mathf.Clamp(_rightArm.PalmLength * 0.74f, 0.082f, 0.088f);
+            _lastRightPalmDepthOffset = 0.036f;
+            _lastLeftPalmFwdOffset = Mathf.Clamp(_leftArm.PalmLength * 0.74f, 0.082f, 0.088f);
+            _lastLeftPalmDepthOffset = 0.036f;
+
+            SolveTwoBoneArm(ref _rightArm, rWristWorld, rFwdWorld, rPalmWorld, camSpace.TransformPoint(rightPoleCam));
+            SolveTwoBoneArm(ref _leftArm, lWristWorld, lFwdWorld, lPalmWorld, camSpace.TransformPoint(leftPoleCam));
+        }
+
+        private static void ApplyClenchedFistPose(ArmRigBones arm)
+        {
+            if (!arm.IsValid) return;
+
+            // Tight, anatomically natural boxing fist: fingers rolled smoothly into palm,
+            // thumb wrapped cleanly forward across the outside of index/middle middle phalanges.
+            SetFingerCurl(arm.Index, 88f, 98f, 76f, 0f);
+            SetFingerCurl(arm.Middle, 92f, 102f, 78f, 0f);
+            SetFingerCurl(arm.Ring, 95f, 104f, 80f, 0f);
+            SetFingerCurl(arm.Pinky, 98f, 106f, 82f, 0f);
+            SetFingerCurl(arm.Thumb, 38f, 58f, 44f, 32f);
         }
 
         private static void SolveShoulderAndPoleForHand(

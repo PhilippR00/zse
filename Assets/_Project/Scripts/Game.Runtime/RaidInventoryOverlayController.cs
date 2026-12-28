@@ -15,7 +15,7 @@ namespace ZSE.Game.Runtime
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class RaidInventoryOverlayController : MonoBehaviour
     {
-        private const float DragStartThresholdPixels = 5.0f;
+        private const float DragStartThresholdPixels = 9.0f;
         private const float DragGhostWidth = 240.0f;
         private const float DragGhostHeight = 46.0f;
 
@@ -160,6 +160,7 @@ namespace ZSE.Game.Runtime
         private DragTargetKind _dragHoverTarget = DragTargetKind.None;
         private bool _dragHoverValid;
         private string _suppressClickInstanceId = string.Empty;
+        private int _suppressClickFrame = -1;
 
         public VisualElement Root { get; private set; }
         public bool IsOpen => _isOpen;
@@ -261,6 +262,13 @@ namespace ZSE.Game.Runtime
         public void SelectItem(string instanceId, bool inSecureContainer)
         {
             _suppressClickInstanceId = string.Empty;
+            _suppressClickFrame = -1;
+            if (!_dragActive)
+            {
+                _dragPending = false;
+                _dragPointerId = -1;
+                _dragSourceRow = null;
+            }
             if (string.IsNullOrEmpty(instanceId))
             {
                 _selectionKind = SelectionKind.None;
@@ -461,9 +469,10 @@ namespace ZSE.Game.Runtime
 
             if (_backdrop != null)
             {
-                _backdrop.RegisterCallback<PointerMoveEvent>(OnBackdropPointerMove);
-                _backdrop.RegisterCallback<PointerUpEvent>(OnBackdropPointerUp);
-                _backdrop.RegisterCallback<PointerCancelEvent>(OnBackdropPointerCancel);
+                _backdrop.RegisterCallback<PointerMoveEvent>(OnBackdropPointerMove, TrickleDown.TrickleDown);
+                _backdrop.RegisterCallback<PointerUpEvent>(OnBackdropPointerUp, TrickleDown.TrickleDown);
+                _backdrop.RegisterCallback<PointerCancelEvent>(OnBackdropPointerCancel, TrickleDown.TrickleDown);
+                _backdrop.RegisterCallback<PointerCaptureOutEvent>(OnBackdropPointerCaptureOut);
                 _backdrop.RegisterCallback<KeyDownEvent>(OnBackdropKeyDown);
             }
         }
@@ -491,9 +500,10 @@ namespace ZSE.Game.Runtime
 
             if (_backdrop != null)
             {
-                _backdrop.UnregisterCallback<PointerMoveEvent>(OnBackdropPointerMove);
-                _backdrop.UnregisterCallback<PointerUpEvent>(OnBackdropPointerUp);
-                _backdrop.UnregisterCallback<PointerCancelEvent>(OnBackdropPointerCancel);
+                _backdrop.UnregisterCallback<PointerMoveEvent>(OnBackdropPointerMove, TrickleDown.TrickleDown);
+                _backdrop.UnregisterCallback<PointerUpEvent>(OnBackdropPointerUp, TrickleDown.TrickleDown);
+                _backdrop.UnregisterCallback<PointerCancelEvent>(OnBackdropPointerCancel, TrickleDown.TrickleDown);
+                _backdrop.UnregisterCallback<PointerCaptureOutEvent>(OnBackdropPointerCaptureOut);
                 _backdrop.UnregisterCallback<KeyDownEvent>(OnBackdropKeyDown);
             }
         }
@@ -746,14 +756,24 @@ namespace ZSE.Game.Runtime
                         return;
                     }
 
+                    if (_dragPending)
+                    {
+                        _dragPending = false;
+                        _dragPointerId = -1;
+                        _dragSourceRow = null;
+                    }
+
                     if (!string.IsNullOrEmpty(_suppressClickInstanceId) &&
+                        _suppressClickFrame == Time.frameCount &&
                         string.Equals(_suppressClickInstanceId, capturedId, StringComparison.Ordinal))
                     {
                         _suppressClickInstanceId = string.Empty;
+                        _suppressClickFrame = -1;
                         return;
                     }
 
                     _suppressClickInstanceId = string.Empty;
+                    _suppressClickFrame = -1;
                     UiClickFeedbackRequested?.Invoke();
                     SelectItem(capturedId, capturedSec);
                 });
@@ -2051,6 +2071,8 @@ namespace ZSE.Game.Runtime
             WeaponAttachmentFlags attachments)
         {
             CancelActiveDrag();
+            _suppressClickInstanceId = string.Empty;
+            _suppressClickFrame = -1;
             _dragPending = true;
             _dragActive = false;
             _dragPointerId = pointerId;
@@ -2068,6 +2090,12 @@ namespace ZSE.Game.Runtime
         {
             if ((!_dragPending && !_dragActive) || evt.pointerId != _dragPointerId)
             {
+                return;
+            }
+
+            if ((evt.pressedButtons & 1) == 0)
+            {
+                CancelActiveDrag();
                 return;
             }
 
@@ -2093,15 +2121,16 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (_backdrop != null && _backdrop.HasPointerCapture(_dragPointerId))
+            if (evt.button != 0 && (evt.pressedButtons & 1) != 0)
             {
-                _backdrop.ReleasePointer(_dragPointerId);
+                return;
             }
 
             if (!_dragActive)
             {
                 _dragPending = false;
                 _dragPointerId = -1;
+                _dragSourceRow = null;
                 return;
             }
 
@@ -2109,11 +2138,20 @@ namespace ZSE.Game.Runtime
             UpdateDragGhostAndDropPreview(evt.position);
             bool splitHalf = (evt.ctrlKey || evt.shiftKey) && _dragQuantity >= 2;
             CommitActiveDragDrop(splitHalf);
+            evt.StopPropagation();
         }
 
         private void OnBackdropPointerCancel(PointerCancelEvent evt)
         {
             if ((_dragPending || _dragActive) && evt.pointerId == _dragPointerId)
+            {
+                CancelActiveDrag();
+            }
+        }
+
+        private void OnBackdropPointerCaptureOut(PointerCaptureOutEvent evt)
+        {
+            if (evt.target == _backdrop && _dragActive && evt.pointerId == _dragPointerId)
             {
                 CancelActiveDrag();
             }
@@ -2133,6 +2171,7 @@ namespace ZSE.Game.Runtime
             _dragPending = false;
             _dragActive = true;
             _suppressClickInstanceId = _dragInstanceId;
+            _suppressClickFrame = Time.frameCount;
 
             if (_backdrop != null && pointerId >= 0)
             {
@@ -2347,9 +2386,16 @@ namespace ZSE.Game.Runtime
 
         private void CancelActiveDrag()
         {
-            if (_backdrop != null && _dragPointerId >= 0 && _backdrop.HasPointerCapture(_dragPointerId))
+            int pointerIdToRelease = _dragPointerId;
+            _dragPending = false;
+            _dragActive = false;
+            _dragPointerId = -1;
+            _dragHoverTarget = DragTargetKind.None;
+            _dragHoverValid = false;
+
+            if (_backdrop != null && pointerIdToRelease >= 0 && _backdrop.HasPointerCapture(pointerIdToRelease))
             {
-                _backdrop.ReleasePointer(_dragPointerId);
+                _backdrop.ReleasePointer(pointerIdToRelease);
             }
 
             if (_dragSourceRow != null)
@@ -2357,12 +2403,6 @@ namespace ZSE.Game.Runtime
                 _dragSourceRow.RemoveFromClassList("inv-list-row-dragging");
                 _dragSourceRow = null;
             }
-
-            _dragPending = false;
-            _dragActive = false;
-            _dragPointerId = -1;
-            _dragHoverTarget = DragTargetKind.None;
-            _dragHoverValid = false;
 
             SetVisible(_dragGhost, false);
             ClearDropHighlights();

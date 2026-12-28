@@ -80,7 +80,7 @@
                         <ui:VisualElement name="inv-backpack-list" class="inv-item-list" />
                     </ui:ScrollView>
 
-                    <ui:Label name="inv-grid-hint" text="Klick: Auswählen / Modden · Ziehen: Ausrüsten oder zwischen Rucksack &amp; Secure verschieben" class="inv-grid-hint" />
+                    <ui:Label name="inv-grid-hint" text="Klick: Auswählen / Modden · Halten &amp; Ziehen: Ausrüsten oder zwischen Rucksack &amp; Secure verschieben" class="inv-grid-hint" />
                 </ui:VisualElement>
 
                 <!-- COLUMN 2: SECURE CONTAINER (3 ITEMS) + SURVIVAL VITALS -->

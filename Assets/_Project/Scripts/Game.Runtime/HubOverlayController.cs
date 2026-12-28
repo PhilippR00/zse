@@ -23,8 +23,6 @@ namespace ZSE.Game.Runtime
         private Label _summaryContextLabel;
         private Label _summaryOutcomeTitle;
         private Label _summaryOutcomeSubtitle;
-        private Label _summaryXpGained;
-        private Label _summaryCreditsGained;
         private Label _summaryDurationValue;
         private Label _summaryDurationSub;
         private Label _summaryLootedItemsValue;
@@ -168,8 +166,6 @@ namespace ZSE.Game.Runtime
             _summaryContextLabel = Root.Q<Label>("summary-context-label");
             _summaryOutcomeTitle = Root.Q<Label>("summary-outcome-title");
             _summaryOutcomeSubtitle = Root.Q<Label>("summary-outcome-subtitle");
-            _summaryXpGained = Root.Q<Label>("summary-xp-gained");
-            _summaryCreditsGained = Root.Q<Label>("summary-credits-gained");
             _summaryDurationValue = Root.Q<Label>("summary-duration-value");
             _summaryDurationSub = Root.Q<Label>("summary-duration-sub");
             _summaryLootedItemsValue = Root.Q<Label>("summary-looted-items-value");
@@ -342,18 +338,6 @@ namespace ZSE.Game.Runtime
                     RaidOutcome.DiedMia => "Raid-Timer abgelaufen. Ausrüstung verloren, Secure Container & XP gerettet.",
                     _ => "Mitgeführte Ausrüstung & Loot verloren. Stash, Secure Container & XP bleiben erhalten."
                 };
-            }
-
-            if (_summaryXpGained != null)
-            {
-                _summaryXpGained.text = showNightXpBonus
-                    ? string.Format(CultureInfo.InvariantCulture, "+{0} XP (inkl. +{1}% Nacht-Bonus)", summary.EarnedXp, nightBonusPct)
-                    : string.Format(CultureInfo.InvariantCulture, "+{0} XP", summary.EarnedXp);
-            }
-
-            if (_summaryCreditsGained != null)
-            {
-                _summaryCreditsGained.text = string.Format(CultureInfo.InvariantCulture, "+{0} CR", summary.EarnedCredits);
             }
 
             if (_summaryDurationValue != null)
