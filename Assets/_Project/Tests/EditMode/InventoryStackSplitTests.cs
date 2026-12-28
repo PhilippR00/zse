@@ -172,13 +172,11 @@ namespace ZSE.Tests.EditMode
             profile.RemoveUpToFromStash("loot_scrap_metal", profile.Stash.GetCount("loot_scrap_metal"));
             profile.AddToStash("loot_scrap_metal", 9); // maxStack = 5
             Assert.That(cfg.TryGetItem("loot_scrap_metal", out ItemDefinition def), Is.True);
-            Assert.That(def.MaxStack, Is.EqualTo(5));
-
-            // In weight-based list mode (Issue #112), packing 9 scrap (maxStack = 5) ignores 2D cell coordinates
-            // and cleanly creates 2 list entries (5 + 4) with zero overflow loss.
+            // Issue #182: Stackable items no longer have artificial small stack limits (UnlimitedMaxStack).
+            Assert.That(def.MaxStack, Is.EqualTo(ItemDefinition.UnlimitedMaxStack));
             Assert.That(profile.TryPackItemFromStashToLoadout("loot_scrap_metal", 9, toSecureContainer: false, targetX: 0, targetY: 0, targetRotated: false), Is.True);
             Assert.That(profile.LoadoutBackpackGrid.GetCount("loot_scrap_metal"), Is.EqualTo(9));
-            Assert.That(profile.LoadoutBackpackGrid.EntryCount, Is.EqualTo(2));
+            Assert.That(profile.LoadoutBackpackGrid.EntryCount, Is.EqualTo(1));
             Assert.That(profile.Stash.GetCount("loot_scrap_metal"), Is.EqualTo(0));
             Assert.That(profile.StashGrid.GetCount("loot_scrap_metal"), Is.EqualTo(0));
         }

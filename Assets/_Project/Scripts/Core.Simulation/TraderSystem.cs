@@ -62,10 +62,14 @@ namespace ZSE.Core.Simulation
         public string factionName = "";
         public string specialty = "";
         public string portraitKey = "";
-        public int repLevel2VolumeCredits = 400;
-        public int repLevel3VolumeCredits = 1100;
+        public int repLevel2VolumeCredits = 350;
+        public int repLevel3VolumeCredits = 850;
+        public int repLevel4VolumeCredits = 1600;
+        public int repLevel5VolumeCredits = 2500;
         public int repLevel2RequiredContracts = 1;
-        public int repLevel3RequiredContracts = 3;
+        public int repLevel3RequiredContracts = 2;
+        public int repLevel4RequiredContracts = 4;
+        public int repLevel5RequiredContracts = 6;
         public float baseSellMultiplier = 0.55f;
         public float preferredSellMultiplier = 0.72f;
         public float repLevelSellBonus = 0.05f;
@@ -121,7 +125,7 @@ namespace ZSE.Core.Simulation
             ItemId = itemId.Trim();
             BundleQuantity = bundleQuantity;
             PriceCredits = priceCredits;
-            RequiredRepLevel = Math.Clamp(requiredRepLevel, 1, 3);
+            RequiredRepLevel = Math.Clamp(requiredRepLevel, 1, TraderDefinition.MaxReputationLevel);
             RequiredCompletedContractId = string.IsNullOrWhiteSpace(requiredCompletedContractId)
                 ? string.Empty
                 : requiredCompletedContractId.Trim();
@@ -130,6 +134,8 @@ namespace ZSE.Core.Simulation
 
     public sealed class TraderDefinition
     {
+        public const int MaxReputationLevel = 5;
+
         private readonly HashSet<ItemCategory> _preferredCategories;
         private readonly HashSet<string> _preferredItemIds;
 
@@ -140,8 +146,12 @@ namespace ZSE.Core.Simulation
         public string PortraitKey { get; }
         public int RepLevel2VolumeCredits { get; }
         public int RepLevel3VolumeCredits { get; }
+        public int RepLevel4VolumeCredits { get; }
+        public int RepLevel5VolumeCredits { get; }
         public int RepLevel2RequiredContracts { get; }
         public int RepLevel3RequiredContracts { get; }
+        public int RepLevel4RequiredContracts { get; }
+        public int RepLevel5RequiredContracts { get; }
         public float BaseSellMultiplier { get; }
         public float PreferredSellMultiplier { get; }
         public float RepLevelSellBonus { get; }
@@ -162,7 +172,11 @@ namespace ZSE.Core.Simulation
             IReadOnlyList<string> preferredItemIds,
             IReadOnlyList<TraderOfferDefinition> offers,
             int repLevel2RequiredContracts = 1,
-            int repLevel3RequiredContracts = 3)
+            int repLevel3RequiredContracts = 2,
+            int repLevel4VolumeCredits = 0,
+            int repLevel5VolumeCredits = 0,
+            int repLevel4RequiredContracts = 0,
+            int repLevel5RequiredContracts = 0)
         {
             if (string.IsNullOrWhiteSpace(traderId))
             {
@@ -186,8 +200,25 @@ namespace ZSE.Core.Simulation
             PortraitKey = string.IsNullOrWhiteSpace(portraitKey) ? TraderId : portraitKey.Trim();
             RepLevel2VolumeCredits = Math.Max(50, repLevel2VolumeCredits);
             RepLevel3VolumeCredits = Math.Max(RepLevel2VolumeCredits + 100, repLevel3VolumeCredits);
+            int derivedLv4Vol = Math.Max(RepLevel3VolumeCredits + 250, (int)Math.Round(RepLevel3VolumeCredits * 1.8, MidpointRounding.AwayFromZero));
+            RepLevel4VolumeCredits = repLevel4VolumeCredits > 0
+                ? Math.Max(RepLevel3VolumeCredits + 100, repLevel4VolumeCredits)
+                : derivedLv4Vol;
+            int derivedLv5Vol = Math.Max(RepLevel4VolumeCredits + 350, (int)Math.Round(RepLevel4VolumeCredits * 1.55, MidpointRounding.AwayFromZero));
+            RepLevel5VolumeCredits = repLevel5VolumeCredits > 0
+                ? Math.Max(RepLevel4VolumeCredits + 100, repLevel5VolumeCredits)
+                : derivedLv5Vol;
+
             RepLevel2RequiredContracts = Math.Max(0, repLevel2RequiredContracts);
             RepLevel3RequiredContracts = Math.Max(RepLevel2RequiredContracts, repLevel3RequiredContracts);
+            int derivedLv4Con = Math.Max(RepLevel3RequiredContracts, 4);
+            RepLevel4RequiredContracts = repLevel4RequiredContracts > 0
+                ? Math.Max(RepLevel3RequiredContracts, repLevel4RequiredContracts)
+                : derivedLv4Con;
+            int derivedLv5Con = Math.Max(RepLevel4RequiredContracts, 6);
+            RepLevel5RequiredContracts = repLevel5RequiredContracts > 0
+                ? Math.Max(RepLevel4RequiredContracts, repLevel5RequiredContracts)
+                : derivedLv5Con;
             BaseSellMultiplier = Math.Clamp(baseSellMultiplier, 0.10f, 1.0f);
             PreferredSellMultiplier = Math.Clamp(preferredSellMultiplier, BaseSellMultiplier, 1.25f);
             RepLevelSellBonus = Math.Clamp(repLevelSellBonus, 0f, 0.25f);
@@ -230,9 +261,35 @@ namespace ZSE.Core.Simulation
             Offers = list;
         }
 
+        public int GetRequiredVolumeCreditsForLevel(int level)
+        {
+            return level switch
+            {
+                <= 1 => 0,
+                2 => RepLevel2VolumeCredits,
+                3 => RepLevel3VolumeCredits,
+                4 => RepLevel4VolumeCredits,
+                _ => RepLevel5VolumeCredits
+            };
+        }
+
+        public int GetRequiredContractsForLevel(int level)
+        {
+            return level switch
+            {
+                <= 1 => 0,
+                2 => RepLevel2RequiredContracts,
+                3 => RepLevel3RequiredContracts,
+                4 => RepLevel4RequiredContracts,
+                _ => RepLevel5RequiredContracts
+            };
+        }
+
         public int GetReputationLevel(int tradeVolumeCredits)
         {
             int vol = Math.Max(0, tradeVolumeCredits);
+            if (vol >= RepLevel5VolumeCredits) return 5;
+            if (vol >= RepLevel4VolumeCredits) return 4;
             if (vol >= RepLevel3VolumeCredits) return 3;
             if (vol >= RepLevel2VolumeCredits) return 2;
             return 1;
@@ -243,6 +300,8 @@ namespace ZSE.Core.Simulation
             int vol = Math.Max(0, progress.TradeVolumeCredits);
             int contracts = Math.Max(0, progress.CompletedContractsCount);
             int legacyFloor = Math.Clamp(progress.LegacyReputationFloor, 0, 3);
+            if (vol >= RepLevel5VolumeCredits && contracts >= RepLevel5RequiredContracts) return 5;
+            if (vol >= RepLevel4VolumeCredits && contracts >= RepLevel4RequiredContracts) return 4;
             if ((vol >= RepLevel3VolumeCredits && contracts >= RepLevel3RequiredContracts) || legacyFloor >= 3) return 3;
             if ((vol >= RepLevel2VolumeCredits && contracts >= RepLevel2RequiredContracts) || legacyFloor >= 2) return 2;
             return 1;
@@ -261,15 +320,23 @@ namespace ZSE.Core.Simulation
         public int GetNextThresholdContracts(TraderProgressSaveData progress)
         {
             int level = GetReputationLevel(progress);
-            if (level == 1) return RepLevel2RequiredContracts;
-            return RepLevel3RequiredContracts;
+            if (level >= MaxReputationLevel)
+            {
+                return RepLevel5RequiredContracts;
+            }
+
+            return GetRequiredContractsForLevel(level + 1);
         }
 
         public int GetNextThresholdCredits(TraderProgressSaveData progress)
         {
             int level = GetReputationLevel(progress);
-            if (level == 1) return RepLevel2VolumeCredits;
-            return RepLevel3VolumeCredits;
+            if (level >= MaxReputationLevel)
+            {
+                return RepLevel5VolumeCredits;
+            }
+
+            return GetRequiredVolumeCreditsForLevel(level + 1);
         }
 
         public float GetProgressToNextLevel01(TraderProgressSaveData progress)
@@ -277,34 +344,31 @@ namespace ZSE.Core.Simulation
             int vol = Math.Max(0, progress.TradeVolumeCredits);
             int contracts = Math.Max(0, progress.CompletedContractsCount);
             int level = GetReputationLevel(progress);
-            if (level >= 3)
+            if (level >= MaxReputationLevel)
             {
                 return 1f;
             }
 
-            if (level == 1)
-            {
-                float volP = Math.Clamp(vol / (float)Math.Max(1, RepLevel2VolumeCredits), 0f, 1f);
-                float conP = RepLevel2RequiredContracts <= 0
-                    ? 1f
-                    : Math.Clamp(contracts / (float)RepLevel2RequiredContracts, 0f, 1f);
-                return Math.Clamp((volP + conP) * 0.5f, 0f, 1f);
-            }
+            int prevVol = GetRequiredVolumeCreditsForLevel(level);
+            int nextVol = GetRequiredVolumeCreditsForLevel(level + 1);
+            int prevCon = GetRequiredContractsForLevel(level);
+            int nextCon = GetRequiredContractsForLevel(level + 1);
 
-            int volSpan = Math.Max(1, RepLevel3VolumeCredits - RepLevel2VolumeCredits);
-            float v2 = Math.Clamp((vol - RepLevel2VolumeCredits) / (float)volSpan, 0f, 1f);
-            int conSpan = Math.Max(1, RepLevel3RequiredContracts - RepLevel2RequiredContracts);
-            float c2 = RepLevel3RequiredContracts <= RepLevel2RequiredContracts
+            int volSpan = Math.Max(1, nextVol - prevVol);
+            float vP = Math.Clamp((vol - prevVol) / (float)volSpan, 0f, 1f);
+            float cP = nextCon <= prevCon
                 ? 1f
-                : Math.Clamp((contracts - RepLevel2RequiredContracts) / (float)conSpan, 0f, 1f);
-            return Math.Clamp((v2 + c2) * 0.5f, 0f, 1f);
+                : Math.Clamp((contracts - prevCon) / (float)Math.Max(1, nextCon - prevCon), 0f, 1f);
+            return Math.Clamp((vP + cP) * 0.5f, 0f, 1f);
         }
 
         public string GetReputationTierLabelDe(int repLevel)
         {
             return repLevel switch
             {
-                >= 3 => "VERTRAUT",
+                >= 5 => "VERBÜNDET",
+                4 => "LOYAL",
+                3 => "VERTRAUT",
                 2 => "BEKANNT",
                 _ => "NEUTRAL"
             };
@@ -313,27 +377,23 @@ namespace ZSE.Core.Simulation
         public int GetNextThresholdCredits(int tradeVolumeCredits)
         {
             int level = GetReputationLevel(tradeVolumeCredits);
-            if (level == 1) return RepLevel2VolumeCredits;
-            if (level == 2) return RepLevel3VolumeCredits;
-            return RepLevel3VolumeCredits;
+            if (level >= MaxReputationLevel) return RepLevel5VolumeCredits;
+            return GetRequiredVolumeCreditsForLevel(level + 1);
         }
 
         public float GetProgressToNextLevel01(int tradeVolumeCredits)
         {
             int vol = Math.Max(0, tradeVolumeCredits);
             int level = GetReputationLevel(vol);
-            if (level >= 3)
+            if (level >= MaxReputationLevel)
             {
                 return 1f;
             }
 
-            if (level == 1)
-            {
-                return Math.Clamp(vol / (float)Math.Max(1, RepLevel2VolumeCredits), 0f, 1f);
-            }
-
-            int span = Math.Max(1, RepLevel3VolumeCredits - RepLevel2VolumeCredits);
-            return Math.Clamp((vol - RepLevel2VolumeCredits) / (float)span, 0f, 1f);
+            int prevVol = GetRequiredVolumeCreditsForLevel(level);
+            int nextVol = GetRequiredVolumeCreditsForLevel(level + 1);
+            int span = Math.Max(1, nextVol - prevVol);
+            return Math.Clamp((vol - prevVol) / (float)span, 0f, 1f);
         }
 
         public bool PrefersItem(ItemDefinition item)
@@ -350,7 +410,7 @@ namespace ZSE.Core.Simulation
             }
 
             float baseMult = PrefersItem(item) ? PreferredSellMultiplier : BaseSellMultiplier;
-            int clampedRep = Math.Clamp(repLevel, 1, 3);
+            int clampedRep = Math.Clamp(repLevel, 1, MaxReputationLevel);
             float effectiveMult = baseMult + ((clampedRep - 1) * RepLevelSellBonus);
             int price = (int)Math.Round(item.ValueCredits * effectiveMult, MidpointRounding.AwayFromZero);
             return Math.Max(1, price);
@@ -481,7 +541,11 @@ namespace ZSE.Core.Simulation
                         raw.preferredItemIds,
                         offers,
                         raw.repLevel2RequiredContracts,
-                        raw.repLevel3RequiredContracts));
+                        raw.repLevel3RequiredContracts,
+                        raw.repLevel4VolumeCredits,
+                        raw.repLevel5VolumeCredits,
+                        raw.repLevel4RequiredContracts,
+                        raw.repLevel5RequiredContracts));
                 }
             }
 
@@ -501,10 +565,14 @@ namespace ZSE.Core.Simulation
                         factionName = "ZIVIL-SANITÄTSDIENST",
                         specialty = "Gegenmittel · Feldmedizin · Proviant",
                         portraitKey = "medic",
-                        repLevel2VolumeCredits = 350,
-                        repLevel3VolumeCredits = 950,
+                        repLevel2VolumeCredits = 300,
+                        repLevel3VolumeCredits = 750,
+                        repLevel4VolumeCredits = 1400,
+                        repLevel5VolumeCredits = 2200,
                         repLevel2RequiredContracts = 1,
-                        repLevel3RequiredContracts = 3,
+                        repLevel3RequiredContracts = 2,
+                        repLevel4RequiredContracts = 4,
+                        repLevel5RequiredContracts = 6,
                         baseSellMultiplier = 0.55f,
                         preferredSellMultiplier = 0.72f,
                         repLevelSellBonus = 0.05f,
@@ -515,10 +583,10 @@ namespace ZSE.Core.Simulation
                             new TraderOfferData { offerId = "medic_bandage", itemId = "med_bandage", bundleQuantity = 1, priceCredits = 45, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "medic_water", itemId = "loot_water_bottle", bundleQuantity = 1, priceCredits = 55, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "medic_food", itemId = "loot_canned_food", bundleQuantity = 1, priceCredits = 65, requiredRepLevel = 1 },
-                            new TraderOfferData { offerId = "medic_medkit", itemId = "loot_med_kit", bundleQuantity = 1, priceCredits = 115, requiredRepLevel = 2 },
                             new TraderOfferData { offerId = "medic_supplies", itemId = "loot_med_supplies", bundleQuantity = 1, priceCredits = 95, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "medic_antidote", itemId = "med_antidote", bundleQuantity = 1, priceCredits = 290, requiredRepLevel = 3 },
-                            new TraderOfferData { offerId = "medic_serum_bundle", itemId = "med_antidote", bundleQuantity = 2, priceCredits = 420, requiredRepLevel = 3, requiredCompletedContractId = "contract_medic_06" }
+                            new TraderOfferData { offerId = "medic_medkit", itemId = "loot_med_kit", bundleQuantity = 1, priceCredits = 115, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "medic_antidote", itemId = "med_antidote", bundleQuantity = 1, priceCredits = 290, requiredRepLevel = 4 },
+                            new TraderOfferData { offerId = "medic_serum_bundle", itemId = "med_antidote", bundleQuantity = 2, priceCredits = 420, requiredRepLevel = 5, requiredCompletedContractId = "contract_medic_06" }
                         }
                     },
                     new TraderDefinitionData
@@ -528,10 +596,14 @@ namespace ZSE.Core.Simulation
                         factionName = "FREIE WERKSTÄTTEN",
                         specialty = "Technik · Ersatzteile · Fahrzeug-Komponenten",
                         portraitKey = "tech",
-                        repLevel2VolumeCredits = 400,
-                        repLevel3VolumeCredits = 1050,
+                        repLevel2VolumeCredits = 350,
+                        repLevel3VolumeCredits = 850,
+                        repLevel4VolumeCredits = 1600,
+                        repLevel5VolumeCredits = 2500,
                         repLevel2RequiredContracts = 1,
-                        repLevel3RequiredContracts = 3,
+                        repLevel3RequiredContracts = 2,
+                        repLevel4RequiredContracts = 4,
+                        repLevel5RequiredContracts = 6,
                         baseSellMultiplier = 0.55f,
                         preferredSellMultiplier = 0.74f,
                         repLevelSellBonus = 0.05f,
@@ -551,21 +623,21 @@ namespace ZSE.Core.Simulation
                         {
                             new TraderOfferData { offerId = "tech_scrap_bundle", itemId = "loot_scrap_metal", bundleQuantity = 2, priceCredits = 95, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "tech_crowbar", itemId = "melee_crowbar", bundleQuantity = 1, priceCredits = 80, requiredRepLevel = 1 },
-                            new TraderOfferData { offerId = "tech_pipe_wrench", itemId = "melee_pipe_wrench", bundleQuantity = 1, priceCredits = 175, requiredRepLevel = 1 },
-                            new TraderOfferData { offerId = "tech_baseball_bat", itemId = "melee_baseball_bat", bundleQuantity = 1, priceCredits = 165, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "tech_mod_taclight", itemId = "mod_tactical_light", bundleQuantity = 1, priceCredits = 175, requiredRepLevel = 1 },
-                            new TraderOfferData { offerId = "tech_mod_quickmag", itemId = "mod_quick_mag", bundleQuantity = 1, priceCredits = 260, requiredRepLevel = 1 },
-                            new TraderOfferData { offerId = "tech_mod_lasersight", itemId = "mod_laser_sight", bundleQuantity = 1, priceCredits = 320, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "tech_pipe_wrench", itemId = "melee_pipe_wrench", bundleQuantity = 1, priceCredits = 175, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "tech_baseball_bat", itemId = "melee_baseball_bat", bundleQuantity = 1, priceCredits = 165, requiredRepLevel = 2 },
                             new TraderOfferData { offerId = "tech_electronics", itemId = "loot_electronics", bundleQuantity = 1, priceCredits = 145, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "tech_mod_reddot", itemId = "mod_red_dot", bundleQuantity = 1, priceCredits = 290, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "tech_mod_vertgrip", itemId = "mod_vertical_grip", bundleQuantity = 1, priceCredits = 290, requiredRepLevel = 2 },
                             new TraderOfferData { offerId = "tech_ammo_12", itemId = "ammo_9mm", bundleQuantity = 12, priceCredits = 85, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "tech_ammo_762_10", itemId = "ammo_762", bundleQuantity = 10, priceCredits = 195, requiredRepLevel = 2 },
                             new TraderOfferData { offerId = "tech_fuel_canister", itemId = "loot_fuel_canister", bundleQuantity = 1, priceCredits = 320, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "tech_mod_suppressor", itemId = "mod_suppressor", bundleQuantity = 1, priceCredits = 360, requiredRepLevel = 3 },
-                            new TraderOfferData { offerId = "tech_sledgehammer", itemId = "melee_sledgehammer", bundleQuantity = 1, priceCredits = 390, requiredRepLevel = 3 },
-                            new TraderOfferData { offerId = "tech_vehicle_parts", itemId = "loot_vehicle_parts", bundleQuantity = 1, priceCredits = 420, requiredRepLevel = 3 },
-                            new TraderOfferData { offerId = "tech_fuel_bundle", itemId = "loot_fuel_canister", bundleQuantity = 2, priceCredits = 480, requiredRepLevel = 3, requiredCompletedContractId = "contract_tech_06" }
+                            new TraderOfferData { offerId = "tech_mod_quickmag", itemId = "mod_quick_mag", bundleQuantity = 1, priceCredits = 260, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "tech_mod_lasersight", itemId = "mod_laser_sight", bundleQuantity = 1, priceCredits = 320, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "tech_ammo_762_10", itemId = "ammo_762", bundleQuantity = 10, priceCredits = 195, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "tech_mod_reddot", itemId = "mod_red_dot", bundleQuantity = 1, priceCredits = 290, requiredRepLevel = 4 },
+                            new TraderOfferData { offerId = "tech_mod_vertgrip", itemId = "mod_vertical_grip", bundleQuantity = 1, priceCredits = 290, requiredRepLevel = 4 },
+                            new TraderOfferData { offerId = "tech_vehicle_parts", itemId = "loot_vehicle_parts", bundleQuantity = 1, priceCredits = 420, requiredRepLevel = 4 },
+                            new TraderOfferData { offerId = "tech_mod_suppressor", itemId = "mod_suppressor", bundleQuantity = 1, priceCredits = 360, requiredRepLevel = 5 },
+                            new TraderOfferData { offerId = "tech_sledgehammer", itemId = "melee_sledgehammer", bundleQuantity = 1, priceCredits = 390, requiredRepLevel = 5 },
+                            new TraderOfferData { offerId = "tech_fuel_bundle", itemId = "loot_fuel_canister", bundleQuantity = 2, priceCredits = 480, requiredRepLevel = 5, requiredCompletedContractId = "contract_tech_06" }
                         }
                     },
                     new TraderDefinitionData
@@ -575,10 +647,14 @@ namespace ZSE.Core.Simulation
                         factionName = "ZIVILSCHUTZ-KOMMANDO",
                         specialty = "Waffen · Kaliber 9mm/12G/5.56/7.62/.308 · Mods",
                         portraitKey = "quartermaster",
-                        repLevel2VolumeCredits = 400,
-                        repLevel3VolumeCredits = 1100,
+                        repLevel2VolumeCredits = 350,
+                        repLevel3VolumeCredits = 850,
+                        repLevel4VolumeCredits = 1600,
+                        repLevel5VolumeCredits = 2600,
                         repLevel2RequiredContracts = 1,
-                        repLevel3RequiredContracts = 3,
+                        repLevel3RequiredContracts = 2,
+                        repLevel4RequiredContracts = 4,
+                        repLevel5RequiredContracts = 6,
                         baseSellMultiplier = 0.55f,
                         preferredSellMultiplier = 0.70f,
                         repLevelSellBonus = 0.05f,
@@ -587,34 +663,34 @@ namespace ZSE.Core.Simulation
                         offers = new List<TraderOfferData>
                         {
                             new TraderOfferData { offerId = "qm_ammo_12", itemId = "ammo_9mm", bundleQuantity = 12, priceCredits = 80, requiredRepLevel = 1 },
-                            new TraderOfferData { offerId = "qm_ammo_12g_8", itemId = "ammo_12g", bundleQuantity = 8, priceCredits = 115, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "qm_crowbar", itemId = "melee_crowbar", bundleQuantity = 1, priceCredits = 75, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "qm_combat_knife", itemId = "melee_combat_knife", bundleQuantity = 1, priceCredits = 135, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "qm_police_baton", itemId = "melee_police_baton", bundleQuantity = 1, priceCredits = 145, requiredRepLevel = 1 },
-                            new TraderOfferData { offerId = "qm_baseball_bat", itemId = "melee_baseball_bat", bundleQuantity = 1, priceCredits = 160, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "qm_food", itemId = "loot_canned_food", bundleQuantity = 1, priceCredits = 65, requiredRepLevel = 1 },
-                            new TraderOfferData { offerId = "qm_mod_muzzle_brake", itemId = "mod_muzzle_brake", bundleQuantity = 1, priceCredits = 295, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "qm_pistol", itemId = "gun_pistol_9mm", bundleQuantity = 1, priceCredits = 265, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "qm_machete", itemId = "melee_machete", bundleQuantity = 1, priceCredits = 195, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "qm_fire_axe", itemId = "melee_fire_axe", bundleQuantity = 1, priceCredits = 240, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "qm_smg_9mm", itemId = "gun_smg_9mm", bundleQuantity = 1, priceCredits = 460, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "qm_shotgun_12g", itemId = "gun_shotgun_12g", bundleQuantity = 1, priceCredits = 520, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "qm_dmr_sks", itemId = "gun_dmr_sks", bundleQuantity = 1, priceCredits = 890, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "qm_baseball_bat", itemId = "melee_baseball_bat", bundleQuantity = 1, priceCredits = 160, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "qm_ammo_12g_8", itemId = "ammo_12g", bundleQuantity = 8, priceCredits = 115, requiredRepLevel = 2 },
                             new TraderOfferData { offerId = "qm_ammo_24", itemId = "ammo_9mm", bundleQuantity = 24, priceCredits = 150, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "qm_ammo_556_12", itemId = "ammo_556", bundleQuantity = 12, priceCredits = 165, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "qm_ammo_762_10", itemId = "ammo_762", bundleQuantity = 10, priceCredits = 190, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "qm_mod_extmag", itemId = "mod_extended_mag", bundleQuantity = 1, priceCredits = 260, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "qm_mod_suppressor", itemId = "mod_suppressor", bundleQuantity = 1, priceCredits = 350, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "qm_mod_scope_3x", itemId = "mod_scope_3x", bundleQuantity = 1, priceCredits = 460, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "qm_mod_bipod", itemId = "mod_bipod", bundleQuantity = 1, priceCredits = 380, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "qm_mod_tactical_stock", itemId = "mod_tactical_stock", bundleQuantity = 1, priceCredits = 355, requiredRepLevel = 2 },
-                            new TraderOfferData { offerId = "qm_carbine_556", itemId = "gun_carbine_556", bundleQuantity = 1, priceCredits = 780, requiredRepLevel = 3 },
-                            new TraderOfferData { offerId = "qm_sniper_308", itemId = "gun_sniper_308", bundleQuantity = 1, priceCredits = 1420, requiredRepLevel = 3 },
-                            new TraderOfferData { offerId = "qm_ammo_308_10", itemId = "ammo_308", bundleQuantity = 10, priceCredits = 340, requiredRepLevel = 3 },
-                            new TraderOfferData { offerId = "qm_mod_scope_6x", itemId = "mod_scope_6x", bundleQuantity = 1, priceCredits = 660, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "qm_mod_muzzle_brake", itemId = "mod_muzzle_brake", bundleQuantity = 1, priceCredits = 295, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "qm_machete", itemId = "melee_machete", bundleQuantity = 1, priceCredits = 195, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "qm_fire_axe", itemId = "melee_fire_axe", bundleQuantity = 1, priceCredits = 240, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "qm_smg_9mm", itemId = "gun_smg_9mm", bundleQuantity = 1, priceCredits = 460, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "qm_shotgun_12g", itemId = "gun_shotgun_12g", bundleQuantity = 1, priceCredits = 520, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "qm_mod_extmag", itemId = "mod_extended_mag", bundleQuantity = 1, priceCredits = 260, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "qm_mod_tactical_stock", itemId = "mod_tactical_stock", bundleQuantity = 1, priceCredits = 355, requiredRepLevel = 3 },
                             new TraderOfferData { offerId = "qm_medkit", itemId = "loot_med_kit", bundleQuantity = 1, priceCredits = 110, requiredRepLevel = 3 },
-                            new TraderOfferData { offerId = "qm_antidote", itemId = "med_antidote", bundleQuantity = 1, priceCredits = 300, requiredRepLevel = 3 },
-                            new TraderOfferData { offerId = "qm_sniper_ammo_pack", itemId = "ammo_308", bundleQuantity = 20, priceCredits = 520, requiredRepLevel = 3, requiredCompletedContractId = "contract_qm_06" }
+                            new TraderOfferData { offerId = "qm_carbine_556", itemId = "gun_carbine_556", bundleQuantity = 1, priceCredits = 780, requiredRepLevel = 4 },
+                            new TraderOfferData { offerId = "qm_dmr_sks", itemId = "gun_dmr_sks", bundleQuantity = 1, priceCredits = 890, requiredRepLevel = 4 },
+                            new TraderOfferData { offerId = "qm_ammo_556_12", itemId = "ammo_556", bundleQuantity = 12, priceCredits = 165, requiredRepLevel = 4 },
+                            new TraderOfferData { offerId = "qm_ammo_762_10", itemId = "ammo_762", bundleQuantity = 10, priceCredits = 190, requiredRepLevel = 4 },
+                            new TraderOfferData { offerId = "qm_mod_suppressor", itemId = "mod_suppressor", bundleQuantity = 1, priceCredits = 350, requiredRepLevel = 4 },
+                            new TraderOfferData { offerId = "qm_mod_scope_3x", itemId = "mod_scope_3x", bundleQuantity = 1, priceCredits = 460, requiredRepLevel = 4 },
+                            new TraderOfferData { offerId = "qm_mod_bipod", itemId = "mod_bipod", bundleQuantity = 1, priceCredits = 380, requiredRepLevel = 4 },
+                            new TraderOfferData { offerId = "qm_antidote", itemId = "med_antidote", bundleQuantity = 1, priceCredits = 300, requiredRepLevel = 4 },
+                            new TraderOfferData { offerId = "qm_sniper_308", itemId = "gun_sniper_308", bundleQuantity = 1, priceCredits = 1420, requiredRepLevel = 5 },
+                            new TraderOfferData { offerId = "qm_ammo_308_10", itemId = "ammo_308", bundleQuantity = 10, priceCredits = 340, requiredRepLevel = 5 },
+                            new TraderOfferData { offerId = "qm_mod_scope_6x", itemId = "mod_scope_6x", bundleQuantity = 1, priceCredits = 660, requiredRepLevel = 5 },
+                            new TraderOfferData { offerId = "qm_sniper_ammo_pack", itemId = "ammo_308", bundleQuantity = 20, priceCredits = 520, requiredRepLevel = 5, requiredCompletedContractId = "contract_qm_06" }
                         }
                     }
                 }
@@ -679,7 +755,7 @@ namespace ZSE.Core.Simulation
     }
 
     /// <summary>
-    /// Pure deterministic trading service with reputation level progression (1-3)
+    /// Pure deterministic trading service with reputation level progression (1-5)
     /// and atomic StashGrid / Credits verification. Zero UnityEngine dependencies.
     /// </summary>
     public static class TraderService
@@ -746,8 +822,8 @@ namespace ZSE.Core.Simulation
             int repLevel = trader.GetReputationLevel(progress);
             if (repLevel < offer.RequiredRepLevel)
             {
-                int reqVol = offer.RequiredRepLevel >= 3 ? trader.RepLevel3VolumeCredits : trader.RepLevel2VolumeCredits;
-                int reqCon = offer.RequiredRepLevel >= 3 ? trader.RepLevel3RequiredContracts : trader.RepLevel2RequiredContracts;
+                int reqVol = trader.GetRequiredVolumeCreditsForLevel(offer.RequiredRepLevel);
+                int reqCon = trader.GetRequiredContractsForLevel(offer.RequiredRepLevel);
                 int missingCon = Math.Max(0, reqCon - progress.CompletedContractsCount);
                 bool hasVol = progress.TradeVolumeCredits >= reqVol;
                 bool hasCon = progress.CompletedContractsCount >= reqCon;

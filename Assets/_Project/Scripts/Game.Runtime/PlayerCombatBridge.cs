@@ -161,8 +161,12 @@ namespace ZSE.Game.Runtime
             ? _combatState.GetWeaponStatsSnapshot(ActiveWeaponSlot.Firearm)
             : WeaponStatsSnapshot.FromCombatConfig(_config ?? CombatAndNoiseConfig.Default(), ActiveWeaponSlot.Firearm);
 
-        public WeaponStatsSnapshot ActiveWeaponStats => _combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Firearm
-            ? ActiveFirearmStats
+        public WeaponStatsSnapshot ActiveWeaponStats => _combatState != null
+            ? (_combatState.ActiveSlot == ActiveWeaponSlot.Firearm
+                ? ActiveFirearmStats
+                : (_combatState.ActiveSlot == ActiveWeaponSlot.Unarmed
+                    ? _combatState.GetWeaponStatsSnapshot(ActiveWeaponSlot.Unarmed)
+                    : ActiveMeleeStats))
             : ActiveMeleeStats;
 
         public WeaponFireMode ActiveFireMode => _combatState != null ? _combatState.ActiveFireMode : WeaponFireMode.Semi;
@@ -838,6 +842,125 @@ namespace ZSE.Game.Runtime
             SyncWeaponVisuals();
         }
 
+        public void SwapWeaponInLoadoutSlot(
+            ActiveRaidLoadout loadout,
+            int slotIndex,
+            bool switchToSwappedSlot = true)
+        {
+            EnsureInitialized();
+            if (loadout == null)
+            {
+                return;
+            }
+
+            _combatState.SwapWeaponInLoadoutSlot(loadout, slotIndex, _weaponCatalog, switchToSwappedSlot);
+            _weaponMotionState.Reset();
+            _clientBurstShotsRemaining = 0;
+            _clientAutoFireCooldown = 0f;
+            _hasPendingClientFireMode = false;
+            _adsBlend01 = 0f;
+            _isAdsActive = false;
+            SyncWeaponVisuals();
+        }
+
+        /// <summary>
+        /// Issue #199: Switches to general weapon slot 0 (Slot 1), 1 (Slot 2), or 2 (Unarmed/Fists).
+        /// </summary>
+        public bool RequestSwitchWeaponSlot(int slotIndex, bool animateDraw = false)
+        {
+            EnsureInitialized();
+            int prevIdx = _combatState.ActiveSlotIndex;
+            ActiveWeaponSlot previousSlot = _combatState.ActiveSlot;
+            if (!IsAuthority)
+            {
+                RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
+                if (netAuth != null && netAuth.IsSpawned && _combatState.SwitchToLoadoutSlot(slotIndex))
+                {
+                    byte rpcSlot = (byte)(slotIndex == 2 ? 2 : (_combatState.ActiveSlot == ActiveWeaponSlot.Firearm ? 1 : 0));
+                    netAuth.RequestClientWeaponSwitchServerRpc(rpcSlot);
+                    _hasPendingClientWeaponSwitch = true;
+                    _pendingClientWeaponSlot = _combatState.ActiveSlot;
+                    _pendingClientWeaponSwitchDeadline = Time.unscaledTime + 0.45f;
+                    _clientBurstShotsRemaining = 0;
+                    _clientAutoFireCooldown = 0f;
+                    if (_combatState.ActiveSlot != ActiveWeaponSlot.Firearm)
+                    {
+                        _adsBlend01 = 0f;
+                        _isAdsActive = false;
+                        _adsToggleActive = false;
+                    }
+
+                    if (animateDraw && prevIdx != _combatState.ActiveSlotIndex)
+                    {
+                        BeginWeaponSwitchAnimation(previousSlot, _combatState.ActiveSlot);
+                        WeaponStateChanged?.Invoke();
+                    }
+                    else
+                    {
+                        _weaponMotionState.Reset();
+                        SyncWeaponVisuals();
+                    }
+
+                    return true;
+                }
+
+                return false;
+            }
+
+            if (!_combatState.SwitchToLoadoutSlot(slotIndex))
+            {
+                return false;
+            }
+
+            if (_combatState.ActiveSlot != ActiveWeaponSlot.Firearm)
+            {
+                _adsBlend01 = 0f;
+                _isAdsActive = false;
+                _adsToggleActive = false;
+            }
+
+            if (animateDraw && prevIdx != _combatState.ActiveSlotIndex)
+            {
+                BeginWeaponSwitchAnimation(previousSlot, _combatState.ActiveSlot);
+                WeaponStateChanged?.Invoke();
+            }
+            else
+            {
+                _weaponMotionState.Reset();
+                SyncWeaponVisuals();
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Issue #199: Cycles through equipped weapons (Slot 1 / Slot 2) and automatically includes Fists
+        /// when no melee weapon is equipped (e.g. 2 firearms).
+        /// </summary>
+        public bool RequestCycleWeaponSlot(int delta, bool animateDraw = true)
+        {
+            EnsureInitialized();
+            if (_combatState == null || _combatState.IsDead || delta == 0)
+            {
+                return false;
+            }
+
+            var available = new List<int>(3);
+            if (_combatState.HasSlot1Weapon) available.Add(0);
+            if (_combatState.HasSlot2Weapon) available.Add(1);
+            if (_combatState.HasUnarmedFistsFallback || available.Count == 0) available.Add(2);
+            if (available.Count <= 1)
+            {
+                return RequestSwitchWeaponSlot(available[0], animateDraw);
+            }
+
+            int curIdx = available.IndexOf(_combatState.ActiveSlotIndex);
+            if (curIdx < 0) curIdx = 0;
+            int step = delta > 0 ? 1 : -1;
+            int nextSlot = available[(curIdx + step + available.Count) % available.Count];
+            return RequestSwitchWeaponSlot(nextSlot, animateDraw);
+        }
+
         /// <summary>
         /// Issue #111: Forces full 3D attachment, ADS sight-pivot, VerticalGrip-IK, muzzle tip,
         /// tactical light, and HUD refresh after attaching/detaching/swapping a mod on the active firearm
@@ -1157,7 +1280,9 @@ namespace ZSE.Game.Runtime
                 RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
                 if (netAuth != null && netAuth.IsSpawned)
                 {
-                    byte slotIdx = slot == ActiveWeaponSlot.Firearm ? (byte)1 : (byte)0;
+                    byte slotIdx = slot == ActiveWeaponSlot.Firearm
+                        ? (byte)1
+                        : (slot == ActiveWeaponSlot.Unarmed ? (byte)2 : (byte)0);
                     netAuth.RequestClientWeaponSwitchServerRpc(slotIdx);
                     if (_combatState.SwitchWeapon(slot))
                     {
@@ -1477,7 +1602,9 @@ namespace ZSE.Game.Runtime
                     }
 
                     Vector3 clientOrigin = ResolveAttackOriginWorldPosition();
-                    byte slotIdx = _combatState.ActiveSlot == ActiveWeaponSlot.Firearm ? (byte)1 : (byte)0;
+                    byte slotIdx = _combatState.ActiveSlot == ActiveWeaponSlot.Firearm
+                        ? (byte)1
+                        : (_combatState.ActiveSlot == ActiveWeaponSlot.Unarmed ? (byte)2 : (byte)0);
                     netAuth.RequestClientAttackServerRpc(clientOrigin, clientDir, slotIdx);
                     return new AttackAttemptResult(true, _combatState.ActiveSlot, 0, ActiveWeaponStats.RangeMeters, default, AttackFailureReason.None);
                 }
@@ -1532,9 +1659,12 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                _activeMeleeSwingDuration = ResolveMeleeSwingDuration(ActiveMeleeStats.WeaponId);
+                bool isUnarmed = _combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Unarmed;
+                _activeMeleeSwingDuration = isUnarmed
+                    ? 0.28f
+                    : ResolveMeleeSwingDuration(ActiveMeleeStats.WeaponId);
                 _meleeSwingTimer = _activeMeleeSwingDuration;
-                if (_combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Unarmed)
+                if (isUnarmed)
                 {
                     _unarmedPunchActiveLeft = _unarmedPunchNextLeft;
                     _unarmedPunchNextLeft = !_unarmedPunchNextLeft;
@@ -1833,7 +1963,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            loadout.SyncAmmoCount(targetAmmo, _combatState.TotalAmmo);
+            loadout.SyncAmmoCount(targetAmmo, _combatState.GetTotalAmmoForCaliber(targetAmmo));
         }
 
         public void SyncReserveAmmoFromLoadout(ActiveRaidLoadout loadout, string ammoItemId)
@@ -2816,7 +2946,7 @@ namespace ZSE.Game.Runtime
             GameObject activeFirearmGo = ActiveFirearmViewModel;
             if (activeFirearmGo != null && (firearmModelReloaded || _mountedAttachmentFlags != targetAttachments))
             {
-                MountAttachmentsOnFirearm(activeFirearmGo.transform, targetAttachments);
+                MountAttachmentsOnFirearm(activeFirearmGo.transform, firearmId, targetAttachments);
                 _mountedAttachmentFlags = targetAttachments;
             }
 
@@ -2824,10 +2954,17 @@ namespace ZSE.Game.Runtime
             RecomputeAdsPivotLocalPos(activeFirearmGo, targetAttachments);
         }
 
-        private void MountAttachmentsOnFirearm(Transform firearmRoot, WeaponAttachmentFlags attachments)
+        private void MountAttachmentsOnFirearm(Transform firearmRoot, string weaponId, WeaponAttachmentFlags attachments)
         {
             ClearMountedAttachments();
-            if (firearmRoot == null || attachments == WeaponAttachmentFlags.None)
+            if (firearmRoot == null)
+            {
+                return;
+            }
+
+            WeaponVisualCatalog visualCatalog = WeaponVisualCatalog.Shared;
+            visualCatalog.SyncStandardMagazineVisibility(firearmRoot, weaponId, attachments);
+            if (attachments == WeaponAttachmentFlags.None)
             {
                 return;
             }
@@ -2841,39 +2978,25 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                if (!_attachmentPrefabOverrides.ContainsKey(flag) &&
-                    WeaponVisualCatalog.Shared.TryGetAttachment(flag, out AttachmentVisualEntry visual) &&
-                    (string.IsNullOrWhiteSpace(visual.ResourcePath) || string.IsNullOrWhiteSpace(visual.MountAnchorName)))
+                GameObject modInst = visualCatalog.MountAttachmentOnWeapon(
+                    firearmRoot,
+                    weaponId,
+                    flag,
+                    ResolveCustomAttachmentOverride,
+                    "Mounted_");
+                if (modInst == null)
                 {
                     continue;
                 }
 
-                string anchorName = GetAnchorNameForFlag(flag);
-                if (string.IsNullOrWhiteSpace(anchorName))
-                {
-                    continue;
-                }
-
-                Transform anchor = FindDescendantByName(firearmRoot, anchorName);
-                if (anchor == null)
-                {
-                    continue;
-                }
-
-                GameObject modPrefab = ResolveAttachmentPrefab(flag);
-                if (modPrefab == null)
-                {
-                    continue;
-                }
-
-                GameObject modInst = Instantiate(modPrefab, anchor, false);
-                modInst.name = $"Mounted_{flag}";
-                modInst.transform.localPosition = Vector3.zero;
-                modInst.transform.localRotation = Quaternion.identity;
-                modInst.transform.localScale = Vector3.one;
                 StripCollidersAndLights(modInst);
                 _mountedModsByFlag[flag] = modInst;
             }
+        }
+
+        private GameObject ResolveCustomAttachmentOverride(WeaponAttachmentFlags flag)
+        {
+            return _attachmentPrefabOverrides.TryGetValue(flag, out GameObject custom) ? custom : null;
         }
 
         private void ClearMountedAttachments()

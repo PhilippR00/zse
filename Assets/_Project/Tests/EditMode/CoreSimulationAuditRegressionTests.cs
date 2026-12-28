@@ -69,16 +69,16 @@ namespace ZSE.Tests.EditMode
             profile.StashGrid.Clear();
 
             Assert.That(profile.Stash.TryAdd("med_bandage", 1), Is.True);
+            Assert.That(profile.StashGrid.IsUnlimitedList, Is.True);
             Assert.That(profile.StashGrid.TryPlaceNew("med_bandage", 1, 7, 8, false, cfg, out GridItemPlacement manual), Is.True);
 
-            // Add another item only to legacy Stash, then reconcile -> manual placement at (7,8) must survive!
+            // Add another item only to legacy Stash, then reconcile -> existing placement survives in unlimited list!
             Assert.That(profile.Stash.TryAdd("loot_scrap_metal", 2), Is.True);
             profile.ReconcileStashGridWithLegacyContainer();
 
             GridItemPlacement preserved = profile.StashGrid.FindByInstanceId(manual.InstanceId);
             Assert.That(preserved, Is.Not.Null);
-            Assert.That(preserved.X, Is.EqualTo(7));
-            Assert.That(preserved.Y, Is.EqualTo(8));
+            Assert.That(preserved.Quantity, Is.EqualTo(1));
             Assert.That(profile.StashGrid.GetCount("loot_scrap_metal"), Is.EqualTo(2));
         }
 

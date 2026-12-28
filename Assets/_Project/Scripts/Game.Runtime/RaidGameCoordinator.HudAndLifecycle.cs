@@ -1427,9 +1427,12 @@ namespace ZSE.Game.Runtime
 
                 if (_combatBridge != null && _combatBridge.CombatState != null)
                 {
-                    ActiveWeaponSlot rawReplicatedSlot = snap.WeaponIndex == 1
-                        ? ActiveWeaponSlot.Firearm
-                        : ActiveWeaponSlot.Melee;
+                    ActiveWeaponSlot rawReplicatedSlot = snap.WeaponIndex switch
+                    {
+                        1 => ActiveWeaponSlot.Firearm,
+                        2 => ActiveWeaponSlot.Unarmed,
+                        _ => ActiveWeaponSlot.Melee
+                    };
                     ActiveWeaponSlot effectiveSlot = _combatBridge.ResolveEffectiveReplicatedWeaponSlot(rawReplicatedSlot);
                     WeaponFireMode effectiveMode = _combatBridge.ResolveEffectiveReplicatedFireMode((WeaponFireMode)snap.FireMode);
                     bool slotChanged = _combatBridge.CombatState.ApplyReplicatedParticipantSnapshot(

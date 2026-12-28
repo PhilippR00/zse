@@ -71,19 +71,11 @@ namespace ZSE.Core.Simulation.Tests
             combat.ResetFromRaidLoadout(loadout, "ammo_762", WeaponCatalogConfig.Default());
             Assert.That(combat.SwitchWeapon(ActiveWeaponSlot.Firearm), Is.True);
 
-            // ammo_762 has maxStack 40, so 50 rounds in Secure Container live as two stacks (40 + 10).
+            // Issue #182: All 50 ammo_762 rounds fit in a single unlimited stack in Secure Container.
             GridItemPlacement firstStack = FindPlacement(loadout.SecureGrid, "ammo_762");
             Assert.That(firstStack, Is.Not.Null);
+            Assert.That(firstStack.Quantity, Is.EqualTo(50));
             Assert.That(loadout.TryTransferBetweenGrids(firstStack.InstanceId, fromSecureContainer: true), Is.True);
-
-            combat.SyncAmmoFromBackpackCount(loadout.BackpackGrid.GetCount("ammo_762"));
-            Assert.That(combat.AmmoInMagazine, Is.EqualTo(0));
-            Assert.That(combat.AmmoInReserve, Is.EqualTo(40));
-            Assert.That(loadout.SecureGrid.GetCount("ammo_762"), Is.EqualTo(10));
-
-            GridItemPlacement secondStack = FindPlacement(loadout.SecureGrid, "ammo_762");
-            Assert.That(secondStack, Is.Not.Null);
-            Assert.That(loadout.TryTransferBetweenGrids(secondStack.InstanceId, fromSecureContainer: true), Is.True);
 
             combat.SyncAmmoFromBackpackCount(loadout.BackpackGrid.GetCount("ammo_762"));
             Assert.That(combat.AmmoInMagazine, Is.EqualTo(0));

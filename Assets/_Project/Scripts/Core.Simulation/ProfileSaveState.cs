@@ -329,7 +329,7 @@ namespace ZSE.Core.Simulation
             string isoNow = FormatUtcTimestamp(utcNow);
 
             var stashContainer = new InventoryContainer();
-            var stashGrid = new InventoryGrid(effectiveConfig.StashGridWidth, effectiveConfig.StashGridHeight);
+            var stashGrid = InventoryGrid.CreateUnlimitedList();
             for (int i = 0; i < effectiveConfig.StartingStash.Count; i++)
             {
                 ItemStack stack = effectiveConfig.StartingStash[i];
@@ -476,55 +476,80 @@ namespace ZSE.Core.Simulation
             target.BackpackGridHeight = Math.Max(2, session.Profile.BackpackGridHeight);
             target.SecureGridWidth = Math.Max(1, session.Profile.SecureGridWidth);
             target.SecureGridHeight = Math.Max(1, session.Profile.SecureGridHeight);
-            target.StashGridWidth = Math.Max(4, session.Profile.StashGrid.Width);
-            target.StashGridHeight = Math.Max(4, session.Profile.StashGrid.Height);
+            target.StashGridWidth = Math.Max(4, target.StashGridWidth > 0 ? target.StashGridWidth : 10);
+            target.StashGridHeight = Math.Max(4, target.StashGridHeight > 0 ? target.StashGridHeight : 12);
             target.Stash = session.Profile.Stash.ToSortedList();
             target.StashGridPlacements = session.Profile.StashGrid.ExportPlacements();
             target.LoadoutBackpackPlacements = session.Profile.LoadoutBackpackGrid.ExportPlacements();
             target.LoadoutSecurePlacements = session.Profile.LoadoutSecureGrid.ExportPlacements();
-            if (loadout.HasExplicitWeaponSelection && session.Phase == GameLoopPhase.Hub)
+            if (loadout.HasExplicitDualSlots && session.Phase == GameLoopPhase.Hub)
             {
                 target.LastLoadout = loadout;
             }
-            else if (loadout.HasExplicitWeaponSelection && session.Phase == GameLoopPhase.RaidSummary)
+            else if (session.Phase == GameLoopPhase.RaidSummary)
             {
-                // Issue #60: After extraction/death, sync weapon availability & mounted mods strictly from Stash
-                // so destroyed weapons or lost mods never linger in LastLoadout.
-                bool hasMeleeInStash = !string.IsNullOrWhiteSpace(session.Profile.SelectedMeleeWeaponId) &&
-                                       session.Profile.Stash.GetCount(session.Profile.SelectedMeleeWeaponId) > 0;
-                bool hasFirearmInStash = !string.IsNullOrWhiteSpace(session.Profile.SelectedFirearmWeaponId) &&
-                                         session.Profile.Stash.GetCount(session.Profile.SelectedFirearmWeaponId) > 0;
+                // Issue #60 & #199: After extraction/death, sync both general weapon slots & bound mods strictly from Stash.
+                string s1Id = session.Profile.SelectedSlot1WeaponId;
+                string s2Id = session.Profile.SelectedSlot2WeaponId;
+                bool sameId = !string.IsNullOrWhiteSpace(s1Id) && string.Equals(s1Id, s2Id, StringComparison.Ordinal);
+                bool hasSlot1InStash = !string.IsNullOrWhiteSpace(s1Id) && session.Profile.Stash.GetCount(s1Id) > 0;
+                bool hasSlot2InStash = !string.IsNullOrWhiteSpace(s2Id) && session.Profile.Stash.GetCount(s2Id) >= (sameId ? 2 : 1);
+                bool reqTake1 = loadout.HasExplicitDualSlots ? loadout.TakeSlot1 : loadout.TakeMelee;
+                bool reqTake2 = loadout.HasExplicitDualSlots ? loadout.TakeSlot2 : loadout.TakeFirearm;
                 target.LastLoadout = new LoadoutSelection(
-                    loadout.TakeMelee && hasMeleeInStash,
-                    loadout.TakeFirearm && hasFirearmInStash,
+                    reqTake1 && hasSlot1InStash,
+                    s1Id,
+                    hasSlot1InStash ? session.Profile.EquippedSlot1Attachments : WeaponAttachmentFlags.None,
+                    reqTake2 && hasSlot2InStash,
+                    s2Id,
+                    hasSlot2InStash ? session.Profile.EquippedSlot2Attachments : WeaponAttachmentFlags.None,
                     loadout.AmmoCount,
                     loadout.PutAntidoteInSecureContainer,
                     loadout.BandageCount,
                     loadout.MedkitCount,
                     loadout.FoodCount,
                     loadout.WaterCount,
-                    session.Profile.SelectedMeleeWeaponId,
-                    session.Profile.SelectedFirearmWeaponId,
-                    session.Profile.SelectedAmmoItemId,
-                    session.Profile.EquippedFirearmAttachments);
+                    session.Profile.SelectedSlot1AmmoItemId,
+                    session.Profile.SelectedSlot2AmmoItemId);
+            }
+            else if (loadout.HasExplicitWeaponSelection && session.Phase == GameLoopPhase.Hub)
+            {
+                target.LastLoadout = new LoadoutSelection(
+                    loadout.TakeSlot1,
+                    session.Profile.SelectedSlot1WeaponId,
+                    session.Profile.EquippedSlot1Attachments,
+                    loadout.TakeSlot2,
+                    session.Profile.SelectedSlot2WeaponId,
+                    session.Profile.EquippedSlot2Attachments,
+                    loadout.AmmoCount,
+                    loadout.PutAntidoteInSecureContainer,
+                    loadout.BandageCount,
+                    loadout.MedkitCount,
+                    loadout.FoodCount,
+                    loadout.WaterCount,
+                    session.Profile.SelectedSlot1AmmoItemId,
+                    session.Profile.SelectedSlot2AmmoItemId);
             }
             else
             {
-                // Issue #60: While InRaid (or when loadout had no explicit weapon ids), persist only the
-                // mods actually still sitting in Stash (EquippedFirearmAttachments), never deployed/lost mods.
+                // Issue #60 & #199: While InRaid (or without explicit selection), persist only Stash-backed weapon slots & mods.
+                bool reqTake1 = loadout.HasExplicitDualSlots ? loadout.TakeSlot1 : loadout.TakeMelee;
+                bool reqTake2 = loadout.HasExplicitDualSlots ? loadout.TakeSlot2 : loadout.TakeFirearm;
                 target.LastLoadout = new LoadoutSelection(
-                    loadout.TakeMelee,
-                    loadout.TakeFirearm,
+                    reqTake1,
+                    session.Profile.SelectedSlot1WeaponId,
+                    session.Profile.EquippedSlot1Attachments,
+                    reqTake2,
+                    session.Profile.SelectedSlot2WeaponId,
+                    session.Profile.EquippedSlot2Attachments,
                     loadout.AmmoCount,
                     loadout.PutAntidoteInSecureContainer,
                     loadout.BandageCount,
                     loadout.MedkitCount,
                     loadout.FoodCount,
                     loadout.WaterCount,
-                    session.Profile.SelectedMeleeWeaponId,
-                    session.Profile.SelectedFirearmWeaponId,
-                    session.Profile.SelectedAmmoItemId,
-                    session.Profile.EquippedFirearmAttachments);
+                    session.Profile.SelectedSlot1AmmoItemId,
+                    session.Profile.SelectedSlot2AmmoItemId);
             }
             if (!string.IsNullOrWhiteSpace(sectorId))
             {

@@ -37,13 +37,13 @@ namespace ZSE.Core.Simulation
 
         public int GetTotalUnits()
         {
-            int total = 0;
+            long total = 0;
             foreach (KeyValuePair<string, int> kv in _counts)
             {
                 total += kv.Value;
             }
 
-            return total;
+            return total > int.MaxValue ? int.MaxValue : (int)total;
         }
 
         public bool CanAdd(string itemId, int quantity)
@@ -72,7 +72,8 @@ namespace ZSE.Core.Simulation
             string normalized = itemId.Trim();
             if (_counts.TryGetValue(normalized, out int current))
             {
-                _counts[normalized] = current + quantity;
+                long next = (long)current + quantity;
+                _counts[normalized] = next > int.MaxValue ? int.MaxValue : (int)next;
             }
             else
             {

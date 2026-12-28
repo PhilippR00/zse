@@ -261,6 +261,11 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
+            if (sourceGrid.IsUnlimitedList)
+            {
+                return true;
+            }
+
             var simulatedGrid = new InventoryGrid(sourceGrid.Width, sourceGrid.Height);
             simulatedGrid.ImportPlacements(sourceGrid.ExportPlacements(), null, itemsConfig);
 

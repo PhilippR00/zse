@@ -272,21 +272,30 @@ namespace ZSE.Tests.Headless
             GridItemPlacement smgTile = profile.LoadoutBackpackGrid.FindWeaponPlacement("gun_smg_9mm");
             Assert.That(smgTile, Is.Not.Null);
 
-            // Mismatch slot rejected without mutation
+            // Issue #199: Slot 1 & Slot 2 are now general weapon slots, so equipping a firearm into Slot 1 succeeds!
             Assert.That(profile.TryEquipLoadoutGridWeapon(
                 ActiveWeaponSlot.Melee,
                 smgTile.InstanceId,
                 fromSecureContainer: false,
                 swapPreviousEquippedIntoGrid: true,
                 weaponCfg,
+                out string slot1GunId,
+                out WeaponAttachmentFlags slot1GunMods,
                 out _,
-                out _,
-                out _,
-                out string mismatchMsg), Is.False);
-            Assert.That(mismatchMsg, Does.Contain("Nahkampf-Slot"));
-            Assert.That(profile.LoadoutBackpackGrid.GetCount("gun_smg_9mm"), Is.EqualTo(1));
+                out string slot1Msg), Is.True);
+            Assert.That(slot1GunId, Is.EqualTo("gun_smg_9mm"));
+            Assert.That(slot1GunMods, Is.EqualTo(smgMods));
+            Assert.That(slot1Msg, Does.Contain("Slot 1"));
+            Assert.That(profile.SelectedSlot1WeaponId, Is.EqualTo("gun_smg_9mm"));
+            Assert.That(profile.SelectedSlot2WeaponId, Is.EqualTo("gun_pistol_9mm"));
+            Assert.That(profile.HasUnarmedFistsFallback, Is.True);
+            Assert.That(profile.LoadoutBackpackGrid.GetCount("melee_crowbar"), Is.EqualTo(1));
 
-            // Equip SMG into occupied Firearm slot -> swaps modded Pistol back into BackpackGrid keeping BOTH weapons' mods!
+            // Now swap back: move crowbar into Slot 1, then SMG into Slot 2 (replacing modded Pistol into BackpackGrid keeping BOTH weapons' mods!)
+            GridItemPlacement crowbarTile = profile.LoadoutBackpackGrid.FindWeaponPlacement("melee_crowbar");
+            Assert.That(profile.TryEquipLoadoutGridWeaponToSlot(0, crowbarTile.InstanceId, false, true, weaponCfg, out _, out _, out _, out _), Is.True);
+            smgTile = profile.LoadoutBackpackGrid.FindWeaponPlacement("gun_smg_9mm");
+            Assert.That(smgTile, Is.Not.Null);
             Assert.That(profile.TryEquipLoadoutGridWeapon(
                 ActiveWeaponSlot.Firearm,
                 smgTile.InstanceId,

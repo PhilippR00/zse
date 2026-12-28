@@ -46,15 +46,14 @@ namespace ZSE.Tests.Headless
             Assert.That(bag.TryAutoAdd("gun_dmr_sks", 1, cfg, WeaponAttachmentFlags.None), Is.True);
             Assert.That(bag.GetCount("gun_dmr_sks"), Is.EqualTo(3));
 
-            // Stackable unmodded items stack up to MaxStack without adding new entries.
+            // Issue #182: Stackable items stack on a single entry up to UnlimitedMaxStack (999999).
             int entriesBeforeAmmo = bag.EntryCount;
             Assert.That(bag.TryAutoAdd("ammo_9mm", 20, cfg), Is.True);
             Assert.That(bag.EntryCount, Is.EqualTo(entriesBeforeAmmo));
             Assert.That(bag.GetCount("ammo_9mm"), Is.EqualTo(21));
 
-            // Overflow past MaxStack (60) appends a new entry.
             Assert.That(bag.TryAutoAdd("ammo_9mm", 50, cfg), Is.True);
-            Assert.That(bag.EntryCount, Is.EqualTo(entriesBeforeAmmo + 1));
+            Assert.That(bag.EntryCount, Is.EqualTo(entriesBeforeAmmo));
             Assert.That(bag.GetCount("ammo_9mm"), Is.EqualTo(71));
 
             // Split works cleanly in unlimited list mode.
@@ -63,7 +62,7 @@ namespace ZSE.Tests.Headless
             Assert.That(bag.TrySplitStack(ammoStack.InstanceId, cfg, out GridItemPlacement split, explicitSplitQuantity: 10), Is.True);
             Assert.That(split, Is.Not.Null);
             Assert.That(split.Quantity, Is.EqualTo(10));
-            Assert.That(ammoStack.Quantity, Is.EqualTo(50));
+            Assert.That(ammoStack.Quantity, Is.EqualTo(61));
 
             // Remove an item and verify deterministic X=0, Y=i, IsRotated=false re-indexing and mod preservation.
             Assert.That(bag.TryRemoveInstance(bag.Placements[2].InstanceId, bag.Placements[2].Quantity, out _), Is.True);
@@ -164,9 +163,9 @@ namespace ZSE.Tests.Headless
             Assert.That(raid.SecureGrid.EntryCount, Is.EqualTo(3));
             Assert.That(raid.SecureGrid.FreeEntries, Is.EqualTo(0));
 
-            // Topping up an existing incomplete stack up to MaxStack (60) succeeds without a new entry!
+            // Issue #182: Topping up an existing ammo stack succeeds with zero extra entry (UnlimitedMaxStack).
             Assert.That(raid.SecureGrid.CanAutoAdd("ammo_9mm", 40, cfg), Is.True);
-            Assert.That(raid.SecureGrid.CanAutoAdd("ammo_9mm", 41, cfg), Is.False);
+            Assert.That(raid.SecureGrid.CanAutoAdd("ammo_9mm", 41, cfg), Is.True);
             Assert.That(raid.TryAddInitialSecureItem("ammo_9mm", 40), Is.True);
             Assert.That(raid.SecureGrid.EntryCount, Is.EqualTo(3));
             Assert.That(raid.SecureGrid.GetCount("ammo_9mm"), Is.EqualTo(60));

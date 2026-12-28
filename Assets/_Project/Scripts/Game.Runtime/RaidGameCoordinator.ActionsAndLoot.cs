@@ -1335,6 +1335,103 @@ namespace ZSE.Game.Runtime
             return swapRes;
         }
 
+        public WeaponEquipSwapResult RequestEquipRaidWeaponToSlot(
+            int slotIndex,
+            string instanceId,
+            bool fromSecureContainer,
+            bool allowOverflowDrop = true)
+        {
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
+            {
+                return new WeaponEquipSwapResult(false, ActiveWeaponSlot.Unarmed, string.Empty, string.Empty, string.Empty, string.Empty, WeaponAttachmentFlags.None, WeaponAttachmentFlags.None, false, "Nur im laufenden Raid ausrüstbar.");
+            }
+
+            int? prevTotalAmmo = null;
+            if (_combatBridge != null && _combatBridge.CombatState != null && _session.CurrentRaid.IsSlotFirearm(slotIndex))
+            {
+                string slotAmmo = _session.CurrentRaid.GetAmmoItemIdInSlot(slotIndex);
+                prevTotalAmmo = _combatBridge.CombatState.GetTotalAmmoForCaliber(slotAmmo);
+            }
+
+            WeaponEquipSwapResult swapRes = _session.TryEquipRaidWeaponToSlot(
+                slotIndex,
+                instanceId,
+                fromSecureContainer,
+                out GridItemPlacement overflowDrop,
+                currentTotalAmmoForPreviousFirearm: prevTotalAmmo,
+                allowOverflowPreviousWeaponDrop: allowOverflowDrop);
+
+            if (!swapRes.Succeeded)
+            {
+                if (!string.IsNullOrEmpty(swapRes.FeedbackDe))
+                {
+                    ShowToast(swapRes.FeedbackDe, 2.2f);
+                    _inventoryOverlay?.SetFeedback(swapRes.FeedbackDe);
+                }
+
+                RefreshInventoryOverlay();
+                return swapRes;
+            }
+
+            if (overflowDrop != null)
+            {
+                DispatchWorldDropForPlayer(overflowDrop.ItemId, overflowDrop.Quantity, overflowDrop.Attachments);
+            }
+
+            if (_combatBridge != null)
+            {
+                _combatBridge.SwapWeaponInLoadoutSlot(_session.CurrentRaid, slotIndex, switchToSwappedSlot: true);
+            }
+
+            SyncTacticalLightToAtmosphere();
+
+            if (IsAuthority && _survival != null)
+            {
+                SurvivalTickResult r = _survival.Tick(0.0, _session, _combatBridge != null ? _combatBridge.CombatState : null, _infection);
+                _playerController?.SetMoveSpeedMultiplier(r.MoveSpeedMultiplier);
+            }
+            else if (!IsAuthority)
+            {
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    int newTotalAmmo = _combatBridge != null && _combatBridge.CombatState != null
+                        ? _combatBridge.CombatState.GetTotalAmmoForCaliber(_session.CurrentRaid.AmmoItemId)
+                        : 0;
+                    byte slotIdx = _combatBridge != null && _combatBridge.CombatState != null && _combatBridge.CombatState.ActiveSlot == ActiveWeaponSlot.Firearm
+                        ? (byte)1
+                        : (_combatBridge != null && _combatBridge.CombatState != null && _combatBridge.CombatState.ActiveSlot == ActiveWeaponSlot.Unarmed ? (byte)2 : (byte)0);
+                    _cachedNetAuth.RequestClientSwapWeaponServerRpc(
+                        _session.CurrentRaid.MeleeWeaponId,
+                        _session.CurrentRaid.FirearmWeaponId,
+                        _session.CurrentRaid.AmmoItemId,
+                        (ushort)_session.CurrentRaid.FirearmAttachments,
+                        newTotalAmmo,
+                        slotIdx,
+                        swapRes.PreviousWeaponPlacedInGrid);
+                }
+            }
+
+            _proceduralAudio?.PlayLootPickup();
+            if (!string.IsNullOrEmpty(swapRes.FeedbackDe))
+            {
+                ShowToast(swapRes.FeedbackDe, 2.6f);
+                _inventoryOverlay?.SetFeedback(swapRes.FeedbackDe);
+            }
+
+            if (IsAuthority)
+            {
+                RefreshRaidHud();
+            }
+            else if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                RefreshClientRaidHudFromNetwork(_cachedNetAuth);
+            }
+
+            RefreshInventoryOverlay();
+            return swapRes;
+        }
+
         public bool RequestRotateRaidItem(bool inSecureContainer, string instanceId)
         {
             if (_session == null || _session.Phase != GameLoopPhase.InRaid)
@@ -3717,11 +3814,17 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            byte normalized = slotIndex == 0 ? (byte)0 : (byte)1;
+            byte normalized = slotIndex switch
+            {
+                0 => (byte)0,
+                1 => (byte)1,
+                2 => (byte)2,
+                _ => (byte)0
+            };
             if (p.Loadout != null)
             {
-                if (normalized == 1 && !p.Loadout.HasFirearm) normalized = 0;
-                else if (normalized == 0 && !p.Loadout.HasMeleeWeapon && p.Loadout.HasFirearm) normalized = 1;
+                if (normalized == 1 && !p.Loadout.HasFirearm) normalized = p.Loadout.HasMeleeWeapon ? (byte)0 : (byte)2;
+                else if (normalized == 0 && !p.Loadout.HasMeleeWeapon) normalized = (byte)2; // Issue #199: auto Fists fallback
             }
 
             _participantSystem.UpdateWeaponState(clientId, normalized, p.ActiveMeleeWeaponId, p.ActiveFirearmWeaponId, p.ActiveAttachments, _weaponCatalog);
@@ -3950,9 +4053,12 @@ namespace ZSE.Game.Runtime
             WeaponCatalogConfig wCfg = _weaponCatalog ?? WeaponCatalogConfig.Default();
             PlayerProgressionModifiers pMods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
             bool isFirearm = weaponIndex == 1 && (p.Loadout == null || p.Loadout.HasFirearm);
+            bool isUnarmedFists = weaponIndex == 2 || (!isFirearm && string.IsNullOrWhiteSpace(p.ActiveMeleeWeaponId));
             WeaponStatsSnapshot snap = isFirearm
                 ? wCfg.BuildWeaponStatsSnapshot(p.ActiveFirearmWeaponId, p.ActiveAttachments, pMods)
-                : wCfg.BuildWeaponStatsSnapshot(p.ActiveMeleeWeaponId, WeaponAttachmentFlags.None, pMods);
+                : (isUnarmedFists
+                    ? PlayerCombatState.BuildUnarmedStatsSnapshot(pMods)
+                    : wCfg.BuildWeaponStatsSnapshot(p.ActiveMeleeWeaponId, WeaponAttachmentFlags.None, pMods));
 
             // Host-authoritative attack cooldown gate BEFORE deducting ammo/stamina or sending toast feedback.
             if (!_participantSystem.TryValidateAndConsumeAttackCooldown(clientId, _currentRaidElapsedSeconds, snap, isFirearm))
@@ -4039,7 +4145,7 @@ namespace ZSE.Game.Runtime
                 _currentRaidElapsedSeconds,
                 tickCount);
 
-            string weaponId = isFirearm ? p.ActiveFirearmWeaponId : p.ActiveMeleeWeaponId;
+            string weaponId = isFirearm ? p.ActiveFirearmWeaponId : (isUnarmedFists ? "unarmed" : p.ActiveMeleeWeaponId);
             CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(weaponId, isFirearm ? p.ActiveAttachments : WeaponAttachmentFlags.None);
             bool isBlade = !isFirearm && profile.MeleeCategory == MeleeWeaponCategory.Blade;
             float baseHeadshotMult = _combatBridge != null && _combatBridge.Config != null

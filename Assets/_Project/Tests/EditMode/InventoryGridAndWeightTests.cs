@@ -21,21 +21,20 @@ namespace ZSE.Tests.EditMode
             Assert.That(grid.TryAutoAdd("ammo_9mm", 30, cfg), Is.True);
             Assert.That(grid.UsedCells, Is.EqualTo(9));
 
-            // Stack 30 more ammo into existing 1x1 stack -> still 9 cells used (MaxStack 60)
+            // Issue #182: Stackable ammo & loot stack cleanly on a single cell (UnlimitedMaxStack) without spawning overflow stacks!
             Assert.That(grid.TryAutoAdd("ammo_9mm", 30, cfg), Is.True);
             Assert.That(grid.GetCount("ammo_9mm"), Is.EqualTo(60));
             Assert.That(grid.UsedCells, Is.EqualTo(9));
 
-            // Add another 10 ammo -> spawns second 1x1 stack (10 cells used)
             Assert.That(grid.TryAutoAdd("ammo_9mm", 10, cfg), Is.True);
             Assert.That(grid.GetCount("ammo_9mm"), Is.EqualTo(70));
-            Assert.That(grid.UsedCells, Is.EqualTo(10));
+            Assert.That(grid.UsedCells, Is.EqualTo(9));
 
-            // Attempt to add 2 more electronics (1 fits in stack, 2nd needs a new 2x2 block when only 2 cells free) -> atomic failure!
+            // Weapons (non-stackable) still reject atomically when no 2D grid cells fit.
             int placementsBefore = grid.Placements.Count;
-            Assert.That(grid.TryAutoAdd("loot_electronics", 2, cfg), Is.False);
+            Assert.That(grid.TryAutoAdd("gun_sniper_308", 1, cfg), Is.False);
             Assert.That(grid.Placements.Count, Is.EqualTo(placementsBefore));
-            Assert.That(grid.GetCount("loot_electronics"), Is.EqualTo(1));
+            Assert.That(grid.GetCount("gun_sniper_308"), Is.EqualTo(0));
         }
 
         [Test]
@@ -207,7 +206,8 @@ namespace ZSE.Tests.EditMode
             Assert.That(session.Profile.StashGrid.GetCount("gun_pistol_9mm"), Is.EqualTo(1));
             Assert.That(session.Profile.StashGrid.GetCount("med_antidote"), Is.EqualTo(1));
 
-            // Rotate pistol in StashGrid & persist v2 -> exact rotated placement survives JSON roundtrip!
+            // Issue #198: StashGrid is now an unlimited list, so 2D move/rotate returns false while contents persist lossless across roundtrip!
+            Assert.That(session.Profile.StashGrid.IsUnlimitedList, Is.True);
             GridItemPlacement pistol = null;
             for (int i = 0; i < session.Profile.StashGrid.Placements.Count; i++)
             {
@@ -218,7 +218,7 @@ namespace ZSE.Tests.EditMode
                 }
             }
             Assert.That(pistol, Is.Not.Null);
-            Assert.That(session.Profile.StashGrid.TryMove(pistol.InstanceId, 5, 4, targetRotated: true, cfg), Is.True);
+            Assert.That(session.Profile.StashGrid.TryMove(pistol.InstanceId, 5, 4, targetRotated: true, cfg), Is.False);
 
             var catalog = new ProfileCatalogState();
             catalog.UpsertProfile(legacy);
@@ -239,10 +239,10 @@ namespace ZSE.Tests.EditMode
             Assert.That(restoredProfile.LastLoadout.WaterCount, Is.EqualTo(1));
 
             HubRaidSession restoredSession = restored.ApplyProfileToSession(restoredProfile, cfg);
-            GridItemPlacement at54 = restoredSession.Profile.StashGrid.GetItemAtCell(5, 4);
-            Assert.That(at54, Is.Not.Null);
-            Assert.That(at54.ItemId, Is.EqualTo("gun_pistol_9mm"));
-            Assert.That(at54.IsRotated, Is.True);
+            Assert.That(restoredSession.Profile.StashGrid.IsUnlimitedList, Is.True);
+            Assert.That(restoredSession.Profile.StashGrid.GetCount("gun_pistol_9mm"), Is.EqualTo(1));
+            Assert.That(restoredSession.Profile.StashGrid.GetCount("ammo_9mm"), Is.EqualTo(36));
+            Assert.That(restoredSession.Profile.StashGrid.GetCount("med_antidote"), Is.EqualTo(1));
         }
     }
 }

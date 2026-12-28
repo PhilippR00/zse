@@ -3032,8 +3032,8 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            // 3) Atomically verify all reward items fit AFTER removing delivered items
-            if (def.RewardItems.Count > 0)
+            // 3) Atomically verify all reward items fit AFTER removing delivered items (always fits when StashGrid is unlimited)
+            if (def.RewardItems.Count > 0 && !profile.StashGrid.IsUnlimitedList)
             {
                 var simulatedGrid = new InventoryGrid(profile.StashGrid.Width, profile.StashGrid.Height);
                 simulatedGrid.ImportPlacements(profile.StashGrid.ExportPlacements(), null, iCfg);
@@ -3150,7 +3150,9 @@ namespace ZSE.Core.Simulation
             }
 
             ActiveContractState activeBeforeClaim = profile.FindActiveContract(def.ContractId);
-            bool isRepeatable = def.IsRepeatable || (activeBeforeClaim != null && activeBeforeClaim.IsRepeatable);
+            bool isRepeatable = def.IsRepeatable ||
+                                (activeBeforeClaim != null && activeBeforeClaim.IsRepeatable) ||
+                                profile.FindOfferedRepeatableContract(def.ContractId) != null;
             int repPointsAwarded = isRepeatable ? 0 : def.RewardReputationPoints;
 
             profile.AddCredits(def.RewardCredits);

@@ -1983,6 +1983,30 @@ namespace ZSE.Core.Simulation
                 return Fail(WeaponModFailureReason.InvalidSessionOrPhase, "Modding ist nur im Bunker-Hub verfügbar.");
             }
 
+            PlayerProfileState profile = session.Profile;
+            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            int targetSlot = catalog.TryGetWeapon(profile.SelectedSlot2WeaponId, out WeaponDefinition d2) && d2.Slot == ActiveWeaponSlot.Firearm
+                ? 1
+                : (catalog.TryGetWeapon(profile.SelectedSlot1WeaponId, out WeaponDefinition d1) && d1.Slot == ActiveWeaponSlot.Firearm ? 0 : 1);
+            return TryAttachModToSlot(session, targetSlot, modItemId, catalog);
+        }
+
+        public static WeaponModdingActionResult TryAttachModToSlot(
+            HubRaidSession session,
+            int slotIndex,
+            string modItemId,
+            WeaponCatalogConfig weaponCatalogOverride = null)
+        {
+            if (session == null || session.Phase != GameLoopPhase.Hub)
+            {
+                return Fail(WeaponModFailureReason.InvalidSessionOrPhase, "Modding ist nur im Bunker-Hub verfügbar.");
+            }
+
+            if (slotIndex != 0 && slotIndex != 1)
+            {
+                return Fail(WeaponModFailureReason.InvalidWeaponSlot, "Ungültiger Waffenslot.");
+            }
+
             WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
             PlayerProfileState profile = session.Profile;
             profile.ReconcileStashGridWithLegacyContainer();
@@ -1993,7 +2017,8 @@ namespace ZSE.Core.Simulation
                 return Fail(WeaponModFailureReason.UnknownModItem, "Unbekanntes Waffen-Attachment.");
             }
 
-            string firearmId = profile.SelectedFirearmWeaponId;
+            string firearmId = profile.GetSelectedWeaponIdInSlot(slotIndex);
+            WeaponAttachmentFlags currentAtt = profile.GetEquippedAttachmentsInSlot(slotIndex);
             if (string.IsNullOrWhiteSpace(firearmId) ||
                 !catalog.TryGetWeapon(firearmId, out WeaponDefinition weapon) ||
                 weapon.Slot != ActiveWeaponSlot.Firearm)
@@ -2006,7 +2031,7 @@ namespace ZSE.Core.Simulation
                 return Fail(WeaponModFailureReason.WeaponNotOwnedInStash,
                     string.Format(CultureInfo.InvariantCulture, "Ausgewählte Waffe '{0}' befindet sich nicht im Stash.", weapon.DisplayName),
                     weapon.WeaponId,
-                    profile.EquippedFirearmAttachments);
+                    currentAtt);
             }
 
             if (!weapon.SupportsAttachment(att.Flag))
@@ -2014,19 +2039,19 @@ namespace ZSE.Core.Simulation
                 return Fail(WeaponModFailureReason.ModIncompatibleWithWeapon,
                     string.Format(CultureInfo.InvariantCulture, "{0} ist mit {1} nicht kompatibel.", att.DisplayName, weapon.DisplayName),
                     weapon.WeaponId,
-                    profile.EquippedFirearmAttachments);
+                    currentAtt);
             }
 
-            if ((profile.EquippedFirearmAttachments & att.Flag) != 0)
+            if ((currentAtt & att.Flag) != 0)
             {
                 return Fail(WeaponModFailureReason.ModAlreadyAttached,
                     string.Format(CultureInfo.InvariantCulture, "{0} ist bereits montiert.", att.DisplayName),
                     weapon.WeaponId,
-                    profile.EquippedFirearmAttachments);
+                    currentAtt);
             }
 
             WeaponAttachmentFlags existingFlag = att.ModSlot != WeaponModSlot.None
-                ? catalog.GetMountedFlagInSlot(profile.EquippedFirearmAttachments, att.ModSlot)
+                ? catalog.GetMountedFlagInSlot(currentAtt, att.ModSlot)
                 : WeaponAttachmentFlags.None;
             WeaponAttachmentDefinition existingAtt = null;
             if (existingFlag != WeaponAttachmentFlags.None && existingFlag != att.Flag)
@@ -2039,7 +2064,7 @@ namespace ZSE.Core.Simulation
                 return Fail(WeaponModFailureReason.ModNotOwnedInStash,
                     string.Format(CultureInfo.InvariantCulture, "{0} nicht im Stash vorhanden.", att.DisplayName),
                     weapon.WeaponId,
-                    profile.EquippedFirearmAttachments);
+                    currentAtt);
             }
 
             if (existingAtt != null)
@@ -2054,11 +2079,11 @@ namespace ZSE.Core.Simulation
                     return Fail(WeaponModFailureReason.StashGridFull,
                         string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für {0} (1×1) beim Tausch.", existingAtt.DisplayName),
                         weapon.WeaponId,
-                        profile.EquippedFirearmAttachments);
+                        currentAtt);
                 }
 
-                WeaponAttachmentFlags swapped = (profile.EquippedFirearmAttachments & ~existingFlag) | att.Flag;
-                profile.SetEquippedFirearmAttachments(swapped);
+                WeaponAttachmentFlags swapped = (currentAtt & ~existingFlag) | att.Flag;
+                profile.SetEquippedAttachmentsInSlot(slotIndex, swapped);
 
                 return new WeaponModdingActionResult(
                     succeeded: true,
@@ -2069,8 +2094,8 @@ namespace ZSE.Core.Simulation
                     new[] { existingAtt.ItemId });
             }
 
-            WeaponAttachmentFlags updated = profile.EquippedFirearmAttachments | att.Flag;
-            profile.SetEquippedFirearmAttachments(updated);
+            WeaponAttachmentFlags updated = currentAtt | att.Flag;
+            profile.SetEquippedAttachmentsInSlot(slotIndex, updated);
 
             return new WeaponModdingActionResult(
                 succeeded: true,
@@ -2090,42 +2115,120 @@ namespace ZSE.Core.Simulation
                 return Fail(WeaponModFailureReason.InvalidSessionOrPhase, "Modding ist nur im Bunker-Hub verfügbar.");
             }
 
+            PlayerProfileState profile = session.Profile;
+            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            int targetSlot = catalog.TryGetWeapon(profile.SelectedSlot2WeaponId, out WeaponDefinition d2) && d2.Slot == ActiveWeaponSlot.Firearm
+                ? 1
+                : (catalog.TryGetWeapon(profile.SelectedSlot1WeaponId, out WeaponDefinition d1) && d1.Slot == ActiveWeaponSlot.Firearm ? 0 : 1);
+            return TryDetachModFromSlot(session, targetSlot, flag, catalog);
+        }
+
+        public static WeaponModdingActionResult TryDetachModFromSlot(
+            HubRaidSession session,
+            int slotIndex,
+            WeaponAttachmentFlags flag,
+            WeaponCatalogConfig weaponCatalogOverride = null)
+        {
+            if (session == null || session.Phase != GameLoopPhase.Hub)
+            {
+                return Fail(WeaponModFailureReason.InvalidSessionOrPhase, "Modding ist nur im Bunker-Hub verfügbar.");
+            }
+
+            if (slotIndex != 0 && slotIndex != 1)
+            {
+                return Fail(WeaponModFailureReason.InvalidWeaponSlot, "Ungültiger Waffenslot.");
+            }
+
             WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
             PlayerProfileState profile = session.Profile;
             profile.ReconcileStashGridWithLegacyContainer();
+            string weaponId = profile.GetSelectedWeaponIdInSlot(slotIndex);
+            WeaponAttachmentFlags currentAtt = profile.GetEquippedAttachmentsInSlot(slotIndex);
 
             if (flag == WeaponAttachmentFlags.None || !IsSingleFlag(flag) ||
                 !catalog.TryGetAttachmentByFlag(flag, out WeaponAttachmentDefinition att))
             {
-                return Fail(WeaponModFailureReason.UnknownModItem, "Ungültiger Attachment-Slot.", profile.SelectedFirearmWeaponId, profile.EquippedFirearmAttachments);
+                return Fail(WeaponModFailureReason.UnknownModItem, "Ungültiger Attachment-Slot.", weaponId, currentAtt);
             }
 
-            if ((profile.EquippedFirearmAttachments & flag) == 0)
+            if ((currentAtt & flag) == 0)
             {
                 return Fail(WeaponModFailureReason.ModNotAttached,
                     string.Format(CultureInfo.InvariantCulture, "{0} ist aktuell nicht montiert.", att.DisplayName),
-                    profile.SelectedFirearmWeaponId,
-                    profile.EquippedFirearmAttachments);
+                    weaponId,
+                    currentAtt);
             }
 
             if (!profile.TryAddToStashAtomic(att.ItemId, 1))
             {
                 return Fail(WeaponModFailureReason.StashGridFull,
                     string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für {0} (1×1).", att.DisplayName),
-                    profile.SelectedFirearmWeaponId,
-                    profile.EquippedFirearmAttachments);
+                    weaponId,
+                    currentAtt);
             }
 
-            WeaponAttachmentFlags updated = profile.EquippedFirearmAttachments & ~flag;
-            profile.SetEquippedFirearmAttachments(updated);
+            WeaponAttachmentFlags updated = currentAtt & ~flag;
+            profile.SetEquippedAttachmentsInSlot(slotIndex, updated);
 
             return new WeaponModdingActionResult(
                 succeeded: true,
                 WeaponModFailureReason.None,
                 string.Format(CultureInfo.InvariantCulture, "{0} abmontiert und ins Stash gelegt.", att.DisplayName),
-                profile.SelectedFirearmWeaponId,
+                weaponId,
                 updated,
                 new[] { att.ItemId });
+        }
+
+        public static WeaponModdingActionResult TrySelectWeaponInSlot(
+            HubRaidSession session,
+            int slotIndex,
+            string weaponId,
+            WeaponCatalogConfig weaponCatalogOverride = null)
+        {
+            if (session == null || session.Phase != GameLoopPhase.Hub)
+            {
+                return Fail(WeaponModFailureReason.InvalidSessionOrPhase, "Waffenwahl ist nur im Bunker-Hub verfügbar.");
+            }
+
+            if (slotIndex != 0 && slotIndex != 1)
+            {
+                return Fail(WeaponModFailureReason.InvalidWeaponSlot, "Nur Waffenslot 1 oder 2 wählbar.");
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            PlayerProfileState profile = session.Profile;
+            profile.ReconcileStashGridWithLegacyContainer();
+
+            if (string.IsNullOrWhiteSpace(weaponId) || !catalog.TryGetWeapon(weaponId.Trim(), out WeaponDefinition targetWeapon))
+            {
+                return Fail(WeaponModFailureReason.UnknownWeapon, "Unbekannte Waffen-ID.", weaponId, profile.GetEquippedAttachmentsInSlot(slotIndex));
+            }
+
+            string otherSlotId = profile.GetSelectedWeaponIdInSlot(slotIndex == 0 ? 1 : 0);
+            int minRequired = string.Equals(otherSlotId, targetWeapon.WeaponId, StringComparison.Ordinal) ? 2 : 1;
+            if (profile.Stash.GetCount(targetWeapon.WeaponId) < minRequired)
+            {
+                return Fail(WeaponModFailureReason.WeaponNotOwnedInStash,
+                    string.Format(CultureInfo.InvariantCulture, "{0} ist nicht ausreichend im Stash vorhanden.", targetWeapon.DisplayName),
+                    targetWeapon.WeaponId,
+                    profile.GetEquippedAttachmentsInSlot(slotIndex));
+            }
+
+            profile.SetSelectedWeaponInSlot(slotIndex, targetWeapon.WeaponId, targetWeapon.Slot == ActiveWeaponSlot.Firearm ? targetWeapon.AmmoItemId : null);
+            WeaponAttachmentFlags targetAttachments = targetWeapon.Slot == ActiveWeaponSlot.Firearm
+                ? (profile.GetEquippedAttachmentsInSlot(slotIndex) & targetWeapon.SupportedAttachments)
+                : WeaponAttachmentFlags.None;
+            if (targetWeapon.Slot == ActiveWeaponSlot.Firearm && targetAttachments != profile.GetEquippedAttachmentsInSlot(slotIndex))
+            {
+                profile.SetEquippedAttachmentsInSlot(slotIndex, targetAttachments);
+            }
+
+            return new WeaponModdingActionResult(
+                succeeded: true,
+                WeaponModFailureReason.None,
+                string.Format(CultureInfo.InvariantCulture, "Slot {0}: {1} ausgerüstet.", slotIndex + 1, targetWeapon.DisplayName),
+                targetWeapon.WeaponId,
+                targetAttachments);
         }
 
         public static WeaponModdingActionResult TrySelectWeapon(
