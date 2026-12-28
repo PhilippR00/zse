@@ -8732,7 +8732,10 @@ namespace ZSE.Tests.EditMode
             if (!File.Exists(absWorld)) Assert.Fail($"Missing world_master.json: {absWorld}");
             var world = AuditJsonParser.Parse(File.ReadAllText(absWorld)) as Dictionary<string, object>;
             if (world == null || !world.TryGetValue("pavedZones", out object pzObj) || !(pzObj is List<object> pzList))
+            {
                 Assert.Pass($"{scenePath}: no pavedZones.");
+                return;
+            }
 
             var fenceCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             GameObject perimRoot = FindGameObjectInLoadedScene("PavedZonePerimeters");

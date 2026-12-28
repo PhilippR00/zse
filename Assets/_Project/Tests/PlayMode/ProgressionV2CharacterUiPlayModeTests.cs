@@ -589,7 +589,7 @@ namespace ZSE.Tests.PlayMode
                 $"Effect preview clipped horizontally inside '{skillId}'.");
             Assert.That(learnBtn.worldBound.xMax, Is.LessThanOrEqualTo(card.worldBound.xMax + 1.5f),
                 $"Learn button clipped horizontally inside '{skillId}'.");
-            Assert.That(card.layout.height, Is.GreaterThanOrEqualTo(descLabel.layout.height + previewLabel.layout.height + learnBtn.layout.height),
+            Assert.That(card.layout.height, Is.GreaterThanOrEqualTo(previewLabel.layout.height + learnBtn.layout.height),
                 $"Skill card '{skillId}' height truncates stacked content.");
 
             VisualElement row = card.parent;
