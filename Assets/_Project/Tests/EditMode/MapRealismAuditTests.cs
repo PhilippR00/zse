@@ -506,6 +506,26 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void PlayableMap_PipelineV4_PolishGeometryAndMaterialAudit() =>
                 RunPipelineV4_PolishGeometryAndMaterialAudit(Spec.ScenePath, Spec.WorldMasterPath);
+
+            [Test]
+            public void PlayableMap_SurvivorCamps_ClearOfRoadsAndWalkways_Issue187() =>
+                RunSurvivorCamps_ClearOfRoadsAndWalkways_Issue187(Spec.ScenePath, Spec.WorldMasterPath);
+
+            [Test]
+            public void PlayableMap_InteriorLights_AnchoredUnderCeilingLamps_Issue190() =>
+                RunInteriorLights_AnchoredUnderCeilingLamps_Issue190(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_PavedZones_AllBorderFenceTrueHaveSegments_Issue192() =>
+                RunPavedZones_AllBorderFenceTrueHaveSegments_Issue192(Spec.ScenePath, Spec.WorldMasterPath);
+
+            [Test]
+            public void PlayableMap_SignageMatchesSectorAndNoWrongLindenApotheke_Issue196() =>
+                RunSignageMatchesSectorAndNoWrongLindenApotheke_Issue196(Spec.ScenePath, Spec.WorldMasterPath);
+
+            [Test]
+            public void PlayableMap_InteriorWalls_MultipleVariants_Issue189() =>
+                RunInteriorWalls_MultipleVariants_Issue189(Spec.ScenePath);
         private static readonly string[] KnownV4VehicleNames =
         {
             "Prop_Veh_Hatchback_V3_Ajar",
@@ -8543,6 +8563,249 @@ namespace ZSE.Tests.EditMode
                 while (_i < _src.Length && "0123456789+-eE.".IndexOf(_src[_i]) >= 0) _i++;
                 return double.Parse(_src.Substring(start, _i - start), CultureInfo.InvariantCulture);
             }
+        }
+
+        // =====================================================================
+        // Issues #187, #189, #190, #192, #196 — Systemic All-6-Maps Audits
+        // =====================================================================
+
+        private static GameObject FindGameObjectInLoadedScene(string exactName)
+        {
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                Transform tf = FindChildByNameRecursive(root.transform, exactName);
+                if (tf != null) return tf.gameObject;
+            }
+            return null;
+        }
+
+        private static float DistancePointToSegment2D(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float l2 = ab.sqrMagnitude;
+            float t = l2 > 1e-6f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / l2) : 0f;
+            return Vector2.Distance(p, a + ab * t);
+        }
+
+        private void RunSurvivorCamps_ClearOfRoadsAndWalkways_Issue187(string scenePath, string worldMasterPath)
+        {
+            string absWorld = Path.GetFullPath(worldMasterPath);
+            if (!File.Exists(absWorld)) Assert.Fail($"Missing world_master.json: {absWorld}");
+            var world = AuditJsonParser.Parse(File.ReadAllText(absWorld)) as Dictionary<string, object>;
+            Assert.That(world, Is.Not.Null);
+
+            var roads = new List<(string id, string kind, float halfW, List<Vector2> pts)>();
+            if (world.TryGetValue("roads", out object rObj) && rObj is List<object> rList)
+            {
+                foreach (object ro in rList)
+                {
+                    if (!(ro is Dictionary<string, object> rd)) continue;
+                    string kind = rd.TryGetValue("kind", out object ko) ? ko?.ToString() ?? "" : "";
+                    float hw = (rd.TryGetValue("widthMeters", out object wo) && wo != null ? Convert.ToSingle(wo, CultureInfo.InvariantCulture) : 4.0f) * 0.5f;
+                    var pts = new List<Vector2>();
+                    if (rd.TryGetValue("points", out object po) && po is List<object> pList)
+                    {
+                        foreach (object ptO in pList)
+                        {
+                            var pt = (List<object>)ptO;
+                            pts.Add(new Vector2(Convert.ToSingle(pt[0], CultureInfo.InvariantCulture), Convert.ToSingle(pt[1], CultureInfo.InvariantCulture)));
+                        }
+                    }
+                    if (pts.Count >= 2)
+                        roads.Add((rd["id"]?.ToString() ?? "road", kind, hw, pts));
+                }
+            }
+
+            var walkways = new List<(Vector2 a, Vector2 b, float hw)>();
+            if (world.TryGetValue("archetypeBuildings", out object abObj) && abObj is List<object> abList)
+            {
+                foreach (object abo in abList)
+                {
+                    if (!(abo is Dictionary<string, object> ab)) continue;
+                    if (!ab.TryGetValue("walkway", out object wkObj) || !(wkObj is Dictionary<string, object> wk)) continue;
+                    float hw = (wk.TryGetValue("widthMeters", out object wo) && wo != null ? Convert.ToSingle(wo, CultureInfo.InvariantCulture) : 1.5f) * 0.5f;
+                    if (wk.TryGetValue("points", out object ptsObj) && ptsObj is List<object> pList && pList.Count >= 2)
+                    {
+                        for (int i = 0; i < pList.Count - 1; i++)
+                        {
+                            var p0 = (List<object>)pList[i];
+                            var p1 = (List<object>)pList[i + 1];
+                            walkways.Add((
+                                new Vector2(Convert.ToSingle(p0[0], CultureInfo.InvariantCulture), Convert.ToSingle(p0[1], CultureInfo.InvariantCulture)),
+                                new Vector2(Convert.ToSingle(p1[0], CultureInfo.InvariantCulture), Convert.ToSingle(p1[1], CultureInfo.InvariantCulture)),
+                                hw));
+                        }
+                    }
+                }
+            }
+
+            var violations = new List<string>();
+            int checkedProps = 0;
+            GameObject vigRoot = FindGameObjectInLoadedScene("StorytellingVignettes");
+            if (vigRoot != null)
+            {
+                foreach (Transform tr in vigRoot.GetComponentsInChildren<Transform>(true))
+                {
+                    if (tr == null) continue;
+                    string n = tr.name;
+                    if (!n.StartsWith("VignetteProp_", StringComparison.Ordinal) || n.IndexOf("camp", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    checkedProps++;
+                    Vector2 p = new Vector2(tr.position.x, tr.position.z);
+                    for (int ri = 0; ri < roads.Count; ri++)
+                    {
+                        var rd = roads[ri];
+                        float sw = rd.kind == "main_road" ? 2.6f : (rd.kind == "side_street" ? 2.0f : 0.4f);
+                        float lim = rd.halfW + sw;
+                        for (int si = 0; si < rd.pts.Count - 1; si++)
+                        {
+                            float d = DistancePointToSegment2D(p, rd.pts[si], rd.pts[si + 1]);
+                            if (d < lim)
+                                violations.Add($"{n} at ({p.x:F1},{p.y:F1}) sits on road/path '{rd.id}' ({rd.kind}, d={d:F2}m < {lim:F2}m)");
+                        }
+                    }
+                    for (int wi = 0; wi < walkways.Count; wi++)
+                    {
+                        var wk = walkways[wi];
+                        float d = DistancePointToSegment2D(p, wk.a, wk.b);
+                        if (d < wk.hw + 0.5f)
+                            violations.Add($"{n} at ({p.x:F1},{p.y:F1}) sits on walkway (d={d:F2}m < {wk.hw + 0.5f:F2}m)");
+                    }
+                }
+            }
+
+            Assert.That(violations, Is.Empty, $"{scenePath} Issue #187 camp/path overlaps (checked {checkedProps}):\n" + string.Join("\n", violations));
+        }
+
+        private void RunInteriorLights_AnchoredUnderCeilingLamps_Issue190(string scenePath)
+        {
+            var violations = new List<string>();
+            int checkedLights = 0;
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                foreach (Transform tr in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (tr == null || tr.name != "InteriorLights") continue;
+                    Transform bld = tr.parent;
+                    if (bld == null) continue;
+                    Transform clutter = bld.Find("InteriorClutter");
+                    var lampPositions = new List<Vector3>();
+                    if (clutter != null)
+                    {
+                        foreach (Transform c in clutter.GetComponentsInChildren<Transform>(true))
+                        {
+                            if (c != null && c.name.StartsWith("CeilLamp_", StringComparison.Ordinal))
+                                lampPositions.Add(c.position);
+                        }
+                    }
+                    foreach (Light l in tr.GetComponentsInChildren<Light>(true))
+                    {
+                        if (l == null || l.type != LightType.Point) continue;
+                        checkedLights++;
+                        Vector3 lp = l.transform.position;
+                        float bestHoriz = float.MaxValue;
+                        float bestDy = float.MaxValue;
+                        for (int i = 0; i < lampPositions.Count; i++)
+                        {
+                            Vector3 fp = lampPositions[i];
+                            float hd = Vector2.Distance(new Vector2(lp.x, lp.z), new Vector2(fp.x, fp.z));
+                            float dy = fp.y - lp.y;
+                            if (hd < bestHoriz)
+                            {
+                                bestHoriz = hd;
+                                bestDy = dy;
+                            }
+                        }
+                        if (lampPositions.Count == 0 || bestHoriz > 0.45f || bestDy < 0.0f || bestDy > 0.65f)
+                        {
+                            violations.Add($"{bld.name}/{l.name}: light not anchored beneath any CeilLamp_* (nearest horiz={bestHoriz:F2}m, drop={bestDy:F2}m, lamps={lampPositions.Count})");
+                        }
+                    }
+                }
+            }
+            Assert.That(checkedLights, Is.GreaterThan(0), $"{scenePath}: Expected >0 interior point lights.");
+            Assert.That(violations, Is.Empty, $"{scenePath} Issue #190 detached ceiling lights:\n" + string.Join("\n", violations));
+        }
+
+        private void RunPavedZones_AllBorderFenceTrueHaveSegments_Issue192(string scenePath, string worldMasterPath)
+        {
+            string absWorld = Path.GetFullPath(worldMasterPath);
+            if (!File.Exists(absWorld)) Assert.Fail($"Missing world_master.json: {absWorld}");
+            var world = AuditJsonParser.Parse(File.ReadAllText(absWorld)) as Dictionary<string, object>;
+            if (world == null || !world.TryGetValue("pavedZones", out object pzObj) || !(pzObj is List<object> pzList))
+                Assert.Pass($"{scenePath}: no pavedZones.");
+
+            var fenceCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            GameObject perimRoot = FindGameObjectInLoadedScene("PavedZonePerimeters");
+            if (perimRoot != null)
+            {
+                foreach (Transform c in perimRoot.transform)
+                {
+                    if (c == null || !c.name.StartsWith("YardFence_", StringComparison.Ordinal)) continue;
+                    string rest = c.name.Substring("YardFence_".Length);
+                    int us = rest.LastIndexOf('_');
+                    string pzId = us > 0 ? rest.Substring(0, us) : rest;
+                    fenceCounts[pzId] = fenceCounts.TryGetValue(pzId, out int cur) ? cur + 1 : 1;
+                }
+            }
+
+            var violations = new List<string>();
+            foreach (object pzo in pzList)
+            {
+                if (!(pzo is Dictionary<string, object> pz)) continue;
+                bool borderFence = pz.TryGetValue("borderFence", out object bf) && bf != null && Convert.ToBoolean(bf, CultureInfo.InvariantCulture);
+                if (!borderFence) continue;
+                string pzId = pz["id"]?.ToString() ?? string.Empty;
+                int segs = fenceCounts.TryGetValue(pzId, out int cnt) ? cnt : 0;
+                if (segs < 4)
+                    violations.Add($"pavedZone '{pzId}' has borderFence=true but only {segs} YardFence segments.");
+            }
+            Assert.That(violations, Is.Empty, $"{scenePath} Issue #192 missing yard fences/walls:\n" + string.Join("\n", violations));
+        }
+
+        private void RunSignageMatchesSectorAndNoWrongLindenApotheke_Issue196(string scenePath, string worldMasterPath)
+        {
+            bool isSector01 = scenePath.IndexOf("Map01_Lindenstrasse", StringComparison.OrdinalIgnoreCase) >= 0;
+            var violations = new List<string>();
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                foreach (MeshRenderer mr in root.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (mr == null || mr.sharedMaterials == null) continue;
+                    for (int i = 0; i < mr.sharedMaterials.Length; i++)
+                    {
+                        Material m = mr.sharedMaterials[i];
+                        if (m == null) continue;
+                        if (!isSector01 && string.Equals(m.name, "Mat_SignApotheke", StringComparison.OrdinalIgnoreCase))
+                        {
+                            violations.Add($"{mr.gameObject.name}: uses Linden-Apotheke material '{m.name}' outside Map01!");
+                        }
+                        if (!isSector01 && string.Equals(m.name, "Mat_SignQuarantine", StringComparison.OrdinalIgnoreCase))
+                        {
+                            violations.Add($"{mr.gameObject.name}: uses Sektor-01 quarantine material '{m.name}' outside Map01!");
+                        }
+                    }
+                }
+            }
+            Assert.That(violations, Is.Empty, $"{scenePath} Issue #196 wrong signage:\n" + string.Join("\n", violations));
+        }
+
+        private void RunInteriorWalls_MultipleVariants_Issue189(string scenePath)
+        {
+            var wallMats = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                foreach (MeshRenderer mr in root.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (mr == null || mr.sharedMaterials == null) continue;
+                    foreach (Material m in mr.sharedMaterials)
+                    {
+                        if (m != null && m.name.StartsWith("Mat_V4_Interior_Wall", StringComparison.OrdinalIgnoreCase))
+                            wallMats.Add(m.name);
+                    }
+                }
+            }
+            Assert.That(wallMats.Count, Is.GreaterThanOrEqualTo(5),
+                $"{scenePath} Issue #189: Expected >=5 distinct Mat_V4_Interior_Wall* materials for varied interiors, found {wallMats.Count} ({string.Join(", ", wallMats)}).");
         }
         }
     }

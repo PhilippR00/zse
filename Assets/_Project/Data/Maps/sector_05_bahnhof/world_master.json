@@ -1211,7 +1211,8 @@
           ],
           "widthMeters": 7.0
         }
-      ]
+      ],
+      "borderStyle": "chainlink"
     },
     {
       "id": "pz_checkpoint_sued",
@@ -1273,7 +1274,8 @@
           ],
           "widthMeters": 7.5
         }
-      ]
+      ],
+      "borderStyle": "chainlink"
     },
     {
       "id": "pz_gueter_nord",
@@ -1335,7 +1337,8 @@
           ],
           "widthMeters": 8.0
         }
-      ]
+      ],
+      "borderStyle": "metal_wall"
     },
     {
       "id": "pz_gueter_sued",
@@ -1397,7 +1400,8 @@
           ],
           "widthMeters": 7.5
         }
-      ]
+      ],
+      "borderStyle": "metal_wall"
     },
     {
       "id": "pz_stellwerk_hof",
@@ -1455,7 +1459,8 @@
           ],
           "widthMeters": 6.5
         }
-      ]
+      ],
+      "borderStyle": "chainlink"
     },
     {
       "id": "pz_lokschuppen_hof",
@@ -1517,7 +1522,8 @@
           ],
           "widthMeters": 7.5
         }
-      ]
+      ],
+      "borderStyle": "metal_wall"
     },
     {
       "id": "pz_container_terminal",
@@ -1576,7 +1582,8 @@
           ],
           "widthMeters": 7.5
         }
-      ]
+      ],
+      "borderStyle": "metal_wall"
     }
   ],
   "archetypeBuildings": [

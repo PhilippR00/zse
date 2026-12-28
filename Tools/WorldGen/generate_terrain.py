@@ -917,6 +917,77 @@ def generate_terrain(world_json_path: Path) -> dict:
             "elevationMeters": round(_sample_height_bilinear(heights, world_size, exx, exz), 4),
         }
 
+    # 4a. Issue #197: Embed quiet_edge exfil bunker portals realistically inside a vegetated earth mound/berm
+    # wrapping behind and beside the portal while keeping the front approach lane & trigger zone completely flat!
+    roads_for_exfil = data.get("roads", [])
+    for ex in data.get("exfils", []):
+        if str(ex.get("kind", "")).lower() == "loud_early":
+            continue
+        exx, exz = float(ex["position"][0]), float(ex["position"][1])
+        erad = float(ex.get("radiusMeters", 4.0))
+        base_h = _sample_height_bilinear(heights, world_size, exx, exz)
+
+        # Match WorldCompilerEditor.SpawnExtractionZones exact inwardDir logic (within 36m of road endpoint)
+        in_dx, in_dz = 300.0 - exx, 300.0 - exz
+        in_len = math.hypot(in_dx, in_dz)
+        if in_len > 1e-4:
+            in_dx, in_dz = in_dx / in_len, in_dz / in_len
+        else:
+            in_dx, in_dz = 0.0, 1.0
+        best_end_d = 36.0
+        for rd in roads_for_exfil:
+            if rd.get("kind") not in ("main_road", "side_street", "highway"):
+                continue
+            pts = rd.get("points", [])
+            if len(pts) < 2:
+                continue
+            p0, p1 = pts[0], pts[1]
+            d0 = math.hypot(exx - float(p0[0]), exz - float(p0[1]))
+            if d0 < best_end_d:
+                ddx, ddz = float(p1[0]) - float(p0[0]), float(p1[1]) - float(p0[1])
+                dl = math.hypot(ddx, ddz)
+                if dl > 1e-4:
+                    best_end_d = d0
+                    in_dx, in_dz = ddx / dl, ddz / dl
+            pN, pPm = pts[-1], pts[-2]
+            dN = math.hypot(exx - float(pN[0]), exz - float(pN[1]))
+            if dN < best_end_d:
+                ddx, ddz = float(pPm[0]) - float(pN[0]), float(pPm[1]) - float(pN[1])
+                dl = math.hypot(ddx, ddz)
+                if dl > 1e-4:
+                    best_end_d = dN
+                    in_dx, in_dz = ddx / dl, ddz / dl
+
+        # Portal sits at local -3.4m along inwardDir; berm faces BACKWARD (-inwardDir)
+        back_dx, back_dz = -in_dx, -in_dz
+        right_dx, right_dz = -in_dz, in_dx
+        px = exx + back_dx * 3.4
+        pz = exz + back_dz * 3.4
+
+        # Local coords relative to portal threshold: u > 0 is behind portal face, v is lateral
+        rel_x = wx - px
+        rel_z = wz - pz
+        u = rel_x * back_dx + rel_z * back_dz
+        v = np.abs(rel_x * right_dx + rel_z * right_dz)
+
+        # Elliptical bunker berm behind the headwall (natural ~32-38° grassy embankment; flat front keeps approach & door 100% open!)
+        berm_u = (u - 11.0) / 18.0
+        berm_v = v / 22.0
+        ell_d = np.hypot(berm_u, berm_v)
+        berm_profile = 1.0 - _smoothstep(0.28, 1.0, ell_d)
+        rear_gate = _smoothstep(1.0, 9.5, u)
+        side_hug = _smoothstep(4.5, 11.0, v) * _smoothstep(-1.5, 6.5, u) * (1.0 - _smoothstep(11.0, 21.0, v)) * (1.0 - _smoothstep(10.0, 21.0, u))
+        berm_shape = np.maximum(berm_profile * rear_gate, side_hug * 0.56)
+        exfil_clear = _smoothstep(erad + 0.8, erad + 5.5, np.hypot(wx - exx, wz - exz))
+        # Subtle organic bumpiness so earth mound feels natural rather than mathematical
+        mound_noise = _fbm_noise(nx, nz, world_size, 18.0, seed + 19701)
+        mound_h = (5.3 + mound_noise * 0.8) * berm_shape * exfil_clear
+        berm_mask = (~pad_protected) & (~road_corridor_protected)
+        target_berm_h = np.maximum(heights, base_h + mound_h)
+        heights = np.where(berm_mask & (mound_h > 0.01), np.minimum(max_elev - 0.5, target_berm_h), heights)
+        # Subtle turf/soil darkening on mound flanks
+        splat_a = np.maximum(splat_a, np.clip(berm_shape * exfil_clear * 0.38, 0.0, 0.45))
+
     # 4b. Flatten & splat explicit Pipeline v4 pavedZones (polygon or OBB, smooth driveway apron flush to roads!)
     paved_zone_mask = np.zeros((res, res), dtype=bool)
     paved_zone_interior = np.zeros((res, res), dtype=bool)

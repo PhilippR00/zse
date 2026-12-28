@@ -400,7 +400,7 @@ class TestWorldGenPipeline(unittest.TestCase):
             for node in ast.walk(tree):
                 if node in skip_nodes:
                     continue
-                if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("Prop_Veh_"):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith(("Prop_Veh_", "Char_Crew_")):
                     _record_asset_str(node.value)
                 if not isinstance(node, ast.Call):
                     continue
@@ -502,7 +502,17 @@ class TestWorldGenPipeline(unittest.TestCase):
         }
         self.assertEqual(script_exports.get("build_characters_rigged.py"), expected_characters_all)
 
-        # Weapon v2 builder must own ALL 27 official v2 FBXs (1 FP Arms + 14 Weapons + 12 Mods)
+        # Crew V3 character builder must own ALL 5 Crew FBXs
+        expected_crew_v3 = {
+            "Char_Crew_Medic.fbx",
+            "Char_Crew_Weapons.fbx",
+            "Char_Crew_Armor.fbx",
+            "Char_Crew_Cook.fbx",
+            "Char_Crew_Mechanic.fbx",
+        }
+        self.assertEqual(script_exports.get("build_crew_characters.py"), expected_crew_v3)
+
+        # Weapon v2 builder must own ALL 38 official v2 FBXs (1 FP Arms + 14 Weapons + 12 Base Mods + 11 Weapon-Specific Mags)
         expected_weapons_v2_all = {
             "FP_Viktor_Arms.fbx",
             "WP_Carbine556.fbx",
@@ -526,6 +536,17 @@ class TestWorldGenPipeline(unittest.TestCase):
             "WP_Mod_Scope6x.fbx",
             "WP_Mod_ExtMag.fbx",
             "WP_Mod_QuickMag.fbx",
+            "WP_Mod_ExtMag_Pistol9mm.fbx",
+            "WP_Mod_QuickMag_Pistol9mm.fbx",
+            "WP_Mod_ExtMag_Smg9mm.fbx",
+            "WP_Mod_QuickMag_Smg9mm.fbx",
+            "WP_Mod_ExtMag_Shotgun12g.fbx",
+            "WP_Mod_ExtMag_Carbine556.fbx",
+            "WP_Mod_QuickMag_Carbine556.fbx",
+            "WP_Mod_ExtMag_DmrSks.fbx",
+            "WP_Mod_QuickMag_DmrSks.fbx",
+            "WP_Mod_ExtMag_Sniper308.fbx",
+            "WP_Mod_QuickMag_Sniper308.fbx",
             "WP_Mod_TacLight.fbx",
             "WP_Mod_LaserSight.fbx",
             "WP_Mod_VerticalGrip.fbx",
@@ -660,7 +681,8 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertIn("Mod_EntranceSteps_2m.fbx", script_exports.get("build_modular_kit_suburb.py", set()))
         self.assertIn("Mod_Wall_Ext_WindowBroken_Clinker_2m.fbx", script_exports.get("build_modular_kit_suburb.py", set()))
         self.assertIn("Landmark_ExfilTunnel_Portal.fbx", script_exports.get("build_hero_landmarks_sectors.py", set()))
-        self.assertEqual(len(script_exports.get("build_garden_and_fences.py", set())), 17)
+        self.assertEqual(len(script_exports.get("build_garden_and_fences.py", set())), 18)
+        self.assertIn("Prop_Fence_MetalWall_4m_V4.fbx", script_exports.get("build_garden_and_fences.py", set()))
         for gate_fbx in (
             "Prop_GardenGate_Open_4m.fbx",
             "Prop_GardenGate_MetalMesh_Open_4m.fbx",
@@ -668,6 +690,8 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Prop_GardenGate_Hedge_Open_4m.fbx",
         ):
             self.assertIn(gate_fbx, script_exports.get("build_garden_and_fences.py", set()))
+        self.assertEqual(len(script_exports.get("build_loot_containers.py", set())), 21)
+        self.assertIn("Prop_Loot_FilingCabinet.fbx", script_exports.get("build_loot_containers.py", set()))
         self.assertEqual(len(script_exports.get("build_gameplay_props.py", set())), 13)
         for raider_fbx in (
             "Prop_Raider_LootBag.fbx",
