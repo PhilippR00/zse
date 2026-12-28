@@ -32,6 +32,7 @@ namespace ZSE.Game.Runtime
         private Quaternion _spawnRotation;
         private Vector3 _initialVisualScale = Vector3.one;
         private Vector3 _initialVisualLocalPos = Vector3.zero;
+        private bool _hasCapturedInitialVisualTransform;
         private Renderer[] _visualRenderers;
         private Transform _cachedHeadBone;
         private Transform _cachedNeckBone;
@@ -482,8 +483,13 @@ namespace ZSE.Game.Runtime
 
             if (_visualRoot != null)
             {
-                _initialVisualScale = _visualRoot.localScale;
-                _initialVisualLocalPos = _visualRoot.localPosition;
+                if (!_hasCapturedInitialVisualTransform)
+                {
+                    _initialVisualScale = _visualRoot.localScale;
+                    _initialVisualLocalPos = _visualRoot.localPosition;
+                    _hasCapturedInitialVisualTransform = true;
+                }
+
                 _visualRenderers = _visualRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
                 EnableSkinnedMeshOffscreenBounds();
                 ZseRenderingLayers.ApplyRendererLayerMask(_visualRenderers, ZseRenderingLayers.CharacterMask);
@@ -2798,8 +2804,13 @@ namespace ZSE.Game.Runtime
 
             if (_visualRoot != null && (_visualRenderers == null || _visualRenderers.Length == 0))
             {
-                _initialVisualScale = _visualRoot.localScale;
-                _initialVisualLocalPos = _visualRoot.localPosition;
+                if (!_hasCapturedInitialVisualTransform)
+                {
+                    _initialVisualScale = _visualRoot.localScale;
+                    _initialVisualLocalPos = _visualRoot.localPosition;
+                    _hasCapturedInitialVisualTransform = true;
+                }
+
                 _visualRenderers = _visualRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
             }
         }

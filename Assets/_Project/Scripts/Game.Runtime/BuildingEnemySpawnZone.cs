@@ -431,6 +431,8 @@ namespace ZSE.Game.Runtime
                 ZombieEnemyController ctrl = instance.GetComponent<ZombieEnemyController>();
                 if (ctrl != null)
                 {
+                    // Activate first (NavMeshAgent stays disabled) so Awake() captures base VisualRoot transform before variation applies.
+                    instance.SetActive(true);
                     ctrl.ConfigureDynamicEnemyId(_enemyIdBase + i + 1);
                     ctrl.ConfigureArchetypeAndVariation(archetype, variantSeed, spawnContext, overrideVariantIndex: variantIndex);
                     if (_livingWorldConfig != null)
@@ -438,7 +440,6 @@ namespace ZSE.Game.Runtime
                         ctrl.ConfigureLivingWorldProfile(indoorRoam, _livingWorldConfig, isPooledOutdoorRoamer: false);
                     }
 
-                    instance.SetActive(true);
                     _spawned.Add(ctrl);
                     coord?.RegisterDynamicZombie(ctrl);
                 }

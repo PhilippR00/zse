@@ -243,6 +243,63 @@ namespace ZSE.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator Unit_ZombiePreAwakeConfigureAndReset_DoesNotDoubleScaleOrCrouchOffset_Issue207()
+        {
+            Vector3 origin = new Vector3(3300f, 50f, 3300f);
+            GameObject crawlerPrefab = Resources.Load<GameObject>("Enemies/Zombie_Crawler");
+            Assert.That(crawlerPrefab, Is.Not.Null);
+
+            Transform prefabVisual = crawlerPrefab.transform.Find("VisualRoot");
+            Assert.That(prefabVisual, Is.Not.Null);
+            Vector3 baseScale = prefabVisual.localScale;
+            Vector3 baseLocalPos = prefabVisual.localPosition;
+
+            Transform staging = null;
+            var parent = new GameObject("ZombieScaleTestParent_207");
+            _created.Add(parent);
+
+            GameObject inst = EnemySpawnClearance.InstantiateWithDisabledNavAgent(
+                crawlerPrefab,
+                origin,
+                Quaternion.identity,
+                parent.transform,
+                ref staging,
+                parent.transform);
+            Assert.That(inst, Is.Not.Null);
+            _created.Add(inst);
+
+            ZombieEnemyController ctrl = inst.GetComponent<ZombieEnemyController>();
+            Assert.That(ctrl, Is.Not.Null);
+
+            // Configure BEFORE SetActive(true) to exercise the _hasCapturedInitialVisualTransform guard.
+            ctrl.ConfigureDynamicEnemyId(99207);
+            ctrl.ConfigureArchetypeAndVariation(EnemyArchetype.Crawler, 12345, ZombieSpawnContext.IndoorHouse);
+
+            Transform visual = inst.transform.Find("VisualRoot");
+            Assert.That(visual, Is.Not.Null);
+            Assert.That(ctrl.ActiveVisualProfile.UseCrouchedAmbushPosture, Is.True);
+
+            Vector3 scaleBeforeAwake = visual.localScale;
+            float expectedY = baseLocalPos.y - 0.08f;
+            Assert.That(visual.localPosition.y, Is.EqualTo(expectedY).Within(0.005f), "Pre-Awake configure should apply crouch offset once.");
+
+            inst.SetActive(true);
+            yield return null;
+
+            Assert.That(visual.localPosition.y, Is.EqualTo(expectedY).Within(0.005f), "Awake must not double-apply crouch offset (-0.16m).");
+            Assert.That(visual.localScale.x, Is.EqualTo(scaleBeforeAwake.x).Within(0.001f), "Awake must not square X scale.");
+            Assert.That(visual.localScale.y, Is.EqualTo(scaleBeforeAwake.y).Within(0.001f), "Awake must not square Y scale.");
+            Assert.That(visual.localScale.z, Is.EqualTo(scaleBeforeAwake.z).Within(0.001f), "Awake must not square Z scale.");
+
+            ctrl.ResetForNewRaid();
+            yield return null;
+
+            Assert.That(visual.localPosition.y, Is.EqualTo(expectedY).Within(0.005f), "ResetForNewRaid must keep single crouch offset.");
+            Assert.That(visual.localScale.y, Is.EqualTo(scaleBeforeAwake.y).Within(0.001f), "ResetForNewRaid must keep single scale.");
+            Assert.That(Mathf.Abs(baseScale.y), Is.GreaterThan(0.01f));
+        }
+
         [Test]
         public void Unit_CombinedShellNamingHelpers_AcceptCombinedAndLegacyNames_Issue207()
         {

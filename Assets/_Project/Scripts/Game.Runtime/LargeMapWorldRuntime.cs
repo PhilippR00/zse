@@ -2072,9 +2072,10 @@ namespace ZSE.Game.Runtime
                 ZombieEnemyController ctrl = inst.GetComponent<ZombieEnemyController>();
                 if (ctrl != null)
                 {
+                    // Activate first (NavMeshAgent stays disabled) so Awake() captures base VisualRoot transform before variation applies.
+                    inst.SetActive(true);
                     ctrl.ConfigureDynamicEnemyId(enemyId);
                     ctrl.ConfigureArchetypeAndVariation(archetype, variantSeed, ZombieSpawnContext.WanderingHorde, overrideVariantIndex: variantIndex);
-                    inst.SetActive(true);
 
                     _hordeZombies.Add(ctrl);
                     coordinator?.RegisterDynamicZombie(ctrl);
