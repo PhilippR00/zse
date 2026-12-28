@@ -50,6 +50,7 @@
     <Compile Include="FpLeanDamageAndItemUseTests.cs" />
     <Compile Include="OpticsAndLootBugfixTests.cs" />
     <Compile Include="AiNavigationBugfixTests.cs" />
+    <Compile Include="RaiderIssue207Tests.cs" />
     <Compile Include="AlphaIssues177To199Tests.cs" />
   </ItemGroup>
 

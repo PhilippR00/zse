@@ -1075,9 +1075,10 @@ namespace ZSE.Game.Runtime
             {
                 _agent.enabled = false;
                 _agent.baseOffset = 0f;
-                // Issue #129: Validate NavMesh BEFORE enabling NavMeshAgent to prevent
+                int agentAreaMask = _agent.areaMask != 0 ? _agent.areaMask : NavMesh.AllAreas;
+                // Issue #129 / #207: Validate NavMesh with agent areaMask BEFORE enabling NavMeshAgent to prevent
                 // "Failed to create agent because there is no valid NavMesh" warnings.
-                if (NavMesh.SamplePosition(_spawnPosition, out NavMeshHit spawnHit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
+                if (NavMesh.SamplePosition(_spawnPosition, out NavMeshHit spawnHit, NavMeshRebindRadiusMeters, agentAreaMask))
                 {
                     Vector3 targetSpawnPos = spawnHit.position;
                     transform.SetPositionAndRotation(targetSpawnPos, _spawnRotation);
@@ -1088,6 +1089,10 @@ namespace ZSE.Game.Runtime
                         transform.rotation = _spawnRotation;
                         _agent.ResetPath();
                         _agent.isStopped = false;
+                    }
+                    else
+                    {
+                        _agent.enabled = false;
                     }
                 }
                 else
@@ -1284,8 +1289,9 @@ namespace ZSE.Game.Runtime
                 return true;
             }
 
-            // Issue #129: Sample NavMesh BEFORE enabling NavMeshAgent to avoid Unity's invalid-NavMesh creation warnings.
-            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, NavMesh.AllAreas) &&
+            int agentAreaMask = _agent.areaMask != 0 ? _agent.areaMask : NavMesh.AllAreas;
+            // Issue #129 / #207: Sample NavMesh with agent areaMask BEFORE enabling NavMeshAgent to avoid invalid-NavMesh warnings.
+            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, agentAreaMask) &&
                 Mathf.Abs(hit.position.y - transform.position.y) <= 1.8f &&
                 !EnemySpawnClearance.IsStandingOnExcludedStructure(hit.position, transform, _clearanceRayBuffer))
             {

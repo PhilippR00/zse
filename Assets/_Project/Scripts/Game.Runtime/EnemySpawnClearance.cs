@@ -801,5 +801,229 @@ namespace ZSE.Game.Runtime
             return !(float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z) ||
                      float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z));
         }
+
+        /// <summary>
+        /// Issue #207: Shared check matching both per-tile Floor_* colliders and Pipeline v4 CombinedShell_Floor_*
+        /// colliders while explicitly skipping group nodes such as Floor_0_F0 (no tile suffix).
+        /// </summary>
+        public static bool IsFloorTileOrCombinedShellName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return false;
+            }
+
+            if (name.StartsWith("CombinedShell_Floor_", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            return name.StartsWith("Floor_", StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Issue #207: Shared check matching exterior/interior wall colliders in both modular and CombinedShell layouts.
+        /// </summary>
+        public static bool IsWallOrCombinedWallName(string name, out bool isExteriorWall)
+        {
+            isExteriorWall = false;
+            if (string.IsNullOrEmpty(name))
+            {
+                return false;
+            }
+
+            if (name.StartsWith("ExtWall_", StringComparison.Ordinal) ||
+                name.StartsWith("CombinedShell_ExtWall_", StringComparison.Ordinal))
+            {
+                isExteriorWall = true;
+                return true;
+            }
+
+            return name.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                   name.StartsWith("CombinedShell_IntWall_", StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Issue #207: Instantiates an enemy prefab under a caller-owned inactive staging root so Unity never
+        /// fires NavMeshAgent.OnEnable() ("Failed to create agent because there is no valid NavMesh") before
+        /// the caller finishes configuration and NavMesh validation. Zero static mutable state.
+        /// </summary>
+        public static GameObject InstantiateWithDisabledNavAgent(
+            GameObject prefab,
+            Vector3 position,
+            Quaternion rotation,
+            Transform parent,
+            ref Transform inactiveStagingRoot,
+            Transform stagingOwner)
+        {
+            if (prefab == null)
+            {
+                return null;
+            }
+
+            if (inactiveStagingRoot == null)
+            {
+                var stagingGo = new GameObject("_InactiveEnemySpawnStaging");
+                stagingGo.SetActive(false);
+                if (stagingOwner != null)
+                {
+                    stagingGo.transform.SetParent(stagingOwner, false);
+                }
+
+                inactiveStagingRoot = stagingGo.transform;
+            }
+
+            GameObject inst = UnityEngine.Object.Instantiate(prefab, position, rotation, inactiveStagingRoot);
+            inst.SetActive(false);
+            NavMeshAgent agent = inst.GetComponent<NavMeshAgent>();
+            if (agent != null)
+            {
+                agent.enabled = false;
+            }
+
+            inst.transform.SetParent(parent, worldPositionStays: true);
+            inst.transform.SetPositionAndRotation(position, rotation);
+            return inst;
+        }
+
+        /// <summary>
+        /// Issue #207: Computes a collider's tight bounds in <paramref name="root"/> local space by transforming
+        /// the collider's local box/capsule corners rather than copying its inflated world-space AABB.
+        /// </summary>
+        public static void ComputeLocalColliderBounds(
+            Transform root,
+            Collider col,
+            out Vector3 localCenter,
+            out Vector3 localSize)
+        {
+            if (root == null || col == null)
+            {
+                localCenter = Vector3.zero;
+                localSize = new Vector3(0.6f, 0.8f, 0.6f);
+                return;
+            }
+
+            Vector3 rawCenter;
+            Vector3 rawExtents;
+            if (col is BoxCollider box)
+            {
+                rawCenter = box.center;
+                rawExtents = box.size * 0.5f;
+            }
+            else if (col is CapsuleCollider cap)
+            {
+                rawCenter = cap.center;
+                float r = cap.radius;
+                float h = Mathf.Max(cap.height * 0.5f, r);
+                rawExtents = cap.direction == 0 ? new Vector3(h, r, r)
+                    : (cap.direction == 2 ? new Vector3(r, r, h) : new Vector3(r, h, r));
+            }
+            else if (col is SphereCollider sphere)
+            {
+                rawCenter = sphere.center;
+                rawExtents = Vector3.one * sphere.radius;
+            }
+            else
+            {
+                Bounds lb = InverseTransformBounds(col.transform, col.bounds);
+                rawCenter = lb.center;
+                rawExtents = lb.extents;
+            }
+
+            Vector3 min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+            Vector3 max = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+            Transform ct = col.transform;
+            for (int c = 0; c < 8; c++)
+            {
+                var corner = new Vector3(
+                    rawCenter.x + ((c & 1) == 0 ? -rawExtents.x : rawExtents.x),
+                    rawCenter.y + ((c & 2) == 0 ? -rawExtents.y : rawExtents.y),
+                    rawCenter.z + ((c & 4) == 0 ? -rawExtents.z : rawExtents.z));
+                Vector3 inRoot = root.InverseTransformPoint(ct.TransformPoint(corner));
+                min = Vector3.Min(min, inRoot);
+                max = Vector3.Max(max, inRoot);
+            }
+
+            localCenter = (min + max) * 0.5f;
+            localSize = new Vector3(
+                Mathf.Max(0.3f, max.x - min.x),
+                Mathf.Max(0.4f, max.y - min.y),
+                Mathf.Max(0.3f, max.z - min.z));
+        }
+
+        private static Bounds InverseTransformBounds(Transform tf, Bounds worldBounds)
+        {
+            Vector3 c = worldBounds.center;
+            Vector3 e = worldBounds.extents;
+            Vector3 min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+            Vector3 max = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+            for (int i = 0; i < 8; i++)
+            {
+                var wc = new Vector3(
+                    c.x + ((i & 1) == 0 ? -e.x : e.x),
+                    c.y + ((i & 2) == 0 ? -e.y : e.y),
+                    c.z + ((i & 4) == 0 ? -e.z : e.z));
+                Vector3 lc = tf.InverseTransformPoint(wc);
+                min = Vector3.Min(min, lc);
+                max = Vector3.Max(max, lc);
+            }
+
+            return new Bounds((min + max) * 0.5f, max - min);
+        }
+
+        /// <summary>
+        /// Issue #207: Computes a building's true rectangular half-extents along its own local Right (X) and Forward (Z)
+        /// axes so fortifications and Raider guard rings stay strictly outside rectangular/rotated buildings.
+        /// </summary>
+        public static bool ComputeOrientedHalfExtentsXZ(Transform buildingRoot, out float halfX, out float halfZ, out float areaSqM)
+        {
+            halfX = 4.5f;
+            halfZ = 4.5f;
+            areaSqM = 100f;
+            if (buildingRoot == null)
+            {
+                return false;
+            }
+
+            Transform structRoot = buildingRoot.Find("Structure");
+            if (structRoot == null)
+            {
+                structRoot = buildingRoot;
+            }
+
+            float minX = float.MaxValue;
+            float maxX = float.MinValue;
+            float minZ = float.MaxValue;
+            float maxZ = float.MinValue;
+            bool hasAny = false;
+
+            Renderer[] renderers = structRoot.GetComponentsInChildren<Renderer>(includeInactive: false);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null || !r.enabled || r is ParticleSystemRenderer)
+                {
+                    continue;
+                }
+
+                Bounds lb = InverseTransformBounds(buildingRoot, r.bounds);
+                minX = Mathf.Min(minX, lb.min.x);
+                maxX = Mathf.Max(maxX, lb.max.x);
+                minZ = Mathf.Min(minZ, lb.min.z);
+                maxZ = Mathf.Max(maxZ, lb.max.z);
+                hasAny = true;
+            }
+
+            if (!hasAny)
+            {
+                return false;
+            }
+
+            Vector3 lossy = buildingRoot.lossyScale;
+            halfX = Mathf.Clamp((maxX - minX) * 0.5f * Mathf.Abs(lossy.x), 2.5f, 18.0f);
+            halfZ = Mathf.Clamp((maxZ - minZ) * 0.5f * Mathf.Abs(lossy.z), 2.5f, 18.0f);
+            areaSqM = Mathf.Clamp((halfX * 2f) * (halfZ * 2f), 36f, 400f);
+            return true;
+        }
     }
 }

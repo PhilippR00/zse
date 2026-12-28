@@ -419,7 +419,13 @@ namespace ZSE.Game.Runtime
 
                 _usedSpawnPointsBuffer.Add(targetPos);
 
-                GameObject instance = Instantiate(prefab, targetPos, Quaternion.Euler(0f, plan.YawDegrees, 0f), container);
+                GameObject instance = EnemySpawnClearance.InstantiateWithDisabledNavAgent(
+                    prefab,
+                    targetPos,
+                    Quaternion.Euler(0f, plan.YawDegrees, 0f),
+                    container,
+                    ref _inactiveSpawnStaging,
+                    transform);
                 instance.name = $"{_buildingId}_Dyn{archetype}_{i + 1:00}";
 
                 ZombieEnemyController ctrl = instance.GetComponent<ZombieEnemyController>();
@@ -432,8 +438,13 @@ namespace ZSE.Game.Runtime
                         ctrl.ConfigureLivingWorldProfile(indoorRoam, _livingWorldConfig, isPooledOutdoorRoamer: false);
                     }
 
+                    instance.SetActive(true);
                     _spawned.Add(ctrl);
                     coord?.RegisterDynamicZombie(ctrl);
+                }
+                else
+                {
+                    Destroy(instance);
                 }
             }
 
@@ -581,11 +592,12 @@ namespace ZSE.Game.Runtime
             }
 
             string goName = col.gameObject.name;
-            if (goName.StartsWith("Floor_", StringComparison.Ordinal) ||
+            if (EnemySpawnClearance.IsFloorTileOrCombinedShellName(goName) ||
                 goName.StartsWith("Ceiling_", StringComparison.Ordinal) ||
-                goName.StartsWith("ExtWall_", StringComparison.Ordinal) ||
-                goName.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                goName.StartsWith("CombinedShell_Ceil_", StringComparison.Ordinal) ||
+                EnemySpawnClearance.IsWallOrCombinedWallName(goName, out _) ||
                 goName.StartsWith("Roof", StringComparison.Ordinal) ||
+                goName.StartsWith("CombinedShell_Roof_", StringComparison.Ordinal) ||
                 goName.StartsWith("PoiRoof_", StringComparison.Ordinal) ||
                 goName.StartsWith("Door", StringComparison.Ordinal) ||
                 goName.StartsWith("Stair", StringComparison.Ordinal) ||
@@ -858,6 +870,7 @@ namespace ZSE.Game.Runtime
         }
 
         private Transform _spawnContainer;
+        private Transform _inactiveSpawnStaging;
         private RaidGameCoordinator _cachedCoordinator;
 
         private RaidGameCoordinator ResolveCoordinator()

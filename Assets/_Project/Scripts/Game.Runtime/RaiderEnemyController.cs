@@ -144,6 +144,8 @@ namespace ZSE.Game.Runtime
         private bool _isEnclosedInObstacle;
         private int _consecutiveSolidOverlapTicks;
         private float _lastObstacleRelocationTime = -10f;
+        private Vector3 _lastRelocatedFromPos;
+        private int _recentNonVehicleRelocationsInRegion;
         private NavMeshPath _reusableRelocPath;
         private bool _hasResolvedNavDest;
         private Vector3 _lastRawNavDest;
@@ -764,6 +766,8 @@ namespace ZSE.Game.Runtime
             _lastSnappedNavDest = Vector3.zero;
             _consecutiveSolidOverlapTicks = 0;
             _lastObstacleRelocationTime = -10f;
+            _lastRelocatedFromPos = Vector3.zero;
+            _recentNonVehicleRelocationsInRegion = 0;
             _currentAiLodTier = EnemyAiLodTier.Near;
             _knockbackVelocity = Vector3.zero;
             _knockbackRemaining = 0f;
@@ -796,9 +800,10 @@ namespace ZSE.Game.Runtime
             {
                 _agent.enabled = false;
                 _agent.baseOffset = 0f;
-                // Issue #129: Validate NavMesh BEFORE enabling NavMeshAgent to prevent
+                int agentAreaMask = _agent.areaMask != 0 ? _agent.areaMask : NavMesh.AllAreas;
+                // Issue #129 / #207: Validate NavMesh with agent's areaMask BEFORE enabling NavMeshAgent to prevent
                 // "Failed to create agent because there is no valid NavMesh" warnings.
-                if (NavMesh.SamplePosition(_spawnPosition, out NavMeshHit spawnHit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
+                if (NavMesh.SamplePosition(_spawnPosition, out NavMeshHit spawnHit, NavMeshRebindRadiusMeters, agentAreaMask))
                 {
                     Vector3 targetSpawnPos = spawnHit.position;
                     transform.SetPositionAndRotation(targetSpawnPos, _spawnRotation);
@@ -809,6 +814,10 @@ namespace ZSE.Game.Runtime
                         transform.rotation = _spawnRotation;
                         _agent.ResetPath();
                         _agent.isStopped = false;
+                    }
+                    else
+                    {
+                        _agent.enabled = false;
                     }
                 }
                 else
@@ -868,7 +877,8 @@ namespace ZSE.Game.Runtime
             bool overlapsOtherSolid = (kind & EnemyObstructionKind.SolidOverlap) != 0;
             bool isHardObstruction = isEnclosed || isRoof || isExcluded || overlapsVehicle;
 
-            // Issue #154: Runtime watchdog must never teleport a Raider backward every 1.5s while brushing walls/fences/props.
+            // Issue #154 / #207: Runtime watchdog must never teleport-loop a Raider while brushing walls/fences/props
+            // or pausing beside a wall in Patrol.
             if (isWatchdogTick && mode == EnemyClearanceMode.EmbeddedOnly)
             {
                 bool isMovingActively = _agent != null &&
@@ -876,15 +886,27 @@ namespace ZSE.Game.Runtime
                                         _agent.isOnNavMesh &&
                                         !_agent.isStopped &&
                                         _agent.velocity.sqrMagnitude > 0.16f;
-                bool shouldRelocate = RaiderObstacleWatchdogRules.ShouldRelocateRuntimeObstacle(
+                bool isRoamingPaused = _state != null && _state.State == RaiderAiState.Patrol && _state.IsRoamingPaused;
+                float secondsSinceLastReloc = Time.time - _lastObstacleRelocationTime;
+                if (secondsSinceLastReloc > RaiderObstacleWatchdogRules.PingPongBackoffCooldownSeconds ||
+                    !RaiderObstacleWatchdogRules.IsWithinPingPongRegion(
+                        new SimVector3(pos.x, pos.y, pos.z),
+                        new SimVector3(_lastRelocatedFromPos.x, _lastRelocatedFromPos.y, _lastRelocatedFromPos.z)))
+                {
+                    _recentNonVehicleRelocationsInRegion = 0;
+                }
+
+                bool shouldRelocate = RaiderObstacleWatchdogRules.ShouldRelocateRuntimeObstacleWithGuard(
                     isEnclosed,
                     isRoof,
                     isExcluded,
                     overlapsVehicle,
                     overlapsOtherSolid,
                     isMovingActively,
+                    isRoamingPaused,
                     _consecutiveSolidOverlapTicks,
-                    Time.time - _lastObstacleRelocationTime,
+                    secondsSinceLastReloc,
+                    _recentNonVehicleRelocationsInRegion,
                     out _consecutiveSolidOverlapTicks);
                 if (!shouldRelocate)
                 {
@@ -955,7 +977,22 @@ namespace ZSE.Game.Runtime
 
             _hasSnappedRoamWaypoint = false;
             _hasResolvedNavDest = false;
+            // Issue #207: Abandon blocked waypoint after relocation so the Raider never walks straight back into a ping-pong loop.
+            _state?.NotifyRoamWaypointUnreachable();
             _consecutiveSolidOverlapTicks = 0;
+            if (!isHardObstruction)
+            {
+                bool sameRegion = RaiderObstacleWatchdogRules.IsWithinPingPongRegion(
+                    new SimVector3(pos.x, pos.y, pos.z),
+                    new SimVector3(_lastRelocatedFromPos.x, _lastRelocatedFromPos.y, _lastRelocatedFromPos.z));
+                _recentNonVehicleRelocationsInRegion = sameRegion ? _recentNonVehicleRelocationsInRegion + 1 : 1;
+                _lastRelocatedFromPos = pos;
+            }
+            else
+            {
+                _recentNonVehicleRelocationsInRegion = 0;
+            }
+
             _lastObstacleRelocationTime = Time.time;
             _isEnclosedInObstacle = false;
             ObstacleRelocationCount++;
@@ -1611,15 +1648,19 @@ namespace ZSE.Game.Runtime
                 return true;
             }
 
-            // Issue #129: Sample NavMesh BEFORE enabling NavMeshAgent to avoid Unity's invalid-NavMesh creation warnings.
-            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, NavMesh.AllAreas) &&
+            int agentAreaMask = _agent.areaMask != 0 ? _agent.areaMask : NavMesh.AllAreas;
+            // Issue #129 / #207: Sample NavMesh with agent areaMask BEFORE enabling NavMeshAgent to avoid invalid-NavMesh warnings.
+            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, agentAreaMask) &&
                 Mathf.Abs(hit.position.y - transform.position.y) <= 1.8f &&
                 !EnemySpawnClearance.IsStandingOnExcludedStructure(hit.position, transform, _clearanceRayBuffer))
             {
                 _agent.enabled = false;
                 transform.position = hit.position;
                 _agent.enabled = true;
-                return _agent.isOnNavMesh;
+                if (_agent.isOnNavMesh)
+                {
+                    return true;
+                }
             }
 
             if (_agent.enabled)
@@ -1692,8 +1733,21 @@ namespace ZSE.Game.Runtime
 
                 if (differsFromLast)
                 {
-                    if (NavMesh.SamplePosition(rawDest, out NavMeshHit hit, RoamNavMeshSnapRadiusMeters, NavMesh.AllAreas) &&
-                        !EnemySpawnClearance.IsStandingOnExcludedStructure(hit.position, transform, _clearanceRayBuffer))
+                    int patrolAreaMask = _agent.areaMask != 0 ? _agent.areaMask : NavMesh.AllAreas;
+                    _reusableRelocPath ??= new NavMeshPath();
+                    if (NavMesh.SamplePosition(rawDest, out NavMeshHit hit, RoamNavMeshSnapRadiusMeters, patrolAreaMask) &&
+                        !EnemySpawnClearance.IsStandingOnExcludedStructure(hit.position, transform, _clearanceRayBuffer) &&
+                        !EnemySpawnClearance.IsStandingOnVehicleOrObstacleRoof(hit.position, transform, _clearanceRayBuffer) &&
+                        !EnemySpawnClearance.IsPositionObstructed(
+                            hit.position,
+                            EnemyClearanceMode.SpawnStrict,
+                            EnemySpawnClearance.RaiderProbeRadiusMeters,
+                            EnemySpawnClearance.DefaultProbeHeightMeters,
+                            transform,
+                            _clearanceOverlapBuffer,
+                            _clearanceRayBuffer) &&
+                        NavMesh.CalculatePath(transform.position, hit.position, patrolAreaMask, _reusableRelocPath) &&
+                        _reusableRelocPath.status == NavMeshPathStatus.PathComplete)
                     {
                         _lastRawRoamWaypoint = rawDest;
                         _lastSnappedRoamWaypoint = hit.position;

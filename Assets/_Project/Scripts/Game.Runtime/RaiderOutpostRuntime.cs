@@ -49,11 +49,14 @@ namespace ZSE.Game.Runtime
         private readonly Collider[] _clearanceOverlapBuffer = new Collider[16];
         private readonly RaycastHit[] _clearanceRayBuffer = new RaycastHit[16];
         private const float RaiderSpawnClearanceSearchRadiusMeters = 10f;
-        private const float RaiderSpawnClearanceWideSearchRadiusMeters = 18f;
 
         private Transform _dressingContainer;
         private Transform _raidersContainer;
+        private Transform _inactiveSpawnStaging;
         private Transform _selectedBuildingTransform;
+        private readonly List<Bounds> _spawnedFortificationBounds = new List<Bounds>(8);
+        private readonly List<SimVector3> _spawnedRaiderPositions = new List<SimVector3>(8);
+        private NavMeshPath _reusableSpawnPath;
         private Light _burnBarrelLight;
         private float _burnBarrelBaseIntensity = 6.5f;
         private float _flickerSeed;
@@ -206,7 +209,10 @@ namespace ZSE.Game.Runtime
                     _selectedBuildingTransform,
                     isHostAuthority: true);
 
-                SpawnOutpostRaiders(coordinator, raidSeed);
+                // Issue #207: Sync newly spawned fortification/chest/tripwire colliders before placing Raiders!
+                Physics.SyncTransforms();
+
+                SpawnOutpostRaiders(coordinator, worldSizeMeters, raidSeed);
             }
 
             // Issue #124: Raiders spawn exclusively inside Raider Outposts (no random roaming map squads).
@@ -234,14 +240,23 @@ namespace ZSE.Game.Runtime
                 ActiveOutpostYawDegrees = yawDegrees;
 
                 Transform buildingTf = FindBuildingTransformById(normalizedId);
-                float footprintArea = buildingTf != null ? EstimateFootprintAreaSqM(buildingTf) : 110f;
+                float halfX = 5.0f;
+                float halfZ = 5.0f;
+                float footprintArea = 110f;
+                if (buildingTf != null)
+                {
+                    EnemySpawnClearance.ComputeOrientedHalfExtentsXZ(buildingTf, out halfX, out halfZ, out footprintArea);
+                }
+
                 var buildingCand = new OutpostBuildingCandidate(
                     normalizedId,
                     new SimVector3(center.x, center.y, center.z),
                     footprintArea,
                     yawDegrees,
                     isMainPoi: false,
-                    groundFloorSpawnPointCount: 4);
+                    groundFloorSpawnPoints: null,
+                    footprintHalfWidthX: halfX,
+                    footprintHalfDepthZ: halfZ);
 
                 LivingWorldConfig cfg = _activeLivingWorldConfig ?? LivingWorldConfig.Default();
                 List<OutpostDressingPropSpec> props = RaiderOutpostPlanner.BuildDressingProps(buildingCand, outpostSeed, cfg);
@@ -451,7 +466,7 @@ namespace ZSE.Game.Runtime
                 simPts.Add(new SimVector3(p.x, p.y, p.z));
             }
 
-            float area = EstimateFootprintAreaSqM(building);
+            EnemySpawnClearance.ComputeOrientedHalfExtentsXZ(building, out float halfX, out float halfZ, out float area);
             Vector3 center = building.position;
             var cand = new OutpostBuildingCandidate(
                 id,
@@ -459,7 +474,9 @@ namespace ZSE.Game.Runtime
                 area,
                 building.eulerAngles.y,
                 isMainPoi: false,
-                groundFloorSpawnPoints: simPts);
+                groundFloorSpawnPoints: simPts,
+                footprintHalfWidthX: halfX,
+                footprintHalfDepthZ: halfZ);
             if (RaiderOutpostPlanner.IsMainPoiCandidate(cand))
             {
                 _mainPoiPosBuffer.Add(cand.Center);
@@ -505,7 +522,40 @@ namespace ZSE.Game.Runtime
             Transform buildingTf,
             bool isHostAuthority)
         {
+            _spawnedFortificationBounds.Clear();
             Transform root = GetOrCreateDressingContainer();
+            if (buildingTf != null)
+            {
+                CollectGroundFloorKeepOutZones(buildingTf, _scanTransformsBuffer, _doorwayZonesBuffer, _stairBoundsBuffer);
+                EnemySpawnClearance.ComputeOrientedHalfExtentsXZ(buildingTf, out float bHalfX, out float bHalfZ, out _);
+                SpawnOutpostDressingInternal(buildingId, sectorRiskTier, isNight, raidSeed, props, buildingTf, isHostAuthority, root, bHalfX, bHalfZ);
+            }
+            else
+            {
+                _doorwayZonesBuffer.Clear();
+                _stairBoundsBuffer.Clear();
+                float fallbackHalf = ActivePlan != null && ActivePlan.Building != null ? ActivePlan.Building.FootprintHalfWidthX : 5.0f;
+                SpawnOutpostDressingInternal(buildingId, sectorRiskTier, isNight, raidSeed, props, null, isHostAuthority, root, fallbackHalf, fallbackHalf);
+            }
+        }
+
+        private void SpawnOutpostDressingInternal(
+            string buildingId,
+            int sectorRiskTier,
+            bool isNight,
+            int raidSeed,
+            IReadOnlyList<OutpostDressingPropSpec> props,
+            Transform buildingTf,
+            bool isHostAuthority,
+            Transform root,
+            float halfX,
+            float halfZ)
+        {
+            SimVector3 buildingCenterSim = buildingTf != null
+                ? new SimVector3(buildingTf.position.x, buildingTf.position.y, buildingTf.position.z)
+                : new SimVector3(ActiveOutpostCenter.x, ActiveOutpostCenter.y, ActiveOutpostCenter.z);
+            float baseYaw = buildingTf != null ? buildingTf.eulerAngles.y : ActiveOutpostYawDegrees;
+
             int tripwireIdx = 0;
             for (int i = 0; i < props.Count; i++)
             {
@@ -540,7 +590,20 @@ namespace ZSE.Game.Runtime
 
                 if (spec.IsTripwire)
                 {
-                    Vector3 grounded = ResolveWalkablePropPosition(targetPos, maxNavSampleRadius: 4.5f);
+                    // Issue #207: Validate tripwire ground/NavMesh clearance so it never floats on vans, fences, or roofs.
+                    if (!TryResolveClearExteriorPropPosition(
+                            buildingCenterSim,
+                            baseYaw,
+                            spec.LocalOffset,
+                            halfX,
+                            halfZ,
+                            new Vector3(0.88f, 0.25f, 0.28f),
+                            requireNavMesh: true,
+                            out Vector3 grounded))
+                    {
+                        continue;
+                    }
+
                     GameObject twGo = InstantiatePropOrFallback(spec.PropId, grounded, rot, root, isTripwire: true);
                     twGo.name = $"RaiderTripwire_{tripwireIdx:D2}";
                     RaiderTripwireInteractable tw = twGo.GetComponent<RaiderTripwireInteractable>();
@@ -555,9 +618,38 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                Vector3 exteriorPos = GroundWorldPoint(targetPos);
+                Vector3 propHalfExtents = ResolveExteriorPropHalfExtents(spec.PropId);
+                bool isBanner = string.Equals(spec.PropId, RaiderOutpostPlanner.PropBanner, StringComparison.Ordinal);
+                if (!TryResolveClearExteriorPropPosition(
+                        buildingCenterSim,
+                        baseYaw,
+                        spec.LocalOffset,
+                        halfX,
+                        halfZ,
+                        propHalfExtents,
+                        requireNavMesh: !isBanner,
+                        out Vector3 exteriorPos))
+                {
+                    continue;
+                }
+
                 GameObject propGo = InstantiatePropOrFallback(spec.PropId, exteriorPos, rot, root);
                 propGo.name = $"OutpostProp_{spec.PropId}_{i:D2}";
+
+                // Record fortification footprint immediately and sync PhysX so subsequent props & Raiders stay strictly clear.
+                if (!isBanner)
+                {
+                    Physics.SyncTransforms();
+                    Collider propCol = propGo.GetComponentInChildren<Collider>(includeInactive: false);
+                    if (propCol != null && !propCol.isTrigger)
+                    {
+                        _spawnedFortificationBounds.Add(propCol.bounds);
+                    }
+                    else
+                    {
+                        _spawnedFortificationBounds.Add(new Bounds(exteriorPos + Vector3.up * propHalfExtents.y, propHalfExtents * 2f));
+                    }
+                }
 
                 if (string.Equals(spec.PropId, RaiderOutpostPlanner.PropBurnBarrel, StringComparison.Ordinal))
                 {
@@ -566,22 +658,180 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private static Vector3 ResolveExteriorPropHalfExtents(string propId)
+        {
+            if (string.Equals(propId, RaiderOutpostPlanner.PropSandbagCluster, StringComparison.Ordinal))
+            {
+                return new Vector3(1.18f, 0.36f, 0.32f);
+            }
+
+            if (string.Equals(propId, RaiderOutpostPlanner.PropJerseyBarrier, StringComparison.Ordinal))
+            {
+                return new Vector3(1.15f, 0.50f, 0.42f);
+            }
+
+            if (string.Equals(propId, RaiderOutpostPlanner.PropBurnBarrel, StringComparison.Ordinal))
+            {
+                return new Vector3(0.36f, 0.50f, 0.36f);
+            }
+
+            if (string.Equals(propId, RaiderOutpostPlanner.PropBanner, StringComparison.Ordinal))
+            {
+                return new Vector3(0.35f, 1.0f, 0.35f);
+            }
+
+            return new Vector3(0.65f, 0.45f, 0.45f);
+        }
+
+        private bool TryResolveClearExteriorPropPosition(
+            SimVector3 buildingCenter,
+            float baseYawDegrees,
+            SimVector3 nominalLocalOffset,
+            float halfX,
+            float halfZ,
+            Vector3 propHalfExtents,
+            bool requireNavMesh,
+            out Vector3 resolvedPos)
+        {
+            resolvedPos = Vector3.zero;
+            List<SimVector3> candidates = RaiderOutpostSpawnRules.BuildDressingFallbackWorldPositions(
+                buildingCenter, baseYawDegrees, nominalLocalOffset, halfX, halfZ);
+            Quaternion propRot = Quaternion.Euler(0f, baseYawDegrees, 0f);
+            bool hasAnyNavMesh = requireNavMesh && NavMesh.SamplePosition(
+                new Vector3(buildingCenter.X, buildingCenter.Y, buildingCenter.Z),
+                out _,
+                22f,
+                NavMesh.AllAreas);
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                Vector3 raw = new Vector3(candidates[i].X, candidates[i].Y, candidates[i].Z);
+                if (!EnemySpawnClearance.TryFindSupportSurfaceHeight(
+                        raw,
+                        null,
+                        _clearanceRayBuffer,
+                        out float supportY,
+                        maxAboveMeters: 1.5f,
+                        maxBelowMeters: 2.0f))
+                {
+                    continue;
+                }
+
+                Vector3 grounded = new Vector3(raw.x, supportY, raw.z);
+                if (EnemySpawnClearance.IsStandingOnExcludedStructure(grounded, null, _clearanceRayBuffer) ||
+                    EnemySpawnClearance.IsStandingOnVehicleOrObstacleRoof(grounded, null, _clearanceRayBuffer))
+                {
+                    continue;
+                }
+
+                if (hasAnyNavMesh)
+                {
+                    if (!NavMesh.SamplePosition(grounded, out NavMeshHit navHit, 1.8f, NavMesh.AllAreas) ||
+                        Mathf.Abs(navHit.position.y - supportY) > 0.65f)
+                    {
+                        continue;
+                    }
+
+                    grounded = navHit.position;
+                }
+
+                // Keep exterior doorways unobstructed so players and Raiders never wedge on sandbags/barriers.
+                bool tooCloseToDoor = false;
+                for (int d = 0; d < _doorwayZonesBuffer.Count; d++)
+                {
+                    Vector3 doorPos = _doorwayZonesBuffer[d].HingePos;
+                    float dx = grounded.x - doorPos.x;
+                    float dz = grounded.z - doorPos.z;
+                    float minDoorClear = Mathf.Max(propHalfExtents.x, propHalfExtents.z) + 1.5f;
+                    if ((dx * dx) + (dz * dz) < minDoorClear * minDoorClear)
+                    {
+                        tooCloseToDoor = true;
+                        break;
+                    }
+                }
+
+                if (tooCloseToDoor)
+                {
+                    continue;
+                }
+
+                if (OverlapsSpawnedFortificationBounds(grounded, Mathf.Max(propHalfExtents.x, propHalfExtents.z)) ||
+                    OverlapsExistingSolidForProp(grounded, propHalfExtents, propRot))
+                {
+                    continue;
+                }
+
+                resolvedPos = grounded;
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool OverlapsExistingSolidForProp(Vector3 footPos, Vector3 halfExtents, Quaternion rot)
+        {
+            Vector3 center = footPos + Vector3.up * (halfExtents.y + 0.14f);
+            Vector3 queryExtents = new Vector3(
+                Mathf.Max(0.20f, halfExtents.x),
+                Mathf.Max(0.18f, halfExtents.y - 0.08f),
+                Mathf.Max(0.20f, halfExtents.z));
+            int count = Physics.OverlapBoxNonAlloc(
+                center,
+                queryExtents,
+                _chestOverlapBuffer,
+                rot,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = _chestOverlapBuffer[i];
+                if (c == null || !c.enabled || c.isTrigger || c is TerrainCollider)
+                {
+                    continue;
+                }
+
+                if (EnemySpawnClearance.IsGroundLikeCollider(c))
+                {
+                    continue;
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool OverlapsSpawnedFortificationBounds(Vector3 footPos, float paddingMeters)
+        {
+            for (int i = 0; i < _spawnedFortificationBounds.Count; i++)
+            {
+                Bounds b = _spawnedFortificationBounds[i];
+                if (footPos.x >= b.min.x - paddingMeters && footPos.x <= b.max.x + paddingMeters &&
+                    footPos.z >= b.min.z - paddingMeters && footPos.z <= b.max.z + paddingMeters &&
+                    footPos.y <= b.max.y + 0.4f && footPos.y + 1.8f >= b.min.y - 0.2f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private void SpawnOutpostRaiders(
             RaidGameCoordinator coordinator,
+            float worldSizeMeters,
             int raidSeed)
         {
             Transform root = GetOrCreateRaidersContainer();
             IReadOnlyList<RaiderRole> roster = ActivePlan.Roster;
             float baseYaw = ActivePlan.Building.YawDegrees;
-            float halfSpan = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(25f, ActivePlan.Building.FootprintAreaSqM)) * 0.52f, 4.2f, 11.5f);
-            RoamBehaviorConfig outpostRoam = new RoamBehaviorConfig(
-                enabled: true,
-                roamRadiusMeters: 26f,
-                minStepMeters: 6f,
-                maxStepMeters: 15f,
-                minPauseSeconds: 2.5f,
-                maxPauseSeconds: 6.5f,
-                reanchorAfterAlert: true);
+            float halfX = ActivePlan.Building.FootprintHalfWidthX;
+            float halfZ = ActivePlan.Building.FootprintHalfDepthZ;
+            RoamBehaviorConfig outpostRoam = RaiderOutpostSpawnRules.ComputeOutpostRoamConfig(worldSizeMeters);
+            _spawnedRaiderPositions.Clear();
+            _reusableSpawnPath ??= new NavMeshPath();
+
+            bool hasReachabilityAnchor = TryResolveOutpostReachabilityAnchor(out Vector3 outpostAnchor);
 
             for (int i = 0; i < roster.Count; i++)
             {
@@ -593,10 +843,21 @@ namespace ZSE.Game.Runtime
                 }
 
                 int raiderId = 4000 + i;
-                Vector3 desiredPos = PickOutpostRaiderSpawnPosition(i, roster.Count, halfSpan, baseYaw, raidSeed);
-                Vector3 validPos = ResolveWalkablePropPosition(desiredPos, maxNavSampleRadius: 8.0f);
-                Quaternion rot = Quaternion.Euler(0f, baseYaw + (i * 65f), 0f);
+                if (!TryPickClearOutpostRaiderSpawnPosition(
+                        i,
+                        roster.Count,
+                        halfX,
+                        halfZ,
+                        baseYaw,
+                        raidSeed,
+                        hasReachabilityAnchor,
+                        outpostAnchor,
+                        out Vector3 validPos))
+                {
+                    continue;
+                }
 
+                Quaternion rot = Quaternion.Euler(0f, baseYaw + (i * 65f), 0f);
                 RaiderEnemyController raider = SpawnConfiguredRaider(
                     template,
                     templateIsSceneObject,
@@ -614,8 +875,175 @@ namespace ZSE.Game.Runtime
                 {
                     _outpostRaiders.Add(raider);
                     _allDynamicRaiders.Add(raider);
+                    Vector3 actualPos = raider.transform.position;
+                    _spawnedRaiderPositions.Add(new SimVector3(actualPos.x, actualPos.y, actualPos.z));
                 }
             }
+        }
+
+        private bool TryResolveOutpostReachabilityAnchor(out Vector3 anchor)
+        {
+            anchor = ActiveOutpostCenter;
+            IReadOnlyList<SimVector3> floorPts = ActivePlan != null && ActivePlan.Building != null
+                ? ActivePlan.Building.GroundFloorSpawnPoints
+                : null;
+            // Prefer an exterior doorway-adjacent yard point so exterior guards stay connected to the yard & entrance.
+            for (int d = 0; d < _doorwayZonesBuffer.Count; d++)
+            {
+                Vector3 hinge = _doorwayZonesBuffer[d].HingePos;
+                Vector3 outward = new Vector3(hinge.x - ActiveOutpostCenter.x, 0f, hinge.z - ActiveOutpostCenter.z);
+                if (outward.sqrMagnitude < 0.1f)
+                {
+                    continue;
+                }
+
+                outward.Normalize();
+                Vector3 probe = hinge + outward * 2.2f;
+                if (NavMesh.SamplePosition(probe, out NavMeshHit hit, 2.5f, NavMesh.AllAreas) &&
+                    Mathf.Abs(hit.position.y - ActiveOutpostCenter.y) <= 1.5f &&
+                    !EnemySpawnClearance.IsStandingOnExcludedStructure(hit.position, null, _clearanceRayBuffer))
+                {
+                    anchor = hit.position;
+                    return true;
+                }
+            }
+
+            if (floorPts != null)
+            {
+                for (int i = 0; i < floorPts.Count; i++)
+                {
+                    Vector3 fp = new Vector3(floorPts[i].X, floorPts[i].Y, floorPts[i].Z);
+                    if (NavMesh.SamplePosition(fp, out NavMeshHit hit, 1.8f, NavMesh.AllAreas) &&
+                        !EnemySpawnClearance.IsStandingOnExcludedStructure(hit.position, null, _clearanceRayBuffer))
+                    {
+                        anchor = hit.position;
+                        return true;
+                    }
+                }
+            }
+
+            if (NavMesh.SamplePosition(ActiveOutpostCenter, out NavMeshHit fallbackHit, 10f, NavMesh.AllAreas) &&
+                !EnemySpawnClearance.IsStandingOnExcludedStructure(fallbackHit.position, null, _clearanceRayBuffer))
+            {
+                anchor = fallbackHit.position;
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool TryPickClearOutpostRaiderSpawnPosition(
+            int index,
+            int totalCount,
+            float halfX,
+            float halfZ,
+            float baseYawDegrees,
+            int raidSeed,
+            bool hasReachabilityAnchor,
+            Vector3 outpostAnchor,
+            out Vector3 validPos)
+        {
+            validPos = ActiveOutpostCenter;
+            IReadOnlyList<SimVector3> floorPts = ActivePlan.Building.GroundFloorSpawnPoints;
+            if (index == 0 && floorPts != null && floorPts.Count > 0)
+            {
+                // Leader starts inside/near a verified unobstructed ground-floor room spot defending the locked chest.
+                for (int i = 0; i < floorPts.Count; i++)
+                {
+                    Vector3 fp = new Vector3(floorPts[i].X, floorPts[i].Y, floorPts[i].Z);
+                    if (TryAcceptRaiderSpawnCandidate(fp, maxNavSnap: 1.6f, requirePath: false, outpostAnchor, out validPos))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            SimVector3 centerSim = new SimVector3(ActiveOutpostCenter.x, ActiveOutpostCenter.y, ActiveOutpostCenter.z);
+            List<SimVector3> ringCandidates = RaiderOutpostSpawnRules.BuildGuardRingCandidates(
+                centerSim, halfX, halfZ, baseYawDegrees, index, totalCount, raidSeed);
+            for (int i = 0; i < ringCandidates.Count; i++)
+            {
+                Vector3 raw = new Vector3(ringCandidates[i].X, ringCandidates[i].Y, ringCandidates[i].Z);
+                if (TryAcceptRaiderSpawnCandidate(raw, maxNavSnap: 3.2f, requirePath: hasReachabilityAnchor, outpostAnchor, out validPos))
+                {
+                    return true;
+                }
+            }
+
+            // Secondary pass without path check (only if closed door / isolated yard corner blocked PathComplete) — still strictly unobstructed!
+            for (int i = 0; i < ringCandidates.Count; i++)
+            {
+                Vector3 raw = new Vector3(ringCandidates[i].X, ringCandidates[i].Y, ringCandidates[i].Z);
+                if (TryAcceptRaiderSpawnCandidate(raw, maxNavSnap: 3.2f, requirePath: false, outpostAnchor, out validPos))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool TryAcceptRaiderSpawnCandidate(
+            Vector3 rawPos,
+            float maxNavSnap,
+            bool requirePath,
+            Vector3 outpostAnchor,
+            out Vector3 acceptedPos)
+        {
+            acceptedPos = rawPos;
+            Vector3 grounded = rawPos;
+            if (EnemySpawnClearance.TryFindSupportSurfaceHeight(
+                    rawPos,
+                    null,
+                    _clearanceRayBuffer,
+                    out float supportY,
+                    maxAboveMeters: 1.8f,
+                    maxBelowMeters: 2.5f))
+            {
+                grounded.y = supportY;
+            }
+
+            if (!NavMesh.SamplePosition(grounded, out NavMeshHit navHit, maxNavSnap, NavMesh.AllAreas))
+            {
+                return false;
+            }
+
+            if (Mathf.Abs(navHit.position.y - grounded.y) > 1.0f)
+            {
+                return false;
+            }
+
+            Vector3 navPos = navHit.position;
+            if (OverlapsSpawnedFortificationBounds(navPos, paddingMeters: 0.45f))
+            {
+                return false;
+            }
+
+            if (EnemySpawnClearance.IsPositionObstructed(
+                    navPos,
+                    EnemyClearanceMode.SpawnStrict,
+                    EnemySpawnClearance.RaiderProbeRadiusMeters,
+                    EnemySpawnClearance.DefaultProbeHeightMeters,
+                    null,
+                    _clearanceOverlapBuffer,
+                    _clearanceRayBuffer))
+            {
+                return false;
+            }
+
+            var simNavPos = new SimVector3(navPos.x, navPos.y, navPos.z);
+            if (!RaiderOutpostSpawnRules.HasMinimumSpacingXZ(simNavPos, _spawnedRaiderPositions, RaiderOutpostSpawnRules.MinRaiderSpacingMeters))
+            {
+                return false;
+            }
+
+            if (requirePath && !EnemySpawnClearance.IsNavMeshReachableFromAnchor(navPos, outpostAnchor, _reusableSpawnPath))
+            {
+                return false;
+            }
+
+            acceptedPos = navPos;
+            return true;
         }
 
         private RaiderEnemyController SpawnConfiguredRaider(
@@ -632,46 +1060,45 @@ namespace ZSE.Game.Runtime
             RoamBehaviorConfig roamConfig,
             RaidGameCoordinator coordinator)
         {
-            if (NavMesh.SamplePosition(worldPos, out NavMeshHit navHit, 6.0f, NavMesh.AllAreas) &&
+            if (NavMesh.SamplePosition(worldPos, out NavMeshHit navHit, 4.0f, NavMesh.AllAreas) &&
                 Mathf.Abs(navHit.position.y - worldPos.y) <= 1.25f &&
                 !EnemySpawnClearance.IsStandingOnExcludedStructure(navHit.position, null, _clearanceRayBuffer))
             {
                 worldPos = navHit.position;
             }
-            else if (NavMesh.SamplePosition(worldPos, out navHit, 24.0f, NavMesh.AllAreas) &&
-                     Mathf.Abs(navHit.position.y - worldPos.y) <= 1.5f &&
-                     !EnemySpawnClearance.IsStandingOnExcludedStructure(navHit.position, null, _clearanceRayBuffer))
-            {
-                worldPos = navHit.position;
-            }
             else
             {
-                // Skip dynamic NavMeshAgent instantiation when no valid NavMesh exists (e.g. synthetic test scenes).
+                // Skip dynamic NavMeshAgent instantiation when no valid NavMesh exists (no blind 24m snap across fences/walls!).
                 return null;
             }
 
-            // Issue #109: Outpost guards / roaming squads must never spawn inside a vehicle (box or hollow
-            // MeshCollider), a closed prop, or on a disconnected vehicle-roof NavMesh island.
+            // Issue #109 / #207: Outpost guards must never spawn inside a vehicle, closed prop, roof island, or newly spawned fortification.
             if (!TryResolveObstacleFreeRaiderSpawn(worldPos, out worldPos))
             {
                 return null;
             }
 
-            bool prevActive = template.activeSelf;
+            GameObject go;
             if (templateIsSceneObject)
             {
+                bool prevActive = template.activeSelf;
                 template.SetActive(false);
+                go = EnemySpawnClearance.InstantiateWithDisabledNavAgent(
+                    template, worldPos, rotation, parent, ref _inactiveSpawnStaging, transform);
+                template.SetActive(prevActive);
+            }
+            else
+            {
+                go = EnemySpawnClearance.InstantiateWithDisabledNavAgent(
+                    template, worldPos, rotation, parent, ref _inactiveSpawnStaging, transform);
             }
 
-            GameObject go = Instantiate(template, worldPos, rotation, parent);
-            if (templateIsSceneObject)
+            if (go == null)
             {
-                template.SetActive(prevActive);
+                return null;
             }
 
             go.name = instanceName;
-            go.SetActive(false);
-
             RaiderEnemyController ctrl = go.GetComponent<RaiderEnemyController>();
             if (ctrl == null)
             {
@@ -682,11 +1109,8 @@ namespace ZSE.Game.Runtime
             ctrl.ConfigureLivingWorldRoaming(roamConfig, _activeLivingWorldConfig);
             ctrl.ConfigureRaiderRole(raiderId, role, isDynamicRaider: true, isOutpostRaider: isOutpostRaider, squadId: squadId);
             go.SetActive(true);
+            // Issue #207: Do NOT Warp back to raw worldPos after ResetForNewRaid — preserve ResetForNewRaid's clearance relocation!
             ctrl.ResetForNewRaid(raiderId ^ (ActivePlan != null ? ActivePlan.RaidSeed : 1));
-            if (ctrl.NavAgent != null && ctrl.NavAgent.enabled && ctrl.NavAgent.isOnNavMesh)
-            {
-                ctrl.NavAgent.Warp(worldPos);
-            }
 
             coordinator?.RegisterDynamicRaider(ctrl);
             return ctrl;
@@ -695,7 +1119,8 @@ namespace ZSE.Game.Runtime
         private bool TryResolveObstacleFreeRaiderSpawn(Vector3 navPos, out Vector3 clearPos)
         {
             clearPos = navPos;
-            if (!EnemySpawnClearance.IsPositionObstructed(
+            if (!OverlapsSpawnedFortificationBounds(navPos, paddingMeters: 0.45f) &&
+                !EnemySpawnClearance.IsPositionObstructed(
                     navPos,
                     EnemyClearanceMode.SpawnStrict,
                     EnemySpawnClearance.RaiderProbeRadiusMeters,
@@ -707,6 +1132,7 @@ namespace ZSE.Game.Runtime
                 return true;
             }
 
+            _reusableSpawnPath ??= new NavMeshPath();
             if (EnemySpawnClearance.TryFindClearPosition(
                     navPos,
                     RaiderSpawnClearanceSearchRadiusMeters,
@@ -716,51 +1142,26 @@ namespace ZSE.Game.Runtime
                     null,
                     _clearanceOverlapBuffer,
                     _clearanceRayBuffer,
-                    out clearPos) ||
-                EnemySpawnClearance.TryFindClearPosition(
-                    navPos,
-                    RaiderSpawnClearanceWideSearchRadiusMeters,
-                    requireNavMesh: true,
-                    EnemySpawnClearance.RaiderProbeRadiusMeters,
-                    EnemySpawnClearance.DefaultProbeHeightMeters,
-                    null,
-                    _clearanceOverlapBuffer,
-                    _clearanceRayBuffer,
-                    out clearPos))
+                    out clearPos,
+                    requirePathFromOrigin: true,
+                    pathOrigin: navPos,
+                    reusablePath: _reusableSpawnPath,
+                    maxVerticalDeltaMeters: 1.0f) &&
+                !OverlapsSpawnedFortificationBounds(clearPos, paddingMeters: 0.45f))
             {
                 return true;
             }
 
-            // Only brushing clutter (no deep embedding / enclosure / roof island): keep the sampled point.
             clearPos = navPos;
-            return !EnemySpawnClearance.IsPositionObstructed(
-                navPos,
-                EnemyClearanceMode.EmbeddedOnly,
-                EnemySpawnClearance.RaiderProbeRadiusMeters,
-                EnemySpawnClearance.DefaultProbeHeightMeters,
-                null,
-                _clearanceOverlapBuffer,
-                _clearanceRayBuffer);
-        }
-
-        private Vector3 PickOutpostRaiderSpawnPosition(int index, int totalCount, float halfSpan, float baseYawDegrees, int raidSeed)
-        {
-            IReadOnlyList<SimVector3> floorPts = ActivePlan.Building.GroundFloorSpawnPoints;
-            if (index == 0 && floorPts != null && floorPts.Count > 0)
-            {
-                // Leader patrols inside/near the main room defending the locked chest.
-                SimVector3 fp = floorPts[0];
-                return new Vector3(fp.X, fp.Y, fp.Z);
-            }
-
-            float angleDeg = baseYawDegrees + ((360f * index) / Mathf.Max(1, totalCount)) + ((raidSeed & 31) * 3f);
-            float rad = angleDeg * Mathf.Deg2Rad;
-            // Issue #154: Spawn exterior outpost guards clear of the fortification strip (sandbags/jersey barrier at halfSpan + 1.4..3.2m).
-            float dist = halfSpan + (index % 2 == 0 ? 4.8f : 6.8f);
-            return new Vector3(
-                ActiveOutpostCenter.x + (Mathf.Sin(rad) * dist),
-                ActiveOutpostCenter.y,
-                ActiveOutpostCenter.z + (Mathf.Cos(rad) * dist));
+            return !OverlapsSpawnedFortificationBounds(navPos, paddingMeters: 0.25f) &&
+                   !EnemySpawnClearance.IsPositionObstructed(
+                       navPos,
+                       EnemyClearanceMode.EmbeddedOnly,
+                       EnemySpawnClearance.RaiderProbeRadiusMeters,
+                       EnemySpawnClearance.DefaultProbeHeightMeters,
+                       null,
+                       _clearanceOverlapBuffer,
+                       _clearanceRayBuffer);
         }
 
         private GameObject ResolveRaiderPrefabForRole(RaiderRole role, out bool isSceneObject)
@@ -899,12 +1300,8 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                Bounds wb = col.bounds;
-                Vector3 localCenter = propGo.transform.InverseTransformPoint(wb.center);
-                Vector3 localSize = new Vector3(
-                    Mathf.Max(0.3f, wb.size.x),
-                    Mathf.Max(0.4f, wb.size.y),
-                    Mathf.Max(0.3f, wb.size.z));
+                // Issue #207: Compute tight local-space bounds (never copying inflated world-space AABBs onto rotated child colliders!).
+                EnemySpawnClearance.ComputeLocalColliderBounds(propGo.transform, col, out Vector3 localCenter, out Vector3 localSize);
                 obstacle.shape = NavMeshObstacleShape.Box;
                 obstacle.center = localCenter;
                 obstacle.size = localSize;
@@ -1247,7 +1644,7 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < _scanCollidersBuffer.Count; i++)
             {
                 Collider floorCol = _scanCollidersBuffer[i];
-                if (floorCol == null || floorCol.isTrigger || !floorCol.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal))
+                if (floorCol == null || floorCol.isTrigger || !EnemySpawnClearance.IsFloorTileOrCombinedShellName(floorCol.gameObject.name))
                 {
                     continue;
                 }
@@ -1469,8 +1866,8 @@ namespace ZSE.Game.Runtime
                 }
 
                 string n = c.gameObject.name;
-                bool ext = n.StartsWith("ExtWall_", StringComparison.Ordinal);
-                bool intel = n.StartsWith("IntWall_", StringComparison.Ordinal);
+                bool isWall = EnemySpawnClearance.IsWallOrCombinedWallName(n, out bool ext);
+                bool intel = isWall && !ext;
                 if (!ext && !intel)
                 {
                     continue;
@@ -1505,7 +1902,7 @@ namespace ZSE.Game.Runtime
             {
                 RaycastHit h = _chestRayBuffer[i];
                 Collider c = h.collider;
-                if (c == null || c.isTrigger || !c.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal))
+                if (c == null || c.isTrigger || !EnemySpawnClearance.IsFloorTileOrCombinedShellName(c.gameObject.name))
                 {
                     continue;
                 }
@@ -1544,7 +1941,7 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                if (c.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal) ||
+                if (EnemySpawnClearance.IsFloorTileOrCombinedShellName(c.gameObject.name) ||
                     c.GetComponentInParent<RaiderEnemyController>() != null ||
                     c.GetComponentInParent<ZombieEnemyController>() != null ||
                     c.GetComponentInParent<ThirdPersonCapsuleController>() != null)
@@ -1571,7 +1968,7 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                if (c.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal) ||
+                if (EnemySpawnClearance.IsFloorTileOrCombinedShellName(c.gameObject.name) ||
                     c.GetComponentInParent<RaiderEnemyController>() != null ||
                     c.GetComponentInParent<ZombieEnemyController>() != null ||
                     c.GetComponentInParent<ThirdPersonCapsuleController>() != null)
@@ -1760,7 +2157,7 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < _scanCollidersBuffer.Count && results.Count < maxPoints; i++)
             {
                 Collider col = _scanCollidersBuffer[i];
-                if (col == null || col.isTrigger || !col.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal))
+                if (col == null || col.isTrigger || !EnemySpawnClearance.IsFloorTileOrCombinedShellName(col.gameObject.name))
                 {
                     continue;
                 }
@@ -1771,9 +2168,50 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
+                bool isCombined = col.gameObject.name.StartsWith("CombinedShell_Floor_", StringComparison.Ordinal);
+                if (isCombined)
+                {
+                    float insetX = Mathf.Min(0.8f, b.extents.x * 0.25f);
+                    float insetZ = Mathf.Min(0.8f, b.extents.z * 0.25f);
+                    int colsX = b.size.x >= 6.0f ? 3 : 2;
+                    int colsZ = b.size.z >= 6.0f ? 3 : 2;
+                    for (int ix = 0; ix < colsX && results.Count < maxPoints; ix++)
+                    {
+                        float px = Mathf.Lerp(b.min.x + insetX, b.max.x - insetX, colsX == 1 ? 0.5f : (float)ix / (colsX - 1));
+                        for (int iz = 0; iz < colsZ && results.Count < maxPoints; iz++)
+                        {
+                            float pz = Mathf.Lerp(b.min.z + insetZ, b.max.z - insetZ, colsZ == 1 ? 0.5f : (float)iz / (colsZ - 1));
+                            Vector3 probe = new Vector3(px, b.max.y + 0.08f, pz);
+                            if (NavMesh.SamplePosition(probe, out NavMeshHit combinedHit, 1.4f, NavMesh.AllAreas) &&
+                                Mathf.Abs(combinedHit.position.y - b.max.y) <= 0.45f &&
+                                !EnemySpawnClearance.IsPositionObstructed(
+                                    combinedHit.position,
+                                    EnemyClearanceMode.SpawnStrict,
+                                    EnemySpawnClearance.RaiderProbeRadiusMeters,
+                                    EnemySpawnClearance.DefaultProbeHeightMeters,
+                                    null,
+                                    _clearanceOverlapBuffer,
+                                    _clearanceRayBuffer))
+                            {
+                                results.Add(combinedHit.position);
+                            }
+                        }
+                    }
+
+                    continue;
+                }
+
                 Vector3 centerProbe = new Vector3(b.center.x, b.max.y + 0.08f, b.center.z);
                 if (NavMesh.SamplePosition(centerProbe, out NavMeshHit hit, 1.8f, NavMesh.AllAreas) &&
-                    Mathf.Abs(hit.position.y - b.max.y) <= 0.45f)
+                    Mathf.Abs(hit.position.y - b.max.y) <= 0.45f &&
+                    !EnemySpawnClearance.IsPositionObstructed(
+                        hit.position,
+                        EnemyClearanceMode.SpawnStrict,
+                        EnemySpawnClearance.RaiderProbeRadiusMeters,
+                        EnemySpawnClearance.DefaultProbeHeightMeters,
+                        null,
+                        _clearanceOverlapBuffer,
+                        _clearanceRayBuffer))
                 {
                     results.Add(hit.position);
                 }
@@ -1784,46 +2222,20 @@ namespace ZSE.Game.Runtime
                     float oz = Mathf.Min(1.6f, b.extents.z * 0.45f);
                     Vector3 cornerProbe = new Vector3(b.center.x + ox, b.max.y + 0.08f, b.center.z - oz);
                     if (NavMesh.SamplePosition(cornerProbe, out NavMeshHit cHit, 1.6f, NavMesh.AllAreas) &&
-                        Mathf.Abs(cHit.position.y - b.max.y) <= 0.45f)
+                        Mathf.Abs(cHit.position.y - b.max.y) <= 0.45f &&
+                        !EnemySpawnClearance.IsPositionObstructed(
+                            cHit.position,
+                            EnemyClearanceMode.SpawnStrict,
+                            EnemySpawnClearance.RaiderProbeRadiusMeters,
+                            EnemySpawnClearance.DefaultProbeHeightMeters,
+                            null,
+                            _clearanceOverlapBuffer,
+                            _clearanceRayBuffer))
                     {
                         results.Add(cHit.position);
                     }
                 }
             }
-        }
-
-        private float EstimateFootprintAreaSqM(Transform buildingRoot)
-        {
-            Transform structRoot = buildingRoot.Find("Structure");
-            if (structRoot == null)
-            {
-                structRoot = buildingRoot;
-            }
-
-            Renderer[] renderers = structRoot.GetComponentsInChildren<Renderer>(includeInactive: false);
-            bool hasBounds = false;
-            Bounds combined = default;
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                Renderer r = renderers[i];
-                if (r == null || !r.enabled || r is ParticleSystemRenderer) continue;
-                if (!hasBounds)
-                {
-                    combined = r.bounds;
-                    hasBounds = true;
-                }
-                else
-                {
-                    combined.Encapsulate(r.bounds);
-                }
-            }
-
-            if (!hasBounds)
-            {
-                return 100f;
-            }
-
-            return Mathf.Clamp(combined.size.x * combined.size.z, 36f, 400f);
         }
 
         private Transform FindBuildingTransformById(string buildingId)
@@ -1853,17 +2265,6 @@ namespace ZSE.Game.Runtime
             }
 
             return null;
-        }
-
-        private Vector3 ResolveWalkablePropPosition(Vector3 desired, float maxNavSampleRadius)
-        {
-            Vector3 grounded = GroundWorldPoint(desired);
-            if (NavMesh.SamplePosition(grounded, out NavMeshHit hit, maxNavSampleRadius, NavMesh.AllAreas))
-            {
-                return hit.position;
-            }
-
-            return grounded;
         }
 
         private Vector3 GroundWorldPoint(Vector3 pos)
@@ -2073,6 +2474,7 @@ namespace ZSE.Game.Runtime
             _burnBarrelLight = null;
             OutpostChest = null;
             _tripwires.Clear();
+            _spawnedFortificationBounds.Clear();
 
             Transform container = _dressingContainer != null ? _dressingContainer : transform.Find("OutpostDressing");
             if (container != null)
