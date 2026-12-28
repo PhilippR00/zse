@@ -54,16 +54,16 @@ Material:
     - _GroundDirtHeight: 0.85
     - _GroundDirtStrength: 0
     - _MacroNoiseScale: 0.085
-    - _MacroVariation: 0.12
+    - _MacroVariation: 0.1
     - _Metallic: 0
     - _MicroRoughnessVar: 0.07
-    - _MoistureVar: 0.04
+    - _MoistureVar: 0.03
     - _OcclusionStrength: 0.78
     - _Smoothness: 0.42
     - _StreakScale: 0.42
     - _StreakStrength: 0
     - _UseObjectYPlinth: 0
-    - _VertexWeatheringStrength: 0.45
+    - _VertexWeatheringStrength: 0.35
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _DryMossColor: {r: 0.22, g: 0.28, b: 0.18, a: 1}

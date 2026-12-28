@@ -7,23 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Mat_QuarantineYellow
-    second: {fileID: 2100000, guid: 48544caf2cf75d74daa937ee6378ccbf, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_RubberDark
-    second: {fileID: 2100000, guid: 523eb9651fd7c814bbffe6e9947de447, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Sandbag
-    second: {fileID: 2100000, guid: 467791b4a92a19344bc17d06a6653ebe, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mat_Trim_Zinc
-    second: {fileID: 2100000, guid: 11a17a5dc799e0a47adf5b7c4c7c89ee, type: 2}
+      name: Mat_Prop_Raider_LootBag
+    second: {fileID: 2100000, guid: f5d67bf2d2ba55648fbb013cd02384b1, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

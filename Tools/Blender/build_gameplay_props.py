@@ -337,35 +337,93 @@ def _make_bevel_duffel_body(name, size, loc=(0, 0, 0), mat="Mat_Sandbag", uv_sca
     return obj
 
 
+def _remap_uv_to_quadrant(obj, col, row_from_bottom, pad=0.04, fit_stretch=False):
+    """Maps an object's UVs strictly inside one padded 2x2 atlas quadrant and assigns Mat_Prop_Raider_LootBag."""
+    mesh = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    uv_layer = bm.loops.layers.uv.verify()
+
+    us = [loop[uv_layer].uv.x for f in bm.faces for loop in f.loops]
+    vs = [loop[uv_layer].uv.y for f in bm.faces for loop in f.loops]
+    if us and vs:
+        u_min, u_max = min(us), max(us)
+        v_min, v_max = min(vs), max(vs)
+        du = max(u_max - u_min, 1e-4)
+        dv = max(v_max - v_min, 1e-4)
+        u0 = col * 0.5 + pad
+        u1 = (col + 1) * 0.5 - pad
+        v0 = row_from_bottom * 0.5 + pad
+        v1 = (row_from_bottom + 1) * 0.5 - pad
+        span_u = max(u1 - u0, 1e-4)
+        span_v = max(v1 - v0, 1e-4)
+        if fit_stretch:
+            su = span_u / du
+            sv = span_v / dv
+            ou = u0
+            ov = v0
+        else:
+            s = min(span_u / du, span_v / dv)
+            su = s
+            sv = s
+            ou = u0 + (span_u - du * s) * 0.5
+            ov = v0 + (span_v - dv * s) * 0.5
+        for f in bm.faces:
+            for loop in f.loops:
+                uv = loop[uv_layer].uv
+                nu = min(max(ou + (uv.x - u_min) * su, u0), u1)
+                nv = min(max(ov + (uv.y - v_min) * sv, v0), v1)
+                loop[uv_layer].uv = (nu, nv)
+
+    bm.to_mesh(mesh)
+    bm.free()
+    env.assign_material(obj, "Mat_Prop_Raider_LootBag")
+
+
 def build_raider_loot_bag(out_dir):
     env.clear_scene()
-    objs = [
-        # Grounded rubberized base pad (Z: 0.0 .. 0.020)
-        make_bevel_box("BagBasePad", (0.42, 0.25, 0.020), (0, 0, 0.010), mat="Mat_RubberDark", bevel=0.006, uv_scale=1.2),
-        # Soft canvas duffel body (~0.46 x 0.30 x 0.23, grounded on base pad)
-        _make_bevel_duffel_body("BagMainBody", (0.46, 0.29, 0.225), (-0.01, 0.0, 0.118), mat="Mat_Sandbag", uv_scale=1.5),
-        # Asymmetric side end-pocket (+X) and front zip pocket (-Y) -> total ~0.52 x 0.34 m
-        make_bevel_box("BagEndPocket", (0.075, 0.20, 0.155), (0.222, 0.0, 0.112), mat="Mat_Sandbag", bevel=0.022, segs=2, uv_scale=1.5),
-        make_bevel_box("BagFrontPocket", (0.23, 0.062, 0.132), (-0.015, -0.140, 0.105), mat="Mat_Sandbag", bevel=0.018, segs=2, uv_scale=1.5),
-        make_bevel_box("BagFrontPocketZip", (0.19, 0.014, 0.014), (-0.015, -0.172, 0.138), mat="Mat_RubberDark", bevel=0.003),
-        # Top storm flap & zipper seam
-        make_bevel_box("BagTopFlap", (0.39, 0.056, 0.022), (-0.01, 0.0, 0.226), mat="Mat_RubberDark", bevel=0.006),
-        make_bevel_box("BagZipPull", (0.036, 0.024, 0.018), (0.085, 0.0, 0.240), mat="Mat_Trim_Zinc", bevel=0.004),
-    ]
-    # 2 wraparound compression straps + zinc buckles
+    canvas_parts = []
+    webbing_parts = []
+    metal_parts = []
+    amber_parts = []
+
+    # Grounded rubberized base pad (Z: 0.0 .. 0.020)
+    webbing_parts.append(make_bevel_box("BagBasePad", (0.42, 0.25, 0.020), (0, 0, 0.010), mat="Mat_Prop_Raider_LootBag", bevel=0.006, uv_scale=1.2))
+    # Soft canvas duffel body (~0.46 x 0.30 x 0.23, grounded on base pad)
+    canvas_parts.append(_make_bevel_duffel_body("BagMainBody", (0.46, 0.29, 0.225), (-0.01, 0.0, 0.118), mat="Mat_Prop_Raider_LootBag", uv_scale=1.5))
+    # Asymmetric side end-pocket (+X) and front zip pocket (-Y) -> total ~0.52 x 0.34 m
+    canvas_parts.append(make_bevel_box("BagEndPocket", (0.075, 0.20, 0.155), (0.222, 0.0, 0.112), mat="Mat_Prop_Raider_LootBag", bevel=0.022, segs=2, uv_scale=1.5))
+    canvas_parts.append(make_bevel_box("BagFrontPocket", (0.23, 0.062, 0.132), (-0.015, -0.140, 0.105), mat="Mat_Prop_Raider_LootBag", bevel=0.018, segs=2, uv_scale=1.5))
+    webbing_parts.append(make_bevel_box("BagFrontPocketZip", (0.19, 0.014, 0.014), (-0.015, -0.172, 0.138), mat="Mat_Prop_Raider_LootBag", bevel=0.003))
+    # Top storm flap & zipper seam
+    webbing_parts.append(make_bevel_box("BagTopFlap", (0.39, 0.056, 0.022), (-0.01, 0.0, 0.226), mat="Mat_Prop_Raider_LootBag", bevel=0.006))
+    metal_parts.append(make_bevel_box("BagZipPull", (0.036, 0.024, 0.018), (0.085, 0.0, 0.240), mat="Mat_Prop_Raider_LootBag", bevel=0.004))
+    # 2 wraparound compression straps + gunmetal buckles
     for sx in (-0.125, 0.105):
-        objs.append(make_bevel_box(f"StrapBand_{sx:.2f}", (0.038, 0.308, 0.228), (sx, 0.0, 0.122), mat="Mat_RubberDark", bevel=0.008))
-        objs.append(make_bevel_box(f"BuckleFront_{sx:.2f}", (0.048, 0.026, 0.046), (sx, -0.156, 0.165), mat="Mat_Trim_Zinc", bevel=0.005))
-        objs.append(make_bevel_box(f"BuckleTop_{sx:.2f}", (0.046, 0.040, 0.016), (sx, 0.0, 0.240), mat="Mat_Trim_Zinc", bevel=0.004))
+        webbing_parts.append(make_bevel_box(f"StrapBand_{sx:.2f}", (0.038, 0.308, 0.228), (sx, 0.0, 0.122), mat="Mat_Prop_Raider_LootBag", bevel=0.008))
+        metal_parts.append(make_bevel_box(f"BuckleFront_{sx:.2f}", (0.048, 0.026, 0.046), (sx, -0.156, 0.165), mat="Mat_Prop_Raider_LootBag", bevel=0.005))
+        metal_parts.append(make_bevel_box(f"BuckleTop_{sx:.2f}", (0.046, 0.040, 0.016), (sx, 0.0, 0.240), mat="Mat_Prop_Raider_LootBag", bevel=0.004))
     # Carry handles rising to ~0.28 m total height
     for sy in (-0.048, 0.048):
         for sx in (-0.085, 0.065):
-            objs.append(_make_segment_rod(f"HandlePost_{sx:.2f}_{sy:.2f}", (sx, sy, 0.222), (sx, sy * 0.72, 0.270), 0.010, segments=8, mat="Mat_RubberDark"))
-        objs.append(_make_segment_rod(f"HandleGrip_{sy:.2f}", (-0.088, sy * 0.72, 0.270), (0.068, sy * 0.72, 0.270), 0.012, segments=10, mat="Mat_RubberDark"))
-    # High-visibility loot tag & accent patch so dropped bags pop cleanly on ground
-    objs.append(make_bevel_box("LootTagCord", (0.012, 0.012, 0.042), (0.140, -0.150, 0.195), (0.28, 0.0, 0.18), mat="Mat_Trim_Zinc", bevel=0.002))
-    objs.append(make_bevel_box("LootTagYellow", (0.082, 0.018, 0.060), (0.152, -0.162, 0.152), (0.22, -0.12, 0.20), mat="Mat_QuarantineYellow", bevel=0.004))
-    objs.append(make_bevel_box("LootTopPatch", (0.11, 0.048, 0.014), (-0.01, 0.055, 0.232), mat="Mat_QuarantineYellow", bevel=0.003))
+            webbing_parts.append(_make_segment_rod(f"HandlePost_{sx:.2f}_{sy:.2f}", (sx, sy, 0.222), (sx, sy * 0.72, 0.270), 0.010, segments=8, mat="Mat_Prop_Raider_LootBag"))
+        webbing_parts.append(_make_segment_rod(f"HandleGrip_{sy:.2f}", (-0.088, sy * 0.72, 0.270), (0.068, sy * 0.72, 0.270), 0.012, segments=10, mat="Mat_Prop_Raider_LootBag"))
+    # High-visibility weathered amber loot tag & accent patch
+    metal_parts.append(make_bevel_box("LootTagCord", (0.012, 0.012, 0.042), (0.140, -0.150, 0.195), (0.28, 0.0, 0.18), mat="Mat_Prop_Raider_LootBag", bevel=0.002))
+    amber_parts.append(make_bevel_box("LootTagYellow", (0.082, 0.018, 0.060), (0.152, -0.162, 0.152), (0.22, -0.12, 0.20), mat="Mat_Prop_Raider_LootBag", bevel=0.004))
+    amber_parts.append(make_bevel_box("LootTopPatch", (0.11, 0.048, 0.014), (-0.01, 0.055, 0.232), mat="Mat_Prop_Raider_LootBag", bevel=0.003))
+
+    # Map each part into its dedicated 2x2 PBR atlas quadrant (zero bleed, single Mat_Prop_Raider_LootBag slot)
+    for o in canvas_parts:
+        _remap_uv_to_quadrant(o, col=0, row_from_bottom=1, pad=0.04, fit_stretch=False)
+    for o in webbing_parts:
+        _remap_uv_to_quadrant(o, col=1, row_from_bottom=1, pad=0.04, fit_stretch=False)
+    for o in metal_parts:
+        _remap_uv_to_quadrant(o, col=0, row_from_bottom=0, pad=0.04, fit_stretch=False)
+    for o in amber_parts:
+        _remap_uv_to_quadrant(o, col=1, row_from_bottom=0, pad=0.04, fit_stretch=True)
+
+    objs = canvas_parts + webbing_parts + metal_parts + amber_parts
     env.join_and_export(objs, os.path.join(out_dir, "Prop_Raider_LootBag.fbx"), "Prop_Raider_LootBag")
 
 

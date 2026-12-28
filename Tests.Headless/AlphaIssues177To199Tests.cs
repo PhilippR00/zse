@@ -422,5 +422,90 @@ namespace ZSE.Tests.Headless
                 Assert.That(qm.GetReputationLevel(profile), Is.EqualTo(expectedLevelAfterStory[i]));
             }
         }
+
+        [Test]
+        public void Issue201_LoadoutSelectionTakeSlotFlagsStayIndependentFromLegacyCategoryFlags()
+        {
+            ItemsAndLoadoutsConfig items = LoadItems();
+            WeaponCatalogConfig weapons = LoadWeapons();
+            var session = new HubRaidSession(items, CrewAndSkillsConfig.Default(), weapons);
+            PlayerProfileState profile = session.Profile;
+
+            // 1) Dual firearms: legacy TakeMelee is false, yet TakeSlot1 and TakeSlot2 MUST both be true.
+            profile.AddToStash("gun_shotgun_12g", 1);
+            profile.AddToStash("gun_smg_9mm", 1);
+            Assert.That(session.TrySelectWeaponInSlot(0, "gun_shotgun_12g").Succeeded, Is.True);
+            Assert.That(session.TrySelectWeaponInSlot(1, "gun_smg_9mm").Succeeded, Is.True);
+
+            var dualFirearms = new LoadoutSelection(
+                takeSlot1: true,
+                slot1WeaponId: profile.SelectedSlot1WeaponId,
+                slot1Attachments: profile.EquippedSlot1Attachments,
+                takeSlot2: true,
+                slot2WeaponId: profile.SelectedSlot2WeaponId,
+                slot2Attachments: profile.EquippedSlot2Attachments,
+                ammoCount: 24,
+                putAntidoteInSecureContainer: false,
+                bandageCount: 0,
+                medkitCount: 0,
+                foodCount: 0,
+                waterCount: 0,
+                slot1AmmoItemId: profile.SelectedSlot1AmmoItemId,
+                slot2AmmoItemId: profile.SelectedSlot2AmmoItemId);
+            Assert.That(dualFirearms.HasExplicitDualSlots, Is.True);
+            Assert.That(dualFirearms.TakeMelee, Is.False);
+            Assert.That(dualFirearms.TakeFirearm, Is.True);
+            Assert.That(dualFirearms.TakeSlot1, Is.True);
+            Assert.That(dualFirearms.TakeSlot2, Is.True);
+
+            // Round-trip through ProfileCatalogState + JSON serializer preserves TakeSlot1=true and TakeSlot2=true.
+            var catalog = new ProfileCatalogState();
+            ProfileSaveRecord rec = catalog.CreateProfile("DualGuns201", items, new DateTime(2026, 12, 28, 19, 0, 0, DateTimeKind.Utc));
+            Assert.That(catalog.UpdateProfileFromSession(rec.ProfileId, session, dualFirearms, ProfileSaveRecord.DefaultSectorId, RaidTimeOfDayPreset.LateAutumnDay, new DateTime(2026, 12, 28, 19, 1, 0, DateTimeKind.Utc)), Is.True);
+            string json = ProfileSaveSerializer.SerializeProfile(catalog.FindById(rec.ProfileId));
+            Assert.That(ProfileSaveSerializer.TryDeserializeProfile(json, out ProfileSaveRecord reloaded, out string err), Is.True, err);
+            Assert.That(reloaded.LastLoadout.TakeSlot1, Is.True);
+            Assert.That(reloaded.LastLoadout.TakeSlot2, Is.True);
+            Assert.That(reloaded.LastLoadout.Slot1WeaponId, Is.EqualTo("gun_shotgun_12g"));
+            Assert.That(reloaded.LastLoadout.Slot2WeaponId, Is.EqualTo("gun_smg_9mm"));
+
+            // 2) Dual melee: legacy TakeFirearm is false, yet TakeSlot1 and TakeSlot2 MUST both be true.
+            var dualMelee = new LoadoutSelection(
+                takeSlot1: true,
+                slot1WeaponId: "melee_crowbar",
+                slot1Attachments: WeaponAttachmentFlags.None,
+                takeSlot2: true,
+                slot2WeaponId: "melee_fire_axe",
+                slot2Attachments: WeaponAttachmentFlags.None,
+                ammoCount: 0,
+                putAntidoteInSecureContainer: false,
+                bandageCount: 0,
+                medkitCount: 0,
+                foodCount: 0,
+                waterCount: 0);
+            Assert.That(dualMelee.TakeMelee, Is.True);
+            Assert.That(dualMelee.TakeFirearm, Is.False);
+            Assert.That(dualMelee.TakeSlot1, Is.True);
+            Assert.That(dualMelee.TakeSlot2, Is.True);
+
+            // 3) Swapped 1+1 with Slot 1 (firearm) cleared: TakeSlot1=false, TakeSlot2=true (melee) stays exact.
+            var slot2MeleeOnly = new LoadoutSelection(
+                takeSlot1: false,
+                slot1WeaponId: string.Empty,
+                slot1Attachments: WeaponAttachmentFlags.None,
+                takeSlot2: true,
+                slot2WeaponId: "melee_fire_axe",
+                slot2Attachments: WeaponAttachmentFlags.None,
+                ammoCount: 0,
+                putAntidoteInSecureContainer: false,
+                bandageCount: 0,
+                medkitCount: 0,
+                foodCount: 0,
+                waterCount: 0);
+            Assert.That(slot2MeleeOnly.TakeMelee, Is.True);
+            Assert.That(slot2MeleeOnly.TakeFirearm, Is.False);
+            Assert.That(slot2MeleeOnly.TakeSlot1, Is.False);
+            Assert.That(slot2MeleeOnly.TakeSlot2, Is.True);
+        }
     }
 }

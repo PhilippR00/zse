@@ -22,7 +22,9 @@ namespace ZSE.Game.Runtime
         public const string WeaponCrowbarName = "Attach_Weapon_Crowbar";
         public const string WeaponPistolName = "Attach_Weapon_Pistol9mm";
         public const string AnchorBackMeleeName = "Anchor_Back_Crowbar";
+        public const string AnchorBackMeleeLeftName = "Anchor_Back_Melee_Left";
         public const string AnchorBackFirearmName = "Anchor_Back_Firearm";
+        public const string AnchorBackFirearmRightName = "Anchor_Back_Firearm_Right";
         public const string AnchorHipPistolName = "Anchor_Hip_Pistol";
         public const string AnchorHandRightName = "Anchor_Hand_R";
         public const string AnchorHandLeftName = "Anchor_Hand_L";
@@ -45,9 +47,11 @@ namespace ZSE.Game.Runtime
         [SerializeField] private GameObject _pistolAttachment;
 
         private Transform _anchorBackMelee;
+        private Transform _anchorBackMeleeLeft;
         private Transform _anchorHipPistol;
         private Transform _anchorHandR;
         private Transform _anchorBackFirearm;
+        private Transform _anchorBackFirearmRight;
 
         private readonly Dictionary<string, GameObject> _worldWeaponPrefabOverrides =
             new Dictionary<string, GameObject>(StringComparer.Ordinal);
@@ -55,12 +59,19 @@ namespace ZSE.Game.Runtime
             new Dictionary<WeaponAttachmentFlags, GameObject>();
         private readonly Dictionary<WeaponAttachmentFlags, GameObject> _mountedModsByFlag =
             new Dictionary<WeaponAttachmentFlags, GameObject>();
+        private readonly Dictionary<WeaponAttachmentFlags, GameObject> _mountedSecondaryModsByFlag =
+            new Dictionary<WeaponAttachmentFlags, GameObject>();
 
         private GameObject _dynamicMeleeInstance;
         private GameObject _dynamicFirearmInstance;
+        private GameObject _dynamicSecondaryFirearmInstance;
+        private GameObject _dynamicSecondaryMeleeInstance;
         private string _activeMeleeWeaponId = string.Empty;
         private string _activeFirearmWeaponId = string.Empty;
+        private string _activeSecondaryFirearmWeaponId = string.Empty;
+        private string _activeSecondaryMeleeWeaponId = string.Empty;
         private WeaponAttachmentFlags _activeFirearmAttachments = WeaponAttachmentFlags.None;
+        private WeaponAttachmentFlags _activeSecondaryFirearmAttachments = WeaponAttachmentFlags.None;
         private bool _holdMeleeInHand;
         private bool _holdFirearmInHand;
         private Transform _cachedHeldLeftGripAnchor;
@@ -73,15 +84,22 @@ namespace ZSE.Game.Runtime
         public bool HasActiveAnimator => _animator != null && _animator.enabled && _animator.runtimeAnimatorController != null;
         public bool IsMeleeVisible => (_dynamicMeleeInstance != null && _dynamicMeleeInstance.activeSelf) || (_crowbarAttachment != null && _crowbarAttachment.activeSelf);
         public bool IsFirearmVisible => (_dynamicFirearmInstance != null && _dynamicFirearmInstance.activeSelf) || (_pistolAttachment != null && _pistolAttachment.activeSelf);
+        public bool IsSecondaryFirearmVisible => _dynamicSecondaryFirearmInstance != null && _dynamicSecondaryFirearmInstance.activeSelf;
+        public bool IsSecondaryMeleeVisible => _dynamicSecondaryMeleeInstance != null && _dynamicSecondaryMeleeInstance.activeSelf;
         public bool IsMeleeHeldInHand => _holdMeleeInHand && _dynamicMeleeInstance != null && _anchorHandR != null && _dynamicMeleeInstance.transform.parent == _anchorHandR;
         public bool IsFirearmHeldInHand => _holdFirearmInHand && _dynamicFirearmInstance != null && _anchorHandR != null && _dynamicFirearmInstance.transform.parent == _anchorHandR;
         public bool IsCrowbarVisible => IsMeleeVisible;
         public bool IsPistolVisible => IsFirearmVisible;
         public string ActiveMeleeWeaponId => _activeMeleeWeaponId;
         public string ActiveFirearmWeaponId => _activeFirearmWeaponId;
+        public string ActiveSecondaryFirearmWeaponId => _activeSecondaryFirearmWeaponId;
+        public string ActiveSecondaryMeleeWeaponId => _activeSecondaryMeleeWeaponId;
         public WeaponAttachmentFlags ActiveFirearmAttachments => _activeFirearmAttachments;
+        public WeaponAttachmentFlags ActiveSecondaryFirearmAttachments => _activeSecondaryFirearmAttachments;
         public GameObject ActiveMeleeWorldObject => _dynamicMeleeInstance != null ? _dynamicMeleeInstance : _crowbarAttachment;
         public GameObject ActiveFirearmWorldObject => _dynamicFirearmInstance != null ? _dynamicFirearmInstance : _pistolAttachment;
+        public GameObject ActiveSecondaryFirearmWorldObject => _dynamicSecondaryFirearmInstance;
+        public GameObject ActiveSecondaryMeleeWorldObject => _dynamicSecondaryMeleeInstance;
         public bool HasArmorLayer => _layer3Armor != null;
         public Transform AnchorBackMelee => _anchorBackMelee;
         public Transform AnchorBackFirearm => _anchorBackFirearm;
@@ -409,6 +427,44 @@ namespace ZSE.Game.Runtime
         /// </summary>
         public void ApplyLoadout(LoadoutSelection loadout)
         {
+            if (loadout.HasExplicitDualSlots)
+            {
+                WeaponCatalogConfig wCat = WeaponCatalogConfig.Default();
+                string s1Id = loadout.TakeSlot1 ? (loadout.Slot1WeaponId ?? string.Empty).Trim() : string.Empty;
+                string s2Id = loadout.TakeSlot2 ? (loadout.Slot2WeaponId ?? string.Empty).Trim() : string.Empty;
+                bool s1IsFirearm = !string.IsNullOrEmpty(s1Id) && wCat.TryGetWeapon(s1Id, out WeaponDefinition d1) && d1.Slot == ActiveWeaponSlot.Firearm;
+                bool s2IsFirearm = !string.IsNullOrEmpty(s2Id) && wCat.TryGetWeapon(s2Id, out WeaponDefinition d2) && d2.Slot == ActiveWeaponSlot.Firearm;
+
+                if (s1IsFirearm && s2IsFirearm)
+                {
+                    // Issue #201: Two firearms equipped -> Slot 2 sits on left backpack anchor, Slot 1 sits on right backpack anchor.
+                    AutoResolveReferencesIfNeeded();
+                    ClearSecondaryMeleeWeapon();
+                    ApplyMeleeWorldWeapon(false, string.Empty);
+                    ApplyFirearmWorldWeapon(true, s2Id, loadout.Slot2Attachments);
+                    ApplySecondaryFirearmWorldWeapon(true, s1Id, loadout.Slot1Attachments);
+                    return;
+                }
+
+                if (!string.IsNullOrEmpty(s1Id) && !s1IsFirearm && !string.IsNullOrEmpty(s2Id) && !s2IsFirearm)
+                {
+                    // Issue #201: Two melee weapons equipped -> Slot 1 on right backpack anchor, Slot 2 on left backpack anchor.
+                    AutoResolveReferencesIfNeeded();
+                    ClearSecondaryFirearmWeapon();
+                    ApplyFirearmWorldWeapon(false, string.Empty, WeaponAttachmentFlags.None);
+                    ApplyMeleeWorldWeapon(true, s1Id);
+                    ApplySecondaryMeleeWorldWeapon(true, s2Id);
+                    return;
+                }
+
+                string meleeId = (!string.IsNullOrEmpty(s1Id) && !s1IsFirearm) ? s1Id : ((!string.IsNullOrEmpty(s2Id) && !s2IsFirearm) ? s2Id : string.Empty);
+                bool takeGun = s1IsFirearm || s2IsFirearm;
+                string gunId = s2IsFirearm ? s2Id : (s1IsFirearm ? s1Id : string.Empty);
+                WeaponAttachmentFlags gunMods = s2IsFirearm ? loadout.Slot2Attachments : (s1IsFirearm ? loadout.Slot1Attachments : WeaponAttachmentFlags.None);
+                ApplyWeaponLoadout(!string.IsNullOrEmpty(meleeId), meleeId, takeGun, gunId, gunMods);
+                return;
+            }
+
             ApplyWeaponLoadout(
                 loadout.TakeMelee,
                 loadout.MeleeWeaponId,
@@ -426,6 +482,8 @@ namespace ZSE.Game.Runtime
         {
             AutoResolveReferencesIfNeeded();
 
+            ClearSecondaryFirearmWeapon();
+            ClearSecondaryMeleeWeapon();
             ApplyMeleeWorldWeapon(takeMelee, meleeWeaponId);
             ApplyFirearmWorldWeapon(takeFirearm, firearmWeaponId, firearmAttachments);
         }
@@ -539,6 +597,7 @@ namespace ZSE.Game.Runtime
             {
                 _dynamicMeleeInstance = Instantiate(prefab, anchor, worldPositionStays: false);
                 _dynamicMeleeInstance.name = $"WorldMelee_{resolvedId}";
+                _dynamicMeleeInstance.SetActive(true);
                 _dynamicMeleeInstance.transform.localScale = Vector3.one;
                 ApplyMeleeAnchorPose(resolvedId, _dynamicMeleeInstance.transform, _holdMeleeInHand && anchor == _anchorHandR);
                 StripCollidersAndLights(_dynamicMeleeInstance);
@@ -607,6 +666,7 @@ namespace ZSE.Game.Runtime
             {
                 _dynamicFirearmInstance = Instantiate(prefab, anchor, worldPositionStays: false);
                 _dynamicFirearmInstance.name = $"WorldFirearm_{resolvedId}";
+                _dynamicFirearmInstance.SetActive(true);
                 _dynamicFirearmInstance.transform.localScale = Vector3.one;
                 ApplyFirearmAnchorPose(resolvedId, _dynamicFirearmInstance.transform, _holdFirearmInHand && anchor == _anchorHandR);
                 StripCollidersAndLights(_dynamicFirearmInstance);
@@ -632,6 +692,226 @@ namespace ZSE.Game.Runtime
 
             RefreshHeldWeaponLeftGripCache();
             RefreshHeldFirearmMuzzleCache();
+        }
+
+        private void ApplySecondaryFirearmWorldWeapon(
+            bool takeFirearm,
+            string firearmWeaponId,
+            WeaponAttachmentFlags requestedAttachments)
+        {
+            if (!takeFirearm || string.IsNullOrWhiteSpace(firearmWeaponId))
+            {
+                ClearSecondaryFirearmWeapon();
+                return;
+            }
+
+            string resolvedId = firearmWeaponId.Trim();
+            WeaponAttachmentFlags supportedMask = WeaponCatalogConfig.Default().TryGetWeapon(resolvedId, out WeaponDefinition def)
+                ? def.SupportedAttachments
+                : ~WeaponAttachmentFlags.None;
+            WeaponAttachmentFlags effectiveAttachments = requestedAttachments & supportedMask;
+
+            bool weaponChanged = !string.Equals(_activeSecondaryFirearmWeaponId, resolvedId, StringComparison.Ordinal);
+            if (_dynamicSecondaryFirearmInstance != null && !weaponChanged)
+            {
+                _dynamicSecondaryFirearmInstance.SetActive(true);
+                if (_activeSecondaryFirearmAttachments != effectiveAttachments)
+                {
+                    MountSecondaryAttachments(_dynamicSecondaryFirearmInstance.transform, resolvedId, effectiveAttachments);
+                    _activeSecondaryFirearmAttachments = effectiveAttachments;
+                }
+                return;
+            }
+
+            ClearSecondaryFirearmWeapon();
+            GameObject prefab = ResolveWorldWeaponPrefab(resolvedId);
+            Transform anchor = ResolveFirearmRightBackAnchor();
+            if (prefab == null || anchor == null)
+            {
+                return;
+            }
+
+            _dynamicSecondaryFirearmInstance = Instantiate(prefab, anchor, worldPositionStays: false);
+            _dynamicSecondaryFirearmInstance.name = $"WorldFirearmRight_{resolvedId}";
+            _dynamicSecondaryFirearmInstance.SetActive(true);
+            _dynamicSecondaryFirearmInstance.transform.localScale = Vector3.one;
+            ApplyFirearmAnchorPose(resolvedId, _dynamicSecondaryFirearmInstance.transform, heldInHand: false);
+            StripCollidersAndLights(_dynamicSecondaryFirearmInstance);
+
+            _activeSecondaryFirearmWeaponId = resolvedId;
+            _activeSecondaryFirearmAttachments = effectiveAttachments;
+            MountSecondaryAttachments(_dynamicSecondaryFirearmInstance.transform, resolvedId, effectiveAttachments);
+        }
+
+        private void ApplySecondaryMeleeWorldWeapon(bool takeMelee, string meleeWeaponId)
+        {
+            if (!takeMelee || string.IsNullOrWhiteSpace(meleeWeaponId))
+            {
+                ClearSecondaryMeleeWeapon();
+                return;
+            }
+
+            string resolvedId = meleeWeaponId.Trim();
+            if (_dynamicSecondaryMeleeInstance != null && string.Equals(_activeSecondaryMeleeWeaponId, resolvedId, StringComparison.Ordinal))
+            {
+                _dynamicSecondaryMeleeInstance.SetActive(true);
+                return;
+            }
+
+            ClearSecondaryMeleeWeapon();
+            GameObject prefab = ResolveWorldWeaponPrefab(resolvedId);
+            Transform anchor = ResolveMeleeLeftBackAnchor();
+            if (prefab == null || anchor == null)
+            {
+                return;
+            }
+
+            _dynamicSecondaryMeleeInstance = Instantiate(prefab, anchor, worldPositionStays: false);
+            _dynamicSecondaryMeleeInstance.name = $"WorldMeleeLeft_{resolvedId}";
+            _dynamicSecondaryMeleeInstance.SetActive(true);
+            _dynamicSecondaryMeleeInstance.transform.localScale = Vector3.one;
+            ApplyMeleeAnchorPose(resolvedId, _dynamicSecondaryMeleeInstance.transform, heldInHand: false);
+            StripCollidersAndLights(_dynamicSecondaryMeleeInstance);
+            _activeSecondaryMeleeWeaponId = resolvedId;
+        }
+
+        private void ClearSecondaryFirearmWeapon()
+        {
+            ClearSecondaryMountedAttachments();
+            _activeSecondaryFirearmWeaponId = string.Empty;
+            _activeSecondaryFirearmAttachments = WeaponAttachmentFlags.None;
+            DestroyDynamicObject(ref _dynamicSecondaryFirearmInstance);
+        }
+
+        private void ClearSecondaryMeleeWeapon()
+        {
+            _activeSecondaryMeleeWeaponId = string.Empty;
+            DestroyDynamicObject(ref _dynamicSecondaryMeleeInstance);
+        }
+
+        private void MountSecondaryAttachments(Transform firearmRoot, string weaponId, WeaponAttachmentFlags attachments)
+        {
+            ClearSecondaryMountedAttachments();
+            if (firearmRoot == null)
+            {
+                return;
+            }
+
+            WeaponVisualCatalog visualCatalog = WeaponVisualCatalog.Shared;
+            visualCatalog.SyncStandardMagazineVisibility(firearmRoot, weaponId, attachments);
+            if (attachments == WeaponAttachmentFlags.None)
+            {
+                return;
+            }
+
+            WeaponAttachmentFlags[] singleFlags = WeaponCatalogConfig.GetSingleFlags();
+            for (int i = 0; i < singleFlags.Length; i++)
+            {
+                WeaponAttachmentFlags flag = singleFlags[i];
+                if ((attachments & flag) == 0)
+                {
+                    continue;
+                }
+
+                GameObject modInst = visualCatalog.MountAttachmentOnWeapon(
+                    firearmRoot,
+                    weaponId,
+                    flag,
+                    ResolveCustomAttachmentOverride,
+                    "WorldModRight_");
+                if (modInst == null)
+                {
+                    continue;
+                }
+
+                StripCollidersAndLights(modInst);
+                _mountedSecondaryModsByFlag[flag] = modInst;
+            }
+        }
+
+        private void ClearSecondaryMountedAttachments()
+        {
+            foreach (KeyValuePair<WeaponAttachmentFlags, GameObject> kvp in _mountedSecondaryModsByFlag)
+            {
+                if (kvp.Value != null)
+                {
+                    kvp.Value.SetActive(false);
+                    DestroyRuntimeObject(kvp.Value);
+                }
+            }
+
+            _mountedSecondaryModsByFlag.Clear();
+        }
+
+        private Transform ResolveFirearmRightBackAnchor()
+        {
+            if (_anchorBackFirearmRight == null)
+            {
+                _anchorBackFirearmRight = FindChildTransformByName(AnchorBackFirearmRightName);
+            }
+
+            if (_anchorBackFirearmRight == null)
+            {
+                Transform spineParent = _anchorBackFirearm != null && _anchorBackFirearm.parent != null
+                    ? _anchorBackFirearm.parent
+                    : (_anchorBackMelee != null && _anchorBackMelee.parent != null ? _anchorBackMelee.parent : transform);
+
+                var rightSlingGo = new GameObject(AnchorBackFirearmRightName);
+                rightSlingGo.transform.SetParent(spineParent, worldPositionStays: false);
+                if (_anchorBackFirearm != null)
+                {
+                    Vector3 refPos = _anchorBackFirearm.localPosition;
+                    rightSlingGo.transform.localPosition = new Vector3(-refPos.x, refPos.y, refPos.z);
+                    rightSlingGo.transform.localRotation = _anchorBackFirearm.localRotation;
+                }
+                else if (_anchorBackMelee != null)
+                {
+                    rightSlingGo.transform.localPosition = _anchorBackMelee.localPosition;
+                    rightSlingGo.transform.localRotation = _anchorBackMelee.localRotation * Quaternion.Euler(90f, 0f, 0f);
+                }
+                else
+                {
+                    rightSlingGo.transform.localPosition = new Vector3(0.20f, 0.04f, -0.22f);
+                    rightSlingGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                }
+
+                _anchorBackFirearmRight = rightSlingGo.transform;
+            }
+
+            return _anchorBackFirearmRight;
+        }
+
+        private Transform ResolveMeleeLeftBackAnchor()
+        {
+            if (_anchorBackMeleeLeft == null)
+            {
+                _anchorBackMeleeLeft = FindChildTransformByName(AnchorBackMeleeLeftName);
+            }
+
+            if (_anchorBackMeleeLeft == null)
+            {
+                Transform spineParent = _anchorBackMelee != null && _anchorBackMelee.parent != null
+                    ? _anchorBackMelee.parent
+                    : transform;
+
+                var leftMeleeGo = new GameObject(AnchorBackMeleeLeftName);
+                leftMeleeGo.transform.SetParent(spineParent, worldPositionStays: false);
+                if (_anchorBackMelee != null)
+                {
+                    Vector3 refPos = _anchorBackMelee.localPosition;
+                    leftMeleeGo.transform.localPosition = new Vector3(-refPos.x, refPos.y, refPos.z);
+                    leftMeleeGo.transform.localRotation = _anchorBackMelee.localRotation;
+                }
+                else
+                {
+                    leftMeleeGo.transform.localPosition = new Vector3(-0.20f, 0.04f, -0.22f);
+                    leftMeleeGo.transform.localRotation = Quaternion.identity;
+                }
+
+                _anchorBackMeleeLeft = leftMeleeGo.transform;
+            }
+
+            return _anchorBackMeleeLeft;
         }
 
         private Transform ResolveFirearmAnchor(string firearmWeaponId)

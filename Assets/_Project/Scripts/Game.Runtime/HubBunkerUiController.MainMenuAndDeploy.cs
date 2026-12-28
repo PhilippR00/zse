@@ -530,7 +530,21 @@ namespace ZSE.Game.Runtime
             {
                 _deployLoadoutBadges.Clear();
                 PlayerProfileState loadProfile = _session != null ? _session.Profile : null;
-                WeaponAttachmentFlags eqMods = loadProfile != null ? loadProfile.EquippedFirearmAttachments : WeaponAttachmentFlags.None;
+                WeaponAttachmentFlags eqMods = WeaponAttachmentFlags.None;
+                bool hasAnyEquippedGun = false;
+                if (loadProfile != null)
+                {
+                    WeaponCatalogConfig dWCat = _session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default();
+                    string s1 = loadProfile.SelectedSlot1WeaponId;
+                    string s2 = loadProfile.SelectedSlot2WeaponId;
+                    bool s1Gun = _takeMelee && !string.IsNullOrWhiteSpace(s1) && loadProfile.Stash.GetCount(s1) > 0 && dWCat.TryGetWeapon(s1, out WeaponDefinition wd1) && wd1.Slot == ActiveWeaponSlot.Firearm;
+                    bool sameGun = s1Gun && string.Equals(s1, s2, StringComparison.Ordinal);
+                    bool s2Gun = _takeFirearm && !string.IsNullOrWhiteSpace(s2) && loadProfile.Stash.GetCount(s2) >= (sameGun ? 2 : 1) && dWCat.TryGetWeapon(s2, out WeaponDefinition wd2) && wd2.Slot == ActiveWeaponSlot.Firearm;
+                    hasAnyEquippedGun = s1Gun || s2Gun;
+                    if (s1Gun) eqMods |= loadProfile.EquippedSlot1Attachments;
+                    if (s2Gun) eqMods |= loadProfile.EquippedSlot2Attachments;
+                }
+
                 if (eqMods != WeaponAttachmentFlags.None)
                 {
                     AddDeployModBadge(_deployLoadoutBadges, WeaponAttachmentFlags.Suppressor, eqMods, "SD");
@@ -538,7 +552,7 @@ namespace ZSE.Game.Runtime
                     AddDeployModBadge(_deployLoadoutBadges, WeaponAttachmentFlags.ExtendedMagazine, eqMods, "MAG");
                     AddDeployModBadge(_deployLoadoutBadges, WeaponAttachmentFlags.TacticalLight, eqMods, "LGT");
                 }
-                else if (loadProfile != null && _takeFirearm && !string.IsNullOrWhiteSpace(loadProfile.SelectedFirearmWeaponId))
+                else if (hasAnyEquippedGun)
                 {
                     var stdChip = new Label("SERIE");
                     stdChip.AddToClassList("item-status-tag");
@@ -895,18 +909,22 @@ namespace ZSE.Game.Runtime
             PlayerProfileState profile = _session != null ? _session.Profile : null;
             var parts = new List<string>(5);
 
-            string meleeId = profile != null ? profile.SelectedMeleeWeaponId : cfg.MeleeWeaponId;
-            string firearmId = profile != null ? profile.SelectedFirearmWeaponId : cfg.FirearmWeaponId;
+            string slot1Id = profile != null ? profile.SelectedSlot1WeaponId : cfg.MeleeWeaponId;
+            string slot2Id = profile != null ? profile.SelectedSlot2WeaponId : cfg.FirearmWeaponId;
             string ammoId = profile != null ? profile.SelectedAmmoItemId : cfg.AmmoItemId;
 
-            if (_takeMelee && !string.IsNullOrWhiteSpace(meleeId) && (profile == null || profile.Stash.GetCount(meleeId) > 0))
+            bool hasSlot1 = _takeMelee && !string.IsNullOrWhiteSpace(slot1Id) && (profile == null || profile.Stash.GetCount(slot1Id) > 0);
+            bool sameWeapon = hasSlot1 && string.Equals(slot1Id, slot2Id, StringComparison.Ordinal);
+            bool hasSlot2 = _takeFirearm && !string.IsNullOrWhiteSpace(slot2Id) && (profile == null || profile.Stash.GetCount(slot2Id) >= (sameWeapon ? 2 : 1));
+
+            if (hasSlot1)
             {
-                parts.Add(WeaponUiFormatter.GetWeaponDisplayName(meleeId, cfg));
+                parts.Add(WeaponUiFormatter.GetWeaponDisplayName(slot1Id, cfg));
             }
 
-            if (_takeFirearm && !string.IsNullOrWhiteSpace(firearmId) && (profile == null || profile.Stash.GetCount(firearmId) > 0))
+            if (hasSlot2)
             {
-                parts.Add(WeaponUiFormatter.GetWeaponDisplayName(firearmId, cfg));
+                parts.Add(WeaponUiFormatter.GetWeaponDisplayName(slot2Id, cfg));
             }
 
             if (profile != null && profile.HasPackedHubLoadoutItems)

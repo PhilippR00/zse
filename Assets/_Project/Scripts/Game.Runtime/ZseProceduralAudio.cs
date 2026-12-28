@@ -17,6 +17,9 @@ namespace ZSE.Game.Runtime
         public const int ExpectedCombatWavClipCount = 45;
         private const int SampleRate = 22050;
         private const int SfxPoolSize = 6;
+        private const int GunshotPoolSize = 6;
+        private const int GunshotVoicePriority = 0;
+        private const int SfxVoicePriority = 64;
         private const float BaseSfxSourceVolume = 0.72f;
         private const int FootstepBankSize = 6;
         private const int LandBankSize = 3;
@@ -50,6 +53,12 @@ namespace ZSE.Game.Runtime
 
         private AudioSource[] _sfxPool;
         private int _sfxPoolIndex;
+        private GameObject _gunshotPoolRoot;
+        private AudioSource[] _gunshotPool;
+        private float[] _gunshotVoiceBaseVolumes;
+        private int _gunshotPoolIndex;
+        private int _pendingGunshotEventCount;
+        private readonly Dictionary<AudioClip, float> _clipOnsetSeconds = new Dictionary<AudioClip, float>();
         private RaidGameCoordinator _coordinator;
         private PlayerCombatBridge _combat;
         private ThirdPersonCapsuleController _player;
@@ -130,6 +139,22 @@ namespace ZSE.Game.Runtime
         public string LastPlayedClipName { get; private set; } = string.Empty;
         public string LastPlayedImpactClipName { get; private set; } = string.Empty;
         public float LastPlayedVolume { get; private set; }
+        public string LastPlayedGunshotClipName { get; private set; } = string.Empty;
+        public float LastPlayedGunshotVolume { get; private set; }
+        public float LastPlayedImpactVolume { get; private set; }
+        public int LastPlayedGunshotVoiceIndex { get; private set; } = -1;
+        public int LastPlayedImpactVoiceIndex { get; private set; } = -1;
+        public int GunshotPlayCount { get; private set; }
+        public int ImpactPlayCount { get; private set; }
+        public int GunshotVoicePoolSize => GunshotPoolSize;
+        public GameObject GunshotAudioPoolRoot
+        {
+            get
+            {
+                EnsureGunshotPoolInitialized();
+                return _gunshotPoolRoot;
+            }
+        }
         public int LoadedCombatWavClipCount { get; private set; }
         public bool AllCombatClipsLoadedFromWav => LoadedCombatWavClipCount == ExpectedCombatWavClipCount;
         public int FootstepClipCount => _clipFootsteps != null ? _clipFootsteps.Length : 0;
@@ -161,6 +186,48 @@ namespace ZSE.Game.Runtime
             }
 
             return _sfxPool[index];
+        }
+
+        public AudioSource GetGunshotPoolSource(int index)
+        {
+            EnsureGunshotPoolInitialized();
+            if (_gunshotPool == null || index < 0 || index >= _gunshotPool.Length)
+            {
+                return null;
+            }
+
+            return _gunshotPool[index];
+        }
+
+        public float ResolveGunshotOnsetSeconds(string weaponId, bool isSuppressed)
+        {
+            AudioClip clip = SelectFirearmClip(weaponId, isSuppressed, out _);
+            return ResolveClipOnsetOffsetSeconds(clip);
+        }
+
+        public bool IsSubscribedToCombat(PlayerCombatBridge combat)
+        {
+            return combat != null && ReferenceEquals(_combat, combat);
+        }
+
+        public void EnsureCombatBound(PlayerCombatBridge combat)
+        {
+            if (combat == null)
+            {
+                return;
+            }
+
+            if (_combat != null && !ReferenceEquals(_combat, combat))
+            {
+                _combat.AttackResolved -= HandleAttackResolved;
+                _combat.FireModeChanged -= HandleFireModeChanged;
+            }
+
+            _combat = combat;
+            _combat.AttackResolved -= HandleAttackResolved;
+            _combat.AttackResolved += HandleAttackResolved;
+            _combat.FireModeChanged -= HandleFireModeChanged;
+            _combat.FireModeChanged += HandleFireModeChanged;
         }
         public ZseAudioClipLibrary AudioClipLibrary
         {
@@ -232,6 +299,21 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            if (_gunshotPool != null && _gunshotVoiceBaseVolumes != null)
+            {
+                for (int i = 0; i < _gunshotPool.Length; i++)
+                {
+                    AudioSource gSrc = _gunshotPool[i];
+                    if (gSrc != null && gSrc.isPlaying)
+                    {
+                        gSrc.volume = AudioMixerRoutingRules.ComputeSourceVolume(
+                            Mathf.Clamp01(BaseSfxSourceVolume * _gunshotVoiceBaseVolumes[i]),
+                            _effectsGain,
+                            gSrc.outputAudioMixerGroup != null);
+                    }
+                }
+            }
+
             if (_spatialPool != null)
             {
                 // Effects gain only: AudioListener.volume already applies Master/Mute/MuteInBackground.
@@ -265,6 +347,26 @@ namespace ZSE.Game.Runtime
                             BaseSfxSourceVolume,
                             _effectsGain,
                             isRouted);
+                    }
+                }
+            }
+
+            if (_gunshotPool != null && _gunshotVoiceBaseVolumes != null)
+            {
+                bool isRouted = effectsGroup != null;
+                for (int i = 0; i < _gunshotPool.Length; i++)
+                {
+                    AudioSource gSrc = _gunshotPool[i];
+                    if (gSrc != null)
+                    {
+                        gSrc.outputAudioMixerGroup = effectsGroup;
+                        if (gSrc.isPlaying)
+                        {
+                            gSrc.volume = AudioMixerRoutingRules.ComputeSourceVolume(
+                                Mathf.Clamp01(BaseSfxSourceVolume * _gunshotVoiceBaseVolumes[i]),
+                                _effectsGain,
+                                isRouted);
+                        }
                     }
                 }
             }
@@ -343,6 +445,58 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private void EnsureGunshotPoolInitialized()
+        {
+            if (_gunshotPoolRoot != null && _gunshotPool != null && _gunshotPool.Length == GunshotPoolSize)
+            {
+                return;
+            }
+
+            // Managed sibling GameObject keeps ZseProceduralAudio's direct child AudioSource count at 6 (Issue #90/#137)
+            // while isolating player gunshots on dedicated priority-0 voices with per-voice pitch & onset seeking.
+            if (_gunshotPoolRoot == null)
+            {
+                _gunshotPoolRoot = new GameObject("ZSE_GunshotAudioPool");
+                if (transform.parent != null)
+                {
+                    _gunshotPoolRoot.transform.SetParent(transform.parent, worldPositionStays: false);
+                }
+                else if (gameObject.scene.IsValid() && _gunshotPoolRoot.scene != gameObject.scene)
+                {
+                    UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(_gunshotPoolRoot, gameObject.scene);
+                }
+            }
+
+            AudioMixerGroup effectsGroup = AudioSettingsApplier.ResolveMixerGroup(AudioMixerRoutingRules.EffectsGroupName);
+            _gunshotPool = new AudioSource[GunshotPoolSize];
+            _gunshotVoiceBaseVolumes = new float[GunshotPoolSize];
+            for (int i = 0; i < GunshotPoolSize; i++)
+            {
+                string childName = $"ZSE_GunshotVoice_{i:00}";
+                Transform existing = _gunshotPoolRoot.transform.Find(childName);
+                GameObject voiceGo = existing != null ? existing.gameObject : new GameObject(childName);
+                if (existing == null)
+                {
+                    voiceGo.transform.SetParent(_gunshotPoolRoot.transform, worldPositionStays: false);
+                }
+
+                AudioSource src = voiceGo.GetComponent<AudioSource>();
+                if (src == null)
+                {
+                    src = voiceGo.AddComponent<AudioSource>();
+                }
+
+                src.playOnAwake = false;
+                src.loop = false;
+                src.spatialBlend = 0f;
+                src.priority = GunshotVoicePriority;
+                src.outputAudioMixerGroup = effectsGroup;
+                src.volume = 0f;
+                _gunshotPool[i] = src;
+                _gunshotVoiceBaseVolumes[i] = 0f;
+            }
+        }
+
         private void Awake()
         {
             AudioMixerGroup effectsGroup = AudioSettingsApplier.ResolveMixerGroup(AudioMixerRoutingRules.EffectsGroupName);
@@ -354,12 +508,14 @@ namespace ZSE.Game.Runtime
                 src.playOnAwake = false;
                 src.loop = false;
                 src.spatialBlend = 0f;
+                src.priority = SfxVoicePriority;
                 src.outputAudioMixerGroup = effectsGroup;
                 src.volume = AudioMixerRoutingRules.ComputeSourceVolume(BaseSfxSourceVolume, _effectsGain, isRouted);
                 _sfxPool[i] = src;
             }
 
             BuildAllClips();
+            EnsureGunshotPoolInitialized();
             EnsureSpatialSystemsInitialized();
         }
 
@@ -429,10 +585,34 @@ namespace ZSE.Game.Runtime
             {
                 _ambientAndFoley.StopAll();
             }
+
+            if (_gunshotPool != null)
+            {
+                for (int i = 0; i < _gunshotPool.Length; i++)
+                {
+                    if (_gunshotPool[i] != null && _gunshotPool[i].isPlaying)
+                    {
+                        _gunshotPool[i].Stop();
+                    }
+                }
+            }
+
+            _pendingGunshotEventCount = 0;
         }
 
         private void OnDestroy()
         {
+            if (_gunshotPoolRoot != null)
+            {
+                Destroy(_gunshotPoolRoot);
+                _gunshotPoolRoot = null;
+            }
+
+            _gunshotPool = null;
+            _gunshotVoiceBaseVolumes = null;
+            _clipOnsetSeconds.Clear();
+            _pendingGunshotEventCount = 0;
+
             if (_spatialPool != null)
             {
                 Destroy(_spatialPool.gameObject);
@@ -1365,7 +1545,7 @@ namespace ZSE.Game.Runtime
             {
                 LastPlayedImpactClipName = clip.name;
             }
-            PlayOneShotSafe(clip, vol, pitch);
+            PlayImpactOneShotSafe(clip, vol, pitch);
         }
 
         public void PlayWorldCombatImpact(CombatSurfaceType surface, CombatHitZone hitZone, bool isMelee, Vector3 worldPos)
@@ -1386,7 +1566,7 @@ namespace ZSE.Game.Runtime
             {
                 LastPlayedImpactClipName = clip.name;
             }
-            PlayOneShotSafe(clip, vol * atten, pitch);
+            PlayImpactOneShotSafe(clip, vol * atten, pitch);
         }
 
         private AudioClip SelectCombatImpactClip(
@@ -1398,16 +1578,15 @@ namespace ZSE.Game.Runtime
             out float pitch)
         {
             pitch = UnityEngine.Random.Range(0.94f, 1.06f);
+            volume = CombatAudioMixingRules.ResolveCombatImpactVolume(surface, hitZone, isMelee, isKill);
             if (surface == CombatSurfaceType.Flesh || surface == CombatSurfaceType.None)
             {
                 if (hitZone == CombatHitZone.Head)
                 {
-                    volume = isKill ? 0.88f : 0.78f;
                     pitch = UnityEngine.Random.Range(0.96f, 1.04f);
                     return _clipImpactHeadshotCrunch;
                 }
 
-                volume = isMelee ? 0.58f : 0.50f;
                 return _clipImpactFlesh;
             }
 
@@ -1416,16 +1595,12 @@ namespace ZSE.Game.Runtime
                 switch (surface)
                 {
                     case CombatSurfaceType.Metal:
-                        volume = 0.62f;
                         return _clipMeleeImpactMetal;
                     case CombatSurfaceType.Wood:
-                        volume = 0.58f;
                         return _clipImpactWood;
                     case CombatSurfaceType.DirtFoliage:
-                        volume = 0.48f;
                         return _clipImpactDirt;
                     default:
-                        volume = 0.60f;
                         return _clipMeleeImpactHard;
                 }
             }
@@ -1433,16 +1608,12 @@ namespace ZSE.Game.Runtime
             switch (surface)
             {
                 case CombatSurfaceType.Metal:
-                    volume = 0.54f;
                     return _clipImpactMetal;
                 case CombatSurfaceType.Wood:
-                    volume = 0.50f;
                     return _clipImpactWood;
                 case CombatSurfaceType.DirtFoliage:
-                    volume = 0.44f;
                     return _clipImpactDirt;
                 default:
-                    volume = 0.48f;
                     return _clipImpactConcrete;
             }
         }
@@ -1480,33 +1651,165 @@ namespace ZSE.Game.Runtime
 
         public AudioClip SelectFirearmClip(string weaponId, bool isSuppressed, out float volume)
         {
+            volume = CombatAudioMixingRules.ResolveFirearmShotVolume(weaponId, isSuppressed);
             if (isSuppressed)
             {
-                volume = 0.38f;
                 return _clipGunshotSuppressed;
             }
 
             switch (weaponId)
             {
                 case "gun_shotgun_12g":
-                    volume = 0.92f;
                     return _clipGunshotShotgun12g;
                 case "gun_smg_9mm":
-                    volume = 0.68f;
                     return _clipGunshotSmg9mm;
                 case "gun_carbine_556":
-                    volume = 0.84f;
                     return _clipGunshotCarbine556;
                 case "gun_dmr_sks":
-                    volume = 0.88f;
                     return _clipGunshotDmrSks;
                 case "gun_sniper_308":
-                    volume = 0.96f;
                     return _clipGunshotSniper308;
                 default:
-                    volume = 0.78f;
                     return _clipGunshot;
             }
+        }
+
+        public bool PlayLocalFirearmShot(string weaponId, bool isSuppressed, bool markPendingAttackEvent = false)
+        {
+            EnsureGunshotPoolInitialized();
+            AudioClip clip = SelectFirearmClip(weaponId, isSuppressed, out float vol);
+            if (clip == null)
+            {
+                return false;
+            }
+
+            float pitch;
+            if (isSuppressed)
+            {
+                CombatAudioMixingRules.ResolveFirearmSuppressedPitchRange(weaponId, out float minPitch, out float maxPitch);
+                pitch = UnityEngine.Random.Range(minPitch, maxPitch);
+            }
+            else
+            {
+                pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+            }
+
+            int chosenIndex = SelectGunshotVoiceIndex();
+            AudioSource src = _gunshotPool != null && chosenIndex >= 0 && chosenIndex < _gunshotPool.Length
+                ? _gunshotPool[chosenIndex]
+                : null;
+            bool isRouted = src != null && src.outputAudioMixerGroup != null;
+            float computedVol = AudioMixerRoutingRules.ComputeSourceVolume(vol, _effectsGain, isRouted);
+
+            LastPlayedGunshotClipName = clip.name;
+            LastPlayedGunshotVolume = computedVol;
+            LastPlayedGunshotVoiceIndex = chosenIndex;
+            LastPlayedClipName = clip.name;
+            LastPlayedVolume = computedVol;
+            GunshotPlayCount++;
+
+            if (markPendingAttackEvent)
+            {
+                _pendingGunshotEventCount++;
+            }
+
+            if (src == null || Application.isBatchMode)
+            {
+                return true;
+            }
+
+            if (clip.loadState == AudioDataLoadState.Unloaded)
+            {
+                clip.LoadAudioData();
+            }
+
+            if (src.isPlaying)
+            {
+                src.Stop();
+            }
+
+            _gunshotVoiceBaseVolumes[chosenIndex] = vol;
+            src.clip = clip;
+            src.pitch = pitch;
+            src.priority = GunshotVoicePriority;
+            src.volume = AudioMixerRoutingRules.ComputeSourceVolume(
+                Mathf.Clamp01(BaseSfxSourceVolume * vol),
+                _effectsGain,
+                isRouted);
+            float startOffsetSec = ResolveClipOnsetOffsetSeconds(clip);
+            src.time = (startOffsetSec > 0f && startOffsetSec < clip.length - CombatAudioMixingRules.MinRemainingClipDurationSeconds)
+                ? startOffsetSec
+                : 0f;
+            src.Play();
+            return true;
+        }
+
+        private int SelectGunshotVoiceIndex()
+        {
+            if (_gunshotPool == null || _gunshotPool.Length == 0)
+            {
+                return -1;
+            }
+
+            for (int i = 0; i < _gunshotPool.Length; i++)
+            {
+                int candidate = (_gunshotPoolIndex + i) % _gunshotPool.Length;
+                if (_gunshotPool[candidate] != null && !_gunshotPool[candidate].isPlaying)
+                {
+                    _gunshotPoolIndex = (candidate + 1) % _gunshotPool.Length;
+                    return candidate;
+                }
+            }
+
+            int chosen = _gunshotPoolIndex;
+            _gunshotPoolIndex = (_gunshotPoolIndex + 1) % _gunshotPool.Length;
+            return chosen;
+        }
+
+        private float ResolveClipOnsetOffsetSeconds(AudioClip clip)
+        {
+            if (clip == null)
+            {
+                return 0f;
+            }
+
+            if (_clipOnsetSeconds.TryGetValue(clip, out float cached))
+            {
+                return cached;
+            }
+
+            if (Application.isBatchMode ||
+                clip.loadState != AudioDataLoadState.Loaded ||
+                clip.loadType != AudioClipLoadType.DecompressOnLoad ||
+                clip.samples <= 0 ||
+                clip.channels <= 0)
+            {
+                return 0f;
+            }
+
+            int framesToInspect = Mathf.Min(clip.samples, Mathf.CeilToInt(clip.frequency * 0.30f));
+            if (framesToInspect <= 0)
+            {
+                return 0f;
+            }
+
+            float[] samples = new float[framesToInspect * clip.channels];
+            if (!clip.GetData(samples, 0))
+            {
+                return 0f;
+            }
+
+            float offset = CombatAudioMixingRules.ComputeLeadingSilenceOffsetSeconds(
+                samples,
+                clip.channels,
+                clip.frequency);
+            if (offset >= clip.length - CombatAudioMixingRules.MinRemainingClipDurationSeconds)
+            {
+                offset = 0f;
+            }
+
+            _clipOnsetSeconds[clip] = offset;
+            return offset;
         }
 
         public AudioClip SelectMeleeClip(string weaponId, bool hitTarget, out float volume)
@@ -1554,23 +1857,33 @@ namespace ZSE.Game.Runtime
 
             if (result.WeaponSlot == ActiveWeaponSlot.Firearm)
             {
-                WeaponStatsSnapshot stats = _combat != null ? _combat.ActiveFirearmStats : default;
-                AudioClip clip = SelectFirearmClip(stats.WeaponId, stats.IsSuppressed, out float vol);
-                float pitch = stats.IsSuppressed
-                    ? UnityEngine.Random.Range(0.96f, 1.04f)
-                    : UnityEngine.Random.Range(0.95f, 1.05f);
-                PlayOneShotSafe(clip, vol, pitch);
+                if (_pendingGunshotEventCount > 0)
+                {
+                    _pendingGunshotEventCount--;
+                    LastPlayedClipName = LastPlayedGunshotClipName;
+                    LastPlayedVolume = LastPlayedGunshotVolume;
+                }
+                else
+                {
+                    WeaponStatsSnapshot stats = _combat != null ? _combat.ActiveFirearmStats : default;
+                    PlayLocalFirearmShot(stats.WeaponId, stats.IsSuppressed, markPendingAttackEvent: false);
+                }
+
+                if (killedTarget)
+                {
+                    PlayAuxOneShotSafe(_clipKillConfirm, CombatAudioMixingRules.KillConfirmVolume, 1.0f);
+                }
+
+                return;
             }
-            else
-            {
-                WeaponStatsSnapshot stats = _combat != null ? _combat.ActiveMeleeStats : default;
-                AudioClip clip = SelectMeleeClip(stats.WeaponId, hitTarget, out float vol);
-                PlayOneShotSafe(clip, vol, UnityEngine.Random.Range(0.94f, 1.06f));
-            }
+
+            WeaponStatsSnapshot meleeStats = _combat != null ? _combat.ActiveMeleeStats : default;
+            AudioClip meleeClip = SelectMeleeClip(meleeStats.WeaponId, hitTarget, out float meleeVol);
+            PlayOneShotSafe(meleeClip, meleeVol, UnityEngine.Random.Range(0.94f, 1.06f));
 
             if (killedTarget)
             {
-                PlayOneShotSafe(_clipKillConfirm, 0.42f, 1.0f);
+                PlayAuxOneShotSafe(_clipKillConfirm, CombatAudioMixingRules.KillConfirmVolume, 1.0f);
             }
         }
 
@@ -1582,6 +1895,67 @@ namespace ZSE.Game.Runtime
         private void HandlePlayerBitten(float chance, EnemyArchetype source)
         {
             PlayOneShotSafe(_clipBite, 0.76f, source == EnemyArchetype.Runner ? 1.15f : 0.92f);
+        }
+
+        private void PlayImpactOneShotSafe(AudioClip clip, float volume, float pitch)
+        {
+            if (clip == null)
+            {
+                return;
+            }
+
+            bool isRouted = _sfxPool != null && _sfxPool.Length > 0 && _sfxPool[0] != null && _sfxPool[0].outputAudioMixerGroup != null;
+            float computedVol = AudioMixerRoutingRules.ComputeSourceVolume(volume, _effectsGain, isRouted);
+            LastPlayedImpactClipName = clip.name;
+            LastPlayedImpactVolume = computedVol;
+            ImpactPlayCount++;
+
+            if (_pendingGunshotEventCount == 0)
+            {
+                LastPlayedClipName = clip.name;
+                LastPlayedVolume = computedVol;
+            }
+
+            if (_sfxPool == null || _sfxPool.Length == 0)
+            {
+                LastPlayedImpactVoiceIndex = -1;
+                return;
+            }
+
+            int chosenIndex = _sfxPoolIndex;
+            _sfxPoolIndex = (_sfxPoolIndex + 1) % _sfxPool.Length;
+            LastPlayedImpactVoiceIndex = chosenIndex;
+            if (Application.isBatchMode)
+            {
+                return;
+            }
+
+            AudioSource src = _sfxPool[chosenIndex];
+            if (src == null)
+            {
+                return;
+            }
+
+            src.pitch = pitch;
+            src.PlayOneShot(clip, volume);
+        }
+
+        private void PlayAuxOneShotSafe(AudioClip clip, float volume, float pitch)
+        {
+            if (clip == null || _sfxPool == null || _sfxPool.Length == 0 || Application.isBatchMode)
+            {
+                return;
+            }
+
+            AudioSource src = _sfxPool[_sfxPoolIndex];
+            _sfxPoolIndex = (_sfxPoolIndex + 1) % _sfxPool.Length;
+            if (src == null)
+            {
+                return;
+            }
+
+            src.pitch = pitch;
+            src.PlayOneShot(clip, volume);
         }
 
         private void PlayOneShotSafe(AudioClip clip, float volume, float pitch)
@@ -1673,6 +2047,34 @@ namespace ZSE.Game.Runtime
             _clipChestUnlock = LoadCombatWavClip("ZSE_ChestUnlock", ref loadedCombatWavs);
 
             LoadedCombatWavClipCount = loadedCombatWavs;
+            PreloadCombatClipAudioData(_clipGunshot);
+            PreloadCombatClipAudioData(_clipGunshotSuppressed);
+            PreloadCombatClipAudioData(_clipGunshotSmg9mm);
+            PreloadCombatClipAudioData(_clipGunshotShotgun12g);
+            PreloadCombatClipAudioData(_clipGunshotCarbine556);
+            PreloadCombatClipAudioData(_clipGunshotDmrSks);
+            PreloadCombatClipAudioData(_clipGunshotSniper308);
+            PreloadCombatClipAudioData(_clipRaiderGunshot);
+            PreloadCombatClipAudioData(_clipImpactFlesh);
+            PreloadCombatClipAudioData(_clipImpactHeadshotCrunch);
+            PreloadCombatClipAudioData(_clipImpactConcrete);
+            PreloadCombatClipAudioData(_clipImpactMetal);
+            PreloadCombatClipAudioData(_clipImpactWood);
+            PreloadCombatClipAudioData(_clipImpactDirt);
+            PreloadCombatClipAudioData(_clipKillConfirm);
+        }
+
+        private static void PreloadCombatClipAudioData(AudioClip clip)
+        {
+            if (Application.isBatchMode || clip == null)
+            {
+                return;
+            }
+
+            if (clip.loadState == AudioDataLoadState.Unloaded)
+            {
+                clip.LoadAudioData();
+            }
         }
 
         private AudioClip LoadCombatWavClip(string clipName, ref int loadedFromWav)

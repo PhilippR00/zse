@@ -1654,6 +1654,18 @@ namespace ZSE.Game.Runtime
                 TriggerMuzzleFireVfx(dir, firearmStats, result.PelletCount, isFirstPerson: true);
                 ApplyWeaponCameraKick(profile, isCrouching, strengthMultiplier: 1.0f);
 
+                // Play the local gunshot BEFORE impact hit/zombie vocals on a dedicated priority-0 voice pool,
+                // capturing the fired weapon's exact stats (dual-slot safe) and deduplicating HandleAttackResolved.
+                ZseProceduralAudio shotAudio = ResolveAudio();
+                if (shotAudio != null && shotAudio.isActiveAndEnabled)
+                {
+                    shotAudio.EnsureCombatBound(this);
+                    shotAudio.PlayLocalFirearmShot(
+                        firearmStats.WeaponId,
+                        firearmStats.IsSuppressed,
+                        markPendingAttackEvent: shotAudio.IsSubscribedToCombat(this));
+                }
+
                 hitTarget = ResolveFirearmHit(origin, dir, result, firearmStats, profile, out killedTarget);
                 RecordActionEvent(1);
             }
@@ -1772,6 +1784,15 @@ namespace ZSE.Game.Runtime
                 _tracerPathBuffer[0] = tracerStart;
                 _tracerPathBuffer[1] = tracerEnd;
                 ShowAnimatedTracerPath(_tracerPathBuffer, 2, firearmStats, profile);
+
+                if (audio != null && audio.isActiveAndEnabled)
+                {
+                    audio.EnsureCombatBound(this);
+                    audio.PlayLocalFirearmShot(
+                        firearmStats.WeaponId,
+                        firearmStats.IsSuppressed,
+                        markPendingAttackEvent: audio.IsSubscribedToCombat(this));
+                }
 
                 if (hitTarget || hitEnvironment)
                 {

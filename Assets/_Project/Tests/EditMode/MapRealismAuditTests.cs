@@ -526,6 +526,10 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void PlayableMap_InteriorWalls_MultipleVariants_Issue189() =>
                 RunInteriorWalls_MultipleVariants_Issue189(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_InteriorWalls_CleanSeamlessTexturesAndNormalizedUVs_Issue203() =>
+                RunInteriorWalls_CleanSeamlessTexturesAndNormalizedUVs_Issue203(Spec.ScenePath);
         private static readonly string[] KnownV4VehicleNames =
         {
             "Prop_Veh_Hatchback_V3_Ajar",
@@ -8828,6 +8832,158 @@ namespace ZSE.Tests.EditMode
             }
             Assert.That(wallMats.Count, Is.GreaterThanOrEqualTo(5),
                 $"{scenePath} Issue #189: Expected >=5 distinct Mat_V4_Interior_Wall* materials for varied interiors, found {wallMats.Count} ({string.Join(", ", wallMats)}).");
+        }
+
+        private void RunInteriorWalls_CleanSeamlessTexturesAndNormalizedUVs_Issue203(string scenePath)
+        {
+            string[] issue203InteriorWallVariants =
+            {
+                "T_V4_Interior_WallBrickCrack",
+                "T_V4_Interior_WallDampMold",
+                "T_V4_Interior_WallWallpaper",
+                "T_V4_Interior_WallIndustrial",
+                "T_V4_Interior_WallTileHalf",
+            };
+            var issue203FullTileableY = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "T_V4_Interior_WallBrickCrack",
+                "T_V4_Interior_WallWallpaper",
+            };
+            var violations = new List<string>();
+            const string texDir = "Assets/_Project/Art/Textures/V4/Architecture";
+
+            // 1. Validate all 5 regenerated albedo textures: horizontal seam continuity,
+            //    vertical seam continuity (for full-wall tileables), and no dark blotch contrast.
+            foreach (string baseName in issue203InteriorWallVariants)
+            {
+                string path = Path.Combine(texDir, $"{baseName}_Albedo.png");
+                if (!File.Exists(path))
+                {
+                    violations.Add($"Missing interior wall texture: {path}");
+                    continue;
+                }
+                byte[] bytes = File.ReadAllBytes(path);
+                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                try
+                {
+                    if (!tex.LoadImage(bytes))
+                    {
+                        violations.Add($"Failed to decode PNG: {path}");
+                        continue;
+                    }
+                    int w = tex.width;
+                    int h = tex.height;
+                    Color32[] pixels = tex.GetPixels32();
+
+                    double seamX = 0.0;
+                    for (int y = 0; y < h; y++)
+                    {
+                        Color32 a = pixels[y * w];
+                        Color32 b = pixels[y * w + (w - 1)];
+                        seamX += (Math.Abs(a.r - b.r) + Math.Abs(a.g - b.g) + Math.Abs(a.b - b.b)) / (3.0 * 255.0);
+                    }
+                    seamX /= h;
+                    if (seamX >= 0.04)
+                        violations.Add($"{baseName}: horizontal seam diff {seamX:F4} >= 0.0400 (visible vertical tiling seam).");
+
+                    if (issue203FullTileableY.Contains(baseName))
+                    {
+                        double seamY = 0.0;
+                        for (int x = 0; x < w; x++)
+                        {
+                            Color32 a = pixels[x];
+                            Color32 b = pixels[(h - 1) * w + x];
+                            seamY += (Math.Abs(a.r - b.r) + Math.Abs(a.g - b.g) + Math.Abs(a.b - b.b)) / (3.0 * 255.0);
+                        }
+                        seamY /= w;
+                        if (seamY >= 0.04)
+                            violations.Add($"{baseName}: vertical seam diff {seamY:F4} >= 0.0400 (visible horizontal tiling seam).");
+                    }
+
+                    // Sample luminance histogram (256 bins) to detect extreme dark/blood-stain blotches
+                    var hist = new int[256];
+                    int darkCount = 0;
+                    for (int i = 0; i < pixels.Length; i++)
+                    {
+                        Color32 c = pixels[i];
+                        float lum = (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b) / 255f;
+                        int bin = Mathf.Clamp((int)(lum * 255f + 0.5f), 0, 255);
+                        hist[bin]++;
+                        if (lum < 0.22f) darkCount++;
+                    }
+                    int target = (int)(pixels.Length * 0.05);
+                    int acc = 0, p05Bin = 0;
+                    for (int b = 0; b < 256; b++)
+                    {
+                        acc += hist[b];
+                        if (acc >= target) { p05Bin = b; break; }
+                    }
+                    float p05Lum = p05Bin / 255f;
+                    float darkFrac = (float)darkCount / pixels.Length;
+                    if (p05Lum < 0.35f)
+                        violations.Add($"{baseName}: p05 luminance {p05Lum:F3} < 0.350 (too dark / harsh blotches).");
+                    if (darkFrac >= 0.01f)
+                        violations.Add($"{baseName}: dark pixels (<0.22 lum) ratio {darkFrac:P2} >= 1.00%.");
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(tex);
+                }
+            }
+
+            // 2. Validate that compiled modular wall meshes using Mat_V4_Interior_Wall* have normalized [0..1] horizontal UVs
+            //    (prevents regression back to Blender box-UV span 0.64 seam jumps across adjacent 2m panels).
+            var checkedPairs = new HashSet<(Mesh mesh, int sm)>();
+            int checkedWalls = 0;
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                foreach (MeshRenderer mr in root.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (mr == null || mr.sharedMaterials == null) continue;
+                    string n = mr.gameObject.name;
+                    if (!n.StartsWith("ExtWall_", StringComparison.Ordinal) && !n.StartsWith("IntWall_", StringComparison.Ordinal))
+                        continue;
+                    MeshFilter mf = mr.GetComponent<MeshFilter>();
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    Mesh mesh = mf.sharedMesh;
+                    Material[] mats = mr.sharedMaterials;
+                    int smCount = Mathf.Min(mats.Length, mesh.subMeshCount);
+                    for (int sm = 0; sm < smCount; sm++)
+                    {
+                        Material m = mats[sm];
+                        if (m == null || !m.name.StartsWith("Mat_V4_Interior_Wall", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (!checkedPairs.Add((mesh, sm))) continue;
+
+                        Vector2[] uvs = mesh.uv;
+                        Vector3[] norms = mesh.normals;
+                        if (uvs == null || uvs.Length == 0 || norms == null || norms.Length != uvs.Length) continue;
+                        int[] tris = mesh.GetTriangles(sm);
+                        float minU = float.MaxValue, maxU = float.MinValue;
+                        float minV = float.MaxValue, maxV = float.MinValue;
+                        int count = 0;
+                        foreach (int vi in tris)
+                        {
+                            if (vi < 0 || vi >= uvs.Length || Mathf.Abs(norms[vi].y) >= 0.85f) continue;
+                            Vector2 uv = uvs[vi];
+                            if (uv.x < minU) minU = uv.x;
+                            if (uv.x > maxU) maxU = uv.x;
+                            if (uv.y < minV) minV = uv.y;
+                            if (uv.y > maxV) maxV = uv.y;
+                            count++;
+                        }
+                        if (count < 4) continue;
+                        checkedWalls++;
+                        float spanU = maxU - minU;
+                        float spanV = maxV - minV;
+                        if (spanU < 0.90f || spanU > 1.10f || spanV < 0.90f || spanV > 1.10f)
+                        {
+                            violations.Add($"{mr.gameObject.name} ({mesh.name} sm={sm}): unnormalized interior wall UV span ({spanU:F3}, {spanV:F3}); expected ~[1.0, 1.0].");
+                        }
+                    }
+                }
+            }
+            Assert.That(checkedWalls, Is.GreaterThan(0), $"{scenePath} Issue #203: Expected >0 interior wall submeshes checked.");
+            Assert.That(violations, Is.Empty, $"{scenePath} Issue #203 interior wall quality violations:\n" + string.Join("\n", violations));
         }
         }
     }
