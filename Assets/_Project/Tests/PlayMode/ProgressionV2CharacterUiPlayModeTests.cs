@@ -224,10 +224,10 @@ namespace ZSE.Tests.PlayMode
             ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_breacher_12g_basics"));
             simulate.FrameUpdate();
 
-            // Check rank preview shows Aktuell -> Nächster Rang for partially invested skill
+            // Check rank preview shows compact current -> next green stat deltas (#179)
             Label basicsPreview = rootVisualElement.Q<Label>("skill-preview-skill_breacher_12g_basics");
-            Assert.That(basicsPreview.text, Does.Contain("Aktuell:"));
-            Assert.That(basicsPreview.text, Does.Contain("Nächster Rang:"));
+            Assert.That(basicsPreview.text, Does.Contain("→"));
+            Assert.That(basicsPreview.text, Does.Contain("Schaden"));
 
             tier3Btn = rootVisualElement.Q<Button>("skill-learn-skill_breacher_12g_choke");
             Assert.That(tier3Btn.enabledSelf, Is.True);
@@ -264,7 +264,7 @@ namespace ZSE.Tests.PlayMode
             VisualElement capstoneNode = rootVisualElement.Q("skill-node-skill_capstone_12g_breacher");
             Assert.That(capstoneNode.ClassListContains("skill-node-capstone"), Is.True);
             Assert.That(capstoneNode.ClassListContains("skill-node-maxed"), Is.True);
-            Assert.That(rootVisualElement.Q<Label>("skill-preview-skill_capstone_12g_breacher").text, Does.Contain("Aktiv (MAX):"));
+            Assert.That(rootVisualElement.Q<Label>("skill-preview-skill_capstone_12g_breacher").text, Does.Contain("MAX:"));
 
             // Verify grouped active bonuses list includes weapon class specialization entry
             VisualElement bonusesList = rootVisualElement.Q("char-active-bonuses-list");
@@ -518,7 +518,7 @@ namespace ZSE.Tests.PlayMode
             }
             Assert.That(session.Profile.GetSkillRank("skill_stamina_economy"), Is.EqualTo(4));
             economyPreview = rootVisualElement.Q<Label>("skill-preview-skill_stamina_economy");
-            Assert.That(economyPreview.text, Does.Contain("Aktiv (MAX):"));
+            Assert.That(economyPreview.text, Does.Contain("MAX:"));
             Assert.That(economyPreview.text, Does.Contain("Sprung-Stamina"));
             AssertSkillCardLayoutClean("skill_stamina_economy");
             AssertDossierJumpStaminaBonus("-32 %");
@@ -535,8 +535,7 @@ namespace ZSE.Tests.PlayMode
 
             // Mid-rank preview (longest text: Aktuell + Nächster Rang) must keep clean layout
             secondWindPreview = rootVisualElement.Q<Label>("skill-preview-skill_second_wind");
-            Assert.That(secondWindPreview.text, Does.Contain("Aktuell:"));
-            Assert.That(secondWindPreview.text, Does.Contain("Nächster Rang:"));
+            Assert.That(secondWindPreview.text, Does.Contain("→"));
             Assert.That(secondWindPreview.text, Does.Contain("Sprung-Stamina"));
             AssertSkillCardLayoutClean("skill_second_wind");
             AssertDossierJumpStaminaBonus("-37 %");
@@ -549,7 +548,7 @@ namespace ZSE.Tests.PlayMode
             }
             Assert.That(session.Profile.GetSkillRank("skill_second_wind"), Is.EqualTo(4));
             secondWindPreview = rootVisualElement.Q<Label>("skill-preview-skill_second_wind");
-            Assert.That(secondWindPreview.text, Does.Contain("Aktiv (MAX):"));
+            Assert.That(secondWindPreview.text, Does.Contain("MAX:"));
             Assert.That(secondWindPreview.text, Does.Contain("Sprung-Stamina"));
             AssertSkillCardLayoutClean("skill_second_wind");
             AssertDossierJumpStaminaBonus("-52 %");

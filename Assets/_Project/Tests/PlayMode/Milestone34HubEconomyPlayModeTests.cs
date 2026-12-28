@@ -143,10 +143,24 @@ namespace ZSE.Tests.PlayMode
             simulate.FrameUpdate();
             Assert.That(medicTrader.GetReputationLevel(session.Profile), Is.GreaterThanOrEqualTo(2));
 
-            // Tier-2 medkit button is now enabled and purchasable!
+            // Tier-2 supplies button is now enabled and purchasable (5-tier progression #177: supplies @ Rep 2, medkit @ Rep 3)!
+            Button medicSuppliesUnlocked = rootVisualElement.Q<Button>("trader-buy-medic_supplies");
+            Assert.That(medicSuppliesUnlocked, Is.Not.Null);
+            Assert.That(medicSuppliesUnlocked.enabledSelf, Is.True, "Tier-2 med supplies must unlock after reaching Rep Level 2.");
+            int suppliesBefore = session.Profile.Stash.GetCount("loot_med_supplies");
+            ClickButton(medicSuppliesUnlocked);
+            simulate.FrameUpdate();
+            Assert.That(session.Profile.Stash.GetCount("loot_med_supplies"), Is.EqualTo(suppliesBefore + 1));
+
+            // Advance to Rep Level 3 -> Tier-3 medkit unlocks and is purchasable!
+            session.Profile.AddTraderVolume("trader_medic", Math.Max(0, medicTrader.RepLevel3VolumeCredits - session.Profile.GetTraderVolume("trader_medic")));
+            session.Profile.AddTraderContractCompletion("trader_medic", 25);
+            RefreshUi();
+            simulate.FrameUpdate();
+            Assert.That(medicTrader.GetReputationLevel(session.Profile), Is.GreaterThanOrEqualTo(3));
             Button medicMedkitUnlocked = rootVisualElement.Q<Button>("trader-buy-medic_medkit");
             Assert.That(medicMedkitUnlocked, Is.Not.Null);
-            Assert.That(medicMedkitUnlocked.enabledSelf, Is.True, "Tier-2 medkit must unlock after reaching Rep Level 2.");
+            Assert.That(medicMedkitUnlocked.enabledSelf, Is.True, "Tier-3 medkit must unlock after reaching Rep Level 3.");
             int medkitsBefore = session.Profile.Stash.GetCount("loot_med_kit");
             ClickButton(medicMedkitUnlocked);
             simulate.FrameUpdate();
@@ -497,6 +511,9 @@ namespace ZSE.Tests.PlayMode
             yield return null;
 
             ClickButton(ui.Root.Q<Button>("tab-crafting"));
+            yield return null;
+            // Issue #178: Crafting defaults to Werkbank (no 'Alle' tab) — switch to Medbay for craft_bandage.
+            ClickButton(ui.Root.Q<Button>("crafting-filter-medbay"));
             yield return null;
             ClickButton(ui.Root.Q<Button>("craft-btn-craft_bandage"));
             yield return null;
