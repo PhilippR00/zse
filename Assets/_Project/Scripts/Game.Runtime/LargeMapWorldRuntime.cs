@@ -203,6 +203,7 @@ namespace ZSE.Game.Runtime
         private int _nextSurgeEnemyId = 35000;
         private Transform _worldLootContainer;
         private Transform _livingWorldPoolContainer;
+        private Transform _inactiveSpawnStaging;
         private RaidGameCoordinator _cachedCoordinator;
         private RaidAuthorityNetworkState _cachedNetAuth;
         private RaiderOutpostRuntime _outpostRuntime;
@@ -681,7 +682,8 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < raiders.Count; i++)
             {
                 RaiderEnemyController raider = raiders[i];
-                if (raider != null)
+                // Issue #207: Never overwrite Outpost Raiders' tight outpost roam radius (24m) with the 125m outdoor roam!
+                if (raider != null && !raider.IsOutpostRaider)
                 {
                     raider.ConfigureLivingWorldRoaming(raiderRoam, cfg);
                 }
@@ -2059,17 +2061,29 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                GameObject inst = Instantiate(prefab, rawPos, Quaternion.Euler(0f, member.YawDegrees, 0f), container);
+                GameObject inst = EnemySpawnClearance.InstantiateWithDisabledNavAgent(
+                    prefab,
+                    rawPos,
+                    Quaternion.Euler(0f, member.YawDegrees, 0f),
+                    container,
+                    ref _inactiveSpawnStaging,
+                    transform);
                 inst.name = $"HordeW{wave.WaveIndex}_{archetype}_{i + 1:00}";
                 ZombieEnemyController ctrl = inst.GetComponent<ZombieEnemyController>();
                 if (ctrl != null)
                 {
+                    // Activate first (NavMeshAgent stays disabled) so Awake() captures base VisualRoot transform before variation applies.
+                    inst.SetActive(true);
                     ctrl.ConfigureDynamicEnemyId(enemyId);
                     ctrl.ConfigureArchetypeAndVariation(archetype, variantSeed, ZombieSpawnContext.WanderingHorde, overrideVariantIndex: variantIndex);
 
                     _hordeZombies.Add(ctrl);
                     coordinator?.RegisterDynamicZombie(ctrl);
                     spawnedCount++;
+                }
+                else
+                {
+                    Destroy(inst);
                 }
             }
 
@@ -3266,16 +3280,13 @@ namespace ZSE.Game.Runtime
                     _clearanceRayHits,
                     out float liftedSurfaceY))
             {
-                // Issue #129: If a NavMesh patch dips under a PavedZone/concrete slab, prefer the topmost walkable slab.
+                // Issue #129 / #207: If a NavMesh patch dips under a PavedZone/concrete slab, prefer an upper NavMesh patch;
+                // otherwise keep spawnPosition on the NavMesh and let ResetForNewRaid apply baseOffset without invalid-NavMesh warnings.
                 Vector3 liftedProbe = new Vector3(spawnPosition.x, liftedSurfaceY, spawnPosition.z);
                 if (NavMesh.SamplePosition(liftedProbe, out NavMeshHit upperHit, 0.75f, NavMesh.AllAreas) &&
                     Mathf.Abs(upperHit.position.y - liftedSurfaceY) <= 0.18f)
                 {
                     spawnPosition = upperHit.position;
-                }
-                else
-                {
-                    spawnPosition.y = liftedSurfaceY;
                 }
             }
 
@@ -3302,7 +3313,13 @@ namespace ZSE.Game.Runtime
                 }
 
                 Transform poolRoot = GetOrCreateLivingWorldPoolContainer();
-                GameObject inst = Instantiate(prefab, spawnPosition, spawnRotation, poolRoot);
+                GameObject inst = EnemySpawnClearance.InstantiateWithDisabledNavAgent(
+                    prefab,
+                    spawnPosition,
+                    spawnRotation,
+                    poolRoot,
+                    ref _inactiveSpawnStaging,
+                    transform);
                 inst.name = $"Pool_{ZombieVisualVariantPlanner.GetPrefabBaseName(archetype, variantIndex)}_{enemyId}";
                 ctrl = inst.GetComponent<ZombieEnemyController>();
                 if (ctrl == null)
