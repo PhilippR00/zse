@@ -517,6 +517,60 @@ namespace ZSE.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator EmptyState_ZeroFirearms_Clears3DWorkbenchShowcase()
+        {
+            ZseGameApp app = null;
+            HubBunkerUiController ui = null;
+            HubBunkerSceneController sceneCtrl = null;
+            HubBunkerLiveStageController liveStage = null;
+            yield return LoadHubAndCreateProfile("EmptyFirearms", (a, u, s, l) => { app = a; ui = u; sceneCtrl = s; liveStage = l; });
+            Assert.That(sceneCtrl, Is.Not.Null);
+
+            PlayerProfileState profile = app.Session.Profile;
+            profile.ReconcileStashGridWithLegacyContainer();
+            WeaponCatalogConfig wCfg = app.Session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            var firearmInstIds = new List<string>();
+            for (int i = 0; i < profile.StashGrid.Placements.Count; i++)
+            {
+                GridItemPlacement p = profile.StashGrid.Placements[i];
+                if (p != null && p.Quantity > 0 && wCfg.TryGetWeapon(p.ItemId, out WeaponDefinition wDef) && wDef.Slot == ActiveWeaponSlot.Firearm)
+                {
+                    firearmInstIds.Add(p.InstanceId);
+                }
+            }
+
+            Assert.That(firearmInstIds.Count, Is.GreaterThanOrEqualTo(1));
+            for (int i = 0; i < firearmInstIds.Count; i++)
+            {
+                Assert.That(app.TrySellStashInstanceToTrader("trader_quartermaster", firearmInstIds[i]).Succeeded, Is.True);
+            }
+
+            // 1. Enter MODDING directly with 0 firearms -> empty state visible and 3D workbench completely cleared
+            ClickButton(ui.Root.Q<Button>("tab-modding"));
+            yield return null;
+            yield return null;
+
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Modding));
+            Assert.That(ui.Root.Q("modding-empty-state").ClassListContains("hidden"), Is.False,
+                "MODDING empty state must be visible when player owns 0 firearms.");
+            Assert.That(liveStage.ShowcaseWorkbenchWeaponId, Is.EqualTo(string.Empty),
+                "3D workbench ShowcaseWorkbenchWeaponId must be cleared when entering MODDING with 0 firearms.");
+            Assert.That(liveStage.WorkbenchWeaponInstance, Is.Null,
+                "3D workbench weapon instance must be destroyed when entering MODDING with 0 firearms.");
+            Assert.That(liveStage.IsModdingInteractiveInspectionActive, Is.False);
+
+            // 2. Leave to Loadout (restores fallback bench showcase) and re-enter MODDING -> clears workbench again
+            ClickButton(ui.Root.Q<Button>("tab-loadout"));
+            yield return null;
+            ClickButton(ui.Root.Q<Button>("tab-modding"));
+            yield return null;
+            yield return null;
+
+            Assert.That(liveStage.ShowcaseWorkbenchWeaponId, Is.EqualTo(string.Empty));
+            Assert.That(liveStage.WorkbenchWeaponInstance, Is.Null);
+        }
+
+        [UnityTest]
         [Explicit]
         public IEnumerator Capture_4x_1080p_ModdingTabVerifyScreenshots()
         {

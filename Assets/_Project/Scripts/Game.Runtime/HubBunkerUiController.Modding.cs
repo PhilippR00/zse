@@ -706,6 +706,16 @@ namespace ZSE.Game.Runtime
             if (!hasWeapons)
             {
                 _selectedModdingTarget = default;
+                if (!_hasBroadcastModdingVisual ||
+                    !string.IsNullOrEmpty(_lastBroadcastModdingWeaponId) ||
+                    _lastBroadcastModdingMods != WeaponAttachmentFlags.None)
+                {
+                    _hasBroadcastModdingVisual = true;
+                    _lastBroadcastModdingWeaponId = string.Empty;
+                    _lastBroadcastModdingMods = WeaponAttachmentFlags.None;
+                    ModdingSelectionChanged?.Invoke(string.Empty, WeaponAttachmentFlags.None);
+                }
+
                 if (_moddingSelectedLocationLabel != null)
                 {
                     _moddingSelectedLocationLabel.text = "Keine Schusswaffe im Arsenal.";

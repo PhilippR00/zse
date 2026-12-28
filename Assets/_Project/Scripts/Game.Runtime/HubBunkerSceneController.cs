@@ -636,6 +636,10 @@ namespace ZSE.Game.Runtime
                     {
                         _liveStage.SetModdingShowcaseWeapon(modWepId, modWepFlags, interactiveInspection: true);
                     }
+                    else
+                    {
+                        _liveStage.SetModdingShowcaseWeapon(string.Empty, WeaponAttachmentFlags.None, interactiveInspection: false);
+                    }
                 }
                 else
                 {
@@ -1247,6 +1251,12 @@ namespace ZSE.Game.Runtime
         {
             if (_liveStage == null || _uiController == null || _uiController.IsMainMenuVisible || _uiController.ActiveTab != HubBunkerTab.Modding)
             {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                _liveStage.SetModdingShowcaseWeapon(string.Empty, WeaponAttachmentFlags.None, interactiveInspection: false);
                 return;
             }
 

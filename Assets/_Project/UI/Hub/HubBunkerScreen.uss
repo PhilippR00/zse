@@ -6973,7 +6973,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .modding-slot-action-equipped {
-    border-color: var(--zse-red-border-soft);
+    border-color: var(--zse-red-border);
     background-color: var(--zse-red-wash);
     color: var(--zse-red-pale);
 }
@@ -7035,7 +7035,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     margin-left: 6px;
     font-size: 9px;
     letter-spacing: 0.6px;
-    border-color: var(--zse-red-border-soft);
+    border-color: var(--zse-red-border);
     color: var(--zse-red-pale);
     background-color: var(--zse-red-wash);
     flex-shrink: 0;
@@ -7219,7 +7219,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .modding-detach-btn {
-    border-color: var(--zse-red-border-soft);
+    border-color: var(--zse-red-border);
     color: var(--zse-red-pale);
 }
 
