@@ -350,12 +350,69 @@ namespace ZSE.Game.Runtime
 
                 Renderer[] renderers = vis.GetComponentsInChildren<Renderer>(includeInactive: false);
                 ZseRenderingLayers.ApplyRendererLayerMask(renderers, ZseRenderingLayers.EnvironmentMask);
+
+                // Issue #204 guard: replace any missing/error/default-white untextured material on the overflow bag.
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    Renderer r = renderers[i];
+                    if (r == null) continue;
+                    Material[] mats = r.sharedMaterials;
+                    bool matChanged = false;
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        if (IsLootBagMaterialMissingOrDefaultWhite(mats[m]))
+                        {
+                            EnsureFallbackMaterials();
+                            if (_runtimeFallbackBagMat != null)
+                            {
+                                mats[m] = _runtimeFallbackBagMat;
+                                matChanged = true;
+                            }
+                        }
+                    }
+
+                    if (matChanged)
+                    {
+                        r.sharedMaterials = mats;
+                    }
+                }
+
                 SeatFlushOnGround(vis.transform, renderers, groundedWorldPos.y + 0.004f);
-                return renderers.Length > 0 ? renderers[0] : null;
+                // Issue #204: Return null so LootContainerInteractable does NOT stamp a _BaseColor=white
+                // MaterialPropertyBlock over Prop_Raider_LootBag (destroyOnLoot=true removes it on pickup).
+                return null;
             }
 
             Debug.LogWarning("[RaiderOutpostChestInteractable] Missing 'Props/Prop_Raider_LootBag' resource; using procedural fallback.");
-            return BuildProceduralLootBagFallback(parent);
+            BuildProceduralLootBagFallback(parent);
+            return null;
+        }
+
+        private static bool IsLootBagMaterialMissingOrDefaultWhite(Material mat)
+        {
+            if (mat == null || mat.shader == null)
+            {
+                return true;
+            }
+
+            string shaderName = mat.shader.name;
+            if (string.IsNullOrEmpty(shaderName) ||
+                string.Equals(shaderName, "Hidden/InternalErrorShader", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            Texture baseMap = mat.HasProperty("_BaseMap") ? mat.GetTexture("_BaseMap") : null;
+            if (baseMap == null && mat.HasProperty("_BaseColor"))
+            {
+                Color c = mat.GetColor("_BaseColor");
+                if (c.r > 0.90f && c.g > 0.90f && c.b > 0.90f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private Renderer BuildProceduralLootBagFallback(Transform parent)

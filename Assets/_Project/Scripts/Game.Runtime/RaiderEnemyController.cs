@@ -2043,6 +2043,33 @@ namespace ZSE.Game.Runtime
                 Renderer[] renderers = bagInst.GetComponentsInChildren<Renderer>(includeInactive: false);
                 ZseRenderingLayers.ApplyRendererLayerMask(renderers, ZseRenderingLayers.EnvironmentMask);
 
+                // Issue #204 guard: ensure no renderer ships with a missing/error/default-white untextured material.
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    Renderer rr = renderers[i];
+                    if (rr == null) continue;
+                    Material[] mats = rr.sharedMaterials;
+                    bool matChanged = false;
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        Material mat = mats[m];
+                        if (IsLootBagMaterialMissingOrDefaultWhite(mat))
+                        {
+                            EnsureRuntimeFallbackBagMaterials();
+                            if (_runtimeBagMat != null)
+                            {
+                                mats[m] = _runtimeBagMat;
+                                matChanged = true;
+                            }
+                        }
+                    }
+
+                    if (matChanged)
+                    {
+                        rr.sharedMaterials = mats;
+                    }
+                }
+
                 bool hasBounds = false;
                 Bounds combined = default;
                 for (int i = 0; i < renderers.Length; i++)
@@ -2065,35 +2092,14 @@ namespace ZSE.Game.Runtime
                     bagInst.transform.position += new Vector3(0f, (groundY + 0.004f) - combined.min.y, 0f);
                 }
 
-                return renderers.Length > 0 ? renderers[0] : null;
+                // Issue #204: Return null so LootContainerInteractable does NOT stamp a _BaseColor=white
+                // MaterialPropertyBlock over Prop_Raider_LootBag (destroyOnLoot=true removes it on pickup).
+                return null;
             }
 
             // Multi-part procedural canvas duffel fallback (never a bare PrimitiveType.Cube!)
             Debug.LogWarning($"[RaiderEnemyController] Missing 'Props/Prop_Raider_LootBag' resource; using procedural fallback for '{parent.name}'.");
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
-            if (urpLit != null)
-            {
-                if (_runtimeBagMat == null)
-                {
-                    _runtimeBagMat = new Material(urpLit);
-                    _runtimeBagMat.SetColor("_BaseColor", new Color(0.45f, 0.41f, 0.33f, 1f));
-                    _runtimeBagMat.SetFloat("_Smoothness", 0.18f);
-                }
-
-                if (_runtimeBagStrapMat == null)
-                {
-                    _runtimeBagStrapMat = new Material(urpLit);
-                    _runtimeBagStrapMat.SetColor("_BaseColor", new Color(0.14f, 0.15f, 0.16f, 1f));
-                    _runtimeBagStrapMat.SetFloat("_Smoothness", 0.22f);
-                }
-
-                if (_runtimeBagAccentMat == null)
-                {
-                    _runtimeBagAccentMat = new Material(urpLit);
-                    _runtimeBagAccentMat.SetColor("_BaseColor", ZseArtPalette.QuarantineAmber);
-                    _runtimeBagAccentMat.SetFloat("_Smoothness", 0.34f);
-                }
-            }
+            EnsureRuntimeFallbackBagMaterials();
 
             GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             body.name = "PouchMesh_Body";
@@ -2131,7 +2137,65 @@ namespace ZSE.Game.Runtime
             if (tagR != null && _runtimeBagAccentMat != null) tagR.sharedMaterial = _runtimeBagAccentMat;
 
             ZseRenderingLayers.ApplyRendererLayerMask(parent, ZseRenderingLayers.EnvironmentMask);
-            return bodyR;
+            // Issue #204: Return null so _activeColor=white MPB never turns the procedural fallback white.
+            return null;
+        }
+
+        private void EnsureRuntimeFallbackBagMaterials()
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            if (urpLit == null)
+            {
+                return;
+            }
+
+            if (_runtimeBagMat == null)
+            {
+                _runtimeBagMat = new Material(urpLit);
+                _runtimeBagMat.SetColor("_BaseColor", new Color(0.36f, 0.34f, 0.25f, 1f));
+                _runtimeBagMat.SetFloat("_Smoothness", 0.18f);
+            }
+
+            if (_runtimeBagStrapMat == null)
+            {
+                _runtimeBagStrapMat = new Material(urpLit);
+                _runtimeBagStrapMat.SetColor("_BaseColor", new Color(0.14f, 0.15f, 0.16f, 1f));
+                _runtimeBagStrapMat.SetFloat("_Smoothness", 0.24f);
+            }
+
+            if (_runtimeBagAccentMat == null)
+            {
+                _runtimeBagAccentMat = new Material(urpLit);
+                _runtimeBagAccentMat.SetColor("_BaseColor", ZseArtPalette.QuarantineAmber);
+                _runtimeBagAccentMat.SetFloat("_Smoothness", 0.34f);
+            }
+        }
+
+        private static bool IsLootBagMaterialMissingOrDefaultWhite(Material mat)
+        {
+            if (mat == null || mat.shader == null)
+            {
+                return true;
+            }
+
+            string shaderName = mat.shader.name;
+            if (string.IsNullOrEmpty(shaderName) ||
+                string.Equals(shaderName, "Hidden/InternalErrorShader", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            Texture baseMap = mat.HasProperty("_BaseMap") ? mat.GetTexture("_BaseMap") : null;
+            if (baseMap == null && mat.HasProperty("_BaseColor"))
+            {
+                Color c = mat.GetColor("_BaseColor");
+                if (c.r > 0.90f && c.g > 0.90f && c.b > 0.90f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void EnableSkinnedMeshOffscreenBounds()

@@ -18,6 +18,10 @@ public static class RaiderOutpostPrefabBuilder
 {
     private const string EnvModelRoot = "Assets/_Project/Art/Models/Environment";
     private const string MatRoot = "Assets/_Project/Art/Materials";
+    private const string PropsTexRoot = "Assets/_Project/Art/Textures/Props";
+    private const string RaiderLootBagMatName = "Mat_Prop_Raider_LootBag";
+    private const string RaiderLootBagMatPath = MatRoot + "/" + RaiderLootBagMatName + ".mat";
+    private const string RaiderLootBagTexPrefix = PropsTexRoot + "/T_Prop_Raider_LootBag";
     private const string InteractablesRoot = "Assets/_Project/Prefabs/Interactables";
     private const string ResourcesPropsRoot = "Assets/_Project/Resources/Props";
     private const string SourceEnemiesRoot = "Assets/_Project/Prefabs/Enemies";
@@ -67,6 +71,8 @@ public static class RaiderOutpostPrefabBuilder
         EnsureFolder(ResourcesEnemiesRoot);
 
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+        EnsureRaiderLootBagMaterial();
 
         PropBuildSpec[] specs =
         {
@@ -482,6 +488,27 @@ public static class RaiderOutpostPrefabBuilder
 
             StripCollidersAndLights(root);
             ApplyMaterialAssets(root, missingMats);
+            if (string.Equals(spec.Name, "Prop_Raider_LootBag", StringComparison.Ordinal))
+            {
+                Material lootBagMat = AssetDatabase.LoadAssetAtPath<Material>(RaiderLootBagMatPath);
+                if (lootBagMat != null)
+                {
+                    Renderer[] bagRenderers = root.GetComponentsInChildren<Renderer>(includeInactive: true);
+                    for (int ri = 0; ri < bagRenderers.Length; ri++)
+                    {
+                        Renderer br = bagRenderers[ri];
+                        if (br == null) continue;
+                        Material[] slots = br.sharedMaterials;
+                        for (int si = 0; si < slots.Length; si++)
+                        {
+                            slots[si] = lootBagMat;
+                        }
+
+                        br.sharedMaterials = slots;
+                    }
+                }
+            }
+
             AttachConfiguredCollider(root, spec);
 
             if (spec.SaveToInteractables)
@@ -679,6 +706,92 @@ public static class RaiderOutpostPrefabBuilder
         mat.SetFloat("_CameraFadeNear", 0.35f);
         mat.SetFloat("_CameraFadeFar", 1.6f);
         EditorUtility.SetDirty(mat);
+    }
+
+    public static string EnsureRaiderLootBagMaterial()
+    {
+        EnsureFolder(MatRoot);
+        EnsureFolder(PropsTexRoot);
+
+        string albedoPath = RaiderLootBagTexPrefix + "_Albedo.png";
+        string normalPath = RaiderLootBagTexPrefix + "_Normal.png";
+        string msPath = RaiderLootBagTexPrefix + "_MetallicSmoothness.png";
+
+        ConfigureLootBagTextureImporter(albedoPath, srgb: true, isNormalMap: false);
+        ConfigureLootBagTextureImporter(normalPath, srgb: false, isNormalMap: true);
+        ConfigureLootBagTextureImporter(msPath, srgb: false, isNormalMap: false);
+
+        Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
+        Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+        Texture2D ms = AssetDatabase.LoadAssetAtPath<Texture2D>(msPath);
+        if (albedo == null || normal == null || ms == null)
+        {
+            throw new Exception(
+                $"RaiderOutpostPrefabBuilder: Missing Raider LootBag PBR textures under {PropsTexRoot} " +
+                "(run Tools/Blender/generate_raider_lootbag_textures.py).");
+        }
+
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+        if (urpLit == null)
+        {
+            throw new Exception("RaiderOutpostPrefabBuilder: Shader 'Universal Render Pipeline/Lit' not found!");
+        }
+
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(RaiderLootBagMatPath);
+        if (mat == null)
+        {
+            mat = new Material(urpLit);
+            AssetDatabase.CreateAsset(mat, RaiderLootBagMatPath);
+        }
+        else if (mat.shader != urpLit)
+        {
+            mat.shader = urpLit;
+        }
+
+        mat.name = RaiderLootBagMatName;
+        mat.SetTexture("_BaseMap", albedo);
+        mat.SetTexture("_MainTex", albedo);
+        mat.SetColor("_BaseColor", Color.white);
+        mat.SetColor("_Color", Color.white);
+        mat.SetTexture("_BumpMap", normal);
+        mat.SetFloat("_BumpScale", 0.9f);
+        mat.SetTexture("_MetallicGlossMap", ms);
+        mat.SetFloat("_Metallic", 1.0f);
+        mat.SetFloat("_Smoothness", 1.0f);
+        mat.SetFloat("_SmoothnessTextureChannel", 0.0f);
+        mat.EnableKeyword("_NORMALMAP");
+        mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+        mat.enableInstancing = true;
+        EditorUtility.SetDirty(mat);
+        return $"EnsureRaiderLootBagMaterial OK: {RaiderLootBagMatPath}";
+    }
+
+    private static void ConfigureLootBagTextureImporter(string assetPath, bool srgb, bool isNormalMap)
+    {
+        if (!File.Exists(assetPath))
+        {
+            return;
+        }
+
+        var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+        if (importer == null)
+        {
+            return;
+        }
+
+        bool dirty = false;
+        TextureImporterType desiredType = isNormalMap ? TextureImporterType.NormalMap : TextureImporterType.Default;
+        if (importer.textureType != desiredType) { importer.textureType = desiredType; dirty = true; }
+        if (importer.sRGBTexture != srgb) { importer.sRGBTexture = srgb; dirty = true; }
+        if (importer.alphaIsTransparency) { importer.alphaIsTransparency = false; dirty = true; }
+        if (importer.maxTextureSize != 2048) { importer.maxTextureSize = 2048; dirty = true; }
+        if (!importer.mipmapEnabled) { importer.mipmapEnabled = true; dirty = true; }
+        if (importer.wrapMode != TextureWrapMode.Clamp) { importer.wrapMode = TextureWrapMode.Clamp; dirty = true; }
+        if (importer.anisoLevel < 4) { importer.anisoLevel = 4; dirty = true; }
+        if (dirty)
+        {
+            importer.SaveAndReimport();
+        }
     }
 
     private static Transform FindChildIgnoreCase(Transform root, string exactName)
