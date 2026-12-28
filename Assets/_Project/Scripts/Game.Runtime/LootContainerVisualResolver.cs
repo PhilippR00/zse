@@ -66,42 +66,79 @@ namespace ZSE.Game.Runtime
         public const string AtlasTexturePrefix = "Assets/_Project/Art/Textures/Props/T_Prop_Loot_Atlas";
         public const string AtlasMaterialName = "Mat_Prop_Loot_Atlas";
 
-        private static readonly LootContainerVisualSpec[] Specs =
+        public static IReadOnlyList<LootContainerVisualSpec> AllSpecs => new[]
         {
-            new LootContainerVisualSpec(LootContainerVisualKind.CardboardBoxes, "Prop_Loot_CardboardBoxes.fbx", "storage", "Lagerkisten"),
-            new LootContainerVisualSpec(LootContainerVisualKind.FilingCabinet, "Prop_Loot_FilingCabinet.fbx", "office", "Aktenschrank"),
-            new LootContainerVisualSpec(LootContainerVisualKind.MedCabinet, "Prop_Loot_MedCabinet.fbx", "medical", "Medizinschrank"),
-            new LootContainerVisualSpec(LootContainerVisualKind.MedCase, "Prop_Loot_MedCase.fbx", "medical", "Verbandkasten"),
-            new LootContainerVisualSpec(LootContainerVisualKind.MedCooler, "Prop_Loot_MedCooler.fbx", "medical", "Medizin-Kühlschrank"),
-            new LootContainerVisualSpec(LootContainerVisualKind.MedCart, "Prop_Loot_MedCart.fbx", "medical", "Behandlungswagen"),
-            new LootContainerVisualSpec(LootContainerVisualKind.Safe, "Prop_Loot_Safe.fbx", "security", "Tresor"),
-            new LootContainerVisualSpec(LootContainerVisualKind.AmmoCrate, "Prop_Loot_AmmoCrate.fbx", "military", "Munitionskiste"),
-            new LootContainerVisualSpec(LootContainerVisualKind.WeaponLocker, "Prop_Loot_WeaponLocker.fbx", "military", "Waffenschrank"),
-            new LootContainerVisualSpec(LootContainerVisualKind.Locker, "Prop_Loot_Locker.fbx", "industrial", "Spind"),
-            new LootContainerVisualSpec(LootContainerVisualKind.Wardrobe, "Prop_Loot_Wardrobe.fbx", "residential", "Kleiderschrank"),
-            new LootContainerVisualSpec(LootContainerVisualKind.Toolbox, "Prop_Loot_Toolbox.fbx", "workshop", "Werkzeugwagen"),
-            new LootContainerVisualSpec(LootContainerVisualKind.Workbench, "Prop_Loot_Workbench.fbx", "workshop", "Werkbank"),
-            new LootContainerVisualSpec(LootContainerVisualKind.PartsShelf, "Prop_Loot_PartsShelf.fbx", "industrial", "Teile-Regal"),
-            new LootContainerVisualSpec(LootContainerVisualKind.KitchenPantry, "Prop_Loot_KitchenPantry.fbx", "residential", "Vorratsschrank"),
-            new LootContainerVisualSpec(LootContainerVisualKind.PalletStack, "Prop_Loot_PalletStack.fbx", "storage", "Palettenlager"),
-            new LootContainerVisualSpec(LootContainerVisualKind.ChemHazardDrum, "Prop_Loot_ChemHazardDrum.fbx", "hazmat", "Gefahrgut-Fass"),
-            new LootContainerVisualSpec(LootContainerVisualKind.ServerRack, "Prop_Loot_ServerRack.fbx", "tech", "Server- & Schaltschrank"),
-            new LootContainerVisualSpec(LootContainerVisualKind.ComputerDesk, "Prop_Loot_ComputerDesk.fbx", "office", "PC-Arbeitsplatz"),
-            new LootContainerVisualSpec(LootContainerVisualKind.ControlConsole, "Prop_Loot_ControlConsole.fbx", "tech", "Steuerpult"),
-            new LootContainerVisualSpec(LootContainerVisualKind.RadioStation, "Prop_Loot_RadioStation.fbx", "comms", "Funkstation")
+            GetSpec(LootContainerVisualKind.CardboardBoxes),
+            GetSpec(LootContainerVisualKind.FilingCabinet),
+            GetSpec(LootContainerVisualKind.MedCabinet),
+            GetSpec(LootContainerVisualKind.MedCase),
+            GetSpec(LootContainerVisualKind.MedCooler),
+            GetSpec(LootContainerVisualKind.MedCart),
+            GetSpec(LootContainerVisualKind.Safe),
+            GetSpec(LootContainerVisualKind.AmmoCrate),
+            GetSpec(LootContainerVisualKind.WeaponLocker),
+            GetSpec(LootContainerVisualKind.Locker),
+            GetSpec(LootContainerVisualKind.Wardrobe),
+            GetSpec(LootContainerVisualKind.Toolbox),
+            GetSpec(LootContainerVisualKind.Workbench),
+            GetSpec(LootContainerVisualKind.PartsShelf),
+            GetSpec(LootContainerVisualKind.KitchenPantry),
+            GetSpec(LootContainerVisualKind.PalletStack),
+            GetSpec(LootContainerVisualKind.ChemHazardDrum),
+            GetSpec(LootContainerVisualKind.ServerRack),
+            GetSpec(LootContainerVisualKind.ComputerDesk),
+            GetSpec(LootContainerVisualKind.ControlConsole),
+            GetSpec(LootContainerVisualKind.RadioStation)
         };
-
-        public static IReadOnlyList<LootContainerVisualSpec> AllSpecs => Specs;
 
         public static LootContainerVisualSpec GetSpec(LootContainerVisualKind kind)
         {
-            int idx = (int)kind;
-            if (idx < 0 || idx >= Specs.Length)
+            switch (kind)
             {
-                return Specs[0];
+                case LootContainerVisualKind.FilingCabinet:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.FilingCabinet, "Prop_Loot_FilingCabinet.fbx", "office", "Aktenschrank");
+                case LootContainerVisualKind.MedCabinet:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.MedCabinet, "Prop_Loot_MedCabinet.fbx", "medical", "Medizinschrank");
+                case LootContainerVisualKind.MedCase:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.MedCase, "Prop_Loot_MedCase.fbx", "medical", "Verbandkasten");
+                case LootContainerVisualKind.MedCooler:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.MedCooler, "Prop_Loot_MedCooler.fbx", "medical", "Medizin-Kühlschrank");
+                case LootContainerVisualKind.MedCart:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.MedCart, "Prop_Loot_MedCart.fbx", "medical", "Behandlungswagen");
+                case LootContainerVisualKind.Safe:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.Safe, "Prop_Loot_Safe.fbx", "security", "Tresor");
+                case LootContainerVisualKind.AmmoCrate:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.AmmoCrate, "Prop_Loot_AmmoCrate.fbx", "military", "Munitionskiste");
+                case LootContainerVisualKind.WeaponLocker:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.WeaponLocker, "Prop_Loot_WeaponLocker.fbx", "military", "Waffenschrank");
+                case LootContainerVisualKind.Locker:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.Locker, "Prop_Loot_Locker.fbx", "industrial", "Spind");
+                case LootContainerVisualKind.Wardrobe:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.Wardrobe, "Prop_Loot_Wardrobe.fbx", "residential", "Kleiderschrank");
+                case LootContainerVisualKind.Toolbox:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.Toolbox, "Prop_Loot_Toolbox.fbx", "workshop", "Werkzeugwagen");
+                case LootContainerVisualKind.Workbench:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.Workbench, "Prop_Loot_Workbench.fbx", "workshop", "Werkbank");
+                case LootContainerVisualKind.PartsShelf:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.PartsShelf, "Prop_Loot_PartsShelf.fbx", "industrial", "Teile-Regal");
+                case LootContainerVisualKind.KitchenPantry:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.KitchenPantry, "Prop_Loot_KitchenPantry.fbx", "residential", "Vorratsschrank");
+                case LootContainerVisualKind.PalletStack:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.PalletStack, "Prop_Loot_PalletStack.fbx", "storage", "Palettenlager");
+                case LootContainerVisualKind.ChemHazardDrum:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.ChemHazardDrum, "Prop_Loot_ChemHazardDrum.fbx", "hazmat", "Gefahrgut-Fass");
+                case LootContainerVisualKind.ServerRack:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.ServerRack, "Prop_Loot_ServerRack.fbx", "tech", "Server- & Schaltschrank");
+                case LootContainerVisualKind.ComputerDesk:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.ComputerDesk, "Prop_Loot_ComputerDesk.fbx", "office", "PC-Arbeitsplatz");
+                case LootContainerVisualKind.ControlConsole:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.ControlConsole, "Prop_Loot_ControlConsole.fbx", "tech", "Steuerpult");
+                case LootContainerVisualKind.RadioStation:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.RadioStation, "Prop_Loot_RadioStation.fbx", "comms", "Funkstation");
+                case LootContainerVisualKind.CardboardBoxes:
+                default:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.CardboardBoxes, "Prop_Loot_CardboardBoxes.fbx", "storage", "Lagerkisten");
             }
-
-            return Specs[idx];
         }
 
         public static LootContainerVisualSpec Resolve(string containerLabel, string crateKind = null)

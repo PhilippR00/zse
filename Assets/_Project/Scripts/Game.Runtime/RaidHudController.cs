@@ -225,7 +225,6 @@ namespace ZSE.Game.Runtime
         private bool _meleeTargetInRange;
         private float _hitmarkerRemainingSeconds;
         private bool _hitmarkerIsKill;
-        private bool _hitmarkerIsHeadshot;
 
         private string _sectorCode = string.Empty;
         private string _sectorName = string.Empty;
@@ -515,7 +514,6 @@ namespace ZSE.Game.Runtime
                 if (_hitmarkerRemainingSeconds <= 0f)
                 {
                     _hitmarkerIsKill = false;
-                    _hitmarkerIsHeadshot = false;
                     RenderCrosshairFeedback();
                 }
             }
@@ -697,7 +695,6 @@ namespace ZSE.Game.Runtime
         {
             _hitmarkerIsKill = isKill;
             // #186: No separate headshot visual effect — normal headshot shows white X, kill headshot shows red cross.
-            _hitmarkerIsHeadshot = false;
             _hitmarkerRemainingSeconds = Mathf.Max(0.05f, durationSeconds);
             RenderCrosshairFeedback();
         }
@@ -1141,7 +1138,6 @@ namespace ZSE.Game.Runtime
             _meleeTargetInRange = false;
             _hitmarkerRemainingSeconds = 0f;
             _hitmarkerIsKill = false;
-            _hitmarkerIsHeadshot = false;
             ClearDirectionalDamageIndicators();
             SetBreathHoldState(false, 1f, false, false);
             _hungerPercent = 100f;

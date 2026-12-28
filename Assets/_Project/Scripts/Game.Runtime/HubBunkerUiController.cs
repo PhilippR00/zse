@@ -604,7 +604,9 @@ namespace ZSE.Game.Runtime
         public event Action<string, bool, int?, int?, int?, bool?> UnpackLoadoutInstanceRequested;
         public event Action<string, bool, int?, int?, bool?> TransferLoadoutItemRequested;
         public event Action<bool, string, int?, int?, int?, bool?, bool?> SplitLoadoutItemRequested;
+#pragma warning disable CS0067 // Legacy compatibility event retained for external subscribers/tests
         public event Action<ActiveWeaponSlot, string> WeaponSelectRequested;
+#pragma warning restore CS0067
         public event Action<string> ModAttachRequested;
         public event Action<WeaponAttachmentFlags> ModDetachRequested;
         public event Action UiClickFeedbackRequested;

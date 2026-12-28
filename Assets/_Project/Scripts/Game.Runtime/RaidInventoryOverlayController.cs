@@ -2390,17 +2390,17 @@ namespace ZSE.Game.Runtime
             {
                 int targetSlotIndex = target == DragTargetKind.EquipMeleeSlot ? 0 : 1;
                 UiConfirmFeedbackRequested?.Invoke();
-                RaidGameCoordinator coord = FindFirstObjectByType<RaidGameCoordinator>();
+                RaidGameCoordinator coord = FindAnyObjectByType<RaidGameCoordinator>();
                 if (coord != null)
                 {
                     WeaponEquipSwapResult swapRes = coord.RequestEquipRaidWeaponToSlot(
                         targetSlotIndex,
                         instId,
                         srcSecure,
-                        preferredDestinationInSecure: srcSecure);
-                    if (!string.IsNullOrEmpty(swapRes.MessageDe))
+                        allowOverflowDrop: true);
+                    if (!string.IsNullOrEmpty(swapRes.FeedbackDe))
                     {
-                        SetFeedback(swapRes.MessageDe);
+                        SetFeedback(swapRes.FeedbackDe);
                     }
                     Render();
                 }
