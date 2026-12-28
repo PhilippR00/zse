@@ -817,11 +817,14 @@ namespace ZSE.Tests.EditMode
                 if (isQuiet)
                 {
                     bool foundPortal = false;
+                    bool foundGarageDoor = false;
                     foreach (Transform c in exTf.GetComponentsInChildren<Transform>(true))
                     {
-                        if (c.name.StartsWith("ExfilTunnelPortal_", StringComparison.Ordinal)) { foundPortal = true; break; }
+                        if (c.name.StartsWith("ExfilTunnelPortal_", StringComparison.Ordinal)) foundPortal = true;
+                        if (c.name.StartsWith("GarageDoor_Panel_", StringComparison.Ordinal)) foundGarageDoor = true;
                     }
                     Assert.That(foundPortal, Is.True, $"{scenePath}: Quiet exfil '{exTf.name}' missing Evacuation Tunnel Portal (Issue #29).");
+                    Assert.That(foundGarageDoor, Is.True, $"{scenePath}: Quiet exfil '{exTf.name}' tunnel portal missing closed steel GarageDoor_Panel_* (Issue #168).");
                     quietTunnels++;
                 }
 
@@ -829,11 +832,42 @@ namespace ZSE.Tests.EditMode
                 Assert.That(ps, Is.Not.Null, $"{scenePath}: Exfil '{exTf.name}' missing flare smoke ParticleSystem (Issue #29).");
                 Assert.That(ps.emission.rateOverTime.constant, Is.GreaterThanOrEqualTo(20f),
                     $"{scenePath}: Exfil '{exTf.name}' flare smoke rate too sparse (Issue #29).");
+                if (isQuiet)
+                {
+                    Color scMin = ps.main.startColor.colorMin;
+                    Color scMax = ps.main.startColor.colorMax;
+                    Color sc = ps.main.startColor.mode == ParticleSystemGradientMode.TwoColors ? Color.Lerp(scMin, scMax, 0.5f) : ps.main.startColor.color;
+                    Assert.That(sc.g > sc.r * 1.4f && sc.g > sc.b * 1.4f, Is.True,
+                        $"{scenePath}: Quiet exfil '{exTf.name}' flare smoke must be green (got RGBA {sc}, Issue #168).");
+                }
             }
             Assert.That(quietTunnels, Is.GreaterThanOrEqualTo(2), $"{scenePath}: Expected >= 2 Quiet Evacuation Tunnel Portals (Issue #29).");
 
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null);
+            // Issue #167: Verify road & sidewalk meshes contain zero inverted/folded top-face triangles at corners
+            foreach (string surfName in new[] { "Roads_Asphalt_3D", "Sidewalks_AllRoads_3D" })
+            {
+                Transform surfTf = FindChildByNameRecursive(env.transform, surfName);
+                if (surfTf == null || !surfTf.TryGetComponent(out MeshFilter surfMf) || surfMf.sharedMesh == null) continue;
+                Vector3[] sVerts = surfMf.sharedMesh.vertices;
+                int[] sTris = surfMf.sharedMesh.triangles;
+                int invertedTopTris = 0;
+                for (int ti = 0; ti + 2 < sTris.Length; ti += 3)
+                {
+                    Vector3 a = sVerts[sTris[ti]];
+                    Vector3 b = sVerts[sTris[ti + 1]];
+                    Vector3 c = sVerts[sTris[ti + 2]];
+                    float maxY = Mathf.Max(a.y, Mathf.Max(b.y, c.y));
+                    float minY = Mathf.Min(a.y, Mathf.Min(b.y, c.y));
+                    if (maxY - minY > 0.14f) continue; // Ignore vertical edge skirts
+                    Vector3 n = Vector3.Cross(b - a, c - a);
+                    if (n.magnitude < 0.02f) continue;
+                    if (n.y / n.magnitude < -0.25f) invertedTopTris++;
+                }
+                Assert.That(invertedTopTris, Is.EqualTo(0),
+                    $"{scenePath}: {surfName} has {invertedTopTris} inverted/folded top-face triangles (Issue #167).");
+            }
             foreach (Transform t in env.GetComponentsInChildren<Transform>(true))
             {
                 if (t.name.StartsWith("Decal_Crosswalk_", StringComparison.Ordinal))
@@ -6235,6 +6269,15 @@ namespace ZSE.Tests.EditMode
                     $"{scenePath}: ClarifierBasin_{cbId} must contain rendered mesh geometry.");
                 Assert.That(cbTf.GetComponentsInChildren<Collider>(true).Length, Is.GreaterThanOrEqualTo(1),
                     $"{scenePath}: ClarifierBasin_{cbId} must carry solid collider geometry.");
+                Component cbMod = FindComponentByTypeName(cbTf.gameObject, "NavMeshModifier");
+                Assert.That(cbMod, Is.Not.Null, $"{scenePath}: ClarifierBasin_{cbId} missing Not Walkable NavMeshModifier (Issue #164).");
+                using (var so = new SerializedObject(cbMod))
+                {
+                    bool overrideArea = so.FindProperty("m_OverrideArea")?.boolValue ?? false;
+                    int area = so.FindProperty("m_Area")?.intValue ?? -1;
+                    Assert.That(overrideArea, Is.True, $"{scenePath}: ClarifierBasin_{cbId} NavMeshModifier must have overrideArea=true (Issue #164).");
+                    Assert.That(area, Is.EqualTo(1), $"{scenePath}: ClarifierBasin_{cbId} NavMeshModifier must use Not Walkable (area 1, Issue #164).");
+                }
             }
 
             // 4. Check F VRAM guardrail (<= 450 MB estimated GPU VRAM)

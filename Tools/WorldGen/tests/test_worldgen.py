@@ -1519,6 +1519,47 @@ class TestWorldGenPipeline(unittest.TestCase):
                 f"{entry_id}: VisitPoi target '{target_id}' expected uniquely (1x) in {sector_id}/world_master.json, found {len(matches)}",
             )
 
+    def test_bugfixes_156_157_164_167_168_contracts(self):
+        """Guards enlarged Turnhalle (#156/#157), Clarifier NavMesh exclusion (#164), smooth curves (#167), and garage-door green-smoke quiet exfils (#168)."""
+        # #156 & #157: Turnhalle size, rooms, wood sports floor, and authentic signage (no giant roof crosses)
+        s02_dir = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "sector_02_altstadt"
+        wm02 = json.loads((s02_dir / "world_master.json").read_text(encoding="utf-8"))
+        poi = next(p for p in wm02["pois"] if p["id"] == "poi_turnhalle_lazarett")
+        self.assertGreaterEqual(poi["footprintMeters"][0], 24.0)
+        self.assertGreaterEqual(poi["footprintMeters"][1], 36.0)
+
+        bdata = json.loads((s02_dir / poi["buildingRef"]).read_text(encoding="utf-8"))
+        self.assertEqual(bdata["style"]["floorMaterial"], "Mat_Interior_WoodFloor")
+        self.assertEqual(vf.validate_building(s02_dir / poi["buildingRef"]), 0)
+        for req_room in ("gym_court", "gym_foyer", "gym_locker", "bathroom", "storage_alcove", "emergency_op"):
+            self.assertIn(req_room, bdata["rooms"], f"Turnhalle missing room '{req_room}'")
+        self.assertTrue(bdata["rooms"]["emergency_op"].get("antidoteEligible"))
+
+        s02_kit_src = (REPO_ROOT / "Tools" / "Blender" / "build_sector02_altstadt_kit.py").read_text(encoding="utf-8")
+        self.assertIn("Turnhalle_Letter_", s02_kit_src)
+        self.assertIn("TriageNote_Cross", s02_kit_src)
+        self.assertNotIn("Triage_BannerBack", s02_kit_src)
+        self.assertNotIn("Triage_CrossH_", s02_kit_src)
+
+        # #168: Quiet tunnel portal closed steel garage door
+        hero_src = (REPO_ROOT / "Tools" / "Blender" / "build_hero_landmarks_sectors.py").read_text(encoding="utf-8")
+        self.assertIn("GarageDoor_Panel_", hero_src)
+        self.assertIn("GarageDoor_HeaderBox", hero_src)
+        self.assertIn("GarageDoor_Handle", hero_src)
+
+        # #156/#157, #164, #167, #168 in WorldCompilerEditor.cs
+        wc_src = (REPO_ROOT / "Tools" / "UnityBuilders" / "WorldCompilerEditor.cs").read_text(encoding="utf-8")
+        for token in (
+            "FieldBed_W0",
+            "MedShelf_W0",
+            "MarkNotWalkableNavMeshModifier(basinGo);",
+            "BuildFilletedRoadRows",
+            "EmitCrownedPairedStrip",
+            "new Color(0.12f, 0.88f, 0.24f, 0.90f)",
+            "childLight.color = new Color(0.18f, 0.92f, 0.34f);",
+        ):
+            self.assertIn(token, wc_src, f"Missing expected fix token '{token}' in WorldCompilerEditor.cs")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -297,7 +297,7 @@ def build_sector_02() -> dict:
         {"id": "r_kirchweg_ost", "name": "Kirchhügel-Ringweg", "kind": "alley", "widthMeters": 5.0, "surface": "cobble",
          "points": [[468, 300], [526, 300], [526, 388], [468, 388]]},
         {"id": "r_schul_stich", "name": "Schulhof-Zufahrt", "kind": "alley", "widthMeters": 5.5, "surface": "asphalt",
-         "points": [[134, 356], [116, 356]]},
+         "points": [[134, 367], [115, 367]]},
     ]
     rb = {r["id"]: r for r in roads}
 
@@ -308,9 +308,9 @@ def build_sector_02() -> dict:
         _poi("poi_grundschule", "Grundschule Am Wall", "main", "d_schulcampus", (190, 424), (24, 14), 0,
              "Elektronik, Vorräte, Werkzeuge", False, 2, "Grundschule_PortalClock", "clinker_civic", 3, 6, 0.55,
              (0, 14), "Neue 2G-Schul-Grundstruktur (Klassenzimmer, Lehrerzimmer, breiter Mittelflur, 3 Eingänge)"),
-        _poi("poi_turnhalle_lazarett", "Turnhalle (Not-Lazarett)", "main", "d_schulcampus", (100, 356), (22, 14), 0,
+        _poi("poi_turnhalle_lazarett", "Turnhalle (Not-Lazarett)", "main", "d_schulcampus", (97, 368), (24, 36), 0,
              "Gegenmittel, Feldverbände, Lazarett-Medizin", True, 1, "Turnhalle_RedCrossTriage", "purpose_concrete", 3, 6, 0.55,
-             (-4, -14), "Neue Großraum-Turnhalle mit Feldbetten-Parzellen, Umkleiden & Not-OP-Zone"),
+             (-4, -22), "Große 24×36m Schulturnhalle mit Eingangsbereich, Umkleiden, Toiletten/Duschen, Geräteraum, Not-OP & Feldbetten-Lazarett"),
         _poi("poi_markt_apotheke", "Markt-Apotheke & Drogerie", "main", "d_marktplatz", (262, 250), (16, 12), 0,
              "Gegenmittel, Medizin, Konserven", True, 2, "MarktApotheke_HistoricSign", "half_timber", 2, 5, 0.60,
              (-16, -12), "Überarbeitete 2G-Fachwerk-Apotheke mit Eck-Schaufenster & Keller-Tresor"),
@@ -360,7 +360,7 @@ def build_sector_02() -> dict:
             82, 338, 214, 444, "poi_grundschule", ["r_westring", "r_schul_stich"],
             [
                 {"id": "acc_schule_e", "roadId": "r_westring", "start": [134, 404], "end": [152, 404], "widthMeters": 6.5},
-                {"id": "acc_lazarett_w", "roadId": "r_schul_stich", "start": [126, 356], "end": [116, 356], "widthMeters": 6.0},
+                {"id": "acc_lazarett_w", "roadId": "r_schul_stich", "start": [126, 367], "end": [115, 367], "widthMeters": 6.0},
             ],
             ["poi_grundschule", "poi_turnhalle_lazarett", "alt_schule_hausmeister"],
             border_fence=True,
@@ -505,7 +505,7 @@ def build_sector_02() -> dict:
         "storytellingVignettes": [
             {"id": "vig_markt_staende", "category": "commercial_yard", "name": "Geplünderter Wochenmarkt & Brunnen-Barrikade", "center": [306, 316], "radiusMeters": 20.0},
             {"id": "vig_markt_apotheke_stau", "category": "evac_traffic_jam", "name": "Evakuierungs-Stau Marktstraße West", "center": [196, 300], "radiusMeters": 18.0},
-            {"id": "vig_schule_triage", "category": "triage_medical", "name": "Not-Lazarett Triage-Zelte & RTW", "center": [146, 384], "radiusMeters": 18.0},
+            {"id": "vig_schule_triage", "category": "triage_medical", "name": "Not-Lazarett Triage-Zelte & RTW", "center": [106, 398], "radiusMeters": 18.0},
             {"id": "vig_suedtor_sperre", "category": "quarantine_roadblock", "name": "Quarantäne-Sperre Südtor", "center": [306, 154], "radiusMeters": 16.0},
             {"id": "vig_nordtor_sperre", "category": "quarantine_roadblock", "name": "Stadtmauer-Sperre Nordtor", "center": [306, 472], "radiusMeters": 16.0},
             {"id": "vig_kirch_triage", "category": "triage_medical", "name": "Pfarrhof-Hilfsstation & Vorräte", "center": [474, 344], "radiusMeters": 14.0},

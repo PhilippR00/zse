@@ -425,6 +425,37 @@ def build_exfil_tunnel_portal(out_dir):
     for ly in (2.2, 5.2):
         objs.append(make_box(f"Tunnel_LightCage_{ly}", (2.56, 0.34, 0.12), loc=(0.0, ly, 4.68), mat="Mat_MetalDark", bevel=0.010))
         objs.append(make_box(f"Tunnel_StripLight_{ly}", (2.40, 0.22, 0.07), loc=(0.0, ly, 4.61), mat="Mat_AmberEmissive", bevel=0.004))
+    # Closed heavy industrial steel sectional/roller garage door sealing the tunnel mouth (Issue #168)
+    # Replaces open dark/alpha-looking cavity across x in [-3.78, +3.78], z in [0, 4.62], recessed at y=+0.28.
+    objs.append(make_box("GarageDoor_HeaderBox", (7.72, 0.58, 0.46), loc=(0.0, 0.28, 4.44), mat="Mat_MetalDark", bevel=0.02))
+    objs.append(make_box("GarageDoor_RailL", (0.20, 0.26, 4.54), loc=(-3.68, 0.24, 2.27), mat="Mat_MetalDark", bevel=0.01))
+    objs.append(make_box("GarageDoor_RailR", (0.20, 0.26, 4.54), loc=(3.68, 0.24, 2.27), mat="Mat_MetalDark", bevel=0.01))
+    # Solid steel backing slab so zero light leaks or alpha seams are ever visible
+    objs.append(make_box("GarageDoor_Backing", (7.28, 0.10, 4.30), loc=(0.0, 0.34, 2.15), mat="Mat_MetalDark"))
+    # Bottom rubber seal + yellow/black hazard kicker bar
+    objs.append(make_box("GarageDoor_BottomSeal", (7.28, 0.16, 0.12), loc=(0.0, 0.26, 0.06), mat="Mat_WindowDark", bevel=0.008))
+    objs.append(make_box("GarageDoor_HazardBar", (7.22, 0.14, 0.24), loc=(0.0, 0.25, 0.24), mat="Mat_QuarantineYellow", bevel=0.008))
+    for hx in (-3.0, -1.8, -0.6, 0.6, 1.8, 3.0):
+        objs.append(make_box(f"GarageDoor_HazardBlk_{hx:.1f}", (0.46, 0.16, 0.24), loc=(hx, 0.245, 0.24), mat="Mat_MetalDark", bevel=0.005))
+    # 10 interlocking horizontal ribbed sectional steel panels (alternating rib depth reads unmistakably as a roller garage door)
+    for pi in range(10):
+        pz = 0.56 + pi * 0.38
+        panel_mat = "Mat_Trim_Zinc" if pi != 6 else "Mat_MetalDark"
+        objs.append(make_box(f"GarageDoor_Panel_{pi}", (7.20, 0.10, 0.34), loc=(0.0, 0.26, pz), mat=panel_mat, bevel=0.008))
+        objs.append(make_box(f"GarageDoor_Rib_{pi}", (7.16, 0.04, 0.045), loc=(0.0, 0.20, pz - 0.14), mat="Mat_MetalDark", bevel=0.004))
+    # Vertical steel reinforcement stiles + central lock bar / latch / slide bolts
+    for sx in (-2.42, 0.0, 2.42):
+        objs.append(make_box(f"GarageDoor_Stile_{sx:.2f}", (0.09, 0.05, 4.10), loc=(sx, 0.20, 2.25), mat="Mat_MetalDark", bevel=0.005))
+    # Armored vision-slit window frames on eye-high-ish dark steel panel #6 (opaque dark panes backed by solid steel!)
+    for wx in (-2.55, -1.28, 0.0, 1.28, 2.55):
+        objs.append(make_box(f"GarageDoor_WinFrame_{wx:.2f}", (0.86, 0.06, 0.24), loc=(wx, 0.195, 2.84), mat="Mat_Trim_Zinc", bevel=0.005))
+        objs.append(make_box(f"GarageDoor_WinPane_{wx:.2f}", (0.74, 0.04, 0.16), loc=(wx, 0.18, 2.84), mat="Mat_WindowDark"))
+    # Central handle bar & side bolt locks
+    objs.append(make_box("GarageDoor_LockPlate", (0.42, 0.06, 0.30), loc=(0.0, 0.19, 1.18), mat="Mat_MetalDark", bevel=0.008))
+    objs.append(make_box("GarageDoor_Handle", (0.68, 0.09, 0.06), loc=(0.0, 0.14, 1.08), mat="Mat_QuarantineYellow", bevel=0.008))
+    for side_x in (-3.32, 3.32):
+        objs.append(make_box(f"GarageDoor_BoltBox_{side_x:.2f}", (0.28, 0.08, 0.16), loc=(side_x, 0.18, 1.22), mat="Mat_MetalDark", bevel=0.006))
+        objs.append(make_box(f"GarageDoor_BoltPin_{side_x:.2f}", (0.36, 0.05, 0.05), loc=(side_x * 1.02, 0.16, 1.22), mat="Mat_QuarantineYellow", bevel=0.004))
     # Stepped concrete Jersey barriers framing approach lane
     for side in (-1, 1):
         bx = side * 3.85

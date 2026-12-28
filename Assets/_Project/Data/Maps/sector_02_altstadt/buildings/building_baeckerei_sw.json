@@ -9,7 +9,7 @@
   "gridDepth": 5,
   "worldPlacement": {
     "centerX": 184.0,
-    "baseY": 3.95,
+    "baseY": 5.2,
     "centerZ": 192.0,
     "rotationY": 0.0,
     "frontSide": "N",
@@ -283,8 +283,8 @@
           "label": "Backofen-Vorrat"
         },
         {
-          "x": 3,
-          "z": 2,
+          "x": 1,
+          "z": 1,
           "kind": "LOOT_SUPPLY",
           "label": "Mehl-Säcke"
         }

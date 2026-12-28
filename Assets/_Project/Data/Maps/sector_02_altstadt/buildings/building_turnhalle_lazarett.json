@@ -5,66 +5,60 @@
   "sectorId": "sector_02_altstadt",
   "gridCellSizeMeters": 2.0,
   "floorHeightMeters": 3.5,
-  "gridWidth": 11,
-  "gridDepth": 7,
+  "gridWidth": 12,
+  "gridDepth": 18,
   "worldPlacement": {
-    "centerX": 100.0,
-    "baseY": 11.05,
-    "centerZ": 356.0,
+    "centerX": 97.0,
+    "baseY": 11.35,
+    "centerZ": 368.0,
     "rotationY": 0.0,
     "frontSide": "E",
     "frontStreetLabel": "Schulhof-Zufahrt"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
+    "groundExteriorMaterial": "Mat_ClinkerBrick",
+    "upperExteriorMaterial": "Mat_ClinkerBrick",
     "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "floorMaterial": "Mat_Interior_WoodFloor",
     "roofStyle": "flat_parapet",
     "roofMaterial": "Mat_Roof_BitumenFlat",
     "windowFrameMaterial": "Mat_MetalDark",
     "facadeAccents": {
       "gutters": true,
       "downspouts": true,
-      "entranceCanopy": true
+      "entranceCanopy": false
     },
     "heroLandmark": "Turnhalle_RedCrossTriage"
   },
   "rooms": {
     "gym_court": {
-      "label": "Turnhalle",
+      "label": "Große Turnhalle",
       "roomType": "gym_court",
       "lootTier": "med",
       "antidoteEligible": false
     },
+    "gym_foyer": {
+      "label": "Eingangsbereich",
+      "roomType": "gym_foyer",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
     "gym_locker": {
-      "label": "Umkleide",
+      "label": "Umkleiden",
       "roomType": "gym_locker",
       "lootTier": "supply",
       "antidoteEligible": false
     },
     "bathroom": {
-      "label": "Duschen",
+      "label": "Toiletten & Duschen",
       "roomType": "bathroom",
       "lootTier": "supply",
       "antidoteEligible": false
     },
     "storage_alcove": {
-      "label": "Geräteraum",
+      "label": "Geräteraum & Med-Lager",
       "roomType": "storage_alcove",
       "lootTier": "supply",
-      "antidoteEligible": false
-    },
-    "triage_airlock": {
-      "label": "Triage-Schleuse",
-      "roomType": "triage_airlock",
-      "lootTier": "med",
-      "antidoteEligible": false
-    },
-    "triage_ward": {
-      "label": "Triage-Zone",
-      "roomType": "triage_ward",
-      "lootTier": "med",
       "antidoteEligible": false
     },
     "emergency_op": {
@@ -78,7 +72,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Turnhalle & Not-Lazarett)",
+      "label": "EG (Turnhalle, Foyer, Umkleiden & Not-Lazarett)",
       "tiles": [
         [
           "F",
@@ -90,10 +84,12 @@
           "F",
           "F",
           "F",
-          "0",
-          "0"
+          "F",
+          "F",
+          "F"
         ],
         [
+          "F",
           "F",
           "F",
           "F",
@@ -117,18 +113,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
@@ -143,6 +127,21 @@
           "F",
           "F",
           "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -156,9 +155,165 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -174,128 +329,356 @@
       ],
       "roomGrid": [
         [
-          "storage_alcove",
-          "storage_alcove",
-          "storage_alcove",
           "gym_court",
           "gym_court",
           "gym_court",
           "gym_court",
           "gym_court",
           "gym_court",
-          "",
-          ""
-        ],
-        [
-          "storage_alcove",
-          "storage_alcove",
-          "storage_alcove",
           "gym_court",
           "gym_court",
-          "gym_court",
-          "gym_court",
-          "gym_court",
-          "triage_airlock",
-          "triage_airlock",
-          "triage_airlock"
-        ],
-        [
-          "gym_locker",
-          "gym_locker",
-          "gym_locker",
-          "gym_court",
-          "gym_court",
-          "gym_court",
-          "gym_court",
-          "gym_court",
-          "triage_ward",
-          "triage_ward",
-          "triage_ward"
-        ],
-        [
-          "gym_locker",
-          "gym_locker",
-          "gym_locker",
-          "gym_court",
-          "gym_court",
-          "gym_court",
-          "gym_court",
-          "gym_court",
-          "triage_ward",
-          "triage_ward",
-          "triage_ward"
-        ],
-        [
-          "gym_locker",
-          "gym_locker",
-          "gym_locker",
-          "gym_court",
-          "gym_court",
-          "gym_court",
-          "gym_court",
-          "gym_court",
+          "emergency_op",
           "emergency_op",
           "emergency_op",
           "emergency_op"
         ],
         [
-          "bathroom",
-          "bathroom",
-          "bathroom",
           "gym_court",
           "gym_court",
           "gym_court",
           "gym_court",
           "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "emergency_op",
           "emergency_op",
           "emergency_op",
           "emergency_op"
         ],
         [
-          "bathroom",
-          "bathroom",
-          "bathroom",
           "gym_court",
           "gym_court",
           "gym_court",
           "gym_court",
           "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "emergency_op",
           "emergency_op",
           "emergency_op",
           "emergency_op"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "emergency_op",
+          "emergency_op",
+          "emergency_op",
+          "emergency_op"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_foyer",
+          "gym_foyer",
+          "gym_foyer",
+          "gym_foyer"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_foyer",
+          "gym_foyer",
+          "gym_foyer",
+          "gym_foyer"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_foyer",
+          "gym_foyer",
+          "gym_foyer",
+          "gym_foyer"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_foyer",
+          "gym_foyer",
+          "gym_foyer",
+          "gym_foyer"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_locker",
+          "gym_locker",
+          "gym_locker",
+          "gym_locker"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_locker",
+          "gym_locker",
+          "gym_locker",
+          "gym_locker"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_locker",
+          "gym_locker",
+          "gym_locker",
+          "gym_locker"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_locker",
+          "gym_locker",
+          "gym_locker",
+          "gym_locker"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "bathroom",
+          "bathroom",
+          "bathroom",
+          "bathroom"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "bathroom",
+          "bathroom",
+          "bathroom",
+          "bathroom"
+        ],
+        [
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "bathroom",
+          "bathroom",
+          "bathroom",
+          "bathroom"
         ]
       ],
       "openings": [
         {
-          "x": 9,
-          "z": 1,
-          "dir": "S",
-          "kind": "D_EXT",
-          "label": "Ambulanz-Zufahrt"
-        },
-        {
-          "x": 10,
-          "z": 2,
+          "x": 11,
+          "z": 8,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Ost-Eingang"
+          "label": "Haupteingang Turnhalle"
         },
         {
-          "x": 5,
-          "z": 6,
+          "x": 11,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Not-OP Zufahrt"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Süd-Ausgang"
+        },
+        {
+          "x": 3,
+          "z": 17,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Nord-Ausgang"
         },
         {
           "x": 0,
-          "z": 1,
+          "z": 8,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Geräte-Tor"
+          "label": "Notausgang West"
         },
         {
-          "x": 4,
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 6,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 10,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 11,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 13,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 14,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 16,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
@@ -307,132 +690,168 @@
           "kind": "WIN"
         },
         {
-          "x": 3,
-          "z": 6,
+          "x": 9,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 17,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 4,
-          "z": 6,
+          "x": 5,
+          "z": 17,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 6,
-          "z": 6,
+          "z": 17,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 7,
-          "z": 6,
+          "x": 9,
+          "z": 17,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 10,
-          "z": 5,
-          "dir": "E",
-          "kind": "WIN_BOARDED"
-        },
-        {
-          "x": 0,
-          "z": 6,
+          "z": 17,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 0,
+          "x": 11,
           "z": 4,
-          "dir": "W",
+          "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 2,
-          "z": 1,
+          "x": 11,
+          "z": 6,
           "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 7,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 10,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 12,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 13,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 16,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 8,
+          "dir": "W",
+          "kind": "OPEN"
+        },
+        {
+          "x": 8,
+          "z": 9,
+          "dir": "W",
+          "kind": "OPEN"
+        },
+        {
+          "x": 9,
+          "z": 10,
+          "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 2,
-          "z": 3,
-          "dir": "E",
+          "x": 9,
+          "z": 7,
+          "dir": "S",
           "kind": "D_INT"
         },
         {
-          "x": 1,
-          "z": 4,
+          "x": 9,
+          "z": 14,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 8,
-          "z": 0,
-          "dir": "N",
-          "kind": "OPEN"
-        },
-        {
-          "x": 7,
-          "z": 1,
-          "dir": "E",
+          "z": 12,
+          "dir": "W",
           "kind": "D_INT"
         },
         {
-          "x": 9,
-          "z": 1,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 7,
-          "z": 2,
-          "dir": "E",
-          "kind": "OPEN"
-        },
-        {
-          "x": 7,
-          "z": 3,
-          "dir": "E",
-          "kind": "OPEN"
-        },
-        {
-          "x": 9,
-          "z": 3,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 7,
+          "x": 8,
           "z": 5,
-          "dir": "E",
+          "dir": "W",
+          "kind": "OPEN"
+        },
+        {
+          "x": 9,
+          "z": 4,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "W",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
           "x": 10,
-          "z": 6,
+          "z": 0,
           "kind": "LOOT_MED",
           "label": "Not-OP Antidot"
         },
         {
-          "x": 5,
-          "z": 3,
+          "x": 4,
+          "z": 5,
           "kind": "LOOT_MED",
-          "label": "Triage-Koffer"
+          "label": "Lazarett-Arzneimittel"
         },
         {
-          "x": 0,
-          "z": 3,
-          "kind": "LOOT_SUPPLY",
-          "label": "Spind-Vorrat"
+          "x": 4,
+          "z": 12,
+          "kind": "LOOT_MED",
+          "label": "Feldbett-Med-Kiste"
         },
         {
-          "x": 1,
-          "z": 0,
+          "x": 10,
+          "z": 13,
           "kind": "LOOT_SUPPLY",
-          "label": "Feldbett-Kiste"
+          "label": "Umkleide-Vorrat"
         }
       ]
     }
@@ -446,8 +865,7 @@
         "floorIndex": 0,
         "rooms": [
           "gym_court",
-          "triage_ward",
-          "triage_airlock"
+          "gym_foyer"
         ],
         "minCount": 2,
         "maxCount": 4,
