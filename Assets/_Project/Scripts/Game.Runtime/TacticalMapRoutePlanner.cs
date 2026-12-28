@@ -145,43 +145,52 @@ namespace ZSE.Game.Runtime
             float aspect = Mathf.Max(0.25f, aspectRatio);
             float dashLen = Mathf.Max(0.004f, dashLengthNormalizedHeight);
             float gapLen = Mathf.Max(0.003f, gapLengthNormalizedHeight);
-            float period = dashLen + gapLen;
 
-            float distAlongRoute = 0f;
+            const int MaxTotalSegments = 256;
+            const float MinStepEpsilon = 1e-4f;
 
-            for (int i = 0; i < waypoints.Count - 1; i++)
+            bool inDash = true;
+            float phaseRemaining = dashLen;
+
+            for (int i = 0; i < waypoints.Count - 1 && outSegments.Count < MaxTotalSegments; i++)
             {
                 Vector2 a = waypoints[i];
                 Vector2 b = waypoints[i + 1];
                 Vector2 abScaled = new Vector2((b.x - a.x) * aspect, b.y - a.y);
                 float segLen = abScaled.magnitude;
-                if (segLen < 0.0001f)
+                if (segLen < MinStepEpsilon)
                 {
                     continue;
                 }
 
                 float localPos = 0f;
-                while (localPos < segLen)
+                int guard = 0;
+                while (localPos + MinStepEpsilon < segLen && outSegments.Count < MaxTotalSegments && guard++ < 512)
                 {
-                    float phase = distAlongRoute % period;
-                    if (phase < dashLen)
+                    float remainingInSeg = segLen - localPos;
+                    float step = Mathf.Min(phaseRemaining, remainingInSeg);
+                    if (step < MinStepEpsilon)
                     {
-                        float remainDash = dashLen - phase;
-                        float step = Mathf.Min(remainDash, segLen - localPos);
+                        inDash = !inDash;
+                        phaseRemaining = inDash ? dashLen : gapLen;
+                        continue;
+                    }
+
+                    if (inDash)
+                    {
                         float t0 = localPos / segLen;
-                        float t1 = (localPos + step) / segLen;
+                        float t1 = Mathf.Min(1f, (localPos + step) / segLen);
                         outSegments.Add(new RouteDashSegment(
                             Vector2.Lerp(a, b, t0),
                             Vector2.Lerp(a, b, t1)));
-                        localPos += step;
-                        distAlongRoute += step;
                     }
-                    else
+
+                    localPos += step;
+                    phaseRemaining -= step;
+                    if (phaseRemaining <= MinStepEpsilon)
                     {
-                        float remainGap = period - phase;
-                        float step = Mathf.Min(remainGap, segLen - localPos);
-                        localPos += step;
-                        distAlongRoute += step;
+                        inDash = !inDash;
+                        phaseRemaining = inDash ? dashLen : gapLen;
                     }
                 }
             }

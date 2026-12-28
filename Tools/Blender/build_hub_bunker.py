@@ -1254,14 +1254,22 @@ def build_radio_trader_station(root_empty):
         desk.append(make_box_u(f"TraderBoard_Post_{sx}", (0.048, 1.32, 0.048), local_to_world_u((rx, 0, rz), ryaw, 0.04 + sx, desk_h + 0.66, -0.40), rot_deg_u=(0, ryaw, 0), mat="Mat_Hub20_WorkshopSteel"))
     desk.append(make_box_u("RadioBoardLamp", (0.48, 0.05, 0.14), local_to_world_u((rx, 0, rz), ryaw, 0.04, desk_h + 1.34, -0.26), rot_deg_u=(20, ryaw, 0), mat="Mat_Hub20_LampEnamel", bevel=0.008))
     desk.append(make_box_u("RadioBoardGlow", (0.42, 0.02, 0.08), local_to_world_u((rx, 0, rz), ryaw, 0.04, desk_h + 1.31, -0.27), rot_deg_u=(20, ryaw, 0), mat="Mat_BunkerLampEmissive"))
-    # Comms Equipment Rack & Trade Crate Shelves in the newly expanded South-East Office Corner!
+    desk_obj = join_group(desk, "Mod_Radio_Desk", (rx, 0.0, rz), parent=root_empty)
+    if desk_obj is not None:
+        bpy.ops.object.select_all(action='DESELECT')
+        desk_obj.select_set(True)
+        bpy.context.view_layer.objects.active = desk_obj
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+
+    # Comms Equipment Rack in SE Office Corner — kept as standalone module so Mod_Radio_Desk's AABB
+    # does not swallow Shell_Pilaster_0_E or the south pallet/box props (HubBunkerRealismAuditTests Check 1).
     rc_x, rc_z = 4.92, -7.25
-    desk.append(make_box_u("CommsRackBody", (0.72, 2.08, 0.92), (rc_x, 1.04, rc_z), mat="Mat_Hub20_DeviceAnthracite", bevel=0.016))
+    comms_rack = [make_box_u("CommsRackBody", (0.72, 2.08, 0.92), (rc_x, 1.04, rc_z), mat="Mat_Hub20_DeviceAnthracite", bevel=0.016)]
     for ri in range(5):
         ry = 0.42 + ri * 0.34
-        desk.append(make_box_u(f"CommsRackPanel_{ri}", (0.04, 0.24, 0.78), (rc_x - 0.365, ry, rc_z), mat="Mat_Hub20_BlastArmorSteel", bevel=0.005))
-        desk.append(make_box_u(f"CommsRackLed_{ri}", (0.02, 0.025, 0.04), (rc_x - 0.39, ry + 0.06, rc_z + 0.28), mat=("Mat_TritiumSight" if ri % 2 == 0 else "Mat_AmberEmissive")))
-    join_group(desk, "Mod_Radio_Desk", (rx, 0.0, rz), parent=root_empty)
+        comms_rack.append(make_box_u(f"CommsRackPanel_{ri}", (0.04, 0.24, 0.78), (rc_x - 0.365, ry, rc_z), mat="Mat_Hub20_BlastArmorSteel", bevel=0.005))
+        comms_rack.append(make_box_u(f"CommsRackLed_{ri}", (0.02, 0.025, 0.04), (rc_x - 0.39, ry + 0.06, rc_z + 0.28), mat=("Mat_TritiumSight" if ri % 2 == 0 else "Mat_AmberEmissive")))
+    join_group(comms_rack, "Mod_Radio_CommsRack", (rc_x, 0.0, rc_z), parent=root_empty)
 
     needle_pos = local_to_world_u((rx, 0, rz), ryaw, rad_cx - 0.075, desk_h + 0.24, 0.128)
     join_group([make_box_u("RadioNeedleBar", (0.0045, 0.044, 0.006), needle_pos, rot_deg_u=(0, ryaw, 0), mat="Mat_EmissiveRedCross")], "Mod_Radio_Needle", needle_pos, parent=root_empty)

@@ -663,6 +663,7 @@ public static class CharacterOverhaulBuilder
                 fileName.EndsWith("_Normal", StringComparison.OrdinalIgnoreCase);
             bool isV3 = fileName.StartsWith("T_Char_V3_", StringComparison.OrdinalIgnoreCase);
             bool isV3Viktor = fileName.StartsWith("T_Char_V3_Viktor_", StringComparison.OrdinalIgnoreCase);
+            bool isV3Crew = fileName.StartsWith("T_Char_V3_Crew", StringComparison.OrdinalIgnoreCase);
             bool isV3HairAlbedo = isV3 && fileName.EndsWith("_Hair_Albedo", StringComparison.OrdinalIgnoreCase);
             bool isV3MaskMap = isV3 && fileName.EndsWith("_MaskMap", StringComparison.OrdinalIgnoreCase);
             bool isV3ZoneMask = isV3 && fileName.EndsWith("_ZoneMask", StringComparison.OrdinalIgnoreCase);
@@ -691,6 +692,25 @@ public static class CharacterOverhaulBuilder
                     v3MaxSize = isV3ZoneMask
                         ? 512
                         : ((isV3Albedo && !isV3HairAlbedo) ? 2048 : 1024);
+                }
+                else if (isV3Crew)
+                {
+                    // 5 Hub-Bunker Crew v3 budget (non-crew base = 60.83 MB, pool cap < 65.0 MB):
+                    // Head/Outfit Albedo 512 (BC1); Head/Outfit Normal, Outfit MaskMap & Hair Albedo 256;
+                    // Head MaskMap & ZoneMask 128 -> ~3.49 MB total for 5 crew (~64.32 MB pool).
+                    bool isV3HeadMaskMap = isV3MaskMap && fileName.EndsWith("_Head_MaskMap", StringComparison.OrdinalIgnoreCase);
+                    if (isV3HeadMaskMap || isV3ZoneMask)
+                    {
+                        v3MaxSize = 128;
+                    }
+                    else if (isV3Normal || isV3MaskMap || isV3HairAlbedo)
+                    {
+                        v3MaxSize = 256;
+                    }
+                    else
+                    {
+                        v3MaxSize = 512;
+                    }
                 }
                 else
                 {

@@ -42,14 +42,13 @@ public static class Milestone3FoundationBuilder
     }
 
     /// <summary>
-    /// Single-shot Unity Editor rebuild entry point for Issues #176 & #181:
-    /// rebuilds all 5 Crew Specialist assets + Hub20 Pass 4 PBR materials + expanded Hub_Bunker.unity.
+    /// Isolated Hub-Bunker rebuild entry point (no cross-file CharacterOverhaulBuilder call so
+    /// single-file script execution works cleanly). Run CharacterOverhaulBuilder.BuildCrewV3Roster()
+    /// first when crew assets changed, then BuildPhase2()/RebuildHubAndCrew().
     /// </summary>
     public static string RebuildHubAndCrew()
     {
-        string crewMsg = CharacterOverhaulBuilder.BuildCrewV3Roster();
-        string hubMsg = BuildPhase2();
-        return $"{crewMsg}\n{hubMsg}";
+        return BuildPhase2();
     }
 
     public static string BuildPhase2()

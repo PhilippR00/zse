@@ -567,6 +567,10 @@ public static class WorldCompilerEditor
         // 10b. Bake URP Rendering Layers onto all compiled lights & PlayerFlashlight (Issues #2, #3, #4, #5)
         ZseRenderingLayers.ConfigureAllWorldLightsInActiveScene(null);
 
+        // 10c. Issue #196: Guarantee zero Sektor-01 Mat_SignQuarantine or Linden-Apotheke Mat_SignApotheke
+        // survives on any active OR inactive MeshRenderer outside sector_01_lindenstrasse (including hidden legacy HeroExfilVisual!).
+        SanitizeSectorSignageMaterials(sectorId, mats);
+
         // 11. Save scene & ensure it's registered and flushed to ProjectSettings/EditorBuildSettings.asset
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         EditorSceneManager.SaveOpenScenes();
@@ -10622,7 +10626,10 @@ public static class WorldCompilerEditor
                         IsPointOnBridgeCorridor(mid, sectorFeatures, 1.0f, 1.0f) ||
                         IsPointInsideHelipad(mid, sectorFeatures, 1.5f) ||
                         IsPointInRailTrack(mid, sectorFeatures, 1.5f) ||
-                        IsPointInSilo(mid, sectorFeatures, 0.8f))
+                        IsPointInSilo(mid, sectorFeatures, 0.8f) ||
+                        IsPointInPipeBridge(mid, sectorFeatures, 1.2f) ||
+                        IsPointInPipeBridge(endA, sectorFeatures, 0.8f) ||
+                        IsPointInPipeBridge(endB, sectorFeatures, 0.8f))
                     {
                         continue;
                     }
@@ -13361,6 +13368,23 @@ public static class WorldCompilerEditor
             float lat = Mathf.Abs(rel.x * (-dir.y) + rel.y * dir.x);
             if (lat <= br.Width * 0.5f + widthPad)
                 return true;
+        }
+        return false;
+    }
+
+    private static bool IsPointInPipeBridge(Vector2 pt, SectorFeaturesData sf, float extraPad = 1.0f)
+    {
+        if (sf == null || sf.PipeBridges.Count == 0) return false;
+        for (int i = 0; i < sf.PipeBridges.Count; i++)
+        {
+            PipeBridgeDef pb = sf.PipeBridges[i];
+            if (pb.Points == null || pb.Points.Count < 2) continue;
+            float lim = Mathf.Max(1.8f, pb.Width * 0.5f) + extraPad;
+            for (int si = 0; si < pb.Points.Count - 1; si++)
+            {
+                if (DistToSegment2D(pt, pb.Points[si], pb.Points[si + 1]) < lim)
+                    return true;
+            }
         }
         return false;
     }
@@ -17581,6 +17605,9 @@ public static class WorldCompilerEditor
                     if (exfilSignMat != null)
                     {
                         ReplaceSignMaterialOnMesh(portal, "Portal_SignFace", exfilSignMat);
+                        ReplaceMaterialByName(portal, "Mat_SignQuarantine", exfilSignMat);
+                        // Also scrub hidden legacy HeroExfilVisual so no inactive prefab child retains Sektor-01 signage!
+                        ReplaceMaterialByName(inst, "Mat_SignQuarantine", exfilSignMat);
                     }
                     AttachConcaveSubmeshColliders(portal);
                     MarkStaticModule(portal);
@@ -21895,21 +21922,59 @@ public static class WorldCompilerEditor
         EditorUtility.SetDirty(mat);
     }
 
+    private static void ReplaceMaterialByName(GameObject root, string oldMatName, Material replacement)
+    {
+        if (root == null || replacement == null || string.IsNullOrEmpty(oldMatName)) return;
+        foreach (MeshRenderer mr in root.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            if (mr == null) continue;
+            Material[] shared = mr.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < shared.Length; i++)
+            {
+                if (shared[i] != null && string.Equals(shared[i].name, oldMatName, StringComparison.OrdinalIgnoreCase))
+                {
+                    shared[i] = replacement;
+                    changed = true;
+                }
+            }
+            if (changed) mr.sharedMaterials = shared;
+        }
+    }
+
+    private static void SanitizeSectorSignageMaterials(string sectorId, Dictionary<string, Material> mats)
+    {
+        if (mats == null || string.Equals(sectorId, "sector_01_lindenstrasse", StringComparison.OrdinalIgnoreCase)) return;
+        Material neutralQuar = mats.TryGetValue("Mat_Sign_Quarantine_Neutral", out Material nq) ? nq : null;
+        Material genericApo = mats.TryGetValue("Mat_Sign_Apotheke_Generic", out Material ga) ? ga : null;
+        foreach (GameObject root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            if (root == null) continue;
+            if (neutralQuar != null) ReplaceMaterialByName(root, "Mat_SignQuarantine", neutralQuar);
+            if (genericApo != null) ReplaceMaterialByName(root, "Mat_SignApotheke", genericApo);
+        }
+    }
+
     private static void ReplaceSignMaterialOnMesh(GameObject root, string meshObjNamePrefix, Material replacement)
     {
         if (root == null || replacement == null) return;
         foreach (MeshRenderer mr in root.GetComponentsInChildren<MeshRenderer>(true))
         {
             if (mr == null) continue;
-            if (!mr.gameObject.name.StartsWith(meshObjNamePrefix, StringComparison.OrdinalIgnoreCase)) continue;
+            bool matchesPrefix = mr.gameObject.name.StartsWith(meshObjNamePrefix, StringComparison.OrdinalIgnoreCase);
+            bool matchesMergedQuar = mr.gameObject.name.IndexOf("Mat_SignQuarantine", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (!matchesPrefix && !matchesMergedQuar) continue;
             Material[] shared = mr.sharedMaterials;
             bool changed = false;
             for (int i = 0; i < shared.Length; i++)
             {
-                if (shared[i] != replacement)
+                if (matchesPrefix || (shared[i] != null && string.Equals(shared[i].name, "Mat_SignQuarantine", StringComparison.OrdinalIgnoreCase)))
                 {
-                    shared[i] = replacement;
-                    changed = true;
+                    if (shared[i] != replacement)
+                    {
+                        shared[i] = replacement;
+                        changed = true;
+                    }
                 }
             }
             if (changed) mr.sharedMaterials = shared;

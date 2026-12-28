@@ -301,25 +301,16 @@ namespace ZSE.Tests.PlayMode
             Assert.That(rootVisualElement.Q<Label>("stat-noise-value").text, Does.StartWith("LEISE"));
             Assert.That(int.Parse(rootVisualElement.Q<Label>("loadout-stat-magazine").text), Is.GreaterThan(24));
 
-            // 3. Full StashGrid blocks detach cleanly with error toast, then succeeds once space is freed
-            int safetyFill = 0;
-            while (safetyFill++ < 200 && session.Profile.TryAddToStashAtomic("melee_combat_knife", 1))
+            // 3. Issue #198: Unlimited Stash accepts 200+ items and never blocks mod detach
+            for (int fill = 0; fill < 200; fill++)
             {
+                Assert.That(session.Profile.TryAddToStashAtomic("melee_combat_knife", 1), Is.True);
             }
-            Assert.That(session.Profile.StashGrid.FreeCells, Is.EqualTo(0));
+            Assert.That(session.Profile.StashGrid.IsUnlimitedList, Is.True);
             ui.ApplyState(catalog, session, SectorCatalogConfig.Default(), 200, traderCfg, bunkerCfg);
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
 
-            simulate.Click(rootVisualElement.Q<Button>("mod-slot-btn-Muzzle"));
-            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
-            Assert.That(session.Profile.EquippedFirearmAttachments & WeaponAttachmentFlags.Suppressor, Is.EqualTo(WeaponAttachmentFlags.Suppressor));
-            Assert.That(ui.CurrentLoadoutModFeedback, Does.Contain("Kein Platz"));
-
-            Assert.That(session.Profile.TryRemoveFromStash("melee_combat_knife", 1), Is.True);
-            ui.ApplyState(catalog, session, SectorCatalogConfig.Default(), 200, traderCfg, bunkerCfg);
-            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
-
-            // 4. Detach suppressor returns it atomically to StashGrid
+            // 4. Detach suppressor returns it atomically to unlimited StashGrid even with 200+ items
             simulate.Click(rootVisualElement.Q<Button>("mod-slot-btn-Muzzle"));
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
 

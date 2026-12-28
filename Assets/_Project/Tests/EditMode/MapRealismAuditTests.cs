@@ -4482,10 +4482,24 @@ namespace ZSE.Tests.EditMode
 
                     Quaternion edgeRot = Quaternion.Euler(0f, edgeRotY, 0f);
                     Vector3 worldTangent = bldTf.TransformDirection(edgeRot * Vector3.right).normalized;
-                    Vector3 rayOrigin = tf.position + Vector3.up * 1.15f;
+                    Vector3 worldNormal = bldTf.TransformDirection(edgeRot * Vector3.forward).normalized;
+                    // Issue #194: Door leaf pivot now sits flush on the swing-side outer edge of the frame
+                    // (±0.105m interior / ±0.155m exterior) rather than wall centerline Z=0. Project rayOrigin
+                    // back onto the wall centerline so lateral jamb raycasts hit both ExtWall/IntWall jambs cleanly!
+                    float swingDirSign = swingIntoPlusZ ? 1f : -1f;
+                    bool isExtDoor = tf.name.EndsWith("_ExtIn", StringComparison.OrdinalIgnoreCase);
+                    float frameOuterOffset = isExtDoor ? 0.155f : 0.105f;
+                    Vector3 baseOrigin = tf.position + Vector3.up * 1.15f;
+                    Vector3 rayOrigin = baseOrigin - worldNormal * (swingDirSign * frameOuterOffset);
 
                     float distRight = RaycastClosestWallJambDist(rayOrigin, worldTangent, 1.90f, bldTf);
                     float distLeft = RaycastClosestWallJambDist(rayOrigin, -worldTangent, 1.90f, bldTf);
+                    if (distRight > 1.85f || distLeft > 1.85f)
+                    {
+                        // Fallback for legacy scenes baked before Issue #194 (hinge at centerline Z=0)
+                        distRight = RaycastClosestWallJambDist(baseOrigin, worldTangent, 1.90f, bldTf);
+                        distLeft = RaycastClosestWallJambDist(baseOrigin, -worldTangent, 1.90f, bldTf);
+                    }
                     if (distRight > 1.85f || distLeft > 1.85f)
                     {
                         violations.Add($"{bld.name}/{tf.name}: Could not resolve doorway jamb walls (distLeft={distLeft:F2}m, distRight={distRight:F2}m).");
@@ -8704,13 +8718,18 @@ namespace ZSE.Tests.EditMode
                         Vector3 lp = l.transform.position;
                         float bestHoriz = float.MaxValue;
                         float bestDy = float.MaxValue;
+                        float bestScore = float.MaxValue;
                         for (int i = 0; i < lampPositions.Count; i++)
                         {
                             Vector3 fp = lampPositions[i];
                             float hd = Vector2.Distance(new Vector2(lp.x, lp.z), new Vector2(fp.x, fp.z));
                             float dy = fp.y - lp.y;
-                            if (hd < bestHoriz)
+                            // Match the lamp on the SAME floor (multi-story POIs stack lamps at identical X/Z across F0/F1/F2!)
+                            float floorPenalty = (dy >= -0.05f && dy <= 0.80f) ? 0f : 100f;
+                            float score = floorPenalty + hd + Mathf.Abs(dy - 0.24f);
+                            if (score < bestScore)
                             {
+                                bestScore = score;
                                 bestHoriz = hd;
                                 bestDy = dy;
                             }
