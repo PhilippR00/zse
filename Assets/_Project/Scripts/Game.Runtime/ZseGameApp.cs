@@ -555,9 +555,9 @@ namespace ZSE.Game.Runtime
             WeaponModdingActionResult result = _session.TryAttachMod(modItemId);
             if (result.Succeeded)
             {
-                _selectedLoadout = _session.CreateCurrentLoadoutSelection(
-                    _selectedLoadout.TakeMelee,
-                    _selectedLoadout.TakeFirearm,
+                _selectedLoadout = BuildCurrentLoadoutSelectionForSlots(
+                    _selectedLoadout.TakeSlot1,
+                    _selectedLoadout.TakeSlot2,
                     _selectedLoadout.AmmoCount,
                     _selectedLoadout.PutAntidoteInSecureContainer,
                     _selectedLoadout.BandageCount,
@@ -589,9 +589,9 @@ namespace ZSE.Game.Runtime
             WeaponModdingActionResult result = _session.TryDetachMod(flag);
             if (result.Succeeded)
             {
-                _selectedLoadout = _session.CreateCurrentLoadoutSelection(
-                    _selectedLoadout.TakeMelee,
-                    _selectedLoadout.TakeFirearm,
+                _selectedLoadout = BuildCurrentLoadoutSelectionForSlots(
+                    _selectedLoadout.TakeSlot1,
+                    _selectedLoadout.TakeSlot2,
                     _selectedLoadout.AmmoCount,
                     _selectedLoadout.PutAntidoteInSecureContainer,
                     _selectedLoadout.BandageCount,
@@ -1050,23 +1050,58 @@ namespace ZSE.Game.Runtime
             if (_session == null || _session.Profile == null) return;
             PlayerProfileState p = _session.Profile;
             bool inRaid = _session.Phase == GameLoopPhase.InRaid;
-            bool hasMelee = inRaid
-                ? !string.IsNullOrWhiteSpace(p.SelectedMeleeWeaponId)
-                : (!string.IsNullOrWhiteSpace(p.SelectedMeleeWeaponId) && p.Stash.GetCount(p.SelectedMeleeWeaponId) > 0);
-            bool hasFirearm = inRaid
-                ? !string.IsNullOrWhiteSpace(p.SelectedFirearmWeaponId)
-                : (!string.IsNullOrWhiteSpace(p.SelectedFirearmWeaponId) && p.Stash.GetCount(p.SelectedFirearmWeaponId) > 0);
+            string s1Id = p.SelectedSlot1WeaponId ?? string.Empty;
+            string s2Id = p.SelectedSlot2WeaponId ?? string.Empty;
+            bool hasSlot1 = inRaid
+                ? !string.IsNullOrWhiteSpace(s1Id)
+                : (!string.IsNullOrWhiteSpace(s1Id) && p.Stash.GetCount(s1Id) > 0);
+            bool reqTake1 = syncTakeFlagsToProfileSelection ? hasSlot1 : (_selectedLoadout.TakeSlot1 && hasSlot1);
+            bool sameId = !string.IsNullOrWhiteSpace(s1Id) && string.Equals(s1Id, s2Id, StringComparison.Ordinal);
+            bool hasSlot2 = inRaid
+                ? !string.IsNullOrWhiteSpace(s2Id)
+                : (!string.IsNullOrWhiteSpace(s2Id) && p.Stash.GetCount(s2Id) >= ((reqTake1 && sameId) ? 2 : 1));
+            bool reqTake2 = syncTakeFlagsToProfileSelection ? hasSlot2 : (_selectedLoadout.TakeSlot2 && hasSlot2);
             bool packedMode = p.HasPackedHubLoadoutItems;
 
-            _selectedLoadout = _session.CreateCurrentLoadoutSelection(
-                syncTakeFlagsToProfileSelection ? hasMelee : (_selectedLoadout.TakeMelee && hasMelee),
-                syncTakeFlagsToProfileSelection ? hasFirearm : (_selectedLoadout.TakeFirearm && hasFirearm),
+            _selectedLoadout = BuildCurrentLoadoutSelectionForSlots(
+                reqTake1,
+                reqTake2,
                 packedMode ? 0 : Math.Min(_selectedLoadout.AmmoCount, p.Stash.GetCount(p.SelectedAmmoItemId)),
                 packedMode ? false : _selectedLoadout.PutAntidoteInSecureContainer,
                 packedMode ? 0 : _selectedLoadout.BandageCount,
                 packedMode ? 0 : _selectedLoadout.MedkitCount,
                 packedMode ? 0 : _selectedLoadout.FoodCount,
                 packedMode ? 0 : _selectedLoadout.WaterCount);
+        }
+
+        private LoadoutSelection BuildCurrentLoadoutSelectionForSlots(
+            bool takeSlot1,
+            bool takeSlot2,
+            int ammoCount,
+            bool putAntidoteInSecureContainer,
+            int bandageCount,
+            int medkitCount,
+            int foodCount,
+            int waterCount)
+        {
+            PlayerProfileState p = _session.Profile;
+            string s1Id = p.SelectedSlot1WeaponId ?? string.Empty;
+            string s2Id = p.SelectedSlot2WeaponId ?? string.Empty;
+            return new LoadoutSelection(
+                takeSlot1 && !string.IsNullOrWhiteSpace(s1Id),
+                s1Id,
+                p.EquippedSlot1Attachments,
+                takeSlot2 && !string.IsNullOrWhiteSpace(s2Id),
+                s2Id,
+                p.EquippedSlot2Attachments,
+                ammoCount,
+                putAntidoteInSecureContainer,
+                bandageCount,
+                medkitCount,
+                foodCount,
+                waterCount,
+                p.SelectedSlot1AmmoItemId,
+                p.SelectedSlot2AmmoItemId);
         }
 
         public BunkerActionResult TryUpgradeBunkerStation(
@@ -1542,9 +1577,11 @@ namespace ZSE.Game.Runtime
                 _session = _catalog.ApplyProfileToSession(active, _itemsConfig);
                 _session.ConfigureCrewAndSkills(_crewAndSkillsConfig);
                 _session.ConfigureWeaponCatalog(_weaponCatalog);
-                _selectedLoadout = _session.CreateCurrentLoadoutSelection(
-                    active.LastLoadout.TakeMelee,
-                    active.LastLoadout.TakeFirearm,
+                bool takeSlot1 = active.LastLoadout.HasExplicitDualSlots ? active.LastLoadout.TakeSlot1 : active.LastLoadout.TakeMelee;
+                bool takeSlot2 = active.LastLoadout.HasExplicitDualSlots ? active.LastLoadout.TakeSlot2 : active.LastLoadout.TakeFirearm;
+                _selectedLoadout = BuildCurrentLoadoutSelectionForSlots(
+                    takeSlot1,
+                    takeSlot2,
                     active.LastLoadout.AmmoCount,
                     active.LastLoadout.PutAntidoteInSecureContainer,
                     active.LastLoadout.BandageCount,

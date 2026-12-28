@@ -1092,8 +1092,11 @@ namespace ZSE.Game.Runtime
 
         public void SetSelectedLoadout(LoadoutSelection selection, bool notify = false)
         {
-            _takeMelee = selection.TakeMelee;
-            _takeFirearm = selection.TakeFirearm;
+            // Issue #201: _takeMelee/_takeFirearm represent general Slot 1 / Slot 2 equipped flags.
+            // Reading legacy TakeMelee/TakeFirearm cleared Slot 1 whenever two firearms were equipped
+            // (and cleared Slot 2 whenever two melee weapons were equipped).
+            _takeMelee = selection.TakeSlot1;
+            _takeFirearm = selection.TakeSlot2;
             _ammoCount = Math.Max(0, selection.AmmoCount);
             _secureAntidote = selection.PutAntidoteInSecureContainer;
             _bandageCount = Math.Max(0, selection.BandageCount);
@@ -1259,8 +1262,8 @@ namespace ZSE.Game.Runtime
             ProfileSaveRecord profile = catalog.CreateProfile("Philipp", itemsConfig, new DateTime(2026, 12, 15, 16, 0, 0, DateTimeKind.Utc));
             HubRaidSession session = catalog.ApplyProfileToSession(profile, itemsConfig);
             LoadoutSelection def = itemsConfig.CreateDefaultLoadoutSelection();
-            _takeMelee = def.TakeMelee;
-            _takeFirearm = def.TakeFirearm;
+            _takeMelee = def.TakeSlot1;
+            _takeFirearm = def.TakeSlot2;
             _ammoCount = def.AmmoCount;
             _secureAntidote = def.PutAntidoteInSecureContainer;
             _bandageCount = def.BandageCount;
@@ -2695,7 +2698,8 @@ namespace ZSE.Game.Runtime
             string ammoId = _session.Profile.SelectedAmmoItemId;
 
             if (string.IsNullOrWhiteSpace(slot1Id) || stash.GetCount(slot1Id) <= 0) _takeMelee = false;
-            if (string.IsNullOrWhiteSpace(slot2Id) || stash.GetCount(slot2Id) <= 0) _takeFirearm = false;
+            bool sameSlotWeapon = _takeMelee && !string.IsNullOrWhiteSpace(slot1Id) && string.Equals(slot1Id, slot2Id, StringComparison.Ordinal);
+            if (string.IsNullOrWhiteSpace(slot2Id) || stash.GetCount(slot2Id) < (sameSlotWeapon ? 2 : 1)) _takeFirearm = false;
             if (stash.GetCount(cfg.AntidoteItemId) <= 0) _secureAntidote = false;
 
             int maxAmmo = stash.GetCount(ammoId);

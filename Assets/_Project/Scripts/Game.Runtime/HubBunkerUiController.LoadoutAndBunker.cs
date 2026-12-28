@@ -26,7 +26,8 @@ namespace ZSE.Game.Runtime
             string slot2AmmoId = profile != null ? (profile.SelectedSlot2AmmoItemId ?? string.Empty) : cfg.AmmoItemId;
 
             bool hasSlot1 = !string.IsNullOrWhiteSpace(slot1Id) && profile != null && profile.Stash.GetCount(slot1Id) > 0;
-            bool hasSlot2 = !string.IsNullOrWhiteSpace(slot2Id) && profile != null && profile.Stash.GetCount(slot2Id) > 0;
+            bool sameWeaponInBoth = _takeMelee && hasSlot1 && !string.IsNullOrWhiteSpace(slot1Id) && string.Equals(slot1Id, slot2Id, StringComparison.Ordinal);
+            bool hasSlot2 = !string.IsNullOrWhiteSpace(slot2Id) && profile != null && profile.Stash.GetCount(slot2Id) >= (sameWeaponInBoth ? 2 : 1);
             bool slot1Equipped = _takeMelee && hasSlot1;
             bool slot2Equipped = _takeFirearm && hasSlot2;
             bool slot1IsFirearm = slot1Equipped && wCfg.TryGetWeapon(slot1Id, out WeaponDefinition d1) && d1.Slot == ActiveWeaponSlot.Firearm;
@@ -139,9 +140,17 @@ namespace ZSE.Game.Runtime
             {
                 RegisterItemTooltip(_loadoutMeleeDropSlot, slot1Id, 1, slot1IsFirearm ? slot1Mods : WeaponAttachmentFlags.None);
             }
+            else
+            {
+                ClearItemTooltip(_loadoutMeleeDropSlot);
+            }
             if (slot2Equipped)
             {
                 RegisterItemTooltip(_loadoutFirearmDropSlot, slot2Id, 1, slot2IsFirearm ? slot2Mods : WeaponAttachmentFlags.None);
+            }
+            else
+            {
+                ClearItemTooltip(_loadoutFirearmDropSlot);
             }
 
             SetVisible(_loadoutFistsAutoBadge, bothFirearms);
@@ -563,6 +572,10 @@ namespace ZSE.Game.Runtime
                 if (!_takeMelee) return;
                 string prevId = _session != null && _session.Profile != null ? _session.Profile.SelectedSlot1WeaponId : string.Empty;
                 _takeMelee = false;
+                if (_session != null && _session.Profile != null)
+                {
+                    _session.Profile.ClearSelectedWeaponInSlot(0);
+                }
                 string label = !string.IsNullOrWhiteSpace(prevId) ? WeaponUiFormatter.GetWeaponDisplayName(prevId, cfg) : "Waffe";
                 SetLoadoutModFeedback(string.Format(CultureInfo.InvariantCulture, "{0} aus Slot 1 abgelegt (verbleibt im Lager).", label), isWarning: false);
             }
@@ -571,6 +584,10 @@ namespace ZSE.Game.Runtime
                 if (!_takeFirearm) return;
                 string prevId = _session != null && _session.Profile != null ? _session.Profile.SelectedSlot2WeaponId : string.Empty;
                 _takeFirearm = false;
+                if (_session != null && _session.Profile != null)
+                {
+                    _session.Profile.ClearSelectedWeaponInSlot(1);
+                }
                 string label = !string.IsNullOrWhiteSpace(prevId) ? WeaponUiFormatter.GetWeaponDisplayName(prevId, cfg) : "Waffe";
                 SetLoadoutModFeedback(string.Format(CultureInfo.InvariantCulture, "{0} aus Slot 2 abgelegt (verbleibt im Lager).", label), isWarning: false);
             }
@@ -972,7 +989,17 @@ namespace ZSE.Game.Runtime
                     var altBtn = new Button(() =>
                     {
                         EmitClickFeedback();
-                        ModAttachRequested?.Invoke(capturedAltId);
+                        if (_session != null)
+                        {
+                            WeaponModdingActionResult res = _session.TryAttachModToSlot(_activeModdingWeaponSlot, capturedAltId);
+                            SetLoadoutModFeedback(res.MessageDe, isWarning: !res.Succeeded);
+                            if (res.Succeeded) PersistDualSlotLoadoutChange();
+                            Render();
+                        }
+                        else
+                        {
+                            ModAttachRequested?.Invoke(capturedAltId);
+                        }
                     });
                     altBtn.name = "mod-slot-opt-" + altDef.ItemId;
                     altBtn.text = WeaponUiFormatter.GetAttachmentBadgeTag(altDef.Flag);

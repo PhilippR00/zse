@@ -241,6 +241,43 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private sealed class ItemTooltipPayload
+        {
+            public bool CallbacksBound;
+            public bool IsActive;
+            public string ItemId;
+            public int Quantity;
+            public WeaponAttachmentFlags Attachments;
+            public int? OverrideSellPriceTotal;
+            public int? OverrideBuyPrice;
+        }
+
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, ItemTooltipPayload> _itemTooltips =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, ItemTooltipPayload>();
+        private VisualElement _activeTooltipOwner;
+
+        private void ClearItemTooltip(VisualElement target)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            if (_itemTooltips.TryGetValue(target, out ItemTooltipPayload payload))
+            {
+                payload.IsActive = false;
+                payload.ItemId = string.Empty;
+                payload.Attachments = WeaponAttachmentFlags.None;
+                payload.OverrideSellPriceTotal = null;
+                payload.OverrideBuyPrice = null;
+            }
+
+            if (_activeTooltipOwner == target)
+            {
+                HideItemTooltip();
+            }
+        }
+
         private void RegisterItemTooltip(
             VisualElement target,
             string itemId,
@@ -249,31 +286,57 @@ namespace ZSE.Game.Runtime
             int? overrideSellPriceTotal = null,
             int? overrideBuyPrice = null)
         {
-            if (target == null || string.IsNullOrWhiteSpace(itemId))
+            if (target == null)
             {
                 return;
             }
 
-            string capturedId = itemId;
-            int capturedQty = Math.Max(1, quantity);
-            WeaponAttachmentFlags capturedAtt = attachments;
-            int? capturedSell = overrideSellPriceTotal;
-            int? capturedBuy = overrideBuyPrice;
+            if (string.IsNullOrWhiteSpace(itemId))
+            {
+                ClearItemTooltip(target);
+                return;
+            }
 
+            // Issue #201: Bind tooltip callbacks at most once per VisualElement and update payload in place
+            // so persistent weapon drop slots never stack callbacks or show stale tooltips after weapon swaps/unequips.
+            ItemTooltipPayload payload = _itemTooltips.GetOrCreateValue(target);
+            payload.IsActive = true;
+            payload.ItemId = itemId;
+            payload.Quantity = Math.Max(1, quantity);
+            payload.Attachments = attachments;
+            payload.OverrideSellPriceTotal = overrideSellPriceTotal;
+            payload.OverrideBuyPrice = overrideBuyPrice;
+
+            if (payload.CallbacksBound)
+            {
+                return;
+            }
+
+            payload.CallbacksBound = true;
             target.RegisterCallback<PointerEnterEvent>(evt =>
             {
-                if (_isDraggingHubItem)
+                if (_isDraggingHubItem || !payload.IsActive || string.IsNullOrWhiteSpace(payload.ItemId))
                 {
                     return;
                 }
 
-                ShowItemTooltip(capturedId, capturedQty, capturedAtt, evt.position, capturedSell, capturedBuy);
+                _activeTooltipOwner = target;
+                ShowItemTooltip(
+                    payload.ItemId,
+                    payload.Quantity,
+                    payload.Attachments,
+                    evt.position,
+                    payload.OverrideSellPriceTotal,
+                    payload.OverrideBuyPrice);
             });
             target.RegisterCallback<PointerMoveEvent>(evt =>
             {
-                if (_isDraggingHubItem)
+                if (_isDraggingHubItem || !payload.IsActive)
                 {
-                    HideItemTooltip();
+                    if (_activeTooltipOwner == target)
+                    {
+                        HideItemTooltip();
+                    }
                     return;
                 }
 
@@ -288,6 +351,7 @@ namespace ZSE.Game.Runtime
 
         private void HideItemTooltip()
         {
+            _activeTooltipOwner = null;
             if (_itemTooltip != null)
             {
                 _itemTooltip.AddToClassList("hidden");
