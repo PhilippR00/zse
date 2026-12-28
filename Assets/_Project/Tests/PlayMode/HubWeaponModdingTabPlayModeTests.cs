@@ -164,7 +164,12 @@ namespace ZSE.Tests.PlayMode
             Assert.That(instA, Is.Not.Empty, "Default profile should have a 9mm pistol bound to Slot 2.");
             Assert.That(profile.SelectedSlot2WeaponId, Is.EqualTo("gun_pistol_9mm"));
 
-            Assert.That(profile.TryAddToStashAtomic("gun_pistol_9mm", 1), Is.True);
+            // Ensure exactly 2 gun_pistol_9mm instances exist in Stash (default startingStash already includes 2x).
+            while (profile.Stash.GetCount("gun_pistol_9mm") < 2)
+            {
+                Assert.That(profile.TryAddToStashAtomic("gun_pistol_9mm", 1), Is.True);
+            }
+            Assert.That(profile.Stash.GetCount("gun_pistol_9mm"), Is.EqualTo(2));
             Assert.That(profile.TryAddToStashAtomic("mod_suppressor", 1), Is.True);
             Assert.That(profile.TryAddToStashAtomic("mod_red_dot", 1), Is.True);
 
@@ -509,6 +514,104 @@ namespace ZSE.Tests.PlayMode
             Assert.That(sceneCtrl.IsModdingZoomActive, Is.False);
             Assert.That(liveStage.ModdingOrbitYaw, Is.EqualTo(0f).Within(0.001f));
             Assert.That(liveStage.ModdingOrbitPitch, Is.EqualTo(0f).Within(0.001f));
+        }
+
+        [UnityTest]
+        [Explicit]
+        public IEnumerator Capture_4x_1080p_ModdingTabVerifyScreenshots()
+        {
+            ZseGameApp app = null;
+            HubBunkerUiController ui = null;
+            HubBunkerSceneController sceneCtrl = null;
+            HubBunkerLiveStageController liveStage = null;
+            yield return LoadHubAndCreateProfile("ModdingVerify", (a, u, s, l) => { app = a; ui = u; sceneCtrl = s; liveStage = l; });
+            Assert.That(liveStage, Is.Not.Null);
+
+            string outDir = Path.Combine(Directory.GetCurrentDirectory(), "Temp", "ModdingVerify");
+            Directory.CreateDirectory(outDir);
+
+            PlayerProfileState profile = app.Session.Profile;
+            profile.ReconcileStashGridWithLegacyContainer();
+            string pistolA = profile.GetSelectedInstanceIdInSlot(1);
+            while (profile.Stash.GetCount("gun_pistol_9mm") < 2)
+            {
+                profile.TryAddToStashAtomic("gun_pistol_9mm", 1);
+            }
+            string pistolB = FindOtherInstanceId(profile, "gun_pistol_9mm", pistolA);
+
+            profile.TryAddToStashAtomic("gun_carbine_556", 1);
+            string carbineId = FindOtherInstanceId(profile, "gun_carbine_556", string.Empty);
+
+            profile.TryAddToStashAtomic("mod_suppressor", 2);
+            profile.TryAddToStashAtomic("mod_red_dot", 2);
+            profile.TryAddToStashAtomic("mod_extended_mag", 1);
+            profile.TryAddToStashAtomic("mod_vertical_grip", 1);
+            profile.TryAddToStashAtomic("mod_tactical_light", 1);
+
+            app.TryAttachModToInstance(HubWeaponTarget.ForStash(pistolA), "mod_suppressor");
+            app.TryAttachModToInstance(HubWeaponTarget.ForStash(pistolB), "mod_red_dot");
+            app.TryAttachModToInstance(HubWeaponTarget.ForStash(carbineId), "mod_suppressor");
+            app.TryAttachModToInstance(HubWeaponTarget.ForStash(carbineId), "mod_red_dot");
+            app.TryAttachModToInstance(HubWeaponTarget.ForStash(carbineId), "mod_extended_mag");
+            app.TryAttachModToInstance(HubWeaponTarget.ForStash(carbineId), "mod_vertical_grip");
+            // Keep mod_tactical_light in Stash (1x) and leave mod_muzzle_brake, mod_scope_3x, mod_quick_mag, mod_tactical_stock at 0 so CRAFTEN/HÄNDLER links show cleanly!
+
+            sceneCtrl.PushStateToUi();
+            sceneCtrl.SyncLiveStage(snapAnimations: true);
+
+            // Screenshot 1: AUSRÜSTUNG with unstacked firearms, mod badges & MODDEN -> buttons
+            ClickButton(ui.Root.Q<Button>("tab-loadout"));
+            ui.SetStashFilter(StashFilterCategory.Weapons);
+            sceneCtrl.SnapCameraToTargetPose();
+            yield return WaitFrames(6);
+            yield return CapturePng(Path.Combine(outDir, "01_loadout_unstacked.png"));
+
+            // Screenshot 2: MODDING standard view with 5.56 Carbine + 4 mounted 3D mods on workbench
+            ui.OpenModdingForWeapon(HubWeaponTarget.ForStash(carbineId));
+            sceneCtrl.SnapCameraToTargetPose();
+            yield return WaitFrames(8);
+            yield return CapturePng(Path.Combine(outDir, "02_modding_default.png"));
+
+            // Screenshot 3: MODDING in ZOOM mode with rotated 3D weapon + hover stat-delta preview (Scope3x replacing RedDot) + missing mod CRAFTEN/HÄNDLER links
+            ClickButton(ui.Root.Q<Button>("modding-zoom-btn"));
+            ClickButton(ui.Root.Q<Button>("modding-rotate-right-btn"));
+            liveStage.AddModdingWeaponOrbit(10f, 12f);
+            sceneCtrl.SnapCameraToTargetPose();
+            yield return WaitFrames(24);
+            ui.SetModdingHoverPreview(WeaponAttachmentFlags.Scope3x, isDetach: false);
+            yield return WaitFrames(4);
+            yield return CapturePng(Path.Combine(outDir, "03_modding_zoom_delta.png"));
+            ui.ClearModdingHoverPreview();
+
+            // Screenshot 4: HÄNDLER sell list with individually listed firearm instances & mod badges
+            ClickButton(ui.Root.Q<Button>("tab-traders"));
+            ui.SelectTrader("trader_quartermaster");
+            sceneCtrl.SnapCameraToTargetPose();
+            yield return WaitFrames(6);
+            Button sellWeaponsFilter = ui.Root.Q<Button>("trader-sell-filter-weapons");
+            if (sellWeaponsFilter != null) ClickButton(sellWeaponsFilter);
+            yield return WaitFrames(4);
+            yield return CapturePng(Path.Combine(outDir, "04_trader_sell_unstacked.png"));
+        }
+
+        private static IEnumerator WaitFrames(int count)
+        {
+            for (int i = 0; i < count; i++) yield return null;
+        }
+
+        private static IEnumerator CapturePng(string fullPath)
+        {
+            yield return new WaitForEndOfFrame();
+            Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
+            if (tex == null) yield break;
+            try
+            {
+                File.WriteAllBytes(fullPath, tex.EncodeToPNG());
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(tex);
+            }
         }
 
         private static string FindOtherInstanceId(PlayerProfileState profile, string itemId, string excludeInstanceId)
