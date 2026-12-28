@@ -189,6 +189,7 @@ namespace ZSE.Game.Runtime
         private readonly Collider[] _lootOverlapHits = new Collider[24];
         private readonly Collider[] _clearanceOverlapHits = new Collider[16];
         private readonly RaycastHit[] _clearanceRayHits = new RaycastHit[16];
+        private NavMeshPath _spawnReachabilityPath;
         private readonly List<WorldObb2D> _cachedPoiObstacleObbs = new List<WorldObb2D>(16);
         private readonly List<Vector2> _cachedExfilPositions = new List<Vector2>(8);
         private readonly Dictionary<LooseSpotKey, float> _resolvedLooseGroundY = new Dictionary<LooseSpotKey, float>(64);
@@ -1341,6 +1342,12 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            // Issue #164: Unreachable elevated industrial basins (e.g. ClarifierBasin_*) never count as valid outdoor ground.
+            if (EnemySpawnClearance.IsExcludedSpawnStructureCollider(col))
+            {
+                return false;
+            }
+
             if (col is TerrainCollider)
             {
                 return true;
@@ -2025,7 +2032,18 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
+                // Issue #164: Reject horde spawns snapped onto elevated basin rims or excluded structures.
+                if (Mathf.Abs(navHit.position.y - groundY) > 1.0f ||
+                    EnemySpawnClearance.IsStandingOnExcludedStructure(navHit.position, null, _clearanceRayHits))
+                {
+                    continue;
+                }
+
                 rawPos = navHit.position;
+                if (!IsOutdoorSpawnReachable(rawPos, groundY, _playerPosBuffer))
+                {
+                    continue;
+                }
                 if (!TryResolveObstacleFreeZombieSpawn(rawPos, out rawPos) &&
                     !EnemySpawnClearance.TryFindClearPosition(
                         rawPos,
@@ -3234,6 +3252,13 @@ namespace ZSE.Game.Runtime
                 return null;
             }
 
+            // Issue #164: Never snap a ground-level spawn up onto an elevated ClarifierBasin rim.
+            if (Mathf.Abs(navHit.position.y - spawnPosition.y) > 0.95f ||
+                EnemySpawnClearance.IsStandingOnExcludedStructure(navHit.position, null, _clearanceRayHits))
+            {
+                return null;
+            }
+
             spawnPosition = navHit.position;
             if (EnemySpawnClearance.TryFindSunkenSurfaceCorrection(
                     spawnPosition,
@@ -3413,6 +3438,17 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            // Issue #164: Never spawn outdoor zombies on/over excluded elevated basins (ClarifierBasin_*) or isolated NavMesh islands.
+            if (EnemySpawnClearance.IsStandingOnExcludedStructure(navHit.position, null, _clearanceRayHits))
+            {
+                return false;
+            }
+
+            if (!IsOutdoorSpawnReachable(navHit.position, baseGroundY, squadPositions))
+            {
+                return false;
+            }
+
             if (IsTooCloseToSquad(navHit.position.x, navHit.position.z, squadPositions, minPlayerDistanceMeters))
             {
                 return false;
@@ -3444,6 +3480,122 @@ namespace ZSE.Game.Runtime
 
             validPos = navHit.position;
             return true;
+        }
+
+        /// <summary>
+        /// Issue #164: Confirms a dynamic outdoor spawn lies on NavMesh connected via PathComplete to a reachable
+        /// ground anchor (nearby player/squad, exfil, or fallback local ground probe outside excluded structures).
+        /// Keeps anchor distance bounded (&lt;= 100m) to avoid tiled-NavMesh polygon search limits on 600x600m maps.
+        /// </summary>
+        private bool IsOutdoorSpawnReachable(
+            Vector3 navCandidate,
+            float baseGroundY,
+            IReadOnlyList<SimVector3> squadPositions)
+        {
+            _spawnReachabilityPath ??= new NavMeshPath();
+
+            const float MaxLocalAnchorDistSq = 100f * 100f;
+            float bestDistSq = MaxLocalAnchorDistSq;
+            Vector3 bestAnchor = Vector3.zero;
+            bool hasAnchor = false;
+
+            if (squadPositions != null)
+            {
+                for (int i = 0; i < squadPositions.Count; i++)
+                {
+                    var p = new Vector3(squadPositions[i].X, squadPositions[i].Y, squadPositions[i].Z);
+                    float dx = p.x - navCandidate.x;
+                    float dz = p.z - navCandidate.z;
+                    float dSq = (dx * dx) + (dz * dz);
+                    if (dSq <= 4f || dSq >= bestDistSq)
+                    {
+                        continue;
+                    }
+
+                    if (NavMesh.SamplePosition(p, out NavMeshHit anchorHit, 3.0f, NavMesh.AllAreas) &&
+                        !EnemySpawnClearance.IsStandingOnExcludedStructure(anchorHit.position, null, _clearanceRayHits))
+                    {
+                        bestDistSq = dSq;
+                        bestAnchor = anchorHit.position;
+                        hasAnchor = true;
+                    }
+                }
+            }
+
+            if (!hasAnchor && _playerSpawns != null)
+            {
+                for (int i = 0; i < _playerSpawns.Count; i++)
+                {
+                    Vector3 p = _playerSpawns[i].Position;
+                    float dx = p.x - navCandidate.x;
+                    float dz = p.z - navCandidate.z;
+                    float dSq = (dx * dx) + (dz * dz);
+                    if (dSq <= 4f || dSq >= bestDistSq)
+                    {
+                        continue;
+                    }
+
+                    if (NavMesh.SamplePosition(p, out NavMeshHit anchorHit, 3.0f, NavMesh.AllAreas) &&
+                        !EnemySpawnClearance.IsStandingOnExcludedStructure(anchorHit.position, null, _clearanceRayHits))
+                    {
+                        bestDistSq = dSq;
+                        bestAnchor = anchorHit.position;
+                        hasAnchor = true;
+                    }
+                }
+            }
+
+            if (!hasAnchor && _cachedExfilPositions != null)
+            {
+                for (int i = 0; i < _cachedExfilPositions.Count; i++)
+                {
+                    Vector2 ep = _cachedExfilPositions[i];
+                    float dx = ep.x - navCandidate.x;
+                    float dz = ep.y - navCandidate.z;
+                    float dSq = (dx * dx) + (dz * dz);
+                    if (dSq <= 4f || dSq >= bestDistSq)
+                    {
+                        continue;
+                    }
+
+                    var epWorld = new Vector3(ep.x, baseGroundY, ep.y);
+                    if (NavMesh.SamplePosition(epWorld, out NavMeshHit anchorHit, 3.0f, NavMesh.AllAreas) &&
+                        !EnemySpawnClearance.IsStandingOnExcludedStructure(anchorHit.position, null, _clearanceRayHits))
+                    {
+                        bestDistSq = dSq;
+                        bestAnchor = anchorHit.position;
+                        hasAnchor = true;
+                    }
+                }
+            }
+
+            if (hasAnchor)
+            {
+                return EnemySpawnClearance.IsNavMeshReachableFromAnchor(navCandidate, bestAnchor, _spawnReachabilityPath);
+            }
+
+            // Fallback when candidate is > 100m from player/spawn/exfil: verify reachability from at least one
+            // nearby ground-level probe (20m away, well outside any circular/rectangular basin rim).
+            bool foundAnyProbe = false;
+            for (int dir = 0; dir < 4; dir++)
+            {
+                float px = navCandidate.x + (dir == 0 ? 20f : (dir == 1 ? -20f : 0f));
+                float pz = navCandidate.z + (dir == 2 ? 20f : (dir == 3 ? -20f : 0f));
+                float probeY = ResolveTerrainOrFallbackY(px, pz, baseGroundY, out _);
+                var groundProbe = new Vector3(px, probeY, pz);
+                if (NavMesh.SamplePosition(groundProbe, out NavMeshHit probeHit, 2.5f, NavMesh.AllAreas) &&
+                    Mathf.Abs(probeHit.position.y - probeY) <= 1.0f &&
+                    !EnemySpawnClearance.IsStandingOnExcludedStructure(probeHit.position, null, _clearanceRayHits))
+                {
+                    foundAnyProbe = true;
+                    if (EnemySpawnClearance.IsNavMeshReachableFromAnchor(navCandidate, probeHit.position, _spawnReachabilityPath))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return !foundAnyProbe;
         }
 
         private bool TryResolveValidOutdoorPositionNearExfil(

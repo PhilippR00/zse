@@ -817,6 +817,45 @@ namespace ZSE.Core.Simulation
     }
 
     /// <summary>
+    /// Issue #154: Pure-C# runtime watchdog gating preventing Raiders from teleport-looping when brushing
+    /// walls, doors, fences, or outpost props. Immediate relocation stays enabled for hard obstructions
+    /// (vehicle boxes, hollow shells, elevated roofs, excluded basins).
+    /// </summary>
+    public static class RaiderObstacleWatchdogRules
+    {
+        public const int MinConsecutiveSolidStuckTicks = 2;
+        public const float NonVehicleRelocationCooldownSeconds = 3.5f;
+
+        public static bool ShouldRelocateRuntimeObstacle(
+            bool isEnclosedBySameCollider,
+            bool isStandingOnObstacleRoof,
+            bool isStandingOnExcludedStructure,
+            bool overlapsVehicleCollider,
+            bool overlapsOtherSolidCollider,
+            bool isMovingActively,
+            int consecutiveSolidOverlaps,
+            float secondsSinceLastRelocation,
+            out int nextConsecutiveSolidOverlaps)
+        {
+            if (isEnclosedBySameCollider || isStandingOnObstacleRoof || isStandingOnExcludedStructure || overlapsVehicleCollider)
+            {
+                nextConsecutiveSolidOverlaps = 0;
+                return true;
+            }
+
+            if (!overlapsOtherSolidCollider || isMovingActively)
+            {
+                nextConsecutiveSolidOverlaps = 0;
+                return false;
+            }
+
+            nextConsecutiveSolidOverlaps = Math.Max(0, consecutiveSolidOverlaps) + 1;
+            return nextConsecutiveSolidOverlaps >= MinConsecutiveSolidStuckTicks &&
+                   secondsSinceLastRelocation >= NonVehicleRelocationCooldownSeconds;
+        }
+    }
+
+    /// <summary>
     /// Deterministic pure-C# hostile human Raider AI supporting:
     /// - Legacy FirearmLoud/MeleeStealth styles plus 4 tactical roles (Scout, Breacher, Marksman, Leader).
     /// - Reaction delay, cone spread, magazine/reload cycle, strafing/flanking, Breacher melee fallback,
@@ -1174,7 +1213,10 @@ namespace ZSE.Core.Simulation
             {
                 _lastProcessedNoiseId = heard.Id;
                 CurrentTargetPosition = heard.Position;
-                _investigateTimerRemaining = Config.InvestigateTimeoutSeconds;
+                _investigateTimerRemaining = FloorAwareNavigationRules.ComputeFloorAwareInvestigateTimeout(
+                    Config.InvestigateTimeoutSeconds,
+                    selfPosition,
+                    heard.Position);
                 if (State != RaiderAiState.Engage)
                 {
                     State = heard.SourceType == NoiseSourceType.TripwireAlarm
@@ -1194,7 +1236,10 @@ namespace ZSE.Core.Simulation
                 if (_loseSightTimerRemaining <= 0f)
                 {
                     State = RaiderAiState.InvestigateNoise;
-                    _investigateTimerRemaining = Config.InvestigateTimeoutSeconds * 0.65f;
+                    _investigateTimerRemaining = FloorAwareNavigationRules.ComputeFloorAwareInvestigateTimeout(
+                        Config.InvestigateTimeoutSeconds * 0.65f,
+                        selfPosition,
+                        CurrentTargetPosition);
                 }
                 else
                 {
@@ -1211,8 +1256,12 @@ namespace ZSE.Core.Simulation
             if (State == RaiderAiState.InvestigateNoise)
             {
                 _investigateTimerRemaining -= dt;
-                float distToInvestigate = SimVector3.DistanceXZ(selfPosition, CurrentTargetPosition);
-                if (_investigateTimerRemaining <= 0f || distToInvestigate <= ArrivalToleranceMeters)
+                bool arrived = FloorAwareNavigationRules.IsWithinArrival3D(
+                    selfPosition,
+                    CurrentTargetPosition,
+                    ArrivalToleranceMeters,
+                    FloorAwareNavigationRules.MaxSameFloorVerticalDeltaMeters);
+                if (_investigateTimerRemaining <= 0f || arrived)
                 {
                     State = RaiderAiState.Patrol;
                     _roam.OnAlertEnded(selfPosition);

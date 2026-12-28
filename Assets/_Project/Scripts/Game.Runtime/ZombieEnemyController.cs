@@ -131,6 +131,9 @@ namespace ZSE.Game.Runtime
         private bool _hasSnappedRoamWaypoint;
         private Vector3 _lastRawRoamWaypoint;
         private Vector3 _lastSnappedRoamWaypoint;
+        private bool _hasResolvedNavDest;
+        private Vector3 _lastRawNavDest;
+        private Vector3 _lastSnappedNavDest;
         private const float RoamNavMeshSnapRadiusMeters = 6.0f;
         private const float RoamWaypointDiffThresholdSq = 0.25f;
         private const float DefaultHerdingRadiusMeters = 16.0f;
@@ -364,6 +367,9 @@ namespace ZSE.Game.Runtime
             _hasSnappedRoamWaypoint = false;
             _lastRawRoamWaypoint = Vector3.zero;
             _lastSnappedRoamWaypoint = Vector3.zero;
+            _hasResolvedNavDest = false;
+            _lastRawNavDest = Vector3.zero;
+            _lastSnappedNavDest = Vector3.zero;
             _currentAiLodTier = EnemyAiLodTier.Near;
         }
 
@@ -386,6 +392,7 @@ namespace ZSE.Game.Runtime
             _lookAtWeight = 0f;
             _lodTickAccumulator = 0f;
             _hasSnappedRoamWaypoint = false;
+            _hasResolvedNavDest = false;
             _staggerRemaining = 0f;
             _knockbackRemaining = 0f;
             _knockbackVelocity = Vector3.zero;
@@ -1002,6 +1009,9 @@ namespace ZSE.Game.Runtime
             _hasSnappedRoamWaypoint = false;
             _lastRawRoamWaypoint = Vector3.zero;
             _lastSnappedRoamWaypoint = Vector3.zero;
+            _hasResolvedNavDest = false;
+            _lastRawNavDest = Vector3.zero;
+            _lastSnappedNavDest = Vector3.zero;
             _currentAiLodTier = EnemyAiLodTier.Near;
             _lastSpecialPhase = _state.ActiveSpecialPhase;
             _isFrenziedVisual = false;
@@ -1231,8 +1241,17 @@ namespace ZSE.Game.Runtime
                 else
                 {
                     _agent.enabled = false;
-                    transform.position = clearPos;
-                    _agent.enabled = true;
+                    if (NavMesh.SamplePosition(clearPos, out NavMeshHit clearHit, 1.5f, NavMesh.AllAreas) &&
+                        Mathf.Abs(clearHit.position.y - clearPos.y) <= 1.25f)
+                    {
+                        transform.position = clearHit.position;
+                        clearPos = clearHit.position;
+                        _agent.enabled = true;
+                    }
+                    else
+                    {
+                        transform.position = clearPos;
+                    }
                 }
             }
             else
@@ -1247,6 +1266,7 @@ namespace ZSE.Game.Runtime
             }
 
             _hasSnappedRoamWaypoint = false;
+            _hasResolvedNavDest = false;
             SyncHeadHitboxTransform();
             ObstacleRelocationCount++;
             return true;
@@ -1265,7 +1285,9 @@ namespace ZSE.Game.Runtime
             }
 
             // Issue #129: Sample NavMesh BEFORE enabling NavMeshAgent to avoid Unity's invalid-NavMesh creation warnings.
-            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
+            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, NavMesh.AllAreas) &&
+                Mathf.Abs(hit.position.y - transform.position.y) <= 1.8f &&
+                !EnemySpawnClearance.IsStandingOnExcludedStructure(hit.position, transform, _clearanceRayBuffer))
             {
                 _agent.enabled = false;
                 transform.position = hit.position;
@@ -1352,7 +1374,8 @@ namespace ZSE.Game.Runtime
 
                 if (differsFromLast)
                 {
-                    if (NavMesh.SamplePosition(rawDest, out NavMeshHit hit, RoamNavMeshSnapRadiusMeters, NavMesh.AllAreas))
+                    if (NavMesh.SamplePosition(rawDest, out NavMeshHit hit, RoamNavMeshSnapRadiusMeters, NavMesh.AllAreas) &&
+                        !EnemySpawnClearance.IsStandingOnExcludedStructure(hit.position, transform, _clearanceRayBuffer))
                     {
                         _lastRawRoamWaypoint = rawDest;
                         _lastSnappedRoamWaypoint = hit.position;
@@ -1386,7 +1409,8 @@ namespace ZSE.Game.Runtime
             else
             {
                 _hasSnappedRoamWaypoint = false;
-                dest = new Vector3(decision.TargetDestination.X, transform.position.y, decision.TargetDestination.Z);
+                // Issue #165: Preserve true 3D Y and sample on the target floor so zombies take stairs up/down toward noises & targets.
+                dest = ResolveFloorAwareDestination(decision.TargetDestination);
             }
 
             _agent.isStopped = false;
@@ -1408,7 +1432,7 @@ namespace ZSE.Game.Runtime
 
             _agent.speed = desiredSpeed;
 
-            if (HorizontalDistSq(_agent.destination, dest) > 0.16f || !_agent.hasPath)
+            if (HasDestinationChanged3D(_agent.destination, dest) || !_agent.hasPath)
             {
                 if (!_agent.SetDestination(dest) && decision.State == EnemyAiState.IdlePatrol)
                 {
@@ -1417,6 +1441,47 @@ namespace ZSE.Game.Runtime
                     _agent.isStopped = true;
                 }
             }
+        }
+
+        private Vector3 ResolveFloorAwareDestination(SimVector3 rawTarget)
+        {
+            var rawDest = new Vector3(rawTarget.X, rawTarget.Y, rawTarget.Z);
+            if (_hasResolvedNavDest && !HasDestinationChanged3D(_lastRawNavDest, rawDest, 0.16f, 0.35f))
+            {
+                return _lastSnappedNavDest;
+            }
+
+            Vector3 resolved = rawDest;
+            if (NavMesh.SamplePosition(rawDest, out NavMeshHit tightHit, FloorAwareNavigationRules.DefaultFloorSampleRadiusMeters, NavMesh.AllAreas) &&
+                FloorAwareNavigationRules.IsSampledNavPointOnTargetFloor(
+                    rawTarget,
+                    new SimVector3(tightHit.position.x, tightHit.position.y, tightHit.position.z),
+                    FloorAwareNavigationRules.MaxSameFloorVerticalDeltaMeters))
+            {
+                resolved = tightHit.position;
+            }
+            else if (NavMesh.SamplePosition(rawDest, out NavMeshHit fallbackHit, FloorAwareNavigationRules.FallbackFloorSampleRadiusMeters, NavMesh.AllAreas) &&
+                     FloorAwareNavigationRules.IsSampledNavPointOnTargetFloor(
+                         rawTarget,
+                         new SimVector3(fallbackHit.position.x, fallbackHit.position.y, fallbackHit.position.z),
+                         FloorAwareNavigationRules.FallbackFloorVerticalDeltaMeters))
+            {
+                resolved = fallbackHit.position;
+            }
+
+            _hasResolvedNavDest = true;
+            _lastRawNavDest = rawDest;
+            _lastSnappedNavDest = resolved;
+            return resolved;
+        }
+
+        private static bool HasDestinationChanged3D(Vector3 currentDest, Vector3 desiredDest, float horizontalThresholdSq = 0.16f, float verticalThresholdMeters = 0.6f)
+        {
+            return FloorAwareNavigationRules.HasDestinationChanged3D(
+                new SimVector3(currentDest.x, currentDest.y, currentDest.z),
+                new SimVector3(desiredDest.x, desiredDest.y, desiredDest.z),
+                horizontalThresholdSq,
+                verticalThresholdMeters);
         }
 
         private static float HorizontalDistSq(Vector3 a, Vector3 b)

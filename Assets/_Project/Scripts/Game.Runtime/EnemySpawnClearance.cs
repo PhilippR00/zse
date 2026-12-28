@@ -13,6 +13,17 @@ namespace ZSE.Game.Runtime
         EmbeddedOnly = 1
     }
 
+    [Flags]
+    public enum EnemyObstructionKind : byte
+    {
+        None = 0,
+        SolidOverlap = 1,
+        VehicleOverlap = 2,
+        EnclosedShell = 4,
+        ElevatedRoofOrBasin = 8,
+        ExcludedStructure = 16
+    }
+
     /// <summary>
     /// Issue #109: Shared 0-GC placement clearance rules for Raider and Zombie spawns plus runtime relocation.
     /// A candidate is obstructed when it
@@ -38,7 +49,7 @@ namespace ZSE.Game.Runtime
         private const int RingSampleCount = 12;
         private const float RingStepMeters = 1.25f;
         private const float NavSnapRadiusMeters = 3.2f;
-        private const float MaxNavSnapVerticalDeltaMeters = 3.0f;
+        private const float MaxNavSnapVerticalDeltaMeters = 0.90f;
 
         public static bool IsPositionObstructed(
             Vector3 footPos,
@@ -49,39 +60,62 @@ namespace ZSE.Game.Runtime
             Collider[] overlapBuffer,
             RaycastHit[] rayBuffer)
         {
+            return IsPositionObstructedDetailed(
+                footPos,
+                mode,
+                probeRadius,
+                probeHeight,
+                ignoreRoot,
+                overlapBuffer,
+                rayBuffer) != EnemyObstructionKind.None;
+        }
+
+        public static EnemyObstructionKind IsPositionObstructedDetailed(
+            Vector3 footPos,
+            EnemyClearanceMode mode,
+            float probeRadius,
+            float probeHeight,
+            Transform ignoreRoot,
+            Collider[] overlapBuffer,
+            RaycastHit[] rayBuffer)
+        {
             if (overlapBuffer == null || rayBuffer == null || !IsFinite(footPos))
             {
-                return false;
+                return EnemyObstructionKind.None;
             }
 
+            EnemyObstructionKind kind = EnemyObstructionKind.None;
             float height = Mathf.Clamp(probeHeight, 0.9f, 2.6f);
             if (mode == EnemyClearanceMode.SpawnStrict)
             {
                 float r = Mathf.Clamp(probeRadius, 0.08f, 0.6f);
                 Vector3 bottom = footPos + Vector3.up * (StepClearanceMeters + r);
                 Vector3 top = footPos + Vector3.up * Mathf.Max(StepClearanceMeters + r + 0.02f, height - r);
-                if (OverlapsBlockingCapsule(bottom, top, r, footPos.y, ignoreRoot, overlapBuffer))
-                {
-                    return true;
-                }
+                kind |= ClassifyBlockingCapsule(bottom, top, r, footPos.y, ignoreRoot, overlapBuffer);
             }
             else
             {
                 // Core probe starts above NavMesh step height (0.75m) so walking over sandbags/curbs never counts.
                 Vector3 bottom = footPos + Vector3.up * EmbeddedProbeBottomMeters;
                 Vector3 top = footPos + Vector3.up * Mathf.Max(EmbeddedProbeBottomMeters + 0.05f, height - 0.25f);
-                if (OverlapsBlockingCapsule(bottom, top, EmbeddedProbeRadiusMeters, footPos.y, ignoreRoot, overlapBuffer))
-                {
-                    return true;
-                }
+                kind |= ClassifyBlockingCapsule(bottom, top, EmbeddedProbeRadiusMeters, footPos.y, ignoreRoot, overlapBuffer);
             }
 
             if (IsEnclosedByObstacle(footPos, height, ignoreRoot, rayBuffer))
             {
-                return true;
+                kind |= EnemyObstructionKind.EnclosedShell;
             }
 
-            return IsStandingOnVehicleOrObstacleRoof(footPos, ignoreRoot, rayBuffer);
+            if (IsStandingOnExcludedStructure(footPos, ignoreRoot, rayBuffer))
+            {
+                kind |= EnemyObstructionKind.ExcludedStructure;
+            }
+            else if (IsStandingOnVehicleOrObstacleRoof(footPos, ignoreRoot, rayBuffer))
+            {
+                kind |= EnemyObstructionKind.ElevatedRoofOrBasin;
+            }
+
+            return kind;
         }
 
         public static bool OverlapsBlockingObstacle(
@@ -139,11 +173,58 @@ namespace ZSE.Game.Runtime
             return false;
         }
 
+        public static bool IsStandingOnExcludedStructure(Vector3 footPos, Transform ignoreRoot, RaycastHit[] rayBuffer)
+        {
+            Collider support = FindSupportColliderBelow(footPos, ignoreRoot, rayBuffer, out _);
+            return IsExcludedSpawnStructureCollider(support);
+        }
+
         public static bool IsStandingOnVehicleOrObstacleRoof(Vector3 footPos, Transform ignoreRoot, RaycastHit[] rayBuffer)
         {
-            if (rayBuffer == null)
+            Collider support = FindSupportColliderBelow(footPos, ignoreRoot, rayBuffer, out Vector3 hitPoint);
+            if (support == null || support is TerrainCollider)
             {
                 return false;
+            }
+
+            if (IsExcludedSpawnStructureCollider(support))
+            {
+                return true;
+            }
+
+            if (IsVehicleLikeCollider(support))
+            {
+                return true;
+            }
+
+            if (IsGroundLikeCollider(support) || !(support is BoxCollider))
+            {
+                return false;
+            }
+
+            Terrain terrain = Terrain.activeTerrain;
+            if (terrain == null || terrain.terrainData == null)
+            {
+                return false;
+            }
+
+            Vector3 tPos = terrain.transform.position;
+            Vector3 tSize = terrain.terrainData.size;
+            if (hitPoint.x < tPos.x || hitPoint.x > tPos.x + tSize.x || hitPoint.z < tPos.z || hitPoint.z > tPos.z + tSize.z)
+            {
+                return false;
+            }
+
+            float terrainY = terrain.SampleHeight(hitPoint) + tPos.y;
+            return hitPoint.y - terrainY > ElevatedObstacleRoofMeters;
+        }
+
+        private static Collider FindSupportColliderBelow(Vector3 footPos, Transform ignoreRoot, RaycastHit[] rayBuffer, out Vector3 hitPoint)
+        {
+            hitPoint = footPos;
+            if (rayBuffer == null || !IsFinite(footPos))
+            {
+                return null;
             }
 
             Vector3 origin = footPos + Vector3.up * 0.45f;
@@ -167,47 +248,28 @@ namespace ZSE.Game.Runtime
 
             if (bestIdx < 0)
             {
-                return false;
+                return null;
             }
 
-            Collider support = rayBuffer[bestIdx].collider;
-            if (support is TerrainCollider)
+            hitPoint = rayBuffer[bestIdx].point;
+            return rayBuffer[bestIdx].collider;
+        }
+
+        public static bool IsNavMeshReachableFromAnchor(Vector3 candidate, Vector3 anchor, NavMeshPath reusablePath)
+        {
+            if (reusablePath == null || !IsFinite(candidate) || !IsFinite(anchor))
             {
                 return false;
             }
 
-            if (IsVehicleLikeCollider(support))
-            {
-                return true;
-            }
-
-            if (IsGroundLikeCollider(support) || !(support is BoxCollider))
-            {
-                return false;
-            }
-
-            Terrain terrain = Terrain.activeTerrain;
-            if (terrain == null || terrain.terrainData == null)
-            {
-                return false;
-            }
-
-            Vector3 p = rayBuffer[bestIdx].point;
-            Vector3 tPos = terrain.transform.position;
-            Vector3 tSize = terrain.terrainData.size;
-            if (p.x < tPos.x || p.x > tPos.x + tSize.x || p.z < tPos.z || p.z > tPos.z + tSize.z)
-            {
-                return false;
-            }
-
-            float terrainY = terrain.SampleHeight(p) + tPos.y;
-            return p.y - terrainY > ElevatedObstacleRoofMeters;
+            return NavMesh.CalculatePath(anchor, candidate, NavMesh.AllAreas, reusablePath) &&
+                   reusablePath.status == NavMeshPathStatus.PathComplete;
         }
 
         /// <summary>
         /// Finds a free standing position near <paramref name="desired"/>: the candidate itself first, then expanding
         /// rings (1.25m steps, 12 samples) up to <paramref name="maxSearchRadius"/>. With <paramref name="requireNavMesh"/>
-        /// every candidate is snapped onto the NavMesh before validation (vehicle-roof islands are rejected).
+        /// every candidate is snapped onto the NavMesh before validation (vehicle-roof and excluded-basin islands are rejected).
         /// </summary>
         public static bool TryFindClearPosition(
             Vector3 desired,
@@ -220,13 +282,45 @@ namespace ZSE.Game.Runtime
             RaycastHit[] rayBuffer,
             out Vector3 clearPos)
         {
+            return TryFindClearPosition(
+                desired,
+                maxSearchRadius,
+                requireNavMesh,
+                probeRadius,
+                probeHeight,
+                ignoreRoot,
+                overlapBuffer,
+                rayBuffer,
+                out clearPos,
+                requirePathFromOrigin: false,
+                pathOrigin: desired,
+                reusablePath: null,
+                maxVerticalDeltaMeters: MaxNavSnapVerticalDeltaMeters);
+        }
+
+        public static bool TryFindClearPosition(
+            Vector3 desired,
+            float maxSearchRadius,
+            bool requireNavMesh,
+            float probeRadius,
+            float probeHeight,
+            Transform ignoreRoot,
+            Collider[] overlapBuffer,
+            RaycastHit[] rayBuffer,
+            out Vector3 clearPos,
+            bool requirePathFromOrigin,
+            Vector3 pathOrigin,
+            NavMeshPath reusablePath,
+            float maxVerticalDeltaMeters)
+        {
             clearPos = desired;
             if (!IsFinite(desired))
             {
                 return false;
             }
 
-            if (TryAcceptCandidate(desired, requireNavMesh, probeRadius, probeHeight, ignoreRoot, overlapBuffer, rayBuffer, out clearPos))
+            float vDelta = Mathf.Clamp(maxVerticalDeltaMeters, 0.35f, 3.0f);
+            if (TryAcceptCandidate(desired, requireNavMesh, probeRadius, probeHeight, ignoreRoot, overlapBuffer, rayBuffer, requirePathFromOrigin, pathOrigin, reusablePath, vDelta, out clearPos))
             {
                 return true;
             }
@@ -240,7 +334,7 @@ namespace ZSE.Game.Runtime
                 {
                     float ang = phase + (s * (Mathf.PI * 2f / RingSampleCount));
                     var candidate = new Vector3(desired.x + (Mathf.Cos(ang) * r), desired.y, desired.z + (Mathf.Sin(ang) * r));
-                    if (TryAcceptCandidate(candidate, requireNavMesh, probeRadius, probeHeight, ignoreRoot, overlapBuffer, rayBuffer, out clearPos))
+                    if (TryAcceptCandidate(candidate, requireNavMesh, probeRadius, probeHeight, ignoreRoot, overlapBuffer, rayBuffer, requirePathFromOrigin, pathOrigin, reusablePath, vDelta, out clearPos))
                     {
                         return true;
                     }
@@ -318,7 +412,7 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            if (IsVehicleLikeCollider(c))
+            if (IsExcludedSpawnStructureCollider(c) || IsVehicleLikeCollider(c))
             {
                 return true;
             }
@@ -329,6 +423,43 @@ namespace ZSE.Game.Runtime
             }
 
             return c.bounds.max.y > footY + StepClearanceMeters + 0.02f;
+        }
+
+        /// <summary>
+        /// Issue #164: Unreachable elevated industrial basins (e.g. Map03 ClarifierBasin_* circular/rectangular tanks
+        /// and their cantilevered walkway/coping rings) must never accept enemy spawns.
+        /// </summary>
+        public static bool IsExcludedSpawnStructureCollider(Collider c)
+        {
+            if (c == null)
+            {
+                return false;
+            }
+
+            Transform t = c.transform;
+            for (int depth = 0; depth < 4 && t != null; depth++)
+            {
+                if (IsExcludedSpawnStructureName(t.name))
+                {
+                    return true;
+                }
+
+                t = t.parent;
+            }
+
+            return false;
+        }
+
+        public static bool IsExcludedSpawnStructureName(string n)
+        {
+            if (string.IsNullOrEmpty(n))
+            {
+                return false;
+            }
+
+            return n.IndexOf("ClarifierBasin", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   n.StartsWith("Clarifier_", StringComparison.OrdinalIgnoreCase) ||
+                   n.IndexOf("AerationBasin", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         public static bool IsVehicleLikeCollider(Collider c)
@@ -530,16 +661,42 @@ namespace ZSE.Game.Runtime
             Transform ignoreRoot,
             Collider[] overlapBuffer)
         {
+            return ClassifyBlockingCapsule(bottom, top, radius, footY, ignoreRoot, overlapBuffer) != EnemyObstructionKind.None;
+        }
+
+        private static EnemyObstructionKind ClassifyBlockingCapsule(
+            Vector3 bottom,
+            Vector3 top,
+            float radius,
+            float footY,
+            Transform ignoreRoot,
+            Collider[] overlapBuffer)
+        {
+            EnemyObstructionKind kind = EnemyObstructionKind.None;
             int count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius, overlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
-                if (IsBlockingObstacleCollider(overlapBuffer[i], ignoreRoot, footY))
+                Collider c = overlapBuffer[i];
+                if (!IsBlockingObstacleCollider(c, ignoreRoot, footY))
                 {
-                    return true;
+                    continue;
+                }
+
+                if (IsExcludedSpawnStructureCollider(c))
+                {
+                    kind |= EnemyObstructionKind.ExcludedStructure;
+                }
+                else if (IsVehicleLikeCollider(c))
+                {
+                    kind |= EnemyObstructionKind.VehicleOverlap;
+                }
+                else
+                {
+                    kind |= EnemyObstructionKind.SolidOverlap;
                 }
             }
 
-            return false;
+            return kind;
         }
 
         private static Collider FindFirstSolidCollider(Vector3 from, Vector3 to, Transform ignoreRoot, RaycastHit[] rayBuffer)
@@ -580,6 +737,10 @@ namespace ZSE.Game.Runtime
             Transform ignoreRoot,
             Collider[] overlapBuffer,
             RaycastHit[] rayBuffer,
+            bool requirePathFromOrigin,
+            Vector3 pathOrigin,
+            NavMeshPath reusablePath,
+            float maxVerticalDeltaMeters,
             out Vector3 accepted)
         {
             accepted = candidate;
@@ -590,12 +751,17 @@ namespace ZSE.Game.Runtime
                     return false;
                 }
 
-                if (Mathf.Abs(hit.position.y - candidate.y) > MaxNavSnapVerticalDeltaMeters)
+                if (Mathf.Abs(hit.position.y - candidate.y) > maxVerticalDeltaMeters)
                 {
                     return false;
                 }
 
                 accepted = hit.position;
+                if (requirePathFromOrigin && reusablePath != null &&
+                    !IsNavMeshReachableFromAnchor(accepted, pathOrigin, reusablePath))
+                {
+                    return false;
+                }
             }
 
             return !IsPositionObstructed(accepted, EnemyClearanceMode.SpawnStrict, probeRadius, probeHeight, ignoreRoot, overlapBuffer, rayBuffer);

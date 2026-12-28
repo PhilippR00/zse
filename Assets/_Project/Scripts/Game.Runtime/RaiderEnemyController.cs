@@ -142,6 +142,12 @@ namespace ZSE.Game.Runtime
         private CharacterBoneHitboxRig _boneHitboxRig;
         private float _nextObstacleWatchdogTime;
         private bool _isEnclosedInObstacle;
+        private int _consecutiveSolidOverlapTicks;
+        private float _lastObstacleRelocationTime = -10f;
+        private NavMeshPath _reusableRelocPath;
+        private bool _hasResolvedNavDest;
+        private Vector3 _lastRawNavDest;
+        private Vector3 _lastSnappedNavDest;
         private const float ObstacleWatchdogIntervalSeconds = 1.5f;
         private const float ObstacleRelocationSearchRadiusMeters = 14.0f;
         private float _nextNavMeshRebindTime;
@@ -480,12 +486,12 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // Issue #109: throttled watchdog relocates raiders that ended up inside a vehicle/closed obstacle
-            // (or on a disconnected vehicle-roof NavMesh island) onto free NavMesh ground.
+            // Issue #109 / #154: throttled watchdog relocates raiders stuck inside hard obstructions
+            // (vehicles, hollow shells, roofs, excluded basins) without teleport-looping when brushing props/walls.
             if (Time.time >= _nextObstacleWatchdogTime)
             {
                 _nextObstacleWatchdogTime = Time.time + ObstacleWatchdogIntervalSeconds + ((_raiderId & 7) * 0.04f);
-                TryRelocateOutOfObstacle(EnemyClearanceMode.EmbeddedOnly);
+                TryRelocateOutOfObstacle(EnemyClearanceMode.EmbeddedOnly, isWatchdogTick: true);
             }
 
             UpdateKnockback(dt);
@@ -753,6 +759,11 @@ namespace ZSE.Game.Runtime
             _hasSnappedRoamWaypoint = false;
             _lastRawRoamWaypoint = Vector3.zero;
             _lastSnappedRoamWaypoint = Vector3.zero;
+            _hasResolvedNavDest = false;
+            _lastRawNavDest = Vector3.zero;
+            _lastSnappedNavDest = Vector3.zero;
+            _consecutiveSolidOverlapTicks = 0;
+            _lastObstacleRelocationTime = -10f;
             _currentAiLodTier = EnemyAiLodTier.Near;
             _knockbackVelocity = Vector3.zero;
             _knockbackRemaining = 0f;
@@ -829,34 +840,98 @@ namespace ZSE.Game.Runtime
         /// </summary>
         public bool TryRelocateOutOfObstacle(EnemyClearanceMode mode = EnemyClearanceMode.EmbeddedOnly)
         {
+            return TryRelocateOutOfObstacle(mode, isWatchdogTick: false);
+        }
+
+        private bool TryRelocateOutOfObstacle(EnemyClearanceMode mode, bool isWatchdogTick)
+        {
             Vector3 pos = transform.position;
-            if (!EnemySpawnClearance.IsPositionObstructed(
-                    pos,
-                    mode,
-                    EnemySpawnClearance.RaiderProbeRadiusMeters,
-                    EnemySpawnClearance.DefaultProbeHeightMeters,
-                    transform,
-                    _clearanceOverlapBuffer,
-                    _clearanceRayBuffer))
+            EnemyObstructionKind kind = EnemySpawnClearance.IsPositionObstructedDetailed(
+                pos,
+                mode,
+                EnemySpawnClearance.RaiderProbeRadiusMeters,
+                EnemySpawnClearance.DefaultProbeHeightMeters,
+                transform,
+                _clearanceOverlapBuffer,
+                _clearanceRayBuffer);
+            if (kind == EnemyObstructionKind.None)
             {
+                _consecutiveSolidOverlapTicks = 0;
                 _isEnclosedInObstacle = false;
                 return false;
             }
 
+            bool isEnclosed = (kind & EnemyObstructionKind.EnclosedShell) != 0;
+            bool isRoof = (kind & EnemyObstructionKind.ElevatedRoofOrBasin) != 0;
+            bool isExcluded = (kind & EnemyObstructionKind.ExcludedStructure) != 0;
+            bool overlapsVehicle = (kind & EnemyObstructionKind.VehicleOverlap) != 0;
+            bool overlapsOtherSolid = (kind & EnemyObstructionKind.SolidOverlap) != 0;
+            bool isHardObstruction = isEnclosed || isRoof || isExcluded || overlapsVehicle;
+
+            // Issue #154: Runtime watchdog must never teleport a Raider backward every 1.5s while brushing walls/fences/props.
+            if (isWatchdogTick && mode == EnemyClearanceMode.EmbeddedOnly)
+            {
+                bool isMovingActively = _agent != null &&
+                                        _agent.enabled &&
+                                        _agent.isOnNavMesh &&
+                                        !_agent.isStopped &&
+                                        _agent.velocity.sqrMagnitude > 0.16f;
+                bool shouldRelocate = RaiderObstacleWatchdogRules.ShouldRelocateRuntimeObstacle(
+                    isEnclosed,
+                    isRoof,
+                    isExcluded,
+                    overlapsVehicle,
+                    overlapsOtherSolid,
+                    isMovingActively,
+                    _consecutiveSolidOverlapTicks,
+                    Time.time - _lastObstacleRelocationTime,
+                    out _consecutiveSolidOverlapTicks);
+                if (!shouldRelocate)
+                {
+                    _isEnclosedInObstacle = false;
+                    return false;
+                }
+            }
+
             bool hasNavMesh = NavMesh.SamplePosition(pos, out NavMeshHit _, 30f, NavMesh.AllAreas);
-            if (!EnemySpawnClearance.TryFindClearPosition(
+            _reusableRelocPath ??= new NavMeshPath();
+            bool foundClear = EnemySpawnClearance.TryFindClearPosition(
+                pos,
+                ObstacleRelocationSearchRadiusMeters,
+                hasNavMesh,
+                EnemySpawnClearance.RaiderProbeRadiusMeters,
+                EnemySpawnClearance.DefaultProbeHeightMeters,
+                transform,
+                _clearanceOverlapBuffer,
+                _clearanceRayBuffer,
+                out Vector3 clearPos,
+                requirePathFromOrigin: hasNavMesh && !isHardObstruction,
+                pathOrigin: pos,
+                reusablePath: _reusableRelocPath,
+                maxVerticalDeltaMeters: 1.0f);
+
+            if (!foundClear && hasNavMesh && isHardObstruction)
+            {
+                foundClear = EnemySpawnClearance.TryFindClearPosition(
                     pos,
                     ObstacleRelocationSearchRadiusMeters,
-                    hasNavMesh,
+                    requireNavMesh: true,
                     EnemySpawnClearance.RaiderProbeRadiusMeters,
                     EnemySpawnClearance.DefaultProbeHeightMeters,
                     transform,
                     _clearanceOverlapBuffer,
                     _clearanceRayBuffer,
-                    out Vector3 clearPos))
+                    out clearPos,
+                    requirePathFromOrigin: false,
+                    pathOrigin: pos,
+                    reusablePath: null,
+                    maxVerticalDeltaMeters: 1.25f);
+            }
+
+            if (!foundClear)
             {
-                // Still stuck: never let it shoot out of the shell while unhittable.
-                _isEnclosedInObstacle = true;
+                // Still stuck in a closed/vehicle shell: never let it shoot out while unhittable.
+                _isEnclosedInObstacle = isHardObstruction;
                 return false;
             }
 
@@ -879,6 +954,9 @@ namespace ZSE.Game.Runtime
             }
 
             _hasSnappedRoamWaypoint = false;
+            _hasResolvedNavDest = false;
+            _consecutiveSolidOverlapTicks = 0;
+            _lastObstacleRelocationTime = Time.time;
             _isEnclosedInObstacle = false;
             ObstacleRelocationCount++;
             return true;
@@ -895,8 +973,16 @@ namespace ZSE.Game.Runtime
                 else
                 {
                     _agent.enabled = false;
-                    transform.position = worldPos;
-                    _agent.enabled = true;
+                    if (NavMesh.SamplePosition(worldPos, out NavMeshHit hit, 1.5f, NavMesh.AllAreas) &&
+                        Mathf.Abs(hit.position.y - worldPos.y) <= 1.25f)
+                    {
+                        transform.position = hit.position;
+                        _agent.enabled = true;
+                    }
+                    else
+                    {
+                        transform.position = worldPos;
+                    }
                 }
             }
             else
@@ -1526,7 +1612,9 @@ namespace ZSE.Game.Runtime
             }
 
             // Issue #129: Sample NavMesh BEFORE enabling NavMeshAgent to avoid Unity's invalid-NavMesh creation warnings.
-            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
+            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, NavMesh.AllAreas) &&
+                Mathf.Abs(hit.position.y - transform.position.y) <= 1.8f &&
+                !EnemySpawnClearance.IsStandingOnExcludedStructure(hit.position, transform, _clearanceRayBuffer))
             {
                 _agent.enabled = false;
                 transform.position = hit.position;
@@ -1604,7 +1692,8 @@ namespace ZSE.Game.Runtime
 
                 if (differsFromLast)
                 {
-                    if (NavMesh.SamplePosition(rawDest, out NavMeshHit hit, RoamNavMeshSnapRadiusMeters, NavMesh.AllAreas))
+                    if (NavMesh.SamplePosition(rawDest, out NavMeshHit hit, RoamNavMeshSnapRadiusMeters, NavMesh.AllAreas) &&
+                        !EnemySpawnClearance.IsStandingOnExcludedStructure(hit.position, transform, _clearanceRayBuffer))
                     {
                         _lastRawRoamWaypoint = rawDest;
                         _lastSnappedRoamWaypoint = hit.position;
@@ -1660,8 +1749,8 @@ namespace ZSE.Game.Runtime
             {
                 _agent.isStopped = false;
                 _agent.speed = decision.DesiredMoveSpeed;
-                var dest = new Vector3(decision.TargetDestination.X, transform.position.y, decision.TargetDestination.Z);
-                if (HorizontalDistSq(_agent.destination, dest) > 0.25f || !_agent.hasPath)
+                Vector3 dest = ResolveFloorAwareDestination(decision.TargetDestination);
+                if (HasDestinationChanged3D(_agent.destination, dest) || !_agent.hasPath)
                 {
                     _agent.SetDestination(dest);
                 }
@@ -1679,6 +1768,47 @@ namespace ZSE.Game.Runtime
                     transform.rotation = Quaternion.Slerp(transform.rotation, desired, Mathf.Clamp01(Time.deltaTime * 10f));
                 }
             }
+        }
+
+        private Vector3 ResolveFloorAwareDestination(SimVector3 rawTarget)
+        {
+            var rawDest = new Vector3(rawTarget.X, rawTarget.Y, rawTarget.Z);
+            if (_hasResolvedNavDest && !HasDestinationChanged3D(_lastRawNavDest, rawDest, 0.16f, 0.35f))
+            {
+                return _lastSnappedNavDest;
+            }
+
+            Vector3 resolved = rawDest;
+            if (NavMesh.SamplePosition(rawDest, out NavMeshHit tightHit, FloorAwareNavigationRules.DefaultFloorSampleRadiusMeters, NavMesh.AllAreas) &&
+                FloorAwareNavigationRules.IsSampledNavPointOnTargetFloor(
+                    rawTarget,
+                    new SimVector3(tightHit.position.x, tightHit.position.y, tightHit.position.z),
+                    FloorAwareNavigationRules.MaxSameFloorVerticalDeltaMeters))
+            {
+                resolved = tightHit.position;
+            }
+            else if (NavMesh.SamplePosition(rawDest, out NavMeshHit fallbackHit, FloorAwareNavigationRules.FallbackFloorSampleRadiusMeters, NavMesh.AllAreas) &&
+                     FloorAwareNavigationRules.IsSampledNavPointOnTargetFloor(
+                         rawTarget,
+                         new SimVector3(fallbackHit.position.x, fallbackHit.position.y, fallbackHit.position.z),
+                         FloorAwareNavigationRules.FallbackFloorVerticalDeltaMeters))
+            {
+                resolved = fallbackHit.position;
+            }
+
+            _hasResolvedNavDest = true;
+            _lastRawNavDest = rawDest;
+            _lastSnappedNavDest = resolved;
+            return resolved;
+        }
+
+        private static bool HasDestinationChanged3D(Vector3 currentDest, Vector3 desiredDest, float horizontalThresholdSq = 0.25f, float verticalThresholdMeters = 0.6f)
+        {
+            return FloorAwareNavigationRules.HasDestinationChanged3D(
+                new SimVector3(currentDest.x, currentDest.y, currentDest.z),
+                new SimVector3(desiredDest.x, desiredDest.y, desiredDest.z),
+                horizontalThresholdSq,
+                verticalThresholdMeters);
         }
 
         private static float HorizontalDistSq(Vector3 a, Vector3 b)

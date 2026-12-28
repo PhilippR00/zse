@@ -632,8 +632,15 @@ namespace ZSE.Game.Runtime
             RoamBehaviorConfig roamConfig,
             RaidGameCoordinator coordinator)
         {
-            if (NavMesh.SamplePosition(worldPos, out NavMeshHit navHit, 6.0f, NavMesh.AllAreas) ||
-                NavMesh.SamplePosition(worldPos, out navHit, 24.0f, NavMesh.AllAreas))
+            if (NavMesh.SamplePosition(worldPos, out NavMeshHit navHit, 6.0f, NavMesh.AllAreas) &&
+                Mathf.Abs(navHit.position.y - worldPos.y) <= 1.25f &&
+                !EnemySpawnClearance.IsStandingOnExcludedStructure(navHit.position, null, _clearanceRayBuffer))
+            {
+                worldPos = navHit.position;
+            }
+            else if (NavMesh.SamplePosition(worldPos, out navHit, 24.0f, NavMesh.AllAreas) &&
+                     Mathf.Abs(navHit.position.y - worldPos.y) <= 1.5f &&
+                     !EnemySpawnClearance.IsStandingOnExcludedStructure(navHit.position, null, _clearanceRayBuffer))
             {
                 worldPos = navHit.position;
             }
@@ -748,7 +755,8 @@ namespace ZSE.Game.Runtime
 
             float angleDeg = baseYawDegrees + ((360f * index) / Mathf.Max(1, totalCount)) + ((raidSeed & 31) * 3f);
             float rad = angleDeg * Mathf.Deg2Rad;
-            float dist = halfSpan + (index % 2 == 0 ? 3.2f : 5.6f);
+            // Issue #154: Spawn exterior outpost guards clear of the fortification strip (sandbags/jersey barrier at halfSpan + 1.4..3.2m).
+            float dist = halfSpan + (index % 2 == 0 ? 4.8f : 6.8f);
             return new Vector3(
                 ActiveOutpostCenter.x + (Mathf.Sin(rad) * dist),
                 ActiveOutpostCenter.y,
@@ -812,6 +820,7 @@ namespace ZSE.Game.Runtime
                 Renderer[] renderers = inst.GetComponentsInChildren<Renderer>(includeInactive: false);
                 ZseRenderingLayers.ApplyRendererLayerMask(renderers, ZseRenderingLayers.EnvironmentMask);
                 SeatLowestRendererAt(inst.transform, renderers, worldPos.y + 0.002f);
+                AttachCarvingNavMeshObstacleIfFortification(inst, propId);
                 return inst;
             }
 
@@ -843,7 +852,68 @@ namespace ZSE.Game.Runtime
             }
 
             ZseRenderingLayers.ApplyRendererLayerMask(root.transform, ZseRenderingLayers.EnvironmentMask);
+            AttachCarvingNavMeshObstacleIfFortification(root, propId);
             return root;
+        }
+
+        /// <summary>
+        /// Issue #154: Runtime-spawned exterior fortifications (JerseyBarrier, SandbagCluster, BurnBarrel) are placed
+        /// after NavMesh baking. Adding a stationary carving NavMeshObstacle prevents Raiders and Zombies from routing
+        /// through them and triggering obstacle-watchdog teleport loops.
+        /// </summary>
+        private static void AttachCarvingNavMeshObstacleIfFortification(GameObject propGo, string propId)
+        {
+            if (propGo == null || string.IsNullOrEmpty(propId))
+            {
+                return;
+            }
+
+            bool isExteriorFortification =
+                string.Equals(propId, RaiderOutpostPlanner.PropJerseyBarrier, StringComparison.Ordinal) ||
+                string.Equals(propId, RaiderOutpostPlanner.PropSandbagCluster, StringComparison.Ordinal) ||
+                string.Equals(propId, RaiderOutpostPlanner.PropBurnBarrel, StringComparison.Ordinal);
+            if (!isExteriorFortification || propGo.GetComponent<NavMeshObstacle>() != null)
+            {
+                return;
+            }
+
+            Collider col = propGo.GetComponentInChildren<Collider>(includeInactive: false);
+            if (col == null || col.isTrigger)
+            {
+                return;
+            }
+
+            NavMeshObstacle obstacle = propGo.AddComponent<NavMeshObstacle>();
+            if (col is CapsuleCollider cap && col.transform == propGo.transform)
+            {
+                obstacle.shape = NavMeshObstacleShape.Capsule;
+                obstacle.center = cap.center;
+                obstacle.radius = cap.radius;
+                obstacle.height = cap.height;
+            }
+            else if (col is BoxCollider box && col.transform == propGo.transform)
+            {
+                obstacle.shape = NavMeshObstacleShape.Box;
+                obstacle.center = box.center;
+                obstacle.size = box.size;
+            }
+            else
+            {
+                Bounds wb = col.bounds;
+                Vector3 localCenter = propGo.transform.InverseTransformPoint(wb.center);
+                Vector3 localSize = new Vector3(
+                    Mathf.Max(0.3f, wb.size.x),
+                    Mathf.Max(0.4f, wb.size.y),
+                    Mathf.Max(0.3f, wb.size.z));
+                obstacle.shape = NavMeshObstacleShape.Box;
+                obstacle.center = localCenter;
+                obstacle.size = localSize;
+            }
+
+            obstacle.carveOnlyStationary = true;
+            obstacle.carvingMoveThreshold = 0.1f;
+            obstacle.carvingTimeToStationary = 0.1f;
+            obstacle.carving = true;
         }
 
         private void BuildFallbackChest(Transform parent)

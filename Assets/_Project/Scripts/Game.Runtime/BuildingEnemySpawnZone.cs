@@ -57,6 +57,7 @@ namespace ZSE.Game.Runtime
 
         private readonly List<ZombieEnemyController> _spawned = new List<ZombieEnemyController>();
         private readonly Collider[] _overlapBuffer = new Collider[16];
+        private readonly RaycastHit[] _clearanceRayBuffer = new RaycastHit[8];
         private readonly List<Collider> _furnitureColliderCache = new List<Collider>(64);
         private readonly List<RoomSpawnZoneSpec> _filteredSimZonesBuffer = new List<RoomSpawnZoneSpec>(16);
         private readonly List<string> _validZoneIdsBuffer = new List<string>(16);
@@ -470,6 +471,12 @@ namespace ZSE.Game.Runtime
 
             // BUG-029: Reject elevated NavMesh points on beds, tables, desks, counters, or crates.
             if (Mathf.Abs(navHit.position.y - roomFloorY) > MaxFloorHeightDeltaMeters)
+            {
+                return false;
+            }
+
+            // Issue #164: Never allow building spawns on excluded industrial basin structures.
+            if (EnemySpawnClearance.IsStandingOnExcludedStructure(navHit.position, transform, _clearanceRayBuffer))
             {
                 return false;
             }
