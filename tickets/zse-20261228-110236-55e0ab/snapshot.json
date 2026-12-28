@@ -1,0 +1,301 @@
+{
+  "ticketId": "zse-20261228-110236-55e0ab",
+  "capturedAtUtc": "2026-12-28T11:02:36Z",
+  "appVersion": "0.8.0",
+  "unityVersion": "6000.7.0f1",
+  "platform": "WindowsPlayer",
+  "screenWidth": 1920,
+  "screenHeight": 1080,
+  "displayMode": "FullScreenWindow",
+  "currentFps": 144.142,
+  "timeScale": 1,
+  "uptimeSeconds": 279.181,
+  "sceneName": "Map03_Klaerwerk",
+  "gameLoopPhase": "InRaid",
+  "activeScreen": "Raid",
+  "activeHubTab": "",
+  "activeModals": "None",
+  "cursorLockState": "Locked",
+  "cursorVisible": false,
+  "profileName": "Drakton",
+  "credits": 587,
+  "xp": 33042,
+  "raidsPlayed": 34,
+  "extractions": 27,
+  "deaths": 7,
+  "isInfectedInHub": false,
+  "selectedSectorId": "sector_03_klaerwerk",
+  "selectedSectorName": "Klärwerk & Kleingärten",
+  "selectedTimeOfDay": "LateAutumnDay",
+  "stashItemCount": 20,
+  "bunkerSummary": "WB L2 · Med L1 · Garage L0 · Vehicle:Nein · Crew:1",
+  "isInRaid": true,
+  "isNight": false,
+  "flashlightOn": false,
+  "flashlightBatteryPct": 100,
+  "raidElapsedSeconds": 8.46,
+  "raidRemainingSeconds": 1791.54,
+  "raidKills": 0,
+  "bitesReceived": 0,
+  "raiderHitsReceived": 0,
+  "isSpectating": false,
+  "activeToast": "",
+  "hasPlayerTransform": true,
+  "playerPosition": { "x": 82.368, "y": 14.933, "z": 353.559 },
+  "playerYawDegrees": 5.058,
+  "playerPitchDegrees": -0.389,
+  "playerGrounded": true,
+  "playerSprinting": false,
+  "playerMoveSpeedMultiplier": 1,
+  "hp": 100,
+  "maxHp": 100,
+  "moveStamina": 100,
+  "maxMoveStamina": 100,
+  "combatStamina": 100,
+  "maxCombatStamina": 100,
+  "hungerPct": 99.535,
+  "thirstPct": 99.366,
+  "isBleeding": false,
+  "isInfected": false,
+  "infectionRemainingSeconds": 0,
+  "carryWeightKg": 12.658,
+  "maxWeightKg": 38,
+  "encumbranceTier": "Light",
+  "backpackItemCount": 2,
+  "secureItemCount": 1,
+  "activeWeaponSlot": "Firearm",
+  "activeWeaponId": "gun_carbine_556",
+  "activeWeaponName": "5.56 Karabiner",
+  "ammoInMag": 32,
+  "ammoReserve": 4,
+  "activeWeaponMods": "Suppressor, Optic, ExtendedMagazine, VerticalGrip, TacticalStock",
+  "currentNoiseMeters": 0,
+  "isReloading": false,
+  "isAiming": true,
+  "zombiesTotal": 52,
+  "zombiesAlive": 52,
+  "zombiesActive": 52,
+  "raidersTotal": 5,
+  "raidersAlive": 5,
+  "lootContainersTotal": 95,
+  "lootContainersOpened": 0,
+  "dynamicDropsCount": 0,
+  "nearestEnemies": [
+    {
+      "name": "Walkable_kw_d_nw1_DynWalker_01",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 27.795,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 78.006, "y": 14.975, "z": 381.009 },
+      "isActive": true
+    },
+    {
+      "name": "Walkable_kw_res_nw1_DynWalker_02",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 32.113,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 97.162, "y": 14.575, "z": 382.059 },
+      "isActive": true
+    },
+    {
+      "name": "Walkable_kw_res_nw1_DynWalker_03",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 32.352,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 101.007, "y": 14.575, "z": 379.999 },
+      "isActive": true
+    },
+    {
+      "name": "Pool_Zombie_Walker_MaleB_20018",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 33.206,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 109.405, "y": 12.512, "z": 334.434 },
+      "isActive": true
+    },
+    {
+      "name": "Walkable_kw_res_nw1_DynWalker_01",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 34.878,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 105.058, "y": 14.575, "z": 380.044 },
+      "isActive": true
+    },
+    {
+      "name": "building_gaertnerei_DynRunner_01",
+      "kind": "Zombie:Runner",
+      "state": "IdlePatrol",
+      "distanceMeters": 44.788,
+      "hp": 55,
+      "maxHp": 55,
+      "position": { "x": 110.562, "y": 11.895, "z": 318.891 },
+      "isActive": true
+    },
+    {
+      "name": "Pool_Zombie_Walker_MaleB_20008",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 45.197,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 70.41, "y": 15.317, "z": 397.144 },
+      "isActive": true
+    },
+    {
+      "name": "building_gaertnerei_DynWalker_02",
+      "kind": "Zombie:Walker",
+      "state": "IdlePatrol",
+      "distanceMeters": 48.136,
+      "hp": 95,
+      "maxHp": 95,
+      "position": { "x": 116.778, "y": 11.895, "z": 320.036 },
+      "isActive": true
+    }
+  ],
+  "extractionZones": [
+    {
+      "name": "Klärbecken-Sirene (Laut)",
+      "kind": "LoudEarly",
+      "state": "Idle",
+      "distanceMeters": 265.168,
+      "hp": 0,
+      "maxHp": 0,
+      "position": { "x": 345, "y": 11.718, "z": 390 },
+      "isActive": true
+    },
+    {
+      "name": "Schleusenbrücke (Laut)",
+      "kind": "LoudEarly",
+      "state": "Idle",
+      "distanceMeters": 406.205,
+      "hp": 0,
+      "maxHp": 0,
+      "position": { "x": 468, "y": 10.551, "z": 226 },
+      "isActive": true
+    },
+    {
+      "name": "Uferpfad Süd (Ruhig)",
+      "kind": "QuietEdge",
+      "state": "Idle",
+      "distanceMeters": 439.654,
+      "hp": 0,
+      "maxHp": 0,
+      "position": { "x": 406, "y": 10.884, "z": 56 },
+      "isActive": true
+    },
+    {
+      "name": "Ostufer-Steg Nord (Ruhig)",
+      "kind": "QuietEdge",
+      "state": "Idle",
+      "distanceMeters": 479.325,
+      "hp": 0,
+      "maxHp": 0,
+      "position": { "x": 534, "y": 8.636, "z": 514 },
+      "isActive": true
+    }
+  ],
+  "isCoopSession": false,
+  "isNetworkListening": false,
+  "isAuthorityHost": true,
+  "coopTransportMode": "SteamP2pLobby",
+  "steamInitialized": true,
+  "coopLobbyStatus": "Solo-Modus aktiv. Starte eine Freunde-Lobby oder tritt per Steam / IP bei.",
+  "squadMembers": [
+    {
+      "clientId": "0",
+      "name": "Drakton",
+      "lifeState": "Alive",
+      "hp": 100,
+      "position": { "x": 82.368, "y": 13.853, "z": 353.559 },
+      "isHost": true,
+      "isLocal": true
+    }
+  ],
+  "totalLogCount": 12,
+  "totalWarningCount": 12,
+  "totalErrorCount": 0,
+  "recentLogs": [
+    {
+      "timestampUtc": "11:02:26.767",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "11:02:26.768",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "11:02:26.768",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "11:02:26.768",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "11:02:26.768",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "11:02:26.768",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "11:02:26.768",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "11:02:26.768",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "11:02:26.768",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "11:02:26.768",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "11:02:26.768",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    },
+    {
+      "timestampUtc": "11:02:26.768",
+      "level": "Warning",
+      "message": "Failed to create agent because there is no valid NavMesh",
+      "stackTrace": ""
+    }
+  ]
+}
