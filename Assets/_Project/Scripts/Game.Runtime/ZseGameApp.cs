@@ -607,6 +607,128 @@ namespace ZSE.Game.Runtime
             return result;
         }
 
+        public WeaponModdingActionResult TryAttachModToInstance(HubWeaponTarget target, string modItemId)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null)
+            {
+                return new WeaponModdingActionResult(
+                    false,
+                    WeaponModFailureReason.InvalidSessionOrPhase,
+                    "Modding ist nur im Bunker-Hub verfügbar.",
+                    string.Empty,
+                    WeaponAttachmentFlags.None);
+            }
+
+            WeaponModdingActionResult result = _session.TryAttachModToInstance(target, modItemId);
+            if (result.Succeeded)
+            {
+                ReconcileSelectedLoadoutWithProfile();
+                SyncActiveProfileFromSessionAndSave("MOD MONTIERT");
+                _coopSession?.SyncLocalProfileToLobby();
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public WeaponModdingActionResult TryDetachModFromInstance(HubWeaponTarget target, WeaponAttachmentFlags flag)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null)
+            {
+                return new WeaponModdingActionResult(
+                    false,
+                    WeaponModFailureReason.InvalidSessionOrPhase,
+                    "Modding ist nur im Bunker-Hub verfügbar.",
+                    string.Empty,
+                    WeaponAttachmentFlags.None);
+            }
+
+            WeaponModdingActionResult result = _session.TryDetachModFromInstance(target, flag);
+            if (result.Succeeded)
+            {
+                ReconcileSelectedLoadoutWithProfile();
+                SyncActiveProfileFromSessionAndSave("MOD ENTFERNT");
+                _coopSession?.SyncLocalProfileToLobby();
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public WeaponModdingActionResult TryDetachAllModsFromInstance(HubWeaponTarget target)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null)
+            {
+                return new WeaponModdingActionResult(
+                    false,
+                    WeaponModFailureReason.InvalidSessionOrPhase,
+                    "Modding ist nur im Bunker-Hub verfügbar.",
+                    string.Empty,
+                    WeaponAttachmentFlags.None);
+            }
+
+            WeaponModdingActionResult result = _session.TryDetachAllModsFromInstance(target);
+            if (result.Succeeded)
+            {
+                ReconcileSelectedLoadoutWithProfile();
+                SyncActiveProfileFromSessionAndSave("ALLE MODS ENTFERNT");
+                _coopSession?.SyncLocalProfileToLobby();
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public WeaponModdingActionResult TrySelectWeaponInstanceInSlot(int slotIndex, string stashInstanceId)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null || _session.Profile == null)
+            {
+                return new WeaponModdingActionResult(
+                    false,
+                    WeaponModFailureReason.InvalidSessionOrPhase,
+                    "Waffenwahl nur im Bunker-Hub möglich.",
+                    string.Empty,
+                    WeaponAttachmentFlags.None);
+            }
+
+            WeaponModdingActionResult result = _session.TrySelectWeaponInstanceInSlot(slotIndex, stashInstanceId);
+            if (result.Succeeded)
+            {
+                PlayerProfileState p = _session.Profile;
+                string activeAmmoId = p.SelectedAmmoItemId;
+                int availAmmo = !string.IsNullOrWhiteSpace(activeAmmoId) ? p.Stash.GetCount(activeAmmoId) : 0;
+                int clampedAmmo = p.HasPackedHubLoadoutItems
+                    ? 0
+                    : Math.Clamp(_selectedLoadout.AmmoCount, 0, availAmmo);
+                bool takeSlot1 = slotIndex == 0
+                    ? true
+                    : (_selectedLoadout.TakeSlot1 && !string.IsNullOrWhiteSpace(p.SelectedSlot1WeaponId));
+                bool takeSlot2 = slotIndex == 1
+                    ? true
+                    : (_selectedLoadout.TakeSlot2 && !string.IsNullOrWhiteSpace(p.SelectedSlot2WeaponId));
+
+                _selectedLoadout = BuildCurrentLoadoutSelectionForSlots(
+                    takeSlot1,
+                    takeSlot2,
+                    clampedAmmo,
+                    _selectedLoadout.PutAntidoteInSecureContainer,
+                    _selectedLoadout.BandageCount,
+                    _selectedLoadout.MedkitCount,
+                    _selectedLoadout.FoodCount,
+                    _selectedLoadout.WaterCount);
+
+                SyncActiveProfileFromSessionAndSave("WAFFE GEWECHSELT");
+                _coopSession?.SyncLocalProfileToLobby();
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
         public bool SelectSector(string sectorId)
         {
             InitializeIfNeeded();
@@ -709,6 +831,35 @@ namespace ZSE.Game.Runtime
             if (result.Succeeded)
             {
                 // Issue #1: Immediately refresh _selectedLoadout if an equipped weapon was sold & cleared.
+                ReconcileSelectedLoadoutWithProfile();
+                SyncActiveProfileFromSessionAndSave(result.RepLeveledUp ? "RUF-AUFSTIEG GESPEICHERT" : "VERKAUF GESPEICHERT");
+                _coopSession?.SyncLocalProfileToLobby();
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public TradeTransactionResult TrySellStashInstanceToTrader(string traderId, string stashInstanceId)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null || _session.Profile == null)
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.InvalidProfile,
+                    traderId, string.Empty, 0, 0, 1, 1, "Handel nur im Bunker-Hub möglich.");
+            }
+
+            TradeTransactionResult result = TraderService.TrySellStashInstance(
+                _session.Profile,
+                traderId,
+                stashInstanceId,
+                _traderCatalog,
+                _itemsConfig,
+                CurrentProgressionModifiers,
+                _weaponCatalog);
+
+            if (result.Succeeded)
+            {
                 ReconcileSelectedLoadoutWithProfile();
                 SyncActiveProfileFromSessionAndSave(result.RepLeveledUp ? "RUF-AUFSTIEG GESPEICHERT" : "VERKAUF GESPEICHERT");
                 _coopSession?.SyncLocalProfileToLobby();

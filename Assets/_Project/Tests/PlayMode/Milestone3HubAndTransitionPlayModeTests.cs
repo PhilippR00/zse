@@ -207,7 +207,7 @@ namespace ZSE.Tests.PlayMode
             yield return null;
             Assert.That(app.ActiveProfile.ProfileId, Is.EqualTo(viktorId));
 
-            // 2. Enter Bunker Hub -> Verify all 8 tabs switch cleanly
+            // 2. Enter Bunker Hub -> Verify all 9 tabs switch cleanly
             ClickButton(enterHubBtn);
             yield return null;
             Assert.That(ui.IsHubVisible, Is.True, "Hub shell should be visible after entering bunker.");
@@ -216,6 +216,7 @@ namespace ZSE.Tests.PlayMode
             {
                 ("tab-deploy", HubBunkerTab.Deploy),
                 ("tab-loadout", HubBunkerTab.Loadout),
+                ("tab-modding", HubBunkerTab.Modding),
                 ("tab-bunker", HubBunkerTab.Bunker),
                 ("tab-crew", HubBunkerTab.Crew),
                 ("tab-traders", HubBunkerTab.Traders),

@@ -56,6 +56,164 @@ namespace ZSE.Core.Simulation
         SecureItem = 2
     }
 
+    public enum HubWeaponTargetKind
+    {
+        Stash = 0,
+        LoadoutBackpack = 1,
+        LoadoutSecure = 2
+    }
+
+    public readonly struct HubWeaponTarget : IEquatable<HubWeaponTarget>
+    {
+        public HubWeaponTargetKind Kind { get; }
+        public string InstanceId { get; }
+        public bool IsValid =>
+            !string.IsNullOrWhiteSpace(InstanceId) &&
+            (Kind == HubWeaponTargetKind.Stash ||
+             Kind == HubWeaponTargetKind.LoadoutBackpack ||
+             Kind == HubWeaponTargetKind.LoadoutSecure);
+
+        public HubWeaponTarget(HubWeaponTargetKind kind, string instanceId)
+        {
+            Kind = kind;
+            InstanceId = string.IsNullOrWhiteSpace(instanceId) ? string.Empty : instanceId.Trim();
+        }
+
+        public static HubWeaponTarget ForStash(string instanceId) =>
+            new HubWeaponTarget(HubWeaponTargetKind.Stash, instanceId);
+
+        public static HubWeaponTarget ForBackpack(string instanceId) =>
+            new HubWeaponTarget(HubWeaponTargetKind.LoadoutBackpack, instanceId);
+
+        public static HubWeaponTarget ForSecure(string instanceId) =>
+            new HubWeaponTarget(HubWeaponTargetKind.LoadoutSecure, instanceId);
+
+        public bool Equals(HubWeaponTarget other) =>
+            Kind == other.Kind && string.Equals(InstanceId, other.InstanceId, StringComparison.Ordinal);
+
+        public override bool Equals(object obj) => obj is HubWeaponTarget other && Equals(other);
+
+        public override int GetHashCode() => HashCode.Combine(Kind, InstanceId);
+
+        public override string ToString() =>
+            string.Format(CultureInfo.InvariantCulture, "{0}:{1}", Kind, InstanceId);
+    }
+
+    public readonly struct WeaponModdingPreviewResult
+    {
+        public WeaponStatsSnapshot CurrentStats { get; }
+        public WeaponStatsSnapshot PreviewStats { get; }
+        public WeaponAttachmentFlags CurrentAttachments { get; }
+        public WeaponAttachmentFlags PreviewAttachments { get; }
+        public WeaponAttachmentFlags ReplacedFlag { get; }
+        public bool HasChanges { get; }
+
+        public WeaponModdingPreviewResult(
+            WeaponStatsSnapshot currentStats,
+            WeaponStatsSnapshot previewStats,
+            WeaponAttachmentFlags currentAttachments,
+            WeaponAttachmentFlags previewAttachments,
+            WeaponAttachmentFlags replacedFlag,
+            bool hasChanges)
+        {
+            CurrentStats = currentStats;
+            PreviewStats = previewStats;
+            CurrentAttachments = currentAttachments;
+            PreviewAttachments = previewAttachments;
+            ReplacedFlag = replacedFlag;
+            HasChanges = hasChanges;
+        }
+    }
+
+    public static class WeaponModdingPreview
+    {
+        public static WeaponModdingPreviewResult ComputePreview(
+            WeaponCatalogConfig catalog,
+            string weaponId,
+            WeaponAttachmentFlags currentFlags,
+            WeaponAttachmentFlags candidateFlag,
+            bool isDetach)
+        {
+            WeaponCatalogConfig effectiveCatalog = catalog ?? WeaponCatalogConfig.Default();
+            WeaponAttachmentFlags sanitizedCurrent = effectiveCatalog.SanitizeAttachmentsForWeapon(weaponId, currentFlags);
+            WeaponStatsSnapshot currentStats = effectiveCatalog.BuildWeaponStatsSnapshot(weaponId, sanitizedCurrent);
+
+            if (string.IsNullOrWhiteSpace(weaponId) ||
+                !effectiveCatalog.TryGetWeapon(weaponId.Trim(), out WeaponDefinition weapon) ||
+                weapon.Slot != ActiveWeaponSlot.Firearm ||
+                candidateFlag == WeaponAttachmentFlags.None ||
+                !WeaponModdingService.IsSingleFlag(candidateFlag) ||
+                !weapon.SupportsAttachment(candidateFlag))
+            {
+                return new WeaponModdingPreviewResult(
+                    currentStats,
+                    currentStats,
+                    sanitizedCurrent,
+                    sanitizedCurrent,
+                    WeaponAttachmentFlags.None,
+                    hasChanges: false);
+            }
+
+            if (isDetach)
+            {
+                if ((sanitizedCurrent & candidateFlag) == 0)
+                {
+                    return new WeaponModdingPreviewResult(
+                        currentStats,
+                        currentStats,
+                        sanitizedCurrent,
+                        sanitizedCurrent,
+                        WeaponAttachmentFlags.None,
+                        hasChanges: false);
+                }
+
+                WeaponAttachmentFlags detachedFlags = sanitizedCurrent & ~candidateFlag;
+                WeaponStatsSnapshot detachedStats = effectiveCatalog.BuildWeaponStatsSnapshot(weapon.WeaponId, detachedFlags);
+                return new WeaponModdingPreviewResult(
+                    currentStats,
+                    detachedStats,
+                    sanitizedCurrent,
+                    detachedFlags,
+                    WeaponAttachmentFlags.None,
+                    hasChanges: true);
+            }
+
+            if ((sanitizedCurrent & candidateFlag) != 0)
+            {
+                return new WeaponModdingPreviewResult(
+                    currentStats,
+                    currentStats,
+                    sanitizedCurrent,
+                    sanitizedCurrent,
+                    WeaponAttachmentFlags.None,
+                    hasChanges: false);
+            }
+
+            WeaponModSlot modSlot = effectiveCatalog.TryGetAttachmentByFlag(candidateFlag, out WeaponAttachmentDefinition candidateAtt)
+                ? candidateAtt.ModSlot
+                : WeaponModSlot.None;
+            WeaponAttachmentFlags replacedFlag = modSlot != WeaponModSlot.None
+                ? effectiveCatalog.GetMountedFlagInSlot(sanitizedCurrent, modSlot)
+                : WeaponAttachmentFlags.None;
+            if (replacedFlag == candidateFlag)
+            {
+                replacedFlag = WeaponAttachmentFlags.None;
+            }
+
+            WeaponAttachmentFlags attachedFlags = replacedFlag != WeaponAttachmentFlags.None
+                ? ((sanitizedCurrent & ~replacedFlag) | candidateFlag)
+                : (sanitizedCurrent | candidateFlag);
+            WeaponStatsSnapshot attachedStats = effectiveCatalog.BuildWeaponStatsSnapshot(weapon.WeaponId, attachedFlags);
+            return new WeaponModdingPreviewResult(
+                currentStats,
+                attachedStats,
+                sanitizedCurrent,
+                attachedFlags,
+                replacedFlag,
+                hasChanges: true);
+        }
+    }
+
     [Serializable]
     public sealed class WeaponDefinitionData
     {
@@ -2179,6 +2337,403 @@ namespace ZSE.Core.Simulation
                 new[] { att.ItemId });
         }
 
+        public static WeaponModdingActionResult TryAttachModToInstance(
+            HubRaidSession session,
+            HubWeaponTarget target,
+            string modItemId,
+            WeaponCatalogConfig weaponCatalogOverride = null)
+        {
+            if (session == null || session.Phase != GameLoopPhase.Hub)
+            {
+                return Fail(WeaponModFailureReason.InvalidSessionOrPhase, "Modding ist nur im Bunker-Hub verfügbar.");
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            PlayerProfileState profile = session.Profile;
+            profile.ReconcileStashGridWithLegacyContainer();
+
+            if (!TryResolveHubTargetWeapon(
+                    profile,
+                    catalog,
+                    target,
+                    out GridItemPlacement placement,
+                    out WeaponDefinition weapon,
+                    out WeaponModFailureReason resolveErr,
+                    out string resolveMsg))
+            {
+                return Fail(resolveErr, resolveMsg);
+            }
+
+            WeaponAttachmentFlags currentAtt = placement.Attachments;
+            if (string.IsNullOrWhiteSpace(modItemId) ||
+                !catalog.TryGetAttachmentByItemId(modItemId.Trim(), out WeaponAttachmentDefinition att))
+            {
+                return Fail(WeaponModFailureReason.UnknownModItem, "Unbekanntes Waffen-Attachment.", weapon.WeaponId, currentAtt);
+            }
+
+            if (!weapon.SupportsAttachment(att.Flag))
+            {
+                return Fail(
+                    WeaponModFailureReason.ModIncompatibleWithWeapon,
+                    string.Format(CultureInfo.InvariantCulture, "{0} ist mit {1} nicht kompatibel.", att.DisplayName, weapon.DisplayName),
+                    weapon.WeaponId,
+                    currentAtt);
+            }
+
+            if ((currentAtt & att.Flag) != 0)
+            {
+                return Fail(
+                    WeaponModFailureReason.ModAlreadyAttached,
+                    string.Format(CultureInfo.InvariantCulture, "{0} ist bereits montiert.", att.DisplayName),
+                    weapon.WeaponId,
+                    currentAtt);
+            }
+
+            WeaponAttachmentFlags existingFlag = att.ModSlot != WeaponModSlot.None
+                ? catalog.GetMountedFlagInSlot(currentAtt, att.ModSlot)
+                : WeaponAttachmentFlags.None;
+            WeaponAttachmentDefinition existingAtt = null;
+            if (existingFlag != WeaponAttachmentFlags.None && existingFlag != att.Flag)
+            {
+                catalog.TryGetAttachmentByFlag(existingFlag, out existingAtt);
+            }
+
+            if (profile.Stash.GetCount(att.ItemId) <= 0 || !profile.TryRemoveFromStash(att.ItemId, 1))
+            {
+                return Fail(
+                    WeaponModFailureReason.ModNotOwnedInStash,
+                    string.Format(CultureInfo.InvariantCulture, "{0} nicht im Stash vorhanden.", att.DisplayName),
+                    weapon.WeaponId,
+                    currentAtt);
+            }
+
+            if (existingAtt != null)
+            {
+                if (!profile.TryAddToStashAtomic(existingAtt.ItemId, 1))
+                {
+                    if (!profile.TryAddToStashAtomic(att.ItemId, 1))
+                    {
+                        profile.AddToStash(att.ItemId, 1);
+                    }
+
+                    return Fail(
+                        WeaponModFailureReason.StashGridFull,
+                        string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für {0} (1×1) beim Tausch.", existingAtt.DisplayName),
+                        weapon.WeaponId,
+                        currentAtt);
+                }
+
+                WeaponAttachmentFlags swapped = (currentAtt & ~existingFlag) | att.Flag;
+                placement.Attachments = swapped;
+                if (target.Kind == HubWeaponTargetKind.Stash)
+                {
+                    profile.SyncEquippedAttachmentsForStashInstance(placement.InstanceId, swapped);
+                }
+
+                return new WeaponModdingActionResult(
+                    succeeded: true,
+                    WeaponModFailureReason.None,
+                    string.Format(CultureInfo.InvariantCulture, "{0} durch {1} an {2} ersetzt.", existingAtt.DisplayName, att.DisplayName, weapon.DisplayName),
+                    weapon.WeaponId,
+                    swapped,
+                    new[] { existingAtt.ItemId });
+            }
+
+            WeaponAttachmentFlags updated = currentAtt | att.Flag;
+            placement.Attachments = updated;
+            if (target.Kind == HubWeaponTargetKind.Stash)
+            {
+                profile.SyncEquippedAttachmentsForStashInstance(placement.InstanceId, updated);
+            }
+
+            return new WeaponModdingActionResult(
+                succeeded: true,
+                WeaponModFailureReason.None,
+                string.Format(CultureInfo.InvariantCulture, "{0} an {1} montiert.", att.DisplayName, weapon.DisplayName),
+                weapon.WeaponId,
+                updated);
+        }
+
+        public static WeaponModdingActionResult TryDetachModFromInstance(
+            HubRaidSession session,
+            HubWeaponTarget target,
+            WeaponAttachmentFlags flag,
+            WeaponCatalogConfig weaponCatalogOverride = null)
+        {
+            if (session == null || session.Phase != GameLoopPhase.Hub)
+            {
+                return Fail(WeaponModFailureReason.InvalidSessionOrPhase, "Modding ist nur im Bunker-Hub verfügbar.");
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            PlayerProfileState profile = session.Profile;
+            profile.ReconcileStashGridWithLegacyContainer();
+
+            if (!TryResolveHubTargetWeapon(
+                    profile,
+                    catalog,
+                    target,
+                    out GridItemPlacement placement,
+                    out WeaponDefinition weapon,
+                    out WeaponModFailureReason resolveErr,
+                    out string resolveMsg))
+            {
+                return Fail(resolveErr, resolveMsg);
+            }
+
+            WeaponAttachmentFlags currentAtt = placement.Attachments;
+            if (flag == WeaponAttachmentFlags.None || !IsSingleFlag(flag) ||
+                !catalog.TryGetAttachmentByFlag(flag, out WeaponAttachmentDefinition att))
+            {
+                return Fail(WeaponModFailureReason.UnknownModItem, "Ungültiger Attachment-Slot.", weapon.WeaponId, currentAtt);
+            }
+
+            if ((currentAtt & flag) == 0)
+            {
+                return Fail(
+                    WeaponModFailureReason.ModNotAttached,
+                    string.Format(CultureInfo.InvariantCulture, "{0} ist aktuell nicht montiert.", att.DisplayName),
+                    weapon.WeaponId,
+                    currentAtt);
+            }
+
+            if (!profile.TryAddToStashAtomic(att.ItemId, 1))
+            {
+                return Fail(
+                    WeaponModFailureReason.StashGridFull,
+                    string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für {0} (1×1).", att.DisplayName),
+                    weapon.WeaponId,
+                    currentAtt);
+            }
+
+            WeaponAttachmentFlags updated = currentAtt & ~flag;
+            placement.Attachments = updated;
+            if (target.Kind == HubWeaponTargetKind.Stash)
+            {
+                profile.SyncEquippedAttachmentsForStashInstance(placement.InstanceId, updated);
+            }
+
+            return new WeaponModdingActionResult(
+                succeeded: true,
+                WeaponModFailureReason.None,
+                string.Format(CultureInfo.InvariantCulture, "{0} abmontiert und ins Stash gelegt.", att.DisplayName),
+                weapon.WeaponId,
+                updated,
+                new[] { att.ItemId });
+        }
+
+        public static WeaponModdingActionResult TryDetachAllModsFromInstance(
+            HubRaidSession session,
+            HubWeaponTarget target,
+            WeaponCatalogConfig weaponCatalogOverride = null)
+        {
+            if (session == null || session.Phase != GameLoopPhase.Hub)
+            {
+                return Fail(WeaponModFailureReason.InvalidSessionOrPhase, "Modding ist nur im Bunker-Hub verfügbar.");
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            PlayerProfileState profile = session.Profile;
+            profile.ReconcileStashGridWithLegacyContainer();
+
+            if (!TryResolveHubTargetWeapon(
+                    profile,
+                    catalog,
+                    target,
+                    out GridItemPlacement placement,
+                    out WeaponDefinition weapon,
+                    out WeaponModFailureReason resolveErr,
+                    out string resolveMsg))
+            {
+                return Fail(resolveErr, resolveMsg);
+            }
+
+            WeaponAttachmentFlags currentAtt = placement.Attachments;
+            if (currentAtt == WeaponAttachmentFlags.None)
+            {
+                return Fail(
+                    WeaponModFailureReason.ModNotAttached,
+                    string.Format(CultureInfo.InvariantCulture, "An {0} sind aktuell keine Mods montiert.", weapon.DisplayName),
+                    weapon.WeaponId,
+                    currentAtt);
+            }
+
+            List<string> modItemIds = catalog.ExpandAttachmentItemIds(currentAtt);
+            if (modItemIds.Count == 0)
+            {
+                return Fail(
+                    WeaponModFailureReason.ModNotAttached,
+                    string.Format(CultureInfo.InvariantCulture, "An {0} sind aktuell keine Mods montiert.", weapon.DisplayName),
+                    weapon.WeaponId,
+                    currentAtt);
+            }
+
+            var modStacks = new List<ItemStack>(modItemIds.Count);
+            for (int i = 0; i < modItemIds.Count; i++)
+            {
+                modStacks.Add(new ItemStack(modItemIds[i], 1));
+            }
+
+            if (!profile.StashGrid.CanAutoAddBatch(modStacks, session.Config))
+            {
+                return Fail(
+                    WeaponModFailureReason.StashGridFull,
+                    string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für alle {0} montierten Mods.", modItemIds.Count),
+                    weapon.WeaponId,
+                    currentAtt);
+            }
+
+            var addedModIds = new List<string>(modItemIds.Count);
+            for (int i = 0; i < modItemIds.Count; i++)
+            {
+                if (!profile.TryAddToStashAtomic(modItemIds[i], 1))
+                {
+                    for (int k = addedModIds.Count - 1; k >= 0; k--)
+                    {
+                        profile.TryRemoveFromStash(addedModIds[k], 1);
+                    }
+
+                    return Fail(
+                        WeaponModFailureReason.StashGridFull,
+                        string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für alle {0} montierten Mods.", modItemIds.Count),
+                        weapon.WeaponId,
+                        currentAtt);
+                }
+
+                addedModIds.Add(modItemIds[i]);
+            }
+
+            placement.Attachments = WeaponAttachmentFlags.None;
+            if (target.Kind == HubWeaponTargetKind.Stash)
+            {
+                profile.SyncEquippedAttachmentsForStashInstance(placement.InstanceId, WeaponAttachmentFlags.None);
+            }
+
+            return new WeaponModdingActionResult(
+                succeeded: true,
+                WeaponModFailureReason.None,
+                string.Format(CultureInfo.InvariantCulture, "{0} Mod(s) von {1} abmontiert und ins Stash gelegt.", modItemIds.Count, weapon.DisplayName),
+                weapon.WeaponId,
+                WeaponAttachmentFlags.None,
+                modItemIds);
+        }
+
+        public static WeaponModdingActionResult TrySelectWeaponInstanceInSlot(
+            HubRaidSession session,
+            int slotIndex,
+            string stashInstanceId,
+            WeaponCatalogConfig weaponCatalogOverride = null)
+        {
+            if (session == null || session.Phase != GameLoopPhase.Hub)
+            {
+                return Fail(WeaponModFailureReason.InvalidSessionOrPhase, "Waffenwahl ist nur im Bunker-Hub verfügbar.");
+            }
+
+            if (slotIndex != 0 && slotIndex != 1)
+            {
+                return Fail(WeaponModFailureReason.InvalidWeaponSlot, "Nur Waffenslot 1 oder 2 wählbar.");
+            }
+
+            if (string.IsNullOrWhiteSpace(stashInstanceId))
+            {
+                return Fail(WeaponModFailureReason.WeaponNotOwnedInStash, "Ungültige Waffen-Instanz.");
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            PlayerProfileState profile = session.Profile;
+            profile.ReconcileStashGridWithLegacyContainer();
+
+            GridItemPlacement placement = profile.StashGrid.FindByInstanceId(stashInstanceId.Trim());
+            if (placement == null || placement.Quantity <= 0)
+            {
+                return Fail(WeaponModFailureReason.WeaponNotOwnedInStash, "Waffen-Instanz nicht im Lager gefunden.");
+            }
+
+            if (!catalog.TryGetWeapon(placement.ItemId, out WeaponDefinition targetWeapon))
+            {
+                return Fail(WeaponModFailureReason.UnknownWeapon, "Ausgewählter Gegenstand ist keine ausrüstbare Waffe.", placement.ItemId, profile.GetEquippedAttachmentsInSlot(slotIndex));
+            }
+
+            bool ok = profile.TrySelectWeaponInstanceInSlot(slotIndex, placement.InstanceId, catalog, out string msg);
+            return new WeaponModdingActionResult(
+                ok,
+                ok ? WeaponModFailureReason.None : WeaponModFailureReason.WeaponNotOwnedInStash,
+                msg,
+                targetWeapon.WeaponId,
+                profile.GetEquippedAttachmentsInSlot(slotIndex));
+        }
+
+        private static bool TryResolveHubTargetWeapon(
+            PlayerProfileState profile,
+            WeaponCatalogConfig catalog,
+            HubWeaponTarget target,
+            out GridItemPlacement placement,
+            out WeaponDefinition weapon,
+            out WeaponModFailureReason failureReason,
+            out string failureMessageDe)
+        {
+            placement = null;
+            weapon = null;
+            failureReason = WeaponModFailureReason.None;
+            failureMessageDe = string.Empty;
+
+            if (profile == null)
+            {
+                failureReason = WeaponModFailureReason.InvalidSessionOrPhase;
+                failureMessageDe = "Kein aktives Profil verfügbar.";
+                return false;
+            }
+
+            if (!target.IsValid)
+            {
+                failureReason = WeaponModFailureReason.WeaponNotOwnedInStash;
+                failureMessageDe = "Ungültige Zielwaffe.";
+                return false;
+            }
+
+            InventoryGrid targetGrid;
+            switch (target.Kind)
+            {
+                case HubWeaponTargetKind.Stash:
+                    targetGrid = profile.StashGrid;
+                    break;
+                case HubWeaponTargetKind.LoadoutBackpack:
+                    targetGrid = profile.LoadoutBackpackGrid;
+                    break;
+                case HubWeaponTargetKind.LoadoutSecure:
+                    targetGrid = profile.LoadoutSecureGrid;
+                    break;
+                default:
+                    failureReason = WeaponModFailureReason.InvalidWeaponSlot;
+                    failureMessageDe = "Ungültiger Ziel-Container.";
+                    return false;
+            }
+
+            placement = targetGrid != null ? targetGrid.FindByInstanceId(target.InstanceId) : null;
+            if (placement == null || placement.Quantity <= 0)
+            {
+                failureReason = WeaponModFailureReason.WeaponNotOwnedInStash;
+                failureMessageDe = "Zielwaffe nicht im Lager oder Loadout gefunden.";
+                return false;
+            }
+
+            if (!catalog.TryGetWeapon(placement.ItemId, out weapon))
+            {
+                failureReason = WeaponModFailureReason.UnknownWeapon;
+                failureMessageDe = "Ausgewählter Gegenstand ist keine modifizierbare Schusswaffe.";
+                return false;
+            }
+
+            if (weapon.Slot != ActiveWeaponSlot.Firearm)
+            {
+                failureReason = WeaponModFailureReason.InvalidWeaponSlot;
+                failureMessageDe = "Nahkampfwaffen können nicht modifiziert werden.";
+                return false;
+            }
+
+            return true;
+        }
+
         public static WeaponModdingActionResult TrySelectWeaponInSlot(
             HubRaidSession session,
             int slotIndex,
@@ -2746,7 +3301,7 @@ namespace ZSE.Core.Simulation
             return null;
         }
 
-        private static bool IsSingleFlag(WeaponAttachmentFlags flag)
+        internal static bool IsSingleFlag(WeaponAttachmentFlags flag)
         {
             int raw = (int)flag;
             return raw > 0 && (raw & (raw - 1)) == 0;

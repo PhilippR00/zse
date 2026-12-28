@@ -51,6 +51,7 @@
     <Compile Include="OpticsAndLootBugfixTests.cs" />
     <Compile Include="AiNavigationBugfixTests.cs" />
     <Compile Include="AlphaIssues177To199Tests.cs" />
+    <Compile Include="HubWeaponModdingInstanceTests.cs" />
   </ItemGroup>
 
 </Project>

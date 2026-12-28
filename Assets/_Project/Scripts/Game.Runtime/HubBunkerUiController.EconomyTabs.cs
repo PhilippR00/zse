@@ -343,6 +343,7 @@ namespace ZSE.Game.Runtime
             if (_traderSellList != null)
             {
                 _traderSellList.Clear();
+                profile?.ReconcileStashGridWithLegacyContainer();
                 List<ItemStack> stashStacks = profile != null ? profile.Stash.ToSortedList() : new List<ItemStack>();
                 if (stashStacks.Count == 0)
                 {
@@ -362,6 +363,113 @@ namespace ZSE.Game.Runtime
                         {
                             continue;
                         }
+
+                        if (cat == ItemCategory.Firearm && profile != null && profile.StashGrid != null)
+                        {
+                            List<GridItemPlacement> firearmInstances = CollectSortedStashPlacementsForItem(profile, stack.ItemId);
+                            if (firearmInstances.Count > 0)
+                            {
+                                int unitFirearmSell = TraderService.ComputeSellTotalCredits(profile, activeTrader.TraderId, stack.ItemId, 1, tCfg, iCfg, tradeMods);
+                                bool prefFirearm = hasDef && activeTrader.PrefersItem(def);
+                                for (int f = 0; f < firearmInstances.Count; f++)
+                                {
+                                    GridItemPlacement fp = firearmInstances[f];
+                                    visibleSell++;
+                                    int equippedSlot = profile.GetEquippedSlotIndexForStashInstance(fp.InstanceId);
+
+                                    var fRow = new VisualElement();
+                                    fRow.name = "trader-sell-row-" + fp.InstanceId;
+                                    fRow.AddToClassList("trade-item-row");
+                                    fRow.AddToClassList("trader-sell-firearm-instance");
+                                    if (prefFirearm)
+                                    {
+                                        fRow.AddToClassList("trade-item-row-preferred");
+                                    }
+
+                                    var fIconBox = new VisualElement();
+                                    fIconBox.AddToClassList("trade-item-icon");
+                                    Texture2D fTex = ResolveItemIcon(fp.ItemId, ItemCategory.Firearm);
+                                    if (fTex != null) fIconBox.style.backgroundImage = new StyleBackground(fTex);
+
+                                    var fCopy = new VisualElement();
+                                    fCopy.AddToClassList("trade-item-copy");
+
+                                    var fTitleRow = new VisualElement();
+                                    fTitleRow.AddToClassList("trade-item-title-row");
+                                    var fNameLabel = new Label(hasDef ? def.DisplayName : fp.ItemId);
+                                    fNameLabel.AddToClassList("trade-item-name");
+                                    fTitleRow.Add(fNameLabel);
+
+                                    if (prefFirearm)
+                                    {
+                                        var bonusPill = new Label("TOP-PREIS");
+                                        bonusPill.AddToClassList("status-pill");
+                                        bonusPill.AddToClassList("pill-ready");
+                                        fTitleRow.Add(bonusPill);
+                                    }
+
+                                    if (equippedSlot == 0 || equippedSlot == 1)
+                                    {
+                                        AddItemStatusTag(fTitleRow, equippedSlot == 0 ? "SLOT 1" : "SLOT 2", isEquipped: true);
+                                    }
+
+                                    fCopy.Add(fTitleRow);
+
+                                    var fModBadges = new Label(WeaponUiFormatter.FormatAttachmentBadgesSummary(fp.Attachments));
+                                    fModBadges.name = "trader-sell-mod-badges-" + fp.InstanceId;
+                                    fModBadges.AddToClassList("stash-mod-badges");
+                                    if (fp.Attachments != WeaponAttachmentFlags.None)
+                                    {
+                                        fModBadges.AddToClassList("stash-mod-badges-modded");
+                                    }
+                                    fCopy.Add(fModBadges);
+
+                                    RegisterItemTooltip(fRow, fp.ItemId, 1, fp.Attachments, overrideSellPriceTotal: unitFirearmSell);
+
+                                    var fActions = new VisualElement();
+                                    fActions.AddToClassList("trade-item-actions");
+
+                                    string capTraderId = activeTrader.TraderId;
+                                    string capInstId = fp.InstanceId;
+                                    var sellInstBtn = new Button(() =>
+                                    {
+                                        EmitClickFeedback();
+                                        if (TraderSellInstanceRequested != null)
+                                        {
+                                            TraderSellInstanceRequested.Invoke(capTraderId, capInstId);
+                                        }
+                                        else if (_session != null)
+                                        {
+                                            WeaponCatalogConfig wCat = _session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+                                            TradeTransactionResult tx = TraderService.TrySellStashInstance(
+                                                _session.Profile,
+                                                capTraderId,
+                                                capInstId,
+                                                tCfg,
+                                                iCfg,
+                                                tradeMods,
+                                                wCat);
+                                            SetTraderFeedback(tx.MessageDe, isWarning: !tx.Succeeded);
+                                            Render();
+                                        }
+                                    });
+                                    sellInstBtn.name = "trader-sell-inst-" + fp.InstanceId;
+                                    sellInstBtn.text = string.Format(CultureInfo.InvariantCulture, "VERKAUFEN (+{0} CR)", unitFirearmSell);
+                                    sellInstBtn.AddToClassList("secondary-button");
+                                    sellInstBtn.AddToClassList("trade-sell-btn");
+                                    sellInstBtn.AddToClassList("trade-sell-inst-btn");
+                                    fActions.Add(sellInstBtn);
+
+                                    fRow.Add(fIconBox);
+                                    fRow.Add(fCopy);
+                                    fRow.Add(fActions);
+                                    _traderSellList.Add(fRow);
+                                }
+
+                                continue;
+                            }
+                        }
+
                         visibleSell++;
                         int unitSellPrice = TraderService.ComputeSellTotalCredits(profile, activeTrader.TraderId, stack.ItemId, 1, tCfg, iCfg, tradeMods);
                         int allSellPrice = unitSellPrice * stack.Quantity;
