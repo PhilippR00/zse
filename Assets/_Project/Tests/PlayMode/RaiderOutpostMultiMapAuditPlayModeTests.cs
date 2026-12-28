@@ -274,7 +274,7 @@ namespace ZSE.Tests.PlayMode
 
             // Configure BEFORE SetActive(true) to exercise the _hasCapturedInitialVisualTransform guard.
             ctrl.ConfigureDynamicEnemyId(99207);
-            ctrl.ConfigureArchetypeAndVariation(EnemyArchetype.Crawler, 12345, ZombieSpawnContext.IndoorHouse);
+            ctrl.ConfigureArchetypeAndVariation(EnemyArchetype.Crawler, 12345, ZombieSpawnContext.ResidentialHouse);
 
             Transform visual = inst.transform.Find("VisualRoot");
             Assert.That(visual, Is.Not.Null);
