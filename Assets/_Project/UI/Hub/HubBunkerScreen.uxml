@@ -77,8 +77,8 @@
 
                 <!-- Center 8 Tabs -->
                 <ui:VisualElement name="hub-nav-strip" class="hub-nav-strip">
-                    <ui:Button name="tab-deploy" text="EINSATZ" class="nav-tab nav-tab-active" />
-                    <ui:Button name="tab-loadout" text="AUSRÜSTUNG" class="nav-tab" />
+                    <ui:Button name="tab-deploy" text="EINSATZ" class="nav-tab" />
+                    <ui:Button name="tab-loadout" text="AUSRÜSTUNG" class="nav-tab nav-tab-active" />
                     <ui:VisualElement class="nav-tab-wrap">
                         <ui:Button name="tab-bunker" text="BUNKER" class="nav-tab" />
                         <ui:VisualElement name="tab-alert-bunker" class="tab-alert-dot hidden" picking-mode="Ignore" />
@@ -118,7 +118,7 @@
                 <!-- =========================================================== -->
                 <!-- TAB 1: EINSATZ (Hybrid 3D Tactical Map Table + Dossier)     -->
                 <!-- =========================================================== -->
-                <ui:VisualElement name="view-deploy" class="tab-view view-deploy" picking-mode="Ignore">
+                <ui:VisualElement name="view-deploy" class="tab-view view-deploy hidden" picking-mode="Ignore">
                     <!-- Left: Dominant 3D Tactical Map Table Viewport (transparent in 3D scene!) -->
                     <ui:VisualElement name="deploy-map-column" class="deploy-map-column glass-panel" picking-mode="Ignore">
                         <ui:VisualElement class="panel-header-row deploy-floating-header">
@@ -278,7 +278,7 @@
                 <!-- =========================================================== -->
                 <!-- TAB 2: AUSRÜSTUNG (3-Col Tarkov Layout + OPEN 3D SURVIVOR!) -->
                 <!-- =========================================================== -->
-                <ui:VisualElement name="view-loadout" class="tab-view view-loadout hidden" picking-mode="Ignore">
+                <ui:VisualElement name="view-loadout" class="tab-view view-loadout" picking-mode="Ignore">
 
                     <!-- LEFT (~33%): STASH / LAGER -->
                     <ui:VisualElement name="stash-panel" class="loadout-col-left glass-panel">
@@ -747,7 +747,6 @@
                                 <ui:Label text="HÄNDLER · KAUF, VERKAUF &amp; REPUTATION" class="panel-heading" />
                             </ui:VisualElement>
                             <ui:VisualElement class="header-pill-group">
-                                <ui:Label name="trader-credits-pill" text="GUTHABEN: 450 CR" class="micro-pill micro-pill-amber" />
                                 <ui:Label name="trader-stash-cells-pill" text="STASH FREI: 100 / 120" class="micro-pill micro-pill-moss micro-pill-last" />
                             </ui:VisualElement>
                         </ui:VisualElement>

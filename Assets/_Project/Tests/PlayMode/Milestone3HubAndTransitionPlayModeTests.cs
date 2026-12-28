@@ -411,6 +411,9 @@ namespace ZSE.Tests.PlayMode
 
             ClickButton(ui.Root.Q<Button>("enter-hub-button"));
             yield return null;
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Loadout), "Entering Hub from profile must open AUSRÜSTUNG (Issue #171).");
+            ClickButton(ui.Root.Q<Button>("tab-deploy"));
+            yield return null;
             ClickButton(ui.Root.Q<Button>("sector-pin-sector_02_altstadt"));
             yield return null;
 
@@ -501,6 +504,9 @@ namespace ZSE.Tests.PlayMode
             yield return null;
 
             ClickButton(ui.Root.Q<Button>("enter-hub-button"));
+            yield return null;
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Loadout), "Entering Hub from profile must open AUSRÜSTUNG (Issue #171).");
+            ClickButton(ui.Root.Q<Button>("tab-deploy"));
             yield return null;
             ClickButton(ui.Root.Q<Button>("sector-pin-sector_04_klinik"));
             yield return null;

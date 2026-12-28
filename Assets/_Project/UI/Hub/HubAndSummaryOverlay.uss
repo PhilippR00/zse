@@ -71,9 +71,9 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
 
 .header-title-group {
     flex-direction: column;
+    flex-grow: 1;
     flex-shrink: 1;
     min-width: 0;
-    margin-right: var(--zse-space-4);
 }
 
 .context-label {
@@ -115,38 +115,6 @@ Zero-scroll layout displaying current run stats & XP/level progress only.
 .outcome-mia,
 .summary-mia {
     color: var(--zse-amber);
-}
-
-.profile-badges {
-    flex-direction: row;
-    align-items: center;
-    flex-shrink: 0;
-}
-
-.profile-badge {
-    padding: var(--zse-space-2) var(--zse-space-4);
-    margin-left: var(--zse-space-sm);
-    border-radius: var(--zse-radius-sm);
-    font-size: var(--zse-font-xl);
-    -unity-font-style: bold;
-    letter-spacing: 1px;
-    background-color: var(--zse-surface-card);
-    color: var(--zse-text-primary);
-    border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-border-subtle);
-    border-right-color: var(--zse-border-subtle);
-    border-bottom-color: var(--zse-border-subtle);
-    border-left-color: var(--zse-border-default);
-}
-
-.badge-credits {
-    border-left-color: var(--zse-amber);
-    color: var(--zse-amber-highlight);
-}
-
-.badge-xp {
-    border-left-color: var(--zse-moss-bright);
-    color: var(--zse-moss-pale);
 }
 
 /* Run Statistics Section */
