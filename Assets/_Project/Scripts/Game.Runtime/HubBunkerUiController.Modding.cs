@@ -81,6 +81,7 @@ namespace ZSE.Game.Runtime
         private bool _moddingFeedbackIsWarning;
         private bool _moddingPreviewActive;
         private WeaponAttachmentFlags _moddingPreviewCandidateFlag;
+        private int _moddingRenderFrame = -10;
         private string _lastBroadcastModdingWeaponId = string.Empty;
         private WeaponAttachmentFlags _lastBroadcastModdingMods;
         private bool _hasBroadcastModdingVisual;
@@ -664,6 +665,7 @@ namespace ZSE.Game.Runtime
 
         private void RenderModdingView()
         {
+            _moddingRenderFrame = Time.frameCount;
             _moddingPreviewActive = false;
             _moddingPreviewCandidateFlag = WeaponAttachmentFlags.None;
 
@@ -1167,7 +1169,23 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            element.RegisterCallback<PointerEnterEvent>(_ => SetModdingHoverPreview(flag, isDetach));
+            // Suppress synthetic PointerEnter fired immediately on the layout pass after RenderModdingView()
+            // (e.g. when switching tabs or rebuilding slots directly beneath a stationary cursor).
+            element.RegisterCallback<PointerEnterEvent>(_ =>
+            {
+                if (Time.frameCount > _moddingRenderFrame + 1)
+                {
+                    SetModdingHoverPreview(flag, isDetach);
+                }
+            });
+            element.RegisterCallback<PointerMoveEvent>(evt =>
+            {
+                if (evt != null && evt.deltaPosition.sqrMagnitude > 0.01f &&
+                    (!_moddingPreviewActive || _moddingPreviewCandidateFlag != flag))
+                {
+                    SetModdingHoverPreview(flag, isDetach);
+                }
+            });
             element.RegisterCallback<PointerLeaveEvent>(_ => ClearModdingHoverPreview());
         }
 
