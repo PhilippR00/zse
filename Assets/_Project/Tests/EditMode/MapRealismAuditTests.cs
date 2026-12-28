@@ -8834,29 +8834,27 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath} Issue #189: Expected >=5 distinct Mat_V4_Interior_Wall* materials for varied interiors, found {wallMats.Count} ({string.Join(", ", wallMats)}).");
         }
 
-        private static readonly string[] Issue203InteriorWallVariants =
-        {
-            "T_V4_Interior_WallBrickCrack",
-            "T_V4_Interior_WallDampMold",
-            "T_V4_Interior_WallWallpaper",
-            "T_V4_Interior_WallIndustrial",
-            "T_V4_Interior_WallTileHalf",
-        };
-
-        private static readonly HashSet<string> Issue203FullTileableY = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "T_V4_Interior_WallBrickCrack",
-            "T_V4_Interior_WallWallpaper",
-        };
-
         private void RunInteriorWalls_CleanSeamlessTexturesAndNormalizedUVs_Issue203(string scenePath)
         {
+            string[] issue203InteriorWallVariants =
+            {
+                "T_V4_Interior_WallBrickCrack",
+                "T_V4_Interior_WallDampMold",
+                "T_V4_Interior_WallWallpaper",
+                "T_V4_Interior_WallIndustrial",
+                "T_V4_Interior_WallTileHalf",
+            };
+            var issue203FullTileableY = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "T_V4_Interior_WallBrickCrack",
+                "T_V4_Interior_WallWallpaper",
+            };
             var violations = new List<string>();
             const string texDir = "Assets/_Project/Art/Textures/V4/Architecture";
 
             // 1. Validate all 5 regenerated albedo textures: horizontal seam continuity,
             //    vertical seam continuity (for full-wall tileables), and no dark blotch contrast.
-            foreach (string baseName in Issue203InteriorWallVariants)
+            foreach (string baseName in issue203InteriorWallVariants)
             {
                 string path = Path.Combine(texDir, $"{baseName}_Albedo.png");
                 if (!File.Exists(path))
@@ -8888,7 +8886,7 @@ namespace ZSE.Tests.EditMode
                     if (seamX >= 0.04)
                         violations.Add($"{baseName}: horizontal seam diff {seamX:F4} >= 0.0400 (visible vertical tiling seam).");
 
-                    if (Issue203FullTileableY.Contains(baseName))
+                    if (issue203FullTileableY.Contains(baseName))
                     {
                         double seamY = 0.0;
                         for (int x = 0; x < w; x++)
@@ -8935,7 +8933,7 @@ namespace ZSE.Tests.EditMode
 
             // 2. Validate that compiled modular wall meshes using Mat_V4_Interior_Wall* have normalized [0..1] horizontal UVs
             //    (prevents regression back to Blender box-UV span 0.64 seam jumps across adjacent 2m panels).
-            var checkedPairs = new HashSet<(int meshId, int sm)>();
+            var checkedPairs = new HashSet<(Mesh mesh, int sm)>();
             int checkedWalls = 0;
             foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
             {
@@ -8954,7 +8952,7 @@ namespace ZSE.Tests.EditMode
                     {
                         Material m = mats[sm];
                         if (m == null || !m.name.StartsWith("Mat_V4_Interior_Wall", StringComparison.OrdinalIgnoreCase)) continue;
-                        if (!checkedPairs.Add((mesh.GetInstanceID(), sm))) continue;
+                        if (!checkedPairs.Add((mesh, sm))) continue;
 
                         Vector2[] uvs = mesh.uv;
                         Vector3[] norms = mesh.normals;

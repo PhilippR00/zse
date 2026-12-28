@@ -21,7 +21,7 @@ namespace ZSE.Tests.EditMode
     {
         private const string HubScenePath = "Assets/_Project/Scenes/Hub_Bunker.unity";
 
-        private static readonly (string roleId, string charName, string legacySpecName)[] CrewSpecs =
+        private static (string roleId, string charName, string legacySpecName)[] GetCrewSpecs() => new[]
         {
             ("crew_medic",    "CrewChar_Medic",    "Mod_Crew_Spec_Medic"),
             ("crew_weapons",  "CrewChar_Weapons",  "Mod_Crew_Spec_Weapons"),
@@ -62,7 +62,7 @@ namespace ZSE.Tests.EditMode
                 cam.fieldOfView = fov;
                 cam.aspect = 16f / 9f;
 
-                foreach (var (_, charName, _) in CrewSpecs)
+                foreach (var (_, charName, _) in GetCrewSpecs())
                 {
                     Transform tf = crewRoot.Find(charName);
                     Assert.That(tf, Is.Not.Null, $"Missing '{charName}' under BunkerDiorama/CrewCharacters.");
@@ -127,7 +127,7 @@ namespace ZSE.Tests.EditMode
                 // Baseline: 0 hired -> all crew chars & legacy spec bays hidden
                 applyMethod.Invoke(stage, new object[] { profile, loadout, sectors, ProfileSaveRecord.DefaultSectorId, RaidTimeOfDayPreset.LateAutumnDay, "trader_medic", null, true });
                 Assert.That((int)activeCountProp.GetValue(stage), Is.EqualTo(0));
-                foreach (var (roleId, _, _) in CrewSpecs)
+                foreach (var (roleId, _, _) in GetCrewSpecs())
                 {
                     Assert.That((bool)isCharVisible.Invoke(stage, new object[] { roleId }), Is.False, $"{roleId} char should start hidden.");
                     Assert.That((bool)isSpecVisible.Invoke(stage, new object[] { roleId }), Is.False, $"{roleId} legacy item should stay hidden.");
@@ -151,7 +151,7 @@ namespace ZSE.Tests.EditMode
                 Assert.That((bool)isCharVisible.Invoke(stage, new object[] { "crew_armor" }), Is.True);
                 Assert.That((bool)isCharVisible.Invoke(stage, new object[] { "crew_cook" }), Is.True);
                 Assert.That((bool)isCharVisible.Invoke(stage, new object[] { "crew_mechanic" }), Is.False);
-                foreach (var (roleId, _, _) in CrewSpecs)
+                foreach (var (roleId, _, _) in GetCrewSpecs())
                 {
                     Assert.That((bool)isSpecVisible.Invoke(stage, new object[] { roleId }), Is.False, $"Legacy spec item for '{roleId}' must remain hidden.");
                 }
