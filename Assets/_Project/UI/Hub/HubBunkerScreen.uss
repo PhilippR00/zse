@@ -363,7 +363,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .topbar-profile-copy {
     flex-direction: column;
     margin-right: 8px;
-    max-width: 132px;
+    max-width: 178px;
 }
 
 .topbar-profile-name {
@@ -6989,6 +6989,17 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-shrink: 0;
 }
 
+.modding-orbit-controls .stage-focus-pill {
+    background-color: var(--zse-bar-bg);
+    border-color: var(--zse-border-default);
+}
+
+.modding-orbit-controls .stage-focus-pill-active {
+    background-color: var(--zse-bar-bg);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber);
+}
+
 .modding-stats-panel {
     flex-shrink: 0;
     padding: 8px 10px;
@@ -7006,7 +7017,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .mod-stat-delta-better {
-    color: var(--zse-moss-pale);
+    color: var(--zse-moss-bright);
 }
 
 .mod-stat-delta-worse {

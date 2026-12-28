@@ -1540,7 +1540,7 @@ namespace ZSE.Game.Runtime
             if (_workbenchSpotLight != null)
             {
                 float hum = 0.96f + 0.04f * Mathf.PerlinNoise(_clock * 2.4f, 0.3f);
-                float baseIntensity = Mathf.Lerp(15.5f, 20.5f, _workbenchSpotlightBoostBlend);
+                float baseIntensity = Mathf.Lerp(15.5f, 16.5f, _workbenchSpotlightBoostBlend);
                 float boost = _craftFlashTimer > 0f ? (1f + _craftFlashTimer * 1.4f) : 1f;
                 _workbenchSpotLight.intensity = baseIntensity * hum * boost;
             }

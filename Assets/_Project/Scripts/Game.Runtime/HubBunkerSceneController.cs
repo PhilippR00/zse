@@ -152,13 +152,13 @@ namespace ZSE.Game.Runtime
             if (zoomed)
             {
                 return new CameraPose(
-                    anchorPos + new Vector3(-0.66f, 0.27f, -0.05f),
+                    anchorPos + new Vector3(-0.98f, 0.22f, 0.0f),
                     anchorPos + new Vector3(0f, 0.17f, 0f),
                     24f);
             }
 
             return new CameraPose(
-                anchorPos + new Vector3(-1.05f, 0.34f, -0.14f),
+                anchorPos + new Vector3(-1.48f, 0.25f, 0.0f),
                 anchorPos + new Vector3(0f, 0.16f, 0f),
                 36f);
         }
