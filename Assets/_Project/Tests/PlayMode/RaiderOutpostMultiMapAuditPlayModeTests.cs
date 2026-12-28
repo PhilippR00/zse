@@ -55,7 +55,9 @@ namespace ZSE.Tests.PlayMode
 
             var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
             wall.name = "ExtWall_Test_207";
-            wall.transform.position = origin + new Vector3(0f, 1.3f, 0f);
+            // Near face sits at z = 0.06m: Raider at z = 0 stands outside the box (no EnclosedShell),
+            // while the 0.12m EmbeddedOnly core probe brushes the wall as pure SolidOverlap.
+            wall.transform.position = origin + new Vector3(0f, 1.3f, 0.16f);
             wall.transform.localScale = new Vector3(4f, 2.6f, 0.2f);
             _created.Add(wall);
 
@@ -115,6 +117,17 @@ namespace ZSE.Tests.PlayMode
 
                 raider.transform.position = origin;
                 Physics.SyncTransforms();
+
+                EnemyObstructionKind kind = EnemySpawnClearance.IsPositionObstructedDetailed(
+                    origin,
+                    EnemyClearanceMode.EmbeddedOnly,
+                    EnemySpawnClearance.RaiderProbeRadiusMeters,
+                    EnemySpawnClearance.DefaultProbeHeightMeters,
+                    raider.transform,
+                    _overlapBuf,
+                    _rayBuf);
+                Assert.That(kind, Is.EqualTo(EnemyObstructionKind.SolidOverlap),
+                    "Test setup must place Raider brushing the wall (SolidOverlap only, not EnclosedShell).");
 
                 SetRaiderRoamingPaused(raider, true);
 
@@ -267,7 +280,7 @@ namespace ZSE.Tests.PlayMode
                         }
                     }
 
-                    for (int seed = 1; seed <= 60; seed++)
+                    for (int seed = 1; seed <= 120; seed++)
                     {
                         OutpostBuildingCandidate picked = RaiderOutpostPlanner.SelectOutpost(
                             worldRuntime.SectorId, seed, allCandidates, playerPts, Array.Empty<SimVector3>(), Array.Empty<SimVector3>(), cfg);
@@ -279,18 +292,24 @@ namespace ZSE.Tests.PlayMode
 
                     if (string.Equals(sceneName, "Map01_Lindenstrasse", StringComparison.Ordinal))
                     {
+                        bool hasIssue207Garage = false;
                         for (int i = 0; i < allCandidates.Count; i++)
                         {
-                            string bid = allCandidates[i].BuildingId;
-                            if (string.Equals(bid, "res_gw05_sued_h2", StringComparison.OrdinalIgnoreCase) ||
-                                string.Equals(bid, "res_gw04_sued_h1", StringComparison.OrdinalIgnoreCase))
+                            string bid = allCandidates[i].BuildingId ?? string.Empty;
+                            bool isGw05 = bid.IndexOf("res_gw05_sued_h2", StringComparison.OrdinalIgnoreCase) >= 0;
+                            bool isGw04 = bid.IndexOf("res_gw04_sued_h1", StringComparison.OrdinalIgnoreCase) >= 0;
+                            if (isGw05 || isGw04)
                             {
                                 auditBuildings[bid] = allCandidates[i];
+                                if (isGw05)
+                                {
+                                    hasIssue207Garage = true;
+                                }
                             }
                         }
 
-                        Assert.That(auditBuildings.ContainsKey("res_gw05_sued_h2"), Is.True,
-                            "Map01 audit must include Issue #207 garage res_gw05_sued_h2.");
+                        Assert.That(hasIssue207Garage, Is.True,
+                            "Map01 audit must include Issue #207 garage res_gw05_sued_h2 (with or without 'Walkable_' prefix).");
                     }
 
                     foreach (KeyValuePair<string, OutpostBuildingCandidate> kvp in auditBuildings)
