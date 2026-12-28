@@ -563,5 +563,97 @@ namespace ZSE.Tests.Headless
             var alwaysSector = new AmbientSoundscapeDirector(1u, new AmbientSoundscapeConfig { SectorStingerProbability = 1f });
             Assert.That(alwaysSector.RollUseSectorStinger(AmbientSectorProfile.Bahnhof), Is.True);
         }
+
+        [Test]
+        public void CombatAudioMixingRules_GunshotsAlwaysOutweighFirearmImpactsAndKillConfirm()
+        {
+            string[] weaponIds =
+            {
+                "gun_pistol_9mm",
+                "gun_smg_9mm",
+                "gun_carbine_556",
+                "gun_dmr_sks",
+                "gun_shotgun_12g",
+                "gun_sniper_308"
+            };
+
+            float fleshVol = CombatAudioMixingRules.ResolveCombatImpactVolume(CombatSurfaceType.Flesh, CombatHitZone.Body, isMelee: false, isKill: false);
+            float headVol = CombatAudioMixingRules.ResolveCombatImpactVolume(CombatSurfaceType.Flesh, CombatHitZone.Head, isMelee: false, isKill: false);
+            float headKillVol = CombatAudioMixingRules.ResolveCombatImpactVolume(CombatSurfaceType.Flesh, CombatHitZone.Head, isMelee: false, isKill: true);
+            float metalVol = CombatAudioMixingRules.ResolveCombatImpactVolume(CombatSurfaceType.Metal, CombatHitZone.Body, isMelee: false, isKill: false);
+            float woodVol = CombatAudioMixingRules.ResolveCombatImpactVolume(CombatSurfaceType.Wood, CombatHitZone.Body, isMelee: false, isKill: false);
+            float concreteVol = CombatAudioMixingRules.ResolveCombatImpactVolume(CombatSurfaceType.ConcreteAsphalt, CombatHitZone.Body, isMelee: false, isKill: false);
+            float dirtVol = CombatAudioMixingRules.ResolveCombatImpactVolume(CombatSurfaceType.DirtFoliage, CombatHitZone.Body, isMelee: false, isKill: false);
+            float maxImpactVol = System.Math.Max(
+                CombatAudioMixingRules.KillConfirmVolume,
+                System.Math.Max(
+                    System.Math.Max(fleshVol, System.Math.Max(headVol, headKillVol)),
+                    System.Math.Max(System.Math.Max(metalVol, woodVol), System.Math.Max(concreteVol, dirtVol))));
+
+            for (int i = 0; i < weaponIds.Length; i++)
+            {
+                string id = weaponIds[i];
+                float loud = CombatAudioMixingRules.ResolveFirearmShotVolume(id, isSuppressed: false);
+                float suppressed = CombatAudioMixingRules.ResolveFirearmShotVolume(id, isSuppressed: true);
+
+                Assert.That(suppressed, Is.LessThan(loud), $"{id} suppressed volume must remain below unsuppressed volume.");
+                Assert.That(suppressed, Is.GreaterThan(maxImpactVol), $"{id} suppressed shot must sit cleanly above every firearm impact and kill-confirm cue.");
+                Assert.That(loud, Is.InRange(0.70f, 1.00f), $"{id} unsuppressed shot volume out of expected range.");
+
+                CombatAudioMixingRules.ResolveFirearmSuppressedPitchRange(id, out float minPitch, out float maxPitch);
+                Assert.That(minPitch, Is.GreaterThan(0.5f));
+                Assert.That(maxPitch, Is.GreaterThanOrEqualTo(minPitch));
+            }
+
+            // Melee impacts preserve full tactile punch.
+            Assert.That(CombatAudioMixingRules.ResolveCombatImpactVolume(CombatSurfaceType.Flesh, CombatHitZone.Body, isMelee: true, isKill: false), Is.EqualTo(0.58f).Within(0.0001f));
+            Assert.That(CombatAudioMixingRules.ResolveCombatImpactVolume(CombatSurfaceType.Flesh, CombatHitZone.Head, isMelee: true, isKill: true), Is.EqualTo(0.88f).Within(0.0001f));
+            Assert.That(CombatAudioMixingRules.ResolveCombatImpactVolume(CombatSurfaceType.Metal, CombatHitZone.Body, isMelee: true, isKill: false), Is.EqualTo(0.62f).Within(0.0001f));
+        }
+
+        [Test]
+        public void CombatAudioMixingRules_ComputeLeadingSilenceOffset_TrimsDelayedOnsetSafely()
+        {
+            const int sr = 44100;
+            Assert.That(CombatAudioMixingRules.ComputeLeadingSilenceOffsetSeconds(null, 1, sr), Is.EqualTo(0f));
+            Assert.That(CombatAudioMixingRules.ComputeLeadingSilenceOffsetSeconds(new float[0], 1, sr), Is.EqualTo(0f));
+            Assert.That(CombatAudioMixingRules.ComputeLeadingSilenceOffsetSeconds(new float[sr], 0, sr), Is.EqualTo(0f));
+            Assert.That(CombatAudioMixingRules.ComputeLeadingSilenceOffsetSeconds(new float[sr], 1, 0), Is.EqualTo(0f));
+
+            // All-silent buffer -> 0
+            Assert.That(CombatAudioMixingRules.ComputeLeadingSilenceOffsetSeconds(new float[sr / 2], 1, sr), Is.EqualTo(0f));
+
+            // Mimics ZSE_GunshotSuppressed.wav: 117.5ms near-silence, then 0.5 peak transient.
+            float[] delayed = new float[sr / 2];
+            int onsetSample = (int)(sr * 0.1175f);
+            for (int i = 0; i < onsetSample; i++)
+            {
+                delayed[i] = 0.003f;
+            }
+            delayed[onsetSample] = 0.50f;
+            delayed[onsetSample + 1] = float.NaN; // non-finite sample ignored safely
+
+            float offset = CombatAudioMixingRules.ComputeLeadingSilenceOffsetSeconds(delayed, 1, sr);
+            Assert.That(offset, Is.EqualTo(0.1135f).Within(0.001f));
+
+            // Stereo interleaved buffer with onset at 50ms on right channel only.
+            float[] stereo = new float[sr]; // 0.5s stereo = sr/2 frames
+            int stereoOnsetFrame = (int)(sr * 0.050f);
+            stereo[(stereoOnsetFrame * 2) + 1] = 0.80f;
+            float stereoOffset = CombatAudioMixingRules.ComputeLeadingSilenceOffsetSeconds(stereo, 2, sr);
+            Assert.That(stereoOffset, Is.EqualTo(0.046f).Within(0.001f));
+
+            // Very long silence is clamped to maxTrimSeconds (0.160s).
+            float[] longDelay = new float[sr];
+            longDelay[(int)(sr * 0.40f)] = 0.70f;
+            Assert.That(
+                CombatAudioMixingRules.ComputeLeadingSilenceOffsetSeconds(longDelay, 1, sr),
+                Is.EqualTo(CombatAudioMixingRules.DefaultMaxOnsetTrimSeconds).Within(0.001f));
+
+            // Already-tight buffer returns 0.
+            float[] tight = new float[sr / 4];
+            tight[10] = 0.8f;
+            Assert.That(CombatAudioMixingRules.ComputeLeadingSilenceOffsetSeconds(tight, 1, sr), Is.EqualTo(0f));
+        }
     }
 }
