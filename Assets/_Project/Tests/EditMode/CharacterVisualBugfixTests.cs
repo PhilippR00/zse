@@ -5,7 +5,6 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 using ZSE.Core.Simulation;
-using ZSE.Game.Runtime;
 
 namespace ZSE.Tests.EditMode
 {
@@ -98,21 +97,28 @@ namespace ZSE.Tests.EditMode
             GameObject root = new GameObject("TestSurvivorRig");
             try
             {
-                SurvivorAppearanceRig rig = (SurvivorAppearanceRig)root.AddComponent(rigType);
-                GameObject bodyGo = new GameObject(SurvivorAppearanceRig.Layer0BodyName);
+                Component rig = root.AddComponent(rigType);
+                string layer0Name = (string)rigType.GetField("Layer0BodyName")?.GetRawConstantValue() ?? "L0_Body_HeadHands_LOD0";
+                string blendShapeName = (string)rigType.GetField("BlendShapeCompressedHair")?.GetRawConstantValue() ?? "Compressed_Hair";
+                var setVisMethod = rigType.GetMethod("SetLayerVisibility");
+                var weightProp = rigType.GetProperty("HairCompressedBlendShapeWeight");
+                Assert.That(setVisMethod, Is.Not.Null);
+                Assert.That(weightProp, Is.Not.Null);
+
+                GameObject bodyGo = new GameObject(layer0Name);
                 bodyGo.transform.SetParent(root.transform, false);
 
                 SkinnedMeshRenderer smr = bodyGo.AddComponent<SkinnedMeshRenderer>();
                 Mesh m = new Mesh();
                 m.vertices = new[] { Vector3.zero, Vector3.right, Vector3.up };
                 m.triangles = new[] { 0, 1, 2 };
-                m.AddBlendShapeFrame(SurvivorAppearanceRig.BlendShapeCompressedHair, 100f,
+                m.AddBlendShapeFrame(blendShapeName, 100f,
                     new[] { Vector3.zero, Vector3.zero, Vector3.zero }, null, null);
                 smr.sharedMesh = m;
 
                 // Headgear object intentionally absent -> Compressed_Hair must remain 0.
-                rig.SetLayerVisibility(showJacket: true, showArmor: false, showPack: false, showHeadgear: true);
-                Assert.That(rig.HairCompressedBlendShapeWeight, Is.EqualTo(0f).Within(0.01f),
+                setVisMethod.Invoke(rig, new object[] { true, false, false, true });
+                Assert.That((float)weightProp.GetValue(rig), Is.EqualTo(0f).Within(0.01f),
                     "Compressed_Hair must stay at 0 when no headgear layer mesh is present.");
 
                 UnityEngine.Object.DestroyImmediate(m);
@@ -266,7 +272,16 @@ namespace ZSE.Tests.EditMode
             GameObject go = new GameObject("RunnerVisualTest");
             Material pbrMat = new Material(charPbr) { name = "Mat_Char_V3_RunnerM_Outfit" };
             Material litMat = new Material(urpLit) { name = "Mat_Legacy_Runner_Top" };
-            using var presenter = new ZombieVisualVariationPresenter();
+            object presenterObj = Activator.CreateInstance(presenterType);
+            Assert.That(presenterObj, Is.Not.Null);
+            var applyMethod = presenterType.GetMethod("ApplyProfile");
+            var lastTintProp = presenterType.GetProperty("LastClothingTint");
+            var lastDirtProp = presenterType.GetProperty("LastDirtAmount");
+            var lastBloodProp = presenterType.GetProperty("LastBloodAmount");
+            Assert.That(applyMethod, Is.Not.Null);
+            Assert.That(lastTintProp, Is.Not.Null);
+            Assert.That(lastDirtProp, Is.Not.Null);
+            Assert.That(lastBloodProp, Is.Not.Null);
             try
             {
                 MeshRenderer mr = go.AddComponent<MeshRenderer>();
@@ -274,22 +289,28 @@ namespace ZSE.Tests.EditMode
                     EnemyArchetype.Runner, seed: 4242, context: ZombieSpawnContext.OutdoorStreet);
 
                 mr.sharedMaterials = new[] { pbrMat };
-                presenter.ApplyProfile(profile, go.transform, Vector3.one, Vector3.zero, null, new Renderer[] { mr });
-                Assert.That(presenter.LastClothingTint, Is.EqualTo(Color.white),
+                applyMethod.Invoke(presenterObj, new object[] { profile, go.transform, Vector3.one, Vector3.zero, null, new Renderer[] { mr } });
+                Assert.That((Color)lastTintProp.GetValue(presenterObj), Is.EqualTo(Color.white),
                     "Runner on ZSE/CharacterPBR must keep _BaseColor=white so baked signal red is not darkened.");
-                Assert.That(presenter.LastDirtAmount, Is.LessThanOrEqualTo(0.15f),
+                Assert.That((float)lastDirtProp.GetValue(presenterObj), Is.LessThanOrEqualTo(0.15f),
                     "Runner outfit dirt must stay capped so bright red T-shirt stays readable.");
-                Assert.That(presenter.LastBloodAmount, Is.LessThanOrEqualTo(0.17f),
+                Assert.That((float)lastBloodProp.GetValue(presenterObj), Is.LessThanOrEqualTo(0.17f),
                     "Runner outfit blood must stay capped so bright red T-shirt stays readable.");
 
                 mr.sharedMaterials = new[] { litMat };
-                presenter.ApplyProfile(profile, go.transform, Vector3.one, Vector3.zero, null, new Renderer[] { mr });
-                Assert.That(presenter.LastClothingTint.r, Is.GreaterThan(0.80f));
-                Assert.That(presenter.LastClothingTint.g, Is.LessThan(0.25f));
-                Assert.That(presenter.LastClothingTint.b, Is.LessThan(0.25f));
+                applyMethod.Invoke(presenterObj, new object[] { profile, go.transform, Vector3.one, Vector3.zero, null, new Renderer[] { mr } });
+                Color legacyTint = (Color)lastTintProp.GetValue(presenterObj);
+                Assert.That(legacyTint.r, Is.GreaterThan(0.80f));
+                Assert.That(legacyTint.g, Is.LessThan(0.25f));
+                Assert.That(legacyTint.b, Is.LessThan(0.25f));
             }
             finally
             {
+                if (presenterObj is IDisposable disp)
+                {
+                    disp.Dispose();
+                }
+
                 UnityEngine.Object.DestroyImmediate(pbrMat);
                 UnityEngine.Object.DestroyImmediate(litMat);
                 UnityEngine.Object.DestroyImmediate(go);
