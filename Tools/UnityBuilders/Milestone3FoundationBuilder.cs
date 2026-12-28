@@ -697,15 +697,15 @@ public static class Milestone3FoundationBuilder
         // 4b. 5 Rigged v3 Crew Specialist Characters seated at Anchor_CrewSeat_* (Issue #176!)
         var crewRootGo = new GameObject("CrewCharacters");
         crewRootGo.transform.SetParent(envRoot.transform, false);
-        (string roleId, string objName, string fbxName, string seatAnchor)[] crewSpecs =
+        (string roleId, string objName, string fbxName, string seatAnchor, string legacySpecBay)[] crewSpecs =
         {
-            ("crew_medic",    "CrewChar_Medic",    "Char_Crew_Medic.fbx",    "Anchor_CrewSeat_Medic"),
-            ("crew_weapons",  "CrewChar_Weapons",  "Char_Crew_Weapons.fbx",  "Anchor_CrewSeat_Weapons"),
-            ("crew_armor",    "CrewChar_Armor",    "Char_Crew_Armor.fbx",    "Anchor_CrewSeat_Armor"),
-            ("crew_cook",     "CrewChar_Cook",     "Char_Crew_Cook.fbx",     "Anchor_CrewSeat_Cook"),
-            ("crew_mechanic", "CrewChar_Mechanic", "Char_Crew_Mechanic.fbx", "Anchor_CrewSeat_Mechanic"),
+            ("crew_medic",    "CrewChar_Medic",    "Char_Crew_Medic.fbx",    "Anchor_CrewSeat_Medic",    "Mod_Crew_Spec_Medic"),
+            ("crew_weapons",  "CrewChar_Weapons",  "Char_Crew_Weapons.fbx",  "Anchor_CrewSeat_Weapons",  "Mod_Crew_Spec_Weapons"),
+            ("crew_armor",    "CrewChar_Armor",    "Char_Crew_Armor.fbx",    "Anchor_CrewSeat_Armor",    "Mod_Crew_Spec_Armor"),
+            ("crew_cook",     "CrewChar_Cook",     "Char_Crew_Cook.fbx",     "Anchor_CrewSeat_Cook",     "Mod_Crew_Spec_Cook"),
+            ("crew_mechanic", "CrewChar_Mechanic", "Char_Crew_Mechanic.fbx", "Anchor_CrewSeat_Mechanic", "Mod_Crew_Spec_Mechanic"),
         };
-        foreach (var (roleId, objName, fbxName, seatAnchorName) in crewSpecs)
+        foreach (var (roleId, objName, fbxName, seatAnchorName, legacySpecBayName) in crewSpecs)
         {
             GameObject cFbx = AssetDatabase.LoadAssetAtPath<GameObject>($"{CharModelRoot}/{fbxName}");
             Transform seatAnchor = FindDescendantTransform(bunkerInst.transform, seatAnchorName);
@@ -726,6 +726,13 @@ public static class Milestone3FoundationBuilder
             ZseRenderingLayers.ApplyRendererLayerMask(cInst.transform, ZseRenderingLayers.CharacterMask);
             HubBunkerLiveStageController.ApplySeatedPoseNow(cInst, roleId);
             cInst.SetActive(false); // Runtime HubBunkerLiveStageController activates when recruited!
+
+            // Hide legacy crew placeholder prop whenever the seated V3 character is placed (Issue #202).
+            Transform legacyBay = FindDescendantTransform(bunkerInst.transform, legacySpecBayName);
+            if (legacyBay != null)
+            {
+                legacyBay.gameObject.SetActive(false);
+            }
         }
 
         // 4. Rigged Unity-Humanoid 5-Layer Survivor Hero ("Viktor")
@@ -1000,6 +1007,7 @@ public static class Milestone3FoundationBuilder
         HubBunkerLiveStageController liveStage = liveStageGo.AddComponent<HubBunkerLiveStageController>();
         var stageSo = new SerializedObject(liveStage);
         SetObjProp(stageSo, "_bunkerRoot", bunkerInst.transform);
+        SetObjProp(stageSo, "_crewCharactersRoot", crewRootGo.transform);
         SetObjProp(stageSo, "_garageVehicleInstance", garageSuv);
         SetObjProp(stageSo, "_workbenchSpotLight", workbenchSpot);
         SetObjProp(stageSo, "_medbayAccentLight", medbayRed);

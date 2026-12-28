@@ -15,6 +15,7 @@ namespace ZSE.Game.Runtime
     {
         [Header("Bunker Root & Dynamic Props")]
         [SerializeField] private Transform _bunkerRoot;
+        [SerializeField] private Transform _crewCharactersRoot;
         [SerializeField] private GameObject _garageVehicleInstance;
 
         [Header("Station Lights")]
@@ -73,6 +74,7 @@ namespace ZSE.Game.Runtime
             public float PhaseOffset;
             public float NextBlinkTime;
             public float BlinkProgress = -1f;
+            public bool PoseAndBonesInitialized;
         }
 
         // Anchors
@@ -126,10 +128,16 @@ namespace ZSE.Game.Runtime
         public CrewSupplyStatus AppliedCrewSupplyStatus { get; private set; } = CrewSupplyStatus.NoCrew;
         public int VisibleFoodClusters { get; private set; }
         public int VisibleWaterClusters { get; private set; }
+        public int RegisteredCrewCharacterCount => _crewCharacters.Count;
         public int ActiveCrewCharacterCount { get; private set; }
         public bool IsCrewCharacterVisible(string roleId) =>
             !string.IsNullOrEmpty(roleId) &&
             _crewCharacters.TryGetValue(roleId, out GameObject go) &&
+            go != null &&
+            go.activeSelf;
+        public bool IsCrewSpecBayVisible(string roleId) =>
+            !string.IsNullOrEmpty(roleId) &&
+            _crewSpecBays.TryGetValue(roleId, out GameObject go) &&
             go != null &&
             go.activeSelf;
         public int ActiveCoopSlots { get; private set; } = 1;
@@ -178,9 +186,11 @@ namespace ZSE.Game.Runtime
             Material matIdle,
             Material matAmber,
             Material matGreen,
-            Material matRed)
+            Material matRed,
+            Transform crewCharactersRoot = null)
         {
             _bunkerRoot = bunkerRoot;
+            _crewCharactersRoot = crewCharactersRoot;
             _garageVehicleInstance = garageVehicleInstance;
             _workbenchSpotLight = workbenchSpotLight;
             _medbayAccentLight = medbayAccentLight;
@@ -218,6 +228,11 @@ namespace ZSE.Game.Runtime
             if (_bunkerRoot == null)
             {
                 return;
+            }
+
+            if (_crewCharactersRoot == null && _bunkerRoot.parent != null)
+            {
+                _crewCharactersRoot = _bunkerRoot.parent.Find("CrewCharacters");
             }
 
             _workbenchLv1 = FindChildObj("Mod_Workbench_Lv1");
@@ -1141,20 +1156,27 @@ namespace ZSE.Game.Runtime
                 SetActiveSafe(_crewWaterClusters[i], i < visibleWater);
             }
 
-            foreach (KeyValuePair<string, GameObject> kvp in _crewSpecBays)
-            {
-                bool hired = profile != null && profile.HasCrewRole(kvp.Key);
-                SetActiveSafe(kvp.Value, hired);
-            }
-
             int activeCrewChars = 0;
             foreach (KeyValuePair<string, GameObject> kvp in _crewCharacters)
             {
                 bool hired = profile != null && profile.HasCrewRole(kvp.Key);
                 SetActiveSafe(kvp.Value, hired);
-                if (hired) activeCrewChars++;
+                if (hired && kvp.Value != null)
+                {
+                    activeCrewChars++;
+                    EnsureSeatedCrewAnimInitializedByRole(kvp.Key);
+                }
             }
             ActiveCrewCharacterCount = activeCrewChars;
+
+            // Hide legacy crew placeholder items (armor stand, med case, ammo crate, pot, toolbox)
+            // whenever a seated V3 crew character exists for that role (Issue #202).
+            foreach (KeyValuePair<string, GameObject> kvp in _crewSpecBays)
+            {
+                bool hasSeatedCharacter = _crewCharacters.TryGetValue(kvp.Key, out GameObject crewChar) && crewChar != null;
+                bool hired = profile != null && profile.HasCrewRole(kvp.Key);
+                SetActiveSafe(kvp.Value, hired && !hasSeatedCharacter);
+            }
 
             CrewSupplyStatus status = CrewSystem.GetSupplyStatus(profile);
             AppliedCrewSupplyStatus = status;
@@ -1338,23 +1360,90 @@ namespace ZSE.Game.Runtime
 
         private void RegisterCrewCharacter(string roleId, string objectName, float phaseOffset)
         {
-            GameObject go = FindChildObj(objectName);
-            if (go == null)
-            {
-                GameObject found = GameObject.Find(objectName);
-                if (found != null) go = found;
-            }
+            GameObject go = FindCrewCharacterObject(objectName);
             if (go == null)
             {
                 return;
             }
 
             _crewCharacters[roleId] = go;
-            ApplySeatedPoseNow(go, roleId);
+
+            var st = new SeatedCrewAnimState
+            {
+                RoleId = roleId,
+                Root = go.transform,
+                PhaseOffset = phaseOffset,
+                NextBlinkTime = 1.8f + (phaseOffset * 0.7f)
+            };
+            _seatedCrewAnimStates.Add(st);
+
+            // Only invoke Animator bone resolution & seated pose when active in hierarchy;
+            // inactive scene instances initialize safely upon first recruitment activation.
+            if (go.activeInHierarchy)
+            {
+                EnsureSeatedCrewAnimInitialized(st);
+            }
+        }
+
+        private GameObject FindCrewCharacterObject(string objectName)
+        {
+            Transform found = FindDescendant(_crewCharactersRoot, objectName);
+            if (found != null) return found.gameObject;
+
+            found = FindDescendant(_bunkerRoot, objectName);
+            if (found != null) return found.gameObject;
+
+            // Hub_Bunker.unity places CrewCharacters as a sibling of Env_HubBunker under BunkerDiorama,
+            // and GameObject.Find() never returns inactive GameObjects (Issue #202).
+            if (_bunkerRoot != null && _bunkerRoot.parent != null)
+            {
+                found = FindDescendant(_bunkerRoot.parent, objectName);
+                if (found != null) return found.gameObject;
+            }
+
+            if (gameObject.scene.IsValid() && gameObject.scene.isLoaded)
+            {
+                GameObject[] roots = gameObject.scene.GetRootGameObjects();
+                for (int i = 0; i < roots.Length; i++)
+                {
+                    if (roots[i] == null) continue;
+                    found = FindDescendant(roots[i].transform, objectName);
+                    if (found != null) return found.gameObject;
+                }
+            }
+
+            return GameObject.Find(objectName);
+        }
+
+        private void EnsureSeatedCrewAnimInitializedByRole(string roleId)
+        {
+            for (int i = 0; i < _seatedCrewAnimStates.Count; i++)
+            {
+                if (string.Equals(_seatedCrewAnimStates[i].RoleId, roleId, StringComparison.Ordinal))
+                {
+                    EnsureSeatedCrewAnimInitialized(_seatedCrewAnimStates[i]);
+                    return;
+                }
+            }
+        }
+
+        private static void EnsureSeatedCrewAnimInitialized(SeatedCrewAnimState st)
+        {
+            if (st == null || st.PoseAndBonesInitialized || st.Root == null || !st.Root.gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            GameObject go = st.Root.gameObject;
+            ApplySeatedPoseNow(go, st.RoleId);
 
             Animator anim = go.GetComponentInChildren<Animator>(includeInactive: true);
-            Transform spine = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.UpperChest) ?? anim.GetBoneTransform(HumanBodyBones.Chest) ?? anim.GetBoneTransform(HumanBodyBones.Spine) : null;
-            Transform head = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+            Transform spine = anim != null && anim.isHuman
+                ? anim.GetBoneTransform(HumanBodyBones.UpperChest) ?? anim.GetBoneTransform(HumanBodyBones.Chest) ?? anim.GetBoneTransform(HumanBodyBones.Spine)
+                : null;
+            Transform head = anim != null && anim.isHuman
+                ? anim.GetBoneTransform(HumanBodyBones.Head)
+                : null;
 
             SkinnedMeshRenderer faceSmr = null;
             int blinkIdx = -1;
@@ -1372,19 +1461,13 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            _seatedCrewAnimStates.Add(new SeatedCrewAnimState
-            {
-                RoleId = roleId,
-                Root = go.transform,
-                SpineBone = spine,
-                BaseSpineLocalRot = spine != null ? spine.localRotation : Quaternion.identity,
-                HeadBone = head,
-                BaseHeadLocalRot = head != null ? head.localRotation : Quaternion.identity,
-                FaceSmr = faceSmr,
-                BlinkBlendIndex = blinkIdx,
-                PhaseOffset = phaseOffset,
-                NextBlinkTime = 1.8f + (phaseOffset * 0.7f)
-            });
+            st.SpineBone = spine;
+            st.BaseSpineLocalRot = spine != null ? spine.localRotation : Quaternion.identity;
+            st.HeadBone = head;
+            st.BaseHeadLocalRot = head != null ? head.localRotation : Quaternion.identity;
+            st.FaceSmr = faceSmr;
+            st.BlinkBlendIndex = blinkIdx;
+            st.PoseAndBonesInitialized = true;
         }
 
         private void AnimateSeatedCrewCharacters(float dt)
@@ -1392,7 +1475,7 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < _seatedCrewAnimStates.Count; i++)
             {
                 SeatedCrewAnimState st = _seatedCrewAnimStates[i];
-                if (st.Root == null || !st.Root.gameObject.activeInHierarchy)
+                if (!st.PoseAndBonesInitialized || st.Root == null || !st.Root.gameObject.activeInHierarchy)
                 {
                     continue;
                 }
