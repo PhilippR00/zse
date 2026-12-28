@@ -1,0 +1,318 @@
+using System;
+using System.Collections.Generic;
+
+namespace ZSE.Game.Runtime
+{
+    /// <summary>
+    /// Semantic 3D container families exported by Tools/Blender/build_loot_containers.py.
+    /// Every Prop_Loot_*.fbx uses the shared 2K PBR atlas Mat_Prop_Loot_Atlas.
+    /// </summary>
+    public enum LootContainerVisualKind
+    {
+        CardboardBoxes = 0,
+        FilingCabinet = 1,
+        MedCabinet = 2,
+        MedCase = 3,
+        MedCooler = 4,
+        MedCart = 5,
+        Safe = 6,
+        AmmoCrate = 7,
+        WeaponLocker = 8,
+        Locker = 9,
+        Wardrobe = 10,
+        Toolbox = 11,
+        Workbench = 12,
+        PartsShelf = 13,
+        KitchenPantry = 14,
+        PalletStack = 15,
+        ChemHazardDrum = 16,
+        ServerRack = 17,
+        ComputerDesk = 18,
+        ControlConsole = 19,
+        RadioStation = 20
+    }
+
+    public readonly struct LootContainerVisualSpec
+    {
+        public LootContainerVisualKind Kind { get; }
+        public string AssetFileName { get; }
+        public string AssetPath { get; }
+        public string Category { get; }
+        public string DisplayTypeDe { get; }
+
+        public LootContainerVisualSpec(
+            LootContainerVisualKind kind,
+            string assetFileName,
+            string category,
+            string displayTypeDe)
+        {
+            Kind = kind;
+            AssetFileName = assetFileName;
+            AssetPath = LootContainerVisualResolver.ModelsFolder + "/" + assetFileName;
+            Category = category;
+            DisplayTypeDe = displayTypeDe;
+        }
+    }
+
+    /// <summary>
+    /// Pure deterministic resolver mapping every ZSE loot container label and crateKind
+    /// (LOOT_MED, LOOT_TECH, LOOT_SUPPLY) to a realistic 3D container FBX under
+    /// Assets/_Project/Art/Models/Props/Prop_Loot_*.fbx.
+    /// Zero UnityEngine dependencies, zero mutable static state, zero GetHashCode() drift.
+    /// </summary>
+    public static class LootContainerVisualResolver
+    {
+        public const string ModelsFolder = "Assets/_Project/Art/Models/Props";
+        public const string AtlasTexturePrefix = "Assets/_Project/Art/Textures/Props/T_Prop_Loot_Atlas";
+        public const string AtlasMaterialName = "Mat_Prop_Loot_Atlas";
+
+        private static readonly LootContainerVisualSpec[] Specs =
+        {
+            new LootContainerVisualSpec(LootContainerVisualKind.CardboardBoxes, "Prop_Loot_CardboardBoxes.fbx", "storage", "Lagerkisten"),
+            new LootContainerVisualSpec(LootContainerVisualKind.FilingCabinet, "Prop_Loot_FilingCabinet.fbx", "office", "Aktenschrank"),
+            new LootContainerVisualSpec(LootContainerVisualKind.MedCabinet, "Prop_Loot_MedCabinet.fbx", "medical", "Medizinschrank"),
+            new LootContainerVisualSpec(LootContainerVisualKind.MedCase, "Prop_Loot_MedCase.fbx", "medical", "Verbandkasten"),
+            new LootContainerVisualSpec(LootContainerVisualKind.MedCooler, "Prop_Loot_MedCooler.fbx", "medical", "Medizin-Kühlschrank"),
+            new LootContainerVisualSpec(LootContainerVisualKind.MedCart, "Prop_Loot_MedCart.fbx", "medical", "Behandlungswagen"),
+            new LootContainerVisualSpec(LootContainerVisualKind.Safe, "Prop_Loot_Safe.fbx", "security", "Tresor"),
+            new LootContainerVisualSpec(LootContainerVisualKind.AmmoCrate, "Prop_Loot_AmmoCrate.fbx", "military", "Munitionskiste"),
+            new LootContainerVisualSpec(LootContainerVisualKind.WeaponLocker, "Prop_Loot_WeaponLocker.fbx", "military", "Waffenschrank"),
+            new LootContainerVisualSpec(LootContainerVisualKind.Locker, "Prop_Loot_Locker.fbx", "industrial", "Spind"),
+            new LootContainerVisualSpec(LootContainerVisualKind.Wardrobe, "Prop_Loot_Wardrobe.fbx", "residential", "Kleiderschrank"),
+            new LootContainerVisualSpec(LootContainerVisualKind.Toolbox, "Prop_Loot_Toolbox.fbx", "workshop", "Werkzeugwagen"),
+            new LootContainerVisualSpec(LootContainerVisualKind.Workbench, "Prop_Loot_Workbench.fbx", "workshop", "Werkbank"),
+            new LootContainerVisualSpec(LootContainerVisualKind.PartsShelf, "Prop_Loot_PartsShelf.fbx", "industrial", "Teile-Regal"),
+            new LootContainerVisualSpec(LootContainerVisualKind.KitchenPantry, "Prop_Loot_KitchenPantry.fbx", "residential", "Vorratsschrank"),
+            new LootContainerVisualSpec(LootContainerVisualKind.PalletStack, "Prop_Loot_PalletStack.fbx", "storage", "Palettenlager"),
+            new LootContainerVisualSpec(LootContainerVisualKind.ChemHazardDrum, "Prop_Loot_ChemHazardDrum.fbx", "hazmat", "Gefahrgut-Fass"),
+            new LootContainerVisualSpec(LootContainerVisualKind.ServerRack, "Prop_Loot_ServerRack.fbx", "tech", "Server- & Schaltschrank"),
+            new LootContainerVisualSpec(LootContainerVisualKind.ComputerDesk, "Prop_Loot_ComputerDesk.fbx", "office", "PC-Arbeitsplatz"),
+            new LootContainerVisualSpec(LootContainerVisualKind.ControlConsole, "Prop_Loot_ControlConsole.fbx", "tech", "Steuerpult"),
+            new LootContainerVisualSpec(LootContainerVisualKind.RadioStation, "Prop_Loot_RadioStation.fbx", "comms", "Funkstation")
+        };
+
+        public static IReadOnlyList<LootContainerVisualSpec> AllSpecs => Specs;
+
+        public static LootContainerVisualSpec GetSpec(LootContainerVisualKind kind)
+        {
+            int idx = (int)kind;
+            if (idx < 0 || idx >= Specs.Length)
+            {
+                return Specs[0];
+            }
+
+            return Specs[idx];
+        }
+
+        public static LootContainerVisualSpec Resolve(string containerLabel, string crateKind = null)
+        {
+            return GetSpec(ResolveKind(containerLabel, crateKind));
+        }
+
+        public static string ResolveAssetPath(string containerLabel, string crateKind = null)
+        {
+            return Resolve(containerLabel, crateKind).AssetPath;
+        }
+
+        public static LootContainerVisualKind ResolveKind(string containerLabel, string crateKind = null)
+        {
+            string label = (containerLabel ?? string.Empty).Trim();
+            string kind = (crateKind ?? string.Empty).Trim();
+            bool isMed = IsMedKind(kind);
+            bool isTech = IsTechKind(kind);
+
+            if (label.Length > 0)
+            {
+                // 1. Refrigerated medical / serum / antidote vaults (check before generic Safe/Tresor & Antidot; exclude cooling-tower tools)
+                if (ContainsAny(label, "kühlschrank", "kuehlschrank", "kühlraum", "kuehlraum", "kühlbox", "kuehlbox", "kühltresor", "kuehltresor", "proben-kühler", "proben-kuehler"))
+                {
+                    return LootContainerVisualKind.MedCooler;
+                }
+
+                // 2. Armored safes & strongboxes
+                if (ContainsAny(label, "tresor", "asservaten", "kassette", "schlüsselkarten", "schluesselkarten"))
+                {
+                    return LootContainerVisualKind.Safe;
+                }
+
+                // 3. Weapon racks / armory cabinets (before generic Ammo)
+                if (ContainsAny(label, "waffen-rack", "waffenschrank", "waffen-schrank", "waffenkammer"))
+                {
+                    if (ContainsAny(label, "munitionskiste", "munition"))
+                    {
+                        return LootContainerVisualKind.AmmoCrate;
+                    }
+
+                    return LootContainerVisualKind.WeaponLocker;
+                }
+
+                // 4. Rolling medical carts, ambulance depots & surgical instrument trays
+                if (ContainsAny(label, "behandlungs-wagen", "notfall-wagen", "op-besteck", "sektions-besteck"))
+                {
+                    return LootContainerVisualKind.MedCart;
+                }
+                if (ContainsAny(label, "rettungswagen", "sanitäts-proviant", "sanitaets-proviant"))
+                {
+                    return LootContainerVisualKind.MedCase;
+                }
+
+                // 5. Radio / dispatch comms stations
+                if (ContainsAny(label, "funk"))
+                {
+                    if (ContainsAny(label, "munition"))
+                    {
+                        return LootContainerVisualKind.AmmoCrate;
+                    }
+
+                    return LootContainerVisualKind.RadioStation;
+                }
+
+                // 6. Military / ammo / tactical crates
+                if (ContainsAny(label, "munition", "militär", "militaer", "taktik-koffer", "späh-ausrüstung", "wach-ausrüstung"))
+                {
+                    return LootContainerVisualKind.AmmoCrate;
+                }
+
+                // 7. Archive / filing cabinets & official document drawers (avoid hijacking "Archiv-Kiste" or "Archiv-Terminals")
+                if (ContainsAny(label, "aktenschrank", "akte", "dokument", "labor-archiv", "home-office-schrank"))
+                {
+                    return LootContainerVisualKind.FilingCabinet;
+                }
+
+                // 8. Server racks, network racks, electrical switchgear & relay cabinets
+                if (ContainsAny(label, "server", "netzwerk-rack", "usv-schrank", "schaltschrank", "schaltwarten", "schaltkasten", "relais", "steuer-modul", "schalt-elektronik"))
+                {
+                    return LootContainerVisualKind.ServerRack;
+                }
+
+                // 9. Industrial operator control consoles & terminals
+                if (ContainsAny(label, "leitstand", "leitwarten", "warten-konsole", "steuerpult", "abschalt-pult", "schaltpult", "schranken-pult", "meister-pult", "kran-steuerung", "röntgen-konsole", "stellpult", "satelliten-terminal"))
+                {
+                    return LootContainerVisualKind.ControlConsole;
+                }
+
+                // 10. Office / lab / diagnostic PC workstations & electronics desks (exclude shipping "Terminal-Kisten")
+                if (!ContainsAny(label, "terminal-kiste") &&
+                    ContainsAny(label, "-pc", "rechner", "terminal", "schreibtisch", "büro-elektronik", "buero-elektronik", "studio-elektronik", "post-elektronik", "kran-elektronik", "praxis-edv", "forschungsdaten", "chromatograph", "labor-analyse", "versand-scanner"))
+                {
+                    return LootContainerVisualKind.ComputerDesk;
+                }
+
+                // 11. Hazmat chemical drums, IBC tanks, oil & fuel canisters
+                if (ContainsAny(label, "chemikalien", "reagenzien-fass", "fässer", "faesser", "ibc", "kanister", "chemie"))
+                {
+                    return LootContainerVisualKind.ChemHazardDrum;
+                }
+
+                // 12. Portable first-aid cases / medkits / trauma packs
+                if (ContainsAny(label, "verbandkasten", "verbandskasten", "sanikasten", "medikoffer", "medkit", "notfall-rucksack", "triage-set", "sanitäts-pack", "sanitaets-pack", "feldsanität", "feldverbänd", "röntgen-koffer", "altar-koffer", "feldbett-med", "op-medizinkiste"))
+                {
+                    return LootContainerVisualKind.MedCase;
+                }
+
+                // 13. Antidote / vaccine refrigerators (default realistic location for unlabelled/named antidote)
+                if (ContainsAny(label, "antidot", "gegenmittel"))
+                {
+                    return LootContainerVisualKind.MedCooler;
+                }
+
+                // 14. Standing medical / pharmacy / lab cabinets
+                if (ContainsAny(label, "medizinschrank", "hausapotheke", "badschrank", "labor-schrank", "stations-medizin", "offizin-medizin", "reagenzien-bank", "lazarett-arzneimittel", "praxis-bedarf", "sanitäts-bedarf", "sanitaets-bedarf", "verbands-lager"))
+                {
+                    return LootContainerVisualKind.MedCabinet;
+                }
+
+                // 15. Personnel & guard steel lockers
+                if (ContainsAny(label, "spind", "umkleide", "schutzausrüstung", "schutzausruestung", "dienst-vorr", "wach-vorr"))
+                {
+                    return LootContainerVisualKind.Locker;
+                }
+
+                // 16. Residential wooden wardrobes
+                if (ContainsAny(label, "kleiderschrank", "schlafzimmer-schrank", "kinder-schrank", "parkblick-schrank"))
+                {
+                    return LootContainerVisualKind.Wardrobe;
+                }
+
+                // 17. Workbenches
+                if (ContainsAny(label, "werkbank"))
+                {
+                    return LootContainerVisualKind.Workbench;
+                }
+
+                // 18. Heavy shelving / racks
+                if (ContainsAny(label, "regal"))
+                {
+                    return LootContainerVisualKind.PartsShelf;
+                }
+
+                // 19. Euro-pallets & freight stacks
+                if (ContainsAny(label, "palette"))
+                {
+                    return LootContainerVisualKind.PalletStack;
+                }
+
+                // 20. Kitchen pantries, bakeries, breakrooms & domestic provisions
+                if (ContainsAny(label, "küchen", "kuechen", "speisekammer", "vorratsschrank", "haus-vorrat", "wohnungs-vorrat", "wohnung", "backofen", "konserven", "vereins-vorr", "vereinsstuben", "pausen-vorrat", "schul-vorrat", "laden-vorrat", "notration", "gartenvorr", "gartenbedarf", "vorrat og"))
+                {
+                    return LootContainerVisualKind.KitchenPantry;
+                }
+
+                // 21. Workshop tool chests, tools & spare parts
+                if (ContainsAny(label, "werkzeug", "ersatzteil", "teile", "kfz", "schlosser", "batterien", "kabel", "mess-koffer", "gartengeräte", "kofferraum", "wartungs-kiste", "diesel-", "lieferfahrzeug", "versorgungsbox"))
+                {
+                    return LootContainerVisualKind.Toolbox;
+                }
+
+                // 22. Shipping cartons, archives boxes, market/bakery/book crates, parcel depots
+                if (ContainsAny(label, "kiste", "paket", "lager", "mehl", "buch", "bäcker", "baecker", "markt", "container", "sammelbox", "stadtmauer", "waldlager", "sperrposten", "straßenrand", "strassenrand", "parkplatz", "parkbank", "bushaltestelle", "parzellen"))
+                {
+                    if (isMed)
+                    {
+                        return LootContainerVisualKind.MedCase;
+                    }
+
+                    return LootContainerVisualKind.CardboardBoxes;
+                }
+            }
+
+            // Semantic fallback strictly matching crateKind (LOOT_MED / LOOT_TECH / LOOT_SUPPLY)
+            if (isMed)
+            {
+                return LootContainerVisualKind.MedCase;
+            }
+
+            if (isTech)
+            {
+                return LootContainerVisualKind.Toolbox;
+            }
+
+            return LootContainerVisualKind.CardboardBoxes;
+        }
+
+        private static bool IsMedKind(string crateKind)
+        {
+            return string.Equals(crateKind, "LOOT_MED", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(crateKind, "Med", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsTechKind(string crateKind)
+        {
+            return string.Equals(crateKind, "LOOT_TECH", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(crateKind, "Tech", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool ContainsAny(string text, params string[] terms)
+        {
+            for (int i = 0; i < terms.Length; i++)
+            {
+                if (text.IndexOf(terms[i], StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+}
