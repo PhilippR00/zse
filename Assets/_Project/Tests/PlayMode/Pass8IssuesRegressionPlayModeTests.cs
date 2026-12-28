@@ -86,26 +86,29 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coopDeployBtn.text, Does.Contain("LOBBY"),
                 "Co-op deploy button in Solo mode should clearly indicate a lobby is required (Issue #13).");
 
-            // Issue #11: Crafting station color coding & station filter
+            // #178: Crafting has only WERKBANK and MEDBAY tabs (ALLE removed), plus search & sub-filters.
             ClickButton(hubUi.Root.Q<Button>("tab-crafting"));
             yield return null;
-            Button filterAll = hubUi.Root.Q<Button>("crafting-filter-all");
+            Assert.That(hubUi.Root.Q<Button>("crafting-filter-all"), Is.Null, "#crafting-filter-all must be removed (#178).");
             Button filterWb = hubUi.Root.Q<Button>("crafting-filter-workbench");
             Button filterMed = hubUi.Root.Q<Button>("crafting-filter-medbay");
-            Assert.That(filterAll, Is.Not.Null, "Missing #crafting-filter-all (Issue #11).");
-            Assert.That(filterWb, Is.Not.Null, "Missing #crafting-filter-workbench (Issue #11).");
-            Assert.That(filterMed, Is.Not.Null, "Missing #crafting-filter-medbay (Issue #11).");
+            Assert.That(filterWb, Is.Not.Null, "Missing #crafting-filter-workbench (Issue #11 / #178).");
+            Assert.That(filterMed, Is.Not.Null, "Missing #crafting-filter-medbay (Issue #11 / #178).");
+            Assert.That(hubUi.Root.Q<TextField>("crafting-search-input"), Is.Not.Null, "Missing #crafting-search-input (#178).");
 
+            ClickButton(filterWb);
+            yield return null;
             int wbCardsAll = hubUi.Root.Query(className: "craft-card-workbench").ToList().Count;
-            int medCardsAll = hubUi.Root.Query(className: "craft-card-medbay").ToList().Count;
             Assert.That(wbCardsAll, Is.GreaterThan(0), "Crafting must tag Workbench cards with .craft-card-workbench (Issue #11).");
-            Assert.That(medCardsAll, Is.GreaterThan(0), "Crafting must tag Medbay cards with .craft-card-medbay (Issue #11).");
+            Assert.That(hubUi.Root.Query(className: "craft-card-medbay").ToList().Count, Is.EqualTo(0),
+                "Workbench filter must hide Medbay recipes (Issue #11).");
 
             ClickButton(filterMed);
             yield return null;
+            int medCardsAll = hubUi.Root.Query(className: "craft-card-medbay").ToList().Count;
+            Assert.That(medCardsAll, Is.GreaterThan(0), "Crafting must tag Medbay cards with .craft-card-medbay (Issue #11).");
             Assert.That(hubUi.Root.Query(className: "craft-card-workbench").ToList().Count, Is.EqualTo(0),
                 "Medbay filter must hide Workbench recipes (Issue #11).");
-            Assert.That(hubUi.Root.Query(className: "craft-card-medbay").ToList().Count, Is.EqualTo(medCardsAll));
 
             ClickButton(filterWb);
             yield return null;

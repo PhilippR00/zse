@@ -35,6 +35,18 @@ namespace ZSE.Game.Runtime
         Medbay = 2
     }
 
+    public enum CraftingGroupFilter
+    {
+        All = 0,
+        Weapons = 1,
+        Ammo = 2,
+        Mods = 3,
+        Parts = 4,
+        Medicine = 5,
+        Antidote = 6,
+        Provisions = 7
+    }
+
     public enum TraderItemFilter
     {
         All = 0,
@@ -269,6 +281,12 @@ namespace ZSE.Game.Runtime
         private Button _loadoutFirearmUnequipButton;
         private Label _loadoutAmmoTitle;
         private VisualElement _loadoutModdingPanel;
+        private VisualElement _loadoutModSlotSelector;
+        private Button _loadoutModSelectSlot1Btn;
+        private Button _loadoutModSelectSlot2Btn;
+        private int _activeModdingWeaponSlot = 1;
+        private Label _loadoutFistsAutoBadge;
+        private VisualElement _itemTooltip;
         private Label _loadoutModHeaderTitle;
         private Label _loadoutModBadgesPill;
         private Label _loadoutStatDamage;
@@ -287,6 +305,22 @@ namespace ZSE.Game.Runtime
         private Button _loadoutToMapButton;
 
         // Tab 3: Bunker
+        private VisualElement _bunkerBottomDock;
+        private VisualElement _bunkerOverviewStrip;
+        private Button _bunkerOvWorkbenchBtn;
+        private Button _bunkerOvMedbayBtn;
+        private Button _bunkerOvGarageBtn;
+        private Button _bunkerOvVehicleBtn;
+        private Label _bunkerOvWorkbenchVal;
+        private Label _bunkerOvMedbayVal;
+        private Label _bunkerOvGarageVal;
+        private Label _bunkerOvVehicleVal;
+        private VisualElement _bunkerCoreRow;
+        private VisualElement _bunkerCardWorkbench;
+        private VisualElement _bunkerCardMedbay;
+        private VisualElement _bunkerCardGarage;
+        private VisualElement _bunkerStationTiersDetail;
+        private VisualElement _bunkerBottomSplit;
         private Label _bunkerPlayerLevelPill;
         private Label _bunkerActiveCount;
         private Label _bunkerVehiclePill;
@@ -383,7 +417,13 @@ namespace ZSE.Game.Runtime
         private Button _craftingFilterAllBtn;
         private Button _craftingFilterWorkbenchBtn;
         private Button _craftingFilterMedbayBtn;
-        private CraftingStationFilter _craftingStationFilter = CraftingStationFilter.All;
+        private TextField _craftingSearchInput;
+        private VisualElement _craftingGroupFilterBar;
+        private VisualElement _craftingTierFilterBar;
+        private CraftingStationFilter _craftingStationFilter = CraftingStationFilter.Workbench;
+        private CraftingGroupFilter _craftingGroupFilter = CraftingGroupFilter.All;
+        private int _craftingTierFilter;
+        private string _craftingSearchText = string.Empty;
 
         // Tab 7: Character (Progression v2)
         private Label _charProfileName;
@@ -420,7 +460,7 @@ namespace ZSE.Game.Runtime
         private Button _skillFilterPrecisionBtn;
         private VisualElement _skillTreeContent;
         private SkillDiscipline _activeSkillDiscipline = SkillDiscipline.Firearms;
-        private FirearmsSkillFilter _activeFirearmsFilter = FirearmsSkillFilter.All;
+        private FirearmsSkillFilter _activeFirearmsFilter = FirearmsSkillFilter.Cqb9mm;
 
         // Tab 8: Interactive Co-op Lobby
         private Label _coopModePill;
@@ -462,7 +502,7 @@ namespace ZSE.Game.Runtime
         private Button _coopReadyToggleButton;
         private Button _coopDeployButton;
         private CoopLobbyState _coopLobbyState;
-        private string _coopFeedbackMessage = "Starte eine Freunde-Lobby über Steam oder tritt per Einladungs-Link / IP bei.";
+        private string _coopFeedbackMessage = string.Empty;
         private bool _coopFeedbackIsWarning;
         private string _coopTransportStatusText = "STEAM OFFLINE · DIREKT-IP";
         private bool _coopSteamAvailable;
@@ -505,15 +545,15 @@ namespace ZSE.Game.Runtime
         private bool _profileFeedbackIsWarning;
         private string _saveStatusMessage = "PROFIL GESPEICHERT · BEREIT FÜR EINSATZ";
         private bool _saveStatusIsWarning;
-        private string _traderFeedbackMessage = "Händler wählen, Waren kaufen oder Bergungsgut aus dem Stash verkaufen. Handelsumsatz steigert Ruf-Stufe 1–3.";
+        private string _traderFeedbackMessage = string.Empty;
         private bool _traderFeedbackIsWarning;
-        private string _bunkerFeedbackMessage = "Baue Stationen über Material + Credits auf Stufe 1–3 aus.";
+        private string _bunkerFeedbackMessage = string.Empty;
         private bool _bunkerFeedbackIsWarning;
-        private string _craftingFeedbackMessage = "Stelle Munition, Medizin, Gegenmittel und Fahrzeugteile direkt in dein 2D-Stash-Raster her.";
+        private string _craftingFeedbackMessage = string.Empty;
         private bool _craftingFeedbackIsWarning;
-        private string _crewFeedbackMessage = "Rekrutiere bis zu 4 Spezialisten für permanente Hub- & Raid-Boni. Nach jedem Raid verbraucht die Crew Vorräte aus dem Stash.";
+        private string _crewFeedbackMessage = string.Empty;
         private bool _crewFeedbackIsWarning;
-        private string _characterFeedbackMessage = "Investiere Skillpunkte in 4 Disziplinen (Bonus-SP alle 5 Stufen). Tier II ab 3 · Tier III ab 7 · Tier IV ab 12 Punkten im Baum.";
+        private string _characterFeedbackMessage = string.Empty;
         private bool _characterFeedbackIsWarning;
 
         public VisualElement Root { get; private set; }
@@ -872,42 +912,54 @@ namespace ZSE.Game.Runtime
         {
             _traderFeedbackMessage = message ?? string.Empty;
             _traderFeedbackIsWarning = isWarning;
-            RenderFeedbackBanner(_traderFeedbackBanner, _traderFeedbackText, _traderFeedbackMessage, _traderFeedbackIsWarning);
+            bool show = !string.IsNullOrWhiteSpace(_traderFeedbackMessage);
+            SetVisible(_traderFeedbackBanner, show);
+            if (show) RenderFeedbackBanner(_traderFeedbackBanner, _traderFeedbackText, _traderFeedbackMessage, _traderFeedbackIsWarning);
         }
 
         public void SetBunkerFeedback(string message, bool isWarning = false)
         {
             _bunkerFeedbackMessage = message ?? string.Empty;
             _bunkerFeedbackIsWarning = isWarning;
-            RenderFeedbackBanner(_bunkerFeedbackBanner, _bunkerFeedbackText, _bunkerFeedbackMessage, _bunkerFeedbackIsWarning);
+            bool show = !string.IsNullOrWhiteSpace(_bunkerFeedbackMessage);
+            SetVisible(_bunkerFeedbackBanner, show);
+            if (show) RenderFeedbackBanner(_bunkerFeedbackBanner, _bunkerFeedbackText, _bunkerFeedbackMessage, _bunkerFeedbackIsWarning);
         }
 
         public void SetCraftingFeedback(string message, bool isWarning = false)
         {
             _craftingFeedbackMessage = message ?? string.Empty;
             _craftingFeedbackIsWarning = isWarning;
-            RenderFeedbackBanner(_craftingFeedbackBanner, _craftingFeedbackText, _craftingFeedbackMessage, _craftingFeedbackIsWarning);
+            bool show = !string.IsNullOrWhiteSpace(_craftingFeedbackMessage);
+            SetVisible(_craftingFeedbackBanner, show);
+            if (show) RenderFeedbackBanner(_craftingFeedbackBanner, _craftingFeedbackText, _craftingFeedbackMessage, _craftingFeedbackIsWarning);
         }
 
         public void SetCrewFeedback(string message, bool isWarning = false)
         {
             _crewFeedbackMessage = message ?? string.Empty;
             _crewFeedbackIsWarning = isWarning;
-            RenderFeedbackBanner(_crewFeedbackBanner, _crewFeedbackText, _crewFeedbackMessage, _crewFeedbackIsWarning);
+            bool show = !string.IsNullOrWhiteSpace(_crewFeedbackMessage);
+            SetVisible(_crewFeedbackBanner, show);
+            if (show) RenderFeedbackBanner(_crewFeedbackBanner, _crewFeedbackText, _crewFeedbackMessage, _crewFeedbackIsWarning);
         }
 
         public void SetCharacterFeedback(string message, bool isWarning = false)
         {
             _characterFeedbackMessage = message ?? string.Empty;
             _characterFeedbackIsWarning = isWarning;
-            RenderFeedbackBanner(_charFeedbackBanner, _charFeedbackText, _characterFeedbackMessage, _characterFeedbackIsWarning);
+            bool show = !string.IsNullOrWhiteSpace(_characterFeedbackMessage);
+            SetVisible(_charFeedbackBanner, show);
+            if (show) RenderFeedbackBanner(_charFeedbackBanner, _charFeedbackText, _characterFeedbackMessage, _characterFeedbackIsWarning);
         }
 
         public void SetCoopFeedback(string message, bool isWarning = false)
         {
             _coopFeedbackMessage = message ?? string.Empty;
             _coopFeedbackIsWarning = isWarning;
-            RenderFeedbackBanner(_coopFeedbackBanner, _coopFeedbackText, _coopFeedbackMessage, _coopFeedbackIsWarning);
+            bool show = !string.IsNullOrWhiteSpace(_coopFeedbackMessage);
+            SetVisible(_coopFeedbackBanner, show);
+            if (show) RenderFeedbackBanner(_coopFeedbackBanner, _coopFeedbackText, _coopFeedbackMessage, _coopFeedbackIsWarning);
         }
 
         public void SetLoadoutModFeedback(string message, bool isWarning = false)
@@ -989,32 +1041,29 @@ namespace ZSE.Game.Runtime
         public LoadoutSelection GetSelectedLoadout()
         {
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
-            string meleeId = _session != null && _session.Profile != null
-                ? _session.Profile.SelectedMeleeWeaponId
-                : cfg.MeleeWeaponId;
-            string firearmId = _session != null && _session.Profile != null
-                ? _session.Profile.SelectedFirearmWeaponId
-                : cfg.FirearmWeaponId;
-            string ammoId = _session != null && _session.Profile != null
-                ? _session.Profile.SelectedAmmoItemId
-                : cfg.AmmoItemId;
-            WeaponAttachmentFlags attachments = _session != null && _session.Profile != null
-                ? _session.Profile.EquippedFirearmAttachments
-                : WeaponAttachmentFlags.None;
+            PlayerProfileState p = _session != null ? _session.Profile : null;
+            string slot1Id = p != null ? p.SelectedSlot1WeaponId : cfg.MeleeWeaponId;
+            string slot2Id = p != null ? p.SelectedSlot2WeaponId : cfg.FirearmWeaponId;
+            string slot1Ammo = p != null ? p.SelectedSlot1AmmoItemId : string.Empty;
+            string slot2Ammo = p != null ? p.SelectedSlot2AmmoItemId : cfg.AmmoItemId;
+            WeaponAttachmentFlags slot1Att = p != null ? p.EquippedSlot1Attachments : WeaponAttachmentFlags.None;
+            WeaponAttachmentFlags slot2Att = p != null ? p.EquippedSlot2Attachments : WeaponAttachmentFlags.None;
 
             return new LoadoutSelection(
-                _takeMelee,
-                _takeFirearm,
+                _takeMelee && !string.IsNullOrWhiteSpace(slot1Id),
+                slot1Id,
+                slot1Att,
+                _takeFirearm && !string.IsNullOrWhiteSpace(slot2Id),
+                slot2Id,
+                slot2Att,
                 _ammoCount,
                 _secureAntidote,
                 _bandageCount,
                 _medkitCount,
                 _foodCount,
                 _waterCount,
-                meleeId,
-                firearmId,
-                ammoId,
-                attachments);
+                slot1Ammo,
+                slot2Ammo);
         }
 
         private int _batchDepth;
@@ -1078,6 +1127,7 @@ namespace ZSE.Game.Runtime
 
         public void SelectTab(HubBunkerTab tab, bool notify = true)
         {
+            HideItemTooltip();
             bool changed = _activeTab != tab;
             _activeTab = tab;
             if (_batchDepth > 0)
@@ -1402,6 +1452,11 @@ namespace ZSE.Game.Runtime
             _loadoutFirearmUnequipButton = Root.Q<Button>("loadout-firearm-unequip-button");
             _loadoutAmmoTitle = Root.Q<Label>("loadout-ammo-title");
             _loadoutModdingPanel = Root.Q("loadout-modding-panel");
+            _loadoutModSlotSelector = Root.Q("loadout-mod-slot-selector");
+            _loadoutModSelectSlot1Btn = Root.Q<Button>("loadout-mod-select-slot1");
+            _loadoutModSelectSlot2Btn = Root.Q<Button>("loadout-mod-select-slot2");
+            _loadoutFistsAutoBadge = Root.Q<Label>("loadout-fists-auto-badge");
+            _itemTooltip = Root.Q("hub-item-tooltip");
             _loadoutModHeaderTitle = Root.Q<Label>("loadout-mod-header-title");
             _loadoutModBadgesPill = Root.Q<Label>("loadout-mod-badges-pill");
             _loadoutStatDamage = Root.Q<Label>("loadout-stat-damage");
@@ -1419,6 +1474,22 @@ namespace ZSE.Game.Runtime
             _loadoutToCraftingButton = Root.Q<Button>("loadout-to-crafting-button");
             _loadoutToMapButton = Root.Q<Button>("loadout-to-map-button");
 
+            _bunkerBottomDock = Root.Q("bunker-bottom-dock");
+            _bunkerOverviewStrip = Root.Q("bunker-overview-strip");
+            _bunkerOvWorkbenchBtn = Root.Q<Button>("bunker-ov-workbench");
+            _bunkerOvMedbayBtn = Root.Q<Button>("bunker-ov-medbay");
+            _bunkerOvGarageBtn = Root.Q<Button>("bunker-ov-garage");
+            _bunkerOvVehicleBtn = Root.Q<Button>("bunker-ov-vehicle");
+            _bunkerOvWorkbenchVal = Root.Q<Label>("bunker-ov-workbench-val");
+            _bunkerOvMedbayVal = Root.Q<Label>("bunker-ov-medbay-val");
+            _bunkerOvGarageVal = Root.Q<Label>("bunker-ov-garage-val");
+            _bunkerOvVehicleVal = Root.Q<Label>("bunker-ov-vehicle-val");
+            _bunkerCoreRow = Root.Q("bunker-core-row");
+            _bunkerCardWorkbench = Root.Q("bunker-card-workbench");
+            _bunkerCardMedbay = Root.Q("bunker-card-medbay");
+            _bunkerCardGarage = Root.Q("bunker-card-garage");
+            _bunkerStationTiersDetail = Root.Q("bunker-station-tiers-detail");
+            _bunkerBottomSplit = Root.Q("bunker-bottom-split");
             _bunkerPlayerLevelPill = Root.Q<Label>("bunker-player-level-pill");
             _bunkerActiveCount = Root.Q<Label>("bunker-active-count");
             _bunkerVehiclePill = Root.Q<Label>("bunker-vehicle-pill");
@@ -1510,6 +1581,9 @@ namespace ZSE.Game.Runtime
             _craftingFilterAllBtn = Root.Q<Button>("crafting-filter-all");
             _craftingFilterWorkbenchBtn = Root.Q<Button>("crafting-filter-workbench");
             _craftingFilterMedbayBtn = Root.Q<Button>("crafting-filter-medbay");
+            _craftingSearchInput = Root.Q<TextField>("crafting-search-input");
+            _craftingGroupFilterBar = Root.Q("crafting-group-filter-bar");
+            _craftingTierFilterBar = Root.Q("crafting-tier-filter-bar");
 
             _charProfileName = Root.Q<Label>("char-profile-name");
             _charStatusPill = Root.Q<Label>("char-status-pill");
@@ -1640,6 +1714,13 @@ namespace ZSE.Game.Runtime
             if (_bunkerFocusWorkbenchBtn != null) _bunkerFocusWorkbenchBtn.clicked += HandleFocusBunkerWorkbench;
             if (_bunkerFocusMedbayBtn != null) _bunkerFocusMedbayBtn.clicked += HandleFocusBunkerMedbay;
             if (_bunkerFocusGarageBtn != null) _bunkerFocusGarageBtn.clicked += HandleFocusBunkerGarage;
+            if (_bunkerOvWorkbenchBtn != null) _bunkerOvWorkbenchBtn.clicked += HandleFocusBunkerWorkbench;
+            if (_bunkerOvMedbayBtn != null) _bunkerOvMedbayBtn.clicked += HandleFocusBunkerMedbay;
+            if (_bunkerOvGarageBtn != null) _bunkerOvGarageBtn.clicked += HandleFocusBunkerGarage;
+            if (_bunkerOvVehicleBtn != null) _bunkerOvVehicleBtn.clicked += HandleFocusBunkerGarage;
+            if (_loadoutModSelectSlot1Btn != null) _loadoutModSelectSlot1Btn.clicked += HandleSelectModdingSlot1;
+            if (_loadoutModSelectSlot2Btn != null) _loadoutModSelectSlot2Btn.clicked += HandleSelectModdingSlot2;
+            if (_craftingSearchInput != null) _craftingSearchInput.RegisterValueChangedCallback(OnCraftingSearchChanged);
             if (_loadoutRotateLeftBtn != null) _loadoutRotateLeftBtn.clicked += HandleRotateSurvivorLeft;
             if (_loadoutRotateRightBtn != null) _loadoutRotateRightBtn.clicked += HandleRotateSurvivorRight;
             if (_loadoutZoomToggleBtn != null) _loadoutZoomToggleBtn.clicked += HandleToggleLoadoutZoom;
@@ -1771,6 +1852,13 @@ namespace ZSE.Game.Runtime
             if (_bunkerFocusWorkbenchBtn != null) _bunkerFocusWorkbenchBtn.clicked -= HandleFocusBunkerWorkbench;
             if (_bunkerFocusMedbayBtn != null) _bunkerFocusMedbayBtn.clicked -= HandleFocusBunkerMedbay;
             if (_bunkerFocusGarageBtn != null) _bunkerFocusGarageBtn.clicked -= HandleFocusBunkerGarage;
+            if (_bunkerOvWorkbenchBtn != null) _bunkerOvWorkbenchBtn.clicked -= HandleFocusBunkerWorkbench;
+            if (_bunkerOvMedbayBtn != null) _bunkerOvMedbayBtn.clicked -= HandleFocusBunkerMedbay;
+            if (_bunkerOvGarageBtn != null) _bunkerOvGarageBtn.clicked -= HandleFocusBunkerGarage;
+            if (_bunkerOvVehicleBtn != null) _bunkerOvVehicleBtn.clicked -= HandleFocusBunkerGarage;
+            if (_loadoutModSelectSlot1Btn != null) _loadoutModSelectSlot1Btn.clicked -= HandleSelectModdingSlot1;
+            if (_loadoutModSelectSlot2Btn != null) _loadoutModSelectSlot2Btn.clicked -= HandleSelectModdingSlot2;
+            if (_craftingSearchInput != null) _craftingSearchInput.UnregisterValueChangedCallback(OnCraftingSearchChanged);
             if (_loadoutRotateLeftBtn != null) _loadoutRotateLeftBtn.clicked -= HandleRotateSurvivorLeft;
             if (_loadoutRotateRightBtn != null) _loadoutRotateRightBtn.clicked -= HandleRotateSurvivorRight;
             if (_loadoutZoomToggleBtn != null) _loadoutZoomToggleBtn.clicked -= HandleToggleLoadoutZoom;
@@ -2134,6 +2222,7 @@ namespace ZSE.Game.Runtime
             EmitClickFeedback();
             _activeBunkerFocus = null;
             UpdateBunkerFocusPills();
+            RenderBunkerView();
             BunkerStationFocusRequested?.Invoke(null);
         }
 
@@ -2142,6 +2231,7 @@ namespace ZSE.Game.Runtime
             EmitClickFeedback();
             _activeBunkerFocus = BunkerStationType.Workbench;
             UpdateBunkerFocusPills();
+            RenderBunkerView();
             BunkerStationFocusRequested?.Invoke(BunkerStationType.Workbench);
         }
 
@@ -2150,6 +2240,7 @@ namespace ZSE.Game.Runtime
             EmitClickFeedback();
             _activeBunkerFocus = BunkerStationType.Medbay;
             UpdateBunkerFocusPills();
+            RenderBunkerView();
             BunkerStationFocusRequested?.Invoke(BunkerStationType.Medbay);
         }
 
@@ -2158,7 +2249,28 @@ namespace ZSE.Game.Runtime
             EmitClickFeedback();
             _activeBunkerFocus = BunkerStationType.Garage;
             UpdateBunkerFocusPills();
+            RenderBunkerView();
             BunkerStationFocusRequested?.Invoke(BunkerStationType.Garage);
+        }
+
+        private void HandleSelectModdingSlot1()
+        {
+            EmitClickFeedback();
+            _activeModdingWeaponSlot = 0;
+            RenderLoadoutView();
+        }
+
+        private void HandleSelectModdingSlot2()
+        {
+            EmitClickFeedback();
+            _activeModdingWeaponSlot = 1;
+            RenderLoadoutView();
+        }
+
+        private void OnCraftingSearchChanged(ChangeEvent<string> evt)
+        {
+            _craftingSearchText = evt != null && evt.newValue != null ? evt.newValue : string.Empty;
+            RenderCraftingView();
         }
 
         private void UpdateBunkerFocusPills()
@@ -2255,7 +2367,11 @@ namespace ZSE.Game.Runtime
 
         public void SetCraftingStationFilter(CraftingStationFilter filter)
         {
-            _craftingStationFilter = filter;
+            _craftingStationFilter = filter == CraftingStationFilter.Medbay
+                ? CraftingStationFilter.Medbay
+                : CraftingStationFilter.Workbench;
+            _craftingGroupFilter = CraftingGroupFilter.All;
+            _craftingTierFilter = 0;
             RenderCraftingView();
         }
 
@@ -2271,7 +2387,9 @@ namespace ZSE.Game.Runtime
 
         public void SetFirearmsSkillFilter(FirearmsSkillFilter filter)
         {
-            _activeFirearmsFilter = filter;
+            _activeFirearmsFilter = filter == FirearmsSkillFilter.All
+                ? FirearmsSkillFilter.Cqb9mm
+                : filter;
             RenderCharacterView();
         }
 
@@ -2570,12 +2688,12 @@ namespace ZSE.Game.Runtime
 
             InventoryContainer stash = _session.Profile.Stash;
             ItemsAndLoadoutsConfig cfg = _session.Config;
-            string meleeId = _session.Profile.SelectedMeleeWeaponId;
-            string firearmId = _session.Profile.SelectedFirearmWeaponId;
+            string slot1Id = _session.Profile.SelectedSlot1WeaponId;
+            string slot2Id = _session.Profile.SelectedSlot2WeaponId;
             string ammoId = _session.Profile.SelectedAmmoItemId;
 
-            if (string.IsNullOrWhiteSpace(meleeId) || stash.GetCount(meleeId) <= 0) _takeMelee = false;
-            if (string.IsNullOrWhiteSpace(firearmId) || stash.GetCount(firearmId) <= 0) _takeFirearm = false;
+            if (string.IsNullOrWhiteSpace(slot1Id) || stash.GetCount(slot1Id) <= 0) _takeMelee = false;
+            if (string.IsNullOrWhiteSpace(slot2Id) || stash.GetCount(slot2Id) <= 0) _takeFirearm = false;
             if (stash.GetCount(cfg.AntidoteItemId) <= 0) _secureAntidote = false;
 
             int maxAmmo = stash.GetCount(ammoId);
@@ -2627,6 +2745,8 @@ namespace ZSE.Game.Runtime
             {
                 return;
             }
+
+            HideItemTooltip();
 
             if (_batchDepth > 0)
             {

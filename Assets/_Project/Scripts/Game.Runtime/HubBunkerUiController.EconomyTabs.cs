@@ -16,15 +16,23 @@ namespace ZSE.Game.Runtime
             SectorCatalogConfig sCfg = _sectorCatalog ?? SectorCatalogConfig.Default();
             ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
             PlayerProfileState profile = _session != null ? _session.Profile : null;
+            bool isUnlimitedStash = profile == null || profile.StashGrid == null || profile.StashGrid.IsUnlimitedList;
             int freeCells = profile != null ? profile.StashGrid.FreeCells : StashGridTotalCells;
             int totalCells = profile != null ? profile.StashGrid.TotalCells : StashGridTotalCells;
 
             if (_traderStashCellsPill != null)
             {
-                _traderStashCellsPill.text = string.Format(CultureInfo.InvariantCulture, "STASH FREI: {0} / {1}", freeCells, totalCells);
+                _traderStashCellsPill.text = isUnlimitedStash
+                    ? "STASH FREI: UNBEGRENZT"
+                    : string.Format(CultureInfo.InvariantCulture, "STASH FREI: {0} / {1}", freeCells, totalCells);
             }
 
-            RenderFeedbackBanner(_traderFeedbackBanner, _traderFeedbackText, _traderFeedbackMessage, _traderFeedbackIsWarning);
+            bool showTraderFeedback = !string.IsNullOrWhiteSpace(_traderFeedbackMessage);
+            SetVisible(_traderFeedbackBanner, showTraderFeedback);
+            if (showTraderFeedback)
+            {
+                RenderFeedbackBanner(_traderFeedbackBanner, _traderFeedbackText, _traderFeedbackMessage, _traderFeedbackIsWarning);
+            }
 
             TraderDefinition activeTrader = tCfg.FindById(_selectedTraderId) ?? tCfg.Traders[0];
             _selectedTraderId = activeTrader.TraderId;
@@ -95,7 +103,7 @@ namespace ZSE.Game.Runtime
                 if (repVal != null)
                 {
                     int remaining = Math.Max(0, nextThresholdVol - volume);
-                    repVal.text = repLevel >= 3
+                    repVal.text = repLevel >= TraderDefinition.MaxReputationLevel
                         ? string.Format(CultureInfo.InvariantCulture, "MAX ({0} CR · {1} Auftr.)", volume, completedContracts)
                         : string.Format(CultureInfo.InvariantCulture, "Noch {0} CR · {1}/{2} Auftr. → St. {3}", remaining, completedContracts, nextThresholdCon, repLevel + 1);
                 }
@@ -162,7 +170,7 @@ namespace ZSE.Game.Runtime
                 int nextCon = activeTrader.GetNextThresholdContracts(activeProg);
                 int remainingActive = Math.Max(0, nextVol - activeVol);
                 int missingCon = Math.Max(0, nextCon - activeCon);
-                if (activeRep >= 3)
+                if (activeRep >= TraderDefinition.MaxReputationLevel)
                 {
                     _traderOffersRepHint.text = "ALLE STUFEN FREIGESCHALTET";
                 }
@@ -276,18 +284,9 @@ namespace ZSE.Game.Runtime
                         AddItemStatusTag(titleRow, vehicleNeededIds.Contains(offer.ItemId) ? "KFZ-UPGRADE" : "BUNKER-UPGRADE", isEquipped: false);
                     }
 
-                    string dimStr = hasDef ? string.Format(CultureInfo.InvariantCulture, "{0}×{1}", def.GridWidth, def.GridHeight) : "1×1";
-                    float weightVal = hasDef ? def.WeightKg * offer.BundleQuantity : 0.25f;
-                    var metaLabel = new Label(string.Format(
-                        CultureInfo.InvariantCulture,
-                        "{0} · Raster {1} · {2:0.0} kg",
-                        GetCategoryGermanLabel(offer.ItemId, cat),
-                        dimStr,
-                        weightVal));
-                    metaLabel.AddToClassList("trade-item-meta");
-
                     copy.Add(titleRow);
-                    copy.Add(metaLabel);
+                    // #173: Inline meta text removed from trader offers; details appear in hover tooltip.
+                    RegisterItemTooltip(row, offer.ItemId, offer.BundleQuantity, WeaponAttachmentFlags.None, overrideSellPriceTotal: null, overrideBuyPrice: effectiveBuyPrice);
 
                     string capturedTraderId = activeTrader.TraderId;
                     string capturedOfferId = offer.OfferId;
@@ -311,7 +310,7 @@ namespace ZSE.Game.Runtime
                     {
                         buyBtn.text = string.Format(CultureInfo.InvariantCulture, "GESPERRT ST.{0}", offer.RequiredRepLevel);
                     }
-                    else if (failReason == TradeFailureReason.InsufficientStashSpace)
+                    else if (!isUnlimitedStash && failReason == TradeFailureReason.InsufficientStashSpace)
                     {
                         buyBtn.text = "STASH VOLL";
                     }
@@ -407,15 +406,9 @@ namespace ZSE.Game.Runtime
                             AddItemStatusTag(titleRow, vehicleNeededIds.Contains(stack.ItemId) ? "KFZ-UPGRADE" : "BUNKER-UPGRADE", isEquipped: false);
                         }
 
-                        var metaLabel = new Label(string.Format(
-                            CultureInfo.InvariantCulture,
-                            "Ankauf: +{0} CR / Stk. · Gesamt: +{1} CR",
-                            unitSellPrice,
-                            allSellPrice));
-                        metaLabel.AddToClassList("trade-item-meta");
-
                         copy.Add(titleRow);
-                        copy.Add(metaLabel);
+                        // #173: Inline meta text removed from trader sell rows; details & total sell price appear in hover tooltip.
+                        RegisterItemTooltip(row, stack.ItemId, stack.Quantity, WeaponAttachmentFlags.None, overrideSellPriceTotal: allSellPrice);
 
                         var actions = new VisualElement();
                         actions.AddToClassList("trade-item-actions");
@@ -1127,8 +1120,14 @@ namespace ZSE.Game.Runtime
             ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
             PlayerProfileState profile = _session != null ? _session.Profile : null;
 
+            if (_craftingStationFilter == CraftingStationFilter.All)
+            {
+                _craftingStationFilter = CraftingStationFilter.Workbench;
+            }
+
             int wbLevel = profile != null ? profile.BunkerWorkbenchLevel : 1;
             int medLevel = profile != null ? profile.BunkerMedbayLevel : 1;
+            bool isUnlimitedStash = profile == null || profile.StashGrid == null || profile.StashGrid.IsUnlimitedList;
             int freeCells = profile != null ? profile.StashGrid.FreeCells : StashGridTotalCells;
             int totalCells = profile != null ? profile.StashGrid.TotalCells : StashGridTotalCells;
 
@@ -1144,21 +1143,30 @@ namespace ZSE.Game.Runtime
 
             if (_craftingStashCellsPill != null)
             {
-                _craftingStashCellsPill.text = string.Format(CultureInfo.InvariantCulture, "FREI: {0}/{1}", freeCells, totalCells);
+                _craftingStashCellsPill.text = isUnlimitedStash
+                    ? "FREI: UNBEGRENZT"
+                    : string.Format(CultureInfo.InvariantCulture, "FREI: {0}/{1}", freeCells, totalCells);
             }
 
-            RenderFeedbackBanner(_craftingFeedbackBanner, _craftingFeedbackText, _craftingFeedbackMessage, _craftingFeedbackIsWarning);
+            bool showCraftingFeedback = !string.IsNullOrWhiteSpace(_craftingFeedbackMessage);
+            SetVisible(_craftingFeedbackBanner, showCraftingFeedback);
+            if (showCraftingFeedback)
+            {
+                RenderFeedbackBanner(_craftingFeedbackBanner, _craftingFeedbackText, _craftingFeedbackMessage, _craftingFeedbackIsWarning);
+            }
 
-            if (_craftingFilterAllBtn != null) _craftingFilterAllBtn.EnableInClassList("filter-pill-active", _craftingStationFilter == CraftingStationFilter.All);
             if (_craftingFilterWorkbenchBtn != null) _craftingFilterWorkbenchBtn.EnableInClassList("filter-pill-active", _craftingStationFilter == CraftingStationFilter.Workbench);
             if (_craftingFilterMedbayBtn != null) _craftingFilterMedbayBtn.EnableInClassList("filter-pill-active", _craftingStationFilter == CraftingStationFilter.Medbay);
+
+            RenderCraftingSubFilters();
+
+            string query = string.IsNullOrWhiteSpace(_craftingSearchText) ? string.Empty : _craftingSearchText.Trim();
 
             var missingMaterialIds = new HashSet<string>(StringComparer.Ordinal);
             if (_craftingRecipeList != null)
             {
                 _craftingRecipeList.Clear();
 
-                // Issue #11: Filter & sort recipes cleanly by workstation (Werkbank vs Medbay)
                 var orderedRecipes = new List<CraftingRecipeDefinition>(bCfg.Recipes.Count);
                 for (int i = 0; i < bCfg.Recipes.Count; i++)
                 {
@@ -1171,19 +1179,45 @@ namespace ZSE.Game.Runtime
                     {
                         continue;
                     }
+                    if (_craftingTierFilter > 0 && r.RequiredStationLevel != _craftingTierFilter)
+                    {
+                        continue;
+                    }
+
+                    bool hasOutItem = iCfg.TryGetItem(r.OutputItemId, out ItemDefinition outItemDef);
+                    ItemCategory outItemCat = hasOutItem ? outItemDef.Category : ItemCategory.Loot;
+                    if (!MatchesCraftingGroupFilter(r.OutputItemId, outItemCat, _craftingGroupFilter))
+                    {
+                        continue;
+                    }
+
+                    if (!string.IsNullOrEmpty(query))
+                    {
+                        string outName = hasOutItem ? outItemDef.DisplayName : r.OutputItemId;
+                        bool hitName = r.DisplayName != null && r.DisplayName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+                        bool hitOut = outName != null && outName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (!hitName && !hitOut)
+                        {
+                            continue;
+                        }
+                    }
+
                     orderedRecipes.Add(r);
                 }
 
                 orderedRecipes.Sort((a, b) =>
                 {
-                    int sA = a.RequiredStation == BunkerStationType.Workbench ? 0 : 1;
-                    int sB = b.RequiredStation == BunkerStationType.Workbench ? 0 : 1;
-                    int cmp = sA.CompareTo(sB);
-                    if (cmp != 0) return cmp;
                     int lvl = a.RequiredStationLevel.CompareTo(b.RequiredStationLevel);
                     if (lvl != 0) return lvl;
                     return string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase);
                 });
+
+                if (orderedRecipes.Count == 0)
+                {
+                    var emptyLbl = new Label("Keine Rezepte für diesen Filter / Suchbegriff gefunden.");
+                    emptyLbl.AddToClassList("empty-hint");
+                    _craftingRecipeList.Add(emptyLbl);
+                }
 
                 for (int i = 0; i < orderedRecipes.Count; i++)
                 {
@@ -1271,7 +1305,7 @@ namespace ZSE.Game.Runtime
                     {
                         craftBtn.text = "STATION GESPERRT";
                     }
-                    else if (check.FailureReason == CraftFailureReason.InsufficientStashSpace)
+                    else if (!isUnlimitedStash && check.FailureReason == CraftFailureReason.InsufficientStashSpace)
                     {
                         craftBtn.text = "STASH VOLL";
                     }
@@ -1369,6 +1403,111 @@ namespace ZSE.Game.Runtime
                     _craftingMaterialsSummary.Add(tile);
                 }
             }
+        }
+
+        private void RenderCraftingSubFilters()
+        {
+            if (_craftingGroupFilterBar != null)
+            {
+                _craftingGroupFilterBar.Clear();
+                if (_craftingStationFilter == CraftingStationFilter.Medbay)
+                {
+                    AddCraftingGroupChip(_craftingGroupFilterBar, "ALLE", CraftingGroupFilter.All);
+                    AddCraftingGroupChip(_craftingGroupFilterBar, "MEDIZIN", CraftingGroupFilter.Medicine);
+                    AddCraftingGroupChip(_craftingGroupFilterBar, "GEGENMITTEL", CraftingGroupFilter.Antidote);
+                    BunkerAndCraftingConfig bCfg = _bunkerConfig ?? BunkerAndCraftingConfig.Default();
+                    ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+                    bool hasProvisions = false;
+                    for (int i = 0; i < bCfg.Recipes.Count; i++)
+                    {
+                        CraftingRecipeDefinition r = bCfg.Recipes[i];
+                        if (r.RequiredStation == BunkerStationType.Medbay &&
+                            iCfg.TryGetItem(r.OutputItemId, out ItemDefinition d) &&
+                            d.Category == ItemCategory.Consumable)
+                        {
+                            hasProvisions = true;
+                            break;
+                        }
+                    }
+                    if (hasProvisions)
+                    {
+                        AddCraftingGroupChip(_craftingGroupFilterBar, "PROVIANT", CraftingGroupFilter.Provisions);
+                    }
+                }
+                else
+                {
+                    AddCraftingGroupChip(_craftingGroupFilterBar, "ALLE", CraftingGroupFilter.All);
+                    AddCraftingGroupChip(_craftingGroupFilterBar, "WAFFEN", CraftingGroupFilter.Weapons);
+                    AddCraftingGroupChip(_craftingGroupFilterBar, "MUNITION", CraftingGroupFilter.Ammo);
+                    AddCraftingGroupChip(_craftingGroupFilterBar, "MODS", CraftingGroupFilter.Mods);
+                    AddCraftingGroupChip(_craftingGroupFilterBar, "TEILE", CraftingGroupFilter.Parts);
+                }
+            }
+
+            if (_craftingTierFilterBar != null)
+            {
+                _craftingTierFilterBar.Clear();
+                AddCraftingTierChip(_craftingTierFilterBar, "ALLE STUFEN", 0);
+                AddCraftingTierChip(_craftingTierFilterBar, "ST. 1", 1);
+                AddCraftingTierChip(_craftingTierFilterBar, "ST. 2", 2);
+                AddCraftingTierChip(_craftingTierFilterBar, "ST. 3", 3);
+            }
+        }
+
+        private void AddCraftingGroupChip(VisualElement bar, string label, CraftingGroupFilter group)
+        {
+            var btn = new Button(() =>
+            {
+                EmitClickFeedback();
+                _craftingGroupFilter = group;
+                RenderCraftingView();
+            })
+            {
+                name = "crafting-group-" + group.ToString().ToLowerInvariant(),
+                text = label
+            };
+            btn.AddToClassList("filter-chip");
+            if (_craftingGroupFilter == group)
+            {
+                btn.AddToClassList("filter-chip-active");
+            }
+            bar.Add(btn);
+        }
+
+        private void AddCraftingTierChip(VisualElement bar, string label, int tier)
+        {
+            var btn = new Button(() =>
+            {
+                EmitClickFeedback();
+                _craftingTierFilter = tier;
+                RenderCraftingView();
+            })
+            {
+                name = tier == 0 ? "crafting-tier-all" : string.Format(CultureInfo.InvariantCulture, "crafting-tier-{0}", tier),
+                text = label
+            };
+            btn.AddToClassList("filter-chip");
+            if (_craftingTierFilter == tier)
+            {
+                btn.AddToClassList("filter-chip-active");
+            }
+            bar.Add(btn);
+        }
+
+        private static bool MatchesCraftingGroupFilter(string itemId, ItemCategory cat, CraftingGroupFilter filter)
+        {
+            return filter switch
+            {
+                CraftingGroupFilter.All => true,
+                CraftingGroupFilter.Weapons => cat == ItemCategory.Firearm || cat == ItemCategory.MeleeWeapon,
+                CraftingGroupFilter.Ammo => cat == ItemCategory.Ammo,
+                CraftingGroupFilter.Mods => cat == ItemCategory.WeaponAttachment,
+                CraftingGroupFilter.Parts => cat == ItemCategory.Loot,
+                CraftingGroupFilter.Medicine => cat == ItemCategory.Medical,
+                CraftingGroupFilter.Antidote => cat == ItemCategory.Antidote,
+                CraftingGroupFilter.Provisions => cat == ItemCategory.Consumable,
+                _ => true
+            };
         }
 
         private void RenderTraderFilterBar(VisualElement bar, TraderItemFilter activeFilter, bool isOffers)

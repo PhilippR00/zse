@@ -106,8 +106,14 @@ namespace ZSE.Tests.PlayMode
             yield return null;
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
 
-            // 1) Issue #118: Bunker UI has zero level-bypass labels and upgrade buttons stay disabled without materials
+            // 1) Issue #118 / #175: Bunker overview is minimalist; station detail lives on WERKBANK tab
             simulate.Click(rootVisualElement.Q<Button>("tab-bunker"));
+            yield return null;
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+            Assert.That(rootVisualElement.Q("bunker-overview-strip").ClassListContains("hidden"), Is.False);
+            Assert.That(rootVisualElement.Q("bunker-core-row").ClassListContains("hidden"), Is.True);
+
+            simulate.Click(rootVisualElement.Q<Button>("bunker-focus-workbench-btn"));
             yield return null;
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
 

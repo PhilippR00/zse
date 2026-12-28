@@ -95,7 +95,12 @@ namespace ZSE.Game.Runtime
                 ? "WARNUNG: CREW UNTERVERSORGT! Alle Crew-Boni sind pausiert. Nachversorgen aus dem Stash reaktiviert alle Boni sofort."
                 : _crewFeedbackMessage;
             bool feedbackWarn = _crewFeedbackIsWarning || isUndersupplied;
-            RenderFeedbackBanner(_crewFeedbackBanner, _crewFeedbackText, feedbackMsg, feedbackWarn);
+            bool showCrewFeedback = !string.IsNullOrWhiteSpace(feedbackMsg);
+            SetVisible(_crewFeedbackBanner, showCrewFeedback);
+            if (showCrewFeedback)
+            {
+                RenderFeedbackBanner(_crewFeedbackBanner, _crewFeedbackText, feedbackMsg, feedbackWarn);
+            }
 
             if (_crewRolesRowTop == null || _crewRolesRowBottom == null)
             {
@@ -498,7 +503,12 @@ namespace ZSE.Game.Runtime
                 _charRespecButton.SetEnabled(canRespec);
             }
 
-            RenderFeedbackBanner(_charFeedbackBanner, _charFeedbackText, _characterFeedbackMessage, _characterFeedbackIsWarning);
+            bool showCharFeedback = !string.IsNullOrWhiteSpace(_characterFeedbackMessage);
+            SetVisible(_charFeedbackBanner, showCharFeedback);
+            if (showCharFeedback)
+            {
+                RenderFeedbackBanner(_charFeedbackBanner, _charFeedbackText, _characterFeedbackMessage, _characterFeedbackIsWarning);
+            }
 
             // Live Grouped Active Bonuses (Crew + Skills + Weapon Class Specializations)
             if (_charCrewBonusBadge != null)
@@ -553,7 +563,10 @@ namespace ZSE.Game.Runtime
 
             bool isFirearmsTab = _activeSkillDiscipline == SkillDiscipline.Firearms;
             SetVisible(_skillFirearmsFilterBar, isFirearmsTab);
-            if (_skillFilterAllBtn != null) _skillFilterAllBtn.EnableInClassList("filter-pill-active", _activeFirearmsFilter == FirearmsSkillFilter.All);
+            if (_activeFirearmsFilter == FirearmsSkillFilter.All)
+            {
+                _activeFirearmsFilter = FirearmsSkillFilter.Cqb9mm;
+            }
             if (_skillFilter9mmBtn != null) _skillFilter9mmBtn.EnableInClassList("filter-pill-active", _activeFirearmsFilter == FirearmsSkillFilter.Cqb9mm);
             if (_skillFilter12gBtn != null) _skillFilter12gBtn.EnableInClassList("filter-pill-active", _activeFirearmsFilter == FirearmsSkillFilter.Shotgun12g);
             if (_skillFilter556Btn != null) _skillFilter556Btn.EnableInClassList("filter-pill-active", _activeFirearmsFilter == FirearmsSkillFilter.Carbine556);
@@ -840,27 +853,23 @@ namespace ZSE.Game.Runtime
             }
             topBlock.Add(bars);
 
-            var descLbl = new Label(skill.Description);
-            descLbl.AddToClassList("skill-desc");
-            topBlock.Add(descLbl);
-
-            // Current -> Next Rank Effect Preview
+            // #179: Gray prose descriptions removed — show only title, rank, bars, and green value preview.
             string previewText;
             if (isMax)
             {
-                previewText = string.Format(CultureInfo.InvariantCulture, "Aktiv (MAX): {0}", skill.FormatRankEffectDe(skill.MaxRank));
+                previewText = string.Format(CultureInfo.InvariantCulture, "MAX: {0}", skill.FormatRankEffectDe(skill.MaxRank));
             }
             else if (rank > 0)
             {
                 previewText = string.Format(
                     CultureInfo.InvariantCulture,
-                    "Aktuell: {0} → Nächster Rang: {1}",
+                    "{0} → {1}",
                     skill.FormatRankEffectDe(rank),
                     skill.FormatRankEffectDe(rank + 1));
             }
             else
             {
-                previewText = string.Format(CultureInfo.InvariantCulture, "Nächster Rang: {0}", skill.FormatRankEffectDe(1));
+                previewText = skill.FormatRankEffectDe(1);
             }
 
             var effectLbl = new Label(previewText);
@@ -975,21 +984,29 @@ namespace ZSE.Game.Runtime
             int localLevel = coopSkillsCfg.ComputePlayerLevel(localXp);
             int localRaids = _session != null ? _session.Profile.RaidsCompleted : (active != null ? active.RaidsCompleted : 0);
             bool localInfected = IsCurrentlyInfected();
-            // Issue #20: Co-op Active Loadout displays strictly Melee (line 1) + Firearm with mods (line 2).
+            // #199: Co-op Active Loadout displays Slot 1 & Slot 2 weapons (plus Fäuste fallback note if 2 firearms).
             ItemsAndLoadoutsConfig coopItemsCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
             PlayerProfileState coopProfile = _session != null ? _session.Profile : null;
-            string coopMeleeId = coopProfile != null ? coopProfile.SelectedMeleeWeaponId : coopItemsCfg.MeleeWeaponId;
-            string coopFirearmId = coopProfile != null ? coopProfile.SelectedFirearmWeaponId : coopItemsCfg.FirearmWeaponId;
-            WeaponAttachmentFlags coopMods = coopProfile != null ? coopProfile.EquippedFirearmAttachments : WeaponAttachmentFlags.None;
-            bool hasMeleeOwned = _takeMelee && !string.IsNullOrWhiteSpace(coopMeleeId) && (coopProfile == null || coopProfile.Stash.GetCount(coopMeleeId) > 0);
-            bool hasFirearmOwned = _takeFirearm && !string.IsNullOrWhiteSpace(coopFirearmId) && (coopProfile == null || coopProfile.Stash.GetCount(coopFirearmId) > 0);
-            string localLoadout = WeaponUiFormatter.FormatCoopWeaponsLoadoutSummary(
-                hasMeleeOwned,
-                coopMeleeId,
-                hasFirearmOwned,
-                coopFirearmId,
-                coopMods,
-                coopItemsCfg);
+            WeaponCatalogConfig coopWCat = _session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default();
+            string coopSlot1Id = coopProfile != null ? coopProfile.SelectedSlot1WeaponId : coopItemsCfg.MeleeWeaponId;
+            string coopSlot2Id = coopProfile != null ? coopProfile.SelectedSlot2WeaponId : coopItemsCfg.FirearmWeaponId;
+            bool hasSlot1Owned = _takeMelee && !string.IsNullOrWhiteSpace(coopSlot1Id) && (coopProfile == null || coopProfile.Stash.GetCount(coopSlot1Id) > 0);
+            bool hasSlot2Owned = _takeFirearm && !string.IsNullOrWhiteSpace(coopSlot2Id) && (coopProfile == null || coopProfile.Stash.GetCount(coopSlot2Id) > 0);
+            bool s1Gun = hasSlot1Owned && coopWCat.TryGetWeapon(coopSlot1Id, out WeaponDefinition cd1) && cd1.Slot == ActiveWeaponSlot.Firearm;
+            bool s2Gun = hasSlot2Owned && coopWCat.TryGetWeapon(coopSlot2Id, out WeaponDefinition cd2) && cd2.Slot == ActiveWeaponSlot.Firearm;
+            string s1Line = hasSlot1Owned
+                ? (s1Gun && coopProfile != null && coopProfile.EquippedSlot1Attachments != WeaponAttachmentFlags.None
+                    ? $"{WeaponUiFormatter.GetWeaponDisplayName(coopSlot1Id, coopItemsCfg)} {WeaponUiFormatter.FormatAttachmentBadgesSummary(coopProfile.EquippedSlot1Attachments)}"
+                    : WeaponUiFormatter.GetWeaponDisplayName(coopSlot1Id, coopItemsCfg))
+                : "Leer";
+            string s2Line = hasSlot2Owned
+                ? (s2Gun && coopProfile != null && coopProfile.EquippedSlot2Attachments != WeaponAttachmentFlags.None
+                    ? $"{WeaponUiFormatter.GetWeaponDisplayName(coopSlot2Id, coopItemsCfg)} {WeaponUiFormatter.FormatAttachmentBadgesSummary(coopProfile.EquippedSlot2Attachments)}"
+                    : WeaponUiFormatter.GetWeaponDisplayName(coopSlot2Id, coopItemsCfg))
+                : "Leer";
+            string localLoadout = (s1Gun && s2Gun)
+                ? $"{s1Line}\n{s2Line}\nFäuste [3]"
+                : $"{s1Line}\n{s2Line}";
 
             CoopLobbyState lobby = _coopLobbyState;
             bool isHost = lobby != null && lobby.IsHost;
@@ -1100,7 +1117,12 @@ namespace ZSE.Game.Runtime
                     : "VERBINDE MIT HOST...";
             }
 
-            RenderFeedbackBanner(_coopFeedbackBanner, _coopFeedbackText, _coopFeedbackMessage, _coopFeedbackIsWarning);
+            bool showCoopFeedback = !string.IsNullOrWhiteSpace(_coopFeedbackMessage);
+            SetVisible(_coopFeedbackBanner, showCoopFeedback);
+            if (showCoopFeedback)
+            {
+                RenderFeedbackBanner(_coopFeedbackBanner, _coopFeedbackText, _coopFeedbackMessage, _coopFeedbackIsWarning);
+            }
 
             SetVisible(_coopHostPortGroup, !isSteamModeSelected);
             SetVisible(_coopJoinPortGroup, !isSteamModeSelected);
@@ -1201,21 +1223,18 @@ namespace ZSE.Game.Runtime
 
                     if (member != null)
                     {
+                        // #180: Host ready state turns green just like ready teammates (and amber when waiting).
                         if (member.IsInfectedInHub)
                         {
                             card.AddToClassList("coop-slot-infected");
                         }
-                        else if (member.IsHost)
-                        {
-                            card.AddToClassList("coop-slot-host");
-                        }
                         else if (member.IsReady)
                         {
-                            card.AddToClassList("coop-slot-client-ready");
+                            card.AddToClassList(member.IsHost ? "coop-slot-host-ready" : "coop-slot-client-ready");
                         }
                         else
                         {
-                            card.AddToClassList("coop-slot-client-waiting");
+                            card.AddToClassList(member.IsHost ? "coop-slot-host" : "coop-slot-client-waiting");
                         }
 
                         string pillText;

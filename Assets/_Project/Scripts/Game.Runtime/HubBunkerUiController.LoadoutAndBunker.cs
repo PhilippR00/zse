@@ -18,30 +18,59 @@ namespace ZSE.Game.Runtime
             WeaponCatalogConfig wCfg = _session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default();
             PlayerProfileState profile = _session != null ? _session.Profile : null;
 
-            string selectedMeleeId = profile != null ? (profile.SelectedMeleeWeaponId ?? string.Empty) : cfg.MeleeWeaponId;
-            string selectedFirearmId = profile != null ? (profile.SelectedFirearmWeaponId ?? string.Empty) : cfg.FirearmWeaponId;
-            string selectedAmmoId = profile != null ? profile.SelectedAmmoItemId : cfg.AmmoItemId;
-            WeaponAttachmentFlags equippedMods = profile != null ? profile.EquippedFirearmAttachments : WeaponAttachmentFlags.None;
+            string slot1Id = profile != null ? (profile.SelectedSlot1WeaponId ?? string.Empty) : cfg.MeleeWeaponId;
+            string slot2Id = profile != null ? (profile.SelectedSlot2WeaponId ?? string.Empty) : cfg.FirearmWeaponId;
+            WeaponAttachmentFlags slot1Mods = profile != null ? profile.EquippedSlot1Attachments : WeaponAttachmentFlags.None;
+            WeaponAttachmentFlags slot2Mods = profile != null ? profile.EquippedSlot2Attachments : WeaponAttachmentFlags.None;
+            string slot1AmmoId = profile != null ? (profile.SelectedSlot1AmmoItemId ?? string.Empty) : string.Empty;
+            string slot2AmmoId = profile != null ? (profile.SelectedSlot2AmmoItemId ?? string.Empty) : cfg.AmmoItemId;
 
-            bool hasMelee = !string.IsNullOrWhiteSpace(selectedMeleeId) && profile != null && profile.Stash.GetCount(selectedMeleeId) > 0;
-            bool hasFirearm = !string.IsNullOrWhiteSpace(selectedFirearmId) && profile != null && profile.Stash.GetCount(selectedFirearmId) > 0;
-            bool meleeEquipped = _takeMelee && hasMelee;
-            bool firearmEquipped = _takeFirearm && hasFirearm;
+            bool hasSlot1 = !string.IsNullOrWhiteSpace(slot1Id) && profile != null && profile.Stash.GetCount(slot1Id) > 0;
+            bool hasSlot2 = !string.IsNullOrWhiteSpace(slot2Id) && profile != null && profile.Stash.GetCount(slot2Id) > 0;
+            bool slot1Equipped = _takeMelee && hasSlot1;
+            bool slot2Equipped = _takeFirearm && hasSlot2;
+            bool slot1IsFirearm = slot1Equipped && wCfg.TryGetWeapon(slot1Id, out WeaponDefinition d1) && d1.Slot == ActiveWeaponSlot.Firearm;
+            bool slot2IsFirearm = slot2Equipped && wCfg.TryGetWeapon(slot2Id, out WeaponDefinition d2) && d2.Slot == ActiveWeaponSlot.Firearm;
+            bool bothFirearms = slot1IsFirearm && slot2IsFirearm;
+
+            string selectedAmmoId = slot2IsFirearm && !string.IsNullOrWhiteSpace(slot2AmmoId)
+                ? slot2AmmoId
+                : (slot1IsFirearm && !string.IsNullOrWhiteSpace(slot1AmmoId) ? slot1AmmoId : (profile != null ? profile.SelectedAmmoItemId : cfg.AmmoItemId));
             int availAmmo = profile != null ? profile.Stash.GetCount(selectedAmmoId) : 0;
             int packedAmmo = profile != null ? profile.GetTotalPackedLoadoutCount(selectedAmmoId) : 0;
             bool infected = IsCurrentlyInfected();
             int credits = profile != null ? profile.Credits : 0;
 
-            WeaponStatsSnapshot meleeStats = meleeEquipped
+            WeaponStatsSnapshot slot1Stats = slot1Equipped
                 ? (_session != null
-                    ? _session.GetSelectedWeaponStatsSnapshot(ActiveWeaponSlot.Melee)
-                    : wCfg.BuildWeaponStatsSnapshot(selectedMeleeId, WeaponAttachmentFlags.None))
-                : wCfg.BuildWeaponStatsSnapshot(cfg.MeleeWeaponId, WeaponAttachmentFlags.None);
-            WeaponStatsSnapshot firearmStats = firearmEquipped
+                    ? _session.GetSelectedWeaponStatsSnapshotForSlot(0)
+                    : wCfg.BuildWeaponStatsSnapshot(slot1Id, slot1IsFirearm ? slot1Mods : WeaponAttachmentFlags.None))
+                : default;
+            WeaponStatsSnapshot slot2Stats = slot2Equipped
                 ? (_session != null
-                    ? _session.GetSelectedWeaponStatsSnapshot(ActiveWeaponSlot.Firearm)
-                    : wCfg.BuildWeaponStatsSnapshot(selectedFirearmId, equippedMods))
-                : wCfg.BuildWeaponStatsSnapshot(cfg.FirearmWeaponId, WeaponAttachmentFlags.None);
+                    ? _session.GetSelectedWeaponStatsSnapshotForSlot(1)
+                    : wCfg.BuildWeaponStatsSnapshot(slot2Id, slot2IsFirearm ? slot2Mods : WeaponAttachmentFlags.None))
+                : default;
+
+            // Choose which firearm slot is active in the modding panel
+            if (slot1IsFirearm && !slot2IsFirearm)
+            {
+                _activeModdingWeaponSlot = 0;
+            }
+            else if (slot2IsFirearm && !slot1IsFirearm)
+            {
+                _activeModdingWeaponSlot = 1;
+            }
+            else if (bothFirearms)
+            {
+                _activeModdingWeaponSlot = (_activeModdingWeaponSlot == 0 || _activeModdingWeaponSlot == 1) ? _activeModdingWeaponSlot : 1;
+            }
+
+            bool anyFirearmEquipped = slot1IsFirearm || slot2IsFirearm;
+            string modFirearmId = _activeModdingWeaponSlot == 0 ? slot1Id : slot2Id;
+            WeaponAttachmentFlags modFirearmAtt = _activeModdingWeaponSlot == 0 ? slot1Mods : slot2Mods;
+            WeaponStatsSnapshot modFirearmStats = _activeModdingWeaponSlot == 0 ? slot1Stats : slot2Stats;
+            bool hasModFirearm = _activeModdingWeaponSlot == 0 ? slot1IsFirearm : slot2IsFirearm;
 
             if (_loadoutSectorPill != null)
             {
@@ -73,23 +102,15 @@ namespace ZSE.Game.Runtime
                     : string.Format(CultureInfo.InvariantCulture, "Nicht genug Credits ({0} CR für Behandlung erforderlich).", _hubTreatmentCostCredits);
             }
 
-            // Dynamic weapon drop-slots (Issue #42: placeholder when empty, equipped state after drag & drop — no AKTIV toggle!)
-            string meleeName = meleeEquipped ? WeaponUiFormatter.GetWeaponDisplayName(selectedMeleeId, cfg) : "Keine Nahkampfwaffe";
-            string firearmName = firearmEquipped ? WeaponUiFormatter.GetWeaponDisplayName(selectedFirearmId, cfg) : "Keine Schusswaffe";
-            ApplyTexture(_loadoutIconMelee, meleeEquipped ? ResolveItemIcon(selectedMeleeId, ItemCategory.MeleeWeapon) : null);
-            ApplyTexture(_loadoutIconFirearm, firearmEquipped ? ResolveItemIcon(selectedFirearmId, ItemCategory.Firearm) : null);
+            // Dual general weapon drop-slots (#199: Slot 1 & Slot 2 accept melee OR firearm; compact #173: no inline stats line)
+            string slot1Name = slot1Equipped ? WeaponUiFormatter.GetWeaponDisplayName(slot1Id, cfg) : "Leer";
+            string slot2Name = slot2Equipped ? WeaponUiFormatter.GetWeaponDisplayName(slot2Id, cfg) : "Leer";
+            ApplyTexture(_loadoutIconMelee, slot1Equipped ? ResolveItemIcon(slot1Id, slot1IsFirearm ? ItemCategory.Firearm : ItemCategory.MeleeWeapon) : null);
+            ApplyTexture(_loadoutIconFirearm, slot2Equipped ? ResolveItemIcon(slot2Id, slot2IsFirearm ? ItemCategory.Firearm : ItemCategory.MeleeWeapon) : null);
             ApplyTexture(_loadoutIconAmmo, ResolveItemIcon(selectedAmmoId, ItemCategory.Ammo));
-            ApplyTexture(_slotMeleeIcon, meleeEquipped ? ResolveItemIcon(selectedMeleeId, ItemCategory.MeleeWeapon) : null);
-            ApplyTexture(_slotFirearmIcon, firearmEquipped ? ResolveItemIcon(selectedFirearmId, ItemCategory.Firearm) : null);
+            ApplyTexture(_slotMeleeIcon, slot1Equipped ? ResolveItemIcon(slot1Id, slot1IsFirearm ? ItemCategory.Firearm : ItemCategory.MeleeWeapon) : null);
+            ApplyTexture(_slotFirearmIcon, slot2Equipped ? ResolveItemIcon(slot2Id, slot2IsFirearm ? ItemCategory.Firearm : ItemCategory.MeleeWeapon) : null);
 
-            string meleeSubText = meleeEquipped
-                ? string.Format(
-                    CultureInfo.InvariantCulture,
-                    "{0} DMG · {1} · {2:0} m Lärm",
-                    meleeStats.Damage,
-                    WeaponUiFormatter.FormatMeleeProfileSummaryDe(meleeStats),
-                    meleeStats.EffectiveNoiseRadius)
-                : "Waffe aus Lager oder Rucksack hierhin ziehen";
             RenderWeaponDropSlot(
                 _loadoutMeleeDropSlot,
                 _loadoutMeleeEmptyGlyph,
@@ -97,41 +118,10 @@ namespace ZSE.Game.Runtime
                 _loadoutMeleeSub,
                 _loadoutMeleeStatusPill,
                 _loadoutMeleeUnequipButton,
-                meleeEquipped,
-                meleeName,
-                "NAHKAMPF-SLOT LEER",
-                meleeSubText);
-
-            string firearmSubText;
-            if (firearmEquipped)
-            {
-                string dmgText = firearmStats.PelletCount > 1
-                    ? string.Format(CultureInfo.InvariantCulture, "{0}×{1} DMG", firearmStats.Damage, firearmStats.PelletCount)
-                    : string.Format(CultureInfo.InvariantCulture, "{0} DMG", firearmStats.Damage);
-                string ammoInfo = profile != null && profile.HasPackedHubLoadoutItems
-                    ? string.Format(CultureInfo.InvariantCulture, " · Im Rucksack: {0}", packedAmmo)
-                    : string.Format(CultureInfo.InvariantCulture, " · Lager: {0}", availAmmo);
-                string modeLabel = firearmStats.CanToggleFireMode ? "Modi" : "Modus";
-                string modesText = WeaponUiFormatter.FormatSupportedFireModesDe(firearmStats.SupportedFireModes);
-                float cadenceCooldown = firearmStats.SupportsFireMode(WeaponFireMode.FullAuto)
-                    ? firearmStats.FullAutoCooldownSeconds
-                    : firearmStats.CooldownSeconds;
-                int rpm = cadenceCooldown > 0.001f ? Mathf.RoundToInt(60f / cadenceCooldown) : 0;
-                firearmSubText = string.Format(
-                    CultureInfo.InvariantCulture,
-                    "Kaliber {0} · {1} · {2} Schuss · {3}: {4} (~{5}/min){6}",
-                    WeaponUiFormatter.GetCaliberLabel(selectedAmmoId),
-                    dmgText,
-                    firearmStats.MagazineCapacity,
-                    modeLabel,
-                    modesText,
-                    rpm,
-                    ammoInfo);
-            }
-            else
-            {
-                firearmSubText = "Waffe aus Lager oder Rucksack hierhin ziehen";
-            }
+                slot1Equipped,
+                slot1Name,
+                "WAFFEN-SLOT 1 LEER",
+                string.Empty);
 
             RenderWeaponDropSlot(
                 _loadoutFirearmDropSlot,
@@ -140,10 +130,21 @@ namespace ZSE.Game.Runtime
                 _loadoutFirearmSub,
                 _loadoutFirearmStatusPill,
                 _loadoutFirearmUnequipButton,
-                firearmEquipped,
-                firearmName,
-                "SCHUSSWAFFEN-SLOT LEER",
-                firearmSubText);
+                slot2Equipped,
+                slot2Name,
+                "WAFFEN-SLOT 2 LEER",
+                string.Empty);
+
+            if (slot1Equipped)
+            {
+                RegisterItemTooltip(_loadoutMeleeDropSlot, slot1Id, 1, slot1IsFirearm ? slot1Mods : WeaponAttachmentFlags.None);
+            }
+            if (slot2Equipped)
+            {
+                RegisterItemTooltip(_loadoutFirearmDropSlot, slot2Id, 1, slot2IsFirearm ? slot2Mods : WeaponAttachmentFlags.None);
+            }
+
+            SetVisible(_loadoutFistsAutoBadge, bothFirearms);
 
             if (_loadoutAmmoTitle != null)
             {
@@ -160,12 +161,39 @@ namespace ZSE.Game.Runtime
                 _ammoCountValue.text = _ammoCount.ToString(CultureInfo.InvariantCulture);
             }
 
-            // Interactive 6-Slot Firearm Modding Panel & Live Stats (Issues #1 & #42: Hide when no firearm is equipped!)
-            SetVisible(_loadoutModdingPanel, firearmEquipped);
-            if (firearmEquipped)
+            // Interactive 6-Slot Firearm Modding Panel & Live Stats (switchable between Slot 1 & Slot 2 when 2 firearms equipped!)
+            SetVisible(_loadoutModdingPanel, anyFirearmEquipped);
+            SetVisible(_loadoutModSlotSelector, bothFirearms);
+            if (bothFirearms)
             {
-                RenderFirearmModdingPanel(selectedFirearmId, equippedMods, firearmStats, hasFirearm, wCfg, cfg, profile);
+                if (_loadoutModSelectSlot1Btn != null)
+                {
+                    _loadoutModSelectSlot1Btn.text = string.Format(CultureInfo.InvariantCulture, "SLOT 1 · {0}", slot1Name);
+                    _loadoutModSelectSlot1Btn.EnableInClassList("filter-pill-active", _activeModdingWeaponSlot == 0);
+                }
+                if (_loadoutModSelectSlot2Btn != null)
+                {
+                    _loadoutModSelectSlot2Btn.text = string.Format(CultureInfo.InvariantCulture, "SLOT 2 · {0}", slot2Name);
+                    _loadoutModSelectSlot2Btn.EnableInClassList("filter-pill-active", _activeModdingWeaponSlot == 1);
+                }
             }
+
+            if (anyFirearmEquipped && hasModFirearm)
+            {
+                RenderFirearmModdingPanel(modFirearmId, modFirearmAtt, modFirearmStats, true, wCfg, cfg, profile);
+            }
+
+            string selectedMeleeId = slot1Equipped && !slot1IsFirearm ? slot1Id : (slot2Equipped && !slot2IsFirearm ? slot2Id : string.Empty);
+            string selectedFirearmId = slot2IsFirearm ? slot2Id : (slot1IsFirearm ? slot1Id : string.Empty);
+            WeaponAttachmentFlags equippedMods = slot2IsFirearm ? slot2Mods : (slot1IsFirearm ? slot1Mods : WeaponAttachmentFlags.None);
+            bool meleeEquipped = !string.IsNullOrEmpty(selectedMeleeId);
+            bool firearmEquipped = !string.IsNullOrEmpty(selectedFirearmId);
+            WeaponStatsSnapshot meleeStats = meleeEquipped
+                ? wCfg.BuildWeaponStatsSnapshot(selectedMeleeId, WeaponAttachmentFlags.None)
+                : wCfg.BuildWeaponStatsSnapshot(cfg.MeleeWeaponId, WeaponAttachmentFlags.None);
+            WeaponStatsSnapshot firearmStats = firearmEquipped
+                ? wCfg.BuildWeaponStatsSnapshot(selectedFirearmId, equippedMods)
+                : wCfg.BuildWeaponStatsSnapshot(cfg.FirearmWeaponId, WeaponAttachmentFlags.None);
 
             // Honest Armor / Damage Mitigation status (Core has NO armor/vest items — only crew_armor & skill_field_repair!)
             CrewAndSkillsConfig csCfg = _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default();
@@ -256,13 +284,15 @@ namespace ZSE.Game.Runtime
                     : "Mods craften →";
             }
 
-            // Paper-Doll live slots & Gear Stats
-            UpdatePaperDollSlot(_slotMelee, _slotMeleeValue, meleeEquipped, meleeName, "Leer");
-            string modTagSummary = WeaponUiFormatter.FormatAttachmentBadgesSummary(equippedMods);
-            string firearmSlotText = equippedMods != WeaponAttachmentFlags.None
-                ? string.Format(CultureInfo.InvariantCulture, "{0} ({1})", firearmName, modTagSummary)
-                : firearmName;
-            UpdatePaperDollSlot(_slotFirearm, _slotFirearmValue, firearmEquipped, firearmSlotText, "Leer");
+            // Paper-Doll live slots & Gear Stats (#199: Slot 1 & Slot 2)
+            string slot1Tag = slot1IsFirearm && slot1Mods != WeaponAttachmentFlags.None
+                ? string.Format(CultureInfo.InvariantCulture, "{0} ({1})", slot1Name, WeaponUiFormatter.FormatAttachmentBadgesSummary(slot1Mods))
+                : slot1Name;
+            string slot2Tag = slot2IsFirearm && slot2Mods != WeaponAttachmentFlags.None
+                ? string.Format(CultureInfo.InvariantCulture, "{0} ({1})", slot2Name, WeaponUiFormatter.FormatAttachmentBadgesSummary(slot2Mods))
+                : slot2Name;
+            UpdatePaperDollSlot(_slotMelee, _slotMeleeValue, slot1Equipped, slot1Tag, "Leer");
+            UpdatePaperDollSlot(_slotFirearm, _slotFirearmValue, slot2Equipped, slot2Tag, "Leer");
 
             float totalWeightKg = cfg.ComputeLoadoutPreviewWeightKg(GetSelectedLoadout(), profile, wCfg);
 
@@ -354,10 +384,9 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            string weaponId = slot == ActiveWeaponSlot.Melee
-                ? _session.Profile.SelectedMeleeWeaponId
-                : _session.Profile.SelectedFirearmWeaponId;
-            bool isEquipped = (slot == ActiveWeaponSlot.Melee ? _takeMelee : _takeFirearm) &&
+            int slotIndex = slot == ActiveWeaponSlot.Melee ? 0 : 1;
+            string weaponId = _session.Profile.GetSelectedWeaponIdInSlot(slotIndex);
+            bool isEquipped = (slotIndex == 0 ? _takeMelee : _takeFirearm) &&
                               !string.IsNullOrWhiteSpace(weaponId) &&
                               _session.Profile.Stash.GetCount(weaponId) > 0;
             if (!isEquipped)
@@ -377,7 +406,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            int srcKind = slot == ActiveWeaponSlot.Melee ? 4 : 5;
+            int srcKind = slotIndex == 0 ? 4 : 5;
             BeginHubItemDrag(evt, srcKind, weaponId, string.Empty, quantity: 1, splitMode: false);
             evt.StopPropagation();
         }
@@ -401,22 +430,14 @@ namespace ZSE.Game.Runtime
 
             WeaponCatalogConfig wCfg = _session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default();
             ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            // #199: Both Slot 1 and Slot 2 accept ANY weapon (melee or firearm)!
             if (!wCfg.TryGetWeapon(itemId, out weaponDef))
             {
-                errorMessageDe = targetSlot == ActiveWeaponSlot.Melee
-                    ? "Nur Nahkampfwaffen können in den Nahkampf-Slot gezogen werden."
-                    : "Nur Schusswaffen können in den Schusswaffen-Slot gezogen werden.";
+                errorMessageDe = "Nur Waffen können in Waffenslots gezogen werden.";
                 return false;
             }
 
             string displayName = WeaponUiFormatter.GetWeaponDisplayName(weaponDef.WeaponId, iCfg);
-            if (weaponDef.Slot != targetSlot)
-            {
-                errorMessageDe = targetSlot == ActiveWeaponSlot.Melee
-                    ? string.Format(CultureInfo.InvariantCulture, "{0} ist eine Schusswaffe und passt nicht in den Nahkampf-Slot.", displayName)
-                    : string.Format(CultureInfo.InvariantCulture, "{0} ist eine Nahkampfwaffe und passt nicht in den Schusswaffen-Slot.", displayName);
-                return false;
-            }
 
             if (srcKind == 2 || srcKind == 3)
             {
@@ -460,31 +481,13 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            bool slotWasEquipped = slot == ActiveWeaponSlot.Melee ? _takeMelee : _takeFirearm;
+            int slotIndex = slot == ActiveWeaponSlot.Melee ? 0 : 1;
+            bool slotWasEquipped = slotIndex == 0 ? _takeMelee : _takeFirearm;
             EmitClickFeedback();
 
-            if (ZseGameApp.Instance != null && ZseGameApp.Instance.Session == _session)
-            {
-                bool ok = ZseGameApp.Instance.TryEquipHubLoadoutWeapon(
-                    slot,
-                    instanceId,
-                    fromSecureContainer,
-                    slotWasEquipped,
-                    out string feedbackDe);
-                if (ok)
-                {
-                    _selectedLoadoutTileId = string.Empty;
-                    if (slot == ActiveWeaponSlot.Melee) _takeMelee = true;
-                    else _takeFirearm = true;
-                }
-
-                SetLoadoutModFeedback(feedbackDe, isWarning: !ok);
-                return;
-            }
-
             WeaponCatalogConfig wCfg = _session.WeaponCatalog ?? WeaponCatalogConfig.Default();
-            bool succeeded = _session.Profile.TryEquipLoadoutGridWeapon(
-                slot,
+            bool succeeded = _session.Profile.TryEquipLoadoutGridWeaponToSlot(
+                slotIndex,
                 instanceId,
                 fromSecureContainer,
                 slotWasEquipped,
@@ -496,11 +499,15 @@ namespace ZSE.Game.Runtime
             if (succeeded)
             {
                 _selectedLoadoutTileId = string.Empty;
-                if (slot == ActiveWeaponSlot.Melee) _takeMelee = true;
+                if (slotIndex == 0) _takeMelee = true;
                 else _takeFirearm = true;
+                if (weaponDef.Slot == ActiveWeaponSlot.Firearm)
+                {
+                    _activeModdingWeaponSlot = slotIndex;
+                }
                 SetLoadoutModFeedback(localMsg, isWarning: false);
+                PersistDualSlotLoadoutChange();
                 Render();
-                LoadoutChanged?.Invoke(GetSelectedLoadout());
             }
             else
             {
@@ -510,71 +517,81 @@ namespace ZSE.Game.Runtime
 
         private void EquipWeaponInSlot(ActiveWeaponSlot slot, WeaponDefinition weaponDef)
         {
-            if (weaponDef == null)
+            if (weaponDef == null || _session == null || _session.Profile == null)
             {
                 return;
             }
 
-            bool wasSameWeapon = _session != null && _session.Profile != null &&
-                string.Equals(
-                    slot == ActiveWeaponSlot.Melee ? _session.Profile.SelectedMeleeWeaponId : _session.Profile.SelectedFirearmWeaponId,
-                    weaponDef.WeaponId,
-                    StringComparison.Ordinal);
-            bool wasEquipped = slot == ActiveWeaponSlot.Melee ? _takeMelee : _takeFirearm;
-
-            if (slot == ActiveWeaponSlot.Melee)
-            {
-                _takeMelee = true;
-            }
-            else
-            {
-                _takeFirearm = true;
-            }
+            int slotIndex = slot == ActiveWeaponSlot.Melee ? 0 : 1;
+            bool wasSameWeapon = string.Equals(
+                _session.Profile.GetSelectedWeaponIdInSlot(slotIndex),
+                weaponDef.WeaponId,
+                StringComparison.Ordinal);
+            bool wasEquipped = slotIndex == 0 ? _takeMelee : _takeFirearm;
 
             EmitClickFeedback();
-
             if (wasSameWeapon && wasEquipped)
             {
                 return;
             }
 
-            if (WeaponSelectRequested != null)
+            WeaponModdingActionResult res = _session.TrySelectWeaponInSlot(slotIndex, weaponDef.WeaponId);
+            if (res.Succeeded)
             {
-                WeaponSelectRequested.Invoke(slot, weaponDef.WeaponId);
-                return;
+                if (slotIndex == 0) _takeMelee = true;
+                else _takeFirearm = true;
+                if (weaponDef.Slot == ActiveWeaponSlot.Firearm)
+                {
+                    _activeModdingWeaponSlot = slotIndex;
+                }
+                SetLoadoutModFeedback(res.MessageDe, isWarning: false);
+                PersistDualSlotLoadoutChange();
+                Render();
             }
-
-            ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
-            string name = WeaponUiFormatter.GetWeaponDisplayName(weaponDef.WeaponId, cfg);
-            SetLoadoutModFeedback(string.Format(CultureInfo.InvariantCulture, "{0} ausgerüstet.", name), isWarning: false);
-            Render();
-            LoadoutChanged?.Invoke(GetSelectedLoadout());
+            else
+            {
+                SetLoadoutModFeedback(res.MessageDe, isWarning: true);
+            }
         }
 
         private void UnequipWeaponSlot(ActiveWeaponSlot slot)
         {
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
-            if (slot == ActiveWeaponSlot.Melee)
+            int slotIndex = slot == ActiveWeaponSlot.Melee ? 0 : 1;
+            if (slotIndex == 0)
             {
                 if (!_takeMelee) return;
-                string prevId = _session != null && _session.Profile != null ? _session.Profile.SelectedMeleeWeaponId : string.Empty;
+                string prevId = _session != null && _session.Profile != null ? _session.Profile.SelectedSlot1WeaponId : string.Empty;
                 _takeMelee = false;
-                string label = !string.IsNullOrWhiteSpace(prevId) ? WeaponUiFormatter.GetWeaponDisplayName(prevId, cfg) : "Nahkampfwaffe";
-                SetLoadoutModFeedback(string.Format(CultureInfo.InvariantCulture, "{0} abgelegt (verbleibt im Lager).", label), isWarning: false);
+                string label = !string.IsNullOrWhiteSpace(prevId) ? WeaponUiFormatter.GetWeaponDisplayName(prevId, cfg) : "Waffe";
+                SetLoadoutModFeedback(string.Format(CultureInfo.InvariantCulture, "{0} aus Slot 1 abgelegt (verbleibt im Lager).", label), isWarning: false);
             }
             else
             {
                 if (!_takeFirearm) return;
-                string prevId = _session != null && _session.Profile != null ? _session.Profile.SelectedFirearmWeaponId : string.Empty;
+                string prevId = _session != null && _session.Profile != null ? _session.Profile.SelectedSlot2WeaponId : string.Empty;
                 _takeFirearm = false;
-                string label = !string.IsNullOrWhiteSpace(prevId) ? WeaponUiFormatter.GetWeaponDisplayName(prevId, cfg) : "Schusswaffe";
-                SetLoadoutModFeedback(string.Format(CultureInfo.InvariantCulture, "{0} abgelegt (verbleibt im Lager).", label), isWarning: false);
+                string label = !string.IsNullOrWhiteSpace(prevId) ? WeaponUiFormatter.GetWeaponDisplayName(prevId, cfg) : "Waffe";
+                SetLoadoutModFeedback(string.Format(CultureInfo.InvariantCulture, "{0} aus Slot 2 abgelegt (verbleibt im Lager).", label), isWarning: false);
             }
 
             EmitClickFeedback();
             ClampLoadoutToStash();
+            PersistDualSlotLoadoutChange();
             Render();
-            LoadoutChanged?.Invoke(GetSelectedLoadout());
+        }
+
+        private void PersistDualSlotLoadoutChange()
+        {
+            LoadoutSelection sel = GetSelectedLoadout();
+            if (ZseGameApp.Instance != null && ZseGameApp.Instance.Session == _session)
+            {
+                ZseGameApp.Instance.UpdateSelectedLoadout(sel);
+            }
+            else
+            {
+                LoadoutChanged?.Invoke(sel);
+            }
         }
 
         private void RenderFirearmModdingPanel(
@@ -861,7 +878,17 @@ namespace ZSE.Game.Runtime
                 actionBtn = new Button(() =>
                 {
                     EmitClickFeedback();
-                    ModDetachRequested?.Invoke(capturedFlag);
+                    if (_session != null)
+                    {
+                        WeaponModdingActionResult res = _session.TryDetachModFromSlot(_activeModdingWeaponSlot, capturedFlag);
+                        SetLoadoutModFeedback(res.MessageDe, isWarning: !res.Succeeded);
+                        if (res.Succeeded) PersistDualSlotLoadoutChange();
+                        Render();
+                    }
+                    else
+                    {
+                        ModDetachRequested?.Invoke(capturedFlag);
+                    }
                 });
                 actionBtn.text = "ENTFERNEN";
                 actionBtn.AddToClassList("ghost-button");
@@ -873,7 +900,17 @@ namespace ZSE.Game.Runtime
                 actionBtn = new Button(() =>
                 {
                     EmitClickFeedback();
-                    ModAttachRequested?.Invoke(capturedModId);
+                    if (_session != null)
+                    {
+                        WeaponModdingActionResult res = _session.TryAttachModToSlot(_activeModdingWeaponSlot, capturedModId);
+                        SetLoadoutModFeedback(res.MessageDe, isWarning: !res.Succeeded);
+                        if (res.Succeeded) PersistDualSlotLoadoutChange();
+                        Render();
+                    }
+                    else
+                    {
+                        ModAttachRequested?.Invoke(capturedModId);
+                    }
                 });
                 actionBtn.text = "MONTIEREN";
                 actionBtn.AddToClassList("secondary-button");
@@ -886,7 +923,17 @@ namespace ZSE.Game.Runtime
                 actionBtn = new Button(() =>
                 {
                     EmitClickFeedback();
-                    ModAttachRequested?.Invoke(capturedModId);
+                    if (_session != null)
+                    {
+                        WeaponModdingActionResult res = _session.TryAttachModToSlot(_activeModdingWeaponSlot, capturedModId);
+                        SetLoadoutModFeedback(res.MessageDe, isWarning: !res.Succeeded);
+                        if (res.Succeeded) PersistDualSlotLoadoutChange();
+                        Render();
+                    }
+                    else
+                    {
+                        ModAttachRequested?.Invoke(capturedModId);
+                    }
                 });
                 actionBtn.text = "INKOMPATIBEL";
                 actionBtn.AddToClassList("secondary-button");
@@ -974,8 +1021,8 @@ namespace ZSE.Game.Runtime
             WeaponCatalogConfig wCfg = _session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default();
             PlayerProfileState profile = _session != null ? _session.Profile : null;
             List<ItemStack> allItems = profile != null ? profile.Stash.ToSortedList() : new List<ItemStack>();
-            string equippedMeleeId = _takeMelee && profile != null ? (profile.SelectedMeleeWeaponId ?? string.Empty) : string.Empty;
-            string equippedFirearmId = _takeFirearm && profile != null ? (profile.SelectedFirearmWeaponId ?? string.Empty) : string.Empty;
+            string equippedSlot1Id = _takeMelee && profile != null ? (profile.SelectedSlot1WeaponId ?? string.Empty) : string.Empty;
+            string equippedSlot2Id = _takeFirearm && profile != null ? (profile.SelectedSlot2WeaponId ?? string.Empty) : string.Empty;
 
             int visibleCount = 0;
 
@@ -992,8 +1039,9 @@ namespace ZSE.Game.Runtime
 
                 visibleCount++;
                 bool isEquippedWeapon =
-                    (cat == ItemCategory.MeleeWeapon && !string.IsNullOrEmpty(equippedMeleeId) && string.Equals(stack.ItemId, equippedMeleeId, StringComparison.Ordinal)) ||
-                    (cat == ItemCategory.Firearm && !string.IsNullOrEmpty(equippedFirearmId) && string.Equals(stack.ItemId, equippedFirearmId, StringComparison.Ordinal));
+                    (cat == ItemCategory.MeleeWeapon || cat == ItemCategory.Firearm) &&
+                    ((!string.IsNullOrEmpty(equippedSlot1Id) && string.Equals(stack.ItemId, equippedSlot1Id, StringComparison.Ordinal)) ||
+                     (!string.IsNullOrEmpty(equippedSlot2Id) && string.Equals(stack.ItemId, equippedSlot2Id, StringComparison.Ordinal)));
 
                 var card = new VisualElement();
                 card.name = "stash-item-" + stack.ItemId;
@@ -1034,52 +1082,9 @@ namespace ZSE.Game.Runtime
                     nameRow.Add(equippedBadge);
                 }
 
-                int unitValue = hasDef ? def.ValueCredits : 0;
-                string dimSegment = hasDef
-                    ? string.Format(CultureInfo.InvariantCulture, " · {0}×{1}", def.GridWidth, def.GridHeight)
-                    : string.Empty;
-                float stackWeight = hasDef ? def.WeightKg * stack.Quantity : 0.25f * stack.Quantity;
-                string metaText;
-                if ((cat == ItemCategory.MeleeWeapon || cat == ItemCategory.Firearm) && wCfg.TryGetWeapon(stack.ItemId, out WeaponDefinition stashWeaponDef))
-                {
-                    WeaponStatsSnapshot stashStats = wCfg.BuildWeaponStatsSnapshot(stashWeaponDef.WeaponId, WeaponAttachmentFlags.None);
-                    if (cat == ItemCategory.MeleeWeapon)
-                    {
-                        metaText = string.Format(
-                            CultureInfo.InvariantCulture,
-                            "{0} DMG · {1}{2} · {3:0.0} kg · {4} CR",
-                            stashStats.Damage,
-                            WeaponUiFormatter.FormatMeleeProfileSummaryDe(stashStats),
-                            dimSegment,
-                            stackWeight,
-                            unitValue);
-                    }
-                    else
-                    {
-                        metaText = string.Format(
-                            CultureInfo.InvariantCulture,
-                            "Schusswaffe · {0}{1} · {2:0.0} kg · {3} CR",
-                            WeaponUiFormatter.FormatSupportedFireModesDe(stashStats.SupportedFireModes),
-                            dimSegment,
-                            stackWeight,
-                            unitValue);
-                    }
-                }
-                else
-                {
-                    metaText = string.Format(
-                        CultureInfo.InvariantCulture,
-                        "{0}{1} · {2:0.0} kg · {3} CR",
-                        GetCategoryGermanLabel(stack.ItemId, cat),
-                        dimSegment,
-                        stackWeight,
-                        unitValue);
-                }
-                var metaLabel = new Label(metaText);
-                metaLabel.AddToClassList("stash-item-meta");
-
                 copy.Add(nameRow);
-                copy.Add(metaLabel);
+                // #173: Inline meta text removed from Stash rows; full details appear in floating hover tooltip.
+                RegisterItemTooltip(card, stack.ItemId, stack.Quantity);
 
                 var qtyBadge = new Label(string.Format(CultureInfo.InvariantCulture, "x{0}", stack.Quantity));
                 qtyBadge.AddToClassList("stash-qty-badge");
@@ -1462,22 +1467,9 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
-                float unitWeightKg = cfg.GetUnitWeightKg(p.ItemId);
-                float attWeightKg = p.Attachments != WeaponAttachmentFlags.None
-                    ? wCfg.GetAttachmentWeightKg(p.Attachments, cfg)
-                    : 0f;
-                float totalRowWeightKg = (unitWeightKg * p.Quantity) + attWeightKg;
-                int unitValueCr = hasDef ? def.ValueCredits : 0;
-                int totalRowValueCr = unitValueCr * p.Quantity;
-
-                string metaText = p.Quantity > 1
-                    ? string.Format(CultureInfo.InvariantCulture, "{0} · {1:0.00} kg/Stk", GetCategoryGermanLabel(p.ItemId, cat), unitWeightKg)
-                    : GetCategoryGermanLabel(p.ItemId, cat);
-                var metaLabel = new Label(metaText) { pickingMode = PickingMode.Ignore };
-                metaLabel.AddToClassList("hub-loadout-row-meta");
-
                 copy.Add(nameRow);
-                copy.Add(metaLabel);
+                // #173: Inline meta text removed from Backpack/Secure rows; full details appear in floating hover tooltip.
+                RegisterItemTooltip(row, p.ItemId, p.Quantity, p.Attachments);
 
                 var metrics = new VisualElement { pickingMode = PickingMode.Ignore };
                 metrics.AddToClassList("hub-loadout-row-metrics");
@@ -1488,26 +1480,7 @@ namespace ZSE.Game.Runtime
                 };
                 qtyLbl.AddToClassList("hub-loadout-row-qty");
 
-                var valuesCol = new VisualElement { pickingMode = PickingMode.Ignore };
-                valuesCol.AddToClassList("hub-loadout-row-values");
-
-                var weightLbl = new Label(string.Format(CultureInfo.InvariantCulture, "{0:0.00} kg", totalRowWeightKg))
-                {
-                    pickingMode = PickingMode.Ignore
-                };
-                weightLbl.AddToClassList("hub-loadout-row-weight");
-
-                var creditsLbl = new Label(string.Format(CultureInfo.InvariantCulture, "{0} CR", totalRowValueCr))
-                {
-                    pickingMode = PickingMode.Ignore
-                };
-                creditsLbl.AddToClassList("hub-loadout-row-credits");
-
-                valuesCol.Add(weightLbl);
-                valuesCol.Add(creditsLbl);
-
                 metrics.Add(qtyLbl);
-                metrics.Add(valuesCol);
 
                 row.Add(icon);
                 row.Add(copy);
@@ -2077,7 +2050,66 @@ namespace ZSE.Game.Runtime
                 _bunkerVehiclePill.AddToClassList(vehicleUnlocked ? "micro-pill-moss" : "micro-pill-danger");
             }
 
-            RenderFeedbackBanner(_bunkerFeedbackBanner, _bunkerFeedbackText, _bunkerFeedbackMessage, _bunkerFeedbackIsWarning);
+            bool showBunkerFeedback = !string.IsNullOrWhiteSpace(_bunkerFeedbackMessage);
+            SetVisible(_bunkerFeedbackBanner, showBunkerFeedback);
+            if (showBunkerFeedback)
+            {
+                RenderFeedbackBanner(_bunkerFeedbackBanner, _bunkerFeedbackText, _bunkerFeedbackMessage, _bunkerFeedbackIsWarning);
+            }
+
+            // #175: Minimalist overview strip vs. focused station detail view
+            bool isOverview = !_activeBunkerFocus.HasValue;
+            if (_bunkerBottomDock != null)
+            {
+                _bunkerBottomDock.EnableInClassList("bunker-bottom-dock-minimal", isOverview);
+            }
+
+            SetVisible(_bunkerOverviewStrip, isOverview);
+            SetVisible(_bunkerCoreRow, !isOverview);
+            if (_bunkerCoreRow != null)
+            {
+                _bunkerCoreRow.EnableInClassList("bunker-core-row-single", !isOverview);
+            }
+
+            SetVisible(_bunkerCardWorkbench, _activeBunkerFocus == BunkerStationType.Workbench);
+            SetVisible(_bunkerCardMedbay, _activeBunkerFocus == BunkerStationType.Medbay);
+            SetVisible(_bunkerCardGarage, _activeBunkerFocus == BunkerStationType.Garage);
+
+            SetVisible(_bunkerBottomSplit, _activeBunkerFocus == BunkerStationType.Garage);
+            if (_bunkerBottomSplit != null)
+            {
+                _bunkerBottomSplit.EnableInClassList("bunker-bottom-split-garage", _activeBunkerFocus == BunkerStationType.Garage);
+            }
+
+            if (_bunkerOvWorkbenchVal != null)
+            {
+                _bunkerOvWorkbenchVal.text = string.Format(CultureInfo.InvariantCulture, "ST. {0} / 3", workbenchLevel);
+            }
+            if (_bunkerOvMedbayVal != null)
+            {
+                _bunkerOvMedbayVal.text = string.Format(CultureInfo.InvariantCulture, "ST. {0} / 3", medbayLevel);
+            }
+            if (_bunkerOvGarageVal != null)
+            {
+                _bunkerOvGarageVal.text = string.Format(CultureInfo.InvariantCulture, "ST. {0} / 3", garageLevel);
+            }
+            if (_bunkerOvVehicleVal != null)
+            {
+                _bunkerOvVehicleVal.text = vehicleUnlocked ? "JA" : "NEIN";
+                _bunkerOvVehicleVal.EnableInClassList("bunker-ov-val-ok", vehicleUnlocked);
+                _bunkerOvVehicleVal.EnableInClassList("bunker-ov-val-locked", !vehicleUnlocked);
+            }
+            if (_bunkerOvVehicleBtn != null)
+            {
+                _bunkerOvVehicleBtn.EnableInClassList("bunker-ov-chip-ok", vehicleUnlocked);
+                _bunkerOvVehicleBtn.EnableInClassList("bunker-ov-chip-locked", !vehicleUnlocked);
+            }
+
+            SetVisible(_bunkerStationTiersDetail, !isOverview);
+            if (!isOverview && _bunkerStationTiersDetail != null)
+            {
+                RenderBunkerStationTiersDetail(_bunkerStationTiersDetail, _activeBunkerFocus.Value, profile, bCfg);
+            }
 
             // 1. Werkbank
             if (_bunkerWorkbenchLevel != null)
@@ -2336,5 +2368,58 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private void RenderBunkerStationTiersDetail(
+            VisualElement container,
+            BunkerStationType stationType,
+            PlayerProfileState profile,
+            BunkerAndCraftingConfig bCfg)
+        {
+            container.Clear();
+            int currentLevel = profile != null ? profile.GetBunkerStationLevel(stationType) : (stationType == BunkerStationType.Garage ? 0 : 1);
+            BunkerStationDefinition def = bCfg.GetStation(stationType);
+            string[] descriptions = new string[3];
+
+            if (stationType == BunkerStationType.Workbench)
+            {
+                descriptions[0] = "9mm-Handladung (×12), 12G-Schrotpatronen & Basis-Nahkampfwaffen.";
+                descriptions[1] = def?.GetTierForTargetLevel(2)?.EffectSummaryDe ?? "9mm-Großpackung (×24), 5.56/7.62-Munition & Waffen-Mods.";
+                descriptions[2] = def?.GetTierForTargetLevel(3)?.EffectSummaryDe ?? "9mm-Dienstpistole, KFZ-Teile, Profi-Munition & Zielfernrohr.";
+            }
+            else if (stationType == BunkerStationType.Medbay)
+            {
+                descriptions[0] = string.Format(CultureInfo.InvariantCulture, "Behandlung: {0} CR · Verband-Herstellung.", bCfg.MedbayLevel1TreatmentCostCredits);
+                descriptions[1] = def?.GetTierForTargetLevel(2)?.EffectSummaryDe ?? string.Format(CultureInfo.InvariantCulture, "Behandlung: {0} CR · Medkit-Crafting.", bCfg.MedbayLevel2TreatmentCostCredits);
+                descriptions[2] = def?.GetTierForTargetLevel(3)?.EffectSummaryDe ?? string.Format(CultureInfo.InvariantCulture, "Behandlung: {0} CR · Gegenmittel-Synthese.", bCfg.MedbayLevel3TreatmentCostCredits);
+            }
+            else
+            {
+                descriptions[0] = def?.GetTierForTargetLevel(1)?.EffectSummaryDe ?? "Öffnet die Werkstatt-Bucht · Basis für den Garagen-Ausbau.";
+                descriptions[1] = def?.GetTierForTargetLevel(2)?.EffectSummaryDe ?? "Hebebühne · Schaltet die Einsatzfahrzeug-Montage frei.";
+                descriptions[2] = def?.GetTierForTargetLevel(3)?.EffectSummaryDe ?? "Voll ausgerüsteter Fuhrpark für tiefe Sperrzonen.";
+            }
+
+            for (int lvl = 1; lvl <= 3; lvl++)
+            {
+                bool unlocked = currentLevel >= lvl;
+                var card = new VisualElement();
+                card.AddToClassList("bunker-tier-card");
+                if (lvl == 3) card.AddToClassList("bunker-tier-card-last");
+                if (unlocked) card.AddToClassList("bunker-tier-card-unlocked");
+
+                var title = new Label(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "STUFE {0} · {1}",
+                    lvl,
+                    unlocked ? "FREIGESCHALTET" : "GESPERRT"));
+                title.AddToClassList("bunker-tier-title");
+
+                var desc = new Label(descriptions[lvl - 1]);
+                desc.AddToClassList("bunker-tier-desc");
+
+                card.Add(title);
+                card.Add(desc);
+                container.Add(card);
+            }
+        }
     }
 }

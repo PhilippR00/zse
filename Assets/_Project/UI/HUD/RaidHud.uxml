@@ -159,7 +159,7 @@
                     <ui:Label text="STEUERUNG · [F1] AUSBLENDEN" class="hud-caption controls-help-title" />
                     <ui:Label text="WASD Laufen · SHIFT Sprint · SPACE Springen · C Ducken" class="control-line" />
                     <ui:Label text="Q / E Lehnen · RMB Zielen · SHIFT (ADS) Atem" class="control-line" />
-                    <ui:Label text="1 Nahkampf · 2 Waffe · R Laden · X Feuermodus · LMB" class="control-line" />
+                    <ui:Label text="1/2 Waffenslots · 3 Fäuste · Rad Wechseln · R Laden · X Feuermodus · LMB" class="control-line" />
                     <ui:Label text="TAB / I Inventar · J Aufträge · E Looten · F Lampe" class="control-line" />
                     <ui:Label text="B Verband · V Medkit · H Gegenmittel" class="control-line" />
                     <ui:Label text="N Tag/Nacht · ESC Menü / Maus · F8 Bug" class="control-line" />
@@ -198,19 +198,11 @@
                 <ui:VisualElement name="crosshair-dot" class="crosshair-dot" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement name="hitmarker-ring" class="hitmarker-ring hidden" picking-mode="Ignore">
-                <ui:VisualElement name="hitmarker-headshot-core" class="hitmarker-headshot-core hidden" picking-mode="Ignore" />
-                <ui:VisualElement name="hitmarker-headshot-accent" class="hitmarker-headshot-accent hidden" picking-mode="Ignore">
-                    <ui:VisualElement class="hitmarker-hs-pair-v" picking-mode="Ignore">
-                        <ui:VisualElement class="hitmarker-hs-tick hitmarker-hs-tick-v" picking-mode="Ignore" />
-                        <ui:VisualElement class="hitmarker-hs-tick hitmarker-hs-tick-v" picking-mode="Ignore" />
-                    </ui:VisualElement>
-                    <ui:VisualElement class="hitmarker-hs-pair-h" picking-mode="Ignore">
-                        <ui:VisualElement class="hitmarker-hs-tick hitmarker-hs-tick-h" picking-mode="Ignore" />
-                        <ui:VisualElement class="hitmarker-hs-tick hitmarker-hs-tick-h" picking-mode="Ignore" />
-                    </ui:VisualElement>
-                </ui:VisualElement>
+                <ui:VisualElement class="hitmarker-bar hitmarker-bar-top" picking-mode="Ignore" />
+                <ui:VisualElement class="hitmarker-bar hitmarker-bar-bottom" picking-mode="Ignore" />
+                <ui:VisualElement class="hitmarker-bar hitmarker-bar-left" picking-mode="Ignore" />
+                <ui:VisualElement class="hitmarker-bar hitmarker-bar-right" picking-mode="Ignore" />
             </ui:VisualElement>
-            <ui:Label name="melee-range-badge" text="NAHKAMPF-TREFFERBEREICH" class="melee-range-badge hidden" picking-mode="Ignore" />
             <ui:Label name="scope-zoom-indicator" text="" class="scope-zoom-indicator hidden" picking-mode="Ignore" />
             <ui:VisualElement name="breath-hold-container" class="breath-hold-container hidden" picking-mode="Ignore">
                 <ui:Label name="breath-hold-label" text="[SHIFT] ATEM" class="breath-hold-label" picking-mode="Ignore" />

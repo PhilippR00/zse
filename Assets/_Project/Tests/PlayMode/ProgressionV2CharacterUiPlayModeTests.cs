@@ -60,14 +60,15 @@ namespace ZSE.Tests.PlayMode
             ClickButton(rootVisualElement.Q<Button>("tab-character"));
             simulate.FrameUpdate();
 
-            // Default tab is Firearms; filter bar is visible
+            // Default tab is Firearms; filter bar is visible (#179: no ALLE tab, defaults to 9mm + Tier I base)
             Assert.That(ui.ActiveSkillDiscipline, Is.EqualTo(SkillDiscipline.Firearms));
             Assert.That(rootVisualElement.Q("skill-firearms-filter-bar").ClassListContains("hidden"), Is.False);
+            Assert.That(rootVisualElement.Q<Button>("skill-filter-all"), Is.Null, "#skill-filter-all must be removed (#179).");
             Assert.That(rootVisualElement.Q("skill-node-skill_firearms_handling"), Is.Not.Null);
             Assert.That(rootVisualElement.Q("skill-node-skill_cqb_9mm_basics"), Is.Not.Null);
-            Assert.That(rootVisualElement.Q("skill-node-skill_breacher_12g_basics"), Is.Not.Null);
-            Assert.That(rootVisualElement.Q("skill-node-skill_carbine_556_basics"), Is.Not.Null);
-            Assert.That(rootVisualElement.Q("skill-node-skill_marksman_precision_basics"), Is.Not.Null);
+            Assert.That(rootVisualElement.Q("skill-node-skill_breacher_12g_basics"), Is.Null);
+            Assert.That(rootVisualElement.Q("skill-node-skill_carbine_556_basics"), Is.Null);
+            Assert.That(rootVisualElement.Q("skill-node-skill_marksman_precision_basics"), Is.Null);
 
             // Filter 9mm: base + cqb_9mm only
             ClickButton(rootVisualElement.Q<Button>("skill-filter-9mm"));
@@ -102,8 +103,8 @@ namespace ZSE.Tests.PlayMode
             Assert.That(rootVisualElement.Q("skill-node-skill_capstone_marksman_ap"), Is.Not.Null);
             Assert.That(rootVisualElement.Q("skill-node-skill_carbine_556_basics"), Is.Null);
 
-            // Back to ALL and invest 1 SP per tree -> live counters update across all 4 tabs
-            ClickButton(rootVisualElement.Q<Button>("skill-filter-all"));
+            // Back to 9mm and invest 1 SP per tree -> live counters update across all 4 tabs (#179: Tier I base always available)
+            ClickButton(rootVisualElement.Q<Button>("skill-filter-9mm"));
             simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_firearms_handling"));
             simulate.FrameUpdate();
@@ -568,21 +569,18 @@ namespace ZSE.Tests.PlayMode
                 simulate.FrameUpdate();
             }
 
-            Label descLabel = card.Q<Label>(className: "skill-desc");
+            // #179: Gray prose descriptions removed — assert title, green preview, and learn button layout only.
+            Assert.That(card.Q<Label>(className: "skill-desc"), Is.Null, $"Prose description must be removed on '{skillId}' (#179).");
             Label previewLabel = card.Q<Label>("skill-preview-" + skillId);
             Button learnBtn = card.Q<Button>("skill-learn-" + skillId);
-            Assert.That(descLabel, Is.Not.Null, $"Description label missing on '{skillId}'.");
             Assert.That(previewLabel, Is.Not.Null, $"Preview label missing on '{skillId}'.");
             Assert.That(learnBtn, Is.Not.Null, $"Learn button missing on '{skillId}'.");
 
             Assert.That(card.layout.width, Is.GreaterThan(0f), $"Skill card '{skillId}' has zero width.");
             Assert.That(card.layout.height, Is.GreaterThan(0f), $"Skill card '{skillId}' has zero height.");
-            Assert.That(descLabel.layout.height, Is.GreaterThan(0f), $"Description height collapsed on '{skillId}'.");
             Assert.That(previewLabel.layout.height, Is.GreaterThan(0f), $"Preview height collapsed on '{skillId}'.");
             Assert.That(learnBtn.layout.height, Is.GreaterThan(0f), $"Learn button height collapsed on '{skillId}'.");
 
-            Assert.That(descLabel.worldBound.yMax, Is.LessThanOrEqualTo(previewLabel.worldBound.yMin + 1.5f),
-                $"Description overlaps effect preview on '{skillId}'.");
             Assert.That(previewLabel.worldBound.yMax, Is.LessThanOrEqualTo(learnBtn.worldBound.yMin + 1.5f),
                 $"Effect preview overlaps learn button on '{skillId}'.");
             Assert.That(learnBtn.worldBound.yMax, Is.LessThanOrEqualTo(card.worldBound.yMax + 1.5f),
