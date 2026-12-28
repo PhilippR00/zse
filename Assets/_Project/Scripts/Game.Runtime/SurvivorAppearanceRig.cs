@@ -731,6 +731,7 @@ namespace ZSE.Game.Runtime
 
             _dynamicSecondaryFirearmInstance = Instantiate(prefab, anchor, worldPositionStays: false);
             _dynamicSecondaryFirearmInstance.name = $"WorldFirearmRight_{resolvedId}";
+            _dynamicSecondaryFirearmInstance.SetActive(true);
             _dynamicSecondaryFirearmInstance.transform.localScale = Vector3.one;
             ApplyFirearmAnchorPose(resolvedId, _dynamicSecondaryFirearmInstance.transform, heldInHand: false);
             StripCollidersAndLights(_dynamicSecondaryFirearmInstance);
@@ -765,6 +766,7 @@ namespace ZSE.Game.Runtime
 
             _dynamicSecondaryMeleeInstance = Instantiate(prefab, anchor, worldPositionStays: false);
             _dynamicSecondaryMeleeInstance.name = $"WorldMeleeLeft_{resolvedId}";
+            _dynamicSecondaryMeleeInstance.SetActive(true);
             _dynamicSecondaryMeleeInstance.transform.localScale = Vector3.one;
             ApplyMeleeAnchorPose(resolvedId, _dynamicSecondaryMeleeInstance.transform, heldInHand: false);
             StripCollidersAndLights(_dynamicSecondaryMeleeInstance);

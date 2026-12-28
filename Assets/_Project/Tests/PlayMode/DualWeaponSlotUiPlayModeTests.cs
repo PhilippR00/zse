@@ -162,6 +162,9 @@ namespace ZSE.Tests.PlayMode
             DispatchPointerLeave(slot2, slot2.worldBound.center);
 
             // Unequip Slot 1 -> tooltip cleared & single-copy shotgun can now move cleanly to Slot 2!
+            ScrollView loadoutScroll = rootVisualElement.Q<ScrollView>("loadout-right-scroll");
+            if (loadoutScroll != null) loadoutScroll.scrollOffset = Vector2.zero;
+            simulate.FrameUpdate();
             Button slot1Unequip = rootVisualElement.Q<Button>("loadout-melee-unequip-button");
             simulate.Click(slot1Unequip);
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
@@ -186,10 +189,11 @@ namespace ZSE.Tests.PlayMode
 
             Button modSlot1Btn = rootVisualElement.Q<Button>("loadout-mod-select-slot1");
             Assert.That(modSlot1Btn, Is.Not.Null);
+            loadoutScroll?.ScrollTo(modSlot1Btn);
+            simulate.FrameUpdate();
             simulate.Click(modSlot1Btn);
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
 
-            ScrollView loadoutScroll = rootVisualElement.Q<ScrollView>("loadout-right-scroll");
             Button scope3xOptBtn = rootVisualElement.Q<Button>("mod-slot-opt-mod_scope_3x");
             Assert.That(scope3xOptBtn, Is.Not.Null, "Expected alternate optic option button for mod_scope_3x on Slot 1 carbine.");
             loadoutScroll?.ScrollTo(scope3xOptBtn);
