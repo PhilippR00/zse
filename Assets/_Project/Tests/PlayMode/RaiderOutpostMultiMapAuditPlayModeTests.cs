@@ -285,16 +285,27 @@ namespace ZSE.Tests.PlayMode
             Assert.That(visual.localPosition.y, Is.EqualTo(expectedY).Within(0.005f), "Pre-Awake configure should apply crouch offset once.");
 
             inst.SetActive(true);
-            yield return null;
 
+            // Immediately after Awake (before Update's live posture offset runs): crouch offset & scale must stay single-applied.
             Assert.That(visual.localPosition.y, Is.EqualTo(expectedY).Within(0.005f), "Awake must not double-apply crouch offset (-0.16m).");
             Assert.That(visual.localScale.x, Is.EqualTo(scaleBeforeAwake.x).Within(0.001f), "Awake must not square X scale.");
             Assert.That(visual.localScale.y, Is.EqualTo(scaleBeforeAwake.y).Within(0.001f), "Awake must not square Y scale.");
             Assert.That(visual.localScale.z, Is.EqualTo(scaleBeforeAwake.z).Within(0.001f), "Awake must not square Z scale.");
 
-            ctrl.ResetForNewRaid();
+            FieldInfo initPosField = typeof(ZombieEnemyController).GetField("_initialVisualLocalPos", BindingFlags.NonPublic | BindingFlags.Instance);
+            FieldInfo initScaleField = typeof(ZombieEnemyController).GetField("_initialVisualScale", BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.That(initPosField, Is.Not.Null);
+            Assert.That(initScaleField, Is.Not.Null);
+            Assert.That(((Vector3)initPosField.GetValue(ctrl) - baseLocalPos).magnitude, Is.LessThan(0.001f), "_initialVisualLocalPos must preserve prefab base.");
+            Assert.That(((Vector3)initScaleField.GetValue(ctrl) - baseScale).magnitude, Is.LessThan(0.001f), "_initialVisualScale must preserve prefab base.");
+
             yield return null;
 
+            // After Update: live crawler posture is -0.08m (dedicated clip) or -0.16m (fallback) relative to baseLocalPos — never -0.24m!
+            Assert.That(visual.localPosition.y, Is.GreaterThanOrEqualTo(baseLocalPos.y - 0.165f), "Live posture must remain anchored to uncorrupted prefab baseLocalPos.");
+            Assert.That(visual.localScale.y, Is.EqualTo(scaleBeforeAwake.y).Within(0.001f), "Update must not square Y scale.");
+
+            ctrl.ResetForNewRaid();
             Assert.That(visual.localPosition.y, Is.EqualTo(expectedY).Within(0.005f), "ResetForNewRaid must keep single crouch offset.");
             Assert.That(visual.localScale.y, Is.EqualTo(scaleBeforeAwake.y).Within(0.001f), "ResetForNewRaid must keep single scale.");
             Assert.That(Mathf.Abs(baseScale.y), Is.GreaterThan(0.01f));
