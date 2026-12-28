@@ -462,6 +462,15 @@ namespace ZSE.Game.Runtime
                    n.IndexOf("AerationBasin", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        private static bool IsHierarchyContainerName(string n)
+        {
+            return string.Equals(n, "StreetsAndVehicles", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(n, "Vehicles", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(n, "SetDressing", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(n, "Environment", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(n, "World", StringComparison.OrdinalIgnoreCase);
+        }
+
         public static bool IsVehicleLikeCollider(Collider c)
         {
             if (c == null)
@@ -472,6 +481,13 @@ namespace ZSE.Game.Runtime
             Transform t = c.transform;
             for (int depth = 0; depth < 3 && t != null; depth++)
             {
+                // Issue #207: Stop at hierarchy folders (e.g. StreetsAndVehicles) so PavedZone/Roads/Alleys
+                // children never inherit IsVehicleLike == true from the container name.
+                if (IsHierarchyContainerName(t.name))
+                {
+                    break;
+                }
+
                 if (IsVehicleLikeName(t.name))
                 {
                     return true;
@@ -485,7 +501,7 @@ namespace ZSE.Game.Runtime
 
         public static bool IsVehicleLikeName(string n)
         {
-            if (string.IsNullOrEmpty(n))
+            if (string.IsNullOrEmpty(n) || IsHierarchyContainerName(n))
             {
                 return false;
             }
@@ -513,13 +529,19 @@ namespace ZSE.Game.Runtime
                 return true;
             }
 
+            // Issue #207: Vehicles (and their child colliders) are never walkable ground surfaces.
+            if (IsVehicleLikeCollider(c))
+            {
+                return false;
+            }
+
             if (IsGroundLikeName(c.gameObject.name))
             {
                 return true;
             }
 
             Transform parent = c.transform.parent;
-            return parent != null && IsGroundLikeName(parent.name);
+            return parent != null && !IsHierarchyContainerName(parent.name) && IsGroundLikeName(parent.name);
         }
 
         /// <summary>
@@ -625,7 +647,12 @@ namespace ZSE.Game.Runtime
 
         public static bool IsGroundLikeName(string n)
         {
-            if (string.IsNullOrEmpty(n))
+            if (string.IsNullOrEmpty(n) || IsHierarchyContainerName(n) || IsVehicleLikeName(n))
+            {
+                return false;
+            }
+
+            if (Contains(n, "Roadblock") || Contains(n, "RoadSign"))
             {
                 return false;
             }
@@ -634,9 +661,12 @@ namespace ZSE.Game.Runtime
                    Contains(n, "Ground") ||
                    Contains(n, "Terrain") ||
                    Contains(n, "Roads_Asphalt") ||
+                   n.StartsWith("Roads_", StringComparison.OrdinalIgnoreCase) ||
                    Contains(n, "Asphalt") ||
                    Contains(n, "PavedZone") ||
                    Contains(n, "Sidewalk") ||
+                   n.StartsWith("Alleys_", StringComparison.OrdinalIgnoreCase) ||
+                   n.StartsWith("Terraces_", StringComparison.OrdinalIgnoreCase) ||
                    Contains(n, "Pavers") ||
                    Contains(n, "Cobble") ||
                    Contains(n, "ParkingLot") ||

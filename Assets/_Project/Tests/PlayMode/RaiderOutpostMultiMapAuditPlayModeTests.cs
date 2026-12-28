@@ -170,6 +170,80 @@ namespace ZSE.Tests.PlayMode
         }
 
         [Test]
+        public void Unit_StreetsAndVehiclesContainer_NeverMarksGroundAsVehicle_AndVehiclesNeverMarkAsGround_Issue207()
+        {
+            Vector3 basePos = new Vector3(3100f, 50f, 3100f);
+            var env = new GameObject("Environment");
+            _created.Add(env);
+            var setDressing = new GameObject("SetDressing");
+            setDressing.transform.SetParent(env.transform, false);
+            var container = new GameObject("StreetsAndVehicles");
+            container.transform.SetParent(setDressing.transform, false);
+
+            string[] groundNames =
+            {
+                "PavedZone_pz_werkstatt_yard_sued_3D",
+                "Roads_Cobble_01",
+                "Alleys_01",
+                "Terraces_01"
+            };
+            string[] vehicleNames =
+            {
+                "DrivewayCar_01",
+                "CurbParkedCar_01"
+            };
+
+            var groundCols = new List<Collider>(groundNames.Length);
+            for (int i = 0; i < groundNames.Length; i++)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = groundNames[i];
+                go.transform.SetParent(container.transform, false);
+                go.transform.position = basePos + new Vector3(i * 12f, -0.1f, 0f);
+                go.transform.localScale = new Vector3(6f, 0.2f, 6f);
+                groundCols.Add(go.GetComponent<Collider>());
+            }
+
+            var vehicleCols = new List<Collider>(vehicleNames.Length);
+            for (int i = 0; i < vehicleNames.Length; i++)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = vehicleNames[i];
+                go.transform.SetParent(container.transform, false);
+                go.transform.position = basePos + new Vector3(i * 12f, 0.7f, 20f);
+                go.transform.localScale = new Vector3(2.0f, 1.4f, 4.4f);
+                vehicleCols.Add(go.GetComponent<Collider>());
+            }
+
+            Physics.SyncTransforms();
+
+            Assert.That(EnemySpawnClearance.IsVehicleLikeName("StreetsAndVehicles"), Is.False);
+            Assert.That(EnemySpawnClearance.IsVehicleLikeName("Vehicles"), Is.False);
+            Assert.That(EnemySpawnClearance.IsGroundLikeName("Roadblock_01"), Is.False);
+            Assert.That(EnemySpawnClearance.IsGroundLikeName("RoadSign_Stop"), Is.False);
+
+            for (int i = 0; i < groundCols.Count; i++)
+            {
+                Collider col = groundCols[i];
+                Vector3 footPos = new Vector3(col.transform.position.x, basePos.y, col.transform.position.z);
+                Assert.That(EnemySpawnClearance.IsVehicleLikeCollider(col), Is.False, $"{col.name} must not inherit IsVehicleLike from StreetsAndVehicles.");
+                Assert.That(EnemySpawnClearance.IsGroundLikeCollider(col), Is.True, $"{col.name} must be recognized as walkable ground.");
+                Assert.That(EnemySpawnClearance.IsStandingOnVehicleOrObstacleRoof(footPos, null, _rayBuf), Is.False, $"{col.name} must not trigger ElevatedRoofOrBasin.");
+                Assert.That(EnemySpawnClearance.IsBlockingObstacleCollider(col, null, basePos.y), Is.False, $"{col.name} must not block spawn clearance.");
+            }
+
+            for (int i = 0; i < vehicleCols.Count; i++)
+            {
+                Collider col = vehicleCols[i];
+                Vector3 roofFootPos = new Vector3(col.transform.position.x, basePos.y + 1.4f, col.transform.position.z);
+                Assert.That(EnemySpawnClearance.IsVehicleLikeCollider(col), Is.True, $"{col.name} must be recognized as a vehicle.");
+                Assert.That(EnemySpawnClearance.IsGroundLikeCollider(col), Is.False, $"{col.name} must not be treated as walkable ground.");
+                Assert.That(EnemySpawnClearance.IsStandingOnVehicleOrObstacleRoof(roofFootPos, null, _rayBuf), Is.True, $"{col.name} roof must trigger ElevatedRoofOrBasin.");
+                Assert.That(EnemySpawnClearance.IsBlockingObstacleCollider(col, null, basePos.y), Is.True, $"{col.name} must remain a blocking obstacle.");
+            }
+        }
+
+        [Test]
         public void Unit_CombinedShellNamingHelpers_AcceptCombinedAndLegacyNames_Issue207()
         {
             Assert.That(EnemySpawnClearance.IsFloorTileOrCombinedShellName("Floor_0_1"), Is.True);
