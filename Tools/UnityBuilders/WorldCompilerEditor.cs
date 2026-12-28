@@ -5122,9 +5122,9 @@ public static class WorldCompilerEditor
             // Enlarged 24x36m Turnhalle (Not-Lazarett) needs evenly spaced ceiling illumination across the gym hall, foyer & locker wing.
             if (string.Equals(buildingId, "building_turnhalle_lazarett", StringComparison.OrdinalIgnoreCase))
             {
-                CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_HallS", new Vector3(-4.0f, 3.0f, -11.0f), new Color(1.0f, 0.94f, 0.84f), 2.5f, 13.5f, castShadows: false);
-                CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_HallC", new Vector3(-4.0f, 3.0f, 0.0f), new Color(1.0f, 0.94f, 0.84f), 2.5f, 13.5f, castShadows: false);
-                CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_HallN", new Vector3(-4.0f, 3.0f, 11.0f), new Color(1.0f, 0.94f, 0.84f), 2.5f, 13.5f, castShadows: false);
+                CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_HallS", new Vector3(-4.0f, 3.0f, -11.0f), new Color(1.0f, 0.94f, 0.84f), 2.5f, 9.0f, castShadows: false);
+                CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_HallC", new Vector3(-4.0f, 3.0f, 0.0f), new Color(1.0f, 0.94f, 0.84f), 2.5f, 9.0f, castShadows: false);
+                CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_HallN", new Vector3(-4.0f, 3.0f, 11.0f), new Color(1.0f, 0.94f, 0.84f), 2.5f, 9.0f, castShadows: false);
                 CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_Foyer", new Vector3(8.0f, 2.9f, -1.0f), new Color(0.95f, 0.93f, 0.88f), 2.2f, 8.8f, castShadows: false);
                 CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_Locker", new Vector3(8.0f, 2.9f, 7.0f), new Color(0.88f, 0.93f, 1.0f), 1.9f, 8.0f, castShadows: false);
             }
@@ -7898,7 +7898,7 @@ public static class WorldCompilerEditor
             if (rt.Contains("bath") || rt.Contains("wc") || rt.Contains("washroom"))
                 return new[] { $"{PropRoot}/Prop_BathroomVanity_V4.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
             if (rt.Contains("gym_locker"))
-                return new[] { $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_ParkBench.fbx" };
+                return new[] { $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{V2ModelRoot}/Prop_ParkBench.fbx" };
             if (rt.Contains("gym_foyer"))
                 return new[] { $"{PropRoot}/Prop_OfficeDesk.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
             if (rt.Contains("operating") || rt.Contains("surgery") || rt.Contains("op_") || rt.Contains("shock") || rt.Contains("autopsy"))
@@ -15280,13 +15280,25 @@ public static class WorldCompilerEditor
 
             void AddRow(Vector2 pL, Vector2 pR)
             {
-                Vector2 pC = 0.5f * (pL + pR);
-                if (rows.Count > 0 &&
-                    Vector2.Distance(rows[rows.Count - 1].leftPt, pL) < 0.03f &&
-                    Vector2.Distance(rows[rows.Count - 1].rightPt, pR) < 0.03f)
+                if (rows.Count > 0)
                 {
-                    return;
+                    var prev = rows[rows.Count - 1];
+                    Vector2 prevSpan = prev.rightPt - prev.leftPt;
+                    if (prevSpan.sqrMagnitude > 1e-6f)
+                    {
+                        Vector2 prevRight = prevSpan.normalized;
+                        Vector2 prevFwd = new Vector2(-prevRight.y, prevRight.x);
+                        // Clamp tight inner-corner foldback to pivot cleanly without inverted top-face triangles (Issue #167)
+                        if (Vector2.Dot(pL - prev.leftPt, prevFwd) < 0f) pL = prev.leftPt;
+                        if (Vector2.Dot(pR - prev.rightPt, prevFwd) < 0f) pR = prev.rightPt;
+                    }
+                    if (Vector2.Distance(prev.leftPt, pL) < 0.03f &&
+                        Vector2.Distance(prev.rightPt, pR) < 0.03f)
+                    {
+                        return;
+                    }
                 }
+                Vector2 pC = 0.5f * (pL + pR);
                 rows.Add((pL, pR, pC));
             }
 

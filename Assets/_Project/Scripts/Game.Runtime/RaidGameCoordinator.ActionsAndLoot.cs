@@ -211,11 +211,8 @@ namespace ZSE.Game.Runtime
                         return true;
                     }
 
-                    if (FindNearestAvailableLoot(checkPos, eyePos, _playerController.transform) == null)
-                    {
-                        return false;
-                    }
-
+                    // Always forward to Host so dynamically spawned world drops are resolved authoritatively;
+                    // Host enforces full distance + wall Line-of-Sight validation in TryLootNearestContainerForClientOnHost.
                     _cachedNetAuth.RequestClientLootNearestServerRpc(_playerController.FootWorldPosition);
                 }
 

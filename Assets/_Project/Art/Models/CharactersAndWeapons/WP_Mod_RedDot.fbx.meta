@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_Apoc_IvyWeeds_V4
+    second: {fileID: 2100000, guid: 43120da727ee4d44f8f63fde09c02b8f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_AsphaltRoad
     second: {fileID: 2100000, guid: 34adf4cfc5ba4ba47a0e34acce440515, type: 2}
   - first:
@@ -92,6 +97,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_CarBodyPoliceBlue
+    second: {fileID: 2100000, guid: af1c120f623c8b845a6cdd7bf7b1329f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_CarBodyPolice_V4
+    second: {fileID: 2100000, guid: a050d2e5cfde0dd4e8e9c1742f212002, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_CarBodyRTW_V4
+    second: {fileID: 2100000, guid: 0e3d3155a6821774291155a1ebbad5b4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_CarBodyRescueRed
     second: {fileID: 2100000, guid: 75bf6d3b8e113214c85f3a62bfca4521, type: 2}
   - first:
@@ -109,6 +129,36 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_CarBodyWhite
     second: {fileID: 2100000, guid: a1a7a61044b13d844a30a791fc95a5c3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_CarBody_V4_Burgundy
+    second: {fileID: 2100000, guid: 655dc060ff835aa4a8c3752a7a37b5c4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_CarBody_V4_Charcoal
+    second: {fileID: 2100000, guid: bf38c490c27a01c4b9a7050b579c6f81, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_CarBody_V4_Olive
+    second: {fileID: 2100000, guid: f4bd3d448267a154f90823f84e2b7b9a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_CarBody_V4_Silver
+    second: {fileID: 2100000, guid: 21a08fb76569ffe4bbe91ca7ae689e6a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_CarBody_V4_SlateBlue
+    second: {fileID: 2100000, guid: 7e42d0e9a2e4ffc43b2ec2f674aed64e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_CarBody_V4_White
+    second: {fileID: 2100000, guid: 7f9db1343b7223848aa2510f5d282c76, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -144,6 +194,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_CurbGranite
     second: {fileID: 2100000, guid: ee8528c20d03e304391a5f58374f41cd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Decal_ApocV4
+    second: {fileID: 2100000, guid: f6ebd77f973bf444680e55b6111baf03, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -184,6 +239,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_Furn_Cardboard
     second: {fileID: 2100000, guid: fe736eadab1da434192024727ce11997, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Furn_Chalkboard
+    second: {fileID: 2100000, guid: 0271db37fa318654a864915c03e3cdae, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -472,6 +532,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_Props_Ext_V4
+    second: {fileID: 2100000, guid: 0cefce7351a206a48860130cb0b193ac, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Props_Int_V4
+    second: {fileID: 2100000, guid: 54b0bb7617c1f984a8042cdfc5a5d7c9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_QuarantineYellow
     second: {fileID: 2100000, guid: 48544caf2cf75d74daa937ee6378ccbf, type: 2}
   - first:
@@ -594,6 +664,211 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_TritiumSight
     second: {fileID: 2100000, guid: 0468a00ad14cdad47b493db26a1a9266, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Altstadt_Sandstone
+    second: {fileID: 2100000, guid: b254995b7de2c2e4fa2af9522feed95d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Altstadt_Sandstone_Warm
+    second: {fileID: 2100000, guid: d1dfddc627caacc4bb7dc90086297902, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Altstadt_TimberFrame
+    second: {fileID: 2100000, guid: 4ffa51bea9049674b866182748b53819, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Altstadt_TimberFrame_Ochre
+    second: {fileID: 2100000, guid: dac2e687c30ed5b4abdbcb493a589292, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Asphalt_Cracked
+    second: {fileID: 2100000, guid: 8f3069473e36a5647bacb2177f46e348, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Clinic_FacadePanels
+    second: {fileID: 2100000, guid: 87e706e116e0b7d4cb38cce85f729f00, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Clinic_FacadePanels_WarmGrey
+    second: {fileID: 2100000, guid: 4a343548cd3c7634b8907c5ae9a027b5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Clinker_Aged
+    second: {fileID: 2100000, guid: ad9e243d23be76e409f6f150f815e3e5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Clinker_DarkBrown
+    second: {fileID: 2100000, guid: dfc9821abe3cdcd46a2b3da84272071d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Clinker_RedOchre
+    second: {fileID: 2100000, guid: 134d470e74e01b148a48debf50ae56e3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Cobble_AltstadtGranite
+    second: {fileID: 2100000, guid: 80c8a1a6930ed5f419f53395b8c8a70e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Concrete_BunkerOlive
+    second: {fileID: 2100000, guid: a6121a80d9693d945a3a67af90cfa0ff, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Concrete_ExposedWeathered
+    second: {fileID: 2100000, guid: f3854d90718078d4c9c9b0f3596372d4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Courtyard_InterlockPavers
+    second: {fileID: 2100000, guid: da8a11c87a2249148983961a75483d59, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Industrial_Corrugated_BlueGrey
+    second: {fileID: 2100000, guid: c368825310e50604da3ea931343330d5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Industrial_Corrugated_Rust
+    second: {fileID: 2100000, guid: 4959b3bbc3f1bd94a845598b23f7433e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Industrial_Corrugated_Steel
+    second: {fileID: 2100000, guid: 30e6535b265d7704aaf4ce6cdbe66bff, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Interior_WallCool
+    second: {fileID: 2100000, guid: b3ff60f299378c04e954f926c3ce37c5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Interior_WallPeeling
+    second: {fileID: 2100000, guid: 4f71932fc8cd50c4fa2ad4ef2fe07d56, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Interior_WallSage
+    second: {fileID: 2100000, guid: 888c0e4d20517894ea990aeb07451f17, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Interior_WallWarm
+    second: {fileID: 2100000, guid: 386637372c50eba44b6a4e7e00db45fe, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Interior_WoodWorn
+    second: {fileID: 2100000, guid: 5a04d0b03208d474d83b35dc8036be8b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Plaster_DustyBlue
+    second: {fileID: 2100000, guid: 979e1014544f54c4885096ab2f823f79, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Plaster_MutedSage
+    second: {fileID: 2100000, guid: 8f43f07c9bd602a45b03ff973ad8c88b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Plaster_OldTownCream
+    second: {fileID: 2100000, guid: 701be384ecda5c84dbba29145b0d4259, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Plaster_PaleOchre
+    second: {fileID: 2100000, guid: 0dccb10ec8d125d42ae0d59c0b31aabb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Plaster_Terracotta
+    second: {fileID: 2100000, guid: e4d0d41800c612d4881aedb257529451, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Plaster_WarmSand
+    second: {fileID: 2100000, guid: 9ea1d77c8b7b138438fc61fc354a5ab0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Plaster_Weathered
+    second: {fileID: 2100000, guid: cbc25cb542af38f4c9ce8083397885f1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Plaza_GraniteSlabs
+    second: {fileID: 2100000, guid: 68d9d0d5d0593ca448669650488764f4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Rail_BallastGravel
+    second: {fileID: 2100000, guid: 60a1015ec96fe4943b93c8b74043d77c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_RoofSlate_Weathered
+    second: {fileID: 2100000, guid: 49ce380d442edc445a664444fcc2dcb6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_RoofTiles_Anthracite
+    second: {fileID: 2100000, guid: cd79d1e80a44cc34ea9b8735904db958, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_RoofTiles_Mossy
+    second: {fileID: 2100000, guid: d7471dc013bb8b84aa07d5f20838aa88, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_RoofTiles_WeatheredBrown
+    second: {fileID: 2100000, guid: 37defba4dac395f41bf3305f8607c679, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Roof_BitumenGravel
+    second: {fileID: 2100000, guid: a2332dceb71fd5f448fd37878e92623c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Roof_TrapezoidMetal
+    second: {fileID: 2100000, guid: ae1c767a9c78ae24c9b02761a0788d20, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Roof_TrapezoidMetal_Rust
+    second: {fileID: 2100000, guid: d330625f8a84f9b428e5ea88831c4d61, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Sidewalk_Weathered
+    second: {fileID: 2100000, guid: 10ee0ffdd9fc1d945be2e0a65a3dc89a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_V4_Yard_ConcreteIndustrial
+    second: {fileID: 2100000, guid: a6dc1d8408f4ec14d8970d9bf63d1d51, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Veh_V4_Trim
+    second: {fileID: 2100000, guid: 39250a3ef72301a4082135db4499d648, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -752,6 +1027,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_Water_River
+    second: {fileID: 2100000, guid: 398f2a9fd69ea4248bb597bfa7359a3e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_WeaponAccentRed
     second: {fileID: 2100000, guid: 47d2d4d5e9010d64a838d1ba1b2aa68f, type: 2}
   - first:
@@ -794,6 +1074,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_WindowDark
     second: {fileID: 2100000, guid: e2b715dc1d281584e8acff1fa14035b0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WindowGlass_Clear
+    second: {fileID: 2100000, guid: d7415f32e2dca2946b26e2edc7d58107, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

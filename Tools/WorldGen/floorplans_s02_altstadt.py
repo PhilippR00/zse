@@ -942,7 +942,7 @@ def build_pois(world: dict, meta: dict) -> dict[str, dict]:
         [
             _floor(0, "F0", "EG (Café & Backstube)", t0, r0, f0_ops, [
                 _anc(6, 4, "LOOT_SUPPLY", "Backofen-Vorrat"),
-                _anc(1, 1, "LOOT_SUPPLY", "Mehl-Säcke"),
+                _anc(3, 2, "LOOT_SUPPLY", "Mehl-Säcke"),
             ]),
             _floor(1, "F1", "OG (Bäcker-Wohnung)", t1, r1, f1_ops, [
                 _anc(0, 4, "LOOT_SUPPLY", "Bäcker-Kiste"),

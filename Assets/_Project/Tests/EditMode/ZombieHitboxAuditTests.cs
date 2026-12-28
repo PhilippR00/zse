@@ -220,9 +220,10 @@ namespace ZSE.Tests.EditMode
             FieldInfo segCount = rigType.GetField("SegmentCount", BindingFlags.Public | BindingFlags.Static);
             Assert.That(segCount, Is.Not.Null);
             Assert.That((int)segCount.GetRawConstantValue(), Is.EqualTo(10), "Torso, shoulders, 2x2 arm and 2x2 leg segments.");
-            Assert.That(clearanceType.GetMethod("IsPositionObstructed", BindingFlags.Public | BindingFlags.Static), Is.Not.Null);
-            Assert.That(clearanceType.GetMethod("TryFindClearPosition", BindingFlags.Public | BindingFlags.Static), Is.Not.Null);
-            Assert.That(clearanceType.GetMethod("TryFindReverseShotBlocker", BindingFlags.Public | BindingFlags.Static), Is.Not.Null);
+            MethodInfo[] clearanceMethods = clearanceType.GetMethods(BindingFlags.Public | BindingFlags.Static);
+            Assert.That(Array.Exists(clearanceMethods, m => m.Name == "IsPositionObstructed"), Is.True);
+            Assert.That(Array.Exists(clearanceMethods, m => m.Name == "TryFindClearPosition"), Is.True);
+            Assert.That(Array.Exists(clearanceMethods, m => m.Name == "TryFindReverseShotBlocker"), Is.True);
 
             MethodInfo forZombie = radiiType.GetMethod("ForZombie", BindingFlags.Public | BindingFlags.Static);
             Assert.That(forZombie, Is.Not.Null);

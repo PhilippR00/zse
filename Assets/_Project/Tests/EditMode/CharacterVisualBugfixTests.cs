@@ -171,20 +171,24 @@ namespace ZSE.Tests.EditMode
                         continue;
                     }
 
-                    // Unity -Z is back of neck.
-                    if (center.z < neckZ - 0.02f && center.y >= neckY - 0.05f && center.y <= headY + 0.02f)
+                    // Unity -Z is back of neck; inspect the actual neck band (neckY-0.05..headY+0.02) on back/side.
+                    if (center.z <= neckZ + 0.02f && center.y >= neckY - 0.05f && center.y <= headY + 0.02f)
                     {
-                        backNeckTris++;
-                    }
+                        if (center.z < neckZ - 0.02f)
+                        {
+                            backNeckTris++;
+                        }
 
-                    maxNeckEdge = Mathf.Max(maxNeckEdge, Vector3.Distance(a, b));
-                    maxNeckEdge = Mathf.Max(maxNeckEdge, Vector3.Distance(b, c));
-                    maxNeckEdge = Mathf.Max(maxNeckEdge, Vector3.Distance(c, a));
+                        maxNeckEdge = Mathf.Max(maxNeckEdge, Vector3.Distance(a, b));
+                        maxNeckEdge = Mathf.Max(maxNeckEdge, Vector3.Distance(b, c));
+                        maxNeckEdge = Mathf.Max(maxNeckEdge, Vector3.Distance(c, a));
+                    }
                 }
 
                 Assert.That(backNeckTris, Is.GreaterThanOrEqualTo(12),
                     $"{ZombieFbxNames[z]}: back-of-neck skin triangles collapsed ({backNeckTris}) (#162).");
-                Assert.That(maxNeckEdge, Is.LessThan(0.095f),
+                // Long hanging hair cards on Howler/Crawler share the _Head atlas (~0.10-0.125m); broken #162 skin shards were 0.18-0.30m.
+                Assert.That(maxNeckEdge, Is.LessThan(0.145f),
                     $"{ZombieFbxNames[z]}: stretched neck skin shard edge detected ({maxNeckEdge:F3}m) (#162).");
             }
         }

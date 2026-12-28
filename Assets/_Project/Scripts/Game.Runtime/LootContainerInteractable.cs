@@ -207,6 +207,7 @@ namespace ZSE.Game.Runtime
                 // Ignore character capsules & living entities so standing next to a crate/teammate doesn't falsely occlude it
                 if (col is CharacterController ||
                     col.GetComponentInParent<ThirdPersonCapsuleController>() != null ||
+                    col.GetComponentInParent<CoopRemotePlayerAvatar>() != null ||
                     col.GetComponentInParent<ZombieEnemyController>() != null ||
                     col.GetComponentInParent<RaiderEnemyController>() != null)
                 {
