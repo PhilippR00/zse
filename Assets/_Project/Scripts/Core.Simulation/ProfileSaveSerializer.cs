@@ -240,7 +240,15 @@ namespace ZSE.Core.Simulation
             SimpleJsonCodec.WriteStringProperty(sb, "meleeWeaponId", record.LastLoadout.MeleeWeaponId, childIndent + 1, true);
             SimpleJsonCodec.WriteStringProperty(sb, "firearmWeaponId", record.LastLoadout.FirearmWeaponId, childIndent + 1, true);
             SimpleJsonCodec.WriteStringProperty(sb, "ammoItemId", record.LastLoadout.AmmoItemId, childIndent + 1, true);
-            SimpleJsonCodec.WriteIntProperty(sb, "firearmAttachments", (int)record.LastLoadout.FirearmAttachments, childIndent + 1, false);
+            SimpleJsonCodec.WriteIntProperty(sb, "firearmAttachments", (int)record.LastLoadout.FirearmAttachments, childIndent + 1, true);
+            SimpleJsonCodec.WriteBoolProperty(sb, "takeSlot1", record.LastLoadout.TakeSlot1, childIndent + 1, true);
+            SimpleJsonCodec.WriteBoolProperty(sb, "takeSlot2", record.LastLoadout.TakeSlot2, childIndent + 1, true);
+            SimpleJsonCodec.WriteStringProperty(sb, "slot1WeaponId", record.LastLoadout.Slot1WeaponId, childIndent + 1, true);
+            SimpleJsonCodec.WriteStringProperty(sb, "slot2WeaponId", record.LastLoadout.Slot2WeaponId, childIndent + 1, true);
+            SimpleJsonCodec.WriteStringProperty(sb, "slot1AmmoItemId", record.LastLoadout.Slot1AmmoItemId, childIndent + 1, true);
+            SimpleJsonCodec.WriteStringProperty(sb, "slot2AmmoItemId", record.LastLoadout.Slot2AmmoItemId, childIndent + 1, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "slot1Attachments", (int)record.LastLoadout.Slot1Attachments, childIndent + 1, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "slot2Attachments", (int)record.LastLoadout.Slot2Attachments, childIndent + 1, false);
             SimpleJsonCodec.WriteIndent(sb, childIndent);
             sb.Append("},\n");
 
@@ -875,6 +883,15 @@ namespace ZSE.Core.Simulation
             string firearmWeaponId = "gun_pistol_9mm";
             string ammoItemId = null;
             WeaponAttachmentFlags firearmAttachments = WeaponAttachmentFlags.None;
+            bool hasDualSlotFields = false;
+            bool takeSlot1 = true;
+            bool takeSlot2 = true;
+            string slot1WeaponId = string.Empty;
+            string slot2WeaponId = string.Empty;
+            string slot1AmmoItemId = null;
+            string slot2AmmoItemId = null;
+            WeaponAttachmentFlags slot1Attachments = WeaponAttachmentFlags.None;
+            WeaponAttachmentFlags slot2Attachments = WeaponAttachmentFlags.None;
             if (SimpleJsonCodec.TryGetObject(obj, "lastLoadout", out Dictionary<string, object> loadoutObj))
             {
                 if (SimpleJsonCodec.TryGetBool(loadoutObj, "takeMelee", out bool parsedMelee))
@@ -946,6 +963,34 @@ namespace ZSE.Core.Simulation
                         {
                             firearmAttachments |= parsedFlag;
                         }
+                    }
+                }
+
+                // Issue #199: Dual general weapon slots (Slot 1 & Slot 2), backward-compatible migration from legacy Melee/Firearm fields.
+                bool hasS1 = SimpleJsonCodec.TryGetString(loadoutObj, "slot1WeaponId", out string parsedS1);
+                bool hasS2 = SimpleJsonCodec.TryGetString(loadoutObj, "slot2WeaponId", out string parsedS2);
+                if (hasS1 || hasS2)
+                {
+                    hasDualSlotFields = true;
+                    slot1WeaponId = hasS1 && parsedS1 != null ? parsedS1.Trim() : string.Empty;
+                    slot2WeaponId = hasS2 && parsedS2 != null ? parsedS2.Trim() : string.Empty;
+                    takeSlot1 = SimpleJsonCodec.TryGetBool(loadoutObj, "takeSlot1", out bool ts1) ? ts1 : !string.IsNullOrEmpty(slot1WeaponId);
+                    takeSlot2 = SimpleJsonCodec.TryGetBool(loadoutObj, "takeSlot2", out bool ts2) ? ts2 : !string.IsNullOrEmpty(slot2WeaponId);
+                    if (SimpleJsonCodec.TryGetString(loadoutObj, "slot1AmmoItemId", out string s1Ammo) && !string.IsNullOrWhiteSpace(s1Ammo))
+                    {
+                        slot1AmmoItemId = s1Ammo.Trim();
+                    }
+                    if (SimpleJsonCodec.TryGetString(loadoutObj, "slot2AmmoItemId", out string s2Ammo) && !string.IsNullOrWhiteSpace(s2Ammo))
+                    {
+                        slot2AmmoItemId = s2Ammo.Trim();
+                    }
+                    if (SimpleJsonCodec.TryGetInt(loadoutObj, "slot1Attachments", out int s1Att))
+                    {
+                        slot1Attachments = (WeaponAttachmentFlags)s1Att & WeaponAttachmentFlags.AllAttachmentsMask;
+                    }
+                    if (SimpleJsonCodec.TryGetInt(loadoutObj, "slot2Attachments", out int s2Att))
+                    {
+                        slot2Attachments = (WeaponAttachmentFlags)s2Att & WeaponAttachmentFlags.AllAttachmentsMask;
                     }
                 }
             }
@@ -1186,19 +1231,35 @@ namespace ZSE.Core.Simulation
                 StashGridPlacements = gridPlacements,
                 LoadoutBackpackPlacements = loadoutBpPlacements,
                 LoadoutSecurePlacements = loadoutSecPlacements,
-                LastLoadout = new LoadoutSelection(
-                    takeMelee,
-                    takeFirearm,
-                    ammoCount,
-                    secureAntidote,
-                    bandageCount,
-                    medkitCount,
-                    foodCount,
-                    waterCount,
-                    meleeWeaponId,
-                    firearmWeaponId,
-                    ammoItemId,
-                    firearmAttachments),
+                LastLoadout = hasDualSlotFields
+                    ? new LoadoutSelection(
+                        takeSlot1,
+                        slot1WeaponId,
+                        slot1Attachments,
+                        takeSlot2,
+                        slot2WeaponId,
+                        slot2Attachments,
+                        ammoCount,
+                        secureAntidote,
+                        bandageCount,
+                        medkitCount,
+                        foodCount,
+                        waterCount,
+                        slot1AmmoItemId,
+                        slot2AmmoItemId)
+                    : new LoadoutSelection(
+                        takeMelee,
+                        takeFirearm,
+                        ammoCount,
+                        secureAntidote,
+                        bandageCount,
+                        medkitCount,
+                        foodCount,
+                        waterCount,
+                        meleeWeaponId,
+                        firearmWeaponId,
+                        ammoItemId,
+                        firearmAttachments),
                 SelectedSectorId = selectedSectorId,
                 PreferredTimeOfDay = timeOfDay,
                 VehicleUnlocked = vehicleUnlocked,

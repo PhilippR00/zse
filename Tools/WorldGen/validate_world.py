@@ -718,7 +718,7 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
 
         border_style = pz.get("borderStyle")
         if border_style is not None:
-            valid_border_styles = ("chainlink", "metal_mesh", "low_wall", "hedge")
+            valid_border_styles = ("chainlink", "metal_mesh", "metal_wall", "low_wall", "hedge")
             if border_style not in valid_border_styles:
                 errors.append(
                     f"pavedZone '{pzid}' hat ungültigen borderStyle '{border_style}' (erlaubt: {', '.join(valid_border_styles)})."

@@ -202,11 +202,12 @@ namespace ZSE.Tests.EditMode
             Assert.That(session.TrySelectWeapon(ActiveWeaponSlot.Firearm, "gun_dmr_sks").Succeeded, Is.True);
             Assert.That(session.TryAttachMod("mod_vertical_grip").Succeeded, Is.True);
 
-            // Fill remaining stash completely
-            while (profile.TryAddToStashAtomic("melee_combat_knife", 1))
+            // Issue #198: Stash is unlimited; verify atomic mod swaps remain clean even with 150+ items in Stash.
+            for (int i = 0; i < 150; i++)
             {
+                Assert.That(profile.TryAddToStashAtomic("melee_combat_knife", 1), Is.True);
             }
-            Assert.That(profile.StashGrid.FreeCells, Is.EqualTo(0));
+            Assert.That(profile.StashGrid.IsUnlimitedList, Is.True);
 
             Assert.That(session.TrySelectWeapon(ActiveWeaponSlot.Firearm, "gun_sniper_308").Succeeded, Is.True);
             AssertSwap(session, "mod_scope_6x", "mod_red_dot", WeaponAttachmentFlags.OpticSlotMask, WeaponAttachmentFlags.Scope6x);

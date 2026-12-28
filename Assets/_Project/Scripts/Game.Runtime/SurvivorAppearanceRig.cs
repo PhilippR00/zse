@@ -764,7 +764,14 @@ namespace ZSE.Game.Runtime
         private void MountAttachments(Transform firearmRoot, WeaponAttachmentFlags attachments)
         {
             ClearMountedAttachments();
-            if (firearmRoot == null || attachments == WeaponAttachmentFlags.None)
+            if (firearmRoot == null)
+            {
+                return;
+            }
+
+            WeaponVisualCatalog visualCatalog = WeaponVisualCatalog.Shared;
+            visualCatalog.SyncStandardMagazineVisibility(firearmRoot, _activeFirearmWeaponId, attachments);
+            if (attachments == WeaponAttachmentFlags.None)
             {
                 return;
             }
@@ -778,30 +785,28 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                string anchorName = PlayerCombatBridge.GetAnchorNameForFlag(flag);
-                Transform anchor = FindDescendantTransform(firearmRoot, anchorName);
-                if (anchor == null)
+                GameObject modInst = visualCatalog.MountAttachmentOnWeapon(
+                    firearmRoot,
+                    _activeFirearmWeaponId,
+                    flag,
+                    ResolveCustomAttachmentOverride,
+                    "WorldMod_");
+                if (modInst == null)
                 {
                     continue;
                 }
 
-                GameObject modPrefab = ResolveAttachmentPrefab(flag);
-                if (modPrefab == null)
-                {
-                    continue;
-                }
-
-                GameObject modInst = Instantiate(modPrefab, anchor, worldPositionStays: false);
-                modInst.name = $"WorldMod_{flag}";
-                modInst.transform.localPosition = Vector3.zero;
-                modInst.transform.localRotation = Quaternion.identity;
-                modInst.transform.localScale = Vector3.one;
                 StripCollidersAndLights(modInst);
                 _mountedModsByFlag[flag] = modInst;
             }
 
             RefreshHeldWeaponLeftGripCache();
             RefreshHeldFirearmMuzzleCache();
+        }
+
+        private GameObject ResolveCustomAttachmentOverride(WeaponAttachmentFlags flag)
+        {
+            return _attachmentPrefabOverrides.TryGetValue(flag, out GameObject custom) ? custom : null;
         }
 
         private void ClearMountedAttachments()

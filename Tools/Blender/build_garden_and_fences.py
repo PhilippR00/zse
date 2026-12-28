@@ -92,6 +92,39 @@ def build_fence_metal_mesh(out_dir):
     env.join_and_export(objs, os.path.join(out_dir, "Prop_Fence_MetalMesh_4m.fbx"), "Prop_Fence_MetalMesh_4m")
 
 
+def build_fence_metal_wall_4m(out_dir):
+    """Issue #192: Tall opaque industrial corrugated steel perimeter wall (4.0m wide, 2.65m tall above ground, -0.55m buried skirt)."""
+    env.clear_scene()
+    objs = []
+    # Concrete base plinth curb (-0.55m..+0.26m so zero gaps ever appear on slopes!)
+    objs.append(make_bevel_box("MW_Curb", (4.02, 0.24, 0.81), (0.0, 0.0, -0.145), mat="Mat_Concrete", bevel=0.012, uv_scale=0.45))
+    # Heavy H-beam galvanized/dark steel posts at ends and midpoint
+    for px in (-1.94, 0.0, 1.94):
+        objs.append(make_bevel_box(f"MW_PostWeb_{px}", (0.12, 0.16, 3.24), (px, 0.0, 1.07), mat="Mat_MetalDark", bevel=0.008))
+        objs.append(make_bevel_box(f"MW_PostFlangeF_{px}", (0.16, 0.032, 3.24), (px, -0.085, 1.07), mat="Mat_MetalDark", bevel=0.005))
+        objs.append(make_bevel_box(f"MW_PostFlangeB_{px}", (0.16, 0.032, 3.24), (px, 0.085, 1.07), mat="Mat_MetalDark", bevel=0.005))
+        objs.append(make_bevel_box(f"MW_PostCap_{px}", (0.18, 0.22, 0.045), (px, 0.0, 2.71), mat="Mat_Trim_Zinc", bevel=0.006))
+    # Solid opaque backing sheet + trapezoidal corrugated vertical steel ribs (both sides -> solid sightline blocker!)
+    objs.append(make_bevel_box("MW_SheetCore", (3.92, 0.052, 2.38), (0.0, 0.0, 1.44), mat="Mat_Trim_Zinc", bevel=0.004, uv_scale=0.45))
+    rib_count = 16
+    for ri in range(rib_count):
+        rx = -1.78 + ri * (3.56 / (rib_count - 1))
+        if abs(rx) < 0.11:
+            continue
+        objs.append(make_bevel_box(f"MW_RibF_{ri}", (0.095, 0.032, 2.34), (rx, -0.038, 1.44), mat="Mat_Trim_Zinc", bevel=0.006, uv_scale=0.45))
+        objs.append(make_bevel_box(f"MW_RibB_{ri}", (0.095, 0.032, 2.34), (rx, 0.038, 1.44), mat="Mat_Trim_Zinc", bevel=0.006, uv_scale=0.45))
+    # Horizontal stiffening girts + galvanized top cap coping channel
+    for rz in (0.36, 1.44, 2.58):
+        objs.append(make_bevel_box(f"MW_Girt_{rz:.2f}", (3.96, 0.118, 0.085), (0.0, 0.0, rz), mat="Mat_MetalDark", bevel=0.008))
+    objs.append(make_bevel_box("MW_TopCap", (4.04, 0.165, 0.058), (0.0, 0.0, 2.66), mat="Mat_MetalDark", bevel=0.008))
+    # Subtle rusted anti-climb angled outrigger trim along top
+    for ox in (-1.94, -0.97, 0.0, 0.97, 1.94):
+        objs.append(make_bevel_box(f"MW_Spike_{ox:.2f}", (0.035, 0.035, 0.24), (ox, 0.0, 2.79), mat="Mat_MetalDark", bevel=0.004))
+    objs.append(make_bevel_box("MW_TopWireA", (3.96, 0.018, 0.018), (0.0, -0.04, 2.86), mat="Mat_MetalDark"))
+    objs.append(make_bevel_box("MW_TopWireB", (3.96, 0.018, 0.018), (0.0, 0.04, 2.86), mat="Mat_MetalDark"))
+    env.join_and_export(objs, os.path.join(out_dir, "Prop_Fence_MetalWall_4m_V4.fbx"), "Prop_Fence_MetalWall_4m_V4")
+
+
 def build_wall_garden_low(out_dir):
     env.clear_scene()
     objs = []
@@ -552,6 +585,7 @@ def build_planter_box(out_dir):
 ASSET_BUILDERS = {
     "Prop_Fence_WoodPicket_4m": build_fence_wood_picket,
     "Prop_Fence_MetalMesh_4m": build_fence_metal_mesh,
+    "Prop_Fence_MetalWall_4m_V4": build_fence_metal_wall_4m,
     "Prop_Wall_GardenLow_4m": build_wall_garden_low,
     "Prop_Hedge_Trimmed_4m": build_hedge_trimmed_4m,
     "Prop_GardenGate_Open_4m": build_garden_gate_open_4m,

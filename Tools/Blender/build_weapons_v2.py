@@ -34,7 +34,7 @@ import weapon_v2_core as core
 import weapon_v2_baker as baker
 import weapon_v2_preview as preview
 
-# Explicit Single-Owner FBX manifest for ALL 27 v2 Weapon-Pipeline assets (verified by test_worldgen.py)
+# Explicit Single-Owner FBX manifest for ALL 38 v2 Weapon-Pipeline assets (verified by test_worldgen.py)
 OWNED_V2_FBX_FILES = (
     "FP_Viktor_Arms.fbx",
     "WP_Carbine556.fbx",
@@ -63,6 +63,32 @@ OWNED_V2_FBX_FILES = (
     "WP_Mod_VerticalGrip.fbx",
     "WP_Mod_Bipod.fbx",
     "WP_Mod_TacticalStock.fbx",
+    # 11 weapon-specific Extended & Quick-Reload magazines (Issue #183)
+    "WP_Mod_ExtMag_Pistol9mm.fbx",
+    "WP_Mod_QuickMag_Pistol9mm.fbx",
+    "WP_Mod_ExtMag_Smg9mm.fbx",
+    "WP_Mod_QuickMag_Smg9mm.fbx",
+    "WP_Mod_ExtMag_Shotgun12g.fbx",
+    "WP_Mod_ExtMag_Carbine556.fbx",
+    "WP_Mod_QuickMag_Carbine556.fbx",
+    "WP_Mod_ExtMag_DmrSks.fbx",
+    "WP_Mod_QuickMag_DmrSks.fbx",
+    "WP_Mod_ExtMag_Sniper308.fbx",
+    "WP_Mod_QuickMag_Sniper308.fbx",
+)
+
+WEAPON_MAG_MOD_IDS = (
+    "mod_extended_mag_pistol_9mm",
+    "mod_quick_mag_pistol_9mm",
+    "mod_extended_mag_smg_9mm",
+    "mod_quick_mag_smg_9mm",
+    "mod_extended_mag_shotgun_12g",
+    "mod_extended_mag_carbine_556",
+    "mod_quick_mag_carbine_556",
+    "mod_extended_mag_dmr_sks",
+    "mod_quick_mag_dmr_sks",
+    "mod_extended_mag_sniper_308",
+    "mod_quick_mag_sniper_308",
 )
 
 WEAPON_ALIASES = {
@@ -524,6 +550,11 @@ def build_and_export_weapon(manifest, weapon_entry, skip_bake=False, skip_previe
         weapon_obj.data.materials.clear()
         weapon_obj.data.materials.append(m)
 
+    # Split tagged standard magazine AFTER baking so Mag_Standard shares exact single atlas & AO!
+    mag_std_obj = core.separate_standard_mag_child(weapon_obj, child_name="Mag_Standard")
+    if mag_std_obj is not None:
+        extra_objs = list(extra_objs) + [mag_std_obj]
+
     if not skip_preview:
         preview.render_turntable_contact_sheet(
             [weapon_obj] + extra_objs,
@@ -585,6 +616,7 @@ def main():
         ["fp_arms"]
         + list(WEAPON_ALIASES.keys())
         + list(NEW_MOD_IDS)
+        + list(WEAPON_MAG_MOD_IDS)
         + [
             "mod_suppressor",
             "mod_red_dot",
@@ -592,6 +624,8 @@ def main():
             "mod_tactical_light",
             "mods",
             "new_mods",
+            "weapon_mags",
+            "issue_183",
             "new_weapons",
             "updated_weapons",
             "batch_new",
@@ -608,6 +642,8 @@ def main():
     manifest = core.load_manifest()
     weapons_by_id = {w["weaponId"]: w for w in manifest["weapons"]}
     atts_by_id = {a["itemId"]: a for a in manifest["attachments"]}
+    for wa in manifest.get("weaponSpecificAttachments", []):
+        atts_by_id[wa["itemId"]] = wa
 
     if args.only in ("fp_arms", "all"):
         build_and_export_fp_arms(manifest, skip_preview=args.skip_preview)
@@ -619,6 +655,15 @@ def main():
         target_weapon_ids = ["gun_carbine_556", "melee_fire_axe"]
     elif args.only == "phase2":
         target_weapon_ids = ["gun_pistol_9mm", "gun_smg_9mm", "gun_shotgun_12g", "melee_combat_knife", "melee_crowbar"]
+    elif args.only == "issue_183":
+        target_weapon_ids = [
+            "gun_pistol_9mm",
+            "gun_smg_9mm",
+            "gun_shotgun_12g",
+            "gun_carbine_556",
+            "gun_dmr_sks",
+            "gun_sniper_308",
+        ]
     elif args.only == "new_weapons":
         target_weapon_ids = [WEAPON_ALIASES[k] for k in NEW_WEAPON_KEYS]
     elif args.only == "updated_weapons":
@@ -637,8 +682,14 @@ def main():
         build_and_export_weapon(manifest, weapons_by_id[wid], args.skip_bake, args.skip_preview)
 
     target_att_ids = []
-    if args.only in ("mods", "pilot", "all"):
+    if args.only in ("mods", "all"):
+        target_att_ids = [a["itemId"] for a in manifest["attachments"]] + list(WEAPON_MAG_MOD_IDS)
+    elif args.only == "pilot":
         target_att_ids = [a["itemId"] for a in manifest["attachments"]]
+    elif args.only == "weapon_mags":
+        target_att_ids = list(WEAPON_MAG_MOD_IDS)
+    elif args.only == "issue_183":
+        target_att_ids = ["mod_red_dot", "mod_tactical_light", "mod_laser_sight", "mod_tactical_stock"] + list(WEAPON_MAG_MOD_IDS)
     elif args.only in ("new_mods", "batch_new"):
         target_att_ids = list(NEW_MOD_IDS)
     elif args.only in atts_by_id:

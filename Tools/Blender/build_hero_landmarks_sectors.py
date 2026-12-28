@@ -377,8 +377,9 @@ def build_exfil_tunnel_portal(out_dir):
     clear_scene()
     objs = []
     # Main reinforced concrete portal headwall & stepped buttress piers
-    objs.append(make_box("Portal_PierL", (2.15, 1.56, 6.2), loc=(-4.85, 0.78, 3.1), mat="Mat_BunkerConcrete", bevel=0.05))
-    objs.append(make_box("Portal_PierR", (2.15, 1.56, 6.2), loc=(4.85, 0.78, 3.1), mat="Mat_BunkerConcrete", bevel=0.05))
+    # Deepened portal piers so nothing floats on bunker-mound slopes
+    objs.append(make_box("Portal_PierL", (2.15, 1.56, 7.8), loc=(-4.85, 0.78, 2.3), mat="Mat_BunkerConcrete", bevel=0.05))
+    objs.append(make_box("Portal_PierR", (2.15, 1.56, 7.8), loc=(4.85, 0.78, 2.3), mat="Mat_BunkerConcrete", bevel=0.05))
     objs.append(make_box("Portal_ButtressL", (0.72, 0.48, 5.4), loc=(-4.85, -0.14, 2.7), mat="Mat_Concrete", bevel=0.04))
     objs.append(make_box("Portal_ButtressR", (0.72, 0.48, 5.4), loc=(4.85, -0.14, 2.7), mat="Mat_Concrete", bevel=0.04))
     objs.append(make_box("Portal_Lintel", (11.9, 1.72, 1.88), loc=(0.0, 0.76, 5.56), mat="Mat_BunkerConcrete", bevel=0.05))
@@ -389,17 +390,19 @@ def build_exfil_tunnel_portal(out_dir):
     objs.append(make_box("Portal_GuardMid", (11.8, 0.04, 0.04), loc=(0.0, -0.12, 7.18), mat="Mat_MetalDark", bevel=0.005))
     for gx in (-5.7, -3.8, -1.9, 0.0, 1.9, 3.8, 5.7):
         objs.append(make_box(f"Portal_GuardPost_{gx:.1f}", (0.06, 0.06, 1.02), loc=(gx, -0.12, 7.16), mat="Mat_MetalDark", bevel=0.005))
-    # Angled concrete retaining wing walls + coping caps
-    objs.append(make_box("WingWall_L", (5.4, 0.96, 4.4), loc=(-8.2, -0.35, 2.1), rot=(0.0, 0.0, 0.28), mat="Mat_Concrete", bevel=0.04))
-    objs.append(make_box("WingCap_L", (5.55, 1.14, 0.18), loc=(-8.2, -0.35, 4.35), rot=(0.0, 0.0, 0.28), mat="Mat_Trim_Zinc", bevel=0.015))
-    objs.append(make_box("WingWall_R", (5.4, 0.96, 4.4), loc=(8.2, -0.35, 2.1), rot=(0.0, 0.0, -0.28), mat="Mat_Concrete", bevel=0.04))
-    objs.append(make_box("WingCap_R", (5.55, 1.14, 0.18), loc=(8.2, -0.35, 4.35), rot=(0.0, 0.0, -0.28), mat="Mat_Trim_Zinc", bevel=0.015))
-    # Deep recessed tunnel chamber + earth mound + shadow bulkhead
-    objs.append(make_box("Tunnel_WallL", (0.75, 7.2, 4.9), loc=(-4.15, 4.8, 2.45), mat="Mat_BunkerConcrete"))
-    objs.append(make_box("Tunnel_WallR", (0.75, 7.2, 4.9), loc=(4.15, 4.8, 2.45), mat="Mat_BunkerConcrete"))
-    objs.append(make_box("Tunnel_Ceiling", (9.2, 7.2, 0.85), loc=(0.0, 4.8, 5.10), mat="Mat_BunkerConcrete"))
-    objs.append(make_box("Tunnel_EarthMound", (13.6, 7.6, 1.65), loc=(0.0, 4.9, 6.12), mat="Mat_SoilDark", bevel=0.35))
-    objs.append(make_box("Tunnel_BackShadow", (8.0, 0.4, 4.9), loc=(0.0, 8.2, 2.45), mat="Mat_WindowDark"))
+    # Angled concrete retaining wing walls + coping caps (deepened foundation skirt down to z=-1.80m so zero edge floats when embedded in bunker earth mound!)
+    objs.append(make_box("WingWall_L", (5.8, 1.05, 6.2), loc=(-8.2, -0.35, 1.3), rot=(0.0, 0.0, 0.28), mat="Mat_Concrete", bevel=0.04))
+    objs.append(make_box("WingCap_L", (5.95, 1.24, 0.18), loc=(-8.2, -0.35, 4.45), rot=(0.0, 0.0, 0.28), mat="Mat_Trim_Zinc", bevel=0.015))
+    objs.append(make_box("WingWall_R", (5.8, 1.05, 6.2), loc=(8.2, -0.35, 1.3), rot=(0.0, 0.0, -0.28), mat="Mat_Concrete", bevel=0.04))
+    objs.append(make_box("WingCap_R", (5.95, 1.24, 0.18), loc=(8.2, -0.35, 4.45), rot=(0.0, 0.0, -0.28), mat="Mat_Trim_Zinc", bevel=0.015))
+    # Deep recessed tunnel chamber + buried foundation skirt + shadow bulkhead (Issue #197: removed floating beveled Tunnel_EarthMound box!)
+    # Real terrain earth mound sculpted behind & beside the bunker in generate_terrain.py hugs these concrete walls seamlessly.
+    objs.append(make_box("Portal_FoundationSkirt", (12.2, 9.6, 2.2), loc=(0.0, 4.2, -1.05), mat="Mat_BunkerConcrete"))
+    objs.append(make_box("Tunnel_WallL", (0.85, 8.4, 5.2), loc=(-4.20, 5.4, 2.55), mat="Mat_BunkerConcrete"))
+    objs.append(make_box("Tunnel_WallR", (0.85, 8.4, 5.2), loc=(4.20, 5.4, 2.55), mat="Mat_BunkerConcrete"))
+    objs.append(make_box("Tunnel_Ceiling", (9.4, 8.4, 0.90), loc=(0.0, 5.4, 5.20), mat="Mat_BunkerConcrete"))
+    objs.append(make_box("Tunnel_BackWall", (9.6, 0.95, 6.6), loc=(0.0, 9.4, 2.95), mat="Mat_BunkerConcrete"))
+    objs.append(make_box("Tunnel_BackShadow", (8.0, 0.4, 4.9), loc=(0.0, 8.8, 2.45), mat="Mat_WindowDark"))
     # Steel I-beam tunnel ribs + angled knee braces
     for ry in (1.4, 3.6, 5.8):
         objs.append(make_box(f"Tunnel_RibL_{ry}", (0.28, 0.28, 4.7), loc=(-3.72, ry, 2.35), mat="Mat_MetalDark", bevel=0.015))
@@ -470,6 +473,10 @@ def main():
     out_dir = argv[argv.index("--") + 1] if "--" in argv else "Assets/_Project/Art/Models/Architecture/Landmarks"
     out_dir = os.path.abspath(out_dir)
 
+    if "--only-exfil" in argv:
+        build_exfil_tunnel_portal(out_dir)
+        print(f"=== Landmark_ExfilTunnel_Portal rebuilt in {out_dir} ===")
+        return
     build_gable_roof_unit(out_dir)
     build_nahkauf_canopy(out_dir)
     build_arztpraxis_canopy(out_dir)

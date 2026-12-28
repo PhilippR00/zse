@@ -38,6 +38,7 @@ namespace ZSE.Game.Runtime
 
             return weaponId switch
             {
+                "unarmed" => "Fäuste",
                 "melee_crowbar" => "Brechstange",
                 "melee_combat_knife" => "Kampfmesser",
                 "melee_police_baton" => "Taktischer Schlagstock",

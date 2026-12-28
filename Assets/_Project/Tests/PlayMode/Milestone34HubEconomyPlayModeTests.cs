@@ -143,10 +143,24 @@ namespace ZSE.Tests.PlayMode
             simulate.FrameUpdate();
             Assert.That(medicTrader.GetReputationLevel(session.Profile), Is.GreaterThanOrEqualTo(2));
 
-            // Tier-2 medkit button is now enabled and purchasable!
+            // Tier-2 supplies button is now enabled and purchasable (5-tier progression #177: supplies @ Rep 2, medkit @ Rep 3)!
+            Button medicSuppliesUnlocked = rootVisualElement.Q<Button>("trader-buy-medic_supplies");
+            Assert.That(medicSuppliesUnlocked, Is.Not.Null);
+            Assert.That(medicSuppliesUnlocked.enabledSelf, Is.True, "Tier-2 med supplies must unlock after reaching Rep Level 2.");
+            int suppliesBefore = session.Profile.Stash.GetCount("loot_med_supplies");
+            ClickButton(medicSuppliesUnlocked);
+            simulate.FrameUpdate();
+            Assert.That(session.Profile.Stash.GetCount("loot_med_supplies"), Is.EqualTo(suppliesBefore + 1));
+
+            // Advance to Rep Level 3 -> Tier-3 medkit unlocks and is purchasable!
+            session.Profile.AddTraderVolume("trader_medic", Math.Max(0, medicTrader.RepLevel3VolumeCredits - session.Profile.GetTraderVolume("trader_medic")));
+            session.Profile.AddTraderContractCompletion("trader_medic", 25);
+            RefreshUi();
+            simulate.FrameUpdate();
+            Assert.That(medicTrader.GetReputationLevel(session.Profile), Is.GreaterThanOrEqualTo(3));
             Button medicMedkitUnlocked = rootVisualElement.Q<Button>("trader-buy-medic_medkit");
             Assert.That(medicMedkitUnlocked, Is.Not.Null);
-            Assert.That(medicMedkitUnlocked.enabledSelf, Is.True, "Tier-2 medkit must unlock after reaching Rep Level 2.");
+            Assert.That(medicMedkitUnlocked.enabledSelf, Is.True, "Tier-3 medkit must unlock after reaching Rep Level 3.");
             int medkitsBefore = session.Profile.Stash.GetCount("loot_med_kit");
             ClickButton(medicMedkitUnlocked);
             simulate.FrameUpdate();
@@ -176,6 +190,8 @@ namespace ZSE.Tests.PlayMode
             RefreshUi();
             simulate.FrameUpdate();
 
+            ClickButton(rootVisualElement.Q<Button>("bunker-focus-workbench-btn"));
+            simulate.FrameUpdate();
             Button wbUpgradeBtn = rootVisualElement.Q<Button>("bunker-upgrade-workbench-btn");
             Assert.That(wbUpgradeBtn, Is.Not.Null);
             Assert.That(wbUpgradeBtn.enabledSelf, Is.True);
@@ -189,6 +205,8 @@ namespace ZSE.Tests.PlayMode
             RefreshUi();
             simulate.FrameUpdate();
 
+            ClickButton(rootVisualElement.Q<Button>("bunker-focus-medbay-btn"));
+            simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("bunker-upgrade-medbay-btn"));
             simulate.FrameUpdate();
             Assert.That(session.Profile.BunkerMedbayLevel, Is.EqualTo(2));
@@ -205,6 +223,8 @@ namespace ZSE.Tests.PlayMode
             RefreshUi();
             simulate.FrameUpdate();
 
+            ClickButton(rootVisualElement.Q<Button>("bunker-focus-garage-btn"));
+            simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("bunker-upgrade-garage-btn"));
             simulate.FrameUpdate();
             Assert.That(session.Profile.BunkerGarageLevel, Is.EqualTo(1));
@@ -223,9 +243,13 @@ namespace ZSE.Tests.PlayMode
             SeedTier(session.Profile, bunkerCfg, BunkerStationType.Garage, 2);
             RefreshUi();
             simulate.FrameUpdate();
+            ClickButton(rootVisualElement.Q<Button>("bunker-focus-workbench-btn"));
+            simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("bunker-upgrade-workbench-btn"));
             simulate.FrameUpdate();
             Assert.That(session.Profile.BunkerWorkbenchLevel, Is.EqualTo(3));
+            ClickButton(rootVisualElement.Q<Button>("bunker-focus-garage-btn"));
+            simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("bunker-upgrade-garage-btn"));
             simulate.FrameUpdate();
             Assert.That(session.Profile.BunkerGarageLevel, Is.EqualTo(2));
@@ -426,6 +450,8 @@ namespace ZSE.Tests.PlayMode
 
             ClickButton(ui.Root.Q<Button>("tab-bunker"));
             yield return null;
+            ClickButton(ui.Root.Q<Button>("bunker-focus-medbay-btn"));
+            yield return null;
             SeedDraktonTier(app.Session.Profile, app.BunkerConfig, BunkerStationType.Medbay, 2);
             sceneCtrl.PushStateToUi();
             yield return null;
@@ -447,6 +473,8 @@ namespace ZSE.Tests.PlayMode
             Assert.That(app.Session.Profile.Credits, Is.EqualTo(creditsBeforeTreat - 90));
 
             // Upgrade Garage 0 -> 1 -> 2 & unlock Vehicle -> lifts VEHICLE_REQUIRED on Sectors 04-06 (1 fuel canister left for deployment)!
+            ClickButton(ui.Root.Q<Button>("bunker-focus-garage-btn"));
+            yield return null;
             SeedDraktonTier(app.Session.Profile, app.BunkerConfig, BunkerStationType.Garage, 1);
             sceneCtrl.PushStateToUi();
             yield return null;
@@ -483,6 +511,9 @@ namespace ZSE.Tests.PlayMode
             yield return null;
 
             ClickButton(ui.Root.Q<Button>("tab-crafting"));
+            yield return null;
+            // Issue #178: Crafting defaults to Werkbank (no 'Alle' tab) — switch to Medbay for craft_bandage.
+            ClickButton(ui.Root.Q<Button>("crafting-filter-medbay"));
             yield return null;
             ClickButton(ui.Root.Q<Button>("craft-btn-craft_bandage"));
             yield return null;

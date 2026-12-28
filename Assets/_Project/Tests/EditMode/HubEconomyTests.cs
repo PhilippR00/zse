@@ -54,23 +54,27 @@ namespace ZSE.Tests.EditMode
             Assert.That(profile.Credits, Is.EqualTo(creditsBeforeSell + (techPrice * 2)));
             Assert.That(profile.GetTraderVolume("trader_tech"), Is.EqualTo(techPrice * 2));
 
-            // Push Dr. Mara Lindner past Rep Level 2 threshold (350 CR) via purchases + sales
+            // Push Dr. Mara Lindner past Rep Level 2 threshold via sales
             profile.AddCredits(1000);
             profile.AddToStash("loot_med_supplies", 8);
             TradeTransactionResult sellMed = TraderService.TrySellFromStash(profile, "trader_medic", "loot_med_supplies", 6, tradersCfg, itemsCfg);
             Assert.That(sellMed.Succeeded, Is.True);
-            // Dual-Gate Light: volume alone keeps new v7 profile at Rep Level 1 until 1 contract is completed
+            // Dual-Gate Light: volume alone keeps profile at Rep Level 1 until 1 contract is completed
             Assert.That(sellMed.RepLevelAfter, Is.EqualTo(1));
             Assert.That(sellMed.RepLeveledUp, Is.False);
             TradeTransactionResult stillLocked = TraderService.TryBuyOffer(profile, "trader_medic", "medic_medkit", tradersCfg, itemsCfg);
             Assert.That(stillLocked.Succeeded, Is.False);
             Assert.That(stillLocked.FailureReason, Is.EqualTo(TradeFailureReason.ReputationTooLow));
 
-            // Completing 1 contract unlocks Rep Level 2 together with the existing trade volume!
+            // Completing 1 contract unlocks Rep Level 2 (medic_supplies), 2 contracts + volume unlocks Rep Level 3 (medic_medkit)!
             profile.AddTraderContractCompletion("trader_medic", 25);
-            Assert.That(medic.GetReputationLevel(profile), Is.GreaterThanOrEqualTo(2));
+            Assert.That(medic.GetReputationLevel(profile), Is.EqualTo(2));
+            Assert.That(TraderService.TryBuyOffer(profile, "trader_medic", "medic_supplies", tradersCfg, itemsCfg).Succeeded, Is.True);
+            profile.AddTraderVolume("trader_medic", medic.RepLevel3VolumeCredits);
+            profile.AddTraderContractCompletion("trader_medic", 35);
+            Assert.That(medic.GetReputationLevel(profile), Is.EqualTo(3));
 
-            // Now Tier-2 medkit offer unlocks and succeeds!
+            // Now Tier-3 medkit offer unlocks and succeeds!
             TradeTransactionResult buyMedkit = TraderService.TryBuyOffer(profile, "trader_medic", "medic_medkit", tradersCfg, itemsCfg);
             Assert.That(buyMedkit.Succeeded, Is.True);
 
@@ -84,25 +88,24 @@ namespace ZSE.Tests.EditMode
             Assert.That(profile.GetTraderVolume("trader_medic"), Is.EqualTo(volBeforeFail));
             Assert.That(profile.Stash.GetCount("loot_med_kit"), Is.EqualTo(medkitsBeforeFail));
 
-            // Atomic guard: full StashGrid blocks purchase without deducting credits!
+            // Issue #198: Even a legacy 4x4 save hydrates into an unlimited Stash, so buying NEVER fails with InsufficientStashSpace!
             var tinyRecord = new ProfileSaveRecord
             {
                 ProfileId = "tiny_stash",
                 DisplayName = "Tiny",
                 Credits = 1000,
                 StashGridWidth = 4,
-                StashGridHeight = 4, // 16 cells
+                StashGridHeight = 4,
                 Stash = new List<ItemStack>
                 {
-                    new ItemStack("loot_electronics", 8) // 4 stacks of 2x2 = 16 cells full!
+                    new ItemStack("loot_electronics", 8)
                 }
             };
             session.LoadProfileState(tinyRecord);
-            Assert.That(session.Profile.StashGrid.FreeCells, Is.EqualTo(0));
-            TradeTransactionResult fullGridBuy = TraderService.TryBuyOffer(session.Profile, "trader_quartermaster", "qm_crowbar", tradersCfg, itemsCfg);
-            Assert.That(fullGridBuy.Succeeded, Is.False);
-            Assert.That(fullGridBuy.FailureReason, Is.EqualTo(TradeFailureReason.InsufficientStashSpace));
-            Assert.That(session.Profile.Credits, Is.EqualTo(1000), "Credits must remain untouched when StashGrid is full.");
+            Assert.That(session.Profile.StashGrid.IsUnlimitedList, Is.True);
+            TradeTransactionResult unlimitedBuy = TraderService.TryBuyOffer(session.Profile, "trader_quartermaster", "qm_crowbar", tradersCfg, itemsCfg);
+            Assert.That(unlimitedBuy.Succeeded, Is.True);
+            Assert.That(session.Profile.Stash.GetCount("melee_crowbar"), Is.EqualTo(1));
         }
 
         [Test]
@@ -351,11 +354,11 @@ namespace ZSE.Tests.EditMode
                 }
             };
             session.LoadProfileState(no2x1Record);
-            CraftExecutionResult noSpace = CraftingSystem.TryCraft(session.Profile, "craft_medkit", bunkerCfg, itemsCfg);
-            Assert.That(noSpace.Succeeded, Is.False);
-            Assert.That(noSpace.FailureReason, Is.EqualTo(CraftFailureReason.InsufficientStashSpace));
-            Assert.That(session.Profile.Stash.GetCount("med_bandage"), Is.EqualTo(2), "Ingredients must not be consumed on space failure.");
-            Assert.That(session.Profile.Stash.GetCount("loot_med_supplies"), Is.EqualTo(1));
+            // Issue #198: Stash is unlimited even for legacy 4x4 saves, so crafting succeeds cleanly.
+            Assert.That(session.Profile.StashGrid.IsUnlimitedList, Is.True);
+            CraftExecutionResult craftedUnlimited = CraftingSystem.TryCraft(session.Profile, "craft_medkit", bunkerCfg, itemsCfg);
+            Assert.That(craftedUnlimited.Succeeded, Is.True);
+            Assert.That(session.Profile.Stash.GetCount("loot_med_kit"), Is.EqualTo(1));
         }
 
         [Test]

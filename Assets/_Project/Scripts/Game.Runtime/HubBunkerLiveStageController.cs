@@ -55,8 +55,25 @@ namespace ZSE.Game.Runtime
         private readonly GameObject[] _crewFoodClusters = new GameObject[6];
         private readonly GameObject[] _crewWaterClusters = new GameObject[6];
         private readonly Dictionary<string, GameObject> _crewSpecBays = new Dictionary<string, GameObject>(StringComparer.Ordinal);
+        private readonly Dictionary<string, GameObject> _crewCharacters = new Dictionary<string, GameObject>(StringComparer.Ordinal);
+        private readonly List<SeatedCrewAnimState> _seatedCrewAnimStates = new List<SeatedCrewAnimState>(5);
         private readonly GameObject[] _coopLamps = new GameObject[4];
         private readonly GameObject[] _coopKits = new GameObject[4];
+
+        private sealed class SeatedCrewAnimState
+        {
+            public string RoleId;
+            public Transform Root;
+            public Transform SpineBone;
+            public Quaternion BaseSpineLocalRot;
+            public Transform HeadBone;
+            public Quaternion BaseHeadLocalRot;
+            public SkinnedMeshRenderer FaceSmr;
+            public int BlinkBlendIndex = -1;
+            public float PhaseOffset;
+            public float NextBlinkTime;
+            public float BlinkProgress = -1f;
+        }
 
         // Anchors
         private Transform _workbenchWeaponAnchor;
@@ -72,7 +89,10 @@ namespace ZSE.Game.Runtime
         private readonly Dictionary<string, Transform> _sectorPins3D = new Dictionary<string, Transform>(StringComparer.Ordinal);
         private readonly Dictionary<string, Renderer> _sectorPinCaps = new Dictionary<string, Renderer>(StringComparer.Ordinal);
         private Transform _selectedSectorHalo;
-        private LineRenderer _routeArcLine;
+        private Transform _routeDashRoot;
+        private readonly List<LineRenderer> _routeDashLines = new List<LineRenderer>(64);
+        private readonly List<Vector2> _routeWaypointsBuffer = new List<Vector2>(24);
+        private readonly List<TacticalMapRoutePlanner.RouteDashSegment> _routeDashSegmentsBuffer = new List<TacticalMapRoutePlanner.RouteDashSegment>(96);
         private ParticleSystem _craftSparkPs;
 
         private GameObject _benchWeaponInstance;
@@ -106,6 +126,12 @@ namespace ZSE.Game.Runtime
         public CrewSupplyStatus AppliedCrewSupplyStatus { get; private set; } = CrewSupplyStatus.NoCrew;
         public int VisibleFoodClusters { get; private set; }
         public int VisibleWaterClusters { get; private set; }
+        public int ActiveCrewCharacterCount { get; private set; }
+        public bool IsCrewCharacterVisible(string roleId) =>
+            !string.IsNullOrEmpty(roleId) &&
+            _crewCharacters.TryGetValue(roleId, out GameObject go) &&
+            go != null &&
+            go.activeSelf;
         public int ActiveCoopSlots { get; private set; } = 1;
         public string ShowcaseWorkbenchWeaponId => _benchWeaponId;
         public WeaponAttachmentFlags ShowcaseWorkbenchMods => _benchWeaponMods;
@@ -130,6 +156,11 @@ namespace ZSE.Game.Runtime
             AnimateRadioNeedleAndLights(dt);
             AnimateMapSelectionHalo();
             AnimateStationAmbiences();
+        }
+
+        private void LateUpdate()
+        {
+            AnimateSeatedCrewCharacters(Time.deltaTime);
         }
 
         public void ConfigureReferences(
@@ -224,6 +255,14 @@ namespace ZSE.Game.Runtime
             RegisterSpecBay("crew_armor", "Mod_Crew_Spec_Armor");
             RegisterSpecBay("crew_cook", "Mod_Crew_Spec_Cook");
             RegisterSpecBay("crew_mechanic", "Mod_Crew_Spec_Mechanic");
+
+            _crewCharacters.Clear();
+            _seatedCrewAnimStates.Clear();
+            RegisterCrewCharacter("crew_medic", "CrewChar_Medic", 0.3f);
+            RegisterCrewCharacter("crew_weapons", "CrewChar_Weapons", 1.7f);
+            RegisterCrewCharacter("crew_armor", "CrewChar_Armor", 3.1f);
+            RegisterCrewCharacter("crew_cook", "CrewChar_Cook", 4.5f);
+            RegisterCrewCharacter("crew_mechanic", "CrewChar_Mechanic", 5.8f);
 
             for (int i = 0; i < 4; i++)
             {
@@ -604,28 +643,8 @@ namespace ZSE.Game.Runtime
             _selectedSectorHalo.position = selectedPos + GetMapSurfaceNormal() * 0.006f;
             _selectedSectorHalo.rotation = Quaternion.FromToRotation(Vector3.up, GetMapSurfaceNormal());
 
-            // Curved Tactical Route Arc from Bunker 04 -> Selected Sector
-            EnsureRouteArcLine();
-            if (_routeArcLine != null)
-            {
-                Vector3 normal = GetMapSurfaceNormal();
-                const int segments = 20;
-                _routeArcLine.positionCount = segments;
-                float dist = Vector3.Distance(homePos, selectedPos);
-                float arcHeight = Mathf.Clamp(dist * 0.14f, 0.04f, 0.14f);
-                for (int i = 0; i < segments; i++)
-                {
-                    float t = i / (float)(segments - 1);
-                    Vector3 p = Vector3.Lerp(homePos, selectedPos, t);
-                    float lift = 0.022f + Mathf.Sin(t * Mathf.PI) * arcHeight;
-                    _routeArcLine.SetPosition(i, p + normal * lift);
-                }
-
-                bool isVehicleLocked = selectedDef.TravelMode == SectorTravelMode.Vehicle && !vehicleUnlocked;
-                Color arcColor = isVehicleLocked ? new Color(0.90f, 0.28f, 0.20f, 1f) : new Color(0.95f, 0.72f, 0.18f, 1f);
-                _routeArcLine.startColor = new Color(0.45f, 0.82f, 0.48f, 1f);
-                _routeArcLine.endColor = arcColor;
-            }
+            // Google-Maps-style dashed road route from Bunker 04 -> Selected Sector (#184)
+            UpdateDashedRoadRoute(catalog, selectedDef, vehicleUnlocked);
 
             // Subtle Day vs Night drafting lamp shift
             if (_mapTableLampLight != null)
@@ -693,25 +712,80 @@ namespace ZSE.Game.Runtime
             return root.transform;
         }
 
-        private void EnsureRouteArcLine()
+        private void UpdateDashedRoadRoute(SectorCatalogConfig catalog, SectorDefinition selectedDef, bool vehicleUnlocked)
         {
-            if (_routeArcLine != null || _mapPinsRoot == null)
+            if (_mapPinsRoot == null || catalog == null || selectedDef == null)
             {
                 return;
             }
 
-            var lineGo = new GameObject("Map3D_RouteArc");
-            lineGo.transform.SetParent(_mapPinsRoot, false);
-            _routeArcLine = lineGo.AddComponent<LineRenderer>();
-            _routeArcLine.useWorldSpace = true;
-            _routeArcLine.widthMultiplier = 0.011f;
-            _routeArcLine.numCapVertices = 4;
-            _routeArcLine.numCornerVertices = 4;
-            _routeArcLine.shadowCastingMode = ShadowCastingMode.Off;
-            _routeArcLine.receiveShadows = false;
-            if (_matLampAmber != null)
+            if (_routeDashRoot == null)
             {
-                _routeArcLine.sharedMaterial = _matLampAmber;
+                var rootGo = new GameObject("Map3D_RouteArc");
+                rootGo.transform.SetParent(_mapPinsRoot, false);
+                _routeDashRoot = rootGo.transform;
+            }
+
+            Vector2 homeUv = new Vector2(catalog.HomeBaseMapX, catalog.HomeBaseMapY);
+            Vector2 targetUv = new Vector2(selectedDef.MapX, selectedDef.MapY);
+            TacticalMapRoutePlanner.GetRouteWaypoints(selectedDef.SectorId, homeUv, targetUv, _routeWaypointsBuffer);
+
+            float tableW = Vector3.Distance(_mapAnchorTL.position, _mapAnchorTR.position);
+            float tableH = Vector3.Distance(_mapAnchorTL.position, _mapAnchorBL.position);
+            float aspect = tableH > 0.001f ? (tableW / tableH) : (16f / 9f);
+            TacticalMapRoutePlanner.BuildDashedSegments(
+                _routeWaypointsBuffer,
+                aspect,
+                dashLengthNormalizedHeight: 0.026f,
+                gapLengthNormalizedHeight: 0.018f,
+                _routeDashSegmentsBuffer);
+
+            Vector3 normal = GetMapSurfaceNormal();
+            bool isVehicleLocked = selectedDef.TravelMode == SectorTravelMode.Vehicle && !vehicleUnlocked;
+            Material dashMat = isVehicleLocked && _matLampRed != null ? _matLampRed : _matLampAmber;
+            Color dashColor = isVehicleLocked ? new Color(0.90f, 0.28f, 0.20f, 1f) : new Color(0.95f, 0.72f, 0.18f, 1f);
+            const float mapSurfaceLift = 0.012f;
+
+            int needed = _routeDashSegmentsBuffer.Count;
+            while (_routeDashLines.Count < needed)
+            {
+                var segGo = new GameObject("Dash_" + _routeDashLines.Count);
+                segGo.transform.SetParent(_routeDashRoot, false);
+                LineRenderer lr = segGo.AddComponent<LineRenderer>();
+                lr.useWorldSpace = true;
+                lr.widthMultiplier = 0.0085f;
+                lr.numCapVertices = 3;
+                lr.numCornerVertices = 2;
+                lr.shadowCastingMode = ShadowCastingMode.Off;
+                lr.receiveShadows = false;
+                lr.positionCount = 2;
+                _routeDashLines.Add(lr);
+            }
+
+            for (int i = 0; i < _routeDashLines.Count; i++)
+            {
+                LineRenderer lr = _routeDashLines[i];
+                if (lr == null)
+                {
+                    continue;
+                }
+
+                if (i >= needed)
+                {
+                    lr.gameObject.SetActive(false);
+                    continue;
+                }
+
+                TacticalMapRoutePlanner.RouteDashSegment seg = _routeDashSegmentsBuffer[i];
+                lr.gameObject.SetActive(true);
+                lr.SetPosition(0, EvalMapSurfaceWorld(seg.StartUv.x, seg.StartUv.y) + normal * mapSurfaceLift);
+                lr.SetPosition(1, EvalMapSurfaceWorld(seg.EndUv.x, seg.EndUv.y) + normal * mapSurfaceLift);
+                if (dashMat != null && lr.sharedMaterial != dashMat)
+                {
+                    lr.sharedMaterial = dashMat;
+                }
+                lr.startColor = dashColor;
+                lr.endColor = dashColor;
             }
         }
 
@@ -768,6 +842,8 @@ namespace ZSE.Game.Runtime
             _benchWeaponId = targetWeaponId;
             _benchWeaponMods = targetMods;
 
+            visualCatalog.SyncStandardMagazineVisibility(_benchWeaponInstance.transform, targetWeaponId, targetMods);
+
             if (targetMods != WeaponAttachmentFlags.None)
             {
                 WeaponCatalogConfig weaponCatalog = WeaponCatalogConfig.Default();
@@ -779,19 +855,14 @@ namespace ZSE.Game.Runtime
                     if ((targetMods & flag) == 0) continue;
                     if (targetWeaponDef != null && !targetWeaponDef.SupportsAttachment(flag)) continue;
 
-                    string anchorName = visualCatalog.GetMountAnchorName(flag);
-                    Transform modAnchor = FindDescendant(_benchWeaponInstance.transform, anchorName);
-                    if (modAnchor == null) continue;
+                    GameObject modInst = visualCatalog.MountAttachmentOnWeapon(
+                        _benchWeaponInstance.transform,
+                        targetWeaponId,
+                        flag,
+                        null,
+                        "BenchMod_");
+                    if (modInst == null) continue;
 
-                    string modPath = visualCatalog.GetAttachmentResourcePath(flag);
-                    GameObject modPrefab = !string.IsNullOrEmpty(modPath) ? Resources.Load<GameObject>(modPath) : null;
-                    if (modPrefab == null) continue;
-
-                    GameObject modInst = Instantiate(modPrefab, modAnchor, worldPositionStays: false);
-                    modInst.name = $"BenchMod_{flag}";
-                    modInst.transform.localPosition = Vector3.zero;
-                    modInst.transform.localRotation = Quaternion.identity;
-                    modInst.transform.localScale = Vector3.one;
                     StripNonVisualComponents(modInst);
                     _benchModInstances.Add(modInst);
                 }
@@ -1076,6 +1147,15 @@ namespace ZSE.Game.Runtime
                 SetActiveSafe(kvp.Value, hired);
             }
 
+            int activeCrewChars = 0;
+            foreach (KeyValuePair<string, GameObject> kvp in _crewCharacters)
+            {
+                bool hired = profile != null && profile.HasCrewRole(kvp.Key);
+                SetActiveSafe(kvp.Value, hired);
+                if (hired) activeCrewChars++;
+            }
+            ActiveCrewCharacterCount = activeCrewChars;
+
             CrewSupplyStatus status = CrewSystem.GetSupplyStatus(profile);
             AppliedCrewSupplyStatus = status;
             bool warn = status == CrewSupplyStatus.Undersupplied;
@@ -1195,8 +1275,8 @@ namespace ZSE.Game.Runtime
 
             if (_crewWarmLight != null)
             {
-                float dim = AppliedCrewSupplyStatus == CrewSupplyStatus.Undersupplied ? 0.45f : 1.0f;
-                _crewWarmLight.intensity = 7.5f * dim * (0.96f + 0.04f * Mathf.Sin(_clock * 1.3f));
+                float dim = AppliedCrewSupplyStatus == CrewSupplyStatus.Undersupplied ? 0.50f : 1.0f;
+                _crewWarmLight.intensity = 10.5f * dim * (0.96f + 0.04f * Mathf.Sin(_clock * 1.3f));
             }
 
             if (_airlockAccentLight != null)
@@ -1254,6 +1334,234 @@ namespace ZSE.Game.Runtime
             {
                 _crewSpecBays[roleId] = go;
             }
+        }
+
+        private void RegisterCrewCharacter(string roleId, string objectName, float phaseOffset)
+        {
+            GameObject go = FindChildObj(objectName);
+            if (go == null)
+            {
+                GameObject found = GameObject.Find(objectName);
+                if (found != null) go = found;
+            }
+            if (go == null)
+            {
+                return;
+            }
+
+            _crewCharacters[roleId] = go;
+            ApplySeatedPoseNow(go, roleId);
+
+            Animator anim = go.GetComponentInChildren<Animator>(includeInactive: true);
+            Transform spine = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.UpperChest) ?? anim.GetBoneTransform(HumanBodyBones.Chest) ?? anim.GetBoneTransform(HumanBodyBones.Spine) : null;
+            Transform head = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+
+            SkinnedMeshRenderer faceSmr = null;
+            int blinkIdx = -1;
+            SkinnedMeshRenderer[] smrs = go.GetComponentsInChildren<SkinnedMeshRenderer>(includeInactive: true);
+            for (int i = 0; i < smrs.Length; i++)
+            {
+                Mesh sm = smrs[i] != null ? smrs[i].sharedMesh : null;
+                if (sm == null) continue;
+                int idx = sm.GetBlendShapeIndex("Blink");
+                if (idx >= 0)
+                {
+                    faceSmr = smrs[i];
+                    blinkIdx = idx;
+                    break;
+                }
+            }
+
+            _seatedCrewAnimStates.Add(new SeatedCrewAnimState
+            {
+                RoleId = roleId,
+                Root = go.transform,
+                SpineBone = spine,
+                BaseSpineLocalRot = spine != null ? spine.localRotation : Quaternion.identity,
+                HeadBone = head,
+                BaseHeadLocalRot = head != null ? head.localRotation : Quaternion.identity,
+                FaceSmr = faceSmr,
+                BlinkBlendIndex = blinkIdx,
+                PhaseOffset = phaseOffset,
+                NextBlinkTime = 1.8f + (phaseOffset * 0.7f)
+            });
+        }
+
+        private void AnimateSeatedCrewCharacters(float dt)
+        {
+            for (int i = 0; i < _seatedCrewAnimStates.Count; i++)
+            {
+                SeatedCrewAnimState st = _seatedCrewAnimStates[i];
+                if (st.Root == null || !st.Root.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                float phase = _clock + st.PhaseOffset;
+                if (st.SpineBone != null)
+                {
+                    float breathe = Mathf.Sin(phase * 1.45f) * 1.15f;
+                    float sway = Mathf.Sin(phase * 0.55f) * 0.65f;
+                    st.SpineBone.localRotation = st.BaseSpineLocalRot * Quaternion.Euler(breathe, sway, 0f);
+                }
+
+                if (st.HeadBone != null)
+                {
+                    float nod = Mathf.Sin(phase * 0.72f + 0.6f) * 1.6f;
+                    float glance = Mathf.Sin(phase * 0.38f) * 4.2f;
+                    st.HeadBone.localRotation = st.BaseHeadLocalRot * Quaternion.Euler(nod, glance, 0f);
+                }
+
+                if (st.FaceSmr != null && st.BlinkBlendIndex >= 0)
+                {
+                    if (st.BlinkProgress >= 0f)
+                    {
+                        st.BlinkProgress += dt * 7.2f;
+                        if (st.BlinkProgress >= 1f)
+                        {
+                            st.FaceSmr.SetBlendShapeWeight(st.BlinkBlendIndex, 0f);
+                            st.BlinkProgress = -1f;
+                            st.NextBlinkTime = _clock + 3.2f + (Mathf.Repeat(st.PhaseOffset * 1.7f + _clock * 0.13f, 2.8f));
+                        }
+                        else
+                        {
+                            float w = Mathf.Sin(st.BlinkProgress * Mathf.PI) * 100f;
+                            st.FaceSmr.SetBlendShapeWeight(st.BlinkBlendIndex, w);
+                        }
+                    }
+                    else if (_clock >= st.NextBlinkTime)
+                    {
+                        st.BlinkProgress = 0f;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Deterministically poses a Humanoid Crew Specialist in a natural, grounded seated posture
+        /// relative to its root transform (chair seat cushion at local Y = 0.0, facing local +Z).
+        /// Uses world-space FromToRotation alignment so Mixamo bone rolls never twist knees or elbows.
+        /// </summary>
+        public static void ApplySeatedPoseNow(GameObject crewRoot, string roleId)
+        {
+            if (crewRoot == null) return;
+            Animator anim = crewRoot.GetComponentInChildren<Animator>(includeInactive: true);
+            if (anim == null || !anim.isHuman) return;
+
+            anim.enabled = false;
+
+            Transform rootTf = crewRoot.transform;
+            Vector3 fwd = rootTf.forward;
+            Vector3 right = rootTf.right;
+            Vector3 up = rootTf.up;
+
+            // Individual subtle posture personality per crew specialist
+            float leanForward = 0.05f;
+            float headYaw = 0f;
+            float spreadX = 0.12f;
+            float armTable = 0.72f;
+            switch (roleId)
+            {
+                case "crew_medic":    leanForward = 0.08f; headYaw = -6f; spreadX = 0.11f; armTable = 0.85f; break;
+                case "crew_weapons":  leanForward = 0.04f; headYaw =  0f; spreadX = 0.10f; armTable = 0.78f; break;
+                case "crew_armor":    leanForward = 0.02f; headYaw =  8f; spreadX = 0.16f; armTable = 0.62f; break;
+                case "crew_cook":     leanForward = 0.10f; headYaw = 12f; spreadX = 0.09f; armTable = 0.88f; break;
+                case "crew_mechanic": leanForward = 0.06f; headYaw = -12f; spreadX = 0.15f; armTable = 0.68f; break;
+            }
+
+            Transform hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            Transform spine = anim.GetBoneTransform(HumanBodyBones.Spine);
+            Transform chest = anim.GetBoneTransform(HumanBodyBones.Chest);
+            Transform head = anim.GetBoneTransform(HumanBodyBones.Head);
+            Transform lUpLeg = anim.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            Transform lLoLeg = anim.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            Transform lFoot = anim.GetBoneTransform(HumanBodyBones.LeftFoot);
+            Transform lToes = anim.GetBoneTransform(HumanBodyBones.LeftToes);
+            Transform rUpLeg = anim.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            Transform rLoLeg = anim.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            Transform rFoot = anim.GetBoneTransform(HumanBodyBones.RightFoot);
+            Transform rToes = anim.GetBoneTransform(HumanBodyBones.RightToes);
+            Transform lUpArm = anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            Transform lLoArm = anim.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            Transform lHand = anim.GetBoneTransform(HumanBodyBones.LeftHand);
+            Transform rUpArm = anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            Transform rLoArm = anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            Transform rHand = anim.GetBoneTransform(HumanBodyBones.RightHand);
+
+            if (hips != null)
+            {
+                // Place hips cleanly onto the padded seat cushion (+0.085m center height above cushion surface)
+                hips.position = rootTf.position + up * 0.085f - fwd * 0.03f;
+                AlignBoneSegment(hips, spine, (up + fwd * leanForward).normalized);
+            }
+
+            if (spine != null && chest != null)
+            {
+                AlignBoneSegment(spine, chest, (up + fwd * (leanForward * 0.8f)).normalized);
+            }
+
+            if (head != null)
+            {
+                Vector3 targetHeadFwd = (Quaternion.AngleAxis(headYaw, up) * fwd).normalized;
+                Vector3 curHeadFwd = head.forward;
+                if (curHeadFwd.sqrMagnitude > 0.0001f)
+                {
+                    head.rotation = Quaternion.FromToRotation(curHeadFwd.normalized, targetHeadFwd) * head.rotation;
+                }
+            }
+
+            // Legs: thighs forward horizontal along cushion, shins straight down onto wool rug, feet flat!
+            if (lUpLeg != null && lLoLeg != null)
+            {
+                AlignBoneSegment(lUpLeg, lLoLeg, (fwd * 0.98f - right * spreadX - up * 0.05f).normalized);
+            }
+            if (rUpLeg != null && rLoLeg != null)
+            {
+                AlignBoneSegment(rUpLeg, rLoLeg, (fwd * 0.98f + right * spreadX - up * 0.05f).normalized);
+            }
+            if (lLoLeg != null && lFoot != null)
+            {
+                AlignBoneSegment(lLoLeg, lFoot, (-up * 0.98f + fwd * 0.14f - right * 0.03f).normalized);
+            }
+            if (rLoLeg != null && rFoot != null)
+            {
+                AlignBoneSegment(rLoLeg, rFoot, (-up * 0.98f + fwd * 0.14f + right * 0.03f).normalized);
+            }
+            if (lFoot != null && lToes != null)
+            {
+                AlignBoneSegment(lFoot, lToes, (fwd * 0.99f - right * 0.08f).normalized);
+            }
+            if (rFoot != null && rToes != null)
+            {
+                AlignBoneSegment(rFoot, rToes, (fwd * 0.99f + right * 0.08f).normalized);
+            }
+
+            // Arms: elbows lowered gently & forearms resting naturally forward toward table edge / lap!
+            if (lUpArm != null && lLoArm != null)
+            {
+                AlignBoneSegment(lUpArm, lLoArm, (-up * 0.86f + fwd * 0.42f - right * 0.24f).normalized);
+            }
+            if (rUpArm != null && rLoArm != null)
+            {
+                AlignBoneSegment(rUpArm, rLoArm, (-up * 0.86f + fwd * 0.42f + right * 0.24f).normalized);
+            }
+            if (lLoArm != null && lHand != null)
+            {
+                AlignBoneSegment(lLoArm, lHand, (fwd * 0.88f + right * 0.36f + up * (armTable - 0.65f) * 0.38f).normalized);
+            }
+            if (rLoArm != null && rHand != null)
+            {
+                AlignBoneSegment(rLoArm, rHand, (fwd * 0.88f - right * 0.36f + up * (armTable - 0.65f) * 0.38f).normalized);
+            }
+        }
+
+        private static void AlignBoneSegment(Transform bone, Transform child, Vector3 targetWorldDir)
+        {
+            if (bone == null || child == null || targetWorldDir.sqrMagnitude < 0.0001f) return;
+            Vector3 curDir = child.position - bone.position;
+            if (curDir.sqrMagnitude < 0.0001f) return;
+            Quaternion delta = Quaternion.FromToRotation(curDir.normalized, targetWorldDir.normalized);
+            bone.rotation = delta * bone.rotation;
         }
 
         private GameObject FindChildObj(string targetName)

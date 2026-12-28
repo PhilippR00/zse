@@ -48,9 +48,11 @@ MonoBehaviour:
   _infectionConfigJson: {fileID: 4900000, guid: b7ad3b0ec771d514a832842966ea950b, type: 3}
   _sectorCatalogJson: {fileID: 4900000, guid: bdc506685a5e49441a56fbfbec8a0418, type: 3}
   _tradersConfigJson: {fileID: 4900000, guid: f0d397e20aeaf2e43b023680a8b85b72, type: 3}
+  _contractsConfigJson: {fileID: 0}
   _bunkerAndCraftingConfigJson: {fileID: 4900000, guid: 0ee7217414a28e84eb29349e85ee527a, type: 3}
   _crewAndSkillsConfigJson: {fileID: 4900000, guid: 49697e996a430c7439562419f26d8795, type: 3}
   _weaponsConfigJson: {fileID: 4900000, guid: c8e41f7a3d2b4c9e8a105f2345678901, type: 3}
   _coopRaidConfigJson: {fileID: 4900000, guid: d9e52a1b4c3d4e8f9a016b7c8d9e0f11, type: 3}
   _hubSceneName: Hub_Bunker
   _customSaveRootOverride: 
+  _customSettingsRootOverride: 

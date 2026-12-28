@@ -527,11 +527,10 @@ namespace ZSE.Tests.Headless
             session.Profile.MarkStoryContractCompleted("contract_medic_01");
             Assert.That(ContractService.TryAcceptContract(session.Profile, "contract_medic_02", catalog).Succeeded, Is.True);
 
-            ContractActionResult overflow = ContractService.TryClaimContract(session.Profile, "contract_medic_02", catalog, traders, items);
-            Assert.That(overflow.Succeeded, Is.False);
-            Assert.That(overflow.FailureReason, Is.EqualTo(ContractFailureReason.InsufficientStashSpace));
-            Assert.That(session.Profile.Stash.GetCount("loot_med_supplies"), Is.EqualTo(2));
-            Assert.That(session.Profile.Stash.GetCount("med_bandage"), Is.EqualTo(2));
+            // Issue #198: Stash is unlimited even for legacy 4x4 saves, so claiming contract rewards succeeds!
+            ContractActionResult unlimitedClaim = ContractService.TryClaimContract(session.Profile, "contract_medic_02", catalog, traders, items);
+            Assert.That(unlimitedClaim.Succeeded, Is.True);
+            Assert.That(session.Profile.Stash.GetCount("loot_med_kit"), Is.EqualTo(1));
 
             // Normal claim consumes deliveries, grants rewards + Rep + triggers Dual-Gate Rep Level 2 when volume already met
             profile.AddToStash("loot_med_supplies", 2);
@@ -554,12 +553,15 @@ namespace ZSE.Tests.Headless
             Assert.That(profile.GetTraderCompletedContractsCount("trader_medic"), Is.EqualTo(1));
             Assert.That(profile.HasCompletedStoryContract("contract_medic_02"), Is.True);
 
-            // Exclusive offer medic_serum_bundle blocked until contract_medic_06 completed even at Rep Level 3!
-            profile.SetTraderVolume("trader_medic", 1200);
-            profile.AddTraderContractCompletion("trader_medic", 50);
-            profile.AddTraderContractCompletion("trader_medic", 50);
+            // Exclusive offer medic_serum_bundle blocked until Rep Level 5 AND contract_medic_06 completed!
+            TraderDefinition medicDef = traders.FindById("trader_medic");
+            profile.SetTraderVolume("trader_medic", medicDef.RepLevel5VolumeCredits + 100);
+            for (int c = 0; c < 5; c++)
+            {
+                profile.AddTraderContractCompletion("trader_medic", 50);
+            }
             profile.AddCredits(1000);
-            Assert.That(traders.FindById("trader_medic").GetReputationLevel(profile), Is.EqualTo(3));
+            Assert.That(medicDef.GetReputationLevel(profile), Is.EqualTo(5));
 
             TradeTransactionResult lockedBundle = TraderService.TryBuyOffer(profile, "trader_medic", "medic_serum_bundle", traders, items);
             Assert.That(lockedBundle.Succeeded, Is.False);
@@ -593,21 +595,33 @@ namespace ZSE.Tests.Headless
             ItemsAndLoadoutsConfig items = LoadItemsFromJson();
             var profile = new PlayerProfileState(items);
 
-            // Volume >= Lv3 threshold alone stays at Lv1!
-            profile.SetTraderVolume("trader_tech", 2000);
+            // Volume >= Lv5 threshold alone stays at Lv1!
+            profile.SetTraderVolume("trader_tech", tech.RepLevel5VolumeCredits + 1000);
             Assert.That(tech.GetReputationLevel(profile), Is.EqualTo(1));
 
-            // +1 contract -> Lv2
+            // 1 contract -> Lv2
             profile.AddTraderContractCompletion("trader_tech", 25);
             Assert.That(tech.GetReputationLevel(profile), Is.EqualTo(2));
 
-            // +2nd contract -> still Lv2
-            profile.AddTraderContractCompletion("trader_tech", 25);
-            Assert.That(tech.GetReputationLevel(profile), Is.EqualTo(2));
-
-            // +3rd contract -> Lv3!
+            // 2nd contract -> Lv3
             profile.AddTraderContractCompletion("trader_tech", 25);
             Assert.That(tech.GetReputationLevel(profile), Is.EqualTo(3));
+
+            // 3rd contract -> still Lv3
+            profile.AddTraderContractCompletion("trader_tech", 25);
+            Assert.That(tech.GetReputationLevel(profile), Is.EqualTo(3));
+
+            // 4th contract -> Lv4
+            profile.AddTraderContractCompletion("trader_tech", 25);
+            Assert.That(tech.GetReputationLevel(profile), Is.EqualTo(4));
+
+            // 5th contract -> still Lv4
+            profile.AddTraderContractCompletion("trader_tech", 25);
+            Assert.That(tech.GetReputationLevel(profile), Is.EqualTo(4));
+
+            // 6th contract -> Lv5! (exact match to 6 story contracts!)
+            profile.AddTraderContractCompletion("trader_tech", 25);
+            Assert.That(tech.GetReputationLevel(profile), Is.EqualTo(5));
         }
 
         [Test]

@@ -151,16 +151,16 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.CurrentRaid.BackpackGrid.GetCount("med_bandage"), Is.EqualTo(2));
             Assert.That(session.CurrentRaid.SecureGrid.GetCount("med_bandage"), Is.EqualTo(0));
 
-            // 4. Drag Fire Axe onto Firearm slot (invalid red) then onto Melee slot (valid green -> equips Fire Axe!)
+            // 4. Issue #199: Both Weapon Slot 1 and Weapon Slot 2 are general weapon slots (valid green for melee and firearm)
             Button axeRow = rootVisualElement.Q<Button>("list-item-bp-" + axe.InstanceId);
             Assert.That(axeRow, Is.Not.Null);
             DispatchPointerDown(axeRow, axeRow.worldBound.center, new Vector2(12f, 12f));
             DispatchPointerMove(backdrop, equipFirearmSlot.worldBound.center);
             simulate.FrameUpdate();
-            Assert.That(overlay.DragPreviewIsValid, Is.False, "Dragging Melee weapon over Firearm slot must preview invalid (red).");
+            Assert.That(overlay.DragPreviewIsValid, Is.True, "Issue #199: Dragging Melee weapon over general Weapon Slot 2 must preview valid (green).");
             DispatchPointerMove(backdrop, equipMeleeSlot.worldBound.center);
             simulate.FrameUpdate();
-            Assert.That(overlay.DragPreviewIsValid, Is.True, "Dragging Melee weapon over Melee slot must preview valid (green).");
+            Assert.That(overlay.DragPreviewIsValid, Is.True, "Dragging Melee weapon over Weapon Slot 1 must preview valid (green).");
             DispatchPointerUp(backdrop, equipMeleeSlot.worldBound.center);
             simulate.FrameUpdate();
 

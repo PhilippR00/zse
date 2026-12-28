@@ -22,8 +22,8 @@
                 <ui:VisualElement name="inv-equip-slot-melee" class="inv-equip-slot" focusable="true">
                     <ui:VisualElement name="inv-equip-melee-icon" class="inv-equip-icon" picking-mode="Ignore" />
                     <ui:VisualElement class="inv-equip-text" picking-mode="Ignore">
-                        <ui:Label text="[1] NAHKAMPF · AKTIV" class="inv-equip-eyebrow" picking-mode="Ignore" />
-                        <ui:Label name="inv-equip-melee-name" text="Brechstange" class="inv-equip-name" picking-mode="Ignore" />
+                        <ui:Label name="inv-equip-slot1-eyebrow" text="[1] WAFFEN-SLOT 1" class="inv-equip-eyebrow" picking-mode="Ignore" />
+                        <ui:Label name="inv-equip-melee-name" text="Leer" class="inv-equip-name" picking-mode="Ignore" />
                     </ui:VisualElement>
                     <ui:Label name="inv-equip-melee-hint" text="Klick / Ziehen" class="inv-equip-hint" picking-mode="Ignore" />
                 </ui:VisualElement>
@@ -31,8 +31,8 @@
                 <ui:VisualElement name="inv-equip-slot-firearm" class="inv-equip-slot inv-equip-slot-last" focusable="true">
                     <ui:VisualElement name="inv-equip-firearm-icon" class="inv-equip-icon" picking-mode="Ignore" />
                     <ui:VisualElement class="inv-equip-text" picking-mode="Ignore">
-                        <ui:Label text="[2] SCHUSSWAFFE · AKTIV" class="inv-equip-eyebrow inv-eyebrow-secure" picking-mode="Ignore" />
-                        <ui:Label name="inv-equip-firearm-name" text="9mm Pistole" class="inv-equip-name" picking-mode="Ignore" />
+                        <ui:Label name="inv-equip-slot2-eyebrow" text="[2] WAFFEN-SLOT 2" class="inv-equip-eyebrow inv-eyebrow-secure" picking-mode="Ignore" />
+                        <ui:Label name="inv-equip-firearm-name" text="Leer" class="inv-equip-name" picking-mode="Ignore" />
                         <ui:VisualElement name="inv-equip-firearm-mods" class="inv-equip-mods-row" picking-mode="Ignore">
                             <ui:Label name="inv-equip-mod-sd" text="[SD]" class="inv-mod-badge inv-mod-badge-stealth hidden" picking-mode="Ignore" />
                             <ui:Label name="inv-equip-mod-opt" text="[OPT]" class="inv-mod-badge hidden" picking-mode="Ignore" />
@@ -44,7 +44,7 @@
                     </ui:VisualElement>
                     <ui:VisualElement class="inv-equip-firearm-right" picking-mode="Ignore">
                         <ui:Label name="inv-equip-firearm-mag" text="— / —" class="inv-equip-mag" picking-mode="Ignore" />
-                        <ui:Label name="inv-equip-firearm-meta" text="9mm" class="inv-equip-meta" picking-mode="Ignore" />
+                        <ui:Label name="inv-equip-firearm-meta" text="LEER" class="inv-equip-meta" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>

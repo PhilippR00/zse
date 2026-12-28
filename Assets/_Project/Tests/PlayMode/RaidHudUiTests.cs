@@ -76,7 +76,8 @@ namespace ZSE.Tests.PlayMode
             controller.TriggerHitmarker(isKill: true, durationSeconds: 1.0f);
             simulate.FrameUpdate();
 
-            Assert.That(controller.IsMeleeRangeBadgeVisible, Is.True);
+            // Issue #191: Melee range popup removed; hitmarker remains visible
+            Assert.That(controller.IsMeleeRangeBadgeVisible, Is.False);
             Assert.That(controller.IsHitmarkerVisible, Is.True);
 
             Object.Destroy(hudGo);

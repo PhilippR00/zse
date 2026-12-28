@@ -650,63 +650,84 @@ namespace ZSE.Game.Runtime
                 _equipFirearmSlot.EnableInClassList("inv-equip-slot-selected", _selectionKind == SelectionKind.EquippedFirearm);
             }
 
+            string slot1Id = raid != null ? raid.GetWeaponIdInSlot(0) : string.Empty;
+            bool hasSlot1 = !string.IsNullOrWhiteSpace(slot1Id);
+            bool slot1IsGun = hasSlot1 && raid.IsSlotFirearm(0);
             if (_equipMeleeName != null)
             {
-                bool hasMelee = raid != null && raid.HasMeleeWeapon;
-                string meleeId = hasMelee ? raid.MeleeWeaponId : string.Empty;
-                _equipMeleeName.text = hasMelee ? cfg.GetDisplayName(meleeId) : "Keine Nahkampfwaffe";
+                _equipMeleeName.text = hasSlot1 ? cfg.GetDisplayName(slot1Id) : "Leer";
                 if (_equipMeleeIcon != null)
                 {
-                    Texture2D tex = hasMelee ? ResolveIcon(meleeId, ItemCategory.MeleeWeapon) : null;
+                    Texture2D tex = hasSlot1 ? ResolveIcon(slot1Id, slot1IsGun ? ItemCategory.Firearm : ItemCategory.MeleeWeapon) : null;
                     _equipMeleeIcon.style.backgroundImage = tex != null ? new StyleBackground(tex) : StyleKeyword.None;
                 }
                 if (_equipMeleeHint != null)
                 {
-                    _equipMeleeHint.text = hasMelee ? "Klick / Ziehen" : "Waffe hierher ziehen";
+                    if (!hasSlot1)
+                    {
+                        _equipMeleeHint.text = "Waffe hierher ziehen";
+                    }
+                    else if (slot1IsGun)
+                    {
+                        int mag = _combat != null ? _combat.GetAmmoInMagazineForSlot(0) : 0;
+                        WeaponStatsSnapshot s1 = _combat != null ? _combat.GetWeaponStatsForSlot(0) : default;
+                        _equipMeleeHint.text = _combat != null && s1.MagazineCapacity > 0
+                            ? string.Format(CultureInfo.InvariantCulture, "{0} / {1}", mag, s1.MagazineCapacity)
+                            : WeaponUiFormatter.GetCaliberLabel(raid.GetAmmoItemIdInSlot(0));
+                    }
+                    else
+                    {
+                        _equipMeleeHint.text = "Klick / Ziehen";
+                    }
                 }
             }
 
-            bool hasGun = raid != null && raid.HasFirearm;
-            WeaponAttachmentFlags mods = hasGun ? raid.FirearmAttachments : WeaponAttachmentFlags.None;
+            string slot2Id = raid != null ? raid.GetWeaponIdInSlot(1) : string.Empty;
+            bool hasSlot2 = !string.IsNullOrWhiteSpace(slot2Id);
+            bool slot2IsGun = hasSlot2 && raid.IsSlotFirearm(1);
+            WeaponAttachmentFlags slot2Mods = slot2IsGun ? raid.GetAttachmentsInSlot(1) : WeaponAttachmentFlags.None;
 
             if (_equipFirearmName != null)
             {
-                string gunId = hasGun ? raid.FirearmWeaponId : string.Empty;
-                _equipFirearmName.text = hasGun ? cfg.GetDisplayName(gunId) : "Keine Schusswaffe";
+                _equipFirearmName.text = hasSlot2 ? cfg.GetDisplayName(slot2Id) : "Leer";
                 if (_equipFirearmIcon != null)
                 {
-                    Texture2D tex = hasGun ? ResolveIcon(gunId, ItemCategory.Firearm) : null;
+                    Texture2D tex = hasSlot2 ? ResolveIcon(slot2Id, slot2IsGun ? ItemCategory.Firearm : ItemCategory.MeleeWeapon) : null;
                     _equipFirearmIcon.style.backgroundImage = tex != null ? new StyleBackground(tex) : StyleKeyword.None;
                 }
             }
 
-            RenderEquippedFirearmModBadges(mods);
+            RenderEquippedFirearmModBadges(slot2Mods);
 
             if (_equipFirearmMag != null)
             {
-                if (!hasGun)
+                if (!hasSlot2)
                 {
                     _equipFirearmMag.text = "—";
                 }
-                else if (_combat != null && _combat.HasFirearm)
+                else if (slot2IsGun && _combat != null)
                 {
-                    _equipFirearmMag.text = string.Format(
-                        CultureInfo.InvariantCulture,
-                        "{0} / {1}",
-                        _combat.AmmoInMagazine,
-                        _combat.ActiveFirearmMagazineCapacity);
+                    int mag2 = _combat.GetAmmoInMagazineForSlot(1);
+                    WeaponStatsSnapshot s2 = _combat.GetWeaponStatsForSlot(1);
+                    _equipFirearmMag.text = s2.MagazineCapacity > 0
+                        ? string.Format(CultureInfo.InvariantCulture, "{0} / {1}", mag2, s2.MagazineCapacity)
+                        : "— / —";
+                }
+                else if (slot2IsGun)
+                {
+                    _equipFirearmMag.text = "— / —";
                 }
                 else
                 {
-                    _equipFirearmMag.text = "— / —";
+                    _equipFirearmMag.text = "NAH";
                 }
             }
 
             if (_equipFirearmMeta != null)
             {
-                _equipFirearmMeta.text = !hasGun
+                _equipFirearmMeta.text = !hasSlot2
                     ? "LEER"
-                    : WeaponUiFormatter.GetCaliberLabel(raid.AmmoItemId);
+                    : (slot2IsGun ? WeaponUiFormatter.GetCaliberLabel(raid.GetAmmoItemIdInSlot(1)) : "NAHKAMPF");
             }
         }
 
@@ -1236,15 +1257,17 @@ namespace ZSE.Game.Runtime
         {
             HideModdingSection();
 
-            if (_selectionKind == SelectionKind.EquippedFirearm && raid != null && raid.HasFirearm)
+            if (_selectionKind == SelectionKind.EquippedFirearm && raid != null && !string.IsNullOrWhiteSpace(raid.GetWeaponIdInSlot(1)))
             {
-                RenderEquippedFirearmInspector(raid, cfg, wCat);
+                if (raid.IsSlotFirearm(1)) RenderEquippedFirearmInspector(raid, cfg, wCat, slotIndex: 1);
+                else RenderEquippedMeleeInspector(raid, cfg, wCat, slotIndex: 1);
                 return;
             }
 
-            if (_selectionKind == SelectionKind.EquippedMelee && raid != null && raid.HasMeleeWeapon)
+            if (_selectionKind == SelectionKind.EquippedMelee && raid != null && !string.IsNullOrWhiteSpace(raid.GetWeaponIdInSlot(0)))
             {
-                RenderEquippedMeleeInspector(raid, cfg, wCat);
+                if (raid.IsSlotFirearm(0)) RenderEquippedFirearmInspector(raid, cfg, wCat, slotIndex: 0);
+                else RenderEquippedMeleeInspector(raid, cfg, wCat, slotIndex: 0);
                 return;
             }
 
@@ -1436,9 +1459,12 @@ namespace ZSE.Game.Runtime
             if (_btnDrop != null) _btnDrop.SetEnabled(true);
         }
 
-        private void RenderEquippedFirearmInspector(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat)
+        private void RenderEquippedFirearmInspector(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat, int slotIndex = 1)
         {
-            string weaponId = raid.FirearmWeaponId;
+            string weaponId = raid.GetWeaponIdInSlot(slotIndex);
+            string ammoId = raid.GetAmmoItemIdInSlot(slotIndex);
+            WeaponAttachmentFlags atts = raid.GetAttachmentsInSlot(slotIndex);
+            int slotNum = slotIndex + 1;
             cfg.TryGetItem(weaponId, out ItemDefinition def);
             if (_inspectIcon != null)
             {
@@ -1453,15 +1479,15 @@ namespace ZSE.Game.Runtime
 
             if (_inspectCategory != null)
             {
-                _inspectCategory.text = "SCHUSSWAFFE · AKTIV [2]";
+                _inspectCategory.text = string.Format(CultureInfo.InvariantCulture, "SCHUSSWAFFE · SLOT [{0}]", slotNum);
             }
 
             if (_inspectQtyCaption != null) _inspectQtyCaption.text = "KALIBER";
-            if (_inspectQty != null) _inspectQty.text = WeaponUiFormatter.GetCaliberLabel(raid.AmmoItemId);
+            if (_inspectQty != null) _inspectQty.text = WeaponUiFormatter.GetCaliberLabel(ammoId);
 
             if (_inspectWeight != null)
             {
-                float totalKg = (def != null ? def.WeightKg : 0f) + wCat.GetAttachmentWeightKg(raid.FirearmAttachments, cfg);
+                float totalKg = (def != null ? def.WeightKg : 0f) + wCat.GetAttachmentWeightKg(atts, cfg);
                 _inspectWeight.text = string.Format(CultureInfo.InvariantCulture, "{0:0.00} kg", totalKg);
             }
 
@@ -1476,10 +1502,10 @@ namespace ZSE.Game.Runtime
             {
                 _inspectDescription.text = def != null && !string.IsNullOrWhiteSpace(def.Description)
                     ? def.Description
-                    : "Aktive Schusswaffe im Feld-Slot [2]. Mods können hier live montiert oder abgelegt werden.";
+                    : string.Format(CultureInfo.InvariantCulture, "Aktive Schusswaffe im Feld-Slot [{0}]. Mods können hier live montiert oder abgelegt werden.", slotNum);
             }
 
-            string modsLine = "Mods: " + WeaponUiFormatter.FormatAttachmentBadgesSummary(raid.FirearmAttachments);
+            string modsLine = "Mods: " + WeaponUiFormatter.FormatAttachmentBadgesSummary(atts);
             if (_inspectEffect != null)
             {
                 _inspectEffect.RemoveFromClassList("inv-inspect-effect-raid-only");
@@ -1487,7 +1513,7 @@ namespace ZSE.Game.Runtime
             }
             SetVisible(_inspectEffect, true);
 
-            RenderFirearmModdingPanel(raid, cfg, wCat, RaidModWeaponTarget.EquippedFirearm, string.Empty, weaponId, raid.FirearmAttachments);
+            RenderFirearmModdingPanel(raid, cfg, wCat, RaidModWeaponTarget.EquippedFirearm, string.Empty, weaponId, atts);
 
             if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "AKTIV AUSGERÜSTET"; _btnUse.RemoveFromClassList("inv-action-equip"); }
             if (_btnTransfer != null) { _btnTransfer.SetEnabled(false); _btnTransfer.text = "IM WAFFEN-SLOT"; }
@@ -1495,9 +1521,10 @@ namespace ZSE.Game.Runtime
             if (_btnDrop != null) _btnDrop.SetEnabled(false);
         }
 
-        private void RenderEquippedMeleeInspector(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat)
+        private void RenderEquippedMeleeInspector(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat, int slotIndex = 0)
         {
-            string weaponId = raid.MeleeWeaponId;
+            string weaponId = raid.GetWeaponIdInSlot(slotIndex);
+            int slotNum = slotIndex + 1;
             cfg.TryGetItem(weaponId, out ItemDefinition def);
             if (_inspectIcon != null)
             {
@@ -1512,11 +1539,11 @@ namespace ZSE.Game.Runtime
 
             if (_inspectCategory != null)
             {
-                _inspectCategory.text = "NAHKAMPFWAFFE · AKTIV [1]";
+                _inspectCategory.text = string.Format(CultureInfo.InvariantCulture, "NAHKAMPFWAFFE · SLOT [{0}]", slotNum);
             }
 
             if (_inspectQtyCaption != null) _inspectQtyCaption.text = "SLOT";
-            if (_inspectQty != null) _inspectQty.text = "[1] AKTIV";
+            if (_inspectQty != null) _inspectQty.text = string.Format(CultureInfo.InvariantCulture, "[{0}] AKTIV", slotNum);
 
             if (_inspectWeight != null)
             {
@@ -1536,7 +1563,7 @@ namespace ZSE.Game.Runtime
             {
                 _inspectDescription.text = def != null && !string.IsNullOrWhiteSpace(def.Description)
                     ? def.Description
-                    : "Aktive Nahkampfwaffe im Feld-Slot [1]. Zum Tauschen eine andere Nahkampfwaffe auswählen oder hierher ziehen.";
+                    : string.Format(CultureInfo.InvariantCulture, "Aktive Nahkampfwaffe im Feld-Slot [{0}]. Zum Tauschen eine andere Waffe auswählen oder hierher ziehen.", slotNum);
             }
 
             WeaponStatsSnapshot meleeStats = wCat.BuildWeaponStatsSnapshot(weaponId, WeaponAttachmentFlags.None);
@@ -2009,13 +2036,13 @@ namespace ZSE.Game.Runtime
 
             if (_selectionKind == SelectionKind.EquippedFirearm)
             {
-                if (!raid.HasFirearm) _selectionKind = SelectionKind.None;
+                if (string.IsNullOrWhiteSpace(raid.GetWeaponIdInSlot(1))) _selectionKind = SelectionKind.None;
                 return;
             }
 
             if (_selectionKind == SelectionKind.EquippedMelee)
             {
-                if (!raid.HasMeleeWeapon) _selectionKind = SelectionKind.None;
+                if (string.IsNullOrWhiteSpace(raid.GetWeaponIdInSlot(0))) _selectionKind = SelectionKind.None;
                 return;
             }
 
@@ -2260,17 +2287,19 @@ namespace ZSE.Game.Runtime
 
             cfg.TryGetItem(_dragItemId, out ItemDefinition draggedDef);
 
+            bool isDraggedWeapon = draggedDef != null &&
+                                   (draggedDef.Category == ItemCategory.MeleeWeapon || draggedDef.Category == ItemCategory.Firearm);
             if (_equipMeleeSlot != null && _equipMeleeSlot.worldBound.Contains(panelPos))
             {
                 _dragHoverTarget = DragTargetKind.EquipMeleeSlot;
-                _dragHoverValid = draggedDef != null && draggedDef.Category == ItemCategory.MeleeWeapon;
+                _dragHoverValid = isDraggedWeapon;
                 return;
             }
 
             if (_equipFirearmSlot != null && _equipFirearmSlot.worldBound.Contains(panelPos))
             {
                 _dragHoverTarget = DragTargetKind.EquipFirearmSlot;
-                _dragHoverValid = draggedDef != null && draggedDef.Category == ItemCategory.Firearm;
+                _dragHoverValid = isDraggedWeapon;
                 return;
             }
 
@@ -2359,8 +2388,26 @@ namespace ZSE.Game.Runtime
 
             if (target == DragTargetKind.EquipMeleeSlot || target == DragTargetKind.EquipFirearmSlot)
             {
+                int targetSlotIndex = target == DragTargetKind.EquipMeleeSlot ? 0 : 1;
                 UiConfirmFeedbackRequested?.Invoke();
-                EquipWeaponRequested?.Invoke(instId, srcSecure);
+                RaidGameCoordinator coord = FindAnyObjectByType<RaidGameCoordinator>();
+                if (coord != null)
+                {
+                    WeaponEquipSwapResult swapRes = coord.RequestEquipRaidWeaponToSlot(
+                        targetSlotIndex,
+                        instId,
+                        srcSecure,
+                        allowOverflowDrop: true);
+                    if (!string.IsNullOrEmpty(swapRes.FeedbackDe))
+                    {
+                        SetFeedback(swapRes.FeedbackDe);
+                    }
+                    Render();
+                }
+                else
+                {
+                    EquipWeaponRequested?.Invoke(instId, srcSecure);
+                }
                 return;
             }
 

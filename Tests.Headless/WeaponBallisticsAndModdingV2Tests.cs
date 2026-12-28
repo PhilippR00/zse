@@ -180,10 +180,12 @@ namespace ZSE.Tests.Headless
             Assert.That(session.TryAttachMod("mod_red_dot").Succeeded, Is.True);
             Assert.That(session.Profile.EquippedFirearmAttachments & WeaponAttachmentFlags.AnyOpticMask, Is.EqualTo(WeaponAttachmentFlags.Optic));
 
-            // Fill remaining stash grid cells completely with 1x1 non-stackable combat knives
-            while (session.Profile.TryAddToStashAtomic("melee_combat_knife", 1))
+            // Issue #198: Stash is unlimited, so adding 150 combat knives never fills it, and atomic mod swaps still succeed.
+            for (int i = 0; i < 150; i++)
             {
+                Assert.That(session.Profile.TryAddToStashAtomic("melee_combat_knife", 1), Is.True);
             }
+            Assert.That(session.Profile.StashGrid.IsUnlimitedList, Is.True);
 
             // Atomic optic swap in a completely full stash (1x1 out, 1x1 in)
             WeaponModdingActionResult swapScope = session.TryAttachMod("mod_scope_3x");
@@ -355,19 +357,19 @@ namespace ZSE.Tests.Headless
             Assert.That(hagen, Is.Not.Null);
             Assert.That(tarek, Is.Not.Null);
 
-            Assert.That(hagen.FindOffer("qm_ammo_762_10")?.RequiredRepLevel, Is.EqualTo(2));
-            Assert.That(hagen.FindOffer("qm_dmr_sks")?.RequiredRepLevel, Is.EqualTo(2));
-            Assert.That(hagen.FindOffer("qm_ammo_308_10")?.RequiredRepLevel, Is.EqualTo(3));
-            Assert.That(hagen.FindOffer("qm_sniper_308")?.RequiredRepLevel, Is.EqualTo(3));
-            Assert.That(hagen.FindOffer("qm_mod_muzzle_brake")?.RequiredRepLevel, Is.EqualTo(1));
-            Assert.That(hagen.FindOffer("qm_mod_scope_3x")?.RequiredRepLevel, Is.EqualTo(2));
-            Assert.That(hagen.FindOffer("qm_mod_scope_6x")?.RequiredRepLevel, Is.EqualTo(3));
-            Assert.That(hagen.FindOffer("qm_mod_bipod")?.RequiredRepLevel, Is.EqualTo(2));
-            Assert.That(hagen.FindOffer("qm_mod_tactical_stock")?.RequiredRepLevel, Is.EqualTo(2));
+            Assert.That(hagen.FindOffer("qm_ammo_762_10")?.RequiredRepLevel, Is.EqualTo(4));
+            Assert.That(hagen.FindOffer("qm_dmr_sks")?.RequiredRepLevel, Is.EqualTo(4));
+            Assert.That(hagen.FindOffer("qm_ammo_308_10")?.RequiredRepLevel, Is.EqualTo(5));
+            Assert.That(hagen.FindOffer("qm_sniper_308")?.RequiredRepLevel, Is.EqualTo(5));
+            Assert.That(hagen.FindOffer("qm_mod_muzzle_brake")?.RequiredRepLevel, Is.EqualTo(2));
+            Assert.That(hagen.FindOffer("qm_mod_scope_3x")?.RequiredRepLevel, Is.EqualTo(4));
+            Assert.That(hagen.FindOffer("qm_mod_scope_6x")?.RequiredRepLevel, Is.EqualTo(5));
+            Assert.That(hagen.FindOffer("qm_mod_bipod")?.RequiredRepLevel, Is.EqualTo(4));
+            Assert.That(hagen.FindOffer("qm_mod_tactical_stock")?.RequiredRepLevel, Is.EqualTo(3));
 
-            Assert.That(tarek.FindOffer("tech_mod_quickmag")?.RequiredRepLevel, Is.EqualTo(1));
-            Assert.That(tarek.FindOffer("tech_mod_lasersight")?.RequiredRepLevel, Is.EqualTo(1));
-            Assert.That(tarek.FindOffer("tech_mod_vertgrip")?.RequiredRepLevel, Is.EqualTo(2));
+            Assert.That(tarek.FindOffer("tech_mod_quickmag")?.RequiredRepLevel, Is.EqualTo(3));
+            Assert.That(tarek.FindOffer("tech_mod_lasersight")?.RequiredRepLevel, Is.EqualTo(3));
+            Assert.That(tarek.FindOffer("tech_mod_vertgrip")?.RequiredRepLevel, Is.EqualTo(4));
 
             Assert.That(bunkerCfg.FindRecipe("craft_ammo_762"), Is.Not.Null);
             Assert.That(bunkerCfg.FindRecipe("craft_ammo_308"), Is.Not.Null);

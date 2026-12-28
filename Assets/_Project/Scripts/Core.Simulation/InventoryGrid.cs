@@ -266,7 +266,7 @@ namespace ZSE.Core.Simulation
             }
 
             string normalized = itemId.Trim();
-            int total = 0;
+            long total = 0;
             for (int i = 0; i < _placements.Count; i++)
             {
                 if (string.Equals(_placements[i].ItemId, normalized, StringComparison.Ordinal))
@@ -275,18 +275,18 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            return total;
+            return total > int.MaxValue ? int.MaxValue : (int)total;
         }
 
         public int GetTotalUnits()
         {
-            int total = 0;
+            long total = 0;
             for (int i = 0; i < _placements.Count; i++)
             {
                 total += _placements[i].Quantity;
             }
 
-            return total;
+            return total > int.MaxValue ? int.MaxValue : (int)total;
         }
 
         public float ComputeTotalWeightKg(ItemsAndLoadoutsConfig config, WeaponCatalogConfig weaponCatalog = null)
@@ -428,10 +428,11 @@ namespace ZSE.Core.Simulation
                 return true;
             }
 
-            int stacksNeeded = (remaining + maxStack - 1) / maxStack;
+            long stacksNeededLong = ((long)remaining + maxStack - 1L) / maxStack;
+            int stacksNeeded = stacksNeededLong > int.MaxValue ? int.MaxValue : (int)stacksNeededLong;
             if (StorageMode == InventoryStorageMode.FixedEntryList)
             {
-                return _placements.Count + stacksNeeded <= MaxEntries;
+                return (long)_placements.Count + stacksNeeded <= MaxEntries;
             }
 
             bool[,] occupied = BuildOccupancyMatrix();
@@ -462,7 +463,7 @@ namespace ZSE.Core.Simulation
                 return true;
             }
 
-            var simulatedRemainingCapacity = new Dictionary<string, int>(StringComparer.Ordinal);
+            var simulatedRemainingCapacity = new Dictionary<string, long>(StringComparer.Ordinal);
             for (int i = 0; i < _placements.Count; i++)
             {
                 GridItemPlacement p = _placements[i];
@@ -472,17 +473,17 @@ namespace ZSE.Core.Simulation
                 }
 
                 GetItemDimensions(p.ItemId, config, out _, out _, out int maxStack);
-                int room = Math.Max(0, maxStack - p.Quantity);
+                long room = Math.Max(0L, (long)maxStack - p.Quantity);
                 if (room > 0)
                 {
                     simulatedRemainingCapacity[p.ItemId] =
-                        (simulatedRemainingCapacity.TryGetValue(p.ItemId, out int cur) ? cur : 0) + room;
+                        (simulatedRemainingCapacity.TryGetValue(p.ItemId, out long cur) ? cur : 0L) + room;
                 }
             }
 
             if (StorageMode == InventoryStorageMode.FixedEntryList)
             {
-                int simulatedEntries = _placements.Count;
+                long simulatedEntries = _placements.Count;
                 for (int i = 0; i < items.Count; i++)
                 {
                     ItemStack stack = items[i];
@@ -494,29 +495,29 @@ namespace ZSE.Core.Simulation
                     string normalized = stack.ItemId.Trim();
                     GetItemDimensions(normalized, config, out _, out _, out int maxStack);
 
-                    int remaining = stack.Quantity;
-                    if (maxStack > 1 && simulatedRemainingCapacity.TryGetValue(normalized, out int availRoom) && availRoom > 0)
+                    long remaining = stack.Quantity;
+                    if (maxStack > 1 && simulatedRemainingCapacity.TryGetValue(normalized, out long availRoom) && availRoom > 0)
                     {
-                        int usedRoom = Math.Min(availRoom, remaining);
+                        long usedRoom = Math.Min(availRoom, remaining);
                         remaining -= usedRoom;
                         simulatedRemainingCapacity[normalized] = availRoom - usedRoom;
                     }
 
                     if (remaining > 0)
                     {
-                        int newEntries = (remaining + maxStack - 1) / maxStack;
+                        long newEntries = (remaining + maxStack - 1L) / maxStack;
                         simulatedEntries += newEntries;
                         if (simulatedEntries > MaxEntries)
                         {
                             return false;
                         }
 
-                        int lastChunk = remaining - ((newEntries - 1) * maxStack);
-                        int newRoom = maxStack - lastChunk;
+                        long lastChunk = remaining - ((newEntries - 1L) * maxStack);
+                        long newRoom = maxStack - lastChunk;
                         if (newRoom > 0)
                         {
                             simulatedRemainingCapacity[normalized] =
-                                (simulatedRemainingCapacity.TryGetValue(normalized, out int cur) ? cur : 0) + newRoom;
+                                (simulatedRemainingCapacity.TryGetValue(normalized, out long cur) ? cur : 0L) + newRoom;
                         }
                     }
                 }
@@ -537,10 +538,10 @@ namespace ZSE.Core.Simulation
                 string normalized = stack.ItemId.Trim();
                 GetItemDimensions(normalized, config, out int baseW, out int baseH, out int maxStack);
 
-                int remaining = stack.Quantity;
-                if (simulatedRemainingCapacity.TryGetValue(normalized, out int availRoom) && availRoom > 0)
+                long remaining = stack.Quantity;
+                if (simulatedRemainingCapacity.TryGetValue(normalized, out long availRoom) && availRoom > 0)
                 {
-                    int usedRoom = Math.Min(availRoom, remaining);
+                    long usedRoom = Math.Min(availRoom, remaining);
                     remaining -= usedRoom;
                     simulatedRemainingCapacity[normalized] = availRoom - usedRoom;
                 }
@@ -552,13 +553,13 @@ namespace ZSE.Core.Simulation
                         return false;
                     }
 
-                    int chunk = Math.Min(maxStack, remaining);
+                    long chunk = Math.Min(maxStack, remaining);
                     remaining -= chunk;
                     if (chunk < maxStack)
                     {
-                        int newRoom = maxStack - chunk;
+                        long newRoom = maxStack - chunk;
                         simulatedRemainingCapacity[normalized] =
-                            (simulatedRemainingCapacity.TryGetValue(normalized, out int cur) ? cur : 0) + newRoom;
+                            (simulatedRemainingCapacity.TryGetValue(normalized, out long cur) ? cur : 0L) + newRoom;
                     }
                 }
             }
@@ -716,10 +717,12 @@ namespace ZSE.Core.Simulation
             GridItemPlacement occupant = GetItemAtCell(targetX, targetY);
             if (occupant != null &&
                 !string.Equals(occupant.InstanceId, item.InstanceId, StringComparison.Ordinal) &&
-                string.Equals(occupant.ItemId, item.ItemId, StringComparison.Ordinal))
+                string.Equals(occupant.ItemId, item.ItemId, StringComparison.Ordinal) &&
+                occupant.Attachments == WeaponAttachmentFlags.None &&
+                item.Attachments == WeaponAttachmentFlags.None)
             {
                 GetItemDimensions(item.ItemId, config, out _, out _, out int maxStack);
-                int space = maxStack - occupant.Quantity;
+                int space = Math.Max(0, maxStack - occupant.Quantity);
                 if (space > 0)
                 {
                     int moved = Math.Min(space, item.Quantity);
@@ -1159,10 +1162,13 @@ namespace ZSE.Core.Simulation
                 bool rot = targetRotated ?? item.IsRotated;
                 // Check merge first
                 GridItemPlacement occupant = destination.GetItemAtCell(targetX.Value, targetY.Value);
-                if (occupant != null && string.Equals(occupant.ItemId, item.ItemId, StringComparison.Ordinal))
+                if (occupant != null &&
+                    string.Equals(occupant.ItemId, item.ItemId, StringComparison.Ordinal) &&
+                    occupant.Attachments == WeaponAttachmentFlags.None &&
+                    item.Attachments == WeaponAttachmentFlags.None)
                 {
                     GetItemDimensions(item.ItemId, config, out _, out _, out int maxStack);
-                    int space = maxStack - occupant.Quantity;
+                    int space = Math.Max(0, maxStack - occupant.Quantity);
                     if (space <= 0)
                     {
                         return false;

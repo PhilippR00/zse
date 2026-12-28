@@ -60,9 +60,9 @@ namespace ZSE.Game.Runtime
             42f);
 
         [SerializeField] private CameraPose _crewQuartersPose = new CameraPose(
-            new Vector3(-0.75f, 1.78f, -1.05f),
-            new Vector3(-3.75f, 0.96f, -4.15f),
-            48f);
+            new Vector3(-2.05f, 1.82f, -1.45f),
+            new Vector3(-3.25f, 0.68f, -5.65f),
+            46f);
 
         [SerializeField] private CameraPose _tradersRadioPose = new CameraPose(
             new Vector3(2.30f, 1.52f, -2.05f),

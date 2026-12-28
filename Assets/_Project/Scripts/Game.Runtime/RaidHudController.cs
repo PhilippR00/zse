@@ -145,8 +145,6 @@ namespace ZSE.Game.Runtime
 
         private VisualElement _crosshairReticle;
         private VisualElement _hitmarkerRing;
-        private VisualElement _hitmarkerHeadshotCore;
-        private VisualElement _hitmarkerHeadshotAccent;
         private Label _meleeRangeBadge;
         private Label _scopeZoomIndicator;
         private bool _scopeZoomActive;
@@ -227,7 +225,6 @@ namespace ZSE.Game.Runtime
         private bool _meleeTargetInRange;
         private float _hitmarkerRemainingSeconds;
         private bool _hitmarkerIsKill;
-        private bool _hitmarkerIsHeadshot;
 
         private string _sectorCode = string.Empty;
         private string _sectorName = string.Empty;
@@ -386,9 +383,9 @@ namespace ZSE.Game.Runtime
         public bool IsExtractionVisible => _extractionCard != null && !_extractionCard.ClassListContains("hidden");
         public string CurrentExtractionTitleText => _extractionTitleValue != null ? _extractionTitleValue.text : string.Empty;
         public string CurrentExtractionCountdownText => _extractionCountdownValue != null ? _extractionCountdownValue.text : string.Empty;
-        public bool IsMeleeRangeBadgeVisible => _meleeRangeBadge != null && !_meleeRangeBadge.ClassListContains("hidden");
+        public bool IsMeleeRangeBadgeVisible => false;
         public bool IsHitmarkerVisible => _hitmarkerRing != null && !_hitmarkerRing.ClassListContains("hidden");
-        public bool IsHeadshotHitmarkerActive => IsHitmarkerVisible && _hitmarkerIsHeadshot;
+        public bool IsHeadshotHitmarkerActive => false;
         public bool IsKillHitmarkerActive => IsHitmarkerVisible && _hitmarkerIsKill;
         public bool IsBleedingBadgeVisible => _bleedingAlertBadge != null && !_bleedingAlertBadge.ClassListContains("hidden");
         public bool IsItemUseCardVisible => _itemUseCard != null && !_itemUseCard.ClassListContains("hidden");
@@ -517,7 +514,6 @@ namespace ZSE.Game.Runtime
                 if (_hitmarkerRemainingSeconds <= 0f)
                 {
                     _hitmarkerIsKill = false;
-                    _hitmarkerIsHeadshot = false;
                     RenderCrosshairFeedback();
                 }
             }
@@ -698,9 +694,8 @@ namespace ZSE.Game.Runtime
         public void TriggerHitmarker(bool isKill, bool isHeadshot, float durationSeconds = 0.22f)
         {
             _hitmarkerIsKill = isKill;
-            _hitmarkerIsHeadshot = isHeadshot;
-            float minDuration = isHeadshot ? (isKill ? 0.32f : 0.28f) : 0.05f;
-            _hitmarkerRemainingSeconds = Mathf.Max(minDuration, durationSeconds);
+            // #186: No separate headshot visual effect — normal headshot shows white X, kill headshot shows red cross.
+            _hitmarkerRemainingSeconds = Mathf.Max(0.05f, durationSeconds);
             RenderCrosshairFeedback();
         }
 
@@ -1143,7 +1138,6 @@ namespace ZSE.Game.Runtime
             _meleeTargetInRange = false;
             _hitmarkerRemainingSeconds = 0f;
             _hitmarkerIsKill = false;
-            _hitmarkerIsHeadshot = false;
             ClearDirectionalDamageIndicators();
             SetBreathHoldState(false, 1f, false, false);
             _hungerPercent = 100f;
@@ -1302,8 +1296,6 @@ namespace ZSE.Game.Runtime
 
             _crosshairReticle = Root.Q("crosshair-reticle");
             _hitmarkerRing = Root.Q("hitmarker-ring");
-            _hitmarkerHeadshotCore = Root.Q("hitmarker-headshot-core");
-            _hitmarkerHeadshotAccent = Root.Q("hitmarker-headshot-accent");
             _meleeRangeBadge = Root.Q<Label>("melee-range-badge");
             _scopeZoomIndicator = Root.Q<Label>("scope-zoom-indicator");
             for (int i = 0; i < _damageIndicatorSlots.Length; i++)
@@ -2048,28 +2040,38 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
-                bool showFirearmDetails = _combatState.ActiveSlot == ActiveWeaponSlot.Firearm && _combatState.HasFirearm;
-                string activeWeaponId = showFirearmDetails
-                    ? _combatState.ActiveFirearmWeaponId
-                    : (_combatState.HasMeleeWeapon ? _combatState.ActiveMeleeWeaponId : string.Empty);
+                int activeSlotIdx = Mathf.Clamp(_combatState.ActiveSlotIndex, 0, 2);
+                bool isFistsActive = activeSlotIdx == (int)WeaponLoadoutSlot.Fists;
+                bool activeSlotHasWeapon = !isFistsActive && !string.IsNullOrWhiteSpace(_combatState.GetWeaponIdInSlot(activeSlotIdx));
+                bool showFirearmDetails = !isFistsActive && activeSlotHasWeapon && _combatState.IsSlotFirearm(activeSlotIdx);
+                string activeWeaponId = isFistsActive
+                    ? "unarmed"
+                    : (activeSlotHasWeapon ? _combatState.GetWeaponIdInSlot(activeSlotIdx) : string.Empty);
                 ItemCategory activeWeaponCategory = showFirearmDetails ? ItemCategory.Firearm : ItemCategory.MeleeWeapon;
-                UpdateWeaponIcon(activeWeaponId, activeWeaponCategory);
+                UpdateWeaponIcon(isFistsActive ? string.Empty : activeWeaponId, activeWeaponCategory);
 
                 if (_weaponNameValue != null)
                 {
-                    _weaponNameValue.text = _combatState.GetActiveWeaponDisplayName();
+                    _weaponNameValue.text = isFistsActive
+                        ? "Fäuste"
+                        : (activeSlotHasWeapon ? WeaponUiFormatter.GetWeaponDisplayName(activeWeaponId) : "Leer");
                 }
 
-                WeaponStatsSnapshot activeWeaponStats = _combatState.GetWeaponStatsSnapshot(_combatState.ActiveSlot);
+                WeaponStatsSnapshot activeWeaponStats = isFistsActive
+                    ? PlayerCombatState.BuildUnarmedStatsSnapshot()
+                    : _combatState.GetWeaponStatsForSlot(activeSlotIdx);
                 WeaponAttachmentFlags equippedMods = showFirearmDetails
-                    ? _combatState.ActiveFirearmAttachments
+                    ? _combatState.GetAttachmentsForSlot(activeSlotIdx)
                     : WeaponAttachmentFlags.None;
+                string activeSlotAmmoId = showFirearmDetails
+                    ? _combatState.GetAmmoItemIdForSlot(activeSlotIdx)
+                    : _combatState.ActiveAmmoItemId;
 
                 if (_weaponCaliberPill != null)
                 {
                     _weaponCaliberPill.text = showFirearmDetails
-                        ? WeaponUiFormatter.GetCaliberLabel(_combatState.ActiveAmmoItemId)
-                        : "NAHKAMPF";
+                        ? WeaponUiFormatter.GetCaliberLabel(activeSlotAmmoId)
+                        : (isFistsActive ? "FÄUSTE" : "NAHKAMPF");
                 }
 
                 if (_weaponFireModeBadge != null)
@@ -2083,7 +2085,7 @@ namespace ZSE.Game.Runtime
                     {
                         WeaponFireMode activeMode = activeWeaponStats.NormalizeFireMode(_combatState.ActiveFireMode);
                         string badge = WeaponUiFormatter.GetFireModeShortBadgeDe(activeMode);
-                        _weaponFireModeBadge.text = _combatState.CanToggleFireMode ? $"{badge} [X]" : badge;
+                        _weaponFireModeBadge.text = activeWeaponStats.CanToggleFireMode ? $"{badge} [X]" : badge;
                         string modeClass = activeMode switch
                         {
                             WeaponFireMode.Burst => "firemode-burst",
@@ -2112,11 +2114,19 @@ namespace ZSE.Game.Runtime
 
                 if (_ammoValue != null)
                 {
-                    if (_combatState.ActiveSlot == ActiveWeaponSlot.Firearm)
+                    if (showFirearmDetails)
                     {
+                        int slotMag = _combatState.GetAmmoInMagazineForSlot(activeSlotIdx);
+                        int totalForCal = _combatState.GetTotalAmmoForCaliber(activeSlotAmmoId);
+                        int slotReserve = Math.Max(0, totalForCal - slotMag);
+                        if (_combatState.ActiveSlotIndex == activeSlotIdx)
+                        {
+                            slotMag = _combatState.AmmoInMagazine;
+                            slotReserve = _combatState.AmmoInReserve;
+                        }
                         _ammoValue.text = _combatState.IsReloading
                             ? string.Format(CultureInfo.InvariantCulture, "NACHLADEN... {0:0.0}s", _combatState.ReloadRemainingSeconds)
-                            : string.Format(CultureInfo.InvariantCulture, "{0} / {1}", _combatState.AmmoInMagazine, _combatState.AmmoInReserve);
+                            : string.Format(CultureInfo.InvariantCulture, "{0} / {1}", slotMag, slotReserve);
                     }
                     else
                     {
@@ -2127,7 +2137,7 @@ namespace ZSE.Game.Runtime
                 if (_weaponNoiseProfileValue != null)
                 {
                     string baseNoise = WeaponUiFormatter.FormatNoiseProfileDe(activeWeaponStats, out bool isStealthNoise);
-                    if (!showFirearmDetails && _combatState.ActiveSlot == ActiveWeaponSlot.Melee)
+                    if (!showFirearmDetails)
                     {
                         string meleeReach = activeWeaponStats.MeleeMaxTargets > 1
                             ? string.Format(CultureInfo.InvariantCulture, " · {0:0.0} m · {1}×", activeWeaponStats.RangeMeters, activeWeaponStats.MeleeMaxTargets)
@@ -2146,13 +2156,26 @@ namespace ZSE.Game.Runtime
 
                 if (_weaponSlotHint != null)
                 {
-                    string meleeState = _combatState.HasMeleeWeapon
-                        ? $"[1] {WeaponUiFormatter.GetWeaponDisplayName(_combatState.ActiveMeleeWeaponId)}"
-                        : "[1] Fäuste";
-                    string gunState = _combatState.HasFirearm
-                        ? $"[2] {WeaponUiFormatter.GetWeaponDisplayName(_combatState.ActiveFirearmWeaponId)}"
-                        : "[2] Keine Schusswaffe";
-                    _weaponSlotHint.text = $"{meleeState}  |  {gunState}";
+                    string slot1Id = _combatState.GetWeaponIdInSlot(0);
+                    string slot2Id = _combatState.GetWeaponIdInSlot(1);
+                    string slot1State = !string.IsNullOrWhiteSpace(slot1Id)
+                        ? $"[1] {WeaponUiFormatter.GetWeaponDisplayName(slot1Id)}"
+                        : "[1] Leer";
+                    string slot2State = !string.IsNullOrWhiteSpace(slot2Id)
+                        ? $"[2] {WeaponUiFormatter.GetWeaponDisplayName(slot2Id)}"
+                        : "[2] Leer";
+                    if (activeSlotIdx == 0) slot1State = $"▸ {slot1State}";
+                    else if (activeSlotIdx == 1) slot2State = $"▸ {slot2State}";
+
+                    if (_combatState.HasUnarmedFistsFallback)
+                    {
+                        string fistsState = activeSlotIdx == 2 ? "▸ [3] Fäuste" : "[3] Fäuste";
+                        _weaponSlotHint.text = $"{slot1State}  |  {slot2State}  |  {fistsState}";
+                    }
+                    else
+                    {
+                        _weaponSlotHint.text = $"{slot1State}  |  {slot2State}";
+                    }
                 }
             }
 
@@ -2540,7 +2563,8 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            SetVisible(_meleeRangeBadge, _showCrosshairSetting && !_crosshairSuppressed && _meleeTargetInRange && _adsCrosshairBlend01 < 0.25f);
+            // #191: Melee range popup badge removed.
+            SetVisible(_meleeRangeBadge, false);
 
             bool showScopeZoom = _scopeZoomActive && !_crosshairSuppressed;
             SetVisible(_scopeZoomIndicator, showScopeZoom);
@@ -2549,33 +2573,17 @@ namespace ZSE.Game.Runtime
                 _scopeZoomIndicator.text = _scopeZoomText;
             }
 
+            // #186: Minimalist hitmarker — white diagonal X on normal hit (incl. headshot), red orthogonal cross on kill.
             bool showHit = !_crosshairSuppressed && _hitmarkerRemainingSeconds > 0f;
-            bool showHeadshotAccent = showHit && _hitmarkerIsHeadshot;
             SetVisible(_hitmarkerRing, showHit);
             if (_hitmarkerRing != null)
             {
                 _hitmarkerRing.RemoveFromClassList("hitmarker-kill");
-                _hitmarkerRing.RemoveFromClassList("hitmarker-headshot");
-                _hitmarkerRing.RemoveFromClassList("hitmarker-headshot-kill");
-                if (showHit)
+                if (showHit && _hitmarkerIsKill)
                 {
-                    if (_hitmarkerIsHeadshot && _hitmarkerIsKill)
-                    {
-                        _hitmarkerRing.AddToClassList("hitmarker-headshot-kill");
-                    }
-                    else if (_hitmarkerIsHeadshot)
-                    {
-                        _hitmarkerRing.AddToClassList("hitmarker-headshot");
-                    }
-                    else if (_hitmarkerIsKill)
-                    {
-                        _hitmarkerRing.AddToClassList("hitmarker-kill");
-                    }
+                    _hitmarkerRing.AddToClassList("hitmarker-kill");
                 }
             }
-
-            SetVisible(_hitmarkerHeadshotCore, showHeadshotAccent);
-            SetVisible(_hitmarkerHeadshotAccent, showHeadshotAccent);
 
             RenderBreathHoldVisual(force: false);
             for (int i = 0; i < _damageIndicatorSlots.Length; i++)
@@ -2697,9 +2705,10 @@ namespace ZSE.Game.Runtime
 
         private void ApplyDerivedScopeZoomState(float adsBlend01)
         {
-            if (_combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Firearm && _combatState.HasFirearm)
+            int activeSlot = _combatState != null ? _combatState.ActiveSlotIndex : -1;
+            if (_combatState != null && activeSlot >= 0 && activeSlot <= 1 && _combatState.IsSlotFirearm(activeSlot))
             {
-                WeaponStatsSnapshot stats = _combatState.GetWeaponStatsSnapshot(ActiveWeaponSlot.Firearm);
+                WeaponStatsSnapshot stats = _combatState.GetWeaponStatsForSlot(activeSlot);
                 EvaluateScopeZoomState(stats, adsBlend01, out _scopeZoomActive, out _scopeZoomText);
             }
             else

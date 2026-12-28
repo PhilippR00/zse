@@ -1018,7 +1018,8 @@
           ],
           "widthMeters": 6.5
         }
-      ]
+      ],
+      "borderStyle": "metal_wall"
     },
     {
       "id": "pz_schleusen_hof",
@@ -1076,7 +1077,8 @@
           ],
           "widthMeters": 6.5
         }
-      ]
+      ],
+      "borderStyle": "chainlink"
     },
     {
       "id": "pz_vereins_parkplatz",
@@ -1133,7 +1135,8 @@
           ],
           "widthMeters": 6.0
         }
-      ]
+      ],
+      "borderStyle": "low_wall"
     }
   ],
   "archetypeBuildings": [
@@ -4572,8 +4575,8 @@
       "category": "survivor_camp",
       "name": "Verlassenes Angler-Camp am Fluss",
       "center": [
-        424,
-        152
+        362,
+        178
       ],
       "radiusMeters": 15.0
     },
@@ -4582,8 +4585,8 @@
       "category": "survivor_camp",
       "name": "Plünderer-Lager zwischen Lauben",
       "center": [
-        146,
-        232
+        86,
+        292
       ],
       "radiusMeters": 14.0
     },

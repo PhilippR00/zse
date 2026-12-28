@@ -5,8 +5,8 @@
   "maxElevationMeters": 38.0,
   "minHeightMeters": 5.1359,
   "maxHeightMeters": 29.8402,
-  "maxTerrainSlopeDegrees": 47.74,
-  "meanTerrainSlopeDegrees": 6.16,
+  "maxTerrainSlopeDegrees": 70.19,
+  "meanTerrainSlopeDegrees": 6.22,
   "heightmapFile": "terrain_heightmap.raw",
   "splatmapFile": "terrain_splatmap.png",
   "pois": {

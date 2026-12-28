@@ -84,6 +84,10 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -2912923684884732182, guid: 48a7415405d17f448844f6c5b7c40517, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 48a7415405d17f448844f6c5b7c40517, type: 3}
       propertyPath: m_Name
       value: WP_Smg9mm_Hero_Model

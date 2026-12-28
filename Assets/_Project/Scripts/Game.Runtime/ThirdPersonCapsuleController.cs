@@ -89,6 +89,7 @@ namespace ZSE.Game.Runtime
         private readonly PlayerLeanState _leanState = new PlayerLeanState();
         private readonly RaycastHit[] _leanWallHits = new RaycastHit[16];
         private bool _isItemUseActive;
+        private float _lastWeaponScrollSwitchTime;
         private bool _isSpectatorModeActive;
         private bool _hasInteractableTargetInRange;
         private bool _interactionTriggeredByEThisFrame;
@@ -1057,14 +1058,27 @@ namespace ZSE.Game.Runtime
             }
 
             Keyboard kb = Keyboard.current;
-            bool switchMeleePressed = kb != null && kb.digit1Key.wasPressedThisFrame;
-            bool switchFirearmPressed = kb != null && kb.digit2Key.wasPressedThisFrame;
-            bool weaponSwitchPressed = switchMeleePressed || switchFirearmPressed;
+            Mouse mouse = Mouse.current;
+            bool switchSlot1Pressed = kb != null && kb.digit1Key.wasPressedThisFrame;
+            bool switchSlot2Pressed = kb != null && kb.digit2Key.wasPressedThisFrame;
+            bool switchFistsPressed = kb != null && kb.digit3Key.wasPressedThisFrame;
+            int scrollCycleDelta = 0;
+            if (mouse != null && (Cursor.lockState == CursorLockMode.Locked))
+            {
+                float scrollY = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(scrollY) > 0.1f && Time.unscaledTime - _lastWeaponScrollSwitchTime >= 0.08f)
+                {
+                    scrollCycleDelta = scrollY > 0f ? -1 : 1;
+                    _lastWeaponScrollSwitchTime = Time.unscaledTime;
+                }
+            }
+
+            bool weaponSwitchPressed = switchSlot1Pressed || switchSlot2Pressed || switchFistsPressed || scrollCycleDelta != 0;
 
             bool attackPressed = (_attackAction != null && _attackAction.WasPressedThisFrame()) ||
-                                 (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
+                                 (mouse != null && mouse.leftButton.wasPressedThisFrame);
             bool attackHeld = (_attackAction != null && _attackAction.IsPressed()) ||
-                              (Mouse.current != null && Mouse.current.leftButton.isPressed);
+                              (mouse != null && mouse.leftButton.isPressed);
 
             if (_isItemUseActive)
             {
@@ -1085,13 +1099,21 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            if (switchMeleePressed)
+            if (switchSlot1Pressed)
             {
-                _combatBridge.RequestSwitchWeapon(ActiveWeaponSlot.Melee, animateDraw: true);
+                _combatBridge.RequestSwitchWeaponSlot(0, animateDraw: true);
             }
-            else if (switchFirearmPressed)
+            else if (switchSlot2Pressed)
             {
-                _combatBridge.RequestSwitchWeapon(ActiveWeaponSlot.Firearm, animateDraw: true);
+                _combatBridge.RequestSwitchWeaponSlot(1, animateDraw: true);
+            }
+            else if (switchFistsPressed)
+            {
+                _combatBridge.RequestSwitchWeaponSlot(2, animateDraw: true);
+            }
+            else if (scrollCycleDelta != 0)
+            {
+                _combatBridge.RequestCycleWeaponSlot(scrollCycleDelta, animateDraw: true);
             }
 
             if (kb != null)

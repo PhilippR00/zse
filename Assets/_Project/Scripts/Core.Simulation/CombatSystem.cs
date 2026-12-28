@@ -421,8 +421,30 @@ namespace ZSE.Core.Simulation
         public const float MagazineReloadMagInThreshold01 = 0.62f;
         public const float MagazineReloadBoltRackThreshold01 = 0.88f;
 
-        private const int UnarmedFallbackDamage = 14;
-        private const float UnarmedFallbackRange = 1.9f;
+        public const int UnarmedFallbackDamage = 14;
+        public const float UnarmedFallbackRangeMeters = 1.9f;
+        public const float UnarmedFallbackCooldownSeconds = 0.42f;
+        public const float UnarmedFallbackStaminaCost = 10.0f;
+        public const float UnarmedFallbackNoiseRadiusMeters = 3.5f;
+        public const float UnarmedFallbackNoiseIntensity = 0.20f;
+        private const float UnarmedFallbackRange = UnarmedFallbackRangeMeters;
+
+        private struct EquippedWeaponSlotRuntime
+        {
+            public bool HasWeapon;
+            public bool IsFirearm;
+            public bool FromCatalog;
+            public string WeaponId;
+            public string DisplayName;
+            public WeaponStatsSnapshot BaseStats;
+            public WeaponStatsSnapshot EffectiveStats;
+            public int AmmoInMagazine;
+            public WeaponFireMode ActiveFireMode;
+        }
+
+        private EquippedWeaponSlotRuntime _slot0;
+        private EquippedWeaponSlotRuntime _slot1;
+        private ActiveRaidLoadout _boundLoadout;
 
         private float _moveStaminaRegenDelayRemaining;
         private float _combatStaminaRegenDelayRemaining;
@@ -468,11 +490,125 @@ namespace ZSE.Core.Simulation
         public PlayerProgressionModifiers ProgressionModifiers { get; private set; } = PlayerProgressionModifiers.Identity;
         public bool IsSprinting { get; private set; }
 
+        public int ActiveSlotIndex { get; private set; }
+        public WeaponLoadoutSlot ActiveLoadoutSlot => ActiveSlotIndex switch
+        {
+            0 => WeaponLoadoutSlot.Slot1,
+            1 => WeaponLoadoutSlot.Slot2,
+            _ => WeaponLoadoutSlot.Fists
+        };
+        public bool HasSlot1Weapon => _slot0.HasWeapon;
+        public bool HasSlot2Weapon => _slot1.HasWeapon;
+        public bool HasAnyMeleeWeapon => (_slot0.HasWeapon && !_slot0.IsFirearm) || (_slot1.HasWeapon && !_slot1.IsFirearm);
+        public bool HasUnarmedFistsFallback => !HasAnyMeleeWeapon;
+
         public bool HasMeleeWeapon { get; private set; }
         public bool HasFirearm { get; private set; }
         public ActiveWeaponSlot ActiveSlot { get; private set; }
         public string ActiveMeleeWeaponId => _meleeStats.WeaponId;
         public string ActiveFirearmWeaponId => _firearmStats.WeaponId;
+
+        public static WeaponStatsSnapshot BuildUnarmedStatsSnapshot(PlayerProgressionModifiers modifiers = null)
+        {
+            PlayerProgressionModifiers mods = modifiers ?? PlayerProgressionModifiers.Identity;
+            WeaponClassModifiers wm = mods.GetWeaponModifiers(WeaponClass.MeleeLight);
+            int dmg = Math.Max(1, (int)Math.Round(UnarmedFallbackDamage * wm.DamageMul, MidpointRounding.AwayFromZero));
+            float stamCost = Math.Max(1f, UnarmedFallbackStaminaCost * mods.CombatArmStaminaCostMultiplier);
+            float cooldown = Math.Max(0.18f, UnarmedFallbackCooldownSeconds);
+            return new WeaponStatsSnapshot(
+                "unarmed",
+                ActiveWeaponSlot.Unarmed,
+                dmg,
+                UnarmedFallbackRangeMeters,
+                cooldown,
+                0,
+                0f,
+                UnarmedFallbackNoiseRadiusMeters,
+                UnarmedFallbackNoiseIntensity,
+                WeaponAttachmentFlags.None,
+                string.Empty,
+                1,
+                stamCost,
+                0f,
+                0f,
+                0.7f,
+                0f,
+                1.0f,
+                1.0f,
+                CoopFriendlyFireRules.MeleeMinFacingDot,
+                1,
+                weaponClass: WeaponClass.None);
+        }
+
+        public string GetWeaponIdInSlot(int slotIndex) =>
+            slotIndex == 0 ? (_slot0.HasWeapon ? _slot0.WeaponId : string.Empty) : (slotIndex == 1 && _slot1.HasWeapon ? _slot1.WeaponId : string.Empty);
+
+        public bool IsSlotFirearm(int slotIndex) =>
+            slotIndex == 0 ? (_slot0.HasWeapon && _slot0.IsFirearm) : (slotIndex == 1 && _slot1.HasWeapon && _slot1.IsFirearm);
+
+        public int GetAmmoInMagazineForSlot(int slotIndex) =>
+            slotIndex == ActiveSlotIndex
+                ? AmmoInMagazine
+                : (slotIndex == 0 ? _slot0.AmmoInMagazine : (slotIndex == 1 ? _slot1.AmmoInMagazine : 0));
+
+        public string GetAmmoItemIdForSlot(int slotIndex) =>
+            slotIndex == 0
+                ? (_slot0.HasWeapon && _slot0.IsFirearm ? _slot0.EffectiveStats.AmmoItemId : string.Empty)
+                : (slotIndex == 1 && _slot1.HasWeapon && _slot1.IsFirearm ? _slot1.EffectiveStats.AmmoItemId : string.Empty);
+
+        public WeaponAttachmentFlags GetAttachmentsForSlot(int slotIndex) =>
+            slotIndex == 0
+                ? (_slot0.HasWeapon && _slot0.IsFirearm ? _slot0.EffectiveStats.Attachments : WeaponAttachmentFlags.None)
+                : (slotIndex == 1 && _slot1.HasWeapon && _slot1.IsFirearm ? _slot1.EffectiveStats.Attachments : WeaponAttachmentFlags.None);
+
+        public WeaponStatsSnapshot GetWeaponStatsForSlot(int slotIndex)
+        {
+            if (slotIndex == 0 && _slot0.HasWeapon) return _slot0.EffectiveStats;
+            if (slotIndex == 1 && _slot1.HasWeapon) return _slot1.EffectiveStats;
+            return BuildUnarmedStatsSnapshot(ProgressionModifiers);
+        }
+
+        public int GetTotalAmmoForCaliber(string ammoItemId)
+        {
+            if (string.IsNullOrWhiteSpace(ammoItemId)) return TotalAmmo;
+            string target = ammoItemId.Trim();
+            SaveActiveSlotState();
+            int magSum = 0;
+            if (_slot0.HasWeapon && _slot0.IsFirearm && string.Equals(_slot0.EffectiveStats.AmmoItemId, target, StringComparison.Ordinal))
+            {
+                magSum += _slot0.AmmoInMagazine;
+            }
+            if (_slot1.HasWeapon && _slot1.IsFirearm && string.Equals(_slot1.EffectiveStats.AmmoItemId, target, StringComparison.Ordinal))
+            {
+                magSum += _slot1.AmmoInMagazine;
+            }
+
+            if (ActiveSlot == ActiveWeaponSlot.Firearm && string.Equals(ActiveAmmoItemId, target, StringComparison.Ordinal))
+            {
+                return magSum + AmmoInReserve;
+            }
+
+            if (_boundLoadout != null)
+            {
+                return _boundLoadout.BackpackGrid.GetCount(target);
+            }
+
+            return string.Equals(ActiveAmmoItemId, target, StringComparison.Ordinal) ? TotalAmmo : magSum;
+        }
+
+        private int GetOtherFirearmMagAmmo(int slotIndex, string ammoItemId)
+        {
+            if (string.IsNullOrWhiteSpace(ammoItemId)) return 0;
+            int otherIdx = slotIndex == 0 ? 1 : (slotIndex == 1 ? 0 : -1);
+            if (otherIdx < 0) return 0;
+            ref EquippedWeaponSlotRuntime other = ref (otherIdx == 0 ? ref _slot0 : ref _slot1);
+            if (other.HasWeapon && other.IsFirearm && string.Equals(other.EffectiveStats.AmmoItemId, ammoItemId, StringComparison.Ordinal))
+            {
+                return other.AmmoInMagazine;
+            }
+
+            return 0;
+        }
         public string ActiveAmmoItemId => _firearmStats.AmmoItemId;
         public WeaponAttachmentFlags ActiveFirearmAttachments => _firearmStats.Attachments;
         public int ActiveFirearmMagazineCapacity => Math.Max(1, _firearmStats.MagazineCapacity);
@@ -539,6 +675,7 @@ namespace ZSE.Core.Simulation
 
             HasMeleeWeapon = hasMelee;
             HasFirearm = hasFirearm;
+            _boundLoadout = null;
             _weaponCatalog = null;
             _meleeFromCatalog = false;
             _firearmFromCatalog = false;
@@ -566,20 +703,48 @@ namespace ZSE.Core.Simulation
                 AmmoInReserve = clampedAmmo;
             }
 
+            _slot0 = new EquippedWeaponSlotRuntime
+            {
+                HasWeapon = hasMelee,
+                IsFirearm = false,
+                FromCatalog = false,
+                WeaponId = _baseMeleeStats.WeaponId,
+                DisplayName = _meleeDisplayName,
+                BaseStats = _baseMeleeStats,
+                EffectiveStats = _meleeStats,
+                AmmoInMagazine = 0,
+                ActiveFireMode = WeaponFireMode.Semi
+            };
+            _slot1 = new EquippedWeaponSlotRuntime
+            {
+                HasWeapon = hasFirearm,
+                IsFirearm = true,
+                FromCatalog = false,
+                WeaponId = _baseFirearmStats.WeaponId,
+                DisplayName = _firearmDisplayName,
+                BaseStats = _baseFirearmStats,
+                EffectiveStats = _firearmStats,
+                AmmoInMagazine = AmmoInMagazine,
+                ActiveFireMode = _activeFireMode
+            };
+
             ClearReloadState();
             _reloadStageVariantCounter = 0;
             AttackCooldownRemaining = 0f;
 
             if (hasMelee)
             {
+                ActiveSlotIndex = 0;
                 ActiveSlot = ActiveWeaponSlot.Melee;
             }
             else if (hasFirearm)
             {
+                ActiveSlotIndex = 1;
                 ActiveSlot = ActiveWeaponSlot.Firearm;
             }
             else
             {
+                ActiveSlotIndex = 2;
                 ActiveSlot = ActiveWeaponSlot.Unarmed;
             }
 
@@ -602,59 +767,21 @@ namespace ZSE.Core.Simulation
                 return;
             }
 
-            string effectiveAmmoId = !string.IsNullOrWhiteSpace(ammoItemId)
-                ? ammoItemId.Trim()
-                : (!string.IsNullOrWhiteSpace(loadout.AmmoItemId) ? loadout.AmmoItemId : "ammo_9mm");
-
-            bool useCatalog = weaponCatalog != null ||
-                              loadout.FirearmAttachments != WeaponAttachmentFlags.None ||
-                              (loadout.HasMeleeWeapon && !string.Equals(loadout.MeleeWeaponId, Config.MeleeWeaponId, StringComparison.Ordinal)) ||
-                              (loadout.HasFirearm && !string.Equals(loadout.FirearmWeaponId, Config.FirearmWeaponId, StringComparison.Ordinal));
-
             WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
-            WeaponStatsSnapshot meleeSnapshot = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Melee);
-            WeaponStatsSnapshot firearmSnapshot = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Firearm, loadout.FirearmAttachments);
-            bool meleeFromCatalog = false;
-            bool firearmFromCatalog = false;
-            string meleeName = Config.MeleeDisplayName;
-            string firearmName = Config.FirearmDisplayName;
+            int fallbackAmmo = !string.IsNullOrWhiteSpace(ammoItemId)
+                ? loadout.CarriedItems.GetCount(ammoItemId.Trim())
+                : loadout.CarriedItems.GetCount(!string.IsNullOrWhiteSpace(loadout.AmmoItemId) ? loadout.AmmoItemId : "ammo_9mm");
 
-            if (useCatalog)
-            {
-                if (loadout.HasMeleeWeapon && catalog.TryGetWeapon(loadout.MeleeWeaponId, out WeaponDefinition meleeDef))
-                {
-                    meleeSnapshot = catalog.BuildWeaponStatsSnapshot(meleeDef.WeaponId);
-                    meleeFromCatalog = true;
-                    meleeName = meleeDef.DisplayName;
-                }
+            ResetForRaid(loadout.HasMeleeWeapon, loadout.HasFirearm, fallbackAmmo);
+            _boundLoadout = loadout;
+            _weaponCatalog = catalog;
 
-                if (loadout.HasFirearm && catalog.TryGetWeapon(loadout.FirearmWeaponId, out WeaponDefinition firearmDef))
-                {
-                    firearmSnapshot = catalog.BuildWeaponStatsSnapshot(firearmDef.WeaponId, loadout.FirearmAttachments);
-                    firearmFromCatalog = true;
-                    firearmName = firearmDef.DisplayName;
-                    if (string.IsNullOrWhiteSpace(ammoItemId) && !string.IsNullOrWhiteSpace(firearmDef.AmmoItemId))
-                    {
-                        effectiveAmmoId = firearmDef.AmmoItemId;
-                    }
-                }
-            }
-
-            int totalAmmo = loadout.CarriedItems.GetCount(effectiveAmmoId);
-            ResetForRaid(loadout.HasMeleeWeapon, loadout.HasFirearm, totalAmmo);
-
-            _weaponCatalog = (meleeFromCatalog || firearmFromCatalog) ? catalog : null;
-            _meleeFromCatalog = meleeFromCatalog;
-            _firearmFromCatalog = firearmFromCatalog;
-            _baseMeleeStats = meleeSnapshot;
-            _baseFirearmStats = firearmSnapshot;
-            _meleeStats = meleeSnapshot;
-            _firearmStats = firearmSnapshot;
-            _meleeDisplayName = meleeName;
-            _firearmDisplayName = firearmName;
+            BuildRuntimeSlot(0, loadout.Slot1WeaponId, loadout.Slot1Attachments, loadout.Slot1AmmoItemId, catalog, out _slot0);
+            BuildRuntimeSlot(1, loadout.Slot2WeaponId, loadout.Slot2Attachments, loadout.Slot2AmmoItemId, catalog, out _slot1);
 
             if (progressionModifiers != null)
             {
+                ProgressionModifiers = progressionModifiers;
                 ApplyProgressionModifiers(progressionModifiers);
             }
             else
@@ -662,15 +789,199 @@ namespace ZSE.Core.Simulation
                 RebuildEffectiveWeaponStats();
             }
 
-            _activeFireMode = _firearmStats.DefaultFireMode;
-            _burstShotsRemaining = 0;
-            _currentSpreadBloomDegrees = 0f;
+            // Initialize magazines cleanly across both slots (handling shared caliber without duplicating rounds!).
+            var allocatedByCaliber = new System.Collections.Generic.Dictionary<string, int>(StringComparer.Ordinal);
+            InitializeSlotMagazine(ref _slot0, loadout, allocatedByCaliber);
+            InitializeSlotMagazine(ref _slot1, loadout, allocatedByCaliber);
 
-            if (loadout.HasFirearm)
+            HasMeleeWeapon = (_slot0.HasWeapon && !_slot0.IsFirearm) || (_slot1.HasWeapon && !_slot1.IsFirearm);
+            HasFirearm = (_slot0.HasWeapon && _slot0.IsFirearm) || (_slot1.HasWeapon && _slot1.IsFirearm);
+
+            if (_slot0.HasWeapon)
             {
-                int clampedAmmo = Math.Max(0, totalAmmo);
-                AmmoInMagazine = Math.Min(Math.Max(1, _firearmStats.MagazineCapacity), clampedAmmo);
-                AmmoInReserve = clampedAmmo - AmmoInMagazine;
+                ActiveSlotIndex = 0;
+            }
+            else if (_slot1.HasWeapon)
+            {
+                ActiveSlotIndex = 1;
+            }
+            else
+            {
+                ActiveSlotIndex = 2;
+            }
+
+            LoadActiveSlotIntoView(recomputeReserveFromLoadout: true);
+        }
+
+        private void BuildRuntimeSlot(
+            int slotIndex,
+            string weaponId,
+            WeaponAttachmentFlags attachments,
+            string explicitAmmoId,
+            WeaponCatalogConfig catalog,
+            out EquippedWeaponSlotRuntime runtime)
+        {
+            runtime = default;
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                return;
+            }
+
+            string normalized = weaponId.Trim();
+            if (catalog != null && catalog.TryGetWeapon(normalized, out WeaponDefinition def))
+            {
+                bool isFirearm = def.Slot == ActiveWeaponSlot.Firearm;
+                WeaponStatsSnapshot baseSnap = catalog.BuildWeaponStatsSnapshot(def.WeaponId, isFirearm ? attachments : WeaponAttachmentFlags.None);
+                runtime = new EquippedWeaponSlotRuntime
+                {
+                    HasWeapon = true,
+                    IsFirearm = isFirearm,
+                    FromCatalog = true,
+                    WeaponId = def.WeaponId,
+                    DisplayName = def.DisplayName,
+                    BaseStats = baseSnap,
+                    EffectiveStats = baseSnap,
+                    AmmoInMagazine = 0,
+                    ActiveFireMode = isFirearm ? baseSnap.DefaultFireMode : WeaponFireMode.Semi
+                };
+                return;
+            }
+
+            bool fallbackIsFirearm = string.Equals(normalized, Config.FirearmWeaponId, StringComparison.Ordinal) ||
+                                     (!string.Equals(normalized, Config.MeleeWeaponId, StringComparison.Ordinal) && slotIndex == 1);
+            ActiveWeaponSlot catSlot = fallbackIsFirearm ? ActiveWeaponSlot.Firearm : ActiveWeaponSlot.Melee;
+            WeaponStatsSnapshot fb = WeaponStatsSnapshot.FromCombatConfig(Config, catSlot, fallbackIsFirearm ? attachments : WeaponAttachmentFlags.None);
+            runtime = new EquippedWeaponSlotRuntime
+            {
+                HasWeapon = true,
+                IsFirearm = fallbackIsFirearm,
+                FromCatalog = false,
+                WeaponId = normalized,
+                DisplayName = fallbackIsFirearm ? Config.FirearmDisplayName : Config.MeleeDisplayName,
+                BaseStats = fb,
+                EffectiveStats = fb,
+                AmmoInMagazine = 0,
+                ActiveFireMode = fb.DefaultFireMode
+            };
+        }
+
+        private static void InitializeSlotMagazine(
+            ref EquippedWeaponSlotRuntime slot,
+            ActiveRaidLoadout loadout,
+            System.Collections.Generic.Dictionary<string, int> allocatedByCaliber)
+        {
+            if (!slot.HasWeapon || !slot.IsFirearm)
+            {
+                slot.AmmoInMagazine = 0;
+                return;
+            }
+
+            string ammoId = slot.EffectiveStats.AmmoItemId;
+            if (string.IsNullOrWhiteSpace(ammoId) || loadout == null)
+            {
+                slot.AmmoInMagazine = 0;
+                return;
+            }
+
+            int totalOwned = Math.Max(0, loadout.BackpackGrid.GetCount(ammoId));
+            int alreadyAllocated = allocatedByCaliber.TryGetValue(ammoId, out int used) ? used : 0;
+            int available = Math.Max(0, totalOwned - alreadyAllocated);
+            int magCap = Math.Max(1, slot.EffectiveStats.MagazineCapacity);
+            int loaded = Math.Min(magCap, available);
+            slot.AmmoInMagazine = loaded;
+            allocatedByCaliber[ammoId] = alreadyAllocated + loaded;
+        }
+
+        private void SaveActiveSlotState()
+        {
+            if (ActiveSlotIndex == 0 && _slot0.HasWeapon)
+            {
+                _slot0.AmmoInMagazine = _slot0.IsFirearm ? AmmoInMagazine : 0;
+                _slot0.ActiveFireMode = _activeFireMode;
+            }
+            else if (ActiveSlotIndex == 1 && _slot1.HasWeapon)
+            {
+                _slot1.AmmoInMagazine = _slot1.IsFirearm ? AmmoInMagazine : 0;
+                _slot1.ActiveFireMode = _activeFireMode;
+            }
+        }
+
+        private void LoadActiveSlotIntoView(bool recomputeReserveFromLoadout = false)
+        {
+            HasMeleeWeapon = (_slot0.HasWeapon && !_slot0.IsFirearm) || (_slot1.HasWeapon && !_slot1.IsFirearm);
+            HasFirearm = (_slot0.HasWeapon && _slot0.IsFirearm) || (_slot1.HasWeapon && _slot1.IsFirearm);
+
+            // Sync melee view snapshot
+            if (ActiveSlotIndex == 0 && _slot0.HasWeapon && !_slot0.IsFirearm)
+            {
+                _baseMeleeStats = _slot0.BaseStats;
+                _meleeStats = _slot0.EffectiveStats;
+                _meleeFromCatalog = _slot0.FromCatalog;
+                _meleeDisplayName = _slot0.DisplayName;
+            }
+            else if (ActiveSlotIndex == 1 && _slot1.HasWeapon && !_slot1.IsFirearm)
+            {
+                _baseMeleeStats = _slot1.BaseStats;
+                _meleeStats = _slot1.EffectiveStats;
+                _meleeFromCatalog = _slot1.FromCatalog;
+                _meleeDisplayName = _slot1.DisplayName;
+            }
+            else if (_slot0.HasWeapon && !_slot0.IsFirearm)
+            {
+                _baseMeleeStats = _slot0.BaseStats;
+                _meleeStats = _slot0.EffectiveStats;
+                _meleeFromCatalog = _slot0.FromCatalog;
+                _meleeDisplayName = _slot0.DisplayName;
+            }
+            else if (_slot1.HasWeapon && !_slot1.IsFirearm)
+            {
+                _baseMeleeStats = _slot1.BaseStats;
+                _meleeStats = _slot1.EffectiveStats;
+                _meleeFromCatalog = _slot1.FromCatalog;
+                _meleeDisplayName = _slot1.DisplayName;
+            }
+
+            // Sync firearm view snapshot
+            int firearmViewIdx = -1;
+            if (ActiveSlotIndex == 0 && _slot0.HasWeapon && _slot0.IsFirearm) firearmViewIdx = 0;
+            else if (ActiveSlotIndex == 1 && _slot1.HasWeapon && _slot1.IsFirearm) firearmViewIdx = 1;
+            else if (_slot1.HasWeapon && _slot1.IsFirearm) firearmViewIdx = 1;
+            else if (_slot0.HasWeapon && _slot0.IsFirearm) firearmViewIdx = 0;
+
+            if (firearmViewIdx >= 0)
+            {
+                ref EquippedWeaponSlotRuntime fSlot = ref (firearmViewIdx == 0 ? ref _slot0 : ref _slot1);
+                _baseFirearmStats = fSlot.BaseStats;
+                _firearmStats = fSlot.EffectiveStats;
+                _firearmFromCatalog = fSlot.FromCatalog;
+                _firearmDisplayName = fSlot.DisplayName;
+                _activeFireMode = fSlot.ActiveFireMode;
+                AmmoInMagazine = fSlot.AmmoInMagazine;
+                if (recomputeReserveFromLoadout && _boundLoadout != null && !string.IsNullOrWhiteSpace(_firearmStats.AmmoItemId))
+                {
+                    int bpTotal = _boundLoadout.BackpackGrid.GetCount(_firearmStats.AmmoItemId);
+                    int otherMag = GetOtherFirearmMagAmmo(firearmViewIdx, _firearmStats.AmmoItemId);
+                    AmmoInReserve = Math.Max(0, bpTotal - AmmoInMagazine - otherMag);
+                }
+            }
+            else
+            {
+                AmmoInMagazine = 0;
+                AmmoInReserve = 0;
+            }
+
+            if (ActiveSlotIndex == 0 && _slot0.HasWeapon)
+            {
+                ActiveSlot = _slot0.IsFirearm ? ActiveWeaponSlot.Firearm : ActiveWeaponSlot.Melee;
+            }
+            else if (ActiveSlotIndex == 1 && _slot1.HasWeapon)
+            {
+                ActiveSlot = _slot1.IsFirearm ? ActiveWeaponSlot.Firearm : ActiveWeaponSlot.Melee;
+            }
+            else
+            {
+                ActiveSlotIndex = 2;
+                ActiveSlot = ActiveWeaponSlot.Unarmed;
             }
         }
 
@@ -689,81 +1000,103 @@ namespace ZSE.Core.Simulation
                 return;
             }
 
-            WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+            WeaponCatalogConfig catalog = weaponCatalog ?? _weaponCatalog ?? WeaponCatalogConfig.Default();
+            SaveActiveSlotState();
             CancelReload();
             AttackCooldownRemaining = 0f;
+            _burstShotsRemaining = 0;
+            _currentSpreadBloomDegrees = 0f;
+            _boundLoadout = loadout;
+            _weaponCatalog = catalog;
 
-            if (swappedSlot == ActiveWeaponSlot.Melee)
+            BuildRuntimeSlot(0, loadout.Slot1WeaponId, loadout.Slot1Attachments, loadout.Slot1AmmoItemId, catalog, out EquippedWeaponSlotRuntime next0);
+            BuildRuntimeSlot(1, loadout.Slot2WeaponId, loadout.Slot2Attachments, loadout.Slot2AmmoItemId, catalog, out EquippedWeaponSlotRuntime next1);
+
+            bool s0Changed = !string.Equals(next0.WeaponId, _slot0.WeaponId, StringComparison.Ordinal) || next0.IsFirearm != _slot0.IsFirearm || next0.BaseStats.Attachments != _slot0.BaseStats.Attachments;
+            bool s1Changed = !string.Equals(next1.WeaponId, _slot1.WeaponId, StringComparison.Ordinal) || next1.IsFirearm != _slot1.IsFirearm || next1.BaseStats.Attachments != _slot1.BaseStats.Attachments;
+            bool firearmSwapOrChange = swappedSlot == ActiveWeaponSlot.Firearm ||
+                                       (s0Changed && (next0.IsFirearm || _slot0.IsFirearm)) ||
+                                       (s1Changed && (next1.IsFirearm || _slot1.IsFirearm));
+
+            if (!s0Changed) { next0.AmmoInMagazine = _slot0.AmmoInMagazine; next0.ActiveFireMode = _slot0.ActiveFireMode; }
+            if (!s1Changed) { next1.AmmoInMagazine = _slot1.AmmoInMagazine; next1.ActiveFireMode = _slot1.ActiveFireMode; }
+
+            _slot0 = next0;
+            _slot1 = next1;
+            RebuildEffectiveWeaponStats();
+
+            if (s0Changed && _slot0.HasWeapon && _slot0.IsFirearm)
             {
-                HasMeleeWeapon = loadout.HasMeleeWeapon;
-                if (HasMeleeWeapon && catalog.TryGetWeapon(loadout.MeleeWeaponId, out WeaponDefinition meleeDef))
-                {
-                    _weaponCatalog = catalog;
-                    _meleeFromCatalog = true;
-                    _baseMeleeStats = catalog.BuildWeaponStatsSnapshot(meleeDef.WeaponId);
-                    _meleeDisplayName = meleeDef.DisplayName;
-                }
-                else
-                {
-                    _meleeFromCatalog = false;
-                    _baseMeleeStats = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Melee);
-                    _meleeDisplayName = Config.MeleeDisplayName;
-                }
+                int bpTotal = loadout.BackpackGrid.GetCount(_slot0.EffectiveStats.AmmoItemId);
+                int otherMag = GetOtherFirearmMagAmmo(0, _slot0.EffectiveStats.AmmoItemId);
+                _slot0.AmmoInMagazine = Math.Min(Math.Max(1, _slot0.EffectiveStats.MagazineCapacity), Math.Max(0, bpTotal - otherMag));
+            }
+            if (s1Changed && _slot1.HasWeapon && _slot1.IsFirearm)
+            {
+                int bpTotal = loadout.BackpackGrid.GetCount(_slot1.EffectiveStats.AmmoItemId);
+                int otherMag = GetOtherFirearmMagAmmo(1, _slot1.EffectiveStats.AmmoItemId);
+                _slot1.AmmoInMagazine = Math.Min(Math.Max(1, _slot1.EffectiveStats.MagazineCapacity), Math.Max(0, bpTotal - otherMag));
+            }
 
-                RebuildEffectiveWeaponStats();
-
-                if (switchToSwappedSlot)
+            if (switchToSwappedSlot)
+            {
+                if (swappedSlot == ActiveWeaponSlot.Firearm)
                 {
-                    ActiveSlot = HasMeleeWeapon ? ActiveWeaponSlot.Melee : ActiveWeaponSlot.Unarmed;
+                    if (_slot1.HasWeapon && _slot1.IsFirearm) ActiveSlotIndex = 1;
+                    else if (_slot0.HasWeapon && _slot0.IsFirearm) ActiveSlotIndex = 0;
                 }
+                else if (swappedSlot == ActiveWeaponSlot.Melee)
+                {
+                    if (_slot0.HasWeapon && !_slot0.IsFirearm) ActiveSlotIndex = 0;
+                    else if (_slot1.HasWeapon && !_slot1.IsFirearm) ActiveSlotIndex = 1;
+                    else ActiveSlotIndex = 2;
+                }
+            }
 
+            LoadActiveSlotIntoView(recomputeReserveFromLoadout: firearmSwapOrChange);
+        }
+
+        public void SwapWeaponInLoadoutSlot(
+            ActiveRaidLoadout loadout,
+            int slotIndex,
+            WeaponCatalogConfig weaponCatalog = null,
+            bool switchToSwappedSlot = true)
+        {
+            if (loadout == null || (slotIndex != 0 && slotIndex != 1))
+            {
                 return;
             }
 
-            if (swappedSlot == ActiveWeaponSlot.Firearm)
+            WeaponCatalogConfig catalog = weaponCatalog ?? _weaponCatalog ?? WeaponCatalogConfig.Default();
+            SaveActiveSlotState();
+            CancelReload();
+            AttackCooldownRemaining = 0f;
+            _burstShotsRemaining = 0;
+            _currentSpreadBloomDegrees = 0f;
+            _boundLoadout = loadout;
+            _weaponCatalog = catalog;
+
+            string wid = loadout.GetWeaponIdInSlot(slotIndex);
+            BuildRuntimeSlot(slotIndex, wid, loadout.GetAttachmentsInSlot(slotIndex), loadout.GetAmmoItemIdInSlot(slotIndex), catalog, out EquippedWeaponSlotRuntime updated);
+            if (slotIndex == 0) _slot0 = updated;
+            else _slot1 = updated;
+            RebuildEffectiveWeaponStats();
+
+            if (updated.HasWeapon && updated.IsFirearm)
             {
-                HasFirearm = loadout.HasFirearm;
-                string newAmmoId = !string.IsNullOrWhiteSpace(loadout.AmmoItemId) ? loadout.AmmoItemId : "ammo_9mm";
-                if (HasFirearm && catalog.TryGetWeapon(loadout.FirearmWeaponId, out WeaponDefinition firearmDef))
-                {
-                    _weaponCatalog = catalog;
-                    _firearmFromCatalog = true;
-                    _baseFirearmStats = catalog.BuildWeaponStatsSnapshot(firearmDef.WeaponId, loadout.FirearmAttachments);
-                    _firearmDisplayName = firearmDef.DisplayName;
-                    if (!string.IsNullOrWhiteSpace(firearmDef.AmmoItemId))
-                    {
-                        newAmmoId = firearmDef.AmmoItemId;
-                    }
-                }
-                else
-                {
-                    _firearmFromCatalog = false;
-                    _baseFirearmStats = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Firearm, loadout.FirearmAttachments);
-                    _firearmDisplayName = Config.FirearmDisplayName;
-                }
-
-                RebuildEffectiveWeaponStats();
-
-                int totalAmmoForCaliber = HasFirearm ? Math.Max(0, loadout.CarriedItems.GetCount(newAmmoId)) : 0;
-                _activeFireMode = _firearmStats.DefaultFireMode;
-                _burstShotsRemaining = 0;
-                _currentSpreadBloomDegrees = 0f;
-                if (HasFirearm)
-                {
-                    AmmoInMagazine = Math.Min(Math.Max(1, _firearmStats.MagazineCapacity), totalAmmoForCaliber);
-                    AmmoInReserve = totalAmmoForCaliber - AmmoInMagazine;
-                }
-                else
-                {
-                    AmmoInMagazine = 0;
-                    AmmoInReserve = 0;
-                }
-
-                if (switchToSwappedSlot && HasFirearm)
-                {
-                    ActiveSlot = ActiveWeaponSlot.Firearm;
-                }
+                int bpTotal = loadout.BackpackGrid.GetCount(updated.EffectiveStats.AmmoItemId);
+                int otherMag = GetOtherFirearmMagAmmo(slotIndex, updated.EffectiveStats.AmmoItemId);
+                int loaded = Math.Min(Math.Max(1, updated.EffectiveStats.MagazineCapacity), Math.Max(0, bpTotal - otherMag));
+                if (slotIndex == 0) _slot0.AmmoInMagazine = loaded;
+                else _slot1.AmmoInMagazine = loaded;
             }
+
+            if (switchToSwappedSlot)
+            {
+                ActiveSlotIndex = updated.HasWeapon ? slotIndex : 2;
+            }
+
+            LoadActiveSlotIntoView(recomputeReserveFromLoadout: true);
         }
 
         /// <summary>
@@ -804,6 +1137,20 @@ namespace ZSE.Core.Simulation
             }
 
             RebuildEffectiveWeaponStats();
+            if (ActiveSlotIndex == 0 && _slot0.HasWeapon && _slot0.IsFirearm)
+            {
+                _slot0.BaseStats = _baseFirearmStats;
+                _slot0.EffectiveStats = _firearmStats;
+                _slot0.FromCatalog = _firearmFromCatalog;
+                _slot0.DisplayName = _firearmDisplayName;
+            }
+            else if (ActiveSlotIndex == 1 && _slot1.HasWeapon && _slot1.IsFirearm)
+            {
+                _slot1.BaseStats = _baseFirearmStats;
+                _slot1.EffectiveStats = _firearmStats;
+                _slot1.FromCatalog = _firearmFromCatalog;
+                _slot1.DisplayName = _firearmDisplayName;
+            }
 
             int newMagCap = ActiveFirearmMagazineCapacity;
             WeaponAttachmentFlags newMagSlotFlag = catalog.GetMountedFlagInSlot(_baseFirearmStats.Attachments, WeaponModSlot.Magazine);
@@ -822,11 +1169,13 @@ namespace ZSE.Core.Simulation
                 AmmoInReserve += magOverflowRounds;
             }
 
+            SaveActiveSlotState();
+
             if (!string.IsNullOrWhiteSpace(ActiveAmmoItemId))
             {
                 if (magOverflowRounds > 0)
                 {
-                    loadout.EnsureBackpackAmmoAtLeast(ActiveAmmoItemId, TotalAmmo);
+                    loadout.EnsureBackpackAmmoAtLeast(ActiveAmmoItemId, GetTotalAmmoForCaliber(ActiveAmmoItemId));
                 }
 
                 SyncAmmoFromBackpackCount(loadout.BackpackGrid.GetCount(ActiveAmmoItemId));
@@ -835,6 +1184,11 @@ namespace ZSE.Core.Simulation
 
         public WeaponStatsSnapshot GetWeaponStatsSnapshot(ActiveWeaponSlot slot)
         {
+            if (slot == ActiveWeaponSlot.Unarmed)
+            {
+                return BuildUnarmedStatsSnapshot(ProgressionModifiers);
+            }
+
             return slot == ActiveWeaponSlot.Firearm ? _firearmStats : _meleeStats;
         }
 
@@ -896,6 +1250,19 @@ namespace ZSE.Core.Simulation
         private void RebuildEffectiveWeaponStats()
         {
             PlayerProgressionModifiers mods = ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
+
+            if (_slot0.HasWeapon)
+            {
+                _slot0.EffectiveStats = _slot0.FromCatalog && _weaponCatalog != null && !string.IsNullOrWhiteSpace(_slot0.BaseStats.WeaponId)
+                    ? _weaponCatalog.BuildWeaponStatsSnapshot(_slot0.BaseStats.WeaponId, _slot0.IsFirearm ? _slot0.BaseStats.Attachments : WeaponAttachmentFlags.None, mods)
+                    : ApplyWeaponClassModifiers(_slot0.BaseStats, mods);
+            }
+            if (_slot1.HasWeapon)
+            {
+                _slot1.EffectiveStats = _slot1.FromCatalog && _weaponCatalog != null && !string.IsNullOrWhiteSpace(_slot1.BaseStats.WeaponId)
+                    ? _weaponCatalog.BuildWeaponStatsSnapshot(_slot1.BaseStats.WeaponId, _slot1.IsFirearm ? _slot1.BaseStats.Attachments : WeaponAttachmentFlags.None, mods)
+                    : ApplyWeaponClassModifiers(_slot1.BaseStats, mods);
+            }
 
             if (_meleeFromCatalog && _weaponCatalog != null && !string.IsNullOrWhiteSpace(_baseMeleeStats.WeaponId))
             {
@@ -1029,6 +1396,75 @@ namespace ZSE.Core.Simulation
                 armorPenetrationBonus: baseStats.ArmorPenetrationBonus + wm.ArmorPenetrationBonus);
         }
 
+        public bool SwitchToLoadoutSlot(int slotIndex)
+        {
+            if (IsDead)
+            {
+                return false;
+            }
+
+            if (slotIndex == 2)
+            {
+                SaveActiveSlotState();
+                ActiveSlotIndex = 2;
+                ActiveSlot = ActiveWeaponSlot.Unarmed;
+                _burstShotsRemaining = 0;
+                CancelReload();
+                return true;
+            }
+
+            if (slotIndex != 0 && slotIndex != 1)
+            {
+                return false;
+            }
+
+            bool hasWeapon = slotIndex == 0 ? _slot0.HasWeapon : _slot1.HasWeapon;
+            if (!hasWeapon)
+            {
+                // Empty slot falls back cleanly to fists if player has no melee, or rejects cleanly
+                return false;
+            }
+
+            if (ActiveSlotIndex == slotIndex)
+            {
+                return true;
+            }
+
+            SaveActiveSlotState();
+            CancelReload();
+            _burstShotsRemaining = 0;
+            _currentSpreadBloomDegrees = 0f;
+            bool switchCaliber = (_slot0.HasWeapon && _slot0.IsFirearm && _slot1.HasWeapon && _slot1.IsFirearm) &&
+                                 !string.Equals(_slot0.EffectiveStats.AmmoItemId, _slot1.EffectiveStats.AmmoItemId, StringComparison.Ordinal);
+            ActiveSlotIndex = slotIndex;
+            LoadActiveSlotIntoView(recomputeReserveFromLoadout: switchCaliber);
+            return true;
+        }
+
+        public bool CycleWeaponSlot(int delta)
+        {
+            if (IsDead || delta == 0)
+            {
+                return false;
+            }
+
+            var available = new System.Collections.Generic.List<int>(3);
+            if (_slot0.HasWeapon) available.Add(0);
+            if (_slot1.HasWeapon) available.Add(1);
+            if (HasUnarmedFistsFallback || available.Count == 0) available.Add(2);
+
+            if (available.Count <= 1)
+            {
+                return SwitchToLoadoutSlot(available[0]);
+            }
+
+            int curIdx = available.IndexOf(ActiveSlotIndex);
+            if (curIdx < 0) curIdx = 0;
+            int step = delta > 0 ? 1 : -1;
+            int nextIdx = (curIdx + step + available.Count) % available.Count;
+            return SwitchToLoadoutSlot(available[nextIdx]);
+        }
+
         public bool SwitchWeapon(ActiveWeaponSlot targetSlot)
         {
             if (IsDead)
@@ -1036,35 +1472,29 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
+            if (targetSlot == ActiveWeaponSlot.Unarmed)
+            {
+                return SwitchToLoadoutSlot(2);
+            }
+
             if (targetSlot == ActiveWeaponSlot.Melee)
             {
-                ActiveSlot = HasMeleeWeapon ? ActiveWeaponSlot.Melee : ActiveWeaponSlot.Unarmed;
-                _burstShotsRemaining = 0;
-                CancelReload();
-                return true;
+                if (_slot0.HasWeapon && !_slot0.IsFirearm) return SwitchToLoadoutSlot(0);
+                if (_slot1.HasWeapon && !_slot1.IsFirearm) return SwitchToLoadoutSlot(1);
+                // Issue #199: Automatic fists fallback when no melee weapon is equipped in Slot 1/2!
+                return SwitchToLoadoutSlot(2);
             }
 
             if (targetSlot == ActiveWeaponSlot.Firearm)
             {
-                if (!HasFirearm)
-                {
-                    return false;
-                }
-
-                if (ActiveSlot != ActiveWeaponSlot.Firearm)
-                {
-                    CancelReload();
-                }
-
-                ActiveSlot = ActiveWeaponSlot.Firearm;
-                _burstShotsRemaining = 0;
-                return true;
+                if (ActiveSlotIndex == 0 && _slot0.HasWeapon && _slot0.IsFirearm) return true;
+                if (ActiveSlotIndex == 1 && _slot1.HasWeapon && _slot1.IsFirearm) return true;
+                if (_slot1.HasWeapon && _slot1.IsFirearm) return SwitchToLoadoutSlot(1);
+                if (_slot0.HasWeapon && _slot0.IsFirearm) return SwitchToLoadoutSlot(0);
+                return false;
             }
 
-            ActiveSlot = ActiveWeaponSlot.Unarmed;
-            _burstShotsRemaining = 0;
-            CancelReload();
-            return true;
+            return SwitchToLoadoutSlot(2);
         }
 
         public bool TryCycleFireMode()
@@ -1580,10 +2010,13 @@ namespace ZSE.Core.Simulation
                     pelletCount: _firearmStats.PelletCount);
             }
 
-            // Melee or Unarmed fallback -> uses Combat / Arm Stamina ONLY!
+            // Melee or Unarmed/Fists fallback -> uses Combat / Arm Stamina ONLY!
+            WeaponStatsSnapshot unarmedStats = ActiveSlot == ActiveWeaponSlot.Unarmed
+                ? BuildUnarmedStatsSnapshot(ProgressionModifiers)
+                : default;
             float effectiveMeleeStaminaCost = ActiveSlot == ActiveWeaponSlot.Melee
                 ? _meleeStats.ArmStaminaCost
-                : Config.MeleeStaminaCost * ProgressionModifiers.CombatArmStaminaCostMultiplier;
+                : unarmedStats.ArmStaminaCost;
             if (CurrentCombatStamina < effectiveMeleeStaminaCost)
             {
                 return FailedAttack(AttackFailureReason.InsufficientStamina);
@@ -1591,12 +2024,12 @@ namespace ZSE.Core.Simulation
 
             CurrentCombatStamina = Math.Max(0f, CurrentCombatStamina - effectiveMeleeStaminaCost);
             _combatStaminaRegenDelayRemaining = Config.CombatStaminaRegenDelaySeconds * ProgressionModifiers.ArmStaminaRegenDelayMultiplier;
-            AttackCooldownRemaining = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.CooldownSeconds : Config.MeleeCooldownSeconds;
+            AttackCooldownRemaining = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.CooldownSeconds : unarmedStats.CooldownSeconds;
 
-            int dmg = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.Damage : UnarmedFallbackDamage;
-            float range = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.RangeMeters : UnarmedFallbackRange;
-            float meleeNoiseRad = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.NoiseRadiusMeters : Config.MeleeNoiseRadiusMeters;
-            float meleeNoiseInt = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.NoiseIntensity : Config.MeleeNoiseIntensity;
+            int dmg = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.Damage : unarmedStats.Damage;
+            float range = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.RangeMeters : unarmedStats.RangeMeters;
+            float meleeNoiseRad = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.NoiseRadiusMeters : unarmedStats.NoiseRadiusMeters;
+            float meleeNoiseInt = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.NoiseIntensity : unarmedStats.NoiseIntensity;
 
             NoiseEvent meleeNoise = EmitNoise(
                 noiseBus,
@@ -1683,7 +2116,10 @@ namespace ZSE.Core.Simulation
         /// </summary>
         public void SyncAmmoFromBackpackCount(int backpackTotal)
         {
-            int clampedTotal = Math.Max(0, backpackTotal);
+            int otherMag = ActiveSlot == ActiveWeaponSlot.Firearm
+                ? GetOtherFirearmMagAmmo(ActiveSlotIndex, ActiveAmmoItemId)
+                : 0;
+            int clampedTotal = Math.Max(0, backpackTotal - otherMag);
             if (AmmoInMagazine > clampedTotal)
             {
                 AmmoInMagazine = clampedTotal;
@@ -1715,24 +2151,40 @@ namespace ZSE.Core.Simulation
             AmmoInReserve = Math.Max(0, ammoReserve);
 
             ActiveWeaponSlot resolvedSlot;
-            if (targetSlot == ActiveWeaponSlot.Firearm && HasFirearm)
+            if (targetSlot == ActiveWeaponSlot.Unarmed)
             {
+                ActiveSlotIndex = 2;
+                resolvedSlot = ActiveWeaponSlot.Unarmed;
+            }
+            else if (targetSlot == ActiveWeaponSlot.Firearm && HasFirearm)
+            {
+                if (ActiveSlotIndex != 0 && ActiveSlotIndex != 1 || !IsSlotFirearm(ActiveSlotIndex))
+                {
+                    ActiveSlotIndex = IsSlotFirearm(1) ? 1 : 0;
+                }
                 resolvedSlot = ActiveWeaponSlot.Firearm;
             }
             else if (targetSlot == ActiveWeaponSlot.Melee && HasMeleeWeapon)
             {
+                if (ActiveSlotIndex != 0 && ActiveSlotIndex != 1 || IsSlotFirearm(ActiveSlotIndex))
+                {
+                    ActiveSlotIndex = (_slot0.HasWeapon && !_slot0.IsFirearm) ? 0 : 1;
+                }
                 resolvedSlot = ActiveWeaponSlot.Melee;
             }
             else if (HasMeleeWeapon)
             {
+                ActiveSlotIndex = (_slot0.HasWeapon && !_slot0.IsFirearm) ? 0 : 1;
                 resolvedSlot = ActiveWeaponSlot.Melee;
             }
             else if (HasFirearm)
             {
+                ActiveSlotIndex = IsSlotFirearm(1) ? 1 : 0;
                 resolvedSlot = ActiveWeaponSlot.Firearm;
             }
             else
             {
+                ActiveSlotIndex = 2;
                 resolvedSlot = ActiveWeaponSlot.Unarmed;
             }
 

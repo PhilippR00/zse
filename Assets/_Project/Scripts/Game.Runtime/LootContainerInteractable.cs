@@ -15,8 +15,8 @@ namespace ZSE.Game.Runtime
         [SerializeField] private WeaponAttachmentFlags _attachments = WeaponAttachmentFlags.None;
         [SerializeField] private float _interactRangeMeters = 2.8f;
         [SerializeField] private Renderer _highlightRenderer;
-        [SerializeField] private Color _activeColor = new Color(0.85f, 0.64f, 0.15f, 1f);
-        [SerializeField] private Color _lootedColor = new Color(0.22f, 0.24f, 0.26f, 1f);
+        [SerializeField] private Color _activeColor = Color.white;
+        [SerializeField] private Color _lootedColor = new Color(0.35f, 0.37f, 0.39f, 1f);
 
         private MaterialPropertyBlock _propBlock;
         private readonly RaycastHit[] _losHits = new RaycastHit[32];

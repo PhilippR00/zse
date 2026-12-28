@@ -6,10 +6,14 @@
       "factionName": "ZIVIL-SANITÄTSDIENST",
       "specialty": "Gegenmittel · Feldmedizin · Proviant",
       "portraitKey": "medic",
-      "repLevel2VolumeCredits": 350,
-      "repLevel3VolumeCredits": 950,
+      "repLevel2VolumeCredits": 300,
+      "repLevel3VolumeCredits": 750,
+      "repLevel4VolumeCredits": 1400,
+      "repLevel5VolumeCredits": 2200,
       "repLevel2RequiredContracts": 1,
-      "repLevel3RequiredContracts": 3,
+      "repLevel3RequiredContracts": 2,
+      "repLevel4RequiredContracts": 4,
+      "repLevel5RequiredContracts": 6,
       "baseSellMultiplier": 0.55,
       "preferredSellMultiplier": 0.72,
       "repLevelSellBonus": 0.05,
@@ -44,13 +48,6 @@
           "requiredRepLevel": 1
         },
         {
-          "offerId": "medic_medkit",
-          "itemId": "loot_med_kit",
-          "bundleQuantity": 1,
-          "priceCredits": 115,
-          "requiredRepLevel": 2
-        },
-        {
           "offerId": "medic_supplies",
           "itemId": "loot_med_supplies",
           "bundleQuantity": 1,
@@ -58,18 +55,25 @@
           "requiredRepLevel": 2
         },
         {
+          "offerId": "medic_medkit",
+          "itemId": "loot_med_kit",
+          "bundleQuantity": 1,
+          "priceCredits": 115,
+          "requiredRepLevel": 3
+        },
+        {
           "offerId": "medic_antidote",
           "itemId": "med_antidote",
           "bundleQuantity": 1,
           "priceCredits": 290,
-          "requiredRepLevel": 3
+          "requiredRepLevel": 4
         },
         {
           "offerId": "medic_serum_bundle",
           "itemId": "med_antidote",
           "bundleQuantity": 2,
           "priceCredits": 420,
-          "requiredRepLevel": 3,
+          "requiredRepLevel": 5,
           "requiredCompletedContractId": "contract_medic_06"
         }
       ]
@@ -80,10 +84,14 @@
       "factionName": "FREIE WERKSTÄTTEN",
       "specialty": "Technik · Ersatzteile · Fahrzeug-Komponenten",
       "portraitKey": "tech",
-      "repLevel2VolumeCredits": 400,
-      "repLevel3VolumeCredits": 1050,
+      "repLevel2VolumeCredits": 350,
+      "repLevel3VolumeCredits": 850,
+      "repLevel4VolumeCredits": 1600,
+      "repLevel5VolumeCredits": 2500,
       "repLevel2RequiredContracts": 1,
-      "repLevel3RequiredContracts": 3,
+      "repLevel3RequiredContracts": 2,
+      "repLevel4RequiredContracts": 4,
+      "repLevel5RequiredContracts": 6,
       "baseSellMultiplier": 0.55,
       "preferredSellMultiplier": 0.74,
       "repLevelSellBonus": 0.05,
@@ -117,20 +125,6 @@
           "requiredRepLevel": 1
         },
         {
-          "offerId": "tech_pipe_wrench",
-          "itemId": "melee_pipe_wrench",
-          "bundleQuantity": 1,
-          "priceCredits": 175,
-          "requiredRepLevel": 1
-        },
-        {
-          "offerId": "tech_baseball_bat",
-          "itemId": "melee_baseball_bat",
-          "bundleQuantity": 1,
-          "priceCredits": 165,
-          "requiredRepLevel": 1
-        },
-        {
           "offerId": "tech_mod_taclight",
           "itemId": "mod_tactical_light",
           "bundleQuantity": 1,
@@ -138,38 +132,24 @@
           "requiredRepLevel": 1
         },
         {
-          "offerId": "tech_mod_quickmag",
-          "itemId": "mod_quick_mag",
+          "offerId": "tech_pipe_wrench",
+          "itemId": "melee_pipe_wrench",
           "bundleQuantity": 1,
-          "priceCredits": 260,
-          "requiredRepLevel": 1
+          "priceCredits": 175,
+          "requiredRepLevel": 2
         },
         {
-          "offerId": "tech_mod_lasersight",
-          "itemId": "mod_laser_sight",
+          "offerId": "tech_baseball_bat",
+          "itemId": "melee_baseball_bat",
           "bundleQuantity": 1,
-          "priceCredits": 320,
-          "requiredRepLevel": 1
+          "priceCredits": 165,
+          "requiredRepLevel": 2
         },
         {
           "offerId": "tech_electronics",
           "itemId": "loot_electronics",
           "bundleQuantity": 1,
           "priceCredits": 145,
-          "requiredRepLevel": 2
-        },
-        {
-          "offerId": "tech_mod_reddot",
-          "itemId": "mod_red_dot",
-          "bundleQuantity": 1,
-          "priceCredits": 290,
-          "requiredRepLevel": 2
-        },
-        {
-          "offerId": "tech_mod_vertgrip",
-          "itemId": "mod_vertical_grip",
-          "bundleQuantity": 1,
-          "priceCredits": 290,
           "requiredRepLevel": 2
         },
         {
@@ -180,13 +160,6 @@
           "requiredRepLevel": 2
         },
         {
-          "offerId": "tech_ammo_762_10",
-          "itemId": "ammo_762",
-          "bundleQuantity": 10,
-          "priceCredits": 195,
-          "requiredRepLevel": 2
-        },
-        {
           "offerId": "tech_fuel_canister",
           "itemId": "loot_fuel_canister",
           "bundleQuantity": 1,
@@ -194,32 +167,67 @@
           "requiredRepLevel": 2
         },
         {
-          "offerId": "tech_mod_suppressor",
-          "itemId": "mod_suppressor",
+          "offerId": "tech_mod_quickmag",
+          "itemId": "mod_quick_mag",
           "bundleQuantity": 1,
-          "priceCredits": 360,
+          "priceCredits": 260,
           "requiredRepLevel": 3
         },
         {
-          "offerId": "tech_sledgehammer",
-          "itemId": "melee_sledgehammer",
+          "offerId": "tech_mod_lasersight",
+          "itemId": "mod_laser_sight",
           "bundleQuantity": 1,
-          "priceCredits": 390,
+          "priceCredits": 320,
           "requiredRepLevel": 3
+        },
+        {
+          "offerId": "tech_ammo_762_10",
+          "itemId": "ammo_762",
+          "bundleQuantity": 10,
+          "priceCredits": 195,
+          "requiredRepLevel": 3
+        },
+        {
+          "offerId": "tech_mod_reddot",
+          "itemId": "mod_red_dot",
+          "bundleQuantity": 1,
+          "priceCredits": 290,
+          "requiredRepLevel": 4
+        },
+        {
+          "offerId": "tech_mod_vertgrip",
+          "itemId": "mod_vertical_grip",
+          "bundleQuantity": 1,
+          "priceCredits": 290,
+          "requiredRepLevel": 4
         },
         {
           "offerId": "tech_vehicle_parts",
           "itemId": "loot_vehicle_parts",
           "bundleQuantity": 1,
           "priceCredits": 420,
-          "requiredRepLevel": 3
+          "requiredRepLevel": 4
+        },
+        {
+          "offerId": "tech_mod_suppressor",
+          "itemId": "mod_suppressor",
+          "bundleQuantity": 1,
+          "priceCredits": 360,
+          "requiredRepLevel": 5
+        },
+        {
+          "offerId": "tech_sledgehammer",
+          "itemId": "melee_sledgehammer",
+          "bundleQuantity": 1,
+          "priceCredits": 390,
+          "requiredRepLevel": 5
         },
         {
           "offerId": "tech_fuel_bundle",
           "itemId": "loot_fuel_canister",
           "bundleQuantity": 2,
           "priceCredits": 480,
-          "requiredRepLevel": 3,
+          "requiredRepLevel": 5,
           "requiredCompletedContractId": "contract_tech_06"
         }
       ]
@@ -230,10 +238,14 @@
       "factionName": "ZIVILSCHUTZ-KOMMANDO",
       "specialty": "Waffen · Kaliber 9mm/12G/5.56/7.62/.308 · Mods",
       "portraitKey": "quartermaster",
-      "repLevel2VolumeCredits": 400,
-      "repLevel3VolumeCredits": 1100,
+      "repLevel2VolumeCredits": 350,
+      "repLevel3VolumeCredits": 850,
+      "repLevel4VolumeCredits": 1600,
+      "repLevel5VolumeCredits": 2600,
       "repLevel2RequiredContracts": 1,
-      "repLevel3RequiredContracts": 3,
+      "repLevel3RequiredContracts": 2,
+      "repLevel4RequiredContracts": 4,
+      "repLevel5RequiredContracts": 6,
       "baseSellMultiplier": 0.55,
       "preferredSellMultiplier": 0.70,
       "repLevelSellBonus": 0.05,
@@ -250,13 +262,6 @@
           "itemId": "ammo_9mm",
           "bundleQuantity": 12,
           "priceCredits": 80,
-          "requiredRepLevel": 1
-        },
-        {
-          "offerId": "qm_ammo_12g_8",
-          "itemId": "ammo_12g",
-          "bundleQuantity": 8,
-          "priceCredits": 115,
           "requiredRepLevel": 1
         },
         {
@@ -281,24 +286,10 @@
           "requiredRepLevel": 1
         },
         {
-          "offerId": "qm_baseball_bat",
-          "itemId": "melee_baseball_bat",
-          "bundleQuantity": 1,
-          "priceCredits": 160,
-          "requiredRepLevel": 1
-        },
-        {
           "offerId": "qm_food",
           "itemId": "loot_canned_food",
           "bundleQuantity": 1,
           "priceCredits": 65,
-          "requiredRepLevel": 1
-        },
-        {
-          "offerId": "qm_mod_muzzle_brake",
-          "itemId": "mod_muzzle_brake",
-          "bundleQuantity": 1,
-          "priceCredits": 295,
           "requiredRepLevel": 1
         },
         {
@@ -309,38 +300,17 @@
           "requiredRepLevel": 2
         },
         {
-          "offerId": "qm_machete",
-          "itemId": "melee_machete",
+          "offerId": "qm_baseball_bat",
+          "itemId": "melee_baseball_bat",
           "bundleQuantity": 1,
-          "priceCredits": 195,
+          "priceCredits": 160,
           "requiredRepLevel": 2
         },
         {
-          "offerId": "qm_fire_axe",
-          "itemId": "melee_fire_axe",
-          "bundleQuantity": 1,
-          "priceCredits": 240,
-          "requiredRepLevel": 2
-        },
-        {
-          "offerId": "qm_smg_9mm",
-          "itemId": "gun_smg_9mm",
-          "bundleQuantity": 1,
-          "priceCredits": 460,
-          "requiredRepLevel": 2
-        },
-        {
-          "offerId": "qm_shotgun_12g",
-          "itemId": "gun_shotgun_12g",
-          "bundleQuantity": 1,
-          "priceCredits": 520,
-          "requiredRepLevel": 2
-        },
-        {
-          "offerId": "qm_dmr_sks",
-          "itemId": "gun_dmr_sks",
-          "bundleQuantity": 1,
-          "priceCredits": 890,
+          "offerId": "qm_ammo_12g_8",
+          "itemId": "ammo_12g",
+          "bundleQuantity": 8,
+          "priceCredits": 115,
           "requiredRepLevel": 2
         },
         {
@@ -351,80 +321,52 @@
           "requiredRepLevel": 2
         },
         {
-          "offerId": "qm_ammo_556_12",
-          "itemId": "ammo_556",
-          "bundleQuantity": 12,
-          "priceCredits": 165,
+          "offerId": "qm_mod_muzzle_brake",
+          "itemId": "mod_muzzle_brake",
+          "bundleQuantity": 1,
+          "priceCredits": 295,
           "requiredRepLevel": 2
         },
         {
-          "offerId": "qm_ammo_762_10",
-          "itemId": "ammo_762",
-          "bundleQuantity": 10,
-          "priceCredits": 190,
-          "requiredRepLevel": 2
+          "offerId": "qm_machete",
+          "itemId": "melee_machete",
+          "bundleQuantity": 1,
+          "priceCredits": 195,
+          "requiredRepLevel": 3
+        },
+        {
+          "offerId": "qm_fire_axe",
+          "itemId": "melee_fire_axe",
+          "bundleQuantity": 1,
+          "priceCredits": 240,
+          "requiredRepLevel": 3
+        },
+        {
+          "offerId": "qm_smg_9mm",
+          "itemId": "gun_smg_9mm",
+          "bundleQuantity": 1,
+          "priceCredits": 460,
+          "requiredRepLevel": 3
+        },
+        {
+          "offerId": "qm_shotgun_12g",
+          "itemId": "gun_shotgun_12g",
+          "bundleQuantity": 1,
+          "priceCredits": 520,
+          "requiredRepLevel": 3
         },
         {
           "offerId": "qm_mod_extmag",
           "itemId": "mod_extended_mag",
           "bundleQuantity": 1,
           "priceCredits": 260,
-          "requiredRepLevel": 2
-        },
-        {
-          "offerId": "qm_mod_suppressor",
-          "itemId": "mod_suppressor",
-          "bundleQuantity": 1,
-          "priceCredits": 350,
-          "requiredRepLevel": 2
-        },
-        {
-          "offerId": "qm_mod_scope_3x",
-          "itemId": "mod_scope_3x",
-          "bundleQuantity": 1,
-          "priceCredits": 460,
-          "requiredRepLevel": 2
-        },
-        {
-          "offerId": "qm_mod_bipod",
-          "itemId": "mod_bipod",
-          "bundleQuantity": 1,
-          "priceCredits": 380,
-          "requiredRepLevel": 2
+          "requiredRepLevel": 3
         },
         {
           "offerId": "qm_mod_tactical_stock",
           "itemId": "mod_tactical_stock",
           "bundleQuantity": 1,
           "priceCredits": 355,
-          "requiredRepLevel": 2
-        },
-        {
-          "offerId": "qm_carbine_556",
-          "itemId": "gun_carbine_556",
-          "bundleQuantity": 1,
-          "priceCredits": 780,
-          "requiredRepLevel": 3
-        },
-        {
-          "offerId": "qm_sniper_308",
-          "itemId": "gun_sniper_308",
-          "bundleQuantity": 1,
-          "priceCredits": 1420,
-          "requiredRepLevel": 3
-        },
-        {
-          "offerId": "qm_ammo_308_10",
-          "itemId": "ammo_308",
-          "bundleQuantity": 10,
-          "priceCredits": 340,
-          "requiredRepLevel": 3
-        },
-        {
-          "offerId": "qm_mod_scope_6x",
-          "itemId": "mod_scope_6x",
-          "bundleQuantity": 1,
-          "priceCredits": 660,
           "requiredRepLevel": 3
         },
         {
@@ -435,18 +377,88 @@
           "requiredRepLevel": 3
         },
         {
+          "offerId": "qm_carbine_556",
+          "itemId": "gun_carbine_556",
+          "bundleQuantity": 1,
+          "priceCredits": 780,
+          "requiredRepLevel": 4
+        },
+        {
+          "offerId": "qm_dmr_sks",
+          "itemId": "gun_dmr_sks",
+          "bundleQuantity": 1,
+          "priceCredits": 890,
+          "requiredRepLevel": 4
+        },
+        {
+          "offerId": "qm_ammo_556_12",
+          "itemId": "ammo_556",
+          "bundleQuantity": 12,
+          "priceCredits": 165,
+          "requiredRepLevel": 4
+        },
+        {
+          "offerId": "qm_ammo_762_10",
+          "itemId": "ammo_762",
+          "bundleQuantity": 10,
+          "priceCredits": 190,
+          "requiredRepLevel": 4
+        },
+        {
+          "offerId": "qm_mod_suppressor",
+          "itemId": "mod_suppressor",
+          "bundleQuantity": 1,
+          "priceCredits": 350,
+          "requiredRepLevel": 4
+        },
+        {
+          "offerId": "qm_mod_scope_3x",
+          "itemId": "mod_scope_3x",
+          "bundleQuantity": 1,
+          "priceCredits": 460,
+          "requiredRepLevel": 4
+        },
+        {
+          "offerId": "qm_mod_bipod",
+          "itemId": "mod_bipod",
+          "bundleQuantity": 1,
+          "priceCredits": 380,
+          "requiredRepLevel": 4
+        },
+        {
           "offerId": "qm_antidote",
           "itemId": "med_antidote",
           "bundleQuantity": 1,
           "priceCredits": 300,
-          "requiredRepLevel": 3
+          "requiredRepLevel": 4
+        },
+        {
+          "offerId": "qm_sniper_308",
+          "itemId": "gun_sniper_308",
+          "bundleQuantity": 1,
+          "priceCredits": 1420,
+          "requiredRepLevel": 5
+        },
+        {
+          "offerId": "qm_ammo_308_10",
+          "itemId": "ammo_308",
+          "bundleQuantity": 10,
+          "priceCredits": 340,
+          "requiredRepLevel": 5
+        },
+        {
+          "offerId": "qm_mod_scope_6x",
+          "itemId": "mod_scope_6x",
+          "bundleQuantity": 1,
+          "priceCredits": 660,
+          "requiredRepLevel": 5
         },
         {
           "offerId": "qm_sniper_ammo_pack",
           "itemId": "ammo_308",
           "bundleQuantity": 20,
           "priceCredits": 520,
-          "requiredRepLevel": 3,
+          "requiredRepLevel": 5,
           "requiredCompletedContractId": "contract_qm_06"
         }
       ]

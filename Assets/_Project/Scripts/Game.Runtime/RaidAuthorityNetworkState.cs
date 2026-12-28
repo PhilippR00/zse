@@ -2974,7 +2974,9 @@ namespace ZSE.Game.Runtime
                 LifeState = (byte)hostLife,
                 BleedoutPct = EncodeBleedoutByte(hostParticipant, coopCfg),
                 RevivePct = hostParticipant != null ? EncodeNormalizedByte(hostParticipant.ReviveProgress01) : (byte)0,
-                WeaponIndex = combatState != null && combatState.ActiveSlot == ActiveWeaponSlot.Firearm ? (byte)1 : (byte)0,
+                WeaponIndex = combatState != null
+                    ? (combatState.ActiveSlot == ActiveWeaponSlot.Firearm ? (byte)1 : (combatState.ActiveSlot == ActiveWeaponSlot.Unarmed ? (byte)2 : (byte)0))
+                    : (byte)0,
                 AttachmentFlags = combatState != null ? (ushort)combatState.ActiveFirearmAttachments : (ushort)0,
                 MeleeWeaponId = combatState != null ? combatState.ActiveMeleeWeaponId : "melee_crowbar",
                 FirearmWeaponId = combatState != null ? combatState.ActiveFirearmWeaponId : "gun_pistol_9mm",
@@ -3318,7 +3320,9 @@ namespace ZSE.Game.Runtime
             PlayerCombatState combatState = combatBridge != null ? combatBridge.CombatState : null;
             string meleeId = combatState != null ? combatState.ActiveMeleeWeaponId : (loadout.MeleeWeaponId ?? "melee_crowbar");
             string firearmId = combatState != null ? combatState.ActiveFirearmWeaponId : (loadout.FirearmWeaponId ?? "gun_pistol_9mm");
-            byte weaponIdx = combatState != null ? (combatState.ActiveSlot == ActiveWeaponSlot.Firearm ? (byte)1 : (byte)0) : (hasFirearm ? (byte)1 : (byte)0);
+            byte weaponIdx = combatState != null
+                ? (combatState.ActiveSlot == ActiveWeaponSlot.Firearm ? (byte)1 : (combatState.ActiveSlot == ActiveWeaponSlot.Unarmed ? (byte)2 : (byte)0))
+                : (hasFirearm ? (byte)1 : (hasMelee ? (byte)0 : (byte)2));
             ushort attachments = combatState != null ? (ushort)combatState.ActiveFirearmAttachments : (ushort)loadout.FirearmAttachments;
             bool isAiming = combatBridge != null && combatBridge.IsAimingDownSights;
             byte actionEventSeq = combatBridge != null ? combatBridge.CurrentActionEventSeq : (byte)0;

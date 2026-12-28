@@ -2020,6 +2020,12 @@ namespace ZSE.Core.Simulation
             return true;
         }
 
+        public bool TryValidateAndConsumeUnarmedAttack(ulong clientId, double raidElapsedSeconds, PlayerProgressionModifiers mods = null)
+        {
+            WeaponStatsSnapshot unarmed = PlayerCombatState.BuildUnarmedStatsSnapshot(mods);
+            return TryValidateAndConsumeAttackCooldown(clientId, raidElapsedSeconds, unarmed, isFirearm: false);
+        }
+
         public bool UpdateWeaponState(
             ulong clientId,
             byte equippedWeaponIndex,

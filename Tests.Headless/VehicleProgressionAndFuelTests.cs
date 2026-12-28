@@ -250,7 +250,7 @@ namespace ZSE.Tests.Headless
             Assert.That(jDef.DisplayName, Is.EqualTo("Benzinkanister"));
             Assert.That(jDef.Category, Is.EqualTo(ItemCategory.Loot));
             Assert.That(jDef.ValueCredits, Is.EqualTo(180));
-            Assert.That(jDef.MaxStack, Is.EqualTo(2));
+            Assert.That(jDef.MaxStack, Is.EqualTo(ItemDefinition.UnlimitedMaxStack));
             Assert.That(jDef.GridWidth, Is.EqualTo(2));
             Assert.That(jDef.GridHeight, Is.EqualTo(2));
             Assert.That(jDef.WeightKg, Is.EqualTo(3.20f).Within(0.0001f));
@@ -467,9 +467,9 @@ namespace ZSE.Tests.Headless
             TraderOfferDefinition jPartsOffer = jTech.FindOffer("tech_vehicle_parts");
             TraderOfferDefinition dPartsOffer = dTech.FindOffer("tech_vehicle_parts");
             Assert.That(jPartsOffer.PriceCredits, Is.EqualTo(420));
-            Assert.That(jPartsOffer.RequiredRepLevel, Is.EqualTo(3));
+            Assert.That(jPartsOffer.RequiredRepLevel, Is.EqualTo(4));
             Assert.That(dPartsOffer.PriceCredits, Is.EqualTo(420));
-            Assert.That(dPartsOffer.RequiredRepLevel, Is.EqualTo(3));
+            Assert.That(dPartsOffer.RequiredRepLevel, Is.EqualTo(4));
 
             // Purchase blocked at Rep 1, allowed at Rep 2
             var profile = new PlayerProfileState(itemsCfg);

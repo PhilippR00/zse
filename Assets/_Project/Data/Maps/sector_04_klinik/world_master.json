@@ -813,6 +813,7 @@
         ]
       ],
       "borderFence": true,
+      "borderStyle": "chainlink",
       "accessRoadIds": [
         "r_klinikallee_ew",
         "r_klinik_ring_n"
@@ -930,7 +931,8 @@
           ],
           "widthMeters": 7.5
         }
-      ]
+      ],
+      "borderStyle": "low_wall"
     },
     {
       "id": "pz_helipad_apron",
@@ -970,6 +972,7 @@
         ]
       ],
       "borderFence": true,
+      "borderStyle": "chainlink",
       "accessRoadIds": [
         "r_helipad_zufahrt",
         "r_klinikallee_ew",
@@ -1065,7 +1068,8 @@
           ],
           "widthMeters": 7.5
         }
-      ]
+      ],
+      "borderStyle": "metal_wall"
     },
     {
       "id": "pz_spedition_nord",
@@ -1124,7 +1128,8 @@
           ],
           "widthMeters": 8.0
         }
-      ]
+      ],
+      "borderStyle": "metal_wall"
     },
     {
       "id": "pz_verwaltung_hof",
@@ -1184,7 +1189,8 @@
           ],
           "widthMeters": 7.0
         }
-      ]
+      ],
+      "borderStyle": "metal_mesh"
     }
   ],
   "archetypeBuildings": [
@@ -3796,8 +3802,8 @@
       "category": "survivor_camp",
       "name": "Überlebenden-Camp im Klinikpark Süd",
       "center": [
-        220,
-        144
+        286,
+        96
       ],
       "radiusMeters": 16.0
     },

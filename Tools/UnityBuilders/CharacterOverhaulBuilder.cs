@@ -37,6 +37,11 @@ public static class CharacterOverhaulBuilder
     private const string RaiderBreacherFbxPath = CharModelRoot + "/Char_Raider_Breacher.fbx";
     private const string RaiderMarksmanFbxPath = CharModelRoot + "/Char_Raider_Marksman.fbx";
     private const string RaiderLeaderFbxPath = CharModelRoot + "/Char_Raider_Leader.fbx";
+    private const string CrewMedicFbxPath = CharModelRoot + "/Char_Crew_Medic.fbx";
+    private const string CrewWeaponsFbxPath = CharModelRoot + "/Char_Crew_Weapons.fbx";
+    private const string CrewArmorFbxPath = CharModelRoot + "/Char_Crew_Armor.fbx";
+    private const string CrewCookFbxPath = CharModelRoot + "/Char_Crew_Cook.fbx";
+    private const string CrewMechanicFbxPath = CharModelRoot + "/Char_Crew_Mechanic.fbx";
 
     private const string SurvivorControllerPath = AnimRoot + "/AC_Survivor_Hub.controller";
     private const string SurvivorCoopControllerPath = AnimRoot + "/AC_Survivor_Coop.controller";
@@ -336,6 +341,145 @@ public static class CharacterOverhaulBuilder
         return BuildRaidersV3Roster();
     }
 
+    private struct CrewV3RoleSpec
+    {
+        public string RoleId;
+        public string ShortName;
+        public string FbxPath;
+        public string SeatAnchorName;
+        public string ObjectName;
+        public float OutfitGain;
+        public float SssStrength;
+    }
+
+    private static CrewV3RoleSpec[] GetCrewV3RoleSpecs()
+    {
+        return new[]
+        {
+            new CrewV3RoleSpec { RoleId = "crew_medic",    ShortName = "CrewMedic",    FbxPath = CrewMedicFbxPath,    SeatAnchorName = "Anchor_CrewSeat_Medic",    ObjectName = "CrewChar_Medic",    OutfitGain = 1.08f, SssStrength = 0.44f },
+            new CrewV3RoleSpec { RoleId = "crew_weapons",  ShortName = "CrewWeapons",  FbxPath = CrewWeaponsFbxPath,  SeatAnchorName = "Anchor_CrewSeat_Weapons",  ObjectName = "CrewChar_Weapons",  OutfitGain = 1.06f, SssStrength = 0.42f },
+            new CrewV3RoleSpec { RoleId = "crew_armor",    ShortName = "CrewArmor",    FbxPath = CrewArmorFbxPath,    SeatAnchorName = "Anchor_CrewSeat_Armor",    ObjectName = "CrewChar_Armor",    OutfitGain = 1.12f, SssStrength = 0.44f },
+            new CrewV3RoleSpec { RoleId = "crew_cook",     ShortName = "CrewCook",     FbxPath = CrewCookFbxPath,     SeatAnchorName = "Anchor_CrewSeat_Cook",     ObjectName = "CrewChar_Cook",     OutfitGain = 1.05f, SssStrength = 0.44f },
+            new CrewV3RoleSpec { RoleId = "crew_mechanic", ShortName = "CrewMechanic", FbxPath = CrewMechanicFbxPath, SeatAnchorName = "Anchor_CrewSeat_Mechanic", ObjectName = "CrewChar_Mechanic", OutfitGain = 1.12f, SssStrength = 0.40f },
+        };
+    }
+
+    /// <summary>
+    /// Configures all 5 Hub-Bunker v3 Crew Specialist characters (Issue #176):
+    /// textures (compressed RTX-3070 budget), ZSE/CharacterPBR Skin/Cloth/Hair materials,
+    /// translucent polycarbonate lens material, and valid Unity Humanoid FBX avatars.
+    /// </summary>
+    public static string BuildCrewV3Roster()
+    {
+        EnsureFolder(CharTexRoot);
+        EnsureFolder(CharMatRoot);
+
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+        ConfigureCharacterTextureImporters();
+        Dictionary<string, Material> crewMats = CreateOrUpdateCrewV3Materials();
+
+        CrewV3RoleSpec[] specs = GetCrewV3RoleSpecs();
+        var fbxPaths = new string[specs.Length];
+        var emptyClipFlags = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+        int configured = 0;
+        for (int i = 0; i < specs.Length; i++)
+        {
+            fbxPaths[i] = specs[i].FbxPath;
+            if (!File.Exists(specs[i].FbxPath))
+            {
+                Debug.LogWarning($"[BuildCrewV3Roster] Missing crew FBX '{specs[i].FbxPath}'. Run Tools/Blender/build_crew_characters.py first.");
+                continue;
+            }
+            ConfigureHumanoidCharacterFbx(specs[i].FbxPath, crewMats, emptyClipFlags);
+            configured++;
+        }
+
+        if (configured == specs.Length)
+        {
+            VerifyZeroPlasterNormalOnAssets(fbxPaths);
+        }
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        return $"BuildCrewV3Roster OK: {crewMats.Count} crew materials updated (0x plaster), {configured}/{specs.Length} Humanoid crew FBXs configured.";
+    }
+
+    private static Dictionary<string, Material> CreateOrUpdateCrewV3Materials()
+    {
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+        if (urpLit == null) throw new Exception("URP Lit shader not found.");
+        Shader charPbr = Shader.Find("ZSE/CharacterPBR");
+        if (charPbr == null) throw new Exception("ZSE/CharacterPBR shader not found.");
+
+        var dict = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
+        CrewV3RoleSpec[] specs = GetCrewV3RoleSpecs();
+        for (int i = 0; i < specs.Length; i++)
+        {
+            string s = specs[i].ShortName;
+            dict[$"Mat_Char_V3_{s}_Head"] = BuildCharV3Skin(
+                $"Mat_Char_V3_{s}_Head",
+                charPbr,
+                albedoTexName: $"T_Char_V3_{s}_Head_Albedo",
+                normalTexName: $"T_Char_V3_{s}_Head_Normal",
+                maskMapTexName: $"T_Char_V3_{s}_Head_MaskMap",
+                detailNormalTexName: "T_Char_Detail_SkinPores_Normal",
+                bumpScale: 0.44f,
+                occlusionStrength: 0.56f,
+                detailTiling: 24.0f,
+                detailBumpScale: 0.08f,
+                sssStrength: specs[i].SssStrength,
+                sssColor: new Color(0.86f, 0.34f, 0.21f, 1f));
+
+            dict[$"Mat_Char_V3_{s}_Outfit"] = BuildCharV3Cloth(
+                $"Mat_Char_V3_{s}_Outfit",
+                charPbr,
+                albedoTexName: $"T_Char_V3_{s}_Outfit_Albedo",
+                normalTexName: $"T_Char_V3_{s}_Outfit_Normal",
+                maskMapTexName: $"T_Char_V3_{s}_Outfit_MaskMap",
+                zoneMaskTexName: $"T_Char_V3_{s}_Outfit_ZoneMask",
+                detailNormalTexName: "T_Char_Detail_ClothWeave_Normal",
+                bumpScale: 0.88f,
+                occlusionStrength: 0.72f,
+                detailTiling: 36.0f,
+                detailBumpScale: 0.08f,
+                sheenStrength: 0.22f,
+                sheenColor: new Color(0.72f, 0.70f, 0.66f, 1f),
+                patchColor: Color.white,
+                albedoGain: specs[i].OutfitGain);
+
+            dict[$"Mat_Char_V3_{s}_Hair"] = BuildCharV3Hair(
+                $"Mat_Char_V3_{s}_Hair",
+                charPbr,
+                albedoTexName: $"T_Char_V3_{s}_Hair_Albedo",
+                cutoff: 0.26f,
+                hairSpecStrength: 0.16f,
+                hairRootShadow: 0.28f);
+        }
+
+        dict["Mat_Char_V3_Viktor_Eye"] = BuildCharLit(
+            "Mat_Char_V3_Viktor_Eye", urpLit, "T_Char_Eye_Viktor",
+            Color.white, metallic: 0.0f, smoothness: 0.92f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.0f);
+
+        Material glassMat = LoadOrCreateMaterial("Mat_Char_V3_CrewGlass", urpLit);
+        glassMat.SetColor("_BaseColor", new Color(0.78f, 0.86f, 0.90f, 0.36f));
+        glassMat.SetFloat("_Surface", 1.0f);
+        glassMat.SetFloat("_Blend", 0.0f);
+        glassMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        glassMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        glassMat.SetFloat("_ZWrite", 0.0f);
+        glassMat.SetFloat("_Metallic", 0.12f);
+        glassMat.SetFloat("_Smoothness", 0.92f);
+        glassMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        glassMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        EditorUtility.SetDirty(glassMat);
+        dict["Mat_Char_V3_CrewGlass"] = glassMat;
+
+        AssetDatabase.SaveAssets();
+        return dict;
+    }
+
     public static string BuildPhase2B()
     {
         string zombieResult = BuildZombiesV3Roster();
@@ -519,6 +663,7 @@ public static class CharacterOverhaulBuilder
                 fileName.EndsWith("_Normal", StringComparison.OrdinalIgnoreCase);
             bool isV3 = fileName.StartsWith("T_Char_V3_", StringComparison.OrdinalIgnoreCase);
             bool isV3Viktor = fileName.StartsWith("T_Char_V3_Viktor_", StringComparison.OrdinalIgnoreCase);
+            bool isV3Crew = fileName.StartsWith("T_Char_V3_Crew", StringComparison.OrdinalIgnoreCase);
             bool isV3HairAlbedo = isV3 && fileName.EndsWith("_Hair_Albedo", StringComparison.OrdinalIgnoreCase);
             bool isV3MaskMap = isV3 && fileName.EndsWith("_MaskMap", StringComparison.OrdinalIgnoreCase);
             bool isV3ZoneMask = isV3 && fileName.EndsWith("_ZoneMask", StringComparison.OrdinalIgnoreCase);
@@ -547,6 +692,25 @@ public static class CharacterOverhaulBuilder
                     v3MaxSize = isV3ZoneMask
                         ? 512
                         : ((isV3Albedo && !isV3HairAlbedo) ? 2048 : 1024);
+                }
+                else if (isV3Crew)
+                {
+                    // 5 Hub-Bunker Crew v3 budget (non-crew base = 60.83 MB, pool cap < 65.0 MB):
+                    // Head/Outfit Albedo 512 (BC1); Head/Outfit Normal, Outfit MaskMap & Hair Albedo 256;
+                    // Head MaskMap & ZoneMask 128 -> ~3.49 MB total for 5 crew (~64.32 MB pool).
+                    bool isV3HeadMaskMap = isV3MaskMap && fileName.EndsWith("_Head_MaskMap", StringComparison.OrdinalIgnoreCase);
+                    if (isV3HeadMaskMap || isV3ZoneMask)
+                    {
+                        v3MaxSize = 128;
+                    }
+                    else if (isV3Normal || isV3MaskMap || isV3HairAlbedo)
+                    {
+                        v3MaxSize = 256;
+                    }
+                    else
+                    {
+                        v3MaxSize = 512;
+                    }
                 }
                 else
                 {

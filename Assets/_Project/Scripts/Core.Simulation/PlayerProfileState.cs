@@ -8,13 +8,17 @@ namespace ZSE.Core.Simulation
     {
         public bool MeleeCleared { get; }
         public bool FirearmCleared { get; }
+        public bool Slot1Cleared { get; }
+        public bool Slot2Cleared { get; }
         public int ReturnedModsCount { get; }
-        public bool AnyCleared => MeleeCleared || FirearmCleared;
+        public bool AnyCleared => MeleeCleared || FirearmCleared || Slot1Cleared || Slot2Cleared;
 
-        public WeaponReconcileResult(bool meleeCleared, bool firearmCleared, int returnedModsCount)
+        public WeaponReconcileResult(bool meleeCleared, bool firearmCleared, int returnedModsCount, bool slot1Cleared = false, bool slot2Cleared = false)
         {
             MeleeCleared = meleeCleared;
             FirearmCleared = firearmCleared;
+            Slot1Cleared = slot1Cleared;
+            Slot2Cleared = slot2Cleared;
             ReturnedModsCount = Math.Max(0, returnedModsCount);
         }
     }
@@ -63,11 +67,72 @@ namespace ZSE.Core.Simulation
         public bool HasPackedHubLoadoutItems =>
             (LoadoutBackpackGrid != null && !LoadoutBackpackGrid.IsEmpty) ||
             (LoadoutSecureGrid != null && !LoadoutSecureGrid.IsEmpty);
-        public string SelectedMeleeWeaponId { get; private set; }
-        public string SelectedFirearmWeaponId { get; private set; }
-        public string SelectedAmmoItemId { get; private set; }
-        public WeaponAttachmentFlags EquippedFirearmAttachments { get; private set; }
-        private string _selectedFirearmInstanceId = string.Empty;
+        // Issue #199: General dual weapon slots (Slot 1 & Slot 2). Legacy Melee/Firearm properties stay synced for compatibility.
+        public string SelectedSlot1WeaponId { get; private set; }
+        public string SelectedSlot2WeaponId { get; private set; }
+        public string SelectedSlot1AmmoItemId { get; private set; }
+        public string SelectedSlot2AmmoItemId { get; private set; }
+        public WeaponAttachmentFlags EquippedSlot1Attachments { get; private set; }
+        public WeaponAttachmentFlags EquippedSlot2Attachments { get; private set; }
+        private string _selectedSlot1InstanceId = string.Empty;
+        private string _selectedSlot2InstanceId = string.Empty;
+
+        public string SelectedMeleeWeaponId
+        {
+            get
+            {
+                if (IsMeleeWeaponId(SelectedSlot1WeaponId)) return SelectedSlot1WeaponId;
+                if (IsMeleeWeaponId(SelectedSlot2WeaponId)) return SelectedSlot2WeaponId;
+                return string.Empty;
+            }
+        }
+
+        public string SelectedFirearmWeaponId
+        {
+            get
+            {
+                if (IsFirearmWeaponId(SelectedSlot2WeaponId)) return SelectedSlot2WeaponId;
+                if (IsFirearmWeaponId(SelectedSlot1WeaponId)) return SelectedSlot1WeaponId;
+                return string.Empty;
+            }
+        }
+
+        public string SelectedAmmoItemId
+        {
+            get
+            {
+                if (IsFirearmWeaponId(SelectedSlot2WeaponId)) return !string.IsNullOrWhiteSpace(SelectedSlot2AmmoItemId) ? SelectedSlot2AmmoItemId : _config.AmmoItemId;
+                if (IsFirearmWeaponId(SelectedSlot1WeaponId)) return !string.IsNullOrWhiteSpace(SelectedSlot1AmmoItemId) ? SelectedSlot1AmmoItemId : _config.AmmoItemId;
+                return _config.AmmoItemId;
+            }
+        }
+
+        public WeaponAttachmentFlags EquippedFirearmAttachments
+        {
+            get
+            {
+                if (IsFirearmWeaponId(SelectedSlot2WeaponId)) return EquippedSlot2Attachments;
+                if (IsFirearmWeaponId(SelectedSlot1WeaponId)) return EquippedSlot1Attachments;
+                return WeaponAttachmentFlags.None;
+            }
+        }
+
+        public bool HasAnyMeleeEquipped => IsMeleeWeaponId(SelectedSlot1WeaponId) || IsMeleeWeaponId(SelectedSlot2WeaponId);
+        public bool HasUnarmedFistsFallback => !HasAnyMeleeEquipped;
+
+        private bool IsMeleeWeaponId(string weaponId)
+        {
+            if (string.IsNullOrWhiteSpace(weaponId)) return false;
+            if (_config.TryGetItem(weaponId, out ItemDefinition def)) return def.Category == ItemCategory.MeleeWeapon;
+            return WeaponCatalogConfig.Default().TryGetWeapon(weaponId, out WeaponDefinition w) && w.Slot == ActiveWeaponSlot.Melee;
+        }
+
+        private bool IsFirearmWeaponId(string weaponId)
+        {
+            if (string.IsNullOrWhiteSpace(weaponId)) return false;
+            if (_config.TryGetItem(weaponId, out ItemDefinition def)) return def.Category == ItemCategory.Firearm;
+            return WeaponCatalogConfig.Default().TryGetWeapon(weaponId, out WeaponDefinition w) && w.Slot == ActiveWeaponSlot.Firearm;
+        }
 
         public PlayerProfileState(ItemsAndLoadoutsConfig config)
         {
@@ -81,19 +146,23 @@ namespace ZSE.Core.Simulation
             SecureGridWidth = config.SecureGridWidth;
             SecureGridHeight = config.SecureGridHeight;
             Stash = new InventoryContainer();
-            StashGrid = new InventoryGrid(config.StashGridWidth, config.StashGridHeight);
+            StashGrid = InventoryGrid.CreateUnlimitedList();
             LoadoutBackpackGrid = InventoryGrid.CreateUnlimitedList();
             LoadoutSecureGrid = InventoryGrid.CreateFixedEntryList(Math.Max(1, SecureContainerCapacity));
-            SelectedMeleeWeaponId = config.MeleeWeaponId;
-            SelectedFirearmWeaponId = config.FirearmWeaponId;
-            SelectedAmmoItemId = config.AmmoItemId;
-            EquippedFirearmAttachments = WeaponAttachmentFlags.None;
+            SelectedSlot1WeaponId = config.MeleeWeaponId ?? string.Empty;
+            SelectedSlot2WeaponId = config.FirearmWeaponId ?? string.Empty;
+            SelectedSlot1AmmoItemId = string.Empty;
+            SelectedSlot2AmmoItemId = config.AmmoItemId ?? "ammo_9mm";
+            EquippedSlot1Attachments = WeaponAttachmentFlags.None;
+            EquippedSlot2Attachments = WeaponAttachmentFlags.None;
 
             for (int i = 0; i < config.StartingStash.Count; i++)
             {
                 ItemStack stack = config.StartingStash[i];
                 AddToStash(stack.ItemId, stack.Quantity);
             }
+
+            SyncWeaponSlotInstanceIds();
         }
 
         public void AddToStash(string itemId, int quantity, WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
@@ -164,113 +233,169 @@ namespace ZSE.Core.Simulation
             VehicleUnlocked = unlocked;
         }
 
-        public void SetSelectedMeleeWeapon(string weaponId)
+        public string GetSelectedWeaponIdInSlot(int slotIndex)
         {
-            SelectedMeleeWeaponId = string.IsNullOrWhiteSpace(weaponId) ? string.Empty : weaponId.Trim();
+            return slotIndex == 0 ? (SelectedSlot1WeaponId ?? string.Empty) : (slotIndex == 1 ? (SelectedSlot2WeaponId ?? string.Empty) : string.Empty);
         }
 
-        public void ClearSelectedMeleeWeapon()
+        public string GetSelectedAmmoItemIdInSlot(int slotIndex)
         {
-            SelectedMeleeWeaponId = string.Empty;
+            return slotIndex == 0 ? (SelectedSlot1AmmoItemId ?? string.Empty) : (slotIndex == 1 ? (SelectedSlot2AmmoItemId ?? string.Empty) : string.Empty);
         }
 
-        public void SetSelectedFirearmWeapon(string weaponId, string ammoItemId = null)
+        public WeaponAttachmentFlags GetEquippedAttachmentsInSlot(int slotIndex)
         {
-            string prevId = SelectedFirearmWeaponId;
-            SelectedFirearmWeaponId = string.IsNullOrWhiteSpace(weaponId) ? string.Empty : weaponId.Trim();
-            if (!string.Equals(prevId, SelectedFirearmWeaponId, StringComparison.Ordinal))
+            return slotIndex == 0 ? EquippedSlot1Attachments : (slotIndex == 1 ? EquippedSlot2Attachments : WeaponAttachmentFlags.None);
+        }
+
+        public void SetSelectedWeaponInSlot(int slotIndex, string weaponId, string ammoItemId = null)
+        {
+            if (slotIndex != 0 && slotIndex != 1)
             {
-                _selectedFirearmInstanceId = string.Empty;
+                return;
             }
 
-            if (!string.IsNullOrWhiteSpace(ammoItemId))
+            string normalized = string.IsNullOrWhiteSpace(weaponId) ? string.Empty : weaponId.Trim();
+            string prevId = slotIndex == 0 ? SelectedSlot1WeaponId : SelectedSlot2WeaponId;
+            bool changed = !string.Equals(prevId, normalized, StringComparison.Ordinal);
+
+            string resolvedAmmo = string.Empty;
+            bool isFirearm = IsFirearmWeaponId(normalized);
+            if (isFirearm)
             {
-                SelectedAmmoItemId = ammoItemId.Trim();
-            }
-            else if (!string.IsNullOrEmpty(SelectedFirearmWeaponId) &&
-                     WeaponCatalogConfig.Default().TryGetWeapon(SelectedFirearmWeaponId, out WeaponDefinition def) &&
-                     !string.IsNullOrWhiteSpace(def.AmmoItemId))
-            {
-                SelectedAmmoItemId = def.AmmoItemId;
-            }
-            else if (string.IsNullOrWhiteSpace(SelectedAmmoItemId))
-            {
-                SelectedAmmoItemId = _config.AmmoItemId;
+                if (!string.IsNullOrWhiteSpace(ammoItemId))
+                {
+                    resolvedAmmo = ammoItemId.Trim();
+                }
+                else if (WeaponCatalogConfig.Default().TryGetWeapon(normalized, out WeaponDefinition def) &&
+                         !string.IsNullOrWhiteSpace(def.AmmoItemId))
+                {
+                    resolvedAmmo = def.AmmoItemId;
+                }
+                else
+                {
+                    resolvedAmmo = _config.AmmoItemId;
+                }
             }
 
-            // Issue #18: Synchronize EquippedFirearmAttachments with the newly selected weapon's own bound mods.
-            if (string.IsNullOrEmpty(SelectedFirearmWeaponId))
+            string otherInstId = slotIndex == 0 ? _selectedSlot2InstanceId : _selectedSlot1InstanceId;
+            string preferredInst = changed ? string.Empty : (slotIndex == 0 ? _selectedSlot1InstanceId : _selectedSlot2InstanceId);
+            string resolvedInstId = string.Empty;
+            WeaponAttachmentFlags resolvedMods = WeaponAttachmentFlags.None;
+
+            if (!string.IsNullOrEmpty(normalized))
             {
-                _selectedFirearmInstanceId = string.Empty;
-                EquippedFirearmAttachments = WeaponAttachmentFlags.None;
+                GridItemPlacement placement = FindDistinctWeaponPlacement(normalized, preferredInst, otherInstId);
+                if (placement != null)
+                {
+                    resolvedInstId = placement.InstanceId;
+                    resolvedMods = isFirearm ? placement.Attachments : WeaponAttachmentFlags.None;
+                }
+                else if (!changed && isFirearm)
+                {
+                    resolvedMods = slotIndex == 0 ? EquippedSlot1Attachments : EquippedSlot2Attachments;
+                }
+            }
+
+            if (slotIndex == 0)
+            {
+                SelectedSlot1WeaponId = normalized;
+                SelectedSlot1AmmoItemId = resolvedAmmo;
+                _selectedSlot1InstanceId = resolvedInstId;
+                EquippedSlot1Attachments = resolvedMods;
             }
             else
             {
-                GridItemPlacement placement = StashGrid.FindWeaponPlacement(SelectedFirearmWeaponId, _selectedFirearmInstanceId);
-                if (placement != null)
-                {
-                    _selectedFirearmInstanceId = placement.InstanceId;
-                    EquippedFirearmAttachments = placement.Attachments;
-                }
-                else if (!string.Equals(prevId, SelectedFirearmWeaponId, StringComparison.Ordinal))
-                {
-                    EquippedFirearmAttachments = WeaponAttachmentFlags.None;
-                }
+                SelectedSlot2WeaponId = normalized;
+                SelectedSlot2AmmoItemId = resolvedAmmo;
+                _selectedSlot2InstanceId = resolvedInstId;
+                EquippedSlot2Attachments = resolvedMods;
             }
         }
 
-        public void ClearSelectedFirearmWeapon()
+        public void ClearSelectedWeaponInSlot(int slotIndex)
         {
-            SelectedFirearmWeaponId = string.Empty;
-            _selectedFirearmInstanceId = string.Empty;
-            EquippedFirearmAttachments = WeaponAttachmentFlags.None;
-        }
-
-        public void SetEquippedFirearmAttachments(WeaponAttachmentFlags attachments)
-        {
-            EquippedFirearmAttachments = attachments;
-            if (!string.IsNullOrWhiteSpace(SelectedFirearmWeaponId))
+            if (slotIndex == 0)
             {
-                GridItemPlacement placement = StashGrid.FindWeaponPlacement(SelectedFirearmWeaponId, _selectedFirearmInstanceId);
+                SelectedSlot1WeaponId = string.Empty;
+                SelectedSlot1AmmoItemId = string.Empty;
+                _selectedSlot1InstanceId = string.Empty;
+                EquippedSlot1Attachments = WeaponAttachmentFlags.None;
+            }
+            else if (slotIndex == 1)
+            {
+                SelectedSlot2WeaponId = string.Empty;
+                SelectedSlot2AmmoItemId = string.Empty;
+                _selectedSlot2InstanceId = string.Empty;
+                EquippedSlot2Attachments = WeaponAttachmentFlags.None;
+            }
+        }
+
+        public void SetEquippedAttachmentsInSlot(int slotIndex, WeaponAttachmentFlags attachments)
+        {
+            if (slotIndex != 0 && slotIndex != 1)
+            {
+                return;
+            }
+
+            string weaponId = GetSelectedWeaponIdInSlot(slotIndex);
+            bool isFirearm = IsFirearmWeaponId(weaponId);
+            WeaponAttachmentFlags effective = isFirearm ? attachments : WeaponAttachmentFlags.None;
+            string currentInst = slotIndex == 0 ? _selectedSlot1InstanceId : _selectedSlot2InstanceId;
+            string otherInst = slotIndex == 0 ? _selectedSlot2InstanceId : _selectedSlot1InstanceId;
+
+            if (slotIndex == 0) EquippedSlot1Attachments = effective;
+            else EquippedSlot2Attachments = effective;
+
+            if (isFirearm && !string.IsNullOrWhiteSpace(weaponId))
+            {
+                GridItemPlacement placement = FindDistinctWeaponPlacement(weaponId, currentInst, otherInst);
                 if (placement != null)
                 {
-                    _selectedFirearmInstanceId = placement.InstanceId;
-                    placement.Attachments = attachments;
+                    if (slotIndex == 0) _selectedSlot1InstanceId = placement.InstanceId;
+                    else _selectedSlot2InstanceId = placement.InstanceId;
+                    placement.Attachments = effective;
                 }
             }
         }
 
-        /// <summary>
-        /// Issue #18: Takes the selected firearm placement out of Stash into an active raid,
-        /// returning the attachments bound to that specific weapon without altering other weapons in Stash.
-        /// </summary>
-        public bool TryTakeFirearmFromStashForRaid(string firearmWeaponId, out WeaponAttachmentFlags boundAttachments)
+        public bool TryTakeWeaponFromStashForRaidSlot(int slotIndex, string weaponId, out WeaponAttachmentFlags boundAttachments)
         {
             boundAttachments = WeaponAttachmentFlags.None;
-            if (string.IsNullOrWhiteSpace(firearmWeaponId))
+            if (string.IsNullOrWhiteSpace(weaponId))
             {
                 return false;
             }
 
-            string normalized = firearmWeaponId.Trim();
+            string normalized = weaponId.Trim();
             ReconcileStashGridWithLegacyContainer();
             if (Stash.GetCount(normalized) <= 0)
             {
                 return false;
             }
 
-            string preferredInst = string.Equals(normalized, SelectedFirearmWeaponId, StringComparison.Ordinal)
-                ? _selectedFirearmInstanceId
-                : null;
+            bool isFirearm = IsFirearmWeaponId(normalized);
+            string preferredInst = (slotIndex == 0 && string.Equals(normalized, SelectedSlot1WeaponId, StringComparison.Ordinal))
+                ? _selectedSlot1InstanceId
+                : ((slotIndex == 1 && string.Equals(normalized, SelectedSlot2WeaponId, StringComparison.Ordinal))
+                    ? _selectedSlot2InstanceId
+                    : null);
+            string otherInst = slotIndex == 0 ? _selectedSlot2InstanceId : (slotIndex == 1 ? _selectedSlot1InstanceId : null);
 
-            if (StashGrid.TryRemovePreferredWeaponInstance(normalized, preferredInst, out GridItemPlacement removed))
+            GridItemPlacement target = FindDistinctWeaponPlacement(normalized, preferredInst, otherInst);
+            if (target != null && StashGrid.TryRemoveInstance(target.InstanceId, 1, out GridItemPlacement removed))
             {
                 Stash.TryRemove(normalized, 1);
-                boundAttachments = removed.Attachments;
-                if (string.Equals(normalized, SelectedFirearmWeaponId, StringComparison.Ordinal))
+                boundAttachments = isFirearm ? removed.Attachments : WeaponAttachmentFlags.None;
+                if (slotIndex == 0 && string.Equals(normalized, SelectedSlot1WeaponId, StringComparison.Ordinal))
                 {
-                    _selectedFirearmInstanceId = string.Empty;
-                    EquippedFirearmAttachments = WeaponAttachmentFlags.None;
+                    _selectedSlot1InstanceId = string.Empty;
+                    EquippedSlot1Attachments = WeaponAttachmentFlags.None;
+                }
+                else if (slotIndex == 1 && string.Equals(normalized, SelectedSlot2WeaponId, StringComparison.Ordinal))
+                {
+                    _selectedSlot2InstanceId = string.Empty;
+                    EquippedSlot2Attachments = WeaponAttachmentFlags.None;
                 }
 
                 return true;
@@ -281,55 +406,42 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            if (string.Equals(normalized, SelectedFirearmWeaponId, StringComparison.Ordinal))
+            if (isFirearm)
             {
-                boundAttachments = EquippedFirearmAttachments;
-                _selectedFirearmInstanceId = string.Empty;
-                EquippedFirearmAttachments = WeaponAttachmentFlags.None;
+                if (slotIndex == 0 && string.Equals(normalized, SelectedSlot1WeaponId, StringComparison.Ordinal))
+                {
+                    boundAttachments = EquippedSlot1Attachments;
+                    _selectedSlot1InstanceId = string.Empty;
+                    EquippedSlot1Attachments = WeaponAttachmentFlags.None;
+                }
+                else if (slotIndex == 1 && string.Equals(normalized, SelectedSlot2WeaponId, StringComparison.Ordinal))
+                {
+                    boundAttachments = EquippedSlot2Attachments;
+                    _selectedSlot2InstanceId = string.Empty;
+                    EquippedSlot2Attachments = WeaponAttachmentFlags.None;
+                }
             }
 
             return true;
         }
 
-        public WeaponAttachmentFlags GetBoundAttachmentsForWeapon(string firearmWeaponId)
+        public string AddWeaponToStashAndSelectSlot(int slotIndex, string weaponId, WeaponAttachmentFlags attachments, string ammoItemId = null)
         {
-            if (string.IsNullOrWhiteSpace(firearmWeaponId))
-            {
-                return WeaponAttachmentFlags.None;
-            }
-
-            ReconcileStashGridWithLegacyContainer();
-            string preferredInst = string.Equals(firearmWeaponId.Trim(), SelectedFirearmWeaponId, StringComparison.Ordinal)
-                ? _selectedFirearmInstanceId
-                : null;
-            GridItemPlacement p = StashGrid.FindWeaponPlacement(firearmWeaponId, preferredInst);
-            return p != null ? p.Attachments : WeaponAttachmentFlags.None;
-        }
-
-        /// <summary>
-        /// Issue #1: Ensures no sold or lost weapon remains lingering in the Hub Einsatz-Loadout.
-        /// If the equipped firearm is no longer present in Stash, any mounted attachments are safely
-        /// returned to Stash before clearing the firearm slot so no mods are orphaned or lost.
-        /// </summary>
-        /// <summary>
-        /// Issue #60: Adds a returning firearm instance to Stash and selects that exact placement
-        /// without overwriting or duplicating attachments on other copies of the same weapon in Stash.
-        /// </summary>
-        public string AddWeaponToStashAndSelect(string weaponId, WeaponAttachmentFlags attachments, string ammoItemId = null)
-        {
-            if (string.IsNullOrWhiteSpace(weaponId))
+            if ((slotIndex != 0 && slotIndex != 1) || string.IsNullOrWhiteSpace(weaponId))
             {
                 return string.Empty;
             }
 
             string normalized = weaponId.Trim();
+            bool isFirearm = IsFirearmWeaponId(normalized);
+            WeaponAttachmentFlags storedAtt = isFirearm ? attachments : WeaponAttachmentFlags.None;
             var existingIds = new HashSet<string>(StashGrid.Placements.Count, StringComparer.Ordinal);
             for (int i = 0; i < StashGrid.Placements.Count; i++)
             {
                 existingIds.Add(StashGrid.Placements[i].InstanceId);
             }
 
-            AddToStash(normalized, 1, attachments);
+            AddToStash(normalized, 1, storedAtt);
 
             GridItemPlacement addedPlacement = null;
             for (int i = StashGrid.Placements.Count - 1; i >= 0; i--)
@@ -342,68 +454,263 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            SelectedFirearmWeaponId = normalized;
-            if (!string.IsNullOrWhiteSpace(ammoItemId))
+            string resolvedAmmo = string.Empty;
+            if (isFirearm)
             {
-                SelectedAmmoItemId = ammoItemId.Trim();
-            }
-            else if (WeaponCatalogConfig.Default().TryGetWeapon(normalized, out WeaponDefinition def) &&
-                     !string.IsNullOrWhiteSpace(def.AmmoItemId))
-            {
-                SelectedAmmoItemId = def.AmmoItemId;
-            }
-            else if (string.IsNullOrWhiteSpace(SelectedAmmoItemId))
-            {
-                SelectedAmmoItemId = _config.AmmoItemId;
-            }
-
-            if (addedPlacement != null)
-            {
-                _selectedFirearmInstanceId = addedPlacement.InstanceId;
-                EquippedFirearmAttachments = addedPlacement.Attachments;
-                return addedPlacement.InstanceId;
+                if (!string.IsNullOrWhiteSpace(ammoItemId))
+                {
+                    resolvedAmmo = ammoItemId.Trim();
+                }
+                else if (WeaponCatalogConfig.Default().TryGetWeapon(normalized, out WeaponDefinition def) &&
+                         !string.IsNullOrWhiteSpace(def.AmmoItemId))
+                {
+                    resolvedAmmo = def.AmmoItemId;
+                }
+                else
+                {
+                    resolvedAmmo = _config.AmmoItemId;
+                }
             }
 
-            _selectedFirearmInstanceId = string.Empty;
-            EquippedFirearmAttachments = WeaponAttachmentFlags.None;
-            return string.Empty;
+            if (slotIndex == 0)
+            {
+                SelectedSlot1WeaponId = normalized;
+                SelectedSlot1AmmoItemId = resolvedAmmo;
+                _selectedSlot1InstanceId = addedPlacement != null ? addedPlacement.InstanceId : string.Empty;
+                EquippedSlot1Attachments = addedPlacement != null ? addedPlacement.Attachments : storedAtt;
+            }
+            else
+            {
+                SelectedSlot2WeaponId = normalized;
+                SelectedSlot2AmmoItemId = resolvedAmmo;
+                _selectedSlot2InstanceId = addedPlacement != null ? addedPlacement.InstanceId : string.Empty;
+                EquippedSlot2Attachments = addedPlacement != null ? addedPlacement.Attachments : storedAtt;
+            }
+
+            return addedPlacement != null ? addedPlacement.InstanceId : string.Empty;
+        }
+
+        private int ResolveLegacyMeleeSlotIndex()
+        {
+            if (IsMeleeWeaponId(SelectedSlot1WeaponId)) return 0;
+            if (IsMeleeWeaponId(SelectedSlot2WeaponId)) return 1;
+            return 0;
+        }
+
+        private int ResolveLegacyFirearmSlotIndex()
+        {
+            if (IsFirearmWeaponId(SelectedSlot2WeaponId)) return 1;
+            if (IsFirearmWeaponId(SelectedSlot1WeaponId)) return 0;
+            return 1;
+        }
+
+        private GridItemPlacement FindDistinctWeaponPlacement(string weaponId, string preferredInstanceId, string excludeInstanceId)
+        {
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                return null;
+            }
+
+            string normalized = weaponId.Trim();
+            if (!string.IsNullOrWhiteSpace(preferredInstanceId) &&
+                !string.Equals(preferredInstanceId, excludeInstanceId, StringComparison.Ordinal))
+            {
+                GridItemPlacement exact = StashGrid.FindByInstanceId(preferredInstanceId);
+                if (exact != null && string.Equals(exact.ItemId, normalized, StringComparison.Ordinal))
+                {
+                    return exact;
+                }
+            }
+
+            GridItemPlacement firstMatch = null;
+            for (int i = 0; i < StashGrid.Placements.Count; i++)
+            {
+                GridItemPlacement p = StashGrid.Placements[i];
+                if (!string.Equals(p.ItemId, normalized, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(excludeInstanceId) &&
+                    string.Equals(p.InstanceId, excludeInstanceId, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (firstMatch == null)
+                {
+                    firstMatch = p;
+                }
+
+                if (p.Attachments != WeaponAttachmentFlags.None)
+                {
+                    return p;
+                }
+            }
+
+            return firstMatch;
+        }
+
+        private void SyncWeaponSlotInstanceIds()
+        {
+            if (!string.IsNullOrWhiteSpace(SelectedSlot1WeaponId))
+            {
+                GridItemPlacement p1 = FindDistinctWeaponPlacement(SelectedSlot1WeaponId, _selectedSlot1InstanceId, null);
+                _selectedSlot1InstanceId = p1 != null ? p1.InstanceId : string.Empty;
+                EquippedSlot1Attachments = (p1 != null && IsFirearmWeaponId(SelectedSlot1WeaponId)) ? p1.Attachments : WeaponAttachmentFlags.None;
+            }
+            else
+            {
+                _selectedSlot1InstanceId = string.Empty;
+                EquippedSlot1Attachments = WeaponAttachmentFlags.None;
+            }
+
+            if (!string.IsNullOrWhiteSpace(SelectedSlot2WeaponId))
+            {
+                GridItemPlacement p2 = FindDistinctWeaponPlacement(SelectedSlot2WeaponId, _selectedSlot2InstanceId, _selectedSlot1InstanceId);
+                _selectedSlot2InstanceId = p2 != null ? p2.InstanceId : string.Empty;
+                EquippedSlot2Attachments = (p2 != null && IsFirearmWeaponId(SelectedSlot2WeaponId)) ? p2.Attachments : WeaponAttachmentFlags.None;
+            }
+            else
+            {
+                _selectedSlot2InstanceId = string.Empty;
+                EquippedSlot2Attachments = WeaponAttachmentFlags.None;
+            }
+        }
+
+        public void SetSelectedMeleeWeapon(string weaponId)
+        {
+            int slot = string.IsNullOrWhiteSpace(weaponId) ? ResolveLegacyMeleeSlotIndex() : (IsMeleeWeaponId(SelectedSlot2WeaponId) && !IsMeleeWeaponId(SelectedSlot1WeaponId) ? 1 : 0);
+            SetSelectedWeaponInSlot(slot, weaponId);
+        }
+
+        public void ClearSelectedMeleeWeapon()
+        {
+            if (IsMeleeWeaponId(SelectedSlot1WeaponId)) ClearSelectedWeaponInSlot(0);
+            else if (IsMeleeWeaponId(SelectedSlot2WeaponId)) ClearSelectedWeaponInSlot(1);
+            else if (!IsFirearmWeaponId(SelectedSlot1WeaponId)) ClearSelectedWeaponInSlot(0);
+        }
+
+        public void SetSelectedFirearmWeapon(string weaponId, string ammoItemId = null)
+        {
+            int slot = string.IsNullOrWhiteSpace(weaponId) ? ResolveLegacyFirearmSlotIndex() : (IsFirearmWeaponId(SelectedSlot1WeaponId) && !IsFirearmWeaponId(SelectedSlot2WeaponId) ? 0 : 1);
+            SetSelectedWeaponInSlot(slot, weaponId, ammoItemId);
+        }
+
+        public void ClearSelectedFirearmWeapon()
+        {
+            if (IsFirearmWeaponId(SelectedSlot2WeaponId)) ClearSelectedWeaponInSlot(1);
+            else if (IsFirearmWeaponId(SelectedSlot1WeaponId)) ClearSelectedWeaponInSlot(0);
+            else if (!IsMeleeWeaponId(SelectedSlot2WeaponId)) ClearSelectedWeaponInSlot(1);
+        }
+
+        public void SetEquippedFirearmAttachments(WeaponAttachmentFlags attachments)
+        {
+            int slot = ResolveLegacyFirearmSlotIndex();
+            if (!IsFirearmWeaponId(GetSelectedWeaponIdInSlot(slot)))
+            {
+                return;
+            }
+
+            SetEquippedAttachmentsInSlot(slot, attachments);
+        }
+
+        /// <summary>
+        /// Issue #18: Takes the selected firearm placement out of Stash into an active raid,
+        /// returning the attachments bound to that specific weapon without altering other weapons in Stash.
+        /// </summary>
+        public bool TryTakeFirearmFromStashForRaid(string firearmWeaponId, out WeaponAttachmentFlags boundAttachments)
+        {
+            int slot = string.Equals(firearmWeaponId?.Trim(), SelectedSlot1WeaponId, StringComparison.Ordinal) && IsFirearmWeaponId(SelectedSlot1WeaponId)
+                ? 0
+                : 1;
+            return TryTakeWeaponFromStashForRaidSlot(slot, firearmWeaponId, out boundAttachments);
+        }
+
+        public WeaponAttachmentFlags GetBoundAttachmentsForWeapon(string firearmWeaponId)
+        {
+            if (string.IsNullOrWhiteSpace(firearmWeaponId))
+            {
+                return WeaponAttachmentFlags.None;
+            }
+
+            ReconcileStashGridWithLegacyContainer();
+            string trimmed = firearmWeaponId.Trim();
+            string preferredInst = string.Equals(trimmed, SelectedSlot2WeaponId, StringComparison.Ordinal)
+                ? _selectedSlot2InstanceId
+                : (string.Equals(trimmed, SelectedSlot1WeaponId, StringComparison.Ordinal) ? _selectedSlot1InstanceId : null);
+            GridItemPlacement p = StashGrid.FindWeaponPlacement(trimmed, preferredInst);
+            return p != null ? p.Attachments : WeaponAttachmentFlags.None;
+        }
+
+        /// <summary>
+        /// Issue #60: Adds a returning firearm instance to Stash and selects that exact placement
+        /// without overwriting or duplicating attachments on other copies of the same weapon in Stash.
+        /// </summary>
+        public string AddWeaponToStashAndSelect(string weaponId, WeaponAttachmentFlags attachments, string ammoItemId = null)
+        {
+            int slot = ResolveLegacyFirearmSlotIndex();
+            return AddWeaponToStashAndSelectSlot(slot, weaponId, attachments, ammoItemId);
         }
 
         public WeaponReconcileResult ReconcileEquippedWeaponsWithStash(WeaponCatalogConfig weaponCatalog = null)
         {
+            bool slot1Cleared = false;
+            bool slot2Cleared = false;
             bool meleeCleared = false;
             bool firearmCleared = false;
             int returnedMods = 0;
 
-            if (!string.IsNullOrWhiteSpace(SelectedMeleeWeaponId) &&
-                Stash.GetCount(SelectedMeleeWeaponId) <= 0)
-            {
-                SelectedMeleeWeaponId = string.Empty;
-                meleeCleared = true;
-            }
+            WeaponCatalogConfig catalog = null;
+            bool slot1WasMelee = IsMeleeWeaponId(SelectedSlot1WeaponId);
+            bool slot1WasFirearm = IsFirearmWeaponId(SelectedSlot1WeaponId);
+            bool slot2WasMelee = IsMeleeWeaponId(SelectedSlot2WeaponId);
+            bool slot2WasFirearm = IsFirearmWeaponId(SelectedSlot2WeaponId);
 
-            if (!string.IsNullOrWhiteSpace(SelectedFirearmWeaponId) &&
-                Stash.GetCount(SelectedFirearmWeaponId) <= 0)
+            int slot1Available = !string.IsNullOrWhiteSpace(SelectedSlot1WeaponId) ? Stash.GetCount(SelectedSlot1WeaponId) : 0;
+            if (!string.IsNullOrWhiteSpace(SelectedSlot1WeaponId) && slot1Available <= 0)
             {
-                if (EquippedFirearmAttachments != WeaponAttachmentFlags.None)
+                if (EquippedSlot1Attachments != WeaponAttachmentFlags.None)
                 {
-                    WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
-                    List<string> modIds = catalog.ExpandAttachmentItemIds(EquippedFirearmAttachments);
+                    catalog ??= weaponCatalog ?? WeaponCatalogConfig.Default();
+                    List<string> modIds = catalog.ExpandAttachmentItemIds(EquippedSlot1Attachments);
                     for (int i = 0; i < modIds.Count; i++)
                     {
                         AddToStash(modIds[i], 1);
                         returnedMods++;
                     }
-
-                    EquippedFirearmAttachments = WeaponAttachmentFlags.None;
                 }
 
-                SelectedFirearmWeaponId = string.Empty;
-                _selectedFirearmInstanceId = string.Empty;
-                firearmCleared = true;
+                ClearSelectedWeaponInSlot(0);
+                slot1Cleared = true;
+                if (slot1WasMelee) meleeCleared = true;
+                if (slot1WasFirearm) firearmCleared = true;
             }
 
-            return new WeaponReconcileResult(meleeCleared, firearmCleared, returnedMods);
+            bool sameWeaponInBothSlots = !string.IsNullOrWhiteSpace(SelectedSlot1WeaponId) &&
+                                         string.Equals(SelectedSlot1WeaponId, SelectedSlot2WeaponId, StringComparison.Ordinal);
+            int slot2MinRequired = sameWeaponInBothSlots ? 2 : 1;
+            if (!string.IsNullOrWhiteSpace(SelectedSlot2WeaponId) && Stash.GetCount(SelectedSlot2WeaponId) < slot2MinRequired)
+            {
+                if (EquippedSlot2Attachments != WeaponAttachmentFlags.None)
+                {
+                    catalog ??= weaponCatalog ?? WeaponCatalogConfig.Default();
+                    List<string> modIds = catalog.ExpandAttachmentItemIds(EquippedSlot2Attachments);
+                    for (int i = 0; i < modIds.Count; i++)
+                    {
+                        AddToStash(modIds[i], 1);
+                        returnedMods++;
+                    }
+                }
+
+                ClearSelectedWeaponInSlot(1);
+                slot2Cleared = true;
+                if (slot2WasMelee) meleeCleared = true;
+                if (slot2WasFirearm) firearmCleared = true;
+            }
+
+            SyncWeaponSlotInstanceIds();
+            return new WeaponReconcileResult(meleeCleared, firearmCleared, returnedMods, slot1Cleared, slot2Cleared);
         }
 
         /// <summary>
@@ -587,11 +894,48 @@ namespace ZSE.Core.Simulation
             out bool previousSwappedIntoGrid,
             out string messageDe)
         {
+            if (targetSlot != ActiveWeaponSlot.Melee && targetSlot != ActiveWeaponSlot.Firearm)
+            {
+                equippedWeaponId = string.Empty;
+                equippedAttachments = WeaponAttachmentFlags.None;
+                previousSwappedIntoGrid = false;
+                messageDe = "Ungültiger Waffenslot.";
+                return false;
+            }
+
+            int slotIndex = targetSlot == ActiveWeaponSlot.Melee ? ResolveLegacyMeleeSlotIndex() : ResolveLegacyFirearmSlotIndex();
+            return TryEquipLoadoutGridWeaponToSlot(
+                slotIndex,
+                loadoutInstanceId,
+                fromSecureContainer,
+                swapPreviousEquippedIntoGrid,
+                weaponCatalog,
+                out equippedWeaponId,
+                out equippedAttachments,
+                out previousSwappedIntoGrid,
+                out messageDe);
+        }
+
+        /// <summary>
+        /// Issue #199: Atomically equips ANY weapon (melee or firearm) from the Hub Loadout Backpack or Secure grid
+        /// into general weapon slot 0 (Slot 1) or 1 (Slot 2). Swaps the previous weapon back into the grid if desired.
+        /// </summary>
+        public bool TryEquipLoadoutGridWeaponToSlot(
+            int slotIndex,
+            string loadoutInstanceId,
+            bool fromSecureContainer,
+            bool swapPreviousEquippedIntoGrid,
+            WeaponCatalogConfig weaponCatalog,
+            out string equippedWeaponId,
+            out WeaponAttachmentFlags equippedAttachments,
+            out bool previousSwappedIntoGrid,
+            out string messageDe)
+        {
             equippedWeaponId = string.Empty;
             equippedAttachments = WeaponAttachmentFlags.None;
             previousSwappedIntoGrid = false;
 
-            if (targetSlot != ActiveWeaponSlot.Melee && targetSlot != ActiveWeaponSlot.Firearm)
+            if (slotIndex != 0 && slotIndex != 1)
             {
                 messageDe = "Ungültiger Waffenslot.";
                 return false;
@@ -608,40 +952,32 @@ namespace ZSE.Core.Simulation
             WeaponCatalogConfig wCfg = weaponCatalog ?? WeaponCatalogConfig.Default();
             if (!wCfg.TryGetWeapon(target.ItemId, out WeaponDefinition weaponDef))
             {
-                messageDe = targetSlot == ActiveWeaponSlot.Melee
-                    ? "Nur Nahkampfwaffen können in den Nahkampf-Slot gezogen werden."
-                    : "Nur Schusswaffen können in den Schusswaffen-Slot gezogen werden.";
+                messageDe = "Nur Nahkampf- oder Schusswaffen können in Waffenslot 1 oder 2 gelegt werden.";
                 return false;
             }
 
             string newDisplayName = _config.GetDisplayName(weaponDef.WeaponId);
-            if (weaponDef.Slot != targetSlot)
-            {
-                messageDe = targetSlot == ActiveWeaponSlot.Melee
-                    ? string.Format(CultureInfo.InvariantCulture, "{0} ist eine Schusswaffe und passt nicht in den Nahkampf-Slot.", newDisplayName)
-                    : string.Format(CultureInfo.InvariantCulture, "{0} ist eine Nahkampfwaffe und passt nicht in den Schusswaffen-Slot.", newDisplayName);
-                return false;
-            }
+            bool newIsFirearm = weaponDef.Slot == ActiveWeaponSlot.Firearm;
 
             ReconcileStashGridWithLegacyContainer();
 
-            string prevWeaponId = targetSlot == ActiveWeaponSlot.Melee ? SelectedMeleeWeaponId : SelectedFirearmWeaponId;
-            string prevFirearmInstId = _selectedFirearmInstanceId;
-            WeaponAttachmentFlags prevEquippedMods = EquippedFirearmAttachments;
-            bool isFirearmSlot = targetSlot == ActiveWeaponSlot.Firearm;
+            string prevWeaponId = GetSelectedWeaponIdInSlot(slotIndex);
+            string prevInstId = slotIndex == 0 ? _selectedSlot1InstanceId : _selectedSlot2InstanceId;
+            string otherInstId = slotIndex == 0 ? _selectedSlot2InstanceId : _selectedSlot1InstanceId;
+            WeaponAttachmentFlags prevEquippedMods = GetEquippedAttachmentsInSlot(slotIndex);
+            bool prevIsFirearm = IsFirearmWeaponId(prevWeaponId);
 
             bool hasPrevToSwap = swapPreviousEquippedIntoGrid &&
                                  !string.IsNullOrWhiteSpace(prevWeaponId) &&
                                  Stash.GetCount(prevWeaponId) > 0;
 
             GridItemPlacement prevPlacement = hasPrevToSwap
-                ? StashGrid.FindWeaponPlacement(prevWeaponId, isFirearmSlot ? prevFirearmInstId : null)
+                ? FindDistinctWeaponPlacement(prevWeaponId, prevInstId, otherInstId)
                 : null;
-            WeaponAttachmentFlags prevBoundMods = isFirearmSlot && prevPlacement != null
+            WeaponAttachmentFlags prevBoundMods = prevIsFirearm && prevPlacement != null
                 ? prevPlacement.Attachments
                 : WeaponAttachmentFlags.None;
 
-            // Snapshots guarantee lossless rollback of all 3 grids + legacy Stash + selection state.
             List<GridPlacementSaveData> stashSnap = StashGrid.ExportPlacements();
             List<GridPlacementSaveData> bpSnap = LoadoutBackpackGrid.ExportPlacements();
             List<GridPlacementSaveData> secSnap = LoadoutSecureGrid.ExportPlacements();
@@ -650,7 +986,7 @@ namespace ZSE.Core.Simulation
             int freedX = target.X;
             int freedY = target.Y;
             bool freedRot = target.IsRotated;
-            WeaponAttachmentFlags newBoundMods = isFirearmSlot ? target.Attachments : WeaponAttachmentFlags.None;
+            WeaponAttachmentFlags newBoundMods = newIsFirearm ? target.Attachments : WeaponAttachmentFlags.None;
 
             if (!srcGrid.TryRemoveInstance(loadoutInstanceId, 1, out _))
             {
@@ -658,7 +994,6 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            // Try swapping the previously equipped weapon into the freed loadout cells / list (preserving its bound mods).
             if (prevPlacement != null)
             {
                 string prevId = prevPlacement.ItemId;
@@ -713,27 +1048,25 @@ namespace ZSE.Core.Simulation
                     Stash.TryAdd(stashLegacySnap[i].ItemId, stashLegacySnap[i].Quantity);
                 }
 
-                SelectedMeleeWeaponId = targetSlot == ActiveWeaponSlot.Melee ? prevWeaponId : SelectedMeleeWeaponId;
-                SelectedFirearmWeaponId = isFirearmSlot ? prevWeaponId : SelectedFirearmWeaponId;
-                _selectedFirearmInstanceId = isFirearmSlot ? prevFirearmInstId : _selectedFirearmInstanceId;
-                EquippedFirearmAttachments = isFirearmSlot ? prevEquippedMods : EquippedFirearmAttachments;
+                if (slotIndex == 0)
+                {
+                    SelectedSlot1WeaponId = prevWeaponId;
+                    _selectedSlot1InstanceId = prevInstId;
+                    EquippedSlot1Attachments = prevEquippedMods;
+                }
+                else
+                {
+                    SelectedSlot2WeaponId = prevWeaponId;
+                    _selectedSlot2InstanceId = prevInstId;
+                    EquippedSlot2Attachments = prevEquippedMods;
+                }
                 previousSwappedIntoGrid = false;
                 messageDe = "Kein Platz im Lager für den Waffenwechsel.";
                 return false;
             }
 
-            if (isFirearmSlot)
-            {
-                AddWeaponToStashAndSelect(weaponDef.WeaponId, newBoundMods, weaponDef.AmmoItemId);
-                equippedAttachments = EquippedFirearmAttachments;
-            }
-            else
-            {
-                AddToStash(weaponDef.WeaponId, 1);
-                SetSelectedMeleeWeapon(weaponDef.WeaponId);
-                equippedAttachments = WeaponAttachmentFlags.None;
-            }
-
+            AddWeaponToStashAndSelectSlot(slotIndex, weaponDef.WeaponId, newBoundMods, newIsFirearm ? weaponDef.AmmoItemId : null);
+            equippedAttachments = GetEquippedAttachmentsInSlot(slotIndex);
             equippedWeaponId = weaponDef.WeaponId;
 
             if (previousSwappedIntoGrid)
@@ -741,7 +1074,8 @@ namespace ZSE.Core.Simulation
                 string prevName = _config.GetDisplayName(prevWeaponId);
                 messageDe = string.Format(
                     CultureInfo.InvariantCulture,
-                    "Ausgerüstet: {0} ({1} in den Rucksack gelegt).",
+                    "Slot {0}: {1} ({2} in den Rucksack gelegt).",
+                    slotIndex + 1,
                     newDisplayName,
                     prevName);
             }
@@ -750,13 +1084,14 @@ namespace ZSE.Core.Simulation
                 string prevName = _config.GetDisplayName(prevWeaponId);
                 messageDe = string.Format(
                     CultureInfo.InvariantCulture,
-                    "Ausgerüstet: {0} ({1} im Lager behalten).",
+                    "Slot {0}: {1} ({2} im Lager behalten).",
+                    slotIndex + 1,
                     newDisplayName,
                     prevName);
             }
             else
             {
-                messageDe = string.Format(CultureInfo.InvariantCulture, "{0} ausgerüstet.", newDisplayName);
+                messageDe = string.Format(CultureInfo.InvariantCulture, "Slot {0}: {1} ausgerüstet.", slotIndex + 1, newDisplayName);
             }
 
             return true;
@@ -992,11 +1327,18 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
+            if (grid.IsUnlimitedList)
+            {
+                return true;
+            }
+
             GridItemPlacement occupant = grid.GetItemAtCell(x, y);
-            if (occupant != null && string.Equals(occupant.ItemId, itemId, StringComparison.Ordinal))
+            if (occupant != null &&
+                string.Equals(occupant.ItemId, itemId, StringComparison.Ordinal) &&
+                occupant.Attachments == WeaponAttachmentFlags.None)
             {
                 int maxStack = _config.TryGetItem(itemId, out ItemDefinition def) ? def.MaxStack : 1;
-                if (occupant.Quantity + quantity <= maxStack)
+                if ((long)occupant.Quantity + quantity <= maxStack)
                 {
                     return true;
                 }
@@ -1019,11 +1361,19 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
+            if (grid.IsUnlimitedList)
+            {
+                return grid.TryAutoAdd(itemId, quantity, _config, attachments);
+            }
+
             GridItemPlacement occupant = grid.GetItemAtCell(x, y);
-            if (occupant != null && string.Equals(occupant.ItemId, itemId, StringComparison.Ordinal))
+            if (occupant != null &&
+                string.Equals(occupant.ItemId, itemId, StringComparison.Ordinal) &&
+                occupant.Attachments == WeaponAttachmentFlags.None &&
+                attachments == WeaponAttachmentFlags.None)
             {
                 int maxStack = _config.TryGetItem(itemId, out ItemDefinition def) ? def.MaxStack : 1;
-                if (occupant.Quantity + quantity <= maxStack)
+                if ((long)occupant.Quantity + quantity <= maxStack)
                 {
                     occupant.Quantity += quantity;
                     return true;
@@ -1652,17 +2002,7 @@ namespace ZSE.Core.Simulation
                 ? secureGridHeight.Value
                 : _config.SecureGridHeight;
 
-            int targetStashW = stashGridWidth.HasValue && stashGridWidth.Value >= 4
-                ? stashGridWidth.Value
-                : _config.StashGridWidth;
-            int targetStashH = stashGridHeight.HasValue && stashGridHeight.Value >= 4
-                ? stashGridHeight.Value
-                : _config.StashGridHeight;
-
-            if (StashGrid.Width != targetStashW || StashGrid.Height != targetStashH)
-            {
-                StashGrid = new InventoryGrid(targetStashW, targetStashH);
-            }
+            StashGrid = InventoryGrid.CreateUnlimitedList();
 
             LoadoutBackpackGrid = InventoryGrid.CreateUnlimitedList();
             LoadoutSecureGrid = InventoryGrid.CreateFixedEntryList(Math.Max(1, SecureContainerCapacity));
@@ -1692,10 +2032,14 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            SelectedMeleeWeaponId = _config.MeleeWeaponId;
-            SelectedFirearmWeaponId = _config.FirearmWeaponId;
-            SelectedAmmoItemId = _config.AmmoItemId;
-            EquippedFirearmAttachments = WeaponAttachmentFlags.None;
+            SelectedSlot1WeaponId = _config.MeleeWeaponId ?? string.Empty;
+            SelectedSlot2WeaponId = _config.FirearmWeaponId ?? string.Empty;
+            SelectedSlot1AmmoItemId = string.Empty;
+            SelectedSlot2AmmoItemId = _config.AmmoItemId ?? "ammo_9mm";
+            _selectedSlot1InstanceId = string.Empty;
+            _selectedSlot2InstanceId = string.Empty;
+            EquippedSlot1Attachments = WeaponAttachmentFlags.None;
+            EquippedSlot2Attachments = WeaponAttachmentFlags.None;
         }
 
         public void RestoreFromSave(ProfileSaveRecord record)
@@ -1909,12 +2253,20 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            SetSelectedMeleeWeapon(record.LastLoadout.MeleeWeaponId);
-            SetSelectedFirearmWeapon(record.LastLoadout.FirearmWeaponId, record.LastLoadout.AmmoItemId);
-            // Issue #18 / #60: Migrate legacy saves where mods were stored only on LastLoadout.FirearmAttachments
+            if (record.LastLoadout.HasExplicitDualSlots)
+            {
+                SetSelectedWeaponInSlot(0, record.LastLoadout.Slot1WeaponId, record.LastLoadout.Slot1AmmoItemId);
+                SetSelectedWeaponInSlot(1, record.LastLoadout.Slot2WeaponId, record.LastLoadout.Slot2AmmoItemId);
+            }
+            else
+            {
+                SetSelectedWeaponInSlot(0, record.LastLoadout.MeleeWeaponId);
+                SetSelectedWeaponInSlot(1, record.LastLoadout.FirearmWeaponId, record.LastLoadout.AmmoItemId);
+            }
+
+            // Issue #18 / #60 / #199: Migrate legacy saves where mods were stored only on LastLoadout.FirearmAttachments
             // ONLY when no placement in StashGridPlacements carries per-weapon attachments and the save is pre-v5
-            // or has no StashGridPlacements. Modern v5 saves store mods exclusively on StashGridPlacements,
-            // preventing stale LastLoadout.FirearmAttachments from resurrecting lost mods onto backup weapons.
+            // or has no StashGridPlacements.
             bool anyStashWeaponHasBoundMods = false;
             if (record.StashGridPlacements != null)
             {
@@ -1932,12 +2284,25 @@ namespace ZSE.Core.Simulation
                 !anyStashWeaponHasBoundMods &&
                 (record.SchemaVersion < 5 || record.StashGridPlacements == null || record.StashGridPlacements.Count == 0);
 
-            if (allowLegacyLoadoutModMigration &&
-                EquippedFirearmAttachments == WeaponAttachmentFlags.None &&
-                record.LastLoadout.FirearmAttachments != WeaponAttachmentFlags.None &&
-                !string.IsNullOrWhiteSpace(SelectedFirearmWeaponId))
+            if (allowLegacyLoadoutModMigration)
             {
-                SetEquippedFirearmAttachments(record.LastLoadout.FirearmAttachments);
+                if (record.LastLoadout.HasExplicitDualSlots)
+                {
+                    if (EquippedSlot1Attachments == WeaponAttachmentFlags.None && record.LastLoadout.Slot1Attachments != WeaponAttachmentFlags.None)
+                    {
+                        SetEquippedAttachmentsInSlot(0, record.LastLoadout.Slot1Attachments);
+                    }
+                    if (EquippedSlot2Attachments == WeaponAttachmentFlags.None && record.LastLoadout.Slot2Attachments != WeaponAttachmentFlags.None)
+                    {
+                        SetEquippedAttachmentsInSlot(1, record.LastLoadout.Slot2Attachments);
+                    }
+                }
+                else if (EquippedFirearmAttachments == WeaponAttachmentFlags.None &&
+                         record.LastLoadout.FirearmAttachments != WeaponAttachmentFlags.None &&
+                         !string.IsNullOrWhiteSpace(SelectedFirearmWeaponId))
+                {
+                    SetEquippedFirearmAttachments(record.LastLoadout.FirearmAttachments);
+                }
             }
             ReconcileEquippedWeaponsWithStash();
         }

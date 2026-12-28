@@ -41,6 +41,16 @@ public static class Milestone3FoundationBuilder
         return "Hub20 Pass 3 PBR materials configured & saved cleanly.";
     }
 
+    /// <summary>
+    /// Isolated Hub-Bunker rebuild entry point (no cross-file CharacterOverhaulBuilder call so
+    /// single-file script execution works cleanly). Run CharacterOverhaulBuilder.BuildCrewV3Roster()
+    /// first when crew assets changed, then BuildPhase2()/RebuildHubAndCrew().
+    /// </summary>
+    public static string RebuildHubAndCrew()
+    {
+        return BuildPhase2();
+    }
+
     public static string BuildPhase2()
     {
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
@@ -204,13 +214,20 @@ public static class Milestone3FoundationBuilder
 
             bool isHero1K = fileName.StartsWith("T_Hub20_WorkbenchBeech", StringComparison.OrdinalIgnoreCase)
                          || fileName.StartsWith("T_Hub20_BlastArmorSteel", StringComparison.OrdinalIgnoreCase)
-                         || fileName.StartsWith("T_Hub20_MonolithConcrete", StringComparison.OrdinalIgnoreCase);
+                         || fileName.StartsWith("T_Hub20_MonolithConcrete", StringComparison.OrdinalIgnoreCase)
+                         || fileName.StartsWith("T_Hub20_EpoxyFloor", StringComparison.OrdinalIgnoreCase)
+                         || fileName.StartsWith("T_Hub20_DadoWall", StringComparison.OrdinalIgnoreCase);
+
+            bool isDiegeticClamp = string.Equals(fileName, "T_Hub20_CrewBoard", StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(fileName, "T_Hub20_WovenRug_Albedo", StringComparison.OrdinalIgnoreCase);
 
             bool isNormal = fileName.EndsWith("_Normal", StringComparison.OrdinalIgnoreCase);
             bool isAux = fileName.EndsWith("_AO", StringComparison.OrdinalIgnoreCase)
                       || fileName.EndsWith("_MetallicSmoothness", StringComparison.OrdinalIgnoreCase);
 
-            int targetMax = isAux ? (isHero1K ? 512 : 256) : (isHero1K ? 1024 : 512);
+            int targetMax = isDiegeticClamp && fileName.StartsWith("T_Hub20_CrewBoard", StringComparison.OrdinalIgnoreCase)
+                ? 1024
+                : (isAux ? (isHero1K ? 512 : 256) : (isHero1K ? 1024 : 512));
             bool dirty = false;
 
             if (isNormal)
@@ -230,7 +247,8 @@ public static class Milestone3FoundationBuilder
             }
 
             if (!importer.mipmapEnabled) { importer.mipmapEnabled = true; dirty = true; }
-            if (importer.wrapMode != TextureWrapMode.Repeat) { importer.wrapMode = TextureWrapMode.Repeat; dirty = true; }
+            TextureWrapMode hubWrap = isDiegeticClamp ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            if (importer.wrapMode != hubWrap) { importer.wrapMode = hubWrap; dirty = true; }
             if (importer.anisoLevel != (isAux ? 2 : 8)) { importer.anisoLevel = isAux ? 2 : 8; dirty = true; }
             if (importer.textureCompression != TextureImporterCompression.Compressed) { importer.textureCompression = TextureImporterCompression.Compressed; dirty = true; }
             if (importer.maxTextureSize != targetMax) { importer.maxTextureSize = targetMax; dirty = true; }
@@ -421,6 +439,71 @@ public static class Milestone3FoundationBuilder
             "Mat_Hub20_BrassAccent", urpLit,
             new Color(0.74f, 0.60f, 0.32f, 1f), metallic: 0.86f, smoothness: 0.62f);
 
+        // Hub 2.0 Pass 4 — Expanded Lounge, Kitchenette & Bunker Architectural Realism Materials
+        dict["Mat_Hub20_EpoxyFloor"] = BuildTexturedLitAt(
+            "Mat_Hub20_EpoxyFloor", urpLit, Hub20TexRoot, "T_Hub20_EpoxyFloor",
+            new Color(0.92f, 0.94f, 0.96f, 1f), metallic: 0.04f, smoothness: 0.40f, bumpScale: 0.85f, new Vector2(1.0f, 1.0f));
+
+        dict["Mat_Hub20_DadoWall"] = BuildTexturedLitAt(
+            "Mat_Hub20_DadoWall", urpLit, Hub20TexRoot, "T_Hub20_DadoWall",
+            new Color(0.92f, 0.95f, 0.94f, 1f), metallic: 0.05f, smoothness: 0.36f, bumpScale: 0.80f, new Vector2(1.0f, 1.0f));
+
+        dict["Mat_Hub20_KitchenTile"] = BuildTexturedLitAt(
+            "Mat_Hub20_KitchenTile", urpLit, Hub20TexRoot, "T_Hub20_KitchenTile",
+            new Color(0.96f, 0.96f, 0.94f, 1f), metallic: 0.0f, smoothness: 0.66f, bumpScale: 0.90f, new Vector2(1.0f, 1.0f));
+
+        dict["Mat_Hub20_SpiralDuct"] = BuildTexturedLitAt(
+            "Mat_Hub20_SpiralDuct", urpLit, Hub20TexRoot, "T_Hub20_SpiralDuct",
+            new Color(0.94f, 0.96f, 0.98f, 1f), metallic: 0.78f, smoothness: 0.50f, bumpScale: 0.95f, new Vector2(1.0f, 1.0f));
+
+        dict["Mat_Hub20_CorrugatedShutter"] = BuildTexturedLitAt(
+            "Mat_Hub20_CorrugatedShutter", urpLit, Hub20TexRoot, "T_Hub20_CorrugatedShutter",
+            new Color(0.94f, 0.95f, 0.96f, 1f), metallic: 0.62f, smoothness: 0.44f, bumpScale: 1.0f, new Vector2(1.0f, 1.0f));
+
+        dict["Mat_Hub20_WovenRug"] = BuildTexturedLitAt(
+            "Mat_Hub20_WovenRug", urpLit, Hub20TexRoot, "T_Hub20_WovenRug",
+            new Color(0.95f, 0.94f, 0.92f, 1f), metallic: 0.0f, smoothness: 0.12f, bumpScale: 0.85f, new Vector2(1.0f, 1.0f));
+
+        dict["Mat_Hub20_HazardChevron"] = BuildTexturedLitAt(
+            "Mat_Hub20_HazardChevron", urpLit, Hub20TexRoot, "T_Hub20_HazardChevron",
+            new Color(0.95f, 0.94f, 0.90f, 1f), metallic: 0.18f, smoothness: 0.34f, bumpScale: 0.55f, new Vector2(1.0f, 1.0f));
+
+        dict["Mat_Hub20_CrewBoard"] = BuildDiegeticTextureMat(
+            "Mat_Hub20_CrewBoard", urpLit, AssetDatabase.LoadAssetAtPath<Texture2D>($"{Hub20TexRoot}/T_Hub20_CrewBoard.png"),
+            new Color(0.96f, 0.95f, 0.92f, 1f), smoothness: 0.14f, emissionMultiplier: 0.04f);
+
+        dict["Mat_Hub20_RationLabel"] = BuildDiegeticTextureMat(
+            "Mat_Hub20_RationLabel", urpLit, AssetDatabase.LoadAssetAtPath<Texture2D>($"{Hub20TexRoot}/T_Hub20_RationLabel.png"),
+            new Color(0.94f, 0.92f, 0.88f, 1f), smoothness: 0.24f, emissionMultiplier: 0.0f);
+
+        dict["Mat_Hub20_WaterPlastic"] = BuildSmoothSolidLit(
+            "Mat_Hub20_WaterPlastic", urpLit,
+            new Color(0.20f, 0.30f, 0.40f, 1f), metallic: 0.02f, smoothness: 0.42f);
+
+        dict["Mat_Hub20_CeramicCream"] = BuildSmoothSolidLit(
+            "Mat_Hub20_CeramicCream", urpLit,
+            new Color(0.82f, 0.79f, 0.72f, 1f), metallic: 0.0f, smoothness: 0.68f);
+
+        dict["Mat_Hub20_CastIron"] = BuildSmoothSolidLit(
+            "Mat_Hub20_CastIron", urpLit,
+            new Color(0.11f, 0.115f, 0.12f, 1f), metallic: 0.45f, smoothness: 0.28f);
+
+        dict["Mat_Hub20_ApplianceOlive"] = BuildTexturedLitAt(
+            "Mat_Hub20_ApplianceOlive", urpLit, Hub20TexRoot, "T_Hub20_LampEnamel",
+            new Color(0.76f, 0.82f, 0.74f, 1f), metallic: 0.26f, smoothness: 0.62f, bumpScale: 0.30f, new Vector2(1.2f, 1.2f));
+
+        // Merge Characters subfolder materials so RemapMaterials resolves Viktor + all 5 Crew Characters!
+        if (AssetDatabase.IsValidFolder(MatRoot + "/Characters"))
+        {
+            string[] charMatGuids = AssetDatabase.FindAssets("t:Material", new[] { MatRoot + "/Characters" });
+            foreach (string guid in charMatGuids)
+            {
+                string p = AssetDatabase.GUIDToAssetPath(guid);
+                Material cm = AssetDatabase.LoadAssetAtPath<Material>(p);
+                if (cm != null) dict[Path.GetFileNameWithoutExtension(p)] = cm;
+            }
+        }
+
         AssetDatabase.SaveAssets();
         return dict;
     }
@@ -588,12 +671,12 @@ public static class Milestone3FoundationBuilder
             mats,
             carPaintOverride: mats.TryGetValue("Mat_CarBodyOlive", out Material olivePaint) ? olivePaint : null);
 
-        // Crew Quarters v3 Furnishings (South-West Wing — BUG-039: CotWest removed so Kitchen & Mess Table have 0 overlaps!)
+        // Crew Quarters v3 Furnishings (Expanded South-West Lounge & Kitchen Wing — Issues #176 & #181!)
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_KitchenCounter_V3.fbx", "CrewProp_KitchenCounter", propsRoot.transform,
-            new Vector3(-1.68f, 0.0f, -5.06f), Quaternion.Euler(0f, 0f, 0f), mats,
+            new Vector3(-2.18f, 0.0f, -8.14f), Quaternion.Euler(0f, 0f, 0f), mats,
             isHubV3Prop: true, steelOverride: mats["Mat_Hub20_BrushedStainless"]);
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_SofaTable_V3.fbx", "CrewProp_Sofa", propsRoot.transform,
-            new Vector3(-1.42f, 0.0f, -3.10f), Quaternion.Euler(0f, -78f, 0f), mats, isHubV3Prop: true);
+            new Vector3(-6.98f, 0.0f, -4.55f), Quaternion.Euler(0f, 90f, 0f), mats, isHubV3Prop: true);
 
         // Armory & Personal Dossier v3 Props (BUG-037: zero overlap with DossierFrame or East Pilasters!)
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_LockerUnit_V3.fbx", "ArmoryProp_Lockers", propsRoot.transform,
@@ -603,13 +686,47 @@ public static class Milestone3FoundationBuilder
             new Vector3(-0.55f, 0.0f, 4.08f), Quaternion.Euler(0f, 180f, 0f), mats,
             isHubV3Prop: true, steelOverride: mats["Mat_Hub20_CabinetGrey"]);
 
-        // Atmospheric Supply Crates & Pallets (South & Garage Bay — clear of South curb & SUV!)
+        // Atmospheric Supply Crates & Pallets (South-East Comms Office & Garage Bay!)
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_PalletStack_V3.fbx", "BunkerProp_PalletSouth", propsRoot.transform,
-            new Vector3(0.55f, 0.0f, -4.82f), Quaternion.Euler(0f, 4f, 0f), mats, isHubV3Prop: true);
+            new Vector3(2.05f, 0.0f, -7.82f), Quaternion.Euler(0f, 4f, 0f), mats, isHubV3Prop: true);
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_CardboardBoxes_V3.fbx", "BunkerProp_BoxesSouth", propsRoot.transform,
-            new Vector3(2.05f, 0.0f, -4.85f), Quaternion.Euler(0f, -12f, 0f), mats, isHubV3Prop: true);
+            new Vector3(3.38f, 0.0f, -7.84f), Quaternion.Euler(0f, -12f, 0f), mats, isHubV3Prop: true);
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_PalletStack_V3.fbx", "GarageProp_PalletBack", propsRoot.transform,
             new Vector3(5.00f, 0.0f, 9.52f), Quaternion.Euler(0f, 90f, 0f), mats, isHubV3Prop: true);
+
+        // 4b. 5 Rigged v3 Crew Specialist Characters seated at Anchor_CrewSeat_* (Issue #176!)
+        var crewRootGo = new GameObject("CrewCharacters");
+        crewRootGo.transform.SetParent(envRoot.transform, false);
+        (string roleId, string objName, string fbxName, string seatAnchor)[] crewSpecs =
+        {
+            ("crew_medic",    "CrewChar_Medic",    "Char_Crew_Medic.fbx",    "Anchor_CrewSeat_Medic"),
+            ("crew_weapons",  "CrewChar_Weapons",  "Char_Crew_Weapons.fbx",  "Anchor_CrewSeat_Weapons"),
+            ("crew_armor",    "CrewChar_Armor",    "Char_Crew_Armor.fbx",    "Anchor_CrewSeat_Armor"),
+            ("crew_cook",     "CrewChar_Cook",     "Char_Crew_Cook.fbx",     "Anchor_CrewSeat_Cook"),
+            ("crew_mechanic", "CrewChar_Mechanic", "Char_Crew_Mechanic.fbx", "Anchor_CrewSeat_Mechanic"),
+        };
+        foreach (var (roleId, objName, fbxName, seatAnchorName) in crewSpecs)
+        {
+            GameObject cFbx = AssetDatabase.LoadAssetAtPath<GameObject>($"{CharModelRoot}/{fbxName}");
+            Transform seatAnchor = FindDescendantTransform(bunkerInst.transform, seatAnchorName);
+            if (cFbx == null || seatAnchor == null)
+            {
+                Debug.LogWarning($"[HubBunker20] Skipping crew character '{objName}' (fbx={cFbx != null}, anchor={seatAnchor != null}).");
+                continue;
+            }
+            GameObject cInst = (GameObject)PrefabUtility.InstantiatePrefab(cFbx, crewRootGo.transform);
+            cInst.name = objName;
+            cInst.transform.SetPositionAndRotation(seatAnchor.position, seatAnchor.rotation);
+            RemapMaterials(cInst, mats);
+            foreach (SkinnedMeshRenderer smr in cInst.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                smr.updateWhenOffscreen = true;
+            }
+            AttachCharacterLodGroupIfPresent(cInst);
+            ZseRenderingLayers.ApplyRendererLayerMask(cInst.transform, ZseRenderingLayers.CharacterMask);
+            HubBunkerLiveStageController.ApplySeatedPoseNow(cInst, roleId);
+            cInst.SetActive(false); // Runtime HubBunkerLiveStageController activates when recruited!
+        }
 
         // 4. Rigged Unity-Humanoid 5-Layer Survivor Hero ("Viktor")
         GameObject survivorFbx = AssetDatabase.LoadAssetAtPath<GameObject>(CharModelRoot + "/Char_Survivor_Hub.fbx");
@@ -675,9 +792,9 @@ public static class Milestone3FoundationBuilder
             "Light_CoolSlateRim",
             lightsRoot.transform,
             new Vector3(-0.95f, 2.15f, 1.85f),
-            new Color(0.62f, 0.76f, 0.96f, 1f),
-            intensity: 7.5f,
-            range: 6.8f);
+            new Color(0.68f, 0.78f, 0.92f, 1f),
+            intensity: 4.2f,
+            range: 6.4f);
 
         // 6b. Tactical Map Table Drafting Spot (casts crisp shadows from 3D pins onto T_SectorMap_Suburb!)
         Light mapTableSpot = CreateSpotLight(
@@ -761,19 +878,43 @@ public static class Milestone3FoundationBuilder
             intensity: 6.4f,
             range: 4.8f);
 
-        // 6g. South-West Crew Quarters Warm Mess Light + Undersupply Warning Light
+        // 6g. Expanded South-West Crew Lounge & Kitchen Warm Practicals + Undersupply Warning Light
         Light crewWarm = CreatePointLight(
             "Light_CrewQuartersWarm",
             lightsRoot.transform,
-            new Vector3(-3.35f, 2.38f, -3.75f),
-            new Color(1.0f, 0.86f, 0.66f, 1f),
-            intensity: 7.5f,
+            new Vector3(-3.25f, 2.48f, -5.55f),
+            new Color(1.0f, 0.87f, 0.68f, 1f),
+            intensity: 10.5f,
+            range: 8.8f);
+
+        CreatePointLight(
+            "Light_KitchenUnderGlow",
+            lightsRoot.transform,
+            new Vector3(-2.35f, 2.38f, -7.12f),
+            new Color(1.0f, 0.88f, 0.70f, 1f),
+            intensity: 8.0f,
+            range: 6.4f);
+
+        CreatePointLight(
+            "Light_LoungePantryFill",
+            lightsRoot.transform,
+            new Vector3(-5.85f, 2.25f, -6.95f),
+            new Color(0.98f, 0.88f, 0.74f, 1f),
+            intensity: 6.2f,
+            range: 6.0f);
+
+        CreatePointLight(
+            "Light_RadioOfficeFill",
+            lightsRoot.transform,
+            new Vector3(3.45f, 2.35f, -6.65f),
+            new Color(0.94f, 0.88f, 0.78f, 1f),
+            intensity: 5.5f,
             range: 6.2f);
 
         Light crewWarn = CreatePointLight(
             "Light_CrewUndersupplyWarn",
             lightsRoot.transform,
-            new Vector3(-4.15f, 2.30f, -4.80f),
+            new Vector3(-6.10f, 2.35f, -7.80f),
             ZseArtPalette.MedicalInfectionRed,
             intensity: 5.5f,
             range: 4.8f);
@@ -792,9 +933,12 @@ public static class Milestone3FoundationBuilder
             "Light_ArmoryAndDossierFill",
             lightsRoot.transform,
             new Vector3(0.05f, 2.12f, 2.35f),
-            new Color(0.95f, 0.89f, 0.78f, 1f),
-            intensity: 4.8f,
+            new Color(0.98f, 0.90f, 0.76f, 1f),
+            intensity: 5.2f,
             range: 5.4f);
+
+        // Apply Environment + Character + FP + Vehicle rendering layer mask across all Bunker lights!
+        ZseRenderingLayers.ConfigureAllWorldLightsInActiveScene(excludedFlashlight: null);
 
         // 7. Persistent ZseGameApp prefab instance
         InstantiatePrefabAt(ZseGameAppPrefabPath, "ZseGameApp", null, Vector3.zero, Quaternion.identity, Vector3.one);
@@ -895,8 +1039,8 @@ public static class Milestone3FoundationBuilder
         SetCameraPoseProp(ctrlSo, "_loadoutSurvivorPose",  new Vector3(0.00f, 1.24f, -3.15f), new Vector3(0.00f, 1.04f, 0.25f), 40f);
         // 4. Bunker Overview (Issue #10): Frames Viktor in the center of the main bunker hall instead of empty Garage shutter!
         SetCameraPoseProp(ctrlSo, "_bunkerOverviewPose",   new Vector3(-0.22f, 1.54f, -3.55f), new Vector3(0.00f, 1.12f, 0.25f), 42f);
-        // 5. Crew Quarters (Issue #14): Warm diagonal angle showing Mess Table + Chairs + Kitchenette Shelf + Pantry + Sofa edge!
-        SetCameraPoseProp(ctrlSo, "_crewQuartersPose",     new Vector3(-0.45f, 1.88f, -1.35f), new Vector3(-3.45f, 1.06f, -4.15f), 48f);
+        // 5. Crew Quarters (Issue #176): Frames all 5 seated crew chairs at the 3.44m oak mess table + Kitchenette (left) & Pantry/Corkboard (right)!
+        SetCameraPoseProp(ctrlSo, "_crewQuartersPose",     new Vector3(-2.05f, 1.82f, -1.45f), new Vector3(-3.25f, 0.68f, -5.65f), 46f);
         // 6. Traders Radio Desk: Shortwave Radio & 3 Pinned Portraits framed cleanly in OPEN LEFT 40% (UI on right 58%!)
         SetCameraPoseProp(ctrlSo, "_tradersRadioPose",     new Vector3(2.55f, 1.48f, -2.12f), new Vector3(3.38f, 1.24f, -4.55f), 42f);
         // 7. Crafting Workbench: Over-the-shoulder close-up of lit Gunsmith Mat, live Weapon & Gooseneck Lamp in OPEN RIGHT 55%!
@@ -1300,6 +1444,50 @@ public static class Milestone3FoundationBuilder
         inst.transform.rotation = rot;
         inst.transform.localScale = scale;
         return inst;
+    }
+
+    private static void AttachCharacterLodGroupIfPresent(GameObject charRoot)
+    {
+        if (charRoot == null) return;
+        Renderer[] allRends = charRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
+        var lod0 = new List<Renderer>();
+        var lod1 = new List<Renderer>();
+        var lod2 = new List<Renderer>();
+        for (int i = 0; i < allRends.Length; i++)
+        {
+            Renderer r = allRends[i];
+            if (r == null) continue;
+            string n = r.gameObject.name;
+            if (n.IndexOf("_LOD2", StringComparison.OrdinalIgnoreCase) >= 0) lod2.Add(r);
+            else if (n.IndexOf("_LOD1", StringComparison.OrdinalIgnoreCase) >= 0) lod1.Add(r);
+            else lod0.Add(r);
+        }
+
+        if (lod0.Count > 0 && lod1.Count > 0 && lod2.Count > 0)
+        {
+            LODGroup group = charRoot.GetComponent<LODGroup>() ?? charRoot.AddComponent<LODGroup>();
+            group.SetLODs(new[]
+            {
+                new LOD(0.32f, lod0.ToArray()),
+                new LOD(0.14f, lod1.ToArray()),
+                new LOD(0.03f, lod2.ToArray())
+            });
+            group.RecalculateBounds();
+        }
+    }
+
+    private static Transform FindDescendantTransform(Transform root, string targetName)
+    {
+        if (root == null || string.IsNullOrEmpty(targetName)) return null;
+        Transform[] all = root.GetComponentsInChildren<Transform>(includeInactive: true);
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (string.Equals(all[i].name, targetName, StringComparison.OrdinalIgnoreCase))
+            {
+                return all[i];
+            }
+        }
+        return null;
     }
 
     private static void EnsureFolder(string path)

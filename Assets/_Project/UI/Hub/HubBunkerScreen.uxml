@@ -317,7 +317,7 @@
                                 <ui:VisualElement name="slot-melee" class="paperdoll-slot paperdoll-slot-active paperdoll-slot-last">
                                     <ui:VisualElement class="slot-header-with-icon">
                                         <ui:VisualElement name="slot-melee-icon" class="slot-mini-icon" />
-                                        <ui:Label text="NAHKAMPF" class="slot-caption" />
+                                        <ui:Label text="SLOT 1" class="slot-caption" />
                                     </ui:VisualElement>
                                     <ui:Label name="slot-melee-value" text="Brechstange" class="slot-value" />
                                 </ui:VisualElement>
@@ -334,7 +334,7 @@
                                 <ui:VisualElement name="slot-firearm" class="paperdoll-slot paperdoll-slot-active paperdoll-slot-last">
                                     <ui:VisualElement class="slot-header-with-icon">
                                         <ui:VisualElement name="slot-firearm-icon" class="slot-mini-icon" />
-                                        <ui:Label text="SCHUSSWAFFE" class="slot-caption" />
+                                        <ui:Label text="SLOT 2" class="slot-caption" />
                                     </ui:VisualElement>
                                     <ui:Label name="slot-firearm-value" text="9mm Pistole" class="slot-value" />
                                 </ui:VisualElement>
@@ -401,9 +401,8 @@
                                         <ui:Label name="loadout-melee-empty-glyph" text="+" class="loadout-slot-empty-glyph hidden" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                     <ui:VisualElement class="control-label-stack" picking-mode="Ignore">
-                                        <ui:Label name="loadout-melee-slot-caption" text="NAHKAMPF-SLOT" class="loadout-slot-caption" picking-mode="Ignore" />
+                                        <ui:Label name="loadout-melee-slot-caption" text="WAFFEN-SLOT 1" class="loadout-slot-caption" picking-mode="Ignore" />
                                         <ui:Label name="loadout-melee-title" text="Brechstange" class="control-title" picking-mode="Ignore" />
-                                        <ui:Label name="loadout-melee-sub" text="Nahkampf · 34 DMG · 3 m" class="control-sub" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                     <ui:VisualElement class="loadout-slot-actions">
                                         <ui:Label name="loadout-melee-status-pill" text="AUSGERÜSTET" class="micro-pill micro-pill-moss loadout-slot-status-pill" picking-mode="Ignore" />
@@ -416,15 +415,16 @@
                                         <ui:Label name="loadout-firearm-empty-glyph" text="+" class="loadout-slot-empty-glyph hidden" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                     <ui:VisualElement class="control-label-stack" picking-mode="Ignore">
-                                        <ui:Label name="loadout-firearm-slot-caption" text="SCHUSSWAFFEN-SLOT" class="loadout-slot-caption" picking-mode="Ignore" />
+                                        <ui:Label name="loadout-firearm-slot-caption" text="WAFFEN-SLOT 2" class="loadout-slot-caption" picking-mode="Ignore" />
                                         <ui:Label name="loadout-firearm-title" text="9mm Pistole" class="control-title" picking-mode="Ignore" />
-                                        <ui:Label name="loadout-firearm-sub" text="Kaliber 9mm · 12 Schuss · 44 m" class="control-sub" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                     <ui:VisualElement class="loadout-slot-actions">
                                         <ui:Label name="loadout-firearm-status-pill" text="AUSGERÜSTET" class="micro-pill micro-pill-moss loadout-slot-status-pill" picking-mode="Ignore" />
                                         <ui:Button name="loadout-firearm-unequip-button" text="×" tooltip="Waffe ablegen (verbleibt im Lager)" class="ghost-button loadout-slot-unequip-btn" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
+
+                                <ui:Label name="loadout-fists-auto-badge" text="Fäuste [3] automatisch aktiv" class="loadout-fists-auto-badge hidden" picking-mode="Ignore" />
 
                                 <!-- Interactive Weight-Based Backpack List & 3-Slot Secure Container (vertical stack) -->
                                 <ui:VisualElement name="hub-loadout-pack-header" class="hub-loadout-pack-header">
@@ -473,7 +473,6 @@
                                             <ui:Label name="hub-secure-cells-value" text="0 / 3 ITEMS" class="capacity-value" />
                                         </ui:VisualElement>
                                         <ui:VisualElement name="hub-secure-list" class="hub-loadout-list hub-secure-list hub-drop-list" />
-                                        <ui:Label text="Max. 3 Einträge · Bleibt bei Tod erhalten" class="hub-list-micro-hint" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
 
@@ -488,13 +487,16 @@
                                         <ui:Button name="hub-tile-transfer-btn" text="↔ SECURE" class="ghost-button hub-tile-action-btn hub-tile-action-btn-last" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
-                                <ui:Label text="Tipp: Waffen aus Lager oder Rucksack oben in die Slots ziehen (×, Rausziehen oder Rechtsklick legt ab) · +1 / +½ / ALLE packen in BP / SEC · Strg+Drag halbiert · Rechtsklick legt ins Lager zurück." class="hub-pack-hint" />
 
                                 <!-- Interactive 6-Slot Firearm Modding + Live Stats & Ballistics -->
                                 <ui:VisualElement name="loadout-modding-panel" class="loadout-modding-panel">
                                     <ui:VisualElement class="loadout-mod-header">
                                         <ui:Label name="loadout-mod-header-title" text="WAFFEN-MODS · 9MM PISTOLE" class="section-eyebrow" />
                                         <ui:Label name="loadout-mod-badges-pill" text="SERIE" class="micro-pill" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement name="loadout-mod-slot-selector" class="filter-bar hidden">
+                                        <ui:Button name="loadout-mod-select-slot1" text="SLOT 1" class="filter-pill filter-pill-active" />
+                                        <ui:Button name="loadout-mod-select-slot2" text="SLOT 2" class="filter-pill filter-pill-last" />
                                     </ui:VisualElement>
 
                                     <ui:VisualElement name="loadout-weapon-stats-row" class="loadout-weapon-stats-row">
@@ -542,11 +544,6 @@
                                     <ui:VisualElement name="loadout-mod-slots-grid" class="loadout-mod-slots-grid" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
-
-                            <!-- Compact Hardcore Rule Strip -->
-                            <ui:VisualElement class="hardcore-callout hardcore-callout-compact">
-                                <ui:Label text="HARDCORE: Nur Stash, Secure Container &amp; XP bleiben bei Tod erhalten." class="hardcore-text" />
-                            </ui:VisualElement>
                         </ui:ScrollView>
 
                         <!-- Action Row (Issue #13: Only navigate to Sektorkarte; optional cross-link to Crafting) -->
@@ -583,14 +580,34 @@
                     <!-- Open 3D Stage Window for Live Garage Shutter, SUV, Workbench & Medbay! -->
                     <ui:VisualElement class="stage-open-spacer" picking-mode="Ignore" />
 
-                    <!-- Compact Floating Bottom Command Dock -->
-                    <ui:VisualElement class="bunker-bottom-dock glass-panel">
-                        <ui:VisualElement name="bunker-feedback-banner" class="econ-feedback-banner compact-feedback-banner">
-                            <ui:Label name="bunker-feedback-text" text="Baue Stationen über Spieler-Stufe (XP) ODER Material + Credits auf Stufe 1–3 aus." class="econ-feedback-text" />
+                    <!-- Compact Floating Bottom Command Dock (#175: minimalist on ÜBERSICHT, full details on station tab) -->
+                    <ui:VisualElement name="bunker-bottom-dock" class="bunker-bottom-dock bunker-bottom-dock-minimal glass-panel">
+                        <ui:VisualElement name="bunker-feedback-banner" class="econ-feedback-banner compact-feedback-banner hidden">
+                            <ui:Label name="bunker-feedback-text" text="" class="econ-feedback-text" />
                         </ui:VisualElement>
 
-                        <!-- Row 1: 3 Interactive Core Stations (Werkbank, Sanitätsstation, Garage) -->
-                        <ui:VisualElement class="card-grid-row bunker-core-row">
+                        <!-- Minimalist Overview Strip (shown only on ÜBERSICHT) -->
+                        <ui:VisualElement name="bunker-overview-strip" class="bunker-overview-strip">
+                            <ui:Button name="bunker-ov-workbench" class="bunker-ov-chip">
+                                <ui:Label text="WERKBANK" class="bunker-ov-label" picking-mode="Ignore" />
+                                <ui:Label name="bunker-ov-workbench-val" text="ST. 1 / 3" class="bunker-ov-val" picking-mode="Ignore" />
+                            </ui:Button>
+                            <ui:Button name="bunker-ov-medbay" class="bunker-ov-chip">
+                                <ui:Label text="SANITÄTSSTATION" class="bunker-ov-label" picking-mode="Ignore" />
+                                <ui:Label name="bunker-ov-medbay-val" text="ST. 1 / 3" class="bunker-ov-val" picking-mode="Ignore" />
+                            </ui:Button>
+                            <ui:Button name="bunker-ov-garage" class="bunker-ov-chip">
+                                <ui:Label text="GARAGE" class="bunker-ov-label" picking-mode="Ignore" />
+                                <ui:Label name="bunker-ov-garage-val" text="ST. 0 / 3" class="bunker-ov-val" picking-mode="Ignore" />
+                            </ui:Button>
+                            <ui:Button name="bunker-ov-vehicle" class="bunker-ov-chip bunker-ov-chip-last">
+                                <ui:Label text="FAHRZEUG" class="bunker-ov-label" picking-mode="Ignore" />
+                                <ui:Label name="bunker-ov-vehicle-val" text="NEIN" class="bunker-ov-val" picking-mode="Ignore" />
+                            </ui:Button>
+                        </ui:VisualElement>
+
+                        <!-- Row 1: Detailed Station Cards (shown only on focused station tab) -->
+                        <ui:VisualElement name="bunker-core-row" class="card-grid-row bunker-core-row hidden">
                             <!-- 1. Werkbank -->
                             <ui:VisualElement name="bunker-card-workbench" class="module-card module-card-active">
                                 <ui:VisualElement>
@@ -659,8 +676,11 @@
                             </ui:VisualElement>
                         </ui:VisualElement>
 
-                        <!-- Row 2: Dedicated Vehicle Assembly Panel (Full Width — 3 active stations only) -->
-                        <ui:VisualElement class="bunker-bottom-split">
+                        <!-- Tier breakdown list (St. 1 / 2 / 3 unlocks for focused station) -->
+                        <ui:VisualElement name="bunker-station-tiers-detail" class="bunker-station-tiers-detail hidden" />
+
+                        <!-- Row 2: Dedicated Vehicle Assembly Panel (shown only on GARAGE tab) -->
+                        <ui:VisualElement name="bunker-bottom-split" class="bunker-bottom-split hidden">
                             <ui:VisualElement name="bunker-vehicle-panel" class="vehicle-assembly-panel">
                                 <ui:VisualElement class="module-card-top">
                                     <ui:VisualElement class="panel-title-stack">
@@ -721,9 +741,9 @@
                             <ui:Button name="crew-resupply-button" text="NACHVERSORGEN" class="primary-button crew-resupply-btn hidden" />
                         </ui:VisualElement>
 
-                        <!-- Live Crew Feedback Banner -->
-                        <ui:VisualElement name="crew-feedback-banner" class="econ-feedback-banner compact-feedback-banner">
-                            <ui:Label name="crew-feedback-text" text="Rekrutiere bis zu 4 Spezialisten für permanente Hub- &amp; Raid-Boni. Nach jedem Raid verbraucht die Crew Vorräte aus dem Stash." class="econ-feedback-text" />
+                        <!-- Live Crew Feedback Banner (hidden when empty) -->
+                        <ui:VisualElement name="crew-feedback-banner" class="econ-feedback-banner compact-feedback-banner hidden">
+                            <ui:Label name="crew-feedback-text" text="" class="econ-feedback-text" />
                         </ui:VisualElement>
 
                         <!-- 3x2 Interactive Crew Grid (5 Roles + Active Bonus Summary Card) -->
@@ -747,7 +767,7 @@
                                 <ui:Label text="HÄNDLER · KAUF, VERKAUF &amp; REPUTATION" class="panel-heading" />
                             </ui:VisualElement>
                             <ui:VisualElement class="header-pill-group">
-                                <ui:Label name="trader-stash-cells-pill" text="STASH FREI: 100 / 120" class="micro-pill micro-pill-moss micro-pill-last" />
+                                <ui:Label name="trader-stash-cells-pill" text="STASH FREI: UNBEGRENZT" class="micro-pill micro-pill-moss micro-pill-last" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 
@@ -835,9 +855,9 @@
                             <ui:Button name="trader-mode-contracts-btn" text="AUFTRÄGE (0 aktiv)" class="trader-mode-btn trader-mode-btn-last" />
                         </ui:VisualElement>
 
-                        <!-- Live Transaction Feedback Strip -->
-                        <ui:VisualElement name="trader-feedback-banner" class="econ-feedback-banner">
-                            <ui:Label name="trader-feedback-text" text="Händler wählen, Waren kaufen oder Bergungsgut aus dem Stash verkaufen. Handelsumsatz und Aufträge steigern Ruf-Stufe 1–3." class="econ-feedback-text" />
+                        <!-- Live Transaction Feedback Strip (hidden when empty) -->
+                        <ui:VisualElement name="trader-feedback-banner" class="econ-feedback-banner hidden">
+                            <ui:Label name="trader-feedback-text" text="" class="econ-feedback-text" />
                         </ui:VisualElement>
 
                         <!-- Bottom 2-Column Buy / Sell Workspace -->
@@ -916,20 +936,28 @@
                                 <ui:VisualElement class="header-pill-group">
                                     <ui:Label name="crafting-workbench-pill" text="WERKBANK ST. 1" class="micro-pill micro-pill-amber" />
                                     <ui:Label name="crafting-medbay-pill" text="MEDBAY ST. 1" class="micro-pill micro-pill-moss" />
-                                    <ui:Label name="crafting-stash-cells-pill" text="FREI: 100/120" class="micro-pill micro-pill-last" />
+                                    <ui:Label name="crafting-stash-cells-pill" text="FREI: UNBEGRENZT" class="micro-pill micro-pill-last" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
 
-                            <ui:VisualElement name="crafting-feedback-banner" class="econ-feedback-banner compact-feedback-banner">
-                                <ui:Label name="crafting-feedback-text" text="Stelle Munition, Medizin, Gegenmittel und Fahrzeugteile direkt in dein 2D-Stash-Raster her." class="econ-feedback-text" />
+                            <!-- Live Search (#178) -->
+                            <ui:VisualElement class="crafting-search-row">
+                                <ui:TextField name="crafting-search-input" class="crafting-search-input" placeholder-text="Rezept suchen..." value="" max-length="48" />
                             </ui:VisualElement>
 
-                            <!-- Station Filter & Sort Bar (Issue #11) -->
+                            <ui:VisualElement name="crafting-feedback-banner" class="econ-feedback-banner compact-feedback-banner hidden">
+                                <ui:Label name="crafting-feedback-text" text="" class="econ-feedback-text" />
+                            </ui:VisualElement>
+
+                            <!-- Station Tabs (#178: only WERKBANK & MEDBAY) -->
                             <ui:VisualElement name="crafting-station-filter-bar" class="filter-bar crafting-filter-bar">
-                                <ui:Button name="crafting-filter-all" text="ALLE (NACH STATION)" class="filter-pill filter-pill-active" />
-                                <ui:Button name="crafting-filter-workbench" text="WERKBANK" class="filter-pill crafting-pill-workbench" />
+                                <ui:Button name="crafting-filter-workbench" text="WERKBANK" class="filter-pill filter-pill-active crafting-pill-workbench" />
                                 <ui:Button name="crafting-filter-medbay" text="MEDBAY" class="filter-pill crafting-pill-medbay filter-pill-last" />
                             </ui:VisualElement>
+
+                            <!-- Sub-filters: item group & station tier (#178) -->
+                            <ui:VisualElement name="crafting-group-filter-bar" class="filter-chip-row crafting-subfilter-bar" />
+                            <ui:VisualElement name="crafting-tier-filter-bar" class="filter-chip-row crafting-subfilter-bar" />
 
                             <ui:ScrollView name="crafting-recipe-scroll" class="trade-scroll">
                                 <ui:VisualElement name="crafting-recipe-list" class="recipe-list" />
@@ -1055,17 +1083,16 @@
                                 <ui:Button name="skill-tab-logistics" text="LOGISTIK (0)" class="filter-pill skill-tab-btn skill-tab-logistics filter-pill-last" />
                             </ui:VisualElement>
 
-                            <!-- Compact Firearms Weapon-Class Filter Bar -->
+                            <!-- Compact Firearms Weapon-Class Filter Bar (#179: no ALLE tab) -->
                             <ui:VisualElement name="skill-firearms-filter-bar" class="filter-bar skill-firearms-filter-bar">
-                                <ui:Button name="skill-filter-all" text="ALLE" class="filter-pill filter-pill-active skill-filter-pill" />
-                                <ui:Button name="skill-filter-9mm" text="9mm" class="filter-pill skill-filter-pill" />
+                                <ui:Button name="skill-filter-9mm" text="9mm" class="filter-pill filter-pill-active skill-filter-pill" />
                                 <ui:Button name="skill-filter-12g" text="12G" class="filter-pill skill-filter-pill" />
                                 <ui:Button name="skill-filter-556" text="5.56" class="filter-pill skill-filter-pill" />
                                 <ui:Button name="skill-filter-precision" text="DMR/SNIPER" class="filter-pill skill-filter-pill filter-pill-last" />
                             </ui:VisualElement>
 
-                            <ui:VisualElement name="char-feedback-banner" class="econ-feedback-banner compact-feedback-banner">
-                                <ui:Label name="char-feedback-text" text="Investiere Skillpunkte in 4 Disziplinen (Bonus-SP alle 5 Stufen). Tier II ab 3 · Tier III ab 7 · Tier IV ab 12 Punkten im Baum." class="econ-feedback-text" />
+                            <ui:VisualElement name="char-feedback-banner" class="econ-feedback-banner compact-feedback-banner hidden">
+                                <ui:Label name="char-feedback-text" text="" class="econ-feedback-text" />
                             </ui:VisualElement>
 
                             <!-- Scrollable Tier I-IV Skill Tree -->
@@ -1131,9 +1158,9 @@
                             </ui:VisualElement>
                         </ui:VisualElement>
 
-                        <!-- Feedback Banner -->
-                        <ui:VisualElement name="coop-feedback-banner" class="econ-feedback-banner compact-feedback-banner">
-                            <ui:Label name="coop-feedback-text" text="Starte eine Freunde-Lobby über Steam-Server (SDR) oder tritt per Einladungs-Link / IP bei." class="econ-feedback-text" />
+                        <!-- Feedback Banner (hidden when empty) -->
+                        <ui:VisualElement name="coop-feedback-banner" class="econ-feedback-banner compact-feedback-banner hidden">
+                            <ui:Label name="coop-feedback-text" text="" class="econ-feedback-text" />
                         </ui:VisualElement>
 
                         <!-- Interactive Host & Client Connection Bar -->
@@ -1205,7 +1232,6 @@
                                 <ui:Button name="coop-deploy-button" text="TRUPP-EINSATZ STARTEN" class="primary-button coop-deploy-btn" />
                             </ui:VisualElement>
                         </ui:VisualElement>
-                        <ui:Label name="coop-architecture-note" text="CO-OP: Reines PvE (2–4 Freunde) über Steam oder Direktverbindung · Gruppenleiter steuert Einsatz · Hardcore-Tod zählt individuell." class="info-strip-text coop-arch-compact" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
@@ -1220,6 +1246,9 @@
                 <ui:Label name="footer-save-status" text="PROFIL GESPEICHERT · BEREIT FÜR EINSATZ" class="footer-save-text" />
             </ui:VisualElement>
         </ui:VisualElement>
+
+        <!-- FLOATING ITEM HOVER TOOLTIP (#173: non-blocking, viewport-clamped) -->
+        <ui:VisualElement name="hub-item-tooltip" class="hub-item-tooltip hidden" picking-mode="Ignore" />
 
     </ui:VisualElement>
 </ui:UXML>

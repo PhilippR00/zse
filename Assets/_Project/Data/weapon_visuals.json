@@ -1084,7 +1084,46 @@
       "mountAnchorName": "Anchor_Mag",
       "sightAnchorName": "",
       "defaultWearAmount": 0.26,
-      "defaultDirtAmount": 0.22
+      "defaultDirtAmount": 0.22,
+      "hideStandardMagazine": true,
+      "weaponOverrides": [
+        {
+          "weaponId": "gun_pistol_9mm",
+          "sourceFbxName": "WP_Mod_ExtMag_Pistol9mm",
+          "prefabName": "WP_Mod_ExtMag_Pistol9mm",
+          "hideStandardMagazine": false
+        },
+        {
+          "weaponId": "gun_smg_9mm",
+          "sourceFbxName": "WP_Mod_ExtMag_Smg9mm",
+          "prefabName": "WP_Mod_ExtMag_Smg9mm",
+          "hideStandardMagazine": true
+        },
+        {
+          "weaponId": "gun_shotgun_12g",
+          "sourceFbxName": "WP_Mod_ExtMag_Shotgun12g",
+          "prefabName": "WP_Mod_ExtMag_Shotgun12g",
+          "hideStandardMagazine": true
+        },
+        {
+          "weaponId": "gun_carbine_556",
+          "sourceFbxName": "WP_Mod_ExtMag_Carbine556",
+          "prefabName": "WP_Mod_ExtMag_Carbine556",
+          "hideStandardMagazine": true
+        },
+        {
+          "weaponId": "gun_dmr_sks",
+          "sourceFbxName": "WP_Mod_ExtMag_DmrSks",
+          "prefabName": "WP_Mod_ExtMag_DmrSks",
+          "hideStandardMagazine": true
+        },
+        {
+          "weaponId": "gun_sniper_308",
+          "sourceFbxName": "WP_Mod_ExtMag_Sniper308",
+          "prefabName": "WP_Mod_ExtMag_Sniper308",
+          "hideStandardMagazine": true
+        }
+      ]
     },
     {
       "itemId": "mod_tactical_light",
@@ -1144,7 +1183,40 @@
       "mountAnchorName": "Anchor_Mag",
       "sightAnchorName": "",
       "defaultWearAmount": 0.24,
-      "defaultDirtAmount": 0.2
+      "defaultDirtAmount": 0.2,
+      "hideStandardMagazine": true,
+      "weaponOverrides": [
+        {
+          "weaponId": "gun_pistol_9mm",
+          "sourceFbxName": "WP_Mod_QuickMag_Pistol9mm",
+          "prefabName": "WP_Mod_QuickMag_Pistol9mm",
+          "hideStandardMagazine": false
+        },
+        {
+          "weaponId": "gun_smg_9mm",
+          "sourceFbxName": "WP_Mod_QuickMag_Smg9mm",
+          "prefabName": "WP_Mod_QuickMag_Smg9mm",
+          "hideStandardMagazine": true
+        },
+        {
+          "weaponId": "gun_carbine_556",
+          "sourceFbxName": "WP_Mod_QuickMag_Carbine556",
+          "prefabName": "WP_Mod_QuickMag_Carbine556",
+          "hideStandardMagazine": true
+        },
+        {
+          "weaponId": "gun_dmr_sks",
+          "sourceFbxName": "WP_Mod_QuickMag_DmrSks",
+          "prefabName": "WP_Mod_QuickMag_DmrSks",
+          "hideStandardMagazine": true
+        },
+        {
+          "weaponId": "gun_sniper_308",
+          "sourceFbxName": "WP_Mod_QuickMag_Sniper308",
+          "prefabName": "WP_Mod_QuickMag_Sniper308",
+          "hideStandardMagazine": true
+        }
+      ]
     },
     {
       "itemId": "mod_laser_sight",

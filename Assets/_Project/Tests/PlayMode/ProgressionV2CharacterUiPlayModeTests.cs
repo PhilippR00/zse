@@ -60,14 +60,15 @@ namespace ZSE.Tests.PlayMode
             ClickButton(rootVisualElement.Q<Button>("tab-character"));
             simulate.FrameUpdate();
 
-            // Default tab is Firearms; filter bar is visible
+            // Default tab is Firearms; filter bar is visible (#179: no ALLE tab, defaults to 9mm + Tier I base)
             Assert.That(ui.ActiveSkillDiscipline, Is.EqualTo(SkillDiscipline.Firearms));
             Assert.That(rootVisualElement.Q("skill-firearms-filter-bar").ClassListContains("hidden"), Is.False);
+            Assert.That(rootVisualElement.Q<Button>("skill-filter-all"), Is.Null, "#skill-filter-all must be removed (#179).");
             Assert.That(rootVisualElement.Q("skill-node-skill_firearms_handling"), Is.Not.Null);
             Assert.That(rootVisualElement.Q("skill-node-skill_cqb_9mm_basics"), Is.Not.Null);
-            Assert.That(rootVisualElement.Q("skill-node-skill_breacher_12g_basics"), Is.Not.Null);
-            Assert.That(rootVisualElement.Q("skill-node-skill_carbine_556_basics"), Is.Not.Null);
-            Assert.That(rootVisualElement.Q("skill-node-skill_marksman_precision_basics"), Is.Not.Null);
+            Assert.That(rootVisualElement.Q("skill-node-skill_breacher_12g_basics"), Is.Null);
+            Assert.That(rootVisualElement.Q("skill-node-skill_carbine_556_basics"), Is.Null);
+            Assert.That(rootVisualElement.Q("skill-node-skill_marksman_precision_basics"), Is.Null);
 
             // Filter 9mm: base + cqb_9mm only
             ClickButton(rootVisualElement.Q<Button>("skill-filter-9mm"));
@@ -102,8 +103,8 @@ namespace ZSE.Tests.PlayMode
             Assert.That(rootVisualElement.Q("skill-node-skill_capstone_marksman_ap"), Is.Not.Null);
             Assert.That(rootVisualElement.Q("skill-node-skill_carbine_556_basics"), Is.Null);
 
-            // Back to ALL and invest 1 SP per tree -> live counters update across all 4 tabs
-            ClickButton(rootVisualElement.Q<Button>("skill-filter-all"));
+            // Back to 9mm and invest 1 SP per tree -> live counters update across all 4 tabs (#179: Tier I base always available)
+            ClickButton(rootVisualElement.Q<Button>("skill-filter-9mm"));
             simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_firearms_handling"));
             simulate.FrameUpdate();
@@ -223,10 +224,10 @@ namespace ZSE.Tests.PlayMode
             ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_breacher_12g_basics"));
             simulate.FrameUpdate();
 
-            // Check rank preview shows Aktuell -> Nächster Rang for partially invested skill
+            // Check rank preview shows compact current -> next green stat deltas (#179)
             Label basicsPreview = rootVisualElement.Q<Label>("skill-preview-skill_breacher_12g_basics");
-            Assert.That(basicsPreview.text, Does.Contain("Aktuell:"));
-            Assert.That(basicsPreview.text, Does.Contain("Nächster Rang:"));
+            Assert.That(basicsPreview.text, Does.Contain("→"));
+            Assert.That(basicsPreview.text, Does.Contain("Schaden"));
 
             tier3Btn = rootVisualElement.Q<Button>("skill-learn-skill_breacher_12g_choke");
             Assert.That(tier3Btn.enabledSelf, Is.True);
@@ -263,7 +264,7 @@ namespace ZSE.Tests.PlayMode
             VisualElement capstoneNode = rootVisualElement.Q("skill-node-skill_capstone_12g_breacher");
             Assert.That(capstoneNode.ClassListContains("skill-node-capstone"), Is.True);
             Assert.That(capstoneNode.ClassListContains("skill-node-maxed"), Is.True);
-            Assert.That(rootVisualElement.Q<Label>("skill-preview-skill_capstone_12g_breacher").text, Does.Contain("Aktiv (MAX):"));
+            Assert.That(rootVisualElement.Q<Label>("skill-preview-skill_capstone_12g_breacher").text, Does.Contain("MAX:"));
 
             // Verify grouped active bonuses list includes weapon class specialization entry
             VisualElement bonusesList = rootVisualElement.Q("char-active-bonuses-list");
@@ -517,7 +518,7 @@ namespace ZSE.Tests.PlayMode
             }
             Assert.That(session.Profile.GetSkillRank("skill_stamina_economy"), Is.EqualTo(4));
             economyPreview = rootVisualElement.Q<Label>("skill-preview-skill_stamina_economy");
-            Assert.That(economyPreview.text, Does.Contain("Aktiv (MAX):"));
+            Assert.That(economyPreview.text, Does.Contain("MAX:"));
             Assert.That(economyPreview.text, Does.Contain("Sprung-Stamina"));
             AssertSkillCardLayoutClean("skill_stamina_economy");
             AssertDossierJumpStaminaBonus("-32 %");
@@ -534,8 +535,7 @@ namespace ZSE.Tests.PlayMode
 
             // Mid-rank preview (longest text: Aktuell + Nächster Rang) must keep clean layout
             secondWindPreview = rootVisualElement.Q<Label>("skill-preview-skill_second_wind");
-            Assert.That(secondWindPreview.text, Does.Contain("Aktuell:"));
-            Assert.That(secondWindPreview.text, Does.Contain("Nächster Rang:"));
+            Assert.That(secondWindPreview.text, Does.Contain("→"));
             Assert.That(secondWindPreview.text, Does.Contain("Sprung-Stamina"));
             AssertSkillCardLayoutClean("skill_second_wind");
             AssertDossierJumpStaminaBonus("-37 %");
@@ -548,7 +548,7 @@ namespace ZSE.Tests.PlayMode
             }
             Assert.That(session.Profile.GetSkillRank("skill_second_wind"), Is.EqualTo(4));
             secondWindPreview = rootVisualElement.Q<Label>("skill-preview-skill_second_wind");
-            Assert.That(secondWindPreview.text, Does.Contain("Aktiv (MAX):"));
+            Assert.That(secondWindPreview.text, Does.Contain("MAX:"));
             Assert.That(secondWindPreview.text, Does.Contain("Sprung-Stamina"));
             AssertSkillCardLayoutClean("skill_second_wind");
             AssertDossierJumpStaminaBonus("-52 %");
@@ -568,21 +568,18 @@ namespace ZSE.Tests.PlayMode
                 simulate.FrameUpdate();
             }
 
-            Label descLabel = card.Q<Label>(className: "skill-desc");
+            // #179: Gray prose descriptions removed — assert title, green preview, and learn button layout only.
+            Assert.That(card.Q<Label>(className: "skill-desc"), Is.Null, $"Prose description must be removed on '{skillId}' (#179).");
             Label previewLabel = card.Q<Label>("skill-preview-" + skillId);
             Button learnBtn = card.Q<Button>("skill-learn-" + skillId);
-            Assert.That(descLabel, Is.Not.Null, $"Description label missing on '{skillId}'.");
             Assert.That(previewLabel, Is.Not.Null, $"Preview label missing on '{skillId}'.");
             Assert.That(learnBtn, Is.Not.Null, $"Learn button missing on '{skillId}'.");
 
             Assert.That(card.layout.width, Is.GreaterThan(0f), $"Skill card '{skillId}' has zero width.");
             Assert.That(card.layout.height, Is.GreaterThan(0f), $"Skill card '{skillId}' has zero height.");
-            Assert.That(descLabel.layout.height, Is.GreaterThan(0f), $"Description height collapsed on '{skillId}'.");
             Assert.That(previewLabel.layout.height, Is.GreaterThan(0f), $"Preview height collapsed on '{skillId}'.");
             Assert.That(learnBtn.layout.height, Is.GreaterThan(0f), $"Learn button height collapsed on '{skillId}'.");
 
-            Assert.That(descLabel.worldBound.yMax, Is.LessThanOrEqualTo(previewLabel.worldBound.yMin + 1.5f),
-                $"Description overlaps effect preview on '{skillId}'.");
             Assert.That(previewLabel.worldBound.yMax, Is.LessThanOrEqualTo(learnBtn.worldBound.yMin + 1.5f),
                 $"Effect preview overlaps learn button on '{skillId}'.");
             Assert.That(learnBtn.worldBound.yMax, Is.LessThanOrEqualTo(card.worldBound.yMax + 1.5f),
@@ -591,7 +588,7 @@ namespace ZSE.Tests.PlayMode
                 $"Effect preview clipped horizontally inside '{skillId}'.");
             Assert.That(learnBtn.worldBound.xMax, Is.LessThanOrEqualTo(card.worldBound.xMax + 1.5f),
                 $"Learn button clipped horizontally inside '{skillId}'.");
-            Assert.That(card.layout.height, Is.GreaterThanOrEqualTo(descLabel.layout.height + previewLabel.layout.height + learnBtn.layout.height),
+            Assert.That(card.layout.height, Is.GreaterThanOrEqualTo(previewLabel.layout.height + learnBtn.layout.height),
                 $"Skill card '{skillId}' height truncates stacked content.");
 
             VisualElement row = card.parent;

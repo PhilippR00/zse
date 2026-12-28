@@ -70,10 +70,10 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coord.CombatBridge.RequestReload(), Is.False);
             Assert.That(hud.CurrentAmmoText, Is.EqualTo("0 / 0"));
 
-            // 2. Ctrl+Drag split 20 rounds from the 40-round Secure stack -> Backpack updates HUD reserve & enables reload immediately.
+            // 2. Issue #182 (unlimited stack): all 50 rounds stay in 1 Secure stack; Ctrl+Drag split moves 25 to Backpack & updates HUD reserve.
             GridItemPlacement secStack = FindLargestPlacement(coord.Session.CurrentRaid.SecureGrid, "ammo_762");
             Assert.That(secStack, Is.Not.Null);
-            Assert.That(secStack.Quantity, Is.EqualTo(40));
+            Assert.That(secStack.Quantity, Is.EqualTo(50));
             Assert.That(coord.RequestSplitRaidItem(
                 inSecureContainer: true,
                 secStack.InstanceId,
@@ -83,9 +83,9 @@ namespace ZSE.Tests.PlayMode
                 targetInSecureContainer: false), Is.True);
             yield return null;
 
-            Assert.That(coord.CombatBridge.CombatState.AmmoInReserve, Is.EqualTo(20));
-            Assert.That(coord.Session.CurrentRaid.SecureGrid.GetCount("ammo_762"), Is.EqualTo(30));
-            Assert.That(hud.CurrentAmmoText, Is.EqualTo("0 / 20"));
+            Assert.That(coord.CombatBridge.CombatState.AmmoInReserve, Is.EqualTo(25));
+            Assert.That(coord.Session.CurrentRaid.SecureGrid.GetCount("ammo_762"), Is.EqualTo(25));
+            Assert.That(hud.CurrentAmmoText, Is.EqualTo("0 / 25"));
 
             // 3. Reloading consumes from Backpack reserve only.
             Assert.That(coord.CombatBridge.RequestReload(), Is.True);
@@ -97,8 +97,8 @@ namespace ZSE.Tests.PlayMode
 
             int magCap = coord.CombatBridge.CombatState.ActiveFirearmMagazineCapacity;
             Assert.That(coord.CombatBridge.CombatState.AmmoInMagazine, Is.EqualTo(magCap));
-            Assert.That(coord.CombatBridge.CombatState.AmmoInReserve, Is.EqualTo(20 - magCap));
-            Assert.That(coord.Session.CurrentRaid.SecureGrid.GetCount("ammo_762"), Is.EqualTo(30));
+            Assert.That(coord.CombatBridge.CombatState.AmmoInReserve, Is.EqualTo(25 - magCap));
+            Assert.That(coord.Session.CurrentRaid.SecureGrid.GetCount("ammo_762"), Is.EqualTo(25));
 
             // 4. Fire 3 shots, then transfer remaining 30 (20 + 10) from Secure -> Backpack: zero duplication!
             int shots = 3;

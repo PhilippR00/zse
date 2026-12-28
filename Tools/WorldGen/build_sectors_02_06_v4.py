@@ -82,8 +82,9 @@ def _make_paved_zone(
     access_driveways: list[dict] | None = None,
     contained_ids: list[str] | None = None,
     border_fence: bool = True,
+    border_style: str | None = None,
 ) -> dict:
-    return {
+    d = {
         "id": pz_id,
         "name": name,
         "kind": kind,
@@ -103,6 +104,9 @@ def _make_paved_zone(
         "containedBuildingIds": contained_ids or [],
         "accessDriveways": access_driveways or [],
     }
+    if border_fence and border_style:
+        d["borderStyle"] = border_style
+    return d
 
 
 def _make_arch_parcel(
@@ -364,6 +368,7 @@ def build_sector_02() -> dict:
             ],
             ["poi_grundschule", "poi_turnhalle_lazarett", "alt_schule_hausmeister"],
             border_fence=True,
+            border_style="metal_mesh",
         ),
         _make_paved_zone(
             "pz_kirchplatz_ost", "Kirchplatz & Pfarrhof Ost", "plaza", "concrete",
@@ -378,6 +383,7 @@ def build_sector_02() -> dict:
             [{"id": "acc_eisen_s", "roadId": "r_suedwall", "start": [356, 158], "end": [356, 174], "widthMeters": 6.0}],
             ["poi_eisenwaren_sued", "alt_schlosser_schuppen"],
             border_fence=True,
+            border_style="metal_wall",
         ),
         _make_paved_zone(
             "pz_post_hof", "Post-Ladehof & Paketrampe", "commercial_yard", "asphalt",
@@ -385,6 +391,7 @@ def build_sector_02() -> dict:
             [{"id": "acc_post_n", "roadId": "r_marktstrasse_ew", "start": [434, 295.5], "end": [434, 278], "widthMeters": 6.0}],
             ["poi_postamt_ost"],
             border_fence=True,
+            border_style="metal_wall",
         ),
         _make_paved_zone(
             "pz_nordtor_apron", "Nordtor-Wachhaus Vorplatz & Stadtmauer-Schleuse", "forecourt", "concrete",
@@ -392,6 +399,7 @@ def build_sector_02() -> dict:
             [{"id": "acc_nordtor_w", "roadId": "r_nordtorstrasse_ns", "start": [310.65, 502], "end": [326, 502], "widthMeters": 6.0}],
             ["poi_nordtor_wache"],
             border_fence=True,
+            border_style="chainlink",
         ),
     ]
 
@@ -612,6 +620,7 @@ def build_sector_03() -> dict:
             ],
             ["poi_klaerwerk_labor", "poi_pumpwerk_rechen", "poi_schlammhalle", "kw_pump_kiosk_1", "kw_pump_kiosk_2", "kw_werk_garage"],
             border_fence=True,
+            border_style="metal_wall",
         ),
         _make_paved_zone(
             "pz_schleusen_hof", "Schleusen-Vorplatz & Brücken-Checkpoint", "commercial_yard", "asphalt",
@@ -619,6 +628,7 @@ def build_sector_03() -> dict:
             [{"id": "acc_schleuse_w", "roadId": "r_klaerwerk_ost", "start": [424, 230.35], "end": [424, 242], "widthMeters": 6.5}],
             ["poi_schleusenhaus", "kw_schleuse_hut"],
             border_fence=True,
+            border_style="chainlink",
         ),
         _make_paved_zone(
             "pz_vereins_parkplatz", "Kleingarten-Vereinsplatz & Sanitäts-Parkplatz", "parking_lot", "asphalt",
@@ -626,6 +636,7 @@ def build_sector_03() -> dict:
             [{"id": "acc_verein_s", "roadId": "r_kleingarten_haupt", "start": [204, 189.25], "end": [204, 206], "widthMeters": 6.0}],
             ["poi_vereinsheim_triage"],
             border_fence=True,
+            border_style="low_wall",
         ),
     ]
 
@@ -747,8 +758,8 @@ def build_sector_03() -> dict:
             {"id": "vig_verein_triage", "category": "triage_medical", "name": "Improvisiertes Sanitätszelt am Vereinsheim", "center": [224, 212], "radiusMeters": 14.0},
             {"id": "vig_kw_hof", "category": "commercial_yard", "name": "Chemikalien-Fässer & Wartungs-LKW", "center": [286, 386], "radiusMeters": 16.0},
             {"id": "vig_pump_hof", "category": "commercial_yard", "name": "Rohr-Lager & Notstrom-Anhänger", "center": [406, 352], "radiusMeters": 14.0},
-            {"id": "vig_ufer_camp", "category": "survivor_camp", "name": "Verlassenes Angler-Camp am Fluss", "center": [424, 152], "radiusMeters": 15.0},
-            {"id": "vig_garten_camp", "category": "survivor_camp", "name": "Plünderer-Lager zwischen Lauben", "center": [146, 232], "radiusMeters": 14.0},
+            {"id": "vig_ufer_camp", "category": "survivor_camp", "name": "Verlassenes Angler-Camp am Fluss", "center": [362, 178], "radiusMeters": 15.0},
+            {"id": "vig_garten_camp", "category": "survivor_camp", "name": "Plünderer-Lager zwischen Lauben", "center": [86, 292], "radiusMeters": 14.0},
             {"id": "vig_ost_sperre", "category": "quarantine_roadblock", "name": "Stacheldraht-Sperre Ostufer", "center": [512, 226], "radiusMeters": 14.0},
             {"id": "vig_west_stau", "category": "evac_traffic_jam", "name": "Abgestellte PKW am Vorstadtrand", "center": [146, 356], "radiusMeters": 16.0},
             {"id": "vig_nord_sperre", "category": "quarantine_roadblock", "name": "Tor-Barrikade Klärwerk Nord", "center": [244, 488], "radiusMeters": 14.0},
@@ -860,6 +871,7 @@ def build_sector_04() -> dict:
                 [152.2, 365.5],
             ],
             "borderFence": True,
+            "borderStyle": "chainlink",
             "accessRoadIds": ["r_klinikallee_ew", "r_klinik_ring_n"],
             "containedBuildingIds": [
                 "poi_klinik_hauptbau", "poi_klinik_nordfluegel", "poi_pathologie_labor", "poi_klinik_apotheke",
@@ -877,6 +889,7 @@ def build_sector_04() -> dict:
             [{"id": "acc_triage_n", "roadId": "r_klinikallee_ew", "start": [206, 235], "end": [206, 220], "widthMeters": 7.5}],
             ["poi_sanitaetshaus", "kl_triage_modul"],
             border_fence=True,
+            border_style="low_wall",
         ),
         {
             "id": "pz_helipad_apron",
@@ -895,6 +908,7 @@ def build_sector_04() -> dict:
                 [326.0, 262.0],
             ],
             "borderFence": True,
+            "borderStyle": "chainlink",
             "accessRoadIds": ["r_helipad_zufahrt", "r_klinikallee_ew", "r_gewerbering_ns"],
             "containedBuildingIds": ["kl_heliwache"],
             "accessDriveways": [
@@ -908,6 +922,7 @@ def build_sector_04() -> dict:
             [{"id": "acc_gew_w", "roadId": "r_gewerbering_ns", "start": [438.5, 344], "end": [454, 344], "widthMeters": 7.5}],
             ["poi_gewerbe_medtech", "kl_gew_box1"],
             border_fence=True,
+            border_style="metal_wall",
         ),
         _make_paved_zone(
             "pz_spedition_nord", "Speditionshof & Laderampe Nord", "commercial_yard", "asphalt",
@@ -915,6 +930,7 @@ def build_sector_04() -> dict:
             [{"id": "acc_sped_w", "roadId": "r_gewerbering_ns", "start": [438.5, 474], "end": [454, 474], "widthMeters": 8.0}],
             ["poi_spedition_nord", "kl_gew_box2"],
             border_fence=True,
+            border_style="metal_wall",
         ),
         _make_paved_zone(
             "pz_verwaltung_hof", "Verwaltungs- & Parkhaus-Hof SO", "parking_lot", "asphalt",
@@ -922,6 +938,7 @@ def build_sector_04() -> dict:
             [{"id": "acc_verw_w", "roadId": "r_gewerbering_ns", "start": [438.5, 196], "end": [454, 196], "widthMeters": 7.0}],
             ["poi_verwaltung_ost", "kl_garage_so"],
             border_fence=True,
+            border_style="metal_mesh",
         ),
     ]
 
@@ -1021,7 +1038,7 @@ def build_sector_04() -> dict:
             {"id": "vig_medtech_hof", "category": "commercial_yard", "name": "Liefer-LKW & Container Gewerbepark Ost", "center": [464, 368], "radiusMeters": 16.0},
             {"id": "vig_west_sperre", "category": "quarantine_roadblock", "name": "Militär-Abriegelung Klinik-Allee West", "center": [108, 240], "radiusMeters": 16.0},
             {"id": "vig_ost_sperre", "category": "quarantine_roadblock", "name": "Sperr-Schranke Ost-Ausfahrt", "center": [512, 312], "radiusMeters": 15.0},
-            {"id": "vig_park_camp", "category": "survivor_camp", "name": "Überlebenden-Camp im Klinikpark Süd", "center": [220, 144], "radiusMeters": 16.0},
+            {"id": "vig_park_camp", "category": "survivor_camp", "name": "Überlebenden-Camp im Klinikpark Süd", "center": [286, 96], "radiusMeters": 16.0},
             {"id": "vig_nord_camp", "category": "survivor_camp", "name": "Späher-Lager am Klinik-Nordwald", "center": [174, 474], "radiusMeters": 14.0},
         ],
         "dressingZones": [
@@ -1119,6 +1136,7 @@ def build_sector_05() -> dict:
             ],
             ["poi_checkpoint_kommando", "poi_munitionsdepot", "bhf_baracke_w1", "bhf_cont_w1"],
             border_fence=True,
+            border_style="chainlink",
         ),
         _make_paved_zone(
             "pz_checkpoint_sued", "Evakuierungs- & Feldlazarett-Platz Süd", "parking_lot", "asphalt",
@@ -1126,6 +1144,7 @@ def build_sector_05() -> dict:
             [{"id": "acc_laz_n", "roadId": "r_checkpoint_ew", "start": [188, 295.25], "end": [188, 276], "widthMeters": 7.5}],
             ["poi_feldlazarett", "bhf_baracke_w2"],
             border_fence=True,
+            border_style="chainlink",
         ),
         _make_paved_zone(
             "pz_gueter_nord", "Rangierhalle & Verlade-Terminal Nordost", "commercial_yard", "concrete",
@@ -1133,6 +1152,7 @@ def build_sector_05() -> dict:
             [{"id": "acc_rng_w", "roadId": "r_ost_ladestrasse", "start": [438.25, 376], "end": [452, 376], "widthMeters": 8.0}],
             ["poi_rangierhalle", "bhf_cont_o1", "bhf_garage_o"],
             border_fence=True,
+            border_style="metal_wall",
         ),
         _make_paved_zone(
             "pz_gueter_sued", "Güterabfertigung & Zoll-Ladehof", "commercial_yard", "asphalt",
@@ -1140,6 +1160,7 @@ def build_sector_05() -> dict:
             [{"id": "acc_zoll_w", "roadId": "r_ost_ladestrasse", "start": [438.25, 246], "end": [452, 246], "widthMeters": 7.5}],
             ["poi_gueterabfertigung", "bhf_cont_o2"],
             border_fence=True,
+            border_style="metal_wall",
         ),
         _make_paved_zone(
             "pz_stellwerk_hof", "Stellwerk-Betriebshof Nord", "commercial_yard", "concrete",
@@ -1147,6 +1168,7 @@ def build_sector_05() -> dict:
             [{"id": "acc_stw_w", "roadId": "r_west_ladestrasse", "start": [248, 444], "end": [262, 444], "widthMeters": 6.5}],
             ["poi_stellwerk", "bhf_schuppen_n1"],
             border_fence=True,
+            border_style="chainlink",
         ),
         _make_paved_zone(
             "pz_lokschuppen_hof", "Lokschuppen & Wartungs-Hof Süd", "commercial_yard", "concrete",
@@ -1154,6 +1176,7 @@ def build_sector_05() -> dict:
             [{"id": "acc_lok_n", "roadId": "r_sued_querung", "start": [256, 170.1], "end": [256, 156], "widthMeters": 7.5}],
             ["poi_lokschuppen", "poi_bahnuebergang_wache", "bhf_schuppen_s1", "bhf_shed_s"],
             border_fence=True,
+            border_style="metal_wall",
         ),
         _make_paved_zone(
             "pz_container_terminal", "Container-Umschlagplatz Südost", "commercial_yard", "asphalt",
@@ -1161,6 +1184,7 @@ def build_sector_05() -> dict:
             [{"id": "acc_cnt_n", "roadId": "r_container_ring", "start": [474, 170.75], "end": [474, 156], "widthMeters": 7.5}],
             ["poi_container_kranwache", "bhf_cont_o3"],
             border_fence=True,
+            border_style="metal_wall",
         ),
     ]
 
@@ -1386,6 +1410,7 @@ def build_sector_06() -> dict:
             ],
             ["poi_tank_pumpstation", "ch_trafo_2"],
             border_fence=True,
+            border_style="metal_wall",
         ),
         _make_paved_zone(
             "pz_reaktor_kern", "Reaktor- & Prozesshof Zentrum", "commercial_yard", "concrete",
@@ -1396,6 +1421,7 @@ def build_sector_06() -> dict:
             ],
             ["poi_reaktorhalle", "ch_trafo_1"],
             border_fence=True,
+            border_style="metal_wall",
         ),
         _make_paved_zone(
             "pz_gefahrstoff_hof", "Gefahrstoff- & Abfüllhof Süd", "commercial_yard", "asphalt",
@@ -1403,6 +1429,7 @@ def build_sector_06() -> dict:
             [{"id": "acc_gef_n", "roadId": "r_werksachse_ew", "start": [330, 295.25], "end": [330, 280], "widthMeters": 7.5}],
             ["poi_gefahrstoff_lager", "ch_wartung_1"],
             border_fence=True,
+            border_style="metal_wall",
         ),
         _make_paved_zone(
             "pz_labor_nord", "Serum-Forschungs- & Labor-Komplex", "commercial_yard", "concrete",
@@ -1410,6 +1437,7 @@ def build_sector_06() -> dict:
             [{"id": "acc_lab_e", "roadId": "r_werksachse_ns", "start": [267.25, 434], "end": [250, 434], "widthMeters": 7.5}],
             ["poi_serum_labor", "ch_lab_mod1"],
             border_fence=True,
+            border_style="chainlink",
         ),
         _make_paved_zone(
             "pz_leitstand_hof", "Leitstand & Kontroll-Vorplatz", "commercial_yard", "concrete",
@@ -1417,6 +1445,7 @@ def build_sector_06() -> dict:
             [{"id": "acc_leit_s", "roadId": "r_werksachse_ew", "start": [186, 304.75], "end": [186, 322], "widthMeters": 7.0}],
             ["poi_leitstand", "ch_mod_w"],
             border_fence=True,
+            border_style="metal_wall",
         ),
         _make_paved_zone(
             "pz_feuerwehr_hof", "Werksfeuerwehr- & Dekon-Hof Ost", "commercial_yard", "asphalt",
@@ -1424,6 +1453,7 @@ def build_sector_06() -> dict:
             [{"id": "acc_fw_w", "roadId": "r_ostring_werk", "start": [392, 424], "end": [408, 424], "widthMeters": 8.0}],
             ["poi_werksfeuerwehr", "ch_fw_garage", "ch_cont_1"],
             border_fence=True,
+            border_style="metal_wall",
         ),
         _make_paved_zone(
             "pz_tanklager_ost", "Silo-Auffangwanne Ost (6 Drucksilos)", "industrial_yard", "concrete",
@@ -1431,6 +1461,7 @@ def build_sector_06() -> dict:
             [{"id": "acc_tank_o_w", "roadId": "r_ostring_werk", "start": [392.1, 325], "end": [408, 325], "widthMeters": 7.5}],
             [],
             border_fence=True,
+            border_style="metal_wall",
         ),
         {
             "id": "pz_werkstor_sued_apron",
@@ -1449,6 +1480,7 @@ def build_sector_06() -> dict:
                 [314.0, 178.0],
             ],
             "borderFence": True,
+            "borderStyle": "chainlink",
             "accessRoadIds": ["r_werksachse_ns", "r_ostring_werk"],
             "containedBuildingIds": ["poi_werkstor_sued"],
             "accessDriveways": [
@@ -1461,6 +1493,7 @@ def build_sector_06() -> dict:
             [{"id": "acc_b54_w", "roadId": "r_ostring_werk", "start": [392, 234], "end": [408, 234], "widthMeters": 7.0}],
             ["poi_b54_rastposten", "ch_cont_2"],
             border_fence=True,
+            border_style="metal_wall",
         ),
     ]
 

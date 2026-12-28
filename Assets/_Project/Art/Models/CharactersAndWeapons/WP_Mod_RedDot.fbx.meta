@@ -922,6 +922,36 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_ExtMag_Carbine556
+    second: {fileID: 2100000, guid: bb4d1b6b113728642b9e276d5fdcd6c8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_ExtMag_DmrSks
+    second: {fileID: 2100000, guid: 705cc5df7ebc3994aa145ac996a549d8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_ExtMag_Pistol9mm
+    second: {fileID: 2100000, guid: e359fcd22fa66ad469d1dea4fd7c0bde, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_ExtMag_Shotgun12g
+    second: {fileID: 2100000, guid: 9c114e3ad8144734aa256679eb9dd9ef, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_ExtMag_Smg9mm
+    second: {fileID: 2100000, guid: f3c68736690dfc3429fa38b962fe0865, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_ExtMag_Sniper308
+    second: {fileID: 2100000, guid: 4685c94aa874bf54280da7bf5a2aad14, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_WP_Mod_LaserSight
     second: {fileID: 2100000, guid: a442d0be44f0546409c12ae7135e9b10, type: 2}
   - first:
@@ -934,6 +964,31 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_WP_Mod_QuickMag
     second: {fileID: 2100000, guid: f1ce851be7afa2f44b212fc224381eff, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_QuickMag_Carbine556
+    second: {fileID: 2100000, guid: abe61cba29c31174bbd7060a1d83c5f1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_QuickMag_DmrSks
+    second: {fileID: 2100000, guid: ff2a63a29da8219428953467742f4826, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_QuickMag_Pistol9mm
+    second: {fileID: 2100000, guid: 54bcdc27a26bc534a8ed1eb3defb9de8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_QuickMag_Smg9mm
+    second: {fileID: 2100000, guid: 11dbc9f862688ee47af50b51c3a18ec1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_QuickMag_Sniper308
+    second: {fileID: 2100000, guid: 3f6d5fdfe7adcfb49ba56afb84c2bfcf, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

@@ -320,8 +320,9 @@ namespace ZSE.Tests.PlayMode
             Assert.That(target.LastDamageReceived, Is.EqualTo(expectedHeadDmg));
             Assert.That(audio.LastPlayedImpactClipName, Does.Contain("Headshot").IgnoreCase);
 
+            // #186: No separate headshot hitmarker visual — headshot shows the standard minimalist hitmarker.
             hud.TriggerHitmarker(isKill: false, isHeadshot: true, durationSeconds: 0.4f);
-            Assert.That(hud.IsHeadshotHitmarkerActive, Is.True);
+            Assert.That(hud.IsHeadshotHitmarkerActive, Is.False);
             Assert.That(hud.IsHitmarkerVisible, Is.True);
         }
 

@@ -3648,6 +3648,242 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .bunker-bottom-dock .future-station-sub { display: none; }
 
+.bunker-bottom-dock-minimal {
+    padding: 6px 10px;
+    max-width: 780px;
+    align-self: center;
+    width: auto;
+}
+
+.bunker-overview-strip {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+.bunker-ov-chip {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 146px;
+    margin: 0 8px 0 0;
+    padding: 7px 14px;
+    background-color: var(--zse-surface-card);
+    border-width: 1px 1px 2px 1px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-amber);
+    border-left-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+}
+
+.bunker-ov-chip:hover {
+    background-color: var(--zse-card-hover);
+    border-color: var(--zse-amber);
+}
+
+.bunker-ov-chip-last {
+    margin-right: 0;
+}
+
+.bunker-ov-chip-ok {
+    border-bottom-color: var(--zse-moss-bright);
+}
+
+.bunker-ov-chip-locked {
+    border-bottom-color: var(--zse-red);
+}
+
+.bunker-ov-label {
+    color: var(--zse-text-muted);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.9px;
+}
+
+.bunker-ov-val {
+    color: var(--zse-text-primary);
+    font-size: 13px;
+    -unity-font-style: bold;
+    margin-top: 2px;
+}
+
+.bunker-ov-val-ok { color: var(--zse-moss-pale); }
+.bunker-ov-val-locked { color: var(--zse-red-soft); }
+
+.bunker-station-tiers-detail {
+    flex-direction: row;
+    margin-top: 6px;
+    margin-bottom: 6px;
+}
+
+.bunker-tier-card {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 8px;
+    padding: 6px 9px;
+    background-color: var(--zse-overlay-75);
+    border-width: 1px 1px 1px 2px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-plaster);
+    border-radius: var(--zse-radius-sm);
+}
+
+.bunker-tier-card-last { margin-right: 0; }
+
+.bunker-tier-card-unlocked {
+    border-left-color: var(--zse-moss-bright);
+    background-color: var(--zse-moss-12);
+}
+
+.bunker-tier-title {
+    color: var(--zse-amber);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+    margin-bottom: 2px;
+}
+
+.bunker-tier-card-unlocked .bunker-tier-title {
+    color: var(--zse-moss-pale);
+}
+
+.bunker-tier-desc {
+    color: var(--zse-text-secondary);
+    font-size: 10px;
+    white-space: normal;
+}
+
+.bunker-bottom-dock .bunker-core-row-single .module-card {
+    flex-grow: 1;
+    margin-right: 0;
+}
+
+.bunker-bottom-dock .bunker-bottom-split-garage .vehicle-assembly-panel {
+    width: 100%;
+    margin-right: 0;
+}
+
+/* Crafting live search & sub-filters (#178) */
+.crafting-search-row {
+    margin-bottom: 6px;
+    flex-shrink: 0;
+}
+
+.crafting-search-input {
+    height: 30px;
+    margin: 0;
+    flex-grow: 1;
+}
+
+.crafting-search-input > .unity-base-field__label {
+    display: none;
+}
+
+.crafting-search-input > .unity-text-field__input {
+    background-color: var(--zse-overlay-95);
+    color: var(--zse-text-primary);
+    border-width: 1px;
+    border-color: var(--zse-hairline-strong);
+    border-radius: var(--zse-radius-sm);
+    padding-left: 10px;
+    padding-right: 10px;
+    font-size: 12px;
+}
+
+.crafting-subfilter-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 5px;
+    flex-shrink: 0;
+}
+
+/* Loadout dual-slot automatic fists badge (#199) */
+.loadout-fists-auto-badge {
+    margin-bottom: 6px;
+    padding: 4px 8px;
+    background-color: var(--zse-moss-wash);
+    border-width: 1px 1px 1px 2px;
+    border-color: var(--zse-border-moss-soft);
+    border-left-color: var(--zse-moss-bright);
+    border-radius: var(--zse-radius-xs);
+    color: var(--zse-moss-pale);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 0.5px;
+    -unity-text-align: middle-center;
+}
+
+/* Floating item hover tooltip (#173) */
+.hub-item-tooltip {
+    position: absolute;
+    min-width: 220px;
+    max-width: 310px;
+    padding: 9px 11px;
+    background-color: var(--zse-overlay-95);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-border-default);
+    border-right-color: var(--zse-border-default);
+    border-bottom-color: var(--zse-border-default);
+    border-left-color: var(--zse-amber);
+    border-radius: var(--zse-radius-sm);
+    flex-direction: column;
+}
+
+.hub-tooltip-title {
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    -unity-font-style: bold;
+    margin-bottom: 2px;
+    white-space: normal;
+}
+
+.hub-tooltip-subtitle {
+    color: var(--zse-amber);
+    font-size: 9.5px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+    margin-bottom: 5px;
+}
+
+.hub-tooltip-divider {
+    height: 1px;
+    background-color: var(--zse-line-24);
+    margin-top: 3px;
+    margin-bottom: 4px;
+}
+
+.hub-tooltip-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2px;
+}
+
+.hub-tooltip-key {
+    color: var(--zse-text-muted);
+    font-size: 10px;
+    margin-right: 10px;
+}
+
+.hub-tooltip-val {
+    color: var(--zse-text-primary);
+    font-size: 10px;
+    -unity-font-style: bold;
+}
+
+.hub-tooltip-val-green { color: var(--zse-moss-pale); }
+.hub-tooltip-val-amber { color: var(--zse-amber-highlight); }
+
+.hub-tooltip-desc {
+    color: var(--zse-text-secondary);
+    font-size: 10px;
+    white-space: normal;
+    margin-top: 3px;
+}
+
 
 /* ============================================================================
    06. TAB 4 · CREW (SPECIALISTS, PORTRAITS & SUPPLY LEDGER)
@@ -5605,16 +5841,16 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .skill-effect-meta {
-    color: var(--zse-moss-pale);
-    font-size: 10px;
+    color: var(--zse-tritium);
+    font-size: 11px;
     -unity-font-style: bold;
-    margin-top: 4px;
+    margin-top: 2px;
     margin-bottom: 6px;
     white-space: normal;
 }
 
 .skill-effect-meta-capstone {
-    color: var(--zse-amber-highlight);
+    color: var(--zse-tritium);
 }
 
 .skill-learn-btn {
@@ -5669,7 +5905,14 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .coop-slot-host {
     border-top-color: var(--zse-amber);
+    border-left-color: var(--zse-amber);
     background-color: var(--zse-surface-card);
+}
+
+.coop-slot-host-ready {
+    border-top-color: var(--zse-moss-bright);
+    border-left-color: var(--zse-moss-bright);
+    background-color: var(--zse-moss-24);
 }
 
 .coop-slot-empty { background-color: var(--zse-surface-card-alt); }
@@ -5816,6 +6059,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .coop-slot-client-ready {
+    border-top-color: var(--zse-moss-bright);
     border-left-color: var(--zse-moss-bright);
     background-color: var(--zse-moss-24);
 }
