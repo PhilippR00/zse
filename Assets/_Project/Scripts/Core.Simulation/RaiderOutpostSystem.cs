@@ -8,6 +8,8 @@ namespace ZSE.Core.Simulation
         public string BuildingId { get; }
         public SimVector3 Center { get; }
         public float FootprintAreaSqM { get; }
+        public float FootprintHalfWidthX { get; }
+        public float FootprintHalfDepthZ { get; }
         public float YawDegrees { get; }
         public bool IsMainPoi { get; }
         public int GroundFloorSpawnPointCount { get; }
@@ -27,7 +29,9 @@ namespace ZSE.Core.Simulation
                 yawDegrees,
                 isMainPoi,
                 null,
-                groundFloorSpawnPointCount)
+                groundFloorSpawnPointCount,
+                0f,
+                0f)
         {
         }
 
@@ -45,7 +49,31 @@ namespace ZSE.Core.Simulation
                 yawDegrees,
                 isMainPoi,
                 groundFloorSpawnPoints,
-                groundFloorSpawnPoints != null ? groundFloorSpawnPoints.Count : 0)
+                groundFloorSpawnPoints != null ? groundFloorSpawnPoints.Count : 0,
+                0f,
+                0f)
+        {
+        }
+
+        public OutpostBuildingCandidate(
+            string buildingId,
+            SimVector3 center,
+            float footprintAreaSqM,
+            float yawDegrees,
+            bool isMainPoi,
+            IReadOnlyList<SimVector3> groundFloorSpawnPoints,
+            float footprintHalfWidthX,
+            float footprintHalfDepthZ)
+            : this(
+                buildingId,
+                center,
+                footprintAreaSqM,
+                yawDegrees,
+                isMainPoi,
+                groundFloorSpawnPoints,
+                groundFloorSpawnPoints != null ? groundFloorSpawnPoints.Count : 0,
+                footprintHalfWidthX,
+                footprintHalfDepthZ)
         {
         }
 
@@ -56,11 +84,18 @@ namespace ZSE.Core.Simulation
             float yawDegrees,
             bool isMainPoi,
             IReadOnlyList<SimVector3> groundFloorSpawnPoints,
-            int groundFloorSpawnPointCount)
+            int groundFloorSpawnPointCount,
+            float footprintHalfWidthX,
+            float footprintHalfDepthZ)
         {
             BuildingId = buildingId != null ? buildingId.Trim() : string.Empty;
             Center = center;
             FootprintAreaSqM = Math.Max(0f, SimMath.SanitizeFinite(footprintAreaSqM, 0f));
+            float fallbackHalf = Math.Clamp((float)Math.Sqrt(Math.Max(25f, FootprintAreaSqM)) * 0.52f, 4.2f, 11.5f);
+            float safeHalfX = SimMath.SanitizeFinite(footprintHalfWidthX, 0f);
+            float safeHalfZ = SimMath.SanitizeFinite(footprintHalfDepthZ, 0f);
+            FootprintHalfWidthX = safeHalfX > 0.5f ? Math.Clamp(safeHalfX, 2.0f, 18.0f) : fallbackHalf;
+            FootprintHalfDepthZ = safeHalfZ > 0.5f ? Math.Clamp(safeHalfZ, 2.0f, 18.0f) : fallbackHalf;
             YawDegrees = SimMath.SanitizeFinite(yawDegrees, 0f);
             IsMainPoi = isMainPoi;
             GroundFloorSpawnPoints = groundFloorSpawnPoints ?? Array.Empty<SimVector3>();
@@ -404,29 +439,31 @@ namespace ZSE.Core.Simulation
             uint rng = DeterministicRng.MixSeed(raidSeed, LivingWorldInternalMath.ComputeStableHash(building.BuildingId) ^ 0x44524553u);
             float tripwireRadius = cfg.RaiderTripwireNoiseRadiusMeters;
             float baseYaw = building.YawDegrees;
-            float halfSpan = Math.Clamp((float)Math.Sqrt(Math.Max(25f, building.FootprintAreaSqM)) * 0.52f, 4.2f, 11.5f);
+            // Issue #207: Use actual oriented rectangular half-extents (never square Sqrt(area)*0.52 that embeds props inside 16x10 walls).
+            float halfX = building.FootprintHalfWidthX;
+            float halfZ = building.FootprintHalfDepthZ;
 
             // Exterior fortifications
-            AddProp(props, building, PropSandbagCluster, new SimVector3(-2.6f, 0f, halfSpan + 1.4f), baseYaw + 8f);
-            AddProp(props, building, PropSandbagCluster, new SimVector3(2.8f, 0f, halfSpan + 1.6f), baseYaw - 10f);
-            AddProp(props, building, PropJerseyBarrier, new SimVector3(0.0f, 0f, halfSpan + 3.2f), baseYaw + 2f);
+            AddProp(props, building, PropSandbagCluster, new SimVector3(-2.6f, 0f, halfZ + 1.6f), baseYaw + 8f);
+            AddProp(props, building, PropSandbagCluster, new SimVector3(2.8f, 0f, halfZ + 1.8f), baseYaw - 10f);
+            AddProp(props, building, PropJerseyBarrier, new SimVector3(0.0f, 0f, halfZ + 3.4f), baseYaw + 2f);
 
             // Visual landmarks & light budget (respects cfg.RaiderMaxSpotLights)
             bool allowBarrelLight = cfg.RaiderMaxSpotLights >= 1;
-            AddProp(props, building, PropBurnBarrel, new SimVector3(3.4f, 0f, halfSpan + 0.4f), baseYaw, isLightSource: allowBarrelLight);
-            AddProp(props, building, PropBanner, new SimVector3(-3.2f, 0f, halfSpan + 0.2f), baseYaw);
+            AddProp(props, building, PropBurnBarrel, new SimVector3(3.4f, 0f, halfZ + 0.9f), baseYaw, isLightSource: allowBarrelLight);
+            AddProp(props, building, PropBanner, new SimVector3(-3.2f, 0f, halfZ + 0.8f), baseYaw);
 
             // Locked outpost chest (interior offset)
             AddProp(props, building, PropOutpostChest, new SimVector3(0.0f, 0f, 0.0f), baseYaw + 180f, isLootChest: true);
 
             // 2-3 tripwire tin-can alarms across approaches
             int tripwireCount = LivingWorldInternalMath.RollInclusive(ref rng, 2, 3);
-            AddProp(props, building, PropTripwireCan, new SimVector3(-2.2f, 0f, halfSpan + 4.4f), baseYaw + 15f, isTripwire: true, noiseRadiusMeters: tripwireRadius);
-            AddProp(props, building, PropTripwireCan, new SimVector3(2.2f, 0f, halfSpan + 4.4f), baseYaw - 15f, isTripwire: true, noiseRadiusMeters: tripwireRadius);
+            AddProp(props, building, PropTripwireCan, new SimVector3(-2.2f, 0f, halfZ + 4.6f), baseYaw + 15f, isTripwire: true, noiseRadiusMeters: tripwireRadius);
+            AddProp(props, building, PropTripwireCan, new SimVector3(2.2f, 0f, halfZ + 4.6f), baseYaw - 15f, isTripwire: true, noiseRadiusMeters: tripwireRadius);
             if (tripwireCount >= 3)
             {
                 float sideSign = (DeterministicRng.NextUInt(ref rng) & 1u) == 0u ? 1f : -1f;
-                AddProp(props, building, PropTripwireCan, new SimVector3(sideSign * (halfSpan + 2.2f), 0f, 0.8f), baseYaw + 90f, isTripwire: true, noiseRadiusMeters: tripwireRadius);
+                AddProp(props, building, PropTripwireCan, new SimVector3(sideSign * (halfX + 2.4f), 0f, 0.8f), baseYaw + 90f, isTripwire: true, noiseRadiusMeters: tripwireRadius);
             }
 
             return props;
@@ -592,6 +629,158 @@ namespace ZSE.Core.Simulation
             }
 
             return (float)Math.Sqrt(bestSq);
+        }
+    }
+
+    /// <summary>
+    /// Issue #207: Pure-C# placement, spacing, and roam-bounds rules for Raider Outpost guards &amp; dressing props.
+    /// Zero static reference fields (Unity 6.7 Roslyn UAL0010/UAL0013 safe).
+    /// </summary>
+    public static class RaiderOutpostSpawnRules
+    {
+        public const float OutpostRoamRadiusMeters = 24.0f;
+        public const float OutpostRoamMinStepMeters = 4.0f;
+        public const float OutpostRoamMaxStepMeters = 12.0f;
+        public const float OutpostRoamMinPauseSeconds = 2.5f;
+        public const float OutpostRoamMaxPauseSeconds = 6.5f;
+        public const float MinRaiderSpacingMeters = 1.6f;
+
+        public static RoamBehaviorConfig ComputeOutpostRoamConfig(float worldSizeMeters)
+        {
+            float minBound = worldSizeMeters >= 60f ? 18f : 0f;
+            float maxBound = worldSizeMeters >= 60f ? Math.Max(minBound + 2f, worldSizeMeters - 18f) : 0f;
+            return new RoamBehaviorConfig(
+                enabled: true,
+                roamRadiusMeters: OutpostRoamRadiusMeters,
+                minStepMeters: OutpostRoamMinStepMeters,
+                maxStepMeters: OutpostRoamMaxStepMeters,
+                minPauseSeconds: OutpostRoamMinPauseSeconds,
+                maxPauseSeconds: OutpostRoamMaxPauseSeconds,
+                reanchorAfterAlert: true,
+                worldMinBoundMeters: minBound,
+                worldMaxBoundMeters: maxBound);
+        }
+
+        public static SimVector3 TransformLocalOffsetXZ(
+            SimVector3 buildingCenter,
+            float buildingYawDegrees,
+            SimVector3 localOffset)
+        {
+            double rad = buildingYawDegrees * (Math.PI / 180.0);
+            float c = (float)Math.Cos(rad);
+            float s = (float)Math.Sin(rad);
+            return new SimVector3(
+                buildingCenter.X + (localOffset.X * c) + (localOffset.Z * s),
+                buildingCenter.Y + localOffset.Y,
+                buildingCenter.Z - (localOffset.X * s) + (localOffset.Z * c));
+        }
+
+        public static float ComputeOrientedHalfExtentAlongAngle(float localAngleRadians, float halfX, float halfZ, float paddingMeters)
+        {
+            float sx = Math.Abs((float)Math.Sin(localAngleRadians));
+            float cz = Math.Abs((float)Math.Cos(localAngleRadians));
+            float safeHalfX = Math.Max(2.0f, SimMath.SanitizeFinite(halfX, 4.5f));
+            float safeHalfZ = Math.Max(2.0f, SimMath.SanitizeFinite(halfZ, 4.5f));
+            float distX = sx > 0.001f ? safeHalfX / sx : float.MaxValue;
+            float distZ = cz > 0.001f ? safeHalfZ / cz : float.MaxValue;
+            float wallDist = Math.Min(distX, distZ);
+            return wallDist + Math.Max(0.5f, SimMath.SanitizeFinite(paddingMeters, 4.0f));
+        }
+
+        /// <summary>
+        /// Generates deterministic exterior guard-ring candidates wrapping around the actual oriented building box
+        /// (never assuming a square footprint) across 3 clearance bands and 12 angular offsets so fenced yards,
+        /// dumpsters, vehicles, and neighboring buildings are cleanly bypassed.
+        /// </summary>
+        public static List<SimVector3> BuildGuardRingCandidates(
+            SimVector3 buildingCenter,
+            float halfX,
+            float halfZ,
+            float baseYawDegrees,
+            int slotIndex,
+            int totalCount,
+            int raidSeed)
+        {
+            var candidates = new List<SimVector3>(36);
+            int safeTotal = Math.Max(1, totalCount);
+            float baseLocalAngleDeg = ((360f * slotIndex) / safeTotal) + ((raidSeed & 31) * 3f);
+
+            // Ordered closest-clear-to-widest: clear of fortifications (half+1.6..3.4m) while staying inside typical fenced yards (~12m).
+            float[] paddings = { 4.2f, 5.8f, 2.8f };
+            int[] angleStepsDeg = { 0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180 };
+
+            for (int p = 0; p < paddings.Length; p++)
+            {
+                float pad = paddings[p];
+                for (int a = 0; a < angleStepsDeg.Length; a++)
+                {
+                    float localDeg = baseLocalAngleDeg + angleStepsDeg[a];
+                    float localRad = localDeg * (float)(Math.PI / 180.0);
+                    float radius = ComputeOrientedHalfExtentAlongAngle(localRad, halfX, halfZ, pad);
+                    var localOffset = new SimVector3(
+                        (float)Math.Sin(localRad) * radius,
+                        0f,
+                        (float)Math.Cos(localRad) * radius);
+                    candidates.Add(TransformLocalOffsetXZ(buildingCenter, baseYawDegrees, localOffset));
+                }
+            }
+
+            return candidates;
+        }
+
+        /// <summary>
+        /// Deterministic fallback world positions for exterior outpost dressing props &amp; tripwires
+        /// if the nominal front spot clips a wall, doorway, fence, vehicle, or vignette prop.
+        /// </summary>
+        public static List<SimVector3> BuildDressingFallbackWorldPositions(
+            SimVector3 buildingCenter,
+            float baseYawDegrees,
+            SimVector3 nominalLocalOffset,
+            float halfX,
+            float halfZ)
+        {
+            var positions = new List<SimVector3>(13);
+            positions.Add(TransformLocalOffsetXZ(buildingCenter, baseYawDegrees, nominalLocalOffset));
+
+            float[] ringAnglesDeg = { 0f, 30f, -30f, 60f, -60f, 90f, -90f, 120f, -120f, 150f, -150f, 180f };
+            float nominalDistX = Math.Abs(nominalLocalOffset.X);
+            float nominalDistZ = Math.Abs(nominalLocalOffset.Z);
+            float basePad = Math.Clamp(Math.Max(nominalDistZ - halfZ, nominalDistX - halfX), 1.4f, 4.8f);
+
+            for (int i = 0; i < ringAnglesDeg.Length; i++)
+            {
+                float localRad = (ringAnglesDeg[i] + (nominalLocalOffset.X < 0f ? -12f : 12f)) * (float)(Math.PI / 180.0);
+                float dist = ComputeOrientedHalfExtentAlongAngle(localRad, halfX, halfZ, basePad);
+                var offset = new SimVector3(
+                    (float)Math.Sin(localRad) * dist,
+                    nominalLocalOffset.Y,
+                    (float)Math.Cos(localRad) * dist);
+                positions.Add(TransformLocalOffsetXZ(buildingCenter, baseYawDegrees, offset));
+            }
+
+            return positions;
+        }
+
+        public static bool HasMinimumSpacingXZ(
+            SimVector3 candidate,
+            IReadOnlyList<SimVector3> existingPositions,
+            float minSpacingMeters = MinRaiderSpacingMeters)
+        {
+            if (existingPositions == null || existingPositions.Count == 0 || minSpacingMeters <= 0f)
+            {
+                return true;
+            }
+
+            float minSq = minSpacingMeters * minSpacingMeters;
+            for (int i = 0; i < existingPositions.Count; i++)
+            {
+                if (SimVector3.DistanceSquaredXZ(candidate, existingPositions[i]) < minSq)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 

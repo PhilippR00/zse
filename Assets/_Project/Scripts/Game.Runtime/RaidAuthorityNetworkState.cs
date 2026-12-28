@@ -749,6 +749,7 @@ namespace ZSE.Game.Runtime
         private readonly List<ulong> _removeRemoteIdsScratch = new List<ulong>(4);
         private bool _sceneEnemyLookupBuilt;
         private Transform _clientDynamicZombiesRoot;
+        private Transform _inactiveReplicaStaging;
         private Transform _clientDynamicRaidersRoot;
         private readonly GameObject[] _cachedRaiderRolePrefabs = new GameObject[4];
         private readonly bool[] _raiderRolePrefabAttempted = new bool[4];
@@ -3911,11 +3912,13 @@ namespace ZSE.Game.Runtime
                 _clientDynamicZombiesRoot = rootGo.transform;
             }
 
-            GameObject inst = Instantiate(
+            GameObject inst = EnemySpawnClearance.InstantiateWithDisabledNavAgent(
                 prefab,
                 entry.Position,
                 Quaternion.Euler(0f, entry.YawDegrees, 0f),
-                _clientDynamicZombiesRoot);
+                _clientDynamicZombiesRoot,
+                ref _inactiveReplicaStaging,
+                transform);
             inst.name = $"ClientReplica_{ZombieVisualVariantPlanner.GetPrefabBaseName(archetype, variantIndex)}_{entry.EntityId}";
             ZombieEnemyController ctrl = inst.GetComponent<ZombieEnemyController>();
             if (ctrl == null)
@@ -3924,6 +3927,7 @@ namespace ZSE.Game.Runtime
                 return null;
             }
 
+            inst.SetActive(true);
             ctrl.ConfigureAsClientReplica(entry.EntityId, archetype, variantIndex);
             return ctrl;
         }
@@ -3987,18 +3991,14 @@ namespace ZSE.Game.Runtime
                 _clientDynamicRaidersRoot = rootGo.transform;
             }
 
-            GameObject inst = Instantiate(
+            GameObject inst = EnemySpawnClearance.InstantiateWithDisabledNavAgent(
                 prefab,
                 entry.Position,
                 Quaternion.Euler(0f, entry.YawDegrees, 0f),
-                _clientDynamicRaidersRoot);
+                _clientDynamicRaidersRoot,
+                ref _inactiveReplicaStaging,
+                transform);
             inst.name = $"ClientReplica_Raider_{role}_{entry.EntityId}";
-            UnityEngine.AI.NavMeshAgent agent = inst.GetComponent<UnityEngine.AI.NavMeshAgent>();
-            if (agent != null)
-            {
-                agent.enabled = false;
-            }
-
             RaiderEnemyController ctrl = inst.GetComponent<RaiderEnemyController>();
             if (ctrl == null)
             {
@@ -4006,6 +4006,7 @@ namespace ZSE.Game.Runtime
                 return null;
             }
 
+            inst.SetActive(true);
             ctrl.ConfigureRaiderRole(entry.EntityId, role, isDynamicRaider: true);
             return ctrl;
         }

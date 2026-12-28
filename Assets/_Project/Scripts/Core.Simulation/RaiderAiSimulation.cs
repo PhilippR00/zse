@@ -824,7 +824,11 @@ namespace ZSE.Core.Simulation
     public static class RaiderObstacleWatchdogRules
     {
         public const int MinConsecutiveSolidStuckTicks = 2;
+        public const int MinConsecutivePausedSolidStuckTicks = 3;
         public const float NonVehicleRelocationCooldownSeconds = 3.5f;
+        public const int MaxNonVehiclePingPongRelocations = 2;
+        public const float PingPongRegionRadiusMeters = 3.0f;
+        public const float PingPongBackoffCooldownSeconds = 12.0f;
 
         public static bool ShouldRelocateRuntimeObstacle(
             bool isEnclosedBySameCollider,
@@ -835,6 +839,39 @@ namespace ZSE.Core.Simulation
             bool isMovingActively,
             int consecutiveSolidOverlaps,
             float secondsSinceLastRelocation,
+            out int nextConsecutiveSolidOverlaps)
+        {
+            return ShouldRelocateRuntimeObstacleWithGuard(
+                isEnclosedBySameCollider,
+                isStandingOnObstacleRoof,
+                isStandingOnExcludedStructure,
+                overlapsVehicleCollider,
+                overlapsOtherSolidCollider,
+                isMovingActively,
+                isRoamingPaused: false,
+                consecutiveSolidOverlaps,
+                secondsSinceLastRelocation,
+                recentRelocationsInRegion: 0,
+                out nextConsecutiveSolidOverlaps);
+        }
+
+        /// <summary>
+        /// Issue #207: Extended watchdog gate that avoids false-positive teleport loops during Patrol pauses
+        /// near walls/fences/props and applies anti-ping-pong backoff when a non-vehicle relocation keeps
+        /// happening within the same 3.0m region. Hard obstructions (vehicle, hollow shell, roof, excluded basin)
+        /// still relocate immediately to preserve Issues #109 and #164.
+        /// </summary>
+        public static bool ShouldRelocateRuntimeObstacleWithGuard(
+            bool isEnclosedBySameCollider,
+            bool isStandingOnObstacleRoof,
+            bool isStandingOnExcludedStructure,
+            bool overlapsVehicleCollider,
+            bool overlapsOtherSolidCollider,
+            bool isMovingActively,
+            bool isRoamingPaused,
+            int consecutiveSolidOverlaps,
+            float secondsSinceLastRelocation,
+            int recentRelocationsInRegion,
             out int nextConsecutiveSolidOverlaps)
         {
             if (isEnclosedBySameCollider || isStandingOnObstacleRoof || isStandingOnExcludedStructure || overlapsVehicleCollider)
@@ -850,8 +887,18 @@ namespace ZSE.Core.Simulation
             }
 
             nextConsecutiveSolidOverlaps = Math.Max(0, consecutiveSolidOverlaps) + 1;
-            return nextConsecutiveSolidOverlaps >= MinConsecutiveSolidStuckTicks &&
-                   secondsSinceLastRelocation >= NonVehicleRelocationCooldownSeconds;
+            int minTicks = isRoamingPaused ? MinConsecutivePausedSolidStuckTicks : MinConsecutiveSolidStuckTicks;
+            float requiredCooldown = recentRelocationsInRegion >= MaxNonVehiclePingPongRelocations
+                ? PingPongBackoffCooldownSeconds
+                : NonVehicleRelocationCooldownSeconds;
+            return nextConsecutiveSolidOverlaps >= minTicks &&
+                   secondsSinceLastRelocation >= requiredCooldown;
+        }
+
+        public static bool IsWithinPingPongRegion(SimVector3 currentPos, SimVector3 lastRelocatedFromPos, float radiusMeters = PingPongRegionRadiusMeters)
+        {
+            float r = Math.Max(0.5f, SimMath.SanitizeFinite(radiusMeters, PingPongRegionRadiusMeters));
+            return SimVector3.DistanceSquaredXZ(currentPos, lastRelocatedFromPos) <= r * r;
         }
     }
 
