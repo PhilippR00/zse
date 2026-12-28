@@ -23,7 +23,7 @@ public static class WeaponVisualAssetBuilder
     private const string ResourcesWorldRoot = ResourcesWeaponsRoot + "/World";
     private const string ResourcesModsRoot = ResourcesWeaponsRoot + "/Mods";
 
-    // Pure Weapon-Pipeline v2: all 14 weapons & 12 mods use native +Z Forward shared FBXs.
+    // Pure Weapon-Pipeline v2: all 14 weapons, 12 base mods & 11 weapon-specific magazines use native +Z Forward shared FBXs.
 
     public static string BuildAll()
     {
@@ -130,7 +130,7 @@ public static class WeaponVisualAssetBuilder
             }
         }
 
-        // 6. Build all modular attachments data-driven from weapon_visuals.json
+        // 6. Build all modular attachments (+ weapon-specific magazine variants) data-driven from weapon_visuals.json
         for (int i = 0; i < catalog.Attachments.Count; i++)
         {
             AttachmentVisualEntry a = catalog.Attachments[i];
@@ -139,22 +139,52 @@ public static class WeaponVisualAssetBuilder
             if (!File.Exists(fbxPath))
             {
                 missingFbxs.Add(fbxName);
-                continue;
+            }
+            else
+            {
+                ConfigureWeaponFbxImporter(fbxPath, mats);
+                string prefabPath = $"{ResourcesModsRoot}/{a.PrefabName}.prefab";
+                BuildWeaponOrModPrefab(
+                    fbxPath,
+                    prefabPath,
+                    a.PrefabName,
+                    Vector3.zero,
+                    Vector3.zero,
+                    1.0f,
+                    forceShadowOff: true,
+                    mats: mats);
+                builtPrefabPaths.Add(prefabPath);
+                builtCount++;
             }
 
-            ConfigureWeaponFbxImporter(fbxPath, mats);
-            string prefabPath = $"{ResourcesModsRoot}/{a.PrefabName}.prefab";
-            BuildWeaponOrModPrefab(
-                fbxPath,
-                prefabPath,
-                a.PrefabName,
-                Vector3.zero,
-                Vector3.zero,
-                1.0f,
-                forceShadowOff: true,
-                mats: mats);
-            builtPrefabPaths.Add(prefabPath);
-            builtCount++;
+            IReadOnlyList<WeaponSpecificAttachmentOverride> overrides = a.WeaponOverrides;
+            for (int j = 0; j < overrides.Count; j++)
+            {
+                WeaponSpecificAttachmentOverride ov = overrides[j];
+                string ovFbxName = string.IsNullOrEmpty(ov.SourceFbxName) ? ov.PrefabName : ov.SourceFbxName;
+                if (string.IsNullOrEmpty(ovFbxName) || string.IsNullOrEmpty(ov.PrefabName)) continue;
+
+                string ovFbxPath = $"{ModelRoot}/{ovFbxName}.fbx";
+                if (!File.Exists(ovFbxPath))
+                {
+                    missingFbxs.Add(ovFbxName);
+                    continue;
+                }
+
+                ConfigureWeaponFbxImporter(ovFbxPath, mats);
+                string ovPrefabPath = $"{ResourcesModsRoot}/{ov.PrefabName}.prefab";
+                BuildWeaponOrModPrefab(
+                    ovFbxPath,
+                    ovPrefabPath,
+                    ov.PrefabName,
+                    Vector3.zero,
+                    Vector3.zero,
+                    1.0f,
+                    forceShadowOff: true,
+                    mats: mats);
+                builtPrefabPaths.Add(ovPrefabPath);
+                builtCount++;
+            }
         }
 
         AssetDatabase.SaveAssets();
@@ -495,6 +525,15 @@ public static class WeaponVisualAssetBuilder
             string fbxName = string.IsNullOrEmpty(a.SourceFbxName) ? a.PrefabName : a.SourceFbxName;
             EnsureBakedWeaponPbrMaterialIfTexturesExist(
                 dict, fbxName, weaponPbr, detailGrain, a.DefaultWearAmount, a.DefaultDirtAmount);
+
+            IReadOnlyList<WeaponSpecificAttachmentOverride> overrides = a.WeaponOverrides;
+            for (int j = 0; j < overrides.Count; j++)
+            {
+                WeaponSpecificAttachmentOverride ov = overrides[j];
+                string ovFbxName = string.IsNullOrEmpty(ov.SourceFbxName) ? ov.PrefabName : ov.SourceFbxName;
+                EnsureBakedWeaponPbrMaterialIfTexturesExist(
+                    dict, ovFbxName, weaponPbr, detailGrain, ov.DefaultWearAmount, ov.DefaultDirtAmount);
+            }
         }
 
         // Keep legacy v1 solid materials available for non-migrated v1 weapons during Phase 0/1

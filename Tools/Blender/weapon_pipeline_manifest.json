@@ -419,5 +419,128 @@
       "requiredAnchors": [],
       "iconOutput": "T_UI_Icon_ModTacticalStock.png"
     }
+  ],
+  "weaponSpecificAttachments": [
+    {
+      "itemId": "mod_extended_mag_pistol_9mm",
+      "weaponId": "gun_pistol_9mm",
+      "flag": "ExtendedMagazine",
+      "fbxName": "WP_Mod_ExtMag_Pistol9mm",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 200, "maxTris": 1800 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": []
+    },
+    {
+      "itemId": "mod_quick_mag_pistol_9mm",
+      "weaponId": "gun_pistol_9mm",
+      "flag": "QuickMag",
+      "fbxName": "WP_Mod_QuickMag_Pistol9mm",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 200, "maxTris": 1800 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": []
+    },
+    {
+      "itemId": "mod_extended_mag_smg_9mm",
+      "weaponId": "gun_smg_9mm",
+      "flag": "ExtendedMagazine",
+      "fbxName": "WP_Mod_ExtMag_Smg9mm",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 300, "maxTris": 2400 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": []
+    },
+    {
+      "itemId": "mod_quick_mag_smg_9mm",
+      "weaponId": "gun_smg_9mm",
+      "flag": "QuickMag",
+      "fbxName": "WP_Mod_QuickMag_Smg9mm",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 300, "maxTris": 2400 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": []
+    },
+    {
+      "itemId": "mod_extended_mag_shotgun_12g",
+      "weaponId": "gun_shotgun_12g",
+      "flag": "ExtendedMagazine",
+      "fbxName": "WP_Mod_ExtMag_Shotgun12g",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 250, "maxTris": 2000 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": []
+    },
+    {
+      "itemId": "mod_extended_mag_carbine_556",
+      "weaponId": "gun_carbine_556",
+      "flag": "ExtendedMagazine",
+      "fbxName": "WP_Mod_ExtMag_Carbine556",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 300, "maxTris": 2200 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": []
+    },
+    {
+      "itemId": "mod_quick_mag_carbine_556",
+      "weaponId": "gun_carbine_556",
+      "flag": "QuickMag",
+      "fbxName": "WP_Mod_QuickMag_Carbine556",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 300, "maxTris": 2600 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": []
+    },
+    {
+      "itemId": "mod_extended_mag_dmr_sks",
+      "weaponId": "gun_dmr_sks",
+      "flag": "ExtendedMagazine",
+      "fbxName": "WP_Mod_ExtMag_DmrSks",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 250, "maxTris": 2200 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": []
+    },
+    {
+      "itemId": "mod_quick_mag_dmr_sks",
+      "weaponId": "gun_dmr_sks",
+      "flag": "QuickMag",
+      "fbxName": "WP_Mod_QuickMag_DmrSks",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 250, "maxTris": 2200 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": []
+    },
+    {
+      "itemId": "mod_extended_mag_sniper_308",
+      "weaponId": "gun_sniper_308",
+      "flag": "ExtendedMagazine",
+      "fbxName": "WP_Mod_ExtMag_Sniper308",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 250, "maxTris": 2200 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": []
+    },
+    {
+      "itemId": "mod_quick_mag_sniper_308",
+      "weaponId": "gun_sniper_308",
+      "flag": "QuickMag",
+      "fbxName": "WP_Mod_QuickMag_Sniper308",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 250, "maxTris": 2200 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": []
+    }
   ]
 }

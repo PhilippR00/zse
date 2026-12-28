@@ -62,6 +62,17 @@ namespace ZSE.Game.Runtime
     }
 
     [Serializable]
+    public sealed class WeaponSpecificAttachmentOverrideData
+    {
+        public string weaponId = string.Empty;
+        public string sourceFbxName = string.Empty;
+        public string prefabName = string.Empty;
+        public bool hideStandardMagazine = false;
+        public float defaultWearAmount = -1f;
+        public float defaultDirtAmount = -1f;
+    }
+
+    [Serializable]
     public sealed class AttachmentVisualEntryData
     {
         public string itemId = string.Empty;
@@ -74,6 +85,8 @@ namespace ZSE.Game.Runtime
         public string sightAnchorName = string.Empty;
         public float defaultWearAmount = 0.20f;
         public float defaultDirtAmount = 0.16f;
+        public bool hideStandardMagazine = false;
+        public List<WeaponSpecificAttachmentOverrideData> weaponOverrides = new List<WeaponSpecificAttachmentOverrideData>();
     }
 
     [Serializable]
@@ -194,8 +207,36 @@ namespace ZSE.Game.Runtime
         }
     }
 
+    public sealed class WeaponSpecificAttachmentOverride
+    {
+        public string WeaponId { get; }
+        public string SourceFbxName { get; }
+        public string PrefabName { get; }
+        public string ResourcePath { get; }
+        public bool HideStandardMagazine { get; }
+        public float DefaultWearAmount { get; }
+        public float DefaultDirtAmount { get; }
+
+        public WeaponSpecificAttachmentOverride(WeaponSpecificAttachmentOverrideData data, float fallbackWear, float fallbackDirt)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            WeaponId = (data.weaponId ?? string.Empty).Trim();
+            SourceFbxName = (data.sourceFbxName ?? string.Empty).Trim();
+            PrefabName = (data.prefabName ?? string.Empty).Trim();
+            ResourcePath = string.IsNullOrEmpty(PrefabName) ? string.Empty : "Weapons/Mods/" + PrefabName;
+            HideStandardMagazine = data.hideStandardMagazine;
+            DefaultWearAmount = data.defaultWearAmount >= 0f ? Mathf.Clamp01(data.defaultWearAmount) : fallbackWear;
+            DefaultDirtAmount = data.defaultDirtAmount >= 0f ? Mathf.Clamp01(data.defaultDirtAmount) : fallbackDirt;
+        }
+    }
+
     public sealed class AttachmentVisualEntry
     {
+        private readonly Dictionary<string, WeaponSpecificAttachmentOverride> _overridesByWeaponId =
+            new Dictionary<string, WeaponSpecificAttachmentOverride>(StringComparer.Ordinal);
+        private readonly List<WeaponSpecificAttachmentOverride> _overrides =
+            new List<WeaponSpecificAttachmentOverride>();
+
         public string ItemId { get; }
         public WeaponAttachmentFlags Flag { get; }
         public int AssetVersion { get; }
@@ -207,6 +248,8 @@ namespace ZSE.Game.Runtime
         public string SightAnchorName { get; }
         public float DefaultWearAmount { get; }
         public float DefaultDirtAmount { get; }
+        public bool HideStandardMagazine { get; }
+        public IReadOnlyList<WeaponSpecificAttachmentOverride> WeaponOverrides => _overrides;
 
         public AttachmentVisualEntry(AttachmentVisualEntryData data)
         {
@@ -224,6 +267,30 @@ namespace ZSE.Game.Runtime
             SightAnchorName = (data.sightAnchorName ?? string.Empty).Trim();
             DefaultWearAmount = Mathf.Clamp01(data.defaultWearAmount);
             DefaultDirtAmount = Mathf.Clamp01(data.defaultDirtAmount);
+            HideStandardMagazine = data.hideStandardMagazine;
+
+            if (data.weaponOverrides != null)
+            {
+                for (int i = 0; i < data.weaponOverrides.Count; i++)
+                {
+                    WeaponSpecificAttachmentOverrideData raw = data.weaponOverrides[i];
+                    if (raw == null || string.IsNullOrWhiteSpace(raw.weaponId)) continue;
+                    var ov = new WeaponSpecificAttachmentOverride(raw, DefaultWearAmount, DefaultDirtAmount);
+                    _overridesByWeaponId[ov.WeaponId] = ov;
+                    _overrides.Add(ov);
+                }
+            }
+        }
+
+        public bool TryGetWeaponOverride(string weaponId, out WeaponSpecificAttachmentOverride weaponOverride)
+        {
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                weaponOverride = null;
+                return false;
+            }
+
+            return _overridesByWeaponId.TryGetValue(weaponId.Trim(), out weaponOverride);
         }
     }
 
@@ -448,6 +515,177 @@ namespace ZSE.Game.Runtime
             return TryGetAttachment(singleFlag, out AttachmentVisualEntry a) ? a.ResourcePath : string.Empty;
         }
 
+        public string GetAttachmentResourcePath(string weaponId, WeaponAttachmentFlags singleFlag)
+        {
+            if (!TryGetAttachment(singleFlag, out AttachmentVisualEntry a))
+            {
+                return string.Empty;
+            }
+
+            if (a.TryGetWeaponOverride(weaponId, out WeaponSpecificAttachmentOverride ov) &&
+                !string.IsNullOrWhiteSpace(ov.ResourcePath))
+            {
+                return ov.ResourcePath;
+            }
+
+            return a.ResourcePath;
+        }
+
+        public string GetAttachmentPrefabName(string weaponId, WeaponAttachmentFlags singleFlag)
+        {
+            if (!TryGetAttachment(singleFlag, out AttachmentVisualEntry a))
+            {
+                return string.Empty;
+            }
+
+            if (a.TryGetWeaponOverride(weaponId, out WeaponSpecificAttachmentOverride ov) &&
+                !string.IsNullOrWhiteSpace(ov.PrefabName))
+            {
+                return ov.PrefabName;
+            }
+
+            return a.PrefabName;
+        }
+
+        public bool HasWeaponSpecificAttachment(string weaponId, WeaponAttachmentFlags singleFlag)
+        {
+            return TryGetAttachment(singleFlag, out AttachmentVisualEntry a) &&
+                   a.TryGetWeaponOverride(weaponId, out WeaponSpecificAttachmentOverride ov) &&
+                   !string.IsNullOrWhiteSpace(ov.PrefabName);
+        }
+
+        public bool ShouldHideStandardMagazine(string weaponId, WeaponAttachmentFlags mountedFlags)
+        {
+            if (mountedFlags == WeaponAttachmentFlags.None)
+            {
+                return false;
+            }
+
+            WeaponAttachmentFlags[] singleFlags = WeaponCatalogConfig.GetSingleFlags();
+            for (int i = 0; i < singleFlags.Length; i++)
+            {
+                WeaponAttachmentFlags flag = singleFlags[i];
+                if ((mountedFlags & flag) == 0) continue;
+                if (!TryGetAttachment(flag, out AttachmentVisualEntry a)) continue;
+
+                if (a.TryGetWeaponOverride(weaponId, out WeaponSpecificAttachmentOverride ov))
+                {
+                    if (ov.HideStandardMagazine) return true;
+                }
+                else if (a.HideStandardMagazine)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static void SetStandardMagazineVisible(Transform firearmRoot, bool visible)
+        {
+            if (firearmRoot == null) return;
+            Transform[] children = firearmRoot.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < children.Length; i++)
+            {
+                Transform t = children[i];
+                if (t != null && string.Equals(t.name, "Mag_Standard", StringComparison.OrdinalIgnoreCase))
+                {
+                    t.gameObject.SetActive(visible);
+                }
+            }
+        }
+
+        public void SyncStandardMagazineVisibility(Transform firearmRoot, string weaponId, WeaponAttachmentFlags mountedFlags)
+        {
+            bool hide = ShouldHideStandardMagazine(weaponId, mountedFlags);
+            SetStandardMagazineVisible(firearmRoot, !hide);
+        }
+
+        public bool TryGetAttachmentForWeapon(
+            string weaponId,
+            WeaponAttachmentFlags singleFlag,
+            out string resourcePath,
+            out string mountAnchorName,
+            out bool hideStandardMagazine)
+        {
+            resourcePath = string.Empty;
+            mountAnchorName = string.Empty;
+            hideStandardMagazine = false;
+
+            if (!TryGetAttachment(singleFlag, out AttachmentVisualEntry a))
+            {
+                return false;
+            }
+
+            mountAnchorName = a.MountAnchorName;
+            if (a.TryGetWeaponOverride(weaponId, out WeaponSpecificAttachmentOverride ov) &&
+                !string.IsNullOrWhiteSpace(ov.ResourcePath))
+            {
+                resourcePath = ov.ResourcePath;
+                hideStandardMagazine = ov.HideStandardMagazine;
+                return !string.IsNullOrWhiteSpace(mountAnchorName);
+            }
+
+            resourcePath = a.ResourcePath;
+            hideStandardMagazine = a.HideStandardMagazine;
+            return !string.IsNullOrWhiteSpace(resourcePath) && !string.IsNullOrWhiteSpace(mountAnchorName);
+        }
+
+        public GameObject MountAttachmentOnWeapon(
+            Transform firearmRoot,
+            string weaponId,
+            WeaponAttachmentFlags flag,
+            Func<WeaponAttachmentFlags, GameObject> customPrefabResolver = null,
+            string namePrefix = "Mounted_")
+        {
+            if (firearmRoot == null || flag == WeaponAttachmentFlags.None)
+            {
+                return null;
+            }
+
+            GameObject customPrefab = customPrefabResolver != null ? customPrefabResolver(flag) : null;
+            string anchorName = GetMountAnchorName(flag);
+            string resourcePath = GetAttachmentResourcePath(weaponId, flag);
+            if (customPrefab == null && (string.IsNullOrWhiteSpace(resourcePath) || string.IsNullOrWhiteSpace(anchorName)))
+            {
+                return null;
+            }
+
+            Transform anchor = FindDescendantIgnoreCase(firearmRoot, anchorName);
+            if (anchor == null)
+            {
+                return null;
+            }
+
+            GameObject prefab = customPrefab != null ? customPrefab : Resources.Load<GameObject>(resourcePath);
+            if (prefab == null)
+            {
+                return null;
+            }
+
+            GameObject inst = UnityEngine.Object.Instantiate(prefab, anchor, worldPositionStays: false);
+            inst.name = $"{namePrefix}{flag}";
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = Quaternion.identity;
+            inst.transform.localScale = Vector3.one;
+            return inst;
+        }
+
+        private static Transform FindDescendantIgnoreCase(Transform root, string targetName)
+        {
+            if (root == null || string.IsNullOrWhiteSpace(targetName)) return null;
+            Transform[] all = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] != null && string.Equals(all[i].name, targetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return all[i];
+                }
+            }
+
+            return null;
+        }
+
         public string GetMountAnchorName(WeaponAttachmentFlags singleFlag)
         {
             return TryGetAttachment(singleFlag, out AttachmentVisualEntry a) ? a.MountAnchorName : string.Empty;
@@ -485,12 +723,55 @@ namespace ZSE.Game.Runtime
                 {
                     new AttachmentVisualEntryData { itemId = "mod_suppressor", flag = "Suppressor", assetVersion = 2, sourceFbxName = "WP_Mod_Suppressor", prefabName = "WP_Mod_Suppressor", iconResourcePath = "Art/UI/T_UI_Icon_ModSuppressor", mountAnchorName = "Anchor_Muzzle", sightAnchorName = "", defaultWearAmount = 0.22f, defaultDirtAmount = 0.25f },
                     new AttachmentVisualEntryData { itemId = "mod_red_dot", flag = "Optic", assetVersion = 2, sourceFbxName = "WP_Mod_RedDot", prefabName = "WP_Mod_RedDot", iconResourcePath = "Art/UI/T_UI_Icon_ModRedDot", mountAnchorName = "Anchor_Optic", sightAnchorName = "Anchor_Reticle", defaultWearAmount = 0.20f, defaultDirtAmount = 0.15f },
-                    new AttachmentVisualEntryData { itemId = "mod_extended_mag", flag = "ExtendedMagazine", assetVersion = 2, sourceFbxName = "WP_Mod_ExtMag", prefabName = "WP_Mod_ExtMag", iconResourcePath = "Art/UI/T_UI_Icon_ModExtMag", mountAnchorName = "Anchor_Mag", sightAnchorName = "", defaultWearAmount = 0.26f, defaultDirtAmount = 0.22f },
+                    new AttachmentVisualEntryData
+                    {
+                        itemId = "mod_extended_mag",
+                        flag = "ExtendedMagazine",
+                        assetVersion = 2,
+                        sourceFbxName = "WP_Mod_ExtMag",
+                        prefabName = "WP_Mod_ExtMag",
+                        iconResourcePath = "Art/UI/T_UI_Icon_ModExtMag",
+                        mountAnchorName = "Anchor_Mag",
+                        sightAnchorName = "",
+                        defaultWearAmount = 0.26f,
+                        defaultDirtAmount = 0.22f,
+                        hideStandardMagazine = true,
+                        weaponOverrides = new List<WeaponSpecificAttachmentOverrideData>
+                        {
+                            new WeaponSpecificAttachmentOverrideData { weaponId = "gun_pistol_9mm", sourceFbxName = "WP_Mod_ExtMag_Pistol9mm", prefabName = "WP_Mod_ExtMag_Pistol9mm", hideStandardMagazine = false },
+                            new WeaponSpecificAttachmentOverrideData { weaponId = "gun_smg_9mm", sourceFbxName = "WP_Mod_ExtMag_Smg9mm", prefabName = "WP_Mod_ExtMag_Smg9mm", hideStandardMagazine = true },
+                            new WeaponSpecificAttachmentOverrideData { weaponId = "gun_shotgun_12g", sourceFbxName = "WP_Mod_ExtMag_Shotgun12g", prefabName = "WP_Mod_ExtMag_Shotgun12g", hideStandardMagazine = true },
+                            new WeaponSpecificAttachmentOverrideData { weaponId = "gun_carbine_556", sourceFbxName = "WP_Mod_ExtMag_Carbine556", prefabName = "WP_Mod_ExtMag_Carbine556", hideStandardMagazine = true },
+                            new WeaponSpecificAttachmentOverrideData { weaponId = "gun_dmr_sks", sourceFbxName = "WP_Mod_ExtMag_DmrSks", prefabName = "WP_Mod_ExtMag_DmrSks", hideStandardMagazine = true },
+                            new WeaponSpecificAttachmentOverrideData { weaponId = "gun_sniper_308", sourceFbxName = "WP_Mod_ExtMag_Sniper308", prefabName = "WP_Mod_ExtMag_Sniper308", hideStandardMagazine = true },
+                        }
+                    },
                     new AttachmentVisualEntryData { itemId = "mod_tactical_light", flag = "TacticalLight", assetVersion = 2, sourceFbxName = "WP_Mod_TacLight", prefabName = "WP_Mod_TacLight", iconResourcePath = "Art/UI/T_UI_Icon_ModTacLight", mountAnchorName = "Anchor_Rail", sightAnchorName = "", defaultWearAmount = 0.20f, defaultDirtAmount = 0.16f },
                     new AttachmentVisualEntryData { itemId = "mod_muzzle_brake", flag = "MuzzleBrake", assetVersion = 2, sourceFbxName = "WP_Mod_MuzzleBrake", prefabName = "WP_Mod_MuzzleBrake", iconResourcePath = "Art/UI/T_UI_Icon_ModMuzzleBrake", mountAnchorName = "Anchor_Muzzle", sightAnchorName = "", defaultWearAmount = 0.22f, defaultDirtAmount = 0.24f },
                     new AttachmentVisualEntryData { itemId = "mod_scope_3x", flag = "Scope3x", assetVersion = 2, sourceFbxName = "WP_Mod_Scope3x", prefabName = "WP_Mod_Scope3x", iconResourcePath = "Art/UI/T_UI_Icon_ModScope3x", mountAnchorName = "Anchor_Optic", sightAnchorName = "Anchor_Reticle", defaultWearAmount = 0.20f, defaultDirtAmount = 0.15f },
                     new AttachmentVisualEntryData { itemId = "mod_scope_6x", flag = "Scope6x", assetVersion = 2, sourceFbxName = "WP_Mod_Scope6x", prefabName = "WP_Mod_Scope6x", iconResourcePath = "Art/UI/T_UI_Icon_ModScope6x", mountAnchorName = "Anchor_Optic", sightAnchorName = "Anchor_Reticle", defaultWearAmount = 0.20f, defaultDirtAmount = 0.15f },
-                    new AttachmentVisualEntryData { itemId = "mod_quick_mag", flag = "QuickMag", assetVersion = 2, sourceFbxName = "WP_Mod_QuickMag", prefabName = "WP_Mod_QuickMag", iconResourcePath = "Art/UI/T_UI_Icon_ModQuickMag", mountAnchorName = "Anchor_Mag", sightAnchorName = "", defaultWearAmount = 0.24f, defaultDirtAmount = 0.20f },
+                    new AttachmentVisualEntryData
+                    {
+                        itemId = "mod_quick_mag",
+                        flag = "QuickMag",
+                        assetVersion = 2,
+                        sourceFbxName = "WP_Mod_QuickMag",
+                        prefabName = "WP_Mod_QuickMag",
+                        iconResourcePath = "Art/UI/T_UI_Icon_ModQuickMag",
+                        mountAnchorName = "Anchor_Mag",
+                        sightAnchorName = "",
+                        defaultWearAmount = 0.24f,
+                        defaultDirtAmount = 0.20f,
+                        hideStandardMagazine = true,
+                        weaponOverrides = new List<WeaponSpecificAttachmentOverrideData>
+                        {
+                            new WeaponSpecificAttachmentOverrideData { weaponId = "gun_pistol_9mm", sourceFbxName = "WP_Mod_QuickMag_Pistol9mm", prefabName = "WP_Mod_QuickMag_Pistol9mm", hideStandardMagazine = false },
+                            new WeaponSpecificAttachmentOverrideData { weaponId = "gun_smg_9mm", sourceFbxName = "WP_Mod_QuickMag_Smg9mm", prefabName = "WP_Mod_QuickMag_Smg9mm", hideStandardMagazine = true },
+                            new WeaponSpecificAttachmentOverrideData { weaponId = "gun_carbine_556", sourceFbxName = "WP_Mod_QuickMag_Carbine556", prefabName = "WP_Mod_QuickMag_Carbine556", hideStandardMagazine = true },
+                            new WeaponSpecificAttachmentOverrideData { weaponId = "gun_dmr_sks", sourceFbxName = "WP_Mod_QuickMag_DmrSks", prefabName = "WP_Mod_QuickMag_DmrSks", hideStandardMagazine = true },
+                            new WeaponSpecificAttachmentOverrideData { weaponId = "gun_sniper_308", sourceFbxName = "WP_Mod_QuickMag_Sniper308", prefabName = "WP_Mod_QuickMag_Sniper308", hideStandardMagazine = true },
+                        }
+                    },
                     new AttachmentVisualEntryData { itemId = "mod_laser_sight", flag = "LaserSight", assetVersion = 2, sourceFbxName = "WP_Mod_LaserSight", prefabName = "WP_Mod_LaserSight", iconResourcePath = "Art/UI/T_UI_Icon_ModLaserSight", mountAnchorName = "Anchor_Rail", sightAnchorName = "", defaultWearAmount = 0.20f, defaultDirtAmount = 0.16f },
                     new AttachmentVisualEntryData { itemId = "mod_vertical_grip", flag = "VerticalGrip", assetVersion = 2, sourceFbxName = "WP_Mod_VerticalGrip", prefabName = "WP_Mod_VerticalGrip", iconResourcePath = "Art/UI/T_UI_Icon_ModVerticalGrip", mountAnchorName = "Anchor_Underbarrel", sightAnchorName = "", defaultWearAmount = 0.22f, defaultDirtAmount = 0.18f },
                     new AttachmentVisualEntryData { itemId = "mod_bipod", flag = "Bipod", assetVersion = 2, sourceFbxName = "WP_Mod_Bipod", prefabName = "WP_Mod_Bipod", iconResourcePath = "Art/UI/T_UI_Icon_ModBipod", mountAnchorName = "Anchor_Underbarrel", sightAnchorName = "", defaultWearAmount = 0.24f, defaultDirtAmount = 0.20f },
