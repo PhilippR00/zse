@@ -4274,7 +4274,8 @@ public static class WorldCompilerEditor
                         solidBlock.transform.localPosition = cellLocal + new Vector3(0f, solidHeight * 0.5f, 0f);
                         solidBlock.transform.localScale = new Vector3(cs - 0.20f, solidHeight, cs - 0.20f);
                         solidBlock.AddComponent<MeshFilter>().sharedMesh = GetOrCreateSolidUnderStairMesh();
-                        Material swMat = PickInteriorWallMaterial(buildingId, rid, ResolveRoomType(rid), mats, isPipelineV4)
+                        string effSwRid = ResolveEffectiveInteriorRoomId(x, z, gw, gd, tiles, rgrid);
+                        Material swMat = PickInteriorWallMaterial(buildingId, effSwRid, ResolveRoomType(effSwRid), mats, isPipelineV4)
                             ?? (mats.TryGetValue("Mat_Interior_WallPlaster", out Material intWallMat) ? intWallMat : mats["Mat_Plaster"]);
                         solidBlock.AddComponent<MeshRenderer>().sharedMaterial = swMat;
                         solidBlock.AddComponent<BoxCollider>().size = Vector3.one;
@@ -4356,7 +4357,8 @@ public static class WorldCompilerEditor
                             }
                             string fbxPath = PickExteriorWallFbx(extVariant, opKind);
                             GameObject wall = SpawnModule(fbxPath, $"ExtWall_{x}_{z}_{dr}", floorNode.transform, edgeLocal, edgeRot, mats, addCollider: true);
-                            Material roomWallMat = PickInteriorWallMaterial(buildingId, rid, ResolveRoomType(rid), mats, isPipelineV4);
+                            string effExtRid = ResolveEffectiveInteriorRoomId(x, z, gw, gd, tiles, rgrid);
+                            Material roomWallMat = PickInteriorWallMaterial(buildingId, effExtRid, ResolveRoomType(effExtRid), mats, isPipelineV4);
                             ApplyModularWallSlots(wall, floorExtMat, roomWallMat, windowFrameMat, intTrimMat);
                             MarkStaticModule(wall);
                             moduleCount++;
@@ -4508,7 +4510,8 @@ public static class WorldCompilerEditor
                                 bool isDoor = opKind == "D_INT";
                                 string fbxPath = isDoor ? $"{ModRoot}/Mod_Wall_Int_Door_2m.fbx" : $"{ModRoot}/Mod_Wall_Int_2m.fbx";
                                 GameObject iwall = SpawnModule(fbxPath, $"IntWall_{x}_{z}_{dr}", floorNode.transform, edgeLocal, edgeRot, mats, addCollider: true);
-                                Material intWallMat = PickInteriorWallMaterial(buildingId, rid, ResolveRoomType(rid), mats, isPipelineV4);
+                                string effIntRid = ResolveEffectiveInteriorRoomId(x, z, gw, gd, tiles, rgrid);
+                                Material intWallMat = PickInteriorWallMaterial(buildingId, effIntRid, ResolveRoomType(effIntRid), mats, isPipelineV4);
                                 ApplyModularWallSlots(iwall, null, intWallMat, windowFrameMat, intTrimMat);
                                 MarkStaticModule(iwall);
                                 moduleCount++;
@@ -4709,7 +4712,7 @@ public static class WorldCompilerEditor
                             // Instead, seal only the tiny interior quadrant [0..0.14m] with the adjacent room's interior wall material.
                             int intTileX = !sw ? vx : (!se ? vx - 1 : (!nw ? vx : vx - 1));
                             int intTileZ = !sw ? vz : (!se ? vz : (!nw ? vz - 1 : vz - 1));
-                            string intRid = (intTileX >= 0 && intTileX < gw && intTileZ >= 0 && intTileZ < gd) ? rgrid[intTileZ][intTileX] : string.Empty;
+                            string intRid = ResolveEffectiveInteriorRoomId(intTileX, intTileZ, gw, gd, tiles, rgrid);
                             Material concaveIntMat = PickInteriorWallMaterial(buildingId, intRid, ResolveRoomType(intRid), mats, isPipelineV4) ?? mats["Mat_Plaster"];
                             float patchDx = (!sw || !nw) ? 0.07f : -0.07f;
                             float patchDz = (!sw || !se) ? 0.07f : -0.07f;
@@ -18984,6 +18987,7 @@ public static class WorldCompilerEditor
         {
             Material[] shared = mr.sharedMaterials;
             bool changed = false;
+            int intWallSubmeshIdx = -1;
             for (int i = 0; i < shared.Length; i++)
             {
                 if (shared[i] == null) continue;
@@ -18997,6 +19001,7 @@ public static class WorldCompilerEditor
                 else if (mn.Equals("Slot_IntWall", StringComparison.OrdinalIgnoreCase) && intWallMat != null)
                 {
                     shared[i] = intWallMat; changed = true;
+                    intWallSubmeshIdx = i;
                 }
                 else if (mn.Equals("Slot_WindowFrame", StringComparison.OrdinalIgnoreCase) && windowFrameMat != null)
                 {
@@ -19008,6 +19013,7 @@ public static class WorldCompilerEditor
                 }
             }
             if (changed) mr.sharedMaterials = shared;
+            if (intWallSubmeshIdx >= 0) EnsureNormalizedInteriorWallMesh(mr, intWallSubmeshIdx);
         }
     }
 
@@ -20323,11 +20329,11 @@ public static class WorldCompilerEditor
         EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WallWarm", $"{v4Arch}/T_V4_Interior_WallPeeling", new Color(0.95f, 0.91f, 0.84f), 0.45f, 0.0f, usePlinth: false, macroVar: 0.10f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.45f, streakStrength: 0.0f, moistureVar: 0.02f);
         EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WallSage", $"{v4Arch}/T_V4_Interior_WallPeeling", new Color(0.84f, 0.90f, 0.84f), 0.45f, 0.0f, usePlinth: false, macroVar: 0.10f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.45f, streakStrength: 0.0f, moistureVar: 0.02f);
         EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WallCool", $"{v4Arch}/T_V4_Interior_WallPeeling", new Color(0.86f, 0.89f, 0.92f), 0.45f, 0.0f, usePlinth: false, macroVar: 0.10f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.45f, streakStrength: 0.0f, moistureVar: 0.02f);
-        EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WallBrickCrack", $"{v4Arch}/T_V4_Interior_WallBrickCrack", Color.white, 0.45f, 0.0f, usePlinth: false, macroVar: 0.12f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.45f, streakStrength: 0.0f, moistureVar: 0.02f, fallbackTexPrefix: $"{v4Arch}/T_V4_Interior_WallPeeling");
-        EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WallDampMold", $"{v4Arch}/T_V4_Interior_WallDampMold", Color.white, 0.42f, 0.0f, usePlinth: false, macroVar: 0.12f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.45f, streakStrength: 0.0f, moistureVar: 0.04f, fallbackTexPrefix: $"{v4Arch}/T_V4_Interior_WallPeeling");
-        EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WallWallpaper", $"{v4Arch}/T_V4_Interior_WallWallpaper", Color.white, 0.45f, 0.0f, usePlinth: false, macroVar: 0.10f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.40f, streakStrength: 0.0f, moistureVar: 0.02f, fallbackTexPrefix: $"{v4Arch}/T_V4_Interior_WallPeeling");
-        EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WallIndustrial", $"{v4Arch}/T_V4_Interior_WallIndustrial", Color.white, 0.45f, 0.0f, usePlinth: false, macroVar: 0.10f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.45f, streakStrength: 0.0f, moistureVar: 0.03f, fallbackTexPrefix: $"{v4Arch}/T_V4_Interior_WallPeeling");
-        EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WallTileHalf", $"{v4Arch}/T_V4_Interior_WallTileHalf", Color.white, 0.50f, 0.0f, usePlinth: false, macroVar: 0.06f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.25f, streakStrength: 0.0f, moistureVar: 0.02f, fallbackTexPrefix: $"{v4Arch}/T_V4_Interior_WallPeeling");
+        EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WallBrickCrack", $"{v4Arch}/T_V4_Interior_WallBrickCrack", Color.white, 0.45f, 0.0f, usePlinth: false, macroVar: 0.10f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.35f, streakStrength: 0.0f, moistureVar: 0.02f, fallbackTexPrefix: $"{v4Arch}/T_V4_Interior_WallPeeling");
+        EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WallDampMold", $"{v4Arch}/T_V4_Interior_WallDampMold", Color.white, 0.42f, 0.0f, usePlinth: false, macroVar: 0.10f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.35f, streakStrength: 0.0f, moistureVar: 0.03f, fallbackTexPrefix: $"{v4Arch}/T_V4_Interior_WallPeeling");
+        EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WallWallpaper", $"{v4Arch}/T_V4_Interior_WallWallpaper", Color.white, 0.45f, 0.0f, usePlinth: false, macroVar: 0.08f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.30f, streakStrength: 0.0f, moistureVar: 0.02f, fallbackTexPrefix: $"{v4Arch}/T_V4_Interior_WallPeeling");
+        EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WallIndustrial", $"{v4Arch}/T_V4_Interior_WallIndustrial", Color.white, 0.45f, 0.0f, usePlinth: false, macroVar: 0.08f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.32f, streakStrength: 0.0f, moistureVar: 0.02f, fallbackTexPrefix: $"{v4Arch}/T_V4_Interior_WallPeeling");
+        EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WallTileHalf", $"{v4Arch}/T_V4_Interior_WallTileHalf", Color.white, 0.48f, 0.0f, usePlinth: false, macroVar: 0.05f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.22f, streakStrength: 0.0f, moistureVar: 0.02f, fallbackTexPrefix: $"{v4Arch}/T_V4_Interior_WallPeeling");
         EnsureEnvPbrMaterialV4(dict, "Mat_V4_Interior_WoodWorn", $"{v4Arch}/T_V4_Interior_WoodWorn", Color.white, 0.48f, 0.0f, usePlinth: false, macroVar: 0.10f, dirtStrength: 0.0f, mossStrength: 0.0f, vwStrength: 0.35f, streakStrength: 0.0f, moistureVar: 0.02f);
 
         // Clear Transparent Window Glass (URP Lit Transparent, RenderQueue 3000)
@@ -22102,9 +22108,9 @@ public static class WorldCompilerEditor
                 rt.Contains("stair") || rt.Contains("hall") || rt.Contains("entry") || rt.Contains("guard") ||
                 rt.Contains("radio") || rt.Contains("control"))
             {
-                return PickFrom("Mat_V4_Interior_WallCool", "Mat_V4_Interior_WallPeeling", "Mat_V4_Interior_WallDampMold", "Mat_V4_Interior_WallBrickCrack");
+                return PickFrom("Mat_V4_Interior_WallCool", "Mat_V4_Interior_WallPeeling", "Mat_V4_Interior_WallWarm", "Mat_V4_Interior_WallSage");
             }
-            return PickFrom("Mat_V4_Interior_WallPeeling", "Mat_V4_Interior_WallBrickCrack", "Mat_V4_Interior_WallDampMold", "Mat_V4_Interior_WallWarm", "Mat_V4_Interior_WallWallpaper");
+            return PickFrom("Mat_V4_Interior_WallPeeling", "Mat_V4_Interior_WallWarm", "Mat_V4_Interior_WallCool", "Mat_V4_Interior_WallBrickCrack", "Mat_V4_Interior_WallWallpaper");
         }
 
         if (rt.Contains("medical") || rt.Contains("pharmacy") || rt.Contains("clinic") || rt.Contains("triage") ||
@@ -22169,6 +22175,145 @@ public static class WorldCompilerEditor
         }
         AssetDatabase.CreateAsset(mat, $"{MatRoot}/{matName}.mat");
         dict[matName] = mat;
+    }
+
+    private static string ResolveEffectiveInteriorRoomId(int x, int z, int gw, int gd, string[][] tiles, string[][] rgrid)
+    {
+        if (rgrid == null || tiles == null || z < 0 || z >= gd || x < 0 || x >= gw) return string.Empty;
+        string direct = rgrid[z][x];
+        if (!string.IsNullOrEmpty(direct)) return direct;
+
+        // Issue #203: Empty cells (STAIR_VOID / SOLID) inherit the adjacent hallway/stairwell room ID
+        // so continuous stairwell/corridor walls never jump to an unrelated random fallback material.
+        int[] dx4 = { -1, 1, 0, 0 };
+        int[] dz4 = { 0, 0, -1, 1 };
+        string bestHall = null;
+        string bestAny = null;
+
+        for (int i = 0; i < 4; i++)
+        {
+            int nx = x + dx4[i], nz = z + dz4[i];
+            if (nx < 0 || nx >= gw || nz < 0 || nz >= gd || tiles[nz][nx] == "0") continue;
+            string nr = rgrid[nz][nx];
+            if (string.IsNullOrEmpty(nr)) continue;
+            string lower = nr.ToLowerInvariant();
+            if (lower.Contains("stair") || lower.Contains("corridor") || lower.Contains("hall") || lower.Contains("entry"))
+            {
+                if (bestHall == null || string.CompareOrdinal(nr, bestHall) < 0) bestHall = nr;
+            }
+            if (bestAny == null || string.CompareOrdinal(nr, bestAny) < 0) bestAny = nr;
+        }
+        if (bestHall != null) return bestHall;
+        if (bestAny != null) return bestAny;
+
+        // Diagonal fallback when an entire stair void row is flanked only diagonally by a landing/room
+        for (int oz = -1; oz <= 1; oz++)
+        {
+            for (int ox = -1; ox <= 1; ox++)
+            {
+                if (ox == 0 || oz == 0) continue;
+                int nx = x + ox, nz = z + oz;
+                if (nx < 0 || nx >= gw || nz < 0 || nz >= gd || tiles[nz][nx] == "0") continue;
+                string nr = rgrid[nz][nx];
+                if (string.IsNullOrEmpty(nr)) continue;
+                string lower = nr.ToLowerInvariant();
+                if (lower.Contains("stair") || lower.Contains("corridor") || lower.Contains("hall") || lower.Contains("entry"))
+                {
+                    if (bestHall == null || string.CompareOrdinal(nr, bestHall) < 0) bestHall = nr;
+                }
+                if (bestAny == null || string.CompareOrdinal(nr, bestAny) < 0) bestAny = nr;
+            }
+        }
+        return bestHall ?? bestAny ?? string.Empty;
+    }
+
+    private static readonly Dictionary<Mesh, Mesh> _cachedNormalizedIntWallMeshes = new Dictionary<Mesh, Mesh>();
+
+    private static void EnsureNormalizedInteriorWallMesh(MeshRenderer mr, int intWallSubmeshIdx)
+    {
+        if (mr == null) return;
+        MeshFilter mf = mr.GetComponent<MeshFilter>();
+        if (mf == null || mf.sharedMesh == null) return;
+        Mesh src = mf.sharedMesh;
+        if (intWallSubmeshIdx < 0 || intWallSubmeshIdx >= src.subMeshCount) return;
+
+        if (_cachedNormalizedIntWallMeshes.TryGetValue(src, out Mesh cached) && cached != null)
+        {
+            mf.sharedMesh = cached;
+            return;
+        }
+
+        string safeName = src.name;
+        if (string.IsNullOrEmpty(safeName)) return;
+        foreach (char c in System.IO.Path.GetInvalidFileNameChars()) safeName = safeName.Replace(c, '_');
+        string meshPath = $"{MatRoot}/Mesh_IntWallNorm_{safeName}.asset";
+        Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+        if (existing != null)
+        {
+            _cachedNormalizedIntWallMeshes[src] = existing;
+            _cachedNormalizedIntWallMeshes[existing] = existing;
+            mf.sharedMesh = existing;
+            return;
+        }
+
+        int[] wallTris = src.GetTriangles(intWallSubmeshIdx);
+        if (wallTris == null || wallTris.Length == 0) return;
+        var wallVerts = new HashSet<int>(wallTris);
+
+        // Guard: only remap when Slot_IntWall vertices are strictly disjoint from other submeshes (exterior walls, trim, glass).
+        for (int sm = 0; sm < src.subMeshCount; sm++)
+        {
+            if (sm == intWallSubmeshIdx) continue;
+            int[] otherTris = src.GetTriangles(sm);
+            for (int ti = 0; ti < otherTris.Length; ti++)
+            {
+                if (wallVerts.Contains(otherTris[ti])) return;
+            }
+        }
+
+        Vector2[] uvs = src.uv;
+        Vector3[] norms = src.normals;
+        if (uvs == null || uvs.Length == 0 || norms == null || norms.Length != uvs.Length) return;
+
+        float minU = float.MaxValue, maxU = float.MinValue;
+        float minV = float.MaxValue, maxV = float.MinValue;
+        int vertFaceCount = 0;
+        foreach (int vi in wallVerts)
+        {
+            if (vi < 0 || vi >= uvs.Length) continue;
+            if (Mathf.Abs(norms[vi].y) >= 0.85f) continue; // skip horizontal top/bottom caps
+            Vector2 uv = uvs[vi];
+            if (uv.x < minU) minU = uv.x;
+            if (uv.x > maxU) maxU = uv.x;
+            if (uv.y < minV) minV = uv.y;
+            if (uv.y > maxV) maxV = uv.y;
+            vertFaceCount++;
+        }
+        if (vertFaceCount < 4) return;
+
+        float spanU = maxU - minU;
+        float spanV = maxV - minV;
+        // Issue #203: Modular 2.00m x 3.42m wall FBXs bake box UV scale 0.32 -> u in [-0.32..0.32] (span 0.64, seam jump!)
+        // and v spanning 1.0944 (wraps top 9.4% onto ceiling!), centered at 0 on make_box vs 0..1.0944 on door/window panels.
+        // Normalize both to exact [0..1] x [0..1] so adjacent walls tile seamlessly and dado/tiles align floor-to-ceiling.
+        if (spanU < 0.50f || spanU > 0.78f || spanV < 0.92f || spanV > 1.28f) return;
+
+        float invU = 1.0f / spanU;
+        float invV = 1.0f / spanV;
+        foreach (int vi in wallVerts)
+        {
+            if (vi < 0 || vi >= uvs.Length) continue;
+            Vector2 uv = uvs[vi];
+            uvs[vi] = new Vector2((uv.x - minU) * invU, (uv.y - minV) * invV);
+        }
+
+        Mesh norm = UnityEngine.Object.Instantiate(src);
+        norm.name = $"{src.name}_IntUVNorm";
+        norm.uv = uvs;
+        AssetDatabase.CreateAsset(norm, meshPath);
+        _cachedNormalizedIntWallMeshes[src] = norm;
+        _cachedNormalizedIntWallMeshes[norm] = norm;
+        mf.sharedMesh = norm;
     }
 
     private static Mesh _cachedSolidUnderStairMesh;
