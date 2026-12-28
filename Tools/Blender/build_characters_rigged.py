@@ -517,8 +517,9 @@ def _v3_decimate_to_tris(obj, target_tris, delimit_uv=False):
 
 def _v3_optimize_hidden_head_tris(head_obj, rig, target_tris=5950):
     """
-    Trims non-visible interior/back-of-head/lower-neck polygons while keeping the
-    ENTIRE front face, sealed collarbone/V-neck chest skin, and crown dome at 0% decimation!
+    Trims non-visible body polygons below the collar while keeping the ENTIRE front face,
+    rounded occiput/back-of-head skull, ears, full 360-degree neck cylinder, sealed
+    collarbone/V-neck chest skin, and crown dome intact (ZERO missing back-of-head!).
     """
     eye_l = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
     eye_y = eye_l.y
@@ -546,29 +547,35 @@ def _v3_optimize_hidden_head_tris(head_obj, rig, target_tris=5950):
 
     cur_tris = sum(max(0, len(p.vertices) - 2) for p in head_obj.data.polygons)
     if cur_tris <= target_tris:
+        print(f"[CHAR V3] Head kept intact (0% decimation): {cur_tris} tris")
         return cur_tris
 
-    # Protect 100% of front face, crown dome (prevents spikes through beanie/hair!), and narrow front V-neck strip
+    # Protect 100% of front face, crown dome, ears, FULL occiput silhouette, and FULL 360-deg neck!
+    # Note: In Blender DECIMATE, ratio applies to the ENTIRE mesh face count, NOT just vertex-group faces.
+    # Never pass desired_nonface/nonface_tris as ratio with weight=0.0 on protected verts — that collapses
+    # the entire unprotected back-of-head & neck into a flat vertical slice!
     vg_dec = head_obj.vertex_groups.get("_V3_NonFace") or head_obj.vertex_groups.new(name="_V3_NonFace")
     nonface = []
     face_prot = []
     for v in head_obj.data.vertices:
         p = v.co
         is_front_face = (
-            p.y < eye_y + 0.058
-            and p.z >= eye_z - 0.125
-            and p.z <= eye_z + 0.068
-            and abs(p.x) <= 0.095
+            p.y < eye_y + 0.088
+            and p.z >= eye_z - 0.135
+            and p.z <= eye_z + 0.078
+            and abs(p.x) <= 0.105
         )
-        is_crown_dome = (p.z >= eye_z + 0.072 and p.y < eye_y + 0.065)
-        is_front_neck = (p.y < eye_y + 0.048 and p.z >= 1.36 and p.z < eye_z - 0.120 and abs(p.x) <= 0.078)
-        if is_front_face or is_crown_dome or is_front_neck:
+        is_crown_dome = (p.z >= eye_z + 0.068)
+        is_neck_ring = (p.z >= neck_z - 0.035 and p.z <= eye_z - 0.055)
+        is_front_neck = (p.y < eye_y + 0.065 and p.z >= 1.36 and p.z < eye_z - 0.120 and abs(p.x) <= 0.085)
+        if is_front_face or is_crown_dome or is_neck_ring or is_front_neck:
             face_prot.append(v.index)
         else:
             nonface.append(v.index)
 
-    if not nonface:
+    if not nonface or len(nonface) < 40:
         head_obj.vertex_groups.remove(vg_dec)
+        print(f"[CHAR V3] Head kept intact (full skull & neck preserved): {cur_tris} tris")
         return cur_tris
 
     vg_dec.add(nonface, 1.0, "REPLACE")
@@ -579,15 +586,26 @@ def _v3_optimize_hidden_head_tris(head_obj, rig, target_tris=5950):
     nonface_tris = sum(
         max(0, len(p.vertices) - 2)
         for p in head_obj.data.polygons
-        if any(vi in nonface_set for vi in p.vertices)
+        if all(vi in nonface_set for vi in p.vertices)
     )
-    face_tris = max(1, cur_tris - nonface_tris)
-    desired_nonface = max(650, target_tris - face_tris)
-    nf_ratio = max(0.32, min(0.95, float(desired_nonface) / max(1.0, float(nonface_tris))))
+    if nonface_tris < 40:
+        head_obj.vertex_groups.remove(vg_dec)
+        print(f"[CHAR V3] Head kept intact (nonface interior too small={nonface_tris}): {cur_tris} tris")
+        return cur_tris
+
+    # Keep at least 72% of back-of-head topology AND compute the TRUE total-mesh ratio!
+    min_nonface_keep = int(nonface_tris * 0.72)
+    desired_nonface = max(min_nonface_keep, nonface_tris - max(0, cur_tris - target_tris))
+    total_target = cur_tris - max(0, nonface_tris - desired_nonface)
+    safe_total_ratio = max(0.84, min(0.99, float(total_target) / max(1.0, float(cur_tris))))
+    if safe_total_ratio >= 0.985:
+        head_obj.vertex_groups.remove(vg_dec)
+        print(f"[CHAR V3] Head kept intact (ratio={safe_total_ratio:.3f}): {cur_tris} tris")
+        return cur_tris
 
     dec = head_obj.modifiers.new("V3_BackHeadDecimate", "DECIMATE")
     dec.decimate_type = "COLLAPSE"
-    dec.ratio = nf_ratio
+    dec.ratio = safe_total_ratio
     dec.vertex_group = vg_dec.name
     dec.vertex_group_factor = 1.0
     dec.use_collapse_triangulate = False
@@ -599,7 +617,7 @@ def _v3_optimize_hidden_head_tris(head_obj, rig, target_tris=5950):
         head_obj.vertex_groups.remove(head_obj.vertex_groups["_V3_NonFace"])
     set_smooth(head_obj, True)
     final_tris = sum(max(0, len(p.vertices) - 2) for p in head_obj.data.polygons)
-    print(f"[CHAR V3] Head optimized (0% front-face/crown decimation!): {cur_tris} -> {final_tris} tris (protected={len(face_prot)} verts)")
+    print(f"[CHAR V3] Head optimized safely (full skull & neck kept!): {cur_tris} -> {final_tris} tris (ratio={safe_total_ratio:.3f}, protected={len(face_prot)} verts)")
     return final_tris
 
 
@@ -1177,29 +1195,47 @@ def _v3_optimize_zombie_skin_tris(skin_obj, rig, target_head_tris=5200, keep_bar
         # Uniform decimation across hands/forearms/knees/feet preserves EVERY finger & knee roundness!
         _v3_decimate_to_tris(bare_part, bare_target)
 
-    # Gently optimize rear skull if head alone is oversized (e.g. > 5600 tris)
+    # Gently optimize ONLY covered upper rear scalp if head alone exceeds head_target.
+    # CRITICAL: Keep 100% of neck cylinder & back-of-head silhouette intact!
+    # In Blender DECIMATE, dec.ratio is applied to the ENTIRE mesh face count, NOT just the vertex group.
+    # Passing a hard ratio like 0.72 with weight=0 on front verts collapses the entire back of the skull
+    # and neck down to 0-1 vertices with giant stretched skin triangles poking through collars/shirts (#162)!
     head_target = max(4600, int(target_head_tris - v3.count_tris(bare_part)))
     if head_tris > head_target:
-        # Delete hidden extreme lower back neck only if covered, otherwise gentle 0.78 on rear skull
         vg_back = head_part.vertex_groups.new(name="_V3_RearSkull")
-        back_vs = [v.index for v in head_part.data.vertices if v.co.y > eye_y + 0.068 and v.co.z < eye_z + 0.075]
-        front_vs = [v.index for v in head_part.data.vertices if v.index not in set(back_vs)]
-        if back_vs and front_vs:
-            vg_back.add(back_vs, 1.0, "REPLACE")
-            vg_back.add(front_vs, 0.0, "REPLACE")
-            dec = head_part.modifiers.new("V3_BackSkullDec", "DECIMATE")
-            dec.decimate_type = "COLLAPSE"
-            dec.ratio = 0.72
-            dec.vertex_group = vg_back.name
-            dec.vertex_group_factor = 1.0
-            dec.use_collapse_triangulate = False
-            bpy.ops.object.select_all(action="DESELECT")
-            head_part.select_set(True)
-            bpy.context.view_layer.objects.active = head_part
-            bpy.ops.object.modifier_apply(modifier=dec.name)
-            if "_V3_RearSkull" in head_part.vertex_groups:
-                head_part.vertex_groups.remove(head_part.vertex_groups["_V3_RearSkull"])
-            set_smooth(head_part, True)
+        back_vs = [
+            v.index for v in head_part.data.vertices
+            if v.co.y > eye_y + 0.072 and (eye_z - 0.015) <= v.co.z <= (eye_z + 0.075)
+        ]
+        back_set = set(back_vs)
+        front_vs = [v.index for v in head_part.data.vertices if v.index not in back_set]
+        back_tris = sum(
+            max(0, len(p.vertices) - 2)
+            for p in head_part.data.polygons
+            if all(vi in back_set for vi in p.vertices)
+        )
+        if back_vs and front_vs and back_tris >= 80:
+            # Keep at least 68% of upper rear scalp tris and compute TRUE total-mesh ratio!
+            min_back_keep = int(back_tris * 0.68)
+            desired_back = max(min_back_keep, back_tris - (head_tris - head_target))
+            total_target = head_tris - max(0, back_tris - desired_back)
+            safe_ratio = max(0.86, min(0.99, float(total_target) / max(1.0, float(head_tris))))
+            if safe_ratio < 0.985:
+                vg_back.add(back_vs, 1.0, "REPLACE")
+                vg_back.add(front_vs, 0.0, "REPLACE")
+                dec = head_part.modifiers.new("V3_BackSkullDec", "DECIMATE")
+                dec.decimate_type = "COLLAPSE"
+                dec.ratio = safe_ratio
+                dec.vertex_group = vg_back.name
+                dec.vertex_group_factor = 1.0
+                dec.use_collapse_triangulate = False
+                bpy.ops.object.select_all(action="DESELECT")
+                head_part.select_set(True)
+                bpy.context.view_layer.objects.active = head_part
+                bpy.ops.object.modifier_apply(modifier=dec.name)
+                set_smooth(head_part, True)
+        if "_V3_RearSkull" in head_part.vertex_groups:
+            head_part.vertex_groups.remove(head_part.vertex_groups["_V3_RearSkull"])
 
     # Replace skin_obj mesh data in-place with cleanly joined head_part + bare_part!
     old_name = skin_obj.name
@@ -1268,9 +1304,13 @@ def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
     spec = v3.get_character_spec(cid)
     short = spec.get("shortName") or spec["textures"]["headPrefix"].replace("T_Char_V3_", "").replace("_Head", "")
     tex_cfg = spec["textures"]
-    zstyle = spec["zombieStyle"]
-    pal = zstyle["outfitPalette"]
-    gops = zstyle["garmentOps"]
+    zstyle = dict(spec["zombieStyle"])
+    pal = dict(zstyle["outfitPalette"])
+    gops = dict(zstyle["garmentOps"])
+    is_runner = cid in ("zombie_runner_male", "zombie_runner_female")
+    if is_runner:
+        # Issue #163: Runners wear a vivid signal-red T-shirt for instant combat readability!
+        pal["top"] = [0.82, 0.055, 0.055]
     target_h = float(spec["targetHeight"])
 
     # 1. Create individualized MPFB2 human + rig (10-14 facial morph targets, 0 clones!)
@@ -1592,10 +1632,24 @@ def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
             _j_fem.data.update()
             print(f"[CHAR V3 CLEAR] Smoothly cleared {_moved_f} collarbone verts on '{_j_fem.name}' (z=[{_z_lo_f:.3f},{_z_hi_f:.3f}])")
         if cid in ("zombie_walker_female_a", "zombie_runner_female"):
-            # Protect female_casualsuit01 upper-chest panel from collapsing into a sparse horizontal strip!
+            # Clear tight female_casualsuit01 upper back, shoulder blades & sleeves cleanly outside closed body_ref
+            # (zero skin poke-through on RunnerF / WalkerF_A backs & sleeves!).
+            _back_moved = 0
+            for _fv in _j_fem.data.vertices:
+                if _fv.co.z < hips_z_z + 0.10:
+                    continue
+                if _fv.co.z >= sh_z_z - 0.22 or _fv.co.y > 0.025 or abs(_fv.co.x) > 0.145:
+                    _hit, _loc, _nrm, _ = body_ref.closest_point_on_mesh(_fv.co)
+                    if _hit and (_fv.co - _loc).dot(_nrm) < 0.0065:
+                        _fv.co = _loc + _nrm * 0.0065
+                        _back_moved += 1
+            if _back_moved:
+                _j_fem.data.update()
+                print(f"[CHAR V3 CLEAR] Pushed {_back_moved} upper-back/shoulder/sleeve verts clear of body_ref on '{_j_fem.name}'")
+            # Protect female_casualsuit01 upper-chest, upper-back & shoulder panels from collapsing
             _pa_f = _j_fem.data.attributes.get("v3_lod_protect") or _j_fem.data.attributes.new("v3_lod_protect", "INT", "POINT")
             _pvals_f = [
-                1 if (_fv.co.y < 0.02 and (sh_z_z - 0.18) <= _fv.co.z <= (sh_z_z + 0.04) and abs(_fv.co.x) < 0.15) else 0
+                1 if ((sh_z_z - 0.18) <= _fv.co.z <= (sh_z_z + 0.06) and abs(_fv.co.x) < 0.22) else 0
                 for _fv in _j_fem.data.vertices
             ]
             _pa_f.data.foreach_set("value", _pvals_f)
@@ -1761,6 +1815,12 @@ def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
                 excess -= (cur_b - after)
                 gearkit.bind_multi_bone_weights(big_o, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
 
+    # Post-optimization clearance: keep scalp skin cleanly inside hair (0% bald holes!)
+    # Note: Never call closest_point_on_mesh from a full shirt onto open-bottom head_obj — that pulls
+    # lower shirt vertices upward onto the open collar rim and folds/tears the shirt!
+    if hair_obj is not None:
+        _push_object_outside_obj(hair_obj, head_obj, min_clear=0.0038)
+
     # 6. Bake Set A (Head + bare skin w/ TRUE normal-map wounds) + Set B (Outfit/Gear Atlas) + Hair Atlas
     baker.ensure_shared_character_detail_normals(tex_dir, size=256)
     head_maps = baker.bake_character_head_skin_set_v3(
@@ -1792,6 +1852,7 @@ def build_zombie_v3_from_manifest(char_id, out_dir, tex_dir, preview_dir=None):
             "grimeStrength": float(gops.get("grimeStrength", 0.72)),
             "oilStains": float(gops.get("oilStains", 0.0)),
             "seed": seed_hash,
+            "preserveZoneRVivid": is_runner,
         },
     )
 

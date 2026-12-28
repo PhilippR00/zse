@@ -768,8 +768,11 @@ public static class CharacterOverhaulBuilder
             string outfitMat = $"Mat_Char_V3_{s}_Outfit";
             string hairMat = $"Mat_Char_V3_{s}_Hair";
 
-            float outfitGain = string.Equals(s, "Riot", StringComparison.OrdinalIgnoreCase) ? 1.45f
-                : (string.Equals(s, "Howler", StringComparison.OrdinalIgnoreCase) ? 1.22f : 1.35f);
+            bool isRunner = string.Equals(s, "RunnerM", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(s, "RunnerF", StringComparison.OrdinalIgnoreCase);
+            float outfitGain = isRunner ? 1.15f
+                : (string.Equals(s, "Riot", StringComparison.OrdinalIgnoreCase) ? 1.45f
+                    : (string.Equals(s, "Howler", StringComparison.OrdinalIgnoreCase) ? 1.22f : 1.35f));
             Color patchColor = string.Equals(s, "Bruiser", StringComparison.OrdinalIgnoreCase)
                 ? new Color(0.76f, 0.56f, 0.18f, 1f)
                 : (string.Equals(s, "Riot", StringComparison.OrdinalIgnoreCase)
