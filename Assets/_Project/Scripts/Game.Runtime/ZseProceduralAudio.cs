@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Audio;
 using ZSE.Core.Simulation;
@@ -6,14 +7,14 @@ using ZSE.Core.Simulation;
 namespace ZSE.Game.Runtime
 {
     /// <summary>
-    /// Zero-dependency procedural survival audio synthesizer for ZSE.
-    /// Generates distinct tactile foley & combat clips: suppressed muted pffft, booming 12G shotgun,
-    /// snappy 9mm SMG, crisp 5.56 carbine, punchy 7.62 DMR, heavy .308 bolt-action sniper, 9mm pistol,
-    /// fast knife slash, heavy fire axe cleave, crowbar swing/hit, footsteps, flashlight click,
-    /// loot latch, bite crunch, extraction siren.
+    /// Audio playback host for ZSE combat, weapon, impact, jump/land, world, and procedural
+    /// fallback footstep SFX. Loads all 45 combat/world SFX clips as 44.1 kHz WAV assets from
+    /// Resources/Audio/Combat/ while preserving the 6 procedural fallback footstep clips and
+    /// 6 direct non-looping AudioSources required by Issue #90 and Issue #137.
     /// </summary>
     public sealed class ZseProceduralAudio : MonoBehaviour
     {
+        public const int ExpectedCombatWavClipCount = 45;
         private const int SampleRate = 22050;
         private const int SfxPoolSize = 6;
         private const float BaseSfxSourceVolume = 0.72f;
@@ -124,10 +125,13 @@ namespace ZSE.Game.Runtime
         private ZombieAudioDirector _audioDirector;
         private ZombieAudioConfig _zombieAudioConfig;
         private readonly GroundSurfaceProbe _playerSurfaceProbe = new GroundSurfaceProbe();
+        private readonly List<AudioClip> _ownedFallbackClips = new List<AudioClip>();
 
         public string LastPlayedClipName { get; private set; } = string.Empty;
         public string LastPlayedImpactClipName { get; private set; } = string.Empty;
         public float LastPlayedVolume { get; private set; }
+        public int LoadedCombatWavClipCount { get; private set; }
+        public bool AllCombatClipsLoadedFromWav => LoadedCombatWavClipCount == ExpectedCombatWavClipCount;
         public int FootstepClipCount => _clipFootsteps != null ? _clipFootsteps.Length : 0;
         public AudioClip JumpTakeoffClip => _clipJumpTakeoff;
         public int LandClipCount => _clipLands != null ? _clipLands.Length : 0;
@@ -441,25 +445,6 @@ namespace ZSE.Game.Runtime
                 _ambientAndFoley = null;
             }
 
-            DestroyClip(ref _clipGunshot);
-            DestroyClip(ref _clipGunshotSuppressed);
-            DestroyClip(ref _clipGunshotSmg9mm);
-            DestroyClip(ref _clipGunshotShotgun12g);
-            DestroyClip(ref _clipGunshotCarbine556);
-            DestroyClip(ref _clipGunshotDmrSks);
-            DestroyClip(ref _clipGunshotSniper308);
-            DestroyClip(ref _clipRaiderGunshot);
-            DestroyClip(ref _clipMeleeSwing);
-            DestroyClip(ref _clipMeleeHit);
-            DestroyClip(ref _clipKnifeSwing);
-            DestroyClip(ref _clipKnifeHit);
-            DestroyClip(ref _clipFireAxeSwing);
-            DestroyClip(ref _clipFireAxeHit);
-            DestroyClip(ref _clipWoodBatSwing);
-            DestroyClip(ref _clipWoodBatHit);
-            DestroyClip(ref _clipHeavyHammerSwing);
-            DestroyClip(ref _clipHeavyHammerHit);
-            DestroyClip(ref _clipKillConfirm);
             if (_clipFootsteps != null)
             {
                 for (int i = 0; i < _clipFootsteps.Length; i++)
@@ -469,38 +454,67 @@ namespace ZSE.Game.Runtime
 
                 _clipFootsteps = null;
             }
-            DestroyClip(ref _clipJumpTakeoff);
-            if (_clipLands != null)
-            {
-                for (int i = 0; i < _clipLands.Length; i++)
-                {
-                    DestroyClip(ref _clipLands[i]);
-                }
 
-                _clipLands = null;
+            DestroyOwnedFallbackClips();
+
+            _clipGunshot = null;
+            _clipGunshotSuppressed = null;
+            _clipGunshotSmg9mm = null;
+            _clipGunshotShotgun12g = null;
+            _clipGunshotCarbine556 = null;
+            _clipGunshotDmrSks = null;
+            _clipGunshotSniper308 = null;
+            _clipRaiderGunshot = null;
+            _clipMeleeSwing = null;
+            _clipMeleeHit = null;
+            _clipKnifeSwing = null;
+            _clipKnifeHit = null;
+            _clipFireAxeSwing = null;
+            _clipFireAxeHit = null;
+            _clipWoodBatSwing = null;
+            _clipWoodBatHit = null;
+            _clipHeavyHammerSwing = null;
+            _clipHeavyHammerHit = null;
+            _clipKillConfirm = null;
+            _clipJumpTakeoff = null;
+            _clipLands = null;
+            _clipFlashlightClick = null;
+            _clipFireModeClick = null;
+            _clipLootPickup = null;
+            _clipBite = null;
+            _clipAlarmPulse = null;
+            _clipReloadClick = null;
+            _clipEmptyClick = null;
+            _clipImpactFlesh = null;
+            _clipImpactHeadshotCrunch = null;
+            _clipImpactConcrete = null;
+            _clipImpactMetal = null;
+            _clipImpactWood = null;
+            _clipImpactDirt = null;
+            _clipMeleeImpactHard = null;
+            _clipMeleeImpactMetal = null;
+            _clipHowlerScream = null;
+            _clipBruiserRoar = null;
+            _clipDoorKnock = null;
+            _clipRaiderReload = null;
+            _clipRaiderCallout = null;
+            _clipTripwireRattle = null;
+            _clipChestUnlock = null;
+            LoadedCombatWavClipCount = 0;
+        }
+
+        private void DestroyOwnedFallbackClips()
+        {
+            for (int i = 0; i < _ownedFallbackClips.Count; i++)
+            {
+                AudioClip fallback = _ownedFallbackClips[i];
+                if (fallback != null)
+                {
+                    Destroy(fallback);
+                }
             }
-            DestroyClip(ref _clipFlashlightClick);
-            DestroyClip(ref _clipFireModeClick);
-            DestroyClip(ref _clipLootPickup);
-            DestroyClip(ref _clipBite);
-            DestroyClip(ref _clipAlarmPulse);
-            DestroyClip(ref _clipReloadClick);
-            DestroyClip(ref _clipEmptyClick);
-            DestroyClip(ref _clipImpactFlesh);
-            DestroyClip(ref _clipImpactHeadshotCrunch);
-            DestroyClip(ref _clipImpactConcrete);
-            DestroyClip(ref _clipImpactMetal);
-            DestroyClip(ref _clipImpactWood);
-            DestroyClip(ref _clipImpactDirt);
-            DestroyClip(ref _clipMeleeImpactHard);
-            DestroyClip(ref _clipMeleeImpactMetal);
-            DestroyClip(ref _clipHowlerScream);
-            DestroyClip(ref _clipBruiserRoar);
-            DestroyClip(ref _clipDoorKnock);
-            DestroyClip(ref _clipRaiderReload);
-            DestroyClip(ref _clipRaiderCallout);
-            DestroyClip(ref _clipTripwireRattle);
-            DestroyClip(ref _clipChestUnlock);
+
+            _ownedFallbackClips.Clear();
         }
 
         private static void DestroyClip(ref AudioClip clip)
@@ -1599,182 +1613,28 @@ namespace ZSE.Game.Runtime
 
         private void BuildAllClips()
         {
-            _clipGunshot = SynthClip("ZSE_Gunshot9mm", 0.36f, (t, rng) =>
-            {
-                float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 28f);
-                float thump = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(175f, 48f, Mathf.Min(1f, t * 9f))) * Mathf.Exp(-t * 18f);
-                float tail = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.22f * Mathf.Exp(-t * 7.5f);
-                return Mathf.Clamp((crack * 0.72f + thump * 0.65f + tail) * 0.9f, -1f, 1f);
-            });
+            DestroyOwnedFallbackClips();
+            int loadedCombatWavs = 0;
 
-            // Muted suppressed pffft: tight baffled air-puff + crisp mechanical bolt click, zero booming tail
-            _clipGunshotSuppressed = SynthClip("ZSE_GunshotSuppressed", 0.14f, (t, rng) =>
-            {
-                float puff = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.42f * Mathf.Exp(-t * 42f);
-                float bolt = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(520f, 180f, Mathf.Min(1f, t * 22f))) * 0.28f * Mathf.Exp(-t * 48f);
-                return Mathf.Clamp(puff + bolt, -0.75f, 0.75f);
-            });
-
-            // Snappy 9mm SMG: tighter, higher-pitch rapid bark
-            _clipGunshotSmg9mm = SynthClip("ZSE_GunshotSmg9mm", 0.24f, (t, rng) =>
-            {
-                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 36f);
-                float punch = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(230f, 75f, Mathf.Min(1f, t * 14f))) * Mathf.Exp(-t * 24f);
-                float tail = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.16f * Mathf.Exp(-t * 12f);
-                return Mathf.Clamp((snap * 0.68f + punch * 0.58f + tail) * 0.88f, -1f, 1f);
-            });
-
-            // Booming 12G Shotgun: deep sub-bass chest thump + wide heavy blast tail
-            _clipGunshotShotgun12g = SynthClip("ZSE_GunshotShotgun12g", 0.54f, (t, rng) =>
-            {
-                float blast = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 15f);
-                float boom = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(145f, 34f, Mathf.Min(1f, t * 6.5f))) * Mathf.Exp(-t * 9.5f);
-                float tail = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.34f * Mathf.Exp(-t * 4.8f);
-                return Mathf.Clamp((blast * 0.78f + boom * 0.85f + tail), -1f, 1f);
-            });
-
-            // Crisp 5.56 Carbine: sharp supersonic rifle crack + tight mid-punch
-            _clipGunshotCarbine556 = SynthClip("ZSE_GunshotCarbine556", 0.38f, (t, rng) =>
-            {
-                float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 24f);
-                float supersonic = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(420f, 110f, Mathf.Min(1f, t * 18f))) * 0.55f * Mathf.Exp(-t * 26f);
-                float thump = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(190f, 52f, Mathf.Min(1f, t * 10f))) * 0.55f * Mathf.Exp(-t * 16f);
-                float tail = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.25f * Mathf.Exp(-t * 7.0f);
-                return Mathf.Clamp((crack * 0.75f + supersonic + thump + tail) * 0.94f, -1f, 1f);
-            });
-
-            // Punchy 7.62x39 DMR (SKS): deeper mid-low rifle bark + dry metallic receiver ring
-            _clipGunshotDmrSks = SynthClip("ZSE_GunshotDmrSks", 0.48f, (t, rng) =>
-            {
-                float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 21f);
-                float midLowPunch = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(210f, 42f, Mathf.Min(1f, t * 9f))) * 0.76f * Mathf.Exp(-t * 13f);
-                float bark = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(330f, 95f, Mathf.Min(1f, t * 15f))) * 0.42f * Mathf.Exp(-t * 22f);
-                float metalRing = (Mathf.Sin(t * 2f * Mathf.PI * 1180f) * 0.14f + Mathf.Sin(t * 2f * Mathf.PI * 760f) * 0.10f) * Mathf.Exp(-t * 26f);
-                float tail = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.26f * Mathf.Exp(-t * 6.2f);
-                return Mathf.Clamp((crack * 0.78f + midLowPunch + bark + metalRing + tail) * 0.95f, -1f, 1f);
-            });
-
-            // Heavy .308 Win bolt-action sniper (AWP): thunderous sub-bass crack + distinct metallic bolt cycle ("klack-klack" ~0.42-0.62s)
-            _clipGunshotSniper308 = SynthClip("ZSE_GunshotSniper308", 0.78f, (t, rng) =>
-            {
-                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-                float blast = noise * Mathf.Exp(-t * 14f);
-                float subBass = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(155f, 28f, Mathf.Min(1f, t * 6.5f))) * 0.92f * Mathf.Exp(-t * 8.2f);
-                float crack = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(460f, 98f, Mathf.Min(1f, t * 16f))) * 0.58f * Mathf.Exp(-t * 17f);
-                float tail = noise * 0.34f * Mathf.Exp(-t * 4.4f);
-
-                float boltCycle = 0f;
-                if (t >= 0.42f)
-                {
-                    float dtOpen = t - 0.42f;
-                    float openMetal = (Mathf.Sin(dtOpen * 2f * Mathf.PI * 1320f) * 0.32f + Mathf.Sin(dtOpen * 2f * Mathf.PI * 860f) * 0.24f) * Mathf.Exp(-dtOpen * 68f);
-                    float openSlide = noise * 0.30f * Mathf.Exp(-dtOpen * 52f);
-                    boltCycle += openMetal + openSlide;
-                }
-
-                if (t >= 0.56f)
-                {
-                    float dtLock = t - 0.56f;
-                    float lockMetal = (Mathf.Sin(dtLock * 2f * Mathf.PI * 1680f) * 0.36f + Mathf.Sin(dtLock * 2f * Mathf.PI * 980f) * 0.22f) * Mathf.Exp(-dtLock * 74f);
-                    float lockSnap = noise * 0.26f * Mathf.Exp(-dtLock * 62f);
-                    boltCycle += lockMetal + lockSnap;
-                }
-
-                return Mathf.Clamp((blast * 0.82f + subBass + crack + tail) * 0.96f + boltCycle, -1f, 1f);
-            });
-
-            _clipRaiderGunshot = SynthClip("ZSE_RaiderGunshot", 0.32f, (t, rng) =>
-            {
-                float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 24f);
-                float punch = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(150f, 52f, Mathf.Min(1f, t * 8f))) * Mathf.Exp(-t * 16f);
-                return Mathf.Clamp((crack * 0.55f + punch * 0.55f), -1f, 1f);
-            });
-
-            _clipMeleeSwing = SynthClip("ZSE_CrowbarSwing", 0.22f, (t, rng) =>
-            {
-                float env = Mathf.Sin(Mathf.Clamp01(t / 0.22f) * Mathf.PI);
-                float whoosh = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.45f * env;
-                float low = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(260f, 110f, t / 0.22f)) * 0.25f * env;
-                return Mathf.Clamp(whoosh + low, -1f, 1f);
-            });
-
-            _clipMeleeHit = SynthClip("ZSE_CrowbarHit", 0.24f, (t, rng) =>
-            {
-                float impact = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(210f, 55f, Mathf.Min(1f, t * 14f))) * Mathf.Exp(-t * 20f);
-                float metallic = Mathf.Sin(t * 2f * Mathf.PI * 820f) * 0.24f * Mathf.Exp(-t * 26f);
-                float crunch = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.55f * Mathf.Exp(-t * 32f);
-                return Mathf.Clamp(impact * 0.8f + metallic + crunch, -1f, 1f);
-            });
-
-            // Fast Combat Knife slash/stab
-            _clipKnifeSwing = SynthClip("ZSE_KnifeSwing", 0.13f, (t, rng) =>
-            {
-                float env = Mathf.Sin(Mathf.Clamp01(t / 0.13f) * Mathf.PI);
-                float air = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.36f * env;
-                float shing = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(920f, 480f, t / 0.13f)) * 0.14f * env;
-                return Mathf.Clamp(air + shing, -1f, 1f);
-            });
-
-            _clipKnifeHit = SynthClip("ZSE_KnifeHit", 0.15f, (t, rng) =>
-            {
-                float slice = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.52f * Mathf.Exp(-t * 38f);
-                float ping = Mathf.Sin(t * 2f * Mathf.PI * 1180f) * 0.20f * Mathf.Exp(-t * 32f);
-                return Mathf.Clamp(slice + ping, -1f, 1f);
-            });
-
-            // Heavy Fire Axe cleave & impact
-            _clipFireAxeSwing = SynthClip("ZSE_FireAxeSwing", 0.34f, (t, rng) =>
-            {
-                float env = Mathf.Sin(Mathf.Clamp01(t / 0.34f) * Mathf.PI);
-                float heavyWhoosh = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.54f * env;
-                float lowAir = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(175f, 68f, t / 0.34f)) * 0.36f * env;
-                return Mathf.Clamp(heavyWhoosh + lowAir, -1f, 1f);
-            });
-
-            _clipFireAxeHit = SynthClip("ZSE_FireAxeHit", 0.30f, (t, rng) =>
-            {
-                float thud = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(150f, 38f, Mathf.Min(1f, t * 11f))) * Mathf.Exp(-t * 14f);
-                float chop = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.65f * Mathf.Exp(-t * 24f);
-                return Mathf.Clamp(thud * 0.90f + chop, -1f, 1f);
-            });
-
-            // Resonant hardwood baseball bat swing & crack
-            _clipWoodBatSwing = SynthClip("ZSE_WoodBatSwing", 0.24f, (t, rng) =>
-            {
-                float env = Mathf.Sin(Mathf.Clamp01(t / 0.24f) * Mathf.PI);
-                float whoosh = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.44f * env;
-                float midAir = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(290f, 125f, t / 0.24f)) * 0.26f * env;
-                return Mathf.Clamp(whoosh + midAir, -1f, 1f);
-            });
-
-            _clipWoodBatHit = SynthClip("ZSE_WoodBatHit", 0.20f, (t, rng) =>
-            {
-                float crack = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(480f, 170f, Mathf.Min(1f, t * 18f))) * 0.68f * Mathf.Exp(-t * 24f);
-                float knock = Mathf.Sin(t * 2f * Mathf.PI * 310f) * 0.34f * Mathf.Exp(-t * 19f);
-                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.46f * Mathf.Exp(-t * 38f);
-                return Mathf.Clamp(crack + knock + snap, -1f, 1f);
-            });
-
-            // Deep heavy sledgehammer swing & low-end impact
-            _clipHeavyHammerSwing = SynthClip("ZSE_SledgeSwing", 0.40f, (t, rng) =>
-            {
-                float env = Mathf.Sin(Mathf.Clamp01(t / 0.40f) * Mathf.PI);
-                float air = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.56f * env;
-                float rumble = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(135f, 52f, t / 0.40f)) * 0.42f * env;
-                return Mathf.Clamp(air + rumble, -1f, 1f);
-            });
-
-            _clipHeavyHammerHit = SynthClip("ZSE_SledgeHit", 0.36f, (t, rng) =>
-            {
-                float boom = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(118f, 30f, Mathf.Min(1f, t * 8f))) * Mathf.Exp(-t * 10.5f);
-                float crunch = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.62f * Mathf.Exp(-t * 20f);
-                return Mathf.Clamp(boom * 0.95f + crunch, -1f, 1f);
-            });
-
-            _clipKillConfirm = SynthClip("ZSE_KillThud", 0.16f, (t, _) =>
-            {
-                return Mathf.Sin(t * 2f * Mathf.PI * 130f) * 0.5f * Mathf.Exp(-t * 22f);
-            });
+            _clipGunshot = LoadCombatWavClip("ZSE_Gunshot9mm", ref loadedCombatWavs);
+            _clipGunshotSuppressed = LoadCombatWavClip("ZSE_GunshotSuppressed", ref loadedCombatWavs);
+            _clipGunshotSmg9mm = LoadCombatWavClip("ZSE_GunshotSmg9mm", ref loadedCombatWavs);
+            _clipGunshotShotgun12g = LoadCombatWavClip("ZSE_GunshotShotgun12g", ref loadedCombatWavs);
+            _clipGunshotCarbine556 = LoadCombatWavClip("ZSE_GunshotCarbine556", ref loadedCombatWavs);
+            _clipGunshotDmrSks = LoadCombatWavClip("ZSE_GunshotDmrSks", ref loadedCombatWavs);
+            _clipGunshotSniper308 = LoadCombatWavClip("ZSE_GunshotSniper308", ref loadedCombatWavs);
+            _clipRaiderGunshot = LoadCombatWavClip("ZSE_RaiderGunshot", ref loadedCombatWavs);
+            _clipMeleeSwing = LoadCombatWavClip("ZSE_CrowbarSwing", ref loadedCombatWavs);
+            _clipMeleeHit = LoadCombatWavClip("ZSE_CrowbarHit", ref loadedCombatWavs);
+            _clipKnifeSwing = LoadCombatWavClip("ZSE_KnifeSwing", ref loadedCombatWavs);
+            _clipKnifeHit = LoadCombatWavClip("ZSE_KnifeHit", ref loadedCombatWavs);
+            _clipFireAxeSwing = LoadCombatWavClip("ZSE_FireAxeSwing", ref loadedCombatWavs);
+            _clipFireAxeHit = LoadCombatWavClip("ZSE_FireAxeHit", ref loadedCombatWavs);
+            _clipWoodBatSwing = LoadCombatWavClip("ZSE_WoodBatSwing", ref loadedCombatWavs);
+            _clipWoodBatHit = LoadCombatWavClip("ZSE_WoodBatHit", ref loadedCombatWavs);
+            _clipHeavyHammerSwing = LoadCombatWavClip("ZSE_SledgeSwing", ref loadedCombatWavs);
+            _clipHeavyHammerHit = LoadCombatWavClip("ZSE_SledgeHit", ref loadedCombatWavs);
+            _clipKillConfirm = LoadCombatWavClip("ZSE_KillThud", ref loadedCombatWavs);
 
             _clipFootsteps = new AudioClip[FootstepBankSize];
             for (int i = 0; i < FootstepBankSize; i++)
@@ -1782,418 +1642,51 @@ namespace ZSE.Game.Runtime
                 _clipFootsteps[i] = SynthFootstepVariant($"ZSE_Footstep_{i + 1:00}", 9001 + (i * 137), i);
             }
 
-            _clipJumpTakeoff = SynthJumpTakeoff("ZSE_JumpTakeoff", 12071);
+            _clipJumpTakeoff = LoadCombatWavClip("ZSE_JumpTakeoff", ref loadedCombatWavs);
             _clipLands = new AudioClip[LandBankSize];
             for (int i = 0; i < LandBankSize; i++)
             {
-                _clipLands[i] = SynthLandVariant($"ZSE_Land_{i + 1:00}", 14081 + (i * 193), i);
+                _clipLands[i] = LoadCombatWavClip($"ZSE_Land_{i + 1:00}", ref loadedCombatWavs);
             }
 
-            _clipFlashlightClick = SynthClip("ZSE_FlashlightClick", 0.06f, (t, rng) =>
-            {
-                float click = Mathf.Sin(t * 2f * Mathf.PI * 1850f) * Mathf.Exp(-t * 110f);
-                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.35f * Mathf.Exp(-t * 95f);
-                return Mathf.Clamp(click * 0.55f + snap, -1f, 1f);
-            });
+            _clipFlashlightClick = LoadCombatWavClip("ZSE_FlashlightClick", ref loadedCombatWavs);
+            _clipFireModeClick = LoadCombatWavClip("ZSE_FireModeClick", ref loadedCombatWavs);
+            _clipLootPickup = LoadCombatWavClip("ZSE_LootLatch", ref loadedCombatWavs);
+            _clipBite = LoadCombatWavClip("ZSE_ZombieBite", ref loadedCombatWavs);
+            _clipAlarmPulse = LoadCombatWavClip("ZSE_ExfilSiren", ref loadedCombatWavs);
+            _clipReloadClick = LoadCombatWavClip("ZSE_ReloadSlide", ref loadedCombatWavs);
+            _clipEmptyClick = LoadCombatWavClip("ZSE_DryFireClick", ref loadedCombatWavs);
+            _clipImpactFlesh = LoadCombatWavClip("ZSE_ImpactFlesh", ref loadedCombatWavs);
+            _clipImpactHeadshotCrunch = LoadCombatWavClip("ZSE_ImpactHeadshotCrunch", ref loadedCombatWavs);
+            _clipImpactConcrete = LoadCombatWavClip("ZSE_ImpactConcrete", ref loadedCombatWavs);
+            _clipImpactMetal = LoadCombatWavClip("ZSE_ImpactMetal", ref loadedCombatWavs);
+            _clipImpactWood = LoadCombatWavClip("ZSE_ImpactWood", ref loadedCombatWavs);
+            _clipImpactDirt = LoadCombatWavClip("ZSE_ImpactDirt", ref loadedCombatWavs);
+            _clipMeleeImpactHard = LoadCombatWavClip("ZSE_MeleeImpactHard", ref loadedCombatWavs);
+            _clipMeleeImpactMetal = LoadCombatWavClip("ZSE_MeleeImpactMetal", ref loadedCombatWavs);
+            _clipHowlerScream = LoadCombatWavClip("ZSE_HowlerScream", ref loadedCombatWavs);
+            _clipBruiserRoar = LoadCombatWavClip("ZSE_BruiserRoar", ref loadedCombatWavs);
+            _clipDoorKnock = LoadCombatWavClip("ZSE_DoorKnock", ref loadedCombatWavs);
+            _clipRaiderReload = LoadCombatWavClip("ZSE_RaiderReload", ref loadedCombatWavs);
+            _clipRaiderCallout = LoadCombatWavClip("ZSE_RaiderCallout", ref loadedCombatWavs);
+            _clipTripwireRattle = LoadCombatWavClip("ZSE_TripwireRattle", ref loadedCombatWavs);
+            _clipChestUnlock = LoadCombatWavClip("ZSE_ChestUnlock", ref loadedCombatWavs);
 
-            // Short crisp mechanical fire-mode selector lever click
-            _clipFireModeClick = SynthClip("ZSE_FireModeClick", 0.048f, (t, rng) =>
-            {
-                float notch = Mathf.Sin(t * 2f * Mathf.PI * 1450f) * 0.55f * Mathf.Exp(-t * 130f);
-                float latch = t > 0.016f
-                    ? (Mathf.Sin((t - 0.016f) * 2f * Mathf.PI * 2550f) * 0.50f + (float)(rng.NextDouble() * 2.0 - 1.0) * 0.25f) * Mathf.Exp(-(t - 0.016f) * 145f)
-                    : 0f;
-                return Mathf.Clamp((notch + latch) * 0.85f, -1f, 1f);
-            });
-
-            _clipLootPickup = SynthClip("ZSE_LootLatch", 0.18f, (t, _) =>
-            {
-                float a = Mathf.Sin(t * 2f * Mathf.PI * 520f) * Mathf.Exp(-t * 24f);
-                float b = t > 0.055f ? Mathf.Sin((t - 0.055f) * 2f * Mathf.PI * 780f) * Mathf.Exp(-(t - 0.055f) * 20f) : 0f;
-                return Mathf.Clamp((a + b) * 0.45f, -1f, 1f);
-            });
-
-            _clipBite = SynthClip("ZSE_ZombieBite", 0.32f, (t, rng) =>
-            {
-                float growl = Mathf.Sin(t * 2f * Mathf.PI * (92f + 22f * Mathf.Sin(t * 45f))) * Mathf.Exp(-t * 7f);
-                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.65f * Mathf.Exp(-t * 16f);
-                return Mathf.Clamp((growl * 0.6f + snap * 0.6f), -1f, 1f);
-            });
-
-            _clipAlarmPulse = SynthClip("ZSE_ExfilSiren", 0.65f, (t, _) =>
-            {
-                float freq = Mathf.Lerp(440f, 720f, Mathf.Sin(Mathf.Clamp01(t / 0.65f) * Mathf.PI));
-                float env = Mathf.Sin(Mathf.Clamp01(t / 0.65f) * Mathf.PI);
-                float saw = (2f * ((t * freq) % 1f) - 1f) * 0.32f;
-                float sine = Mathf.Sin(t * 2f * Mathf.PI * freq) * 0.45f;
-                return Mathf.Clamp((saw + sine) * env, -1f, 1f);
-            });
-
-            _clipReloadClick = SynthClip("ZSE_ReloadSlide", 0.20f, (t, rng) =>
-            {
-                float magClick = Mathf.Sin(t * 2f * Mathf.PI * 640f) * Mathf.Exp(-t * 42f);
-                float slideRack = t > 0.085f
-                    ? (Mathf.Sin((t - 0.085f) * 2f * Mathf.PI * 1120f) * 0.55f + (float)(rng.NextDouble() * 2.0 - 1.0) * 0.35f) * Mathf.Exp(-(t - 0.085f) * 34f)
-                    : 0f;
-                return Mathf.Clamp((magClick * 0.50f + slideRack) * 0.72f, -1f, 1f);
-            });
-
-            _clipEmptyClick = SynthClip("ZSE_DryFireClick", 0.055f, (t, rng) =>
-            {
-                float pin = Mathf.Sin(t * 2f * Mathf.PI * 2250f) * Mathf.Exp(-t * 125f);
-                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.25f * Mathf.Exp(-t * 110f);
-                return Mathf.Clamp((pin * 0.62f + snap) * 0.7f, -1f, 1f);
-            });
-
-            // Dull organic flesh hit thud + brief wet transient
-            _clipImpactFlesh = SynthClip("ZSE_ImpactFlesh", 0.14f, (t, rng) =>
-            {
-                float thud = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(145f, 44f, Mathf.Min(1f, t * 14f))) * 0.72f * Mathf.Exp(-t * 28f);
-                float wet = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.48f * Mathf.Exp(-t * 42f);
-                float slap = Mathf.Sin(t * 2f * Mathf.PI * 380f) * 0.22f * Mathf.Exp(-t * 58f);
-                return Mathf.Clamp(thud + wet + slap, -1f, 1f);
-            });
-
-            // Crisp, unmistakable headshot crunch: bony crack transient + high snap + punchy sub-thump
-            _clipImpactHeadshotCrunch = SynthClip("ZSE_ImpactHeadshotCrunch", 0.19f, (t, rng) =>
-            {
-                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-                float crack = noise * 0.85f * Mathf.Exp(-t * 38f);
-                float boneSnap = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(1480f, 320f, Mathf.Min(1f, t * 24f))) * 0.62f * Mathf.Exp(-t * 42f);
-                float secondCrack = t >= 0.022f
-                    ? (noise * 0.55f + Mathf.Sin((t - 0.022f) * 2f * Mathf.PI * 980f) * 0.45f) * Mathf.Exp(-(t - 0.022f) * 52f)
-                    : 0f;
-                float helmetThump = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(210f, 52f, Mathf.Min(1f, t * 16f))) * 0.68f * Mathf.Exp(-t * 22f);
-                return Mathf.Clamp((crack + boneSnap + secondCrack + helmetThump) * 0.92f, -1f, 1f);
-            });
-
-            // Dry stone/concrete clack + fine crumbling grit tail
-            _clipImpactConcrete = SynthClip("ZSE_ImpactConcrete", 0.16f, (t, rng) =>
-            {
-                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-                float clack = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(920f, 260f, Mathf.Min(1f, t * 28f))) * 0.48f * Mathf.Exp(-t * 58f);
-                float grit = noise * 0.52f * Mathf.Exp(-t * 28f);
-                float dustTail = noise * 0.18f * Mathf.Exp(-t * 14f);
-                return Mathf.Clamp(clack + grit + dustTail, -1f, 1f);
-            });
-
-            // Metallic ping + brief descending ricochet chirp
-            _clipImpactMetal = SynthClip("ZSE_ImpactMetal", 0.24f, (t, rng) =>
-            {
-                float ping = (Mathf.Sin(t * 2f * Mathf.PI * 2450f) * 0.42f + Mathf.Sin(t * 2f * Mathf.PI * 3620f) * 0.24f) * Mathf.Exp(-t * 22f);
-                float chirpFreq = Mathf.Lerp(2900f, 1080f, Mathf.Clamp01(t / 0.16f));
-                float ricochet = Mathf.Sin(t * 2f * Mathf.PI * chirpFreq) * 0.34f * Mathf.Exp(-t * 18f);
-                float strike = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.44f * Mathf.Exp(-t * 72f);
-                return Mathf.Clamp((ping + ricochet + strike) * 0.88f, -1f, 1f);
-            });
-
-            // Hollow wood knock + sharp splinter snap
-            _clipImpactWood = SynthClip("ZSE_ImpactWood", 0.16f, (t, rng) =>
-            {
-                float knock = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(430f, 165f, Mathf.Min(1f, t * 22f))) * 0.62f * Mathf.Exp(-t * 32f);
-                float hollow = Mathf.Sin(t * 2f * Mathf.PI * 285f) * 0.34f * Mathf.Exp(-t * 24f);
-                float splinter = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.48f * Mathf.Exp(-t * 48f);
-                return Mathf.Clamp(knock + hollow + splinter, -1f, 1f);
-            });
-
-            // Muffled soft dirt/earth thud
-            _clipImpactDirt = SynthClip("ZSE_ImpactDirt", 0.14f, (t, rng) =>
-            {
-                float thud = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(115f, 38f, Mathf.Min(1f, t * 15f))) * 0.66f * Mathf.Exp(-t * 30f);
-                float soil = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.38f * Mathf.Exp(-t * 36f);
-                return Mathf.Clamp(thud + soil, -1f, 1f);
-            });
-
-            // Heavy blunt melee strike against concrete/wall
-            _clipMeleeImpactHard = SynthClip("ZSE_MeleeImpactHard", 0.20f, (t, rng) =>
-            {
-                float boom = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(190f, 52f, Mathf.Min(1f, t * 16f))) * 0.78f * Mathf.Exp(-t * 22f);
-                float stone = Mathf.Sin(t * 2f * Mathf.PI * 740f) * 0.30f * Mathf.Exp(-t * 46f);
-                float crunch = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.56f * Mathf.Exp(-t * 34f);
-                return Mathf.Clamp(boom + stone + crunch, -1f, 1f);
-            });
-
-            // Dull resonant metallic clang on melee wall/metal bounce
-            _clipMeleeImpactMetal = SynthClip("ZSE_MeleeImpactMetal", 0.30f, (t, rng) =>
-            {
-                float clang1 = Mathf.Sin(t * 2f * Mathf.PI * 520f) * 0.48f * Mathf.Exp(-t * 14f);
-                float clang2 = Mathf.Sin(t * 2f * Mathf.PI * 1190f) * 0.36f * Mathf.Exp(-t * 18f);
-                float clang3 = Mathf.Sin(t * 2f * Mathf.PI * 1840f) * 0.20f * Mathf.Exp(-t * 26f);
-                float strike = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.42f * Mathf.Exp(-t * 62f);
-                return Mathf.Clamp((clang1 + clang2 + clang3 + strike) * 0.88f, -1f, 1f);
-            });
-
-            // Shrill FM-modulated Howler screech (phase-continuous 620 Hz -> 1480 Hz sweep + raspy noise)
-            _clipHowlerScream = SynthClip("ZSE_HowlerScream", 0.95f, (t, rng) =>
-            {
-                float norm = Mathf.Clamp01(t / 0.95f);
-                float env = Mathf.Min(1f, t / 0.055f) * Mathf.Exp(-Mathf.Max(0f, t - 0.30f) * 2.4f);
-                float basePhase = 2f * Mathf.PI * ((620f * t) + (452.63f * t * t));
-                float fmIndex = (1.6f + (1.4f * norm)) * Mathf.Sin(t * 2f * Mathf.PI * (34f + (18f * norm)));
-                float screech = Mathf.Sin(basePhase + fmIndex) * 0.56f;
-                float harmonic = Mathf.Sin((basePhase * 1.49f) + (fmIndex * 0.6f)) * 0.30f;
-                float rasp = (float)(rng.NextDouble() * 2.0 - 1.0) * (0.32f + (0.18f * norm));
-                return Mathf.Clamp((screech + harmonic + rasp) * env * 0.88f, -1f, 1f);
-            });
-
-            // Deep Bruiser charge roar (phase-continuous 95 Hz -> 62 Hz chest growl + sub-bass)
-            _clipBruiserRoar = SynthClip("ZSE_BruiserRoar", 0.75f, (t, rng) =>
-            {
-                float env = Mathf.Min(1f, t / 0.075f) * Mathf.Exp(-Mathf.Max(0f, t - 0.26f) * 3.0f);
-                float chestPhase = 2f * Mathf.PI * ((95f * t) - (22f * t * t));
-                float growlMod = 0.65f + (0.35f * Mathf.Sin(t * 2f * Mathf.PI * 24f));
-                float sub = Mathf.Sin(chestPhase * 0.5f) * 0.58f;
-                float chest = Mathf.Sin(chestPhase) * 0.62f * growlMod;
-                float grit = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.40f;
-                return Mathf.Clamp((sub + chest + grit) * env * 0.92f, -1f, 1f);
-            });
-
-            // Two dull hollow wood/door knocks (~140 Hz)
-            _clipDoorKnock = SynthClip("ZSE_DoorKnock", 0.32f, (t, rng) =>
-            {
-                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-                float k1 = (Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(148f, 92f, Mathf.Min(1f, t * 22f))) * 0.78f +
-                            Mathf.Sin(t * 2f * Mathf.PI * 245f) * 0.26f +
-                            noise * 0.35f) * Mathf.Exp(-t * 34f);
-                float k2 = 0f;
-                if (t >= 0.17f)
-                {
-                    float dt2 = t - 0.17f;
-                    k2 = (Mathf.Sin(dt2 * 2f * Mathf.PI * Mathf.Lerp(140f, 88f, Mathf.Min(1f, dt2 * 22f))) * 0.74f +
-                          Mathf.Sin(dt2 * 2f * Mathf.PI * 232f) * 0.24f +
-                          noise * 0.32f) * Mathf.Exp(-dt2 * 36f);
-                }
-                return Mathf.Clamp((k1 + k2) * 0.90f, -1f, 1f);
-            });
-
-            // Raider magazine swap + charging handle rack
-            _clipRaiderReload = SynthClip("ZSE_RaiderReload", 0.55f, (t, rng) =>
-            {
-                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-                float magOut = (Mathf.Sin(t * 2f * Mathf.PI * 520f) * 0.45f + noise * 0.25f) * Mathf.Exp(-t * 36f);
-                float magIn = t >= 0.20f
-                    ? (Mathf.Sin((t - 0.20f) * 2f * Mathf.PI * 760f) * 0.55f + noise * 0.30f) * Mathf.Exp(-(t - 0.20f) * 34f)
-                    : 0f;
-                float rackBack = t >= 0.36f
-                    ? (Mathf.Sin((t - 0.36f) * 2f * Mathf.PI * 1240f) * 0.42f + noise * 0.38f) * Mathf.Exp(-(t - 0.36f) * 30f)
-                    : 0f;
-                float rackSnap = t >= 0.46f
-                    ? (Mathf.Sin((t - 0.46f) * 2f * Mathf.PI * 1620f) * 0.48f + noise * 0.32f) * Mathf.Exp(-(t - 0.46f) * 44f)
-                    : 0f;
-                return Mathf.Clamp((magOut + magIn + rackBack + rackSnap) * 0.85f, -1f, 1f);
-            });
-
-            // Sharp tactical radio squelch + urgent bark cadence for Raider squad callouts
-            _clipRaiderCallout = SynthClip("ZSE_RaiderCallout", 0.42f, (t, rng) =>
-            {
-                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-                float squelch = t < 0.045f
-                    ? (Mathf.Sin(t * 2f * Mathf.PI * 1880f) * 0.28f + noise * 0.34f) * Mathf.Exp(-t * 50f)
-                    : 0f;
-                float barkEnv = t >= 0.04f && t < 0.34f
-                    ? Mathf.Sin(((t - 0.04f) / 0.30f) * Mathf.PI)
-                    : 0f;
-                float f0 = Mathf.Lerp(210f, 340f, Mathf.Clamp01((t - 0.04f) / 0.14f)) - (Mathf.Max(0f, t - 0.18f) * 420f);
-                float bark = (Mathf.Sin(t * 2f * Mathf.PI * Mathf.Max(140f, f0)) * 0.50f +
-                              Mathf.Sin(t * 2f * Mathf.PI * Mathf.Max(280f, f0 * 2.02f)) * 0.26f +
-                              noise * 0.22f) * barkEnv;
-                float tailSquelch = t >= 0.35f
-                    ? noise * 0.28f * Mathf.Exp(-(t - 0.35f) * 58f)
-                    : 0f;
-                return Mathf.Clamp((squelch + bark + tailSquelch) * 0.88f, -1f, 1f);
-            });
-
-            // Clattering tin-can tripwire alarm (multiple bright metallic rings + wire twang)
-            _clipTripwireRattle = SynthClip("ZSE_TripwireRattle", 0.68f, (t, rng) =>
-            {
-                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-                float twang = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(420f, 260f, Mathf.Min(1f, t * 5f))) * 0.32f * Mathf.Exp(-t * 9f);
-                float sum = twang;
-                float t0 = 0.00f;
-                float t1 = 0.07f;
-                float t2 = 0.16f;
-                float t3 = 0.27f;
-                float t4 = 0.41f;
-                if (t >= t0) { float d = t - t0; sum += (Mathf.Sin(d * 2f * Mathf.PI * 1680f) * 0.45f + Mathf.Sin(d * 2f * Mathf.PI * 2940f) * 0.26f + noise * 0.30f) * Mathf.Exp(-d * 18f); }
-                if (t >= t1) { float d = t - t1; sum += (Mathf.Sin(d * 2f * Mathf.PI * 2120f) * 0.48f + Mathf.Sin(d * 2f * Mathf.PI * 3480f) * 0.25f + noise * 0.24f) * Mathf.Exp(-d * 20f); }
-                if (t >= t2) { float d = t - t2; sum += (Mathf.Sin(d * 2f * Mathf.PI * 1490f) * 0.42f + Mathf.Sin(d * 2f * Mathf.PI * 2650f) * 0.24f + noise * 0.22f) * Mathf.Exp(-d * 16f); }
-                if (t >= t3) { float d = t - t3; sum += (Mathf.Sin(d * 2f * Mathf.PI * 2380f) * 0.34f + Mathf.Sin(d * 2f * Mathf.PI * 3810f) * 0.20f) * Mathf.Exp(-d * 17f); }
-                if (t >= t4) { float d = t - t4; sum += (Mathf.Sin(d * 2f * Mathf.PI * 1840f) * 0.28f + Mathf.Sin(d * 2f * Mathf.PI * 3090f) * 0.18f) * Mathf.Exp(-d * 15f); }
-                return Mathf.Clamp(sum * 0.72f, -1f, 1f);
-            });
-
-            // Heavy steel padlock release + chest latch clunk
-            _clipChestUnlock = SynthClip("ZSE_ChestUnlock", 0.48f, (t, rng) =>
-            {
-                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-                float keyTurn = (Mathf.Sin(t * 2f * Mathf.PI * 1380f) * 0.34f + noise * 0.22f) * Mathf.Exp(-t * 44f);
-                float shacklePop = t >= 0.11f
-                    ? (Mathf.Sin((t - 0.11f) * 2f * Mathf.PI * 2140f) * 0.50f + Mathf.Sin((t - 0.11f) * 2f * Mathf.PI * 920f) * 0.35f + noise * 0.32f) * Mathf.Exp(-(t - 0.11f) * 28f)
-                    : 0f;
-                float heavyLid = t >= 0.24f
-                    ? (Mathf.Sin((t - 0.24f) * 2f * Mathf.PI * Mathf.Lerp(185f, 74f, Mathf.Min(1f, (t - 0.24f) * 8f))) * 0.62f + noise * 0.28f) * Mathf.Exp(-(t - 0.24f) * 14f)
-                    : 0f;
-                return Mathf.Clamp((keyTurn + shacklePop + heavyLid) * 0.90f, -1f, 1f);
-            });
+            LoadedCombatWavClipCount = loadedCombatWavs;
         }
 
-        private static AudioClip SynthJumpTakeoff(string name, int seed)
+        private AudioClip LoadCombatWavClip(string clipName, ref int loadedFromWav)
         {
-            float dt = 1f / SampleRate;
-            const float duration = 0.115f;
-            int count = Mathf.Max(64, Mathf.RoundToInt(duration * SampleRate));
-            float[] samples = new float[count];
-            var rng = new System.Random(seed);
-
-            const float attackDuration = 0.008f;
-            const float fadeOutDuration = 0.028f;
-            float alphaLp = 1f - Mathf.Exp((-2f * Mathf.PI * 820f) / SampleRate);
-            float rcHp = 1f / (2f * Mathf.PI * 140f);
-            float alphaHp = rcHp / (rcHp + dt);
-
-            float pushPhase = 0f;
-            float hpState = 0f;
-            float prevWhite = 0f;
-            float lp1 = 0f;
-            float lp2 = 0f;
-            float peak = 0f;
-
-            for (int i = 0; i < count; i++)
+            AudioClip clip = Resources.Load<AudioClip>("Audio/Combat/" + clipName);
+            if (clip != null)
             {
-                float t = i * dt;
-                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
-
-                // Band-limited scuff/cloth lift: removes sub-rumble and harsh hiss.
-                hpState = alphaHp * (hpState + white - prevWhite);
-                prevWhite = white;
-                lp1 += alphaLp * (hpState - lp1);
-                lp2 += alphaLp * (lp1 - lp2);
-
-                // Subtle upward-lifting muffled push-off thump (~68 Hz -> ~118 Hz).
-                float sweepT = Mathf.Clamp01(t / 0.068f);
-                float instFreq = Mathf.Lerp(68f, 118f, sweepT);
-                pushPhase += 2f * Mathf.PI * instFreq * dt;
-                float pushTone = Mathf.Sin(pushPhase) * Mathf.Exp(-t * 38f) * 0.28f;
-                float scuff = lp2 * Mathf.Exp(-t * 32f) * 1.45f;
-
-                float attackEnv = 0.5f - (0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(t / attackDuration)));
-                float remaining = duration - t;
-                float releaseEnv = remaining < fadeOutDuration
-                    ? 0.5f - (0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(remaining / fadeOutDuration)))
-                    : 1f;
-
-                float val = (pushTone + scuff) * attackEnv * releaseEnv;
-                val = (float)Math.Tanh(val * 1.1f);
-                samples[i] = val;
-
-                float absVal = Mathf.Abs(val);
-                if (absVal > peak)
-                {
-                    peak = absVal;
-                }
+                loadedFromWav++;
+                return clip;
             }
 
-            const float targetPeak = 0.34f;
-            float scale = peak > 0.00001f ? (targetPeak / peak) : 0f;
-            for (int i = 0; i < count; i++)
-            {
-                samples[i] *= scale;
-            }
-
-            AudioClip clip = AudioClip.Create(name, count, 1, SampleRate, false);
-            clip.SetData(samples, 0);
-            return clip;
-        }
-
-        private static AudioClip SynthLandVariant(string name, int seed, int variantIndex)
-        {
-            float dt = 1f / SampleRate;
-            float duration = 0.148f + (variantIndex * 0.008f);
-            int count = Mathf.Max(64, Mathf.RoundToInt(duration * SampleRate));
-            float[] samples = new float[count];
-            var rng = new System.Random(seed);
-
-            const float attackDuration = 0.0045f;
-            const float fadeOutDuration = 0.026f;
-            float heelStartHz = 68f + (variantIndex * 3.0f);
-            float heelEndHz = 28f + (variantIndex * 1.6f);
-            float heelDecay = 29f + (variantIndex * 2.2f);
-
-            float lpHeelHz = 680f + (variantIndex * 70f);
-            float lpToeHz = 560f + (variantIndex * 55f);
-            float hpHz = 95f + (variantIndex * 8f);
-            float alphaLpHeel = 1f - Mathf.Exp((-2f * Mathf.PI * lpHeelHz) / SampleRate);
-            float alphaLpToe = 1f - Mathf.Exp((-2f * Mathf.PI * lpToeHz) / SampleRate);
-            float rcHp = 1f / (2f * Mathf.PI * hpHz);
-            float alphaHp = rcHp / (rcHp + dt);
-
-            float toeDelay = 0.028f + (variantIndex * 0.004f);
-            float heelPhase = 0f;
-            float hpState = 0f;
-            float prevWhite = 0f;
-            float lpHeel1 = 0f;
-            float lpHeel2 = 0f;
-            float lpToe1 = 0f;
-            float lpToe2 = 0f;
-            float peak = 0f;
-
-            for (int i = 0; i < count; i++)
-            {
-                float t = i * dt;
-                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
-
-                // 1-pole highpass (~95-111 Hz) + cascaded 2-pole lowpass for warm muffled boot impact.
-                hpState = alphaHp * (hpState + white - prevWhite);
-                prevWhite = white;
-
-                lpHeel1 += alphaLpHeel * (hpState - lpHeel1);
-                lpHeel2 += alphaLpHeel * (lpHeel1 - lpHeel2);
-
-                lpToe1 += alphaLpToe * (hpState - lpToe1);
-                lpToe2 += alphaLpToe * (lpToe1 - lpToe2);
-
-                // Weightier phase-continuous dual-boot impact thump.
-                float sweepT = Mathf.Clamp01(t / 0.072f);
-                float instFreq = Mathf.Lerp(heelStartHz, heelEndHz, sweepT);
-                heelPhase += 2f * Mathf.PI * instFreq * dt;
-                float heelTone = Mathf.Sin(heelPhase) * Mathf.Exp(-t * heelDecay) * 0.56f;
-                float heelGrit = lpHeel2 * Mathf.Exp(-t * 42f) * 1.60f;
-
-                float toeSettle = 0f;
-                if (t >= toeDelay)
-                {
-                    float dtToe = t - toeDelay;
-                    float toeAttack = 0.5f - (0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(dtToe / 0.007f)));
-                    toeSettle = lpToe2 * toeAttack * Mathf.Exp(-dtToe * 44f) * 1.35f;
-                }
-
-                float attackEnv = 0.5f - (0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(t / attackDuration)));
-                float remaining = duration - t;
-                float releaseEnv = remaining < fadeOutDuration
-                    ? 0.5f - (0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(remaining / fadeOutDuration)))
-                    : 1f;
-
-                float val = (heelTone + heelGrit + toeSettle) * attackEnv * releaseEnv;
-                val = (float)Math.Tanh(val * 1.2f);
-                samples[i] = val;
-
-                float absVal = Mathf.Abs(val);
-                if (absVal > peak)
-                {
-                    peak = absVal;
-                }
-            }
-
-            float targetPeak = 0.46f + (variantIndex * 0.02f);
-            float scale = peak > 0.00001f ? (targetPeak / peak) : 0f;
-            for (int i = 0; i < count; i++)
-            {
-                samples[i] *= scale;
-            }
-
-            AudioClip clip = AudioClip.Create(name, count, 1, SampleRate, false);
-            clip.SetData(samples, 0);
-            return clip;
+            AudioClip fallback = AudioClip.Create(clipName, 64, 1, SampleRate, false);
+            _ownedFallbackClips.Add(fallback);
+            return fallback;
         }
 
         private static AudioClip SynthFootstepVariant(string name, int seed, int variantIndex)
@@ -2287,21 +1780,6 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < count; i++)
             {
                 samples[i] *= scale;
-            }
-
-            AudioClip clip = AudioClip.Create(name, count, 1, SampleRate, false);
-            clip.SetData(samples, 0);
-            return clip;
-        }
-
-        private static AudioClip SynthClip(string name, float durationSeconds, Func<float, System.Random, float> generator)
-        {
-            int count = Mathf.Max(64, Mathf.RoundToInt(durationSeconds * SampleRate));
-            float[] samples = new float[count];
-            var rng = new System.Random(name.GetHashCode());
-            for (int i = 0; i < count; i++)
-            {
-                samples[i] = generator((float)i / SampleRate, rng);
             }
 
             AudioClip clip = AudioClip.Create(name, count, 1, SampleRate, false);

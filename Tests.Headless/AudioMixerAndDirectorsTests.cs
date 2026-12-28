@@ -419,5 +419,149 @@ namespace ZSE.Tests.Headless
             Assert.That(completed.ItemUseKind, Is.EqualTo(ItemUseFoleyKind.Bandage));
             Assert.That(completed.StopItemUseAudio, Is.False);
         }
+
+        [Test]
+        public void AmbientSoundscapeDirector_ResolvesAllSixSectorProfilesCaseInsensitively()
+        {
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile(null), Is.EqualTo(AmbientSectorProfile.Generic));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile(string.Empty), Is.EqualTo(AmbientSectorProfile.Generic));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("   "), Is.EqualTo(AmbientSectorProfile.Generic));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("Hub_Bunker"), Is.EqualTo(AmbientSectorProfile.Generic));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("UnknownScene"), Is.EqualTo(AmbientSectorProfile.Generic));
+
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("Map01_Lindenstrasse"), Is.EqualTo(AmbientSectorProfile.Lindenstrasse));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("map01"), Is.EqualTo(AmbientSectorProfile.Lindenstrasse));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("lindenstrasse"), Is.EqualTo(AmbientSectorProfile.Lindenstrasse));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("SECTOR_01"), Is.EqualTo(AmbientSectorProfile.Lindenstrasse));
+
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("Map02_Altstadt"), Is.EqualTo(AmbientSectorProfile.Altstadt));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("MAP02"), Is.EqualTo(AmbientSectorProfile.Altstadt));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("altstadt"), Is.EqualTo(AmbientSectorProfile.Altstadt));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("sector_02"), Is.EqualTo(AmbientSectorProfile.Altstadt));
+
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("Map03_Klaerwerk"), Is.EqualTo(AmbientSectorProfile.Klaerwerk));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("map03"), Is.EqualTo(AmbientSectorProfile.Klaerwerk));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("KLAERWERK"), Is.EqualTo(AmbientSectorProfile.Klaerwerk));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("Sector_03"), Is.EqualTo(AmbientSectorProfile.Klaerwerk));
+
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("Map04_Klinik"), Is.EqualTo(AmbientSectorProfile.Klinik));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("map04"), Is.EqualTo(AmbientSectorProfile.Klinik));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("klinik"), Is.EqualTo(AmbientSectorProfile.Klinik));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("SECTOR_04"), Is.EqualTo(AmbientSectorProfile.Klinik));
+
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("Map05_Bahnhof"), Is.EqualTo(AmbientSectorProfile.Bahnhof));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("MAP05"), Is.EqualTo(AmbientSectorProfile.Bahnhof));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("bahnhof"), Is.EqualTo(AmbientSectorProfile.Bahnhof));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("sector_05"), Is.EqualTo(AmbientSectorProfile.Bahnhof));
+
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("Map06_Chemiepark"), Is.EqualTo(AmbientSectorProfile.Chemiepark));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("map06"), Is.EqualTo(AmbientSectorProfile.Chemiepark));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("chemiepark"), Is.EqualTo(AmbientSectorProfile.Chemiepark));
+            Assert.That(AmbientSoundscapeDirector.ResolveSectorProfile("Sector_06"), Is.EqualTo(AmbientSectorProfile.Chemiepark));
+        }
+
+        [Test]
+        public void AmbientSoundscapeDirector_StepBedEnforcesGraceDelayRetriggerIndoorAttenuationAndReset()
+        {
+            var shortCfg = new AmbientSoundscapeConfig
+            {
+                InitialGraceDelaySeconds = 1.5f
+            };
+            var director = new AmbientSoundscapeDirector(5150u, shortCfg);
+
+            Assert.That(director.Config.InitialGraceDelaySeconds, Is.EqualTo(AmbientSoundscapeConfig.MinAllowedGraceDelaySeconds).Within(0.0001f));
+            Assert.That(director.Config.BedBaseVolume, Is.EqualTo(0.24f).Within(0.0001f));
+            Assert.That(director.Config.BedRetriggerIntervalSeconds, Is.EqualTo(7.2f).Within(0.0001f));
+            Assert.That(director.Config.SectorStingerProbability, Is.EqualTo(0.65f).Within(0.0001f));
+            Assert.That(director.Config.SectorStingerCount, Is.EqualTo(3));
+
+            // Outside raid: stays silent and resets timer.
+            for (int i = 0; i < 15; i++)
+            {
+                AmbientBedDecision outside = director.StepBed(1.0f, inRaid: false, isIndoor: false);
+                Assert.That(outside.ShouldTrigger, Is.False);
+            }
+            Assert.That(director.BedElapsedRaidSeconds, Is.EqualTo(0f).Within(0.0001f));
+
+            // Inside raid: silent for first 5.9s (< 6.0s grace delay).
+            for (int i = 0; i < 59; i++)
+            {
+                AmbientBedDecision early = director.StepBed(0.1f, inRaid: true, isIndoor: false);
+                Assert.That(early.ShouldTrigger, Is.False, $"Bed triggered prematurely at {director.BedElapsedRaidSeconds:0.00}s.");
+            }
+
+            // At 6.0s: first outdoor bed triggers.
+            AmbientBedDecision first = director.StepBed(0.1f, inRaid: true, isIndoor: false);
+            Assert.That(first.ShouldTrigger, Is.True);
+            Assert.That(first.BaseVolume, Is.EqualTo(0.24f).Within(0.0001f));
+            Assert.That(first.LowPassCutoffHz, Is.EqualTo(22000f).Within(0.01f));
+
+            // Retrigger strictly after 7.2s interval; indoor applies 0.45x / 1600 Hz.
+            for (int i = 0; i < 71; i++)
+            {
+                AmbientBedDecision wait = director.StepBed(0.1f, inRaid: true, isIndoor: true);
+                Assert.That(wait.ShouldTrigger, Is.False, $"Bed retriggered early on step {i}.");
+            }
+
+            AmbientBedDecision secondIndoor = director.StepBed(0.1f, inRaid: true, isIndoor: true);
+            Assert.That(secondIndoor.ShouldTrigger, Is.True);
+            Assert.That(secondIndoor.BaseVolume, Is.EqualTo(0.24f * 0.45f).Within(0.0001f));
+            Assert.That(secondIndoor.LowPassCutoffHz, Is.EqualTo(1600f).Within(0.01f));
+
+            // Leaving raid resets immediately and enforces full grace delay on re-entry.
+            Assert.That(director.StepBed(0.5f, inRaid: false, isIndoor: false).ShouldTrigger, Is.False);
+            Assert.That(director.BedElapsedRaidSeconds, Is.EqualTo(0f).Within(0.0001f));
+
+            for (int i = 0; i < 59; i++)
+            {
+                Assert.That(director.StepBed(0.1f, inRaid: true, isIndoor: false).ShouldTrigger, Is.False);
+            }
+            Assert.That(director.StepBed(0.1f, inRaid: true, isIndoor: false).ShouldTrigger, Is.True);
+        }
+
+        [Test]
+        public void AmbientSoundscapeDirector_SectorStingerSelectionIsDeterministicAndAvoidsImmediateRepeats()
+        {
+            var dirA = new AmbientSoundscapeDirector(8888u);
+            var dirB = new AmbientSoundscapeDirector(8888u);
+
+            Assert.That(dirA.RollUseSectorStinger(AmbientSectorProfile.Generic), Is.False);
+
+            int sectorHits = 0;
+            int prevVariant = -1;
+            var seenVariants = new HashSet<int>();
+
+            for (int i = 0; i < 400; i++)
+            {
+                bool useA = dirA.RollUseSectorStinger(AmbientSectorProfile.Klinik);
+                bool useB = dirB.RollUseSectorStinger(AmbientSectorProfile.Klinik);
+                Assert.That(useA, Is.EqualTo(useB));
+                if (useA)
+                {
+                    sectorHits++;
+                }
+
+                int varA = dirA.PickSectorStingerVariant(AmbientSectorProfile.Klinik);
+                int varB = dirB.PickSectorStingerVariant(AmbientSectorProfile.Klinik);
+                Assert.That(varA, Is.EqualTo(varB));
+                Assert.That(varA, Is.InRange(0, 2));
+                if (prevVariant >= 0)
+                {
+                    Assert.That(varA, Is.Not.EqualTo(prevVariant), "Sector stinger variant repeated consecutively.");
+                }
+
+                prevVariant = varA;
+                seenVariants.Add(varA);
+            }
+
+            Assert.That(seenVariants.Count, Is.EqualTo(3));
+            Assert.That(sectorHits, Is.InRange(200, 320), $"Expected ~65% sector stinger rate over 400 draws, got {sectorHits}.");
+
+            var alwaysGeneric = new AmbientSoundscapeDirector(1u, new AmbientSoundscapeConfig { SectorStingerProbability = 0f });
+            Assert.That(alwaysGeneric.RollUseSectorStinger(AmbientSectorProfile.Bahnhof), Is.False);
+
+            var alwaysSector = new AmbientSoundscapeDirector(1u, new AmbientSoundscapeConfig { SectorStingerProbability = 1f });
+            Assert.That(alwaysSector.RollUseSectorStinger(AmbientSectorProfile.Bahnhof), Is.True);
+        }
     }
 }

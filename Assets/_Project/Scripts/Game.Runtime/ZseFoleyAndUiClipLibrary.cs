@@ -4,13 +4,16 @@ using ZSE.Core.Simulation;
 namespace ZSE.Game.Runtime
 {
     /// <summary>
-    /// Lazy one-time Resources loader and cache for the 38 ambient stinger, survival/item/weapon foley,
-    /// and UI feedback mono WAV clips under Resources/Audio/{Ambience,Foley,UI}/.
+    /// Lazy one-time Resources loader and cache for the 62 ambient stinger, sector bed/stinger,
+    /// survival/item/weapon foley, and UI feedback WAV clips under Resources/Audio/{Ambience,Foley,UI}/.
     /// Zero static mutable or static readonly reference fields (Unity 6.7 LTS UAL0010-UAL0013 safe).
     /// </summary>
     public sealed class ZseFoleyAndUiClipLibrary
     {
-        public const int ExpectedTotalClipCount = 38;
+        public const int ExpectedSectorBedClipCount = 6;
+        public const int ExpectedSectorStingerVariantsPerSector = 3;
+        public const int ExpectedSectorStingerClipCount = ExpectedSectorBedClipCount * ExpectedSectorStingerVariantsPerSector;
+        public const int ExpectedTotalClipCount = 62;
 
         private bool _loaded;
         private int _loadedClipCount;
@@ -22,6 +25,10 @@ namespace ZSE.Game.Runtime
         private AudioClip[] _ambNightGateCreak;
         private AudioClip[] _ambNightDistantThud;
         private AudioClip[] _ambNightDraftHush;
+
+        // Sector Ambience (6 Stereo Beds + 18 Sector Stingers = 24)
+        private AudioClip[] _sectorAmbientBeds;
+        private AudioClip[][] _sectorAmbientStingers;
 
         // Survival Foley (6)
         private AudioClip[] _heartbeatPulse;
@@ -87,6 +94,25 @@ namespace ZSE.Game.Runtime
             _ambNightDistantThud = LoadNumberedPair("Audio/Ambience/amb_night_distant_thud", ref loaded);
             _ambNightDraftHush = LoadNumberedPair("Audio/Ambience/amb_night_draft_hush", ref loaded);
 
+            _sectorAmbientBeds = new AudioClip[ExpectedSectorBedClipCount];
+            _sectorAmbientStingers = new AudioClip[ExpectedSectorBedClipCount][];
+            for (int sectorIdx = 0; sectorIdx < ExpectedSectorBedClipCount; sectorIdx++)
+            {
+                string sectorNum = (sectorIdx + 1).ToString("00");
+                _sectorAmbientBeds[sectorIdx] = LoadSingle($"Audio/Ambience/Sectors/bed_sector_{sectorNum}", ref loaded);
+
+                var stingers = new AudioClip[ExpectedSectorStingerVariantsPerSector];
+                for (int variantIdx = 0; variantIdx < ExpectedSectorStingerVariantsPerSector; variantIdx++)
+                {
+                    string variantNum = (variantIdx + 1).ToString("00");
+                    stingers[variantIdx] = LoadSingle(
+                        $"Audio/Ambience/Sectors/stinger_sector_{sectorNum}_{variantNum}",
+                        ref loaded);
+                }
+
+                _sectorAmbientStingers[sectorIdx] = stingers;
+            }
+
             _heartbeatPulse = LoadNumberedPair("Audio/Foley/heartbeat_pulse", ref loaded);
             _breathHeavy = LoadNumberedPair("Audio/Foley/breath_heavy", ref loaded);
             _breathHoldIn = LoadSingle("Audio/Foley/breath_hold_in", ref loaded);
@@ -133,6 +159,53 @@ namespace ZSE.Game.Runtime
                 default:
                     return null;
             }
+        }
+
+        public AudioClip GetSectorAmbientBedClip(AmbientSectorProfile sector)
+        {
+            EnsureLoaded();
+            if (_sectorAmbientBeds == null || _sectorAmbientBeds.Length == 0)
+            {
+                return null;
+            }
+
+            int slot = sector == AmbientSectorProfile.Generic ? 0 : ((int)sector - 1);
+            if (slot < 0 || slot >= _sectorAmbientBeds.Length)
+            {
+                return null;
+            }
+
+            return _sectorAmbientBeds[slot];
+        }
+
+        public AudioClip GetSectorAmbientStingerClip(AmbientSectorProfile sector, int variantIndex)
+        {
+            EnsureLoaded();
+            if (sector == AmbientSectorProfile.Generic || _sectorAmbientStingers == null)
+            {
+                return null;
+            }
+
+            int slot = (int)sector - 1;
+            if (slot < 0 || slot >= _sectorAmbientStingers.Length)
+            {
+                return null;
+            }
+
+            AudioClip[] variants = _sectorAmbientStingers[slot];
+            if (variants == null || variants.Length == 0)
+            {
+                return null;
+            }
+
+            int len = variants.Length;
+            int idx = variantIndex % len;
+            if (idx < 0)
+            {
+                idx += len;
+            }
+
+            return variants[idx];
         }
 
         public AudioClip GetHeartbeatClip(int variantIndex)

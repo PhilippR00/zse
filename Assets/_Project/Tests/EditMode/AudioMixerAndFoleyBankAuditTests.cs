@@ -14,8 +14,9 @@ namespace ZSE.Tests.EditMode
 {
     /// <summary>
     /// EditMode audit for AudioMixer routing rules (runs in both Tests.Headless and Unity EditMode)
-    /// and Unity asset/importer/clip-library validation for ZSE_MasterMixer.mixer and the 38-clip
-    /// Ambience/Foley/UI WAV bank (plus total 215-clip bank Vorbis budget).
+    /// and Unity asset/importer/clip-library validation for ZSE_MasterMixer.mixer, the 62-clip
+    /// Ambience/Foley/UI library (incl. 6 stereo sector beds & 18 sector stingers), the 45-clip
+    /// 44.1 kHz Combat WAV bank, and total 284-clip Vorbis budget.
     /// UnityEngine/UnityEditor references are guarded by UNITY_EDITOR because Tests.Headless compiles
     /// EditMode sources without UnityEngine; ZSE.Game.Runtime is accessed via reflection because
     /// ZSE.Tests.EditMode.asmdef intentionally does not reference ZSE.Game.Runtime directly.
@@ -24,19 +25,27 @@ namespace ZSE.Tests.EditMode
     [TestFixture]
     public sealed class AudioMixerAndFoleyBankAuditTests
     {
-        private const int ExpectedAmbienceWavCount = 12;
+        private const int ExpectedBaseAmbienceWavCount = 12;
+        private const int ExpectedSectorBedWavCount = 6;
+        private const int ExpectedSectorStingerWavCount = 18;
+        private const int ExpectedAmbienceWavCount = 36;
         private const int ExpectedFoleyWavCount = 23;
         private const int ExpectedUiWavCount = 3;
-        private const int ExpectedNewBankWavCount = 38;
-        private const int ExpectedTotalBankWavCount = 215;
+        private const int ExpectedCombatWavCount = 45;
+        private const int ExpectedZombiesWavCount = 91;
+        private const int ExpectedFootstepsWavCount = 86;
+        private const int ExpectedLibraryClipCount = 62;
+        private const int ExpectedTotalBankWavCount = 284;
 
         private const float ExpectedVorbisQuality = 0.65f;
         private const float ShortClipLoadTypeThresholdSec = 0.601f;
         private const float MinValidClipLengthSec = 0.05f;
         private const float MinAmbienceClipLengthSec = 1.15f;
         private const float MaxAmbienceClipLengthSec = 3.60f;
-        private const long MaxNewBankEstimatedCompressedBytes = 2L * 1024L * 1024L;
-        private const long MaxTotalBankEstimatedCompressedBytes = 6L * 1024L * 1024L;
+        private const float MinSectorBedClipLengthSec = 6.0f;
+        private const float MaxSectorBedClipLengthSec = 11.0f;
+        private const int ExpectedCombatSampleRateHz = 44100;
+        private const long MaxTotalBankEstimatedCompressedBytes = 10L * 1024L * 1024L;
 
         [Test]
         public void AudioMixerRoutingRules_ConstantsAndAntiDoubleScaling_AreValid()
@@ -101,8 +110,11 @@ namespace ZSE.Tests.EditMode
         private const string ZombiesAudioRoot = "Assets/_Project/Resources/Audio/Zombies";
         private const string FootstepsAudioRoot = "Assets/_Project/Resources/Audio/Footsteps";
         private const string AmbienceAudioRoot = "Assets/_Project/Resources/Audio/Ambience";
+        private const string AmbienceSectorsAudioRoot = "Assets/_Project/Resources/Audio/Ambience/Sectors";
+        private const string SectorBedAssetPrefix = "Assets/_Project/Resources/Audio/Ambience/Sectors/bed_sector_";
         private const string FoleyAudioRoot = "Assets/_Project/Resources/Audio/Foley";
         private const string UiAudioRoot = "Assets/_Project/Resources/Audio/UI";
+        private const string CombatAudioRoot = "Assets/_Project/Resources/Audio/Combat";
 
         [Test]
         public void MasterMixerAsset_ExistsWithRequiredGroupsAndExposedDbParameters()
@@ -167,14 +179,21 @@ namespace ZSE.Tests.EditMode
         }
 
         [Test]
-        public void AmbienceFoleyAndUiBank_All38Wavs_HaveValidImporterSettingsAndBudget()
+        public void AudioBankV2_All284Wavs_HaveValidImporterSettingsAndBudget()
         {
             var ambienceWavs = new List<string>(ExpectedAmbienceWavCount);
             var foleyWavs = new List<string>(ExpectedFoleyWavCount);
             var uiWavs = new List<string>(ExpectedUiWavCount);
+            var combatWavs = new List<string>(ExpectedCombatWavCount);
+            var zombieWavs = new List<string>(ExpectedZombiesWavCount);
+            var footstepWavs = new List<string>(ExpectedFootstepsWavCount);
+
             CollectWavsInFolder(AmbienceAudioRoot, ambienceWavs);
             CollectWavsInFolder(FoleyAudioRoot, foleyWavs);
             CollectWavsInFolder(UiAudioRoot, uiWavs);
+            CollectWavsInFolder(CombatAudioRoot, combatWavs);
+            CollectWavsInFolder(ZombiesAudioRoot, zombieWavs);
+            CollectWavsInFolder(FootstepsAudioRoot, footstepWavs);
 
             Assert.That(ambienceWavs.Count, Is.EqualTo(ExpectedAmbienceWavCount),
                 $"Expected exactly {ExpectedAmbienceWavCount} WAV clips under '{AmbienceAudioRoot}'.");
@@ -182,33 +201,57 @@ namespace ZSE.Tests.EditMode
                 $"Expected exactly {ExpectedFoleyWavCount} WAV clips under '{FoleyAudioRoot}'.");
             Assert.That(uiWavs.Count, Is.EqualTo(ExpectedUiWavCount),
                 $"Expected exactly {ExpectedUiWavCount} WAV clips under '{UiAudioRoot}'.");
+            Assert.That(combatWavs.Count, Is.EqualTo(ExpectedCombatWavCount),
+                $"Expected exactly {ExpectedCombatWavCount} WAV clips under '{CombatAudioRoot}'.");
+            Assert.That(zombieWavs.Count, Is.EqualTo(ExpectedZombiesWavCount),
+                $"Expected exactly {ExpectedZombiesWavCount} WAV clips under '{ZombiesAudioRoot}'.");
+            Assert.That(footstepWavs.Count, Is.EqualTo(ExpectedFootstepsWavCount),
+                $"Expected exactly {ExpectedFootstepsWavCount} WAV clips under '{FootstepsAudioRoot}'.");
 
-            var newBankWavs = new List<string>(ExpectedNewBankWavCount);
-            newBankWavs.AddRange(ambienceWavs);
-            newBankWavs.AddRange(foleyWavs);
-            newBankWavs.AddRange(uiWavs);
-            newBankWavs.Sort(StringComparer.Ordinal);
-            Assert.That(newBankWavs.Count, Is.EqualTo(ExpectedNewBankWavCount));
+            var auditedWavs = new List<string>(ExpectedAmbienceWavCount + ExpectedFoleyWavCount + ExpectedUiWavCount + ExpectedCombatWavCount);
+            auditedWavs.AddRange(ambienceWavs);
+            auditedWavs.AddRange(foleyWavs);
+            auditedWavs.AddRange(uiWavs);
+            auditedWavs.AddRange(combatWavs);
+            auditedWavs.Sort(StringComparer.Ordinal);
 
-            double newBankEstimatedBytes = 0.0;
-            for (int i = 0; i < newBankWavs.Count; i++)
+            int baseAmbienceCount = 0;
+            int sectorBedCount = 0;
+            int sectorStingerCount = 0;
+            for (int i = 0; i < auditedWavs.Count; i++)
             {
-                string assetPath = newBankWavs[i];
-                bool isAmbience = assetPath.StartsWith(AmbienceAudioRoot + "/", StringComparison.OrdinalIgnoreCase);
-                newBankEstimatedBytes += ValidateWavAndEstimateVorbisBytes(assetPath, isAmbience);
+                string assetPath = auditedWavs[i];
+                bool isSectorAsset = assetPath.StartsWith(AmbienceSectorsAudioRoot + "/", StringComparison.OrdinalIgnoreCase);
+                bool isStereoBed = assetPath.StartsWith(SectorBedAssetPrefix, StringComparison.OrdinalIgnoreCase);
+                bool isBaseAmbience = assetPath.StartsWith(AmbienceAudioRoot + "/", StringComparison.OrdinalIgnoreCase) && !isSectorAsset;
+
+                if (isStereoBed)
+                {
+                    sectorBedCount++;
+                }
+                else if (isSectorAsset)
+                {
+                    sectorStingerCount++;
+                }
+                else if (isBaseAmbience)
+                {
+                    baseAmbienceCount++;
+                }
+
+                ValidateWavAndEstimateVorbisBytes(assetPath, isBaseAmbience, isStereoBed);
             }
 
-            Assert.That(newBankEstimatedBytes, Is.GreaterThan(0.0));
-            Assert.That(newBankEstimatedBytes, Is.LessThan(MaxNewBankEstimatedCompressedBytes),
-                $"Estimated Vorbis size for the 38 new clips ({newBankEstimatedBytes / (1024.0 * 1024.0):F2} MB) must be under 2.00 MB.");
+            Assert.That(baseAmbienceCount, Is.EqualTo(ExpectedBaseAmbienceWavCount));
+            Assert.That(sectorBedCount, Is.EqualTo(ExpectedSectorBedWavCount));
+            Assert.That(sectorStingerCount, Is.EqualTo(ExpectedSectorStingerWavCount));
 
             var totalBankWavs = new List<string>(ExpectedTotalBankWavCount);
-            CollectWavsInFolder(ZombiesAudioRoot, totalBankWavs);
-            CollectWavsInFolder(FootstepsAudioRoot, totalBankWavs);
-            totalBankWavs.AddRange(newBankWavs);
+            totalBankWavs.AddRange(zombieWavs);
+            totalBankWavs.AddRange(footstepWavs);
+            totalBankWavs.AddRange(auditedWavs);
             totalBankWavs.Sort(StringComparer.Ordinal);
             Assert.That(totalBankWavs.Count, Is.EqualTo(ExpectedTotalBankWavCount),
-                $"Expected {ExpectedTotalBankWavCount} total WAV clips across all 5 audio bank folders.");
+                $"Expected {ExpectedTotalBankWavCount} total WAV clips across all 6 audio bank folders.");
 
             double totalEstimatedBytes = 0.0;
             for (int i = 0; i < totalBankWavs.Count; i++)
@@ -218,11 +261,29 @@ namespace ZSE.Tests.EditMode
 
             Assert.That(totalEstimatedBytes, Is.GreaterThan(0.0));
             Assert.That(totalEstimatedBytes, Is.LessThan(MaxTotalBankEstimatedCompressedBytes),
-                $"Estimated total Vorbis size for all 215 clips ({totalEstimatedBytes / (1024.0 * 1024.0):F2} MB) must remain under 6.00 MB.");
+                $"Estimated total Vorbis size for all {ExpectedTotalBankWavCount} clips ({totalEstimatedBytes / (1024.0 * 1024.0):F2} MB) must remain under 10.00 MB.");
         }
 
         [Test]
-        public void FoleyAndUiClipLibrary_LoadsAll38ClipsWithoutNulls()
+        public void CombatBank_All45Wavs_LoadAt44100Hz()
+        {
+            string[] expectedNames = GetExpectedCombatWavClipNames();
+            Assert.That(expectedNames.Length, Is.EqualTo(ExpectedCombatWavCount));
+
+            for (int i = 0; i < expectedNames.Length; i++)
+            {
+                string clipName = expectedNames[i];
+                AudioClip clip = Resources.Load<AudioClip>("Audio/Combat/" + clipName);
+                Assert.That(clip, Is.Not.Null, $"Combat WAV 'Audio/Combat/{clipName}' failed to load.");
+                Assert.That(clip.frequency, Is.EqualTo(ExpectedCombatSampleRateHz),
+                    $"Combat WAV '{clipName}' must be 44100 Hz (got {clip.frequency} Hz).");
+                Assert.That(clip.length, Is.GreaterThan(0.01f),
+                    $"Combat WAV '{clipName}' must have positive duration.");
+            }
+        }
+
+        [Test]
+        public void FoleyAndUiClipLibrary_LoadsAll62ClipsWithoutNulls()
         {
             Type libType = Type.GetType("ZSE.Game.Runtime.ZseFoleyAndUiClipLibrary, ZSE.Game.Runtime");
             Assert.That(libType, Is.Not.Null, "Could not locate ZSE.Game.Runtime.ZseFoleyAndUiClipLibrary.");
@@ -232,6 +293,8 @@ namespace ZSE.Tests.EditMode
 
             MethodInfo ensureLoaded = libType.GetMethod("EnsureLoaded", BindingFlags.Public | BindingFlags.Instance);
             MethodInfo getAmbient = libType.GetMethod("GetAmbientStingerClip", BindingFlags.Public | BindingFlags.Instance);
+            MethodInfo getSectorBed = libType.GetMethod("GetSectorAmbientBedClip", BindingFlags.Public | BindingFlags.Instance);
+            MethodInfo getSectorStinger = libType.GetMethod("GetSectorAmbientStingerClip", BindingFlags.Public | BindingFlags.Instance);
             MethodInfo getHeartbeat = libType.GetMethod("GetHeartbeatClip", BindingFlags.Public | BindingFlags.Instance);
             MethodInfo getHeavyBreath = libType.GetMethod("GetHeavyBreathClip", BindingFlags.Public | BindingFlags.Instance);
             MethodInfo getBreathHold = libType.GetMethod("GetBreathHoldClip", BindingFlags.Public | BindingFlags.Instance);
@@ -248,6 +311,8 @@ namespace ZSE.Tests.EditMode
 
             Assert.That(ensureLoaded, Is.Not.Null);
             Assert.That(getAmbient, Is.Not.Null);
+            Assert.That(getSectorBed, Is.Not.Null);
+            Assert.That(getSectorStinger, Is.Not.Null);
             Assert.That(getHeartbeat, Is.Not.Null);
             Assert.That(getHeavyBreath, Is.Not.Null);
             Assert.That(getBreathHold, Is.Not.Null);
@@ -263,8 +328,8 @@ namespace ZSE.Tests.EditMode
 
             ensureLoaded.Invoke(library, null);
 
-            Assert.That((int)expectedProp.GetValue(library), Is.EqualTo(ExpectedNewBankWavCount));
-            Assert.That((int)loadedProp.GetValue(library), Is.EqualTo(ExpectedNewBankWavCount));
+            Assert.That((int)expectedProp.GetValue(library), Is.EqualTo(ExpectedLibraryClipCount));
+            Assert.That((int)loadedProp.GetValue(library), Is.EqualTo(ExpectedLibraryClipCount));
             Assert.That((bool)hasAnyProp.GetValue(library), Is.True);
 
             var uniqueClipNames = new HashSet<string>(StringComparer.Ordinal);
@@ -289,6 +354,43 @@ namespace ZSE.Tests.EditMode
                 uniqueClipNames.Add(v0.name);
                 uniqueClipNames.Add(v1.name);
             }
+
+            // Sector ambience: 6 stereo beds + 18 sector stingers = 24
+            AmbientSectorProfile[] sectors =
+            {
+                AmbientSectorProfile.Lindenstrasse,
+                AmbientSectorProfile.Altstadt,
+                AmbientSectorProfile.Klaerwerk,
+                AmbientSectorProfile.Klinik,
+                AmbientSectorProfile.Bahnhof,
+                AmbientSectorProfile.Chemiepark
+            };
+            var sectorBedNames = new HashSet<string>(StringComparer.Ordinal);
+            var sectorStingerNames = new HashSet<string>(StringComparer.Ordinal);
+
+            AudioClip genericBed = getSectorBed.Invoke(library, new object[] { AmbientSectorProfile.Generic }) as AudioClip;
+            AudioClip sector01Bed = getSectorBed.Invoke(library, new object[] { AmbientSectorProfile.Lindenstrasse }) as AudioClip;
+            Assert.That(genericBed, Is.Not.Null, "Generic sector bed fallback must resolve bed_sector_01.");
+            Assert.That(genericBed, Is.EqualTo(sector01Bed), "Generic sector bed fallback must match Lindenstrasse (bed_sector_01).");
+
+            for (int s = 0; s < sectors.Length; s++)
+            {
+                AudioClip bed = getSectorBed.Invoke(library, new object[] { sectors[s] }) as AudioClip;
+                Assert.That(bed, Is.Not.Null, $"Missing sector ambient bed clip for {sectors[s]}.");
+                Assert.That(sectorBedNames.Add(bed.name), Is.True, $"Sector bed clip '{bed.name}' must be distinct.");
+                uniqueClipNames.Add(bed.name);
+
+                for (int v = 0; v < 3; v++)
+                {
+                    AudioClip stinger = getSectorStinger.Invoke(library, new object[] { sectors[s], v }) as AudioClip;
+                    Assert.That(stinger, Is.Not.Null, $"Missing sector stinger clip for {sectors[s]} variant {v}.");
+                    Assert.That(sectorStingerNames.Add(stinger.name), Is.True, $"Sector stinger clip '{stinger.name}' must be distinct.");
+                    uniqueClipNames.Add(stinger.name);
+                }
+            }
+
+            Assert.That(sectorBedNames.Count, Is.EqualTo(ExpectedSectorBedWavCount));
+            Assert.That(sectorStingerNames.Count, Is.EqualTo(ExpectedSectorStingerWavCount));
 
             // Survival breathing/heartbeat: 6
             for (int v = 0; v < 2; v++)
@@ -362,15 +464,75 @@ namespace ZSE.Tests.EditMode
             uniqueClipNames.Add(uiConfirm.name);
             uniqueClipNames.Add(uiError.name);
 
-            Assert.That(uniqueClipNames.Count, Is.EqualTo(ExpectedNewBankWavCount),
-                $"Expected {ExpectedNewBankWavCount} unique loaded clips across ZseFoleyAndUiClipLibrary.");
+            Assert.That(uniqueClipNames.Count, Is.EqualTo(ExpectedLibraryClipCount),
+                $"Expected {ExpectedLibraryClipCount} unique loaded clips across ZseFoleyAndUiClipLibrary.");
         }
 
-        private static double ValidateWavAndEstimateVorbisBytes(string assetPath, bool isAmbience)
+        private static string[] GetExpectedCombatWavClipNames()
+        {
+            return new[]
+            {
+                "ZSE_Gunshot9mm",
+                "ZSE_GunshotSuppressed",
+                "ZSE_GunshotSmg9mm",
+                "ZSE_GunshotShotgun12g",
+                "ZSE_GunshotCarbine556",
+                "ZSE_GunshotDmrSks",
+                "ZSE_GunshotSniper308",
+                "ZSE_RaiderGunshot",
+                "ZSE_CrowbarSwing",
+                "ZSE_CrowbarHit",
+                "ZSE_KnifeSwing",
+                "ZSE_KnifeHit",
+                "ZSE_FireAxeSwing",
+                "ZSE_FireAxeHit",
+                "ZSE_WoodBatSwing",
+                "ZSE_WoodBatHit",
+                "ZSE_SledgeSwing",
+                "ZSE_SledgeHit",
+                "ZSE_KillThud",
+                "ZSE_JumpTakeoff",
+                "ZSE_Land_01",
+                "ZSE_Land_02",
+                "ZSE_Land_03",
+                "ZSE_FlashlightClick",
+                "ZSE_FireModeClick",
+                "ZSE_LootLatch",
+                "ZSE_ZombieBite",
+                "ZSE_ExfilSiren",
+                "ZSE_ReloadSlide",
+                "ZSE_DryFireClick",
+                "ZSE_ImpactFlesh",
+                "ZSE_ImpactHeadshotCrunch",
+                "ZSE_ImpactConcrete",
+                "ZSE_ImpactMetal",
+                "ZSE_ImpactWood",
+                "ZSE_ImpactDirt",
+                "ZSE_MeleeImpactHard",
+                "ZSE_MeleeImpactMetal",
+                "ZSE_HowlerScream",
+                "ZSE_BruiserRoar",
+                "ZSE_DoorKnock",
+                "ZSE_RaiderReload",
+                "ZSE_RaiderCallout",
+                "ZSE_TripwireRattle",
+                "ZSE_ChestUnlock"
+            };
+        }
+
+        private static double ValidateWavAndEstimateVorbisBytes(string assetPath, bool isBaseAmbience, bool isStereoBed)
         {
             AudioImporter importer = AssetImporter.GetAtPath(assetPath) as AudioImporter;
             Assert.That(importer, Is.Not.Null, $"AudioImporter missing for '{assetPath}'.");
-            Assert.That(importer.forceToMono, Is.True, $"{assetPath}: forceToMono must be true.");
+            if (isStereoBed)
+            {
+                Assert.That(importer.forceToMono, Is.False, $"{assetPath}: stereo sector bed forceToMono must be false.");
+            }
+            else
+            {
+                Assert.That(importer.forceToMono, Is.True, $"{assetPath}: forceToMono must be true.");
+            }
+
             Assert.That(importer.loadInBackground, Is.True, $"{assetPath}: loadInBackground must be true.");
 
             AudioImporterSampleSettings settings = importer.defaultSampleSettings;
@@ -381,20 +543,31 @@ namespace ZSE.Tests.EditMode
 
             AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(assetPath);
             Assert.That(clip, Is.Not.Null, $"{assetPath}: failed to load AudioClip.");
-            Assert.That(clip.length, Is.GreaterThan(MinValidClipLengthSec),
-                $"{assetPath}: clip.length ({clip.length:F3}s) must exceed {MinValidClipLengthSec:F2}s.");
 
-            if (isAmbience)
+            if (isStereoBed)
             {
-                Assert.That(clip.length, Is.InRange(MinAmbienceClipLengthSec, MaxAmbienceClipLengthSec),
-                    $"{assetPath}: ambience clip length ({clip.length:F3}s) must be within [{MinAmbienceClipLengthSec:F2}s, {MaxAmbienceClipLengthSec:F2}s].");
+                Assert.That(clip.length, Is.InRange(MinSectorBedClipLengthSec, MaxSectorBedClipLengthSec),
+                    $"{assetPath}: stereo bed length ({clip.length:F3}s) must be within [{MinSectorBedClipLengthSec:F2}s, {MaxSectorBedClipLengthSec:F2}s].");
+                Assert.That(settings.loadType, Is.EqualTo(AudioClipLoadType.CompressedInMemory),
+                    $"{assetPath}: stereo bed must use CompressedInMemory.");
             }
+            else
+            {
+                Assert.That(clip.length, Is.GreaterThan(MinValidClipLengthSec),
+                    $"{assetPath}: clip.length ({clip.length:F3}s) must exceed {MinValidClipLengthSec:F2}s.");
 
-            AudioClipLoadType expectedLoadType = clip.length <= ShortClipLoadTypeThresholdSec
-                ? AudioClipLoadType.DecompressOnLoad
-                : AudioClipLoadType.CompressedInMemory;
-            Assert.That(settings.loadType, Is.EqualTo(expectedLoadType),
-                $"{assetPath}: clip.length={clip.length:F3}s expects loadType {expectedLoadType}.");
+                if (isBaseAmbience)
+                {
+                    Assert.That(clip.length, Is.InRange(MinAmbienceClipLengthSec, MaxAmbienceClipLengthSec),
+                        $"{assetPath}: ambience clip length ({clip.length:F3}s) must be within [{MinAmbienceClipLengthSec:F2}s, {MaxAmbienceClipLengthSec:F2}s].");
+                }
+
+                AudioClipLoadType expectedLoadType = clip.length <= ShortClipLoadTypeThresholdSec
+                    ? AudioClipLoadType.DecompressOnLoad
+                    : AudioClipLoadType.CompressedInMemory;
+                Assert.That(settings.loadType, Is.EqualTo(expectedLoadType),
+                    $"{assetPath}: clip.length={clip.length:F3}s expects loadType {expectedLoadType}.");
+            }
 
             return ComputeEstimatedVorbisBytes(importer, clip, settings);
         }
