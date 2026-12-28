@@ -1,0 +1,5277 @@
+{
+  "schemaVersion": 2,
+  "pipeline": "ZSE Audio-Pipeline v2",
+  "masteringStandard": "ZSE Soft-Warm (Stand 2026-12-28)",
+  "entryCount": 284,
+  "entries": [
+    {
+      "id": "Zombie.Walker.idle.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/idle_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_idle",
+      "prompt": "A low raspy zombie groaning and moaning slowly with heavy hoarse breathing",
+      "clapQuery": "low raspy zombie groan and moan",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.85,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.idle.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/idle_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_idle",
+      "prompt": "A low raspy zombie groaning and moaning slowly with heavy hoarse breathing",
+      "clapQuery": "low raspy zombie groan and moan",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.85,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.idle.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/idle_03.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_idle",
+      "prompt": "A low raspy zombie groaning and moaning slowly with heavy hoarse breathing",
+      "clapQuery": "low raspy zombie groan and moan",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.85,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.idle.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/idle_04.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_idle",
+      "prompt": "A low raspy zombie groaning and moaning slowly with heavy hoarse breathing",
+      "clapQuery": "low raspy zombie groan and moan",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.85,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.investigate.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/investigate_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_investigate",
+      "prompt": "A curious zombie grunting softly with slow raspy sniffing and low groan",
+      "clapQuery": "low raspy zombie grunt sniffing",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.45,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.investigate.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/investigate_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_investigate",
+      "prompt": "A curious zombie grunting softly with slow raspy sniffing and low groan",
+      "clapQuery": "low raspy zombie grunt sniffing",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.45,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.aggro.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/aggro_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_aggro",
+      "prompt": "A zombie snarling angrily with a sudden raspy aggressive growl",
+      "clapQuery": "angry zombie snarl growl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.5,
+      "maxDurationSec": 1.55,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.aggro.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/aggro_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_aggro",
+      "prompt": "A zombie snarling angrily with a sudden raspy aggressive growl",
+      "clapQuery": "angry zombie snarl growl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.5,
+      "maxDurationSec": 1.55,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.aggro.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/aggro_03.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_aggro",
+      "prompt": "A zombie snarling angrily with a sudden raspy aggressive growl",
+      "clapQuery": "angry zombie snarl growl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.5,
+      "maxDurationSec": 1.55,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.chase.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/chase_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_chase",
+      "prompt": "A zombie panting and growling repeatedly with ragged heavy breath",
+      "clapQuery": "zombie growling ragged panting",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.45,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.chase.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/chase_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_chase",
+      "prompt": "A zombie panting and growling repeatedly with ragged heavy breath",
+      "clapQuery": "zombie growling ragged panting",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.45,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.chase.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/chase_03.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_chase",
+      "prompt": "A zombie panting and growling repeatedly with ragged heavy breath",
+      "clapQuery": "zombie growling ragged panting",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.45,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.attack.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/attack_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_attack",
+      "prompt": "A zombie lunging with a fierce short biting snarl and guttural bark",
+      "clapQuery": "fierce short zombie attack snarl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.35,
+      "maxDurationSec": 1.15,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.attack.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/attack_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_attack",
+      "prompt": "A zombie lunging with a fierce short biting snarl and guttural bark",
+      "clapQuery": "fierce short zombie attack snarl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.35,
+      "maxDurationSec": 1.15,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.attack.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/attack_03.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_attack",
+      "prompt": "A zombie lunging with a fierce short biting snarl and guttural bark",
+      "clapQuery": "fierce short zombie attack snarl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.35,
+      "maxDurationSec": 1.15,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.pain.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/pain_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_pain",
+      "prompt": "A zombie yelping in pain with a short raspy pained grunt",
+      "clapQuery": "short pained zombie grunt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.3,
+      "maxDurationSec": 1.05,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.pain.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/pain_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_pain",
+      "prompt": "A zombie yelping in pain with a short raspy pained grunt",
+      "clapQuery": "short pained zombie grunt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.3,
+      "maxDurationSec": 1.05,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.pain.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/pain_03.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_pain",
+      "prompt": "A zombie yelping in pain with a short raspy pained grunt",
+      "clapQuery": "short pained zombie grunt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.3,
+      "maxDurationSec": 1.05,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.death.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/death_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_death",
+      "prompt": "A dying zombie letting out a long fading death groan and final exhale",
+      "clapQuery": "dying zombie fading groan exhale",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.65,
+      "maxDurationSec": 1.95,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.death.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/death_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_death",
+      "prompt": "A dying zombie letting out a long fading death groan and final exhale",
+      "clapQuery": "dying zombie fading groan exhale",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.65,
+      "maxDurationSec": 1.95,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Walker.death.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Walker/death_03.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Walker",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_walker_death",
+      "prompt": "A dying zombie letting out a long fading death groan and final exhale",
+      "clapQuery": "dying zombie fading groan exhale",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.65,
+      "maxDurationSec": 1.95,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.idle.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/idle_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_idle",
+      "prompt": "A frantic thin zombie twitching with quiet quick nervous raspy breathing",
+      "clapQuery": "quick nervous raspy breathing hiss",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.35,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.idle.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/idle_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_idle",
+      "prompt": "A frantic thin zombie twitching with quiet quick nervous raspy breathing",
+      "clapQuery": "quick nervous raspy breathing hiss",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.35,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.aggro.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/aggro_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_aggro",
+      "prompt": "An aggressive angry monster snarling and screaming fiercely",
+      "clapQuery": "aggressive frantic snarling scream",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.35,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.aggro.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/aggro_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_aggro",
+      "prompt": "An aggressive angry monster snarling and screaming fiercely",
+      "clapQuery": "aggressive frantic snarling scream",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.35,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.aggro.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/aggro_03.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_aggro",
+      "prompt": "An aggressive angry monster snarling and screaming fiercely",
+      "clapQuery": "aggressive frantic snarling scream",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.35,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.chase_pant.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/chase_pant_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_chase_pant",
+      "prompt": "A fast rabid creature panting heavily and wheezing while sprinting",
+      "clapQuery": "fast rabid panting wheezing breath",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.38,
+      "maxDurationSec": 1.15,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.chase_pant.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/chase_pant_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_chase_pant",
+      "prompt": "A fast rabid creature panting heavily and wheezing while sprinting",
+      "clapQuery": "fast rabid panting wheezing breath",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.38,
+      "maxDurationSec": 1.15,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.chase_pant.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/chase_pant_03.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_chase_pant",
+      "prompt": "A fast rabid creature panting heavily and wheezing while sprinting",
+      "clapQuery": "fast rabid panting wheezing breath",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.38,
+      "maxDurationSec": 1.15,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.attack.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/attack_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_attack",
+      "prompt": "A fast vicious monster snapping and screeching sharply during a bite lunge",
+      "clapQuery": "vicious fast monster bite snarl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.32,
+      "maxDurationSec": 1.0,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.attack.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/attack_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_attack",
+      "prompt": "A fast vicious monster snapping and screeching sharply during a bite lunge",
+      "clapQuery": "vicious fast monster bite snarl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.32,
+      "maxDurationSec": 1.0,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.attack.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/attack_03.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_attack",
+      "prompt": "A fast vicious monster snapping and screeching sharply during a bite lunge",
+      "clapQuery": "vicious fast monster bite snarl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.32,
+      "maxDurationSec": 1.0,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.pain.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/pain_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_pain",
+      "prompt": "A frantic high-pitched monster yelping sharply in pain",
+      "clapQuery": "sharp monster yelp pain",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.28,
+      "maxDurationSec": 0.9,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.pain.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/pain_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_pain",
+      "prompt": "A frantic high-pitched monster yelping sharply in pain",
+      "clapQuery": "sharp monster yelp pain",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.28,
+      "maxDurationSec": 0.9,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.death.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/death_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_death",
+      "prompt": "A rabid monster wheezing and collapsing with a fading raspy shriek",
+      "clapQuery": "fading raspy monster death wheeze",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.6,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Runner.death.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Runner/death_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Runner",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_runner_death",
+      "prompt": "A rabid monster wheezing and collapsing with a fading raspy shriek",
+      "clapQuery": "fading raspy monster death wheeze",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.6,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Howler.idle_whimper.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Howler/idle_whimper_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Howler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_howler_idle_whimper",
+      "prompt": "An eerie creature whimpering softly with a trembling high hollow wail",
+      "clapQuery": "eerie soft creature whimper wail",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_howler",
+      "minDurationSec": 0.6,
+      "maxDurationSec": 1.75,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Howler.idle_whimper.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Howler/idle_whimper_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Howler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_howler_idle_whimper",
+      "prompt": "An eerie creature whimpering softly with a trembling high hollow wail",
+      "clapQuery": "eerie soft creature whimper wail",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_howler",
+      "minDurationSec": 0.6,
+      "maxDurationSec": 1.75,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Howler.windup.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Howler/windup_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Howler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_howler_windup",
+      "prompt": "A creature inhaling deeply with a tense trembling rising gasp before screaming",
+      "clapQuery": "deep tense rising inhale gasp",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_howler",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.6,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Howler.windup.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Howler/windup_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Howler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_howler_windup",
+      "prompt": "A creature inhaling deeply with a tense trembling rising gasp before screaming",
+      "clapQuery": "deep tense rising inhale gasp",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_howler",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.6,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Howler.scream.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Howler/scream_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Howler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_howler_scream",
+      "prompt": "A haunting terrifying horror creature letting out a long high piercing shriek scream",
+      "clapQuery": "terrifying horror creature high shriek scream",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal_howler",
+      "minDurationSec": 0.85,
+      "maxDurationSec": 2.2,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Howler.scream.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Howler/scream_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Howler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_howler_scream",
+      "prompt": "A haunting terrifying horror creature letting out a long high piercing shriek scream",
+      "clapQuery": "terrifying horror creature high shriek scream",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal_howler",
+      "minDurationSec": 0.85,
+      "maxDurationSec": 2.2,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Howler.pain.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Howler/pain_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Howler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_howler_pain",
+      "prompt": "A shrill horror creature crying out sharply in pain",
+      "clapQuery": "shrill creature pain cry",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_howler",
+      "minDurationSec": 0.35,
+      "maxDurationSec": 1.1,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Howler.pain.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Howler/pain_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Howler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_howler_pain",
+      "prompt": "A shrill horror creature crying out sharply in pain",
+      "clapQuery": "shrill creature pain cry",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_howler",
+      "minDurationSec": 0.35,
+      "maxDurationSec": 1.1,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Howler.death.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Howler/death_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Howler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_howler_death",
+      "prompt": "A horror creature fading out with a descending hollow dying wail",
+      "clapQuery": "descending dying hollow wail",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_howler",
+      "minDurationSec": 0.65,
+      "maxDurationSec": 1.85,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Howler.death.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Howler/death_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Howler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_howler_death",
+      "prompt": "A horror creature fading out with a descending hollow dying wail",
+      "clapQuery": "descending dying hollow wail",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_howler",
+      "minDurationSec": 0.65,
+      "maxDurationSec": 1.85,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Riot.idle.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Riot/idle_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Riot",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_riot_idle",
+      "prompt": "A deep male monster growling and breathing heavily with strained raspy exhales",
+      "clapQuery": "deep male monster growling breathing",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.65,
+      "extractMode": "burst",
+      "doTrim": true,
+      "riotHelmet": true
+    },
+    {
+      "id": "Zombie.Riot.idle.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Riot/idle_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Riot",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_riot_idle",
+      "prompt": "A deep male monster growling and breathing heavily with strained raspy exhales",
+      "clapQuery": "deep male monster growling breathing",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.65,
+      "extractMode": "burst",
+      "doTrim": true,
+      "riotHelmet": true
+    },
+    {
+      "id": "Zombie.Riot.idle.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Riot/idle_03.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Riot",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_riot_idle",
+      "prompt": "A deep male monster growling and breathing heavily with strained raspy exhales",
+      "clapQuery": "deep male monster growling breathing",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.65,
+      "extractMode": "burst",
+      "doTrim": true,
+      "riotHelmet": true
+    },
+    {
+      "id": "Zombie.Riot.aggro.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Riot/aggro_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Riot",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_riot_aggro",
+      "prompt": "A deep heavy male monster roaring aggressively with a dark guttural bark",
+      "clapQuery": "deep heavy male aggressive growl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.5,
+      "maxDurationSec": 1.45,
+      "extractMode": "burst",
+      "doTrim": true,
+      "riotHelmet": true
+    },
+    {
+      "id": "Zombie.Riot.aggro.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Riot/aggro_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Riot",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_riot_aggro",
+      "prompt": "A deep heavy male monster roaring aggressively with a dark guttural bark",
+      "clapQuery": "deep heavy male aggressive growl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.5,
+      "maxDurationSec": 1.45,
+      "extractMode": "burst",
+      "doTrim": true,
+      "riotHelmet": true
+    },
+    {
+      "id": "Zombie.Riot.chase.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Riot/chase_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Riot",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_riot_chase",
+      "prompt": "A heavy male creature grunting and breathing hard while marching forward",
+      "clapQuery": "heavy strained male grunting breath",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.35,
+      "extractMode": "burst",
+      "doTrim": true,
+      "riotHelmet": true
+    },
+    {
+      "id": "Zombie.Riot.chase.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Riot/chase_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Riot",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_riot_chase",
+      "prompt": "A heavy male creature grunting and breathing hard while marching forward",
+      "clapQuery": "heavy strained male grunting breath",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.35,
+      "extractMode": "burst",
+      "doTrim": true,
+      "riotHelmet": true
+    },
+    {
+      "id": "Zombie.Riot.attack.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Riot/attack_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Riot",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_riot_attack",
+      "prompt": "A heavy aggressive male monster grunting fiercely during a melee strike",
+      "clapQuery": "fierce heavy male attack grunt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.35,
+      "maxDurationSec": 1.1,
+      "extractMode": "burst",
+      "doTrim": true,
+      "riotHelmet": true
+    },
+    {
+      "id": "Zombie.Riot.attack.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Riot/attack_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Riot",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_riot_attack",
+      "prompt": "A heavy aggressive male monster grunting fiercely during a melee strike",
+      "clapQuery": "fierce heavy male attack grunt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.35,
+      "maxDurationSec": 1.1,
+      "extractMode": "burst",
+      "doTrim": true,
+      "riotHelmet": true
+    },
+    {
+      "id": "Zombie.Riot.pain.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Riot/pain_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Riot",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_riot_pain",
+      "prompt": "A deep male monster grunting sharply from taking a hit",
+      "clapQuery": "deep male pained grunt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.3,
+      "maxDurationSec": 1.0,
+      "extractMode": "burst",
+      "doTrim": true,
+      "riotHelmet": true
+    },
+    {
+      "id": "Zombie.Riot.pain.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Riot/pain_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Riot",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_riot_pain",
+      "prompt": "A deep male monster grunting sharply from taking a hit",
+      "clapQuery": "deep male pained grunt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.3,
+      "maxDurationSec": 1.0,
+      "extractMode": "burst",
+      "doTrim": true,
+      "riotHelmet": true
+    },
+    {
+      "id": "Zombie.Riot.death.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Riot/death_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Riot",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_riot_death",
+      "prompt": "A heavy male monster letting out a deep dying groan and ragged final breath",
+      "clapQuery": "deep male dying groan breath",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.6,
+      "maxDurationSec": 1.75,
+      "extractMode": "burst",
+      "doTrim": true,
+      "riotHelmet": true
+    },
+    {
+      "id": "Zombie.Riot.death.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Riot/death_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Riot",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_riot_death",
+      "prompt": "A heavy male monster letting out a deep dying groan and ragged final breath",
+      "clapQuery": "deep male dying groan breath",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.6,
+      "maxDurationSec": 1.75,
+      "extractMode": "burst",
+      "doTrim": true,
+      "riotHelmet": true
+    },
+    {
+      "id": "Zombie.Crawler.idle_hiss.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Crawler/idle_hiss_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Crawler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_crawler_idle_hiss",
+      "prompt": "A creepy low raspy hissing and wet rattling whisper from a crawling creature",
+      "clapQuery": "creepy raspy hissing rattling whisper",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.5,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Crawler.idle_hiss.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Crawler/idle_hiss_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Crawler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_crawler_idle_hiss",
+      "prompt": "A creepy low raspy hissing and wet rattling whisper from a crawling creature",
+      "clapQuery": "creepy raspy hissing rattling whisper",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.5,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Crawler.idle_hiss.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Crawler/idle_hiss_03.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Crawler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_crawler_idle_hiss",
+      "prompt": "A creepy low raspy hissing and wet rattling whisper from a crawling creature",
+      "clapQuery": "creepy raspy hissing rattling whisper",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.5,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Crawler.ambush_aggro.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Crawler/ambush_aggro_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Crawler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_crawler_ambush_aggro",
+      "prompt": "A sudden sharp vicious hissing snarl from a low ambush creature",
+      "clapQuery": "sudden vicious hissing snarl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.4,
+      "maxDurationSec": 1.25,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Crawler.ambush_aggro.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Crawler/ambush_aggro_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Crawler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_crawler_ambush_aggro",
+      "prompt": "A sudden sharp vicious hissing snarl from a low ambush creature",
+      "clapQuery": "sudden vicious hissing snarl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.4,
+      "maxDurationSec": 1.25,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Crawler.attack.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Crawler/attack_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Crawler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_crawler_attack",
+      "prompt": "A low raspy creature snapping its jaws with a harsh hiss and bite",
+      "clapQuery": "harsh creature hiss snap bite",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.3,
+      "maxDurationSec": 1.0,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Crawler.attack.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Crawler/attack_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Crawler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_crawler_attack",
+      "prompt": "A low raspy creature snapping its jaws with a harsh hiss and bite",
+      "clapQuery": "harsh creature hiss snap bite",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.3,
+      "maxDurationSec": 1.0,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Crawler.pain.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Crawler/pain_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Crawler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_crawler_pain",
+      "prompt": "A small creepy creature squealing and hissing in pain",
+      "clapQuery": "creepy creature pained hiss yelp",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.28,
+      "maxDurationSec": 0.95,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Crawler.pain.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Crawler/pain_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Crawler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_crawler_pain",
+      "prompt": "A small creepy creature squealing and hissing in pain",
+      "clapQuery": "creepy creature pained hiss yelp",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.28,
+      "maxDurationSec": 0.95,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Crawler.death.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Crawler/death_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Crawler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_crawler_death",
+      "prompt": "A crawling creature letting out a weak wet rattling hiss as it dies",
+      "clapQuery": "weak fading rattling hiss",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.5,
+      "maxDurationSec": 1.5,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Crawler.death.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Crawler/death_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Crawler",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_crawler_death",
+      "prompt": "A crawling creature letting out a weak wet rattling hiss as it dies",
+      "clapQuery": "weak fading rattling hiss",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.5,
+      "maxDurationSec": 1.5,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Bruiser.idle.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Bruiser/idle_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Bruiser",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_idle",
+      "prompt": "A giant deep heavy beast breathing slowly with a low rumbling bass groan",
+      "clapQuery": "giant deep heavy beast bass groan",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.7,
+      "maxDurationSec": 1.95,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Bruiser.idle.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Bruiser/idle_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Bruiser",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_idle",
+      "prompt": "A giant deep heavy beast breathing slowly with a low rumbling bass groan",
+      "clapQuery": "giant deep heavy beast bass groan",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.7,
+      "maxDurationSec": 1.95,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Bruiser.idle.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Bruiser/idle_03.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Bruiser",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_idle",
+      "prompt": "A giant deep heavy beast breathing slowly with a low rumbling bass groan",
+      "clapQuery": "giant deep heavy beast bass groan",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.7,
+      "maxDurationSec": 1.95,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Bruiser.aggro.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Bruiser/aggro_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Bruiser",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_aggro",
+      "prompt": "A huge deep monster growling menacingly with booming chest resonance",
+      "clapQuery": "huge deep monster booming growl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.65,
+      "maxDurationSec": 1.75,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Bruiser.aggro.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Bruiser/aggro_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Bruiser",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_aggro",
+      "prompt": "A huge deep monster growling menacingly with booming chest resonance",
+      "clapQuery": "huge deep monster booming growl",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.65,
+      "maxDurationSec": 1.75,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Bruiser.charge_roar.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Bruiser/charge_roar_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Bruiser",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_charge_roar",
+      "prompt": "A huge deep monster roaring loudly with a booming low chest bellow",
+      "clapQuery": "massive deep monstrous low chest roar bellow",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.9,
+      "maxDurationSec": 2.2,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Bruiser.charge_roar.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Bruiser/charge_roar_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Bruiser",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_charge_roar",
+      "prompt": "A huge deep monster roaring loudly with a booming low chest bellow",
+      "clapQuery": "massive deep monstrous low chest roar bellow",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.9,
+      "maxDurationSec": 2.2,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Bruiser.attack.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Bruiser/attack_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Bruiser",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_attack",
+      "prompt": "A giant deep beast grunting powerfully while smashing down",
+      "clapQuery": "giant deep beast heavy attack grunt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.3,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Bruiser.attack.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Bruiser/attack_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Bruiser",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_attack",
+      "prompt": "A giant deep beast grunting powerfully while smashing down",
+      "clapQuery": "giant deep beast heavy attack grunt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.3,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Bruiser.pain.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Bruiser/pain_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Bruiser",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_pain",
+      "prompt": "A massive deep beast groaning loudly from a heavy blow",
+      "clapQuery": "massive deep beast pained groan",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.4,
+      "maxDurationSec": 1.25,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Bruiser.pain.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Bruiser/pain_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Bruiser",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_pain",
+      "prompt": "A massive deep beast groaning loudly from a heavy blow",
+      "clapQuery": "massive deep beast pained groan",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.4,
+      "maxDurationSec": 1.25,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Bruiser.death.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Bruiser/death_01.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Bruiser",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_death",
+      "prompt": "A giant deep beast collapsing with a long booming low dying roar",
+      "clapQuery": "giant deep beast dying low groan",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.85,
+      "maxDurationSec": 2.2,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Bruiser.death.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Bruiser/death_02.wav",
+      "category": "vocal",
+      "archetypeOrSurface": "Bruiser",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_death",
+      "prompt": "A giant deep beast collapsing with a long booming low dying roar",
+      "clapQuery": "giant deep beast dying low groan",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.85,
+      "maxDurationSec": 2.2,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Ambient.feeder.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Ambient/feeder_01.wav",
+      "category": "ambient",
+      "archetypeOrSurface": "Ambient",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_amb_feeder",
+      "prompt": "Low wet squelching chewing and muffled guttural grunts of a creature feeding",
+      "clapQuery": "wet chewing squelching creature grunts",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.75,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Ambient.feeder.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Ambient/feeder_02.wav",
+      "category": "ambient",
+      "archetypeOrSurface": "Ambient",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_amb_feeder",
+      "prompt": "Low wet squelching chewing and muffled guttural grunts of a creature feeding",
+      "clapQuery": "wet chewing squelching creature grunts",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.75,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Ambient.feeder.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Ambient/feeder_03.wav",
+      "category": "ambient",
+      "archetypeOrSurface": "Ambient",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_amb_feeder",
+      "prompt": "Low wet squelching chewing and muffled guttural grunts of a creature feeding",
+      "clapQuery": "wet chewing squelching creature grunts",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.75,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Ambient.sleeper_wake.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Ambient/sleeper_wake_01.wav",
+      "category": "ambient",
+      "archetypeOrSurface": "Ambient",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_amb_sleeper_wake",
+      "prompt": "A zombie suddenly waking up with a sharp gasping inhale and startled raspy groan",
+      "clapQuery": "sudden gasping inhale and startled zombie groan",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.65,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Ambient.sleeper_wake.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Ambient/sleeper_wake_02.wav",
+      "category": "ambient",
+      "archetypeOrSurface": "Ambient",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_amb_sleeper_wake",
+      "prompt": "A zombie suddenly waking up with a sharp gasping inhale and startled raspy groan",
+      "clapQuery": "sudden gasping inhale and startled zombie groan",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal_loud",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.65,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Ambient.door_knock.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Ambient/door_knock_01.wav",
+      "category": "ambient",
+      "archetypeOrSurface": "Ambient",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_amb_door_knock",
+      "prompt": "Heavy frantic muffled banging and pounding fists on a solid wooden door from behind",
+      "clapQuery": "heavy muffled banging pounding on wooden door",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "impact",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.45,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Ambient.door_knock.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Ambient/door_knock_02.wav",
+      "category": "ambient",
+      "archetypeOrSurface": "Ambient",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_amb_door_knock",
+      "prompt": "Heavy frantic muffled banging and pounding fists on a solid wooden door from behind",
+      "clapQuery": "heavy muffled banging pounding on wooden door",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "impact",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.45,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Zombie.Ambient.door_knock.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Zombies/Ambient/door_knock_03.wav",
+      "category": "ambient",
+      "archetypeOrSurface": "Ambient",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_amb_door_knock",
+      "prompt": "Heavy frantic muffled banging and pounding fists on a solid wooden door from behind",
+      "clapQuery": "heavy muffled banging pounding on wooden door",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "impact",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.45,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.ConcreteAsphalt.boot_walk.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/boot_walk_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_000.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.32,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -0.375
+    },
+    {
+      "id": "Step.ConcreteAsphalt.boot_run.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/boot_run_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/footstep00.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.09,
+      "maxDurationSec": 0.34,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 0.6500000000000001
+    },
+    {
+      "id": "Step.ConcreteAsphalt.heavy_stomp.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/heavy_stomp_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_000.ogg",
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.1,
+      "maxDurationSec": 0.38,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -4.725
+    },
+    {
+      "id": "Step.ConcreteAsphalt.shuffle.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/shuffle_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_concrete_shuffle",
+      "prompt": "Slow dragging shuffling shoe footsteps scraping lightly on concrete pavement",
+      "clapQuery": "shuffling footstep scraping on concrete",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.ConcreteAsphalt.crawl_scrape.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/crawl_scrape_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_concrete_crawl",
+      "prompt": "Hands and fabric dragging and scraping slowly across rough concrete ground",
+      "clapQuery": "dragging scraping on rough concrete",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.ConcreteAsphalt.boot_walk.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/boot_walk_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_001.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.32,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -0.125
+    },
+    {
+      "id": "Step.ConcreteAsphalt.boot_run.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/boot_run_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/footstep01.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.09,
+      "maxDurationSec": 0.34,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 0.9500000000000001
+    },
+    {
+      "id": "Step.ConcreteAsphalt.heavy_stomp.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/heavy_stomp_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_001.ogg",
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.1,
+      "maxDurationSec": 0.38,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -4.375
+    },
+    {
+      "id": "Step.ConcreteAsphalt.shuffle.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/shuffle_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_concrete_shuffle",
+      "prompt": "Slow dragging shuffling shoe footsteps scraping lightly on concrete pavement",
+      "clapQuery": "shuffling footstep scraping on concrete",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.ConcreteAsphalt.crawl_scrape.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/crawl_scrape_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_concrete_crawl",
+      "prompt": "Hands and fabric dragging and scraping slowly across rough concrete ground",
+      "clapQuery": "dragging scraping on rough concrete",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.ConcreteAsphalt.boot_walk.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/boot_walk_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_002.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.32,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 0.125
+    },
+    {
+      "id": "Step.ConcreteAsphalt.boot_run.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/boot_run_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/footstep02.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.09,
+      "maxDurationSec": 0.34,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 1.25
+    },
+    {
+      "id": "Step.ConcreteAsphalt.heavy_stomp.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/heavy_stomp_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_002.ogg",
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.1,
+      "maxDurationSec": 0.38,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -4.025
+    },
+    {
+      "id": "Step.ConcreteAsphalt.shuffle.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/shuffle_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_concrete_shuffle",
+      "prompt": "Slow dragging shuffling shoe footsteps scraping lightly on concrete pavement",
+      "clapQuery": "shuffling footstep scraping on concrete",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.ConcreteAsphalt.crawl_scrape.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/crawl_scrape_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_concrete_crawl",
+      "prompt": "Hands and fabric dragging and scraping slowly across rough concrete ground",
+      "clapQuery": "dragging scraping on rough concrete",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.ConcreteAsphalt.boot_walk.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/boot_walk_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_003.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.32,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 0.375
+    },
+    {
+      "id": "Step.ConcreteAsphalt.boot_run.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/boot_run_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/footstep03.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.09,
+      "maxDurationSec": 0.34,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 1.55
+    },
+    {
+      "id": "Step.ConcreteAsphalt.heavy_stomp.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/heavy_stomp_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_003.ogg",
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.1,
+      "maxDurationSec": 0.38,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -3.6750000000000003
+    },
+    {
+      "id": "Step.ConcreteAsphalt.shuffle.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/shuffle_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_concrete_shuffle",
+      "prompt": "Slow dragging shuffling shoe footsteps scraping lightly on concrete pavement",
+      "clapQuery": "shuffling footstep scraping on concrete",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.ConcreteAsphalt.crawl_scrape.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/ConcreteAsphalt/crawl_scrape_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "ConcreteAsphalt",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_concrete_crawl",
+      "prompt": "Hands and fabric dragging and scraping slowly across rough concrete ground",
+      "clapQuery": "dragging scraping on rough concrete",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Wood.boot_walk.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/boot_walk_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_000.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.32,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 0.025000000000000022
+    },
+    {
+      "id": "Step.Wood.boot_run.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/boot_run_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_000.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.32,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 1.7500000000000002
+    },
+    {
+      "id": "Step.Wood.heavy_stomp.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/heavy_stomp_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_000.ogg",
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.1,
+      "maxDurationSec": 0.4,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -5.025
+    },
+    {
+      "id": "Step.Wood.shuffle.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/shuffle_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_wood_shuffle",
+      "prompt": "Slow shuffling shoes sliding and creaking lightly on wooden floorboards",
+      "clapQuery": "shuffling footstep on wooden floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Wood.crawl_scrape.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/crawl_scrape_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_wood_crawl",
+      "prompt": "Hands and cloth scraping slowly across dry wooden floorboards",
+      "clapQuery": "scraping crawling across wooden floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Wood.boot_walk.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/boot_walk_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_001.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.32,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 0.275
+    },
+    {
+      "id": "Step.Wood.boot_run.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/boot_run_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_001.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.32,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 2.0500000000000003
+    },
+    {
+      "id": "Step.Wood.heavy_stomp.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/heavy_stomp_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_001.ogg",
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.1,
+      "maxDurationSec": 0.4,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -4.675
+    },
+    {
+      "id": "Step.Wood.shuffle.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/shuffle_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_wood_shuffle",
+      "prompt": "Slow shuffling shoes sliding and creaking lightly on wooden floorboards",
+      "clapQuery": "shuffling footstep on wooden floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Wood.crawl_scrape.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/crawl_scrape_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_wood_crawl",
+      "prompt": "Hands and cloth scraping slowly across dry wooden floorboards",
+      "clapQuery": "scraping crawling across wooden floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Wood.boot_walk.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/boot_walk_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_002.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.32,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 0.525
+    },
+    {
+      "id": "Step.Wood.boot_run.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/boot_run_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_002.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.32,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 2.35
+    },
+    {
+      "id": "Step.Wood.heavy_stomp.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/heavy_stomp_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_002.ogg",
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.1,
+      "maxDurationSec": 0.4,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -4.325
+    },
+    {
+      "id": "Step.Wood.shuffle.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/shuffle_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_wood_shuffle",
+      "prompt": "Slow shuffling shoes sliding and creaking lightly on wooden floorboards",
+      "clapQuery": "shuffling footstep on wooden floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Wood.crawl_scrape.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/crawl_scrape_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_wood_crawl",
+      "prompt": "Hands and cloth scraping slowly across dry wooden floorboards",
+      "clapQuery": "scraping crawling across wooden floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Wood.boot_walk.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/boot_walk_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_003.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.32,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 0.775
+    },
+    {
+      "id": "Step.Wood.boot_run.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/boot_run_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_003.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.32,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 2.6500000000000004
+    },
+    {
+      "id": "Step.Wood.heavy_stomp.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/heavy_stomp_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_003.ogg",
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.1,
+      "maxDurationSec": 0.4,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -3.975
+    },
+    {
+      "id": "Step.Wood.shuffle.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/shuffle_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_wood_shuffle",
+      "prompt": "Slow shuffling shoes sliding and creaking lightly on wooden floorboards",
+      "clapQuery": "shuffling footstep on wooden floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Wood.crawl_scrape.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Wood/crawl_scrape_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Wood",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_wood_crawl",
+      "prompt": "Hands and cloth scraping slowly across dry wooden floorboards",
+      "clapQuery": "scraping crawling across wooden floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.boot_walk.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/boot_walk_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_walk",
+      "prompt": "Footsteps walking and crunching on dry autumn leaves and dirt",
+      "clapQuery": "boot footstep crunching on dry leaves and dirt",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.34,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.boot_run.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/boot_run_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_run",
+      "prompt": "Brisk running boot footsteps stomping through dry autumn leaves and gravel dirt",
+      "clapQuery": "running footsteps on dry leaves and dirt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.34,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.shuffle.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/shuffle_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_shuffle",
+      "prompt": "Slow dragging footsteps shuffling softly through dry leaves and soil",
+      "clapQuery": "shuffling feet through dry leaves",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.4,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.heavy_stomp.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/heavy_stomp_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_heavy",
+      "prompt": "Heavy thudding boot stomps impacting dense dirt earth and dry twigs",
+      "clapQuery": "heavy thudding boot stomp on dirt earth",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.crawl_scrape.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/crawl_scrape_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_crawl",
+      "prompt": "Body dragging and rustling slowly across dry autumn leaves and grass",
+      "clapQuery": "crawling rustling through dry leaves and dirt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.boot_walk.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/boot_walk_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_walk",
+      "prompt": "Footsteps walking and crunching on dry autumn leaves and dirt",
+      "clapQuery": "boot footstep crunching on dry leaves and dirt",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.34,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.boot_run.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/boot_run_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_run",
+      "prompt": "Brisk running boot footsteps stomping through dry autumn leaves and gravel dirt",
+      "clapQuery": "running footsteps on dry leaves and dirt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.34,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.shuffle.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/shuffle_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_shuffle",
+      "prompt": "Slow dragging footsteps shuffling softly through dry leaves and soil",
+      "clapQuery": "shuffling feet through dry leaves",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.4,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.heavy_stomp.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/heavy_stomp_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_heavy",
+      "prompt": "Heavy thudding boot stomps impacting dense dirt earth and dry twigs",
+      "clapQuery": "heavy thudding boot stomp on dirt earth",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.crawl_scrape.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/crawl_scrape_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_crawl",
+      "prompt": "Body dragging and rustling slowly across dry autumn leaves and grass",
+      "clapQuery": "crawling rustling through dry leaves and dirt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.boot_walk.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/boot_walk_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_walk",
+      "prompt": "Footsteps walking and crunching on dry autumn leaves and dirt",
+      "clapQuery": "boot footstep crunching on dry leaves and dirt",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.34,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.boot_run.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/boot_run_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_run",
+      "prompt": "Brisk running boot footsteps stomping through dry autumn leaves and gravel dirt",
+      "clapQuery": "running footsteps on dry leaves and dirt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.34,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.shuffle.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/shuffle_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_shuffle",
+      "prompt": "Slow dragging footsteps shuffling softly through dry leaves and soil",
+      "clapQuery": "shuffling feet through dry leaves",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.4,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.heavy_stomp.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/heavy_stomp_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_heavy",
+      "prompt": "Heavy thudding boot stomps impacting dense dirt earth and dry twigs",
+      "clapQuery": "heavy thudding boot stomp on dirt earth",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.crawl_scrape.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/crawl_scrape_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_crawl",
+      "prompt": "Body dragging and rustling slowly across dry autumn leaves and grass",
+      "clapQuery": "crawling rustling through dry leaves and dirt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.boot_walk.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/boot_walk_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_walk",
+      "prompt": "Footsteps walking and crunching on dry autumn leaves and dirt",
+      "clapQuery": "boot footstep crunching on dry leaves and dirt",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.34,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.boot_run.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/boot_run_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_run",
+      "prompt": "Brisk running boot footsteps stomping through dry autumn leaves and gravel dirt",
+      "clapQuery": "running footsteps on dry leaves and dirt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.34,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.shuffle.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/shuffle_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_shuffle",
+      "prompt": "Slow dragging footsteps shuffling softly through dry leaves and soil",
+      "clapQuery": "shuffling feet through dry leaves",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.4,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.heavy_stomp.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/heavy_stomp_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_heavy",
+      "prompt": "Heavy thudding boot stomps impacting dense dirt earth and dry twigs",
+      "clapQuery": "heavy thudding boot stomp on dirt earth",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.DirtFoliage.crawl_scrape.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/DirtFoliage/crawl_scrape_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "DirtFoliage",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_dirt_crawl",
+      "prompt": "Body dragging and rustling slowly across dry autumn leaves and grass",
+      "clapQuery": "crawling rustling through dry leaves and dirt",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.boot_walk.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/boot_walk_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_walk",
+      "prompt": "Heavy boots walking with clanking footsteps on a metal steel grating floor",
+      "clapQuery": "boot footstep on metal steel grating floor",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.38,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.boot_run.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/boot_run_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_run",
+      "prompt": "Fast running combat boots clanking briskly across industrial steel floor plates",
+      "clapQuery": "running boots clanking on steel floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.36,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.shuffle.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/shuffle_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_shuffle",
+      "prompt": "Slow shuffling boots scuffing lightly across a steel metal walkway",
+      "clapQuery": "shuffling footstep on steel metal floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.heavy_stomp.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/heavy_stomp_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_heavy",
+      "prompt": "Heavy massive boots stomping with deep dull thuds on thick steel deck plates",
+      "clapQuery": "heavy massive boot stomp on steel deck",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.44,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.crawl_scrape.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/crawl_scrape_01.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_crawl",
+      "prompt": "Dragging scraping gear softly across a textured metal grate",
+      "clapQuery": "scraping dragging across metal floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.boot_walk.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/boot_walk_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_walk",
+      "prompt": "Heavy boots walking with clanking footsteps on a metal steel grating floor",
+      "clapQuery": "boot footstep on metal steel grating floor",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.38,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.boot_run.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/boot_run_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_run",
+      "prompt": "Fast running combat boots clanking briskly across industrial steel floor plates",
+      "clapQuery": "running boots clanking on steel floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.36,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.shuffle.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/shuffle_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_shuffle",
+      "prompt": "Slow shuffling boots scuffing lightly across a steel metal walkway",
+      "clapQuery": "shuffling footstep on steel metal floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.heavy_stomp.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/heavy_stomp_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_heavy",
+      "prompt": "Heavy massive boots stomping with deep dull thuds on thick steel deck plates",
+      "clapQuery": "heavy massive boot stomp on steel deck",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.44,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.crawl_scrape.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/crawl_scrape_02.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_crawl",
+      "prompt": "Dragging scraping gear softly across a textured metal grate",
+      "clapQuery": "scraping dragging across metal floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.boot_walk.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/boot_walk_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_walk",
+      "prompt": "Heavy boots walking with clanking footsteps on a metal steel grating floor",
+      "clapQuery": "boot footstep on metal steel grating floor",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.38,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.boot_run.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/boot_run_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_run",
+      "prompt": "Fast running combat boots clanking briskly across industrial steel floor plates",
+      "clapQuery": "running boots clanking on steel floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.36,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.shuffle.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/shuffle_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_shuffle",
+      "prompt": "Slow shuffling boots scuffing lightly across a steel metal walkway",
+      "clapQuery": "shuffling footstep on steel metal floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.heavy_stomp.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/heavy_stomp_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_heavy",
+      "prompt": "Heavy massive boots stomping with deep dull thuds on thick steel deck plates",
+      "clapQuery": "heavy massive boot stomp on steel deck",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.44,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.crawl_scrape.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/crawl_scrape_03.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_crawl",
+      "prompt": "Dragging scraping gear softly across a textured metal grate",
+      "clapQuery": "scraping dragging across metal floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.boot_walk.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/boot_walk_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_walk",
+      "prompt": "Heavy boots walking with clanking footsteps on a metal steel grating floor",
+      "clapQuery": "boot footstep on metal steel grating floor",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.38,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.boot_run.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/boot_run_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_run",
+      "prompt": "Fast running combat boots clanking briskly across industrial steel floor plates",
+      "clapQuery": "running boots clanking on steel floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.36,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.shuffle.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/shuffle_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_shuffle",
+      "prompt": "Slow shuffling boots scuffing lightly across a steel metal walkway",
+      "clapQuery": "shuffling footstep on steel metal floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.heavy_stomp.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/heavy_stomp_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_heavy",
+      "prompt": "Heavy massive boots stomping with deep dull thuds on thick steel deck plates",
+      "clapQuery": "heavy massive boot stomp on steel deck",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.44,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Step.Metal.crawl_scrape.04",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Metal/crawl_scrape_04.wav",
+      "category": "footstep",
+      "archetypeOrSurface": "Metal",
+      "sourceMode": "ezaudio",
+      "promptFamily": "step_metal_crawl",
+      "prompt": "Dragging scraping gear softly across a textured metal grate",
+      "clapQuery": "scraping dragging across metal floor",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "footstep_metal",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.46,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.riot_gear_rattle.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Foley/riot_gear_rattle_01.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Foley",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_riot_rattle",
+      "prompt": "Tactical riot armor plastic pads and heavy cloth webbing rattling softly while moving",
+      "clapQuery": "tactical armor gear cloth rattling movement",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.2,
+      "maxDurationSec": 0.65,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.body_fall.01",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Foley/body_fall_01.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Foley",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_body_fall",
+      "prompt": "A heavy limp human body thudding softly onto dirt and concrete ground",
+      "clapQuery": "heavy body falling thud onto ground",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "impact",
+      "minDurationSec": 0.25,
+      "maxDurationSec": 0.78,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.riot_gear_rattle.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Foley/riot_gear_rattle_02.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Foley",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_riot_rattle",
+      "prompt": "Tactical riot armor plastic pads and heavy cloth webbing rattling softly while moving",
+      "clapQuery": "tactical armor gear cloth rattling movement",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.2,
+      "maxDurationSec": 0.65,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.body_fall.02",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Foley/body_fall_02.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Foley",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_body_fall",
+      "prompt": "A heavy limp human body thudding softly onto dirt and concrete ground",
+      "clapQuery": "heavy body falling thud onto ground",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "impact",
+      "minDurationSec": 0.25,
+      "maxDurationSec": 0.78,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.riot_gear_rattle.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Foley/riot_gear_rattle_03.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Foley",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_riot_rattle",
+      "prompt": "Tactical riot armor plastic pads and heavy cloth webbing rattling softly while moving",
+      "clapQuery": "tactical armor gear cloth rattling movement",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.2,
+      "maxDurationSec": 0.65,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.body_fall.03",
+      "relativePath": "Assets/_Project/Resources/Audio/Footsteps/Foley/body_fall_03.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Foley",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_body_fall",
+      "prompt": "A heavy limp human body thudding softly onto dirt and concrete ground",
+      "clapQuery": "heavy body falling thud onto ground",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "impact",
+      "minDurationSec": 0.25,
+      "maxDurationSec": 0.78,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Ambience.Day.amb_day_gust_foliage_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/amb_day_gust_foliage_01.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Day",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_amb_day_gust_foliage",
+      "prompt": "A gentle breeze rustling softly through dry autumn tree leaves outdoors",
+      "clapQuery": "gentle breeze rustling dry tree leaves",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.6,
+      "maxDurationSec": 3.4,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Day.amb_day_gust_foliage_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/amb_day_gust_foliage_02.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Day",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_amb_day_gust_foliage",
+      "prompt": "A gentle breeze rustling softly through dry autumn tree leaves outdoors",
+      "clapQuery": "gentle breeze rustling dry tree leaves",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.6,
+      "maxDurationSec": 3.4,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Day.amb_day_metal_rattle_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/amb_day_metal_rattle_01.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Day",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_amb_day_metal_rattle",
+      "prompt": "A distant muted loose metal sign gently shifting and rattling in a light breeze",
+      "clapQuery": "distant muted metal sign rattling in breeze",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.6,
+      "maxDurationSec": 3.4,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Day.amb_day_metal_rattle_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/amb_day_metal_rattle_02.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Day",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_amb_day_metal_rattle",
+      "prompt": "A distant muted loose metal sign gently shifting and rattling in a light breeze",
+      "clapQuery": "distant muted metal sign rattling in breeze",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.6,
+      "maxDurationSec": 3.4,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Day.amb_day_branch_creak_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/amb_day_branch_creak_01.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Day",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_amb_day_branch_creak",
+      "prompt": "A distant quiet wooden tree branch creaking softly in calm autumn wind",
+      "clapQuery": "wooden tree branch creaking softly in wind",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.6,
+      "maxDurationSec": 3.4,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Day.amb_day_branch_creak_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/amb_day_branch_creak_02.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Day",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_amb_day_branch_creak",
+      "prompt": "A distant quiet wooden tree branch creaking softly in calm autumn wind",
+      "clapQuery": "wooden tree branch creaking softly in wind",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.6,
+      "maxDurationSec": 3.4,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Night.amb_night_gate_creak_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/amb_night_gate_creak_01.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Night",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_amb_night_gate_creak",
+      "prompt": "A distant quiet rusty garden gate creaking slowly in the night air",
+      "clapQuery": "distant slow quiet gate creak",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.6,
+      "maxDurationSec": 3.4,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Night.amb_night_gate_creak_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/amb_night_gate_creak_02.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Night",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_amb_night_gate_creak",
+      "prompt": "A distant quiet rusty garden gate creaking slowly in the night air",
+      "clapQuery": "distant slow quiet gate creak",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.6,
+      "maxDurationSec": 3.4,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Night.amb_night_distant_thud_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/amb_night_distant_thud_01.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Night",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_amb_night_distant_thud",
+      "prompt": "A very distant muffled low dull thud echoing softly across an empty night town",
+      "clapQuery": "distant muffled low dull thud outdoors",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger_low",
+      "minDurationSec": 1.6,
+      "maxDurationSec": 3.4,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Night.amb_night_distant_thud_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/amb_night_distant_thud_02.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Night",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_amb_night_distant_thud",
+      "prompt": "A very distant muffled low dull thud echoing softly across an empty night town",
+      "clapQuery": "distant muffled low dull thud outdoors",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger_low",
+      "minDurationSec": 1.6,
+      "maxDurationSec": 3.4,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Night.amb_night_draft_hush_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/amb_night_draft_hush_01.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Night",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_amb_night_draft_hush",
+      "prompt": "A very soft low quiet night air draft drifting gently past empty buildings",
+      "clapQuery": "soft quiet low night air draft breeze",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger_low",
+      "minDurationSec": 1.6,
+      "maxDurationSec": 3.4,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Night.amb_night_draft_hush_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/amb_night_draft_hush_02.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Night",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_amb_night_draft_hush",
+      "prompt": "A very soft low quiet night air draft drifting gently past empty buildings",
+      "clapQuery": "soft quiet low night air draft breeze",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger_low",
+      "minDurationSec": 1.6,
+      "maxDurationSec": 3.4,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector01.bed",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/bed_sector_01.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector01_Lindenstrasse",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_bed_sector_01",
+      "prompt": "Gentle wind blowing softly through dry tree leaves in a quiet autumn forest",
+      "clapQuery": "gentle autumn wind softly rustling tree leaves outdoors",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "ambience_bed",
+      "minDurationSec": 7.5,
+      "maxDurationSec": 8.5,
+      "extractMode": "full",
+      "doTrim": false,
+      "stereo": true,
+      "seamlessLoop": true
+    },
+    {
+      "id": "Ambience.Sector02.bed",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/bed_sector_02.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector02_Altstadt",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_bed_sector_02",
+      "prompt": "Quiet subtle soft breeze drifting through an empty stone old town alleyway outdoors",
+      "clapQuery": "quiet subtle breeze in empty stone town alley",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "ambience_bed",
+      "minDurationSec": 7.5,
+      "maxDurationSec": 8.5,
+      "extractMode": "full",
+      "doTrim": false,
+      "stereo": true,
+      "seamlessLoop": true
+    },
+    {
+      "id": "Ambience.Sector03.bed",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/bed_sector_03.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector03_Klaerwerk",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_bed_sector_03",
+      "prompt": "Distant soft muffled river water flowing gently outdoors in calm air",
+      "clapQuery": "distant soft muffled river water flowing gently",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "ambience_bed",
+      "minDurationSec": 7.5,
+      "maxDurationSec": 8.5,
+      "extractMode": "full",
+      "doTrim": false,
+      "stereo": true,
+      "seamlessLoop": true
+    },
+    {
+      "id": "Ambience.Sector04.bed",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/bed_sector_04.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector04_Klinik",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_bed_sector_04",
+      "prompt": "Very quiet muffled soft indoor air room tone in a silent empty concrete hospital building",
+      "clapQuery": "very quiet soft indoor room tone empty building",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "ambience_bed",
+      "minDurationSec": 7.5,
+      "maxDurationSec": 8.5,
+      "extractMode": "full",
+      "doTrim": false,
+      "stereo": true,
+      "seamlessLoop": true
+    },
+    {
+      "id": "Ambience.Sector05.bed",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/bed_sector_05.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector05_Bahnhof",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_bed_sector_05",
+      "prompt": "Wide calm subtle breeze blowing across an open empty outdoor railway yard",
+      "clapQuery": "calm wide breeze across open outdoor station yard",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "ambience_bed",
+      "minDurationSec": 7.5,
+      "maxDurationSec": 8.5,
+      "extractMode": "full",
+      "doTrim": false,
+      "stereo": true,
+      "seamlessLoop": true
+    },
+    {
+      "id": "Ambience.Sector06.bed",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/bed_sector_06.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector06_Chemiepark",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_bed_sector_06",
+      "prompt": "Subtle distant low airy wind drifting past large empty industrial steel structures",
+      "clapQuery": "distant low wind past empty industrial structures",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "ambience_bed",
+      "minDurationSec": 7.5,
+      "maxDurationSec": 8.5,
+      "extractMode": "full",
+      "doTrim": false,
+      "stereo": true,
+      "seamlessLoop": true
+    },
+    {
+      "id": "Ambience.Sector01.stinger_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_01_01.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector01_Lindenstrasse",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s01_01",
+      "prompt": "A crow cawing twice in the distance with gentle wind blowing through trees",
+      "clapQuery": "distant crow cawing softly in autumn wind",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector01.stinger_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_01_02.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector01_Lindenstrasse",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s01_02",
+      "prompt": "Soft autumn breeze swirling dry fallen leaves gently across a quiet suburban street",
+      "clapQuery": "soft wind rustling dry leaves on street",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector01.stinger_03",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_01_03.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector01_Lindenstrasse",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s01_03",
+      "prompt": "A distant quiet wooden garden gate gently creaking shut in calm suburban wind",
+      "clapQuery": "distant quiet wooden garden gate creak",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector02.stinger_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_02_01.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector02_Altstadt",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s02_01",
+      "prompt": "Soft hollow wind drifting gently down a quiet cobblestone alleyway",
+      "clapQuery": "soft hollow wind in empty town alley",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger_low",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector02.stinger_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_02_02.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector02_Altstadt",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s02_02",
+      "prompt": "A distant wooden window shutter gently knocking softly against stone wall in breeze",
+      "clapQuery": "distant muted wooden shutter knock creak",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector02.stinger_03",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_02_03.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector02_Altstadt",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s02_03",
+      "prompt": "A distant pigeon wing flutter and soft coo echoing faintly in an empty quiet square",
+      "clapQuery": "distant soft bird wings fluttering in town",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector03.stinger_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_03_01.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector03_Klaerwerk",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s03_01",
+      "prompt": "Soft echoing water droplets dripping slowly into a calm concrete basin",
+      "clapQuery": "soft water droplets dripping hollow echo",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector03.stinger_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_03_02.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector03_Klaerwerk",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s03_02",
+      "prompt": "Distant low hollow metal water pipe groaning gently with soft damp breeze",
+      "clapQuery": "low hollow metal pipe groan water",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger_low",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector03.stinger_03",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_03_03.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector03_Klaerwerk",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s03_03",
+      "prompt": "Soft muffled splash and gentle lapping river water against concrete wall",
+      "clapQuery": "gentle lapping river water against wall",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector04.stinger_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_04_01.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector04_Klinik",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s04_01",
+      "prompt": "Soft distant muted building settling groan and quiet muffled air draft in an empty hallway",
+      "clapQuery": "quiet empty hallway soft distant building groan",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger_low",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector04.stinger_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_04_02.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector04_Klinik",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s04_02",
+      "prompt": "A very distant muffled heavy hospital door gently closing down a quiet concrete corridor",
+      "clapQuery": "distant muffled door closing quiet hallway",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger_low",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector04.stinger_03",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_04_03.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector04_Klinik",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s04_03",
+      "prompt": "Soft muted low ventilation air sigh drifting quietly through an empty medical wing",
+      "clapQuery": "soft muted quiet indoor air draft",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger_low",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector05.stinger_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_05_01.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector05_Bahnhof",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s05_01",
+      "prompt": "A heavy metal structure creaking and groaning softly in the wind outdoors",
+      "clapQuery": "distant heavy metal structure creaking in wind",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger_low",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector05.stinger_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_05_02.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector05_Bahnhof",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s05_02",
+      "prompt": "Distant muffled hollow railcar sheet metal flexing gently in open station wind",
+      "clapQuery": "distant hollow sheet metal flexing in wind",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger_low",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector05.stinger_03",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_05_03.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector05_Bahnhof",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s05_03",
+      "prompt": "Faint distant gravel shifting and calm wind gust across open empty train tracks",
+      "clapQuery": "calm wind gust across open gravel tracks",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector06.stinger_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_06_01.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector06_Chemiepark",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s06_01",
+      "prompt": "Deep distant hollow industrial steel storage tank resonating softly in low wind",
+      "clapQuery": "deep hollow steel tank resonance low wind",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger_low",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector06.stinger_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_06_02.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector06_Chemiepark",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s06_02",
+      "prompt": "Distant muted steel pipe bridge expanding with a low warm metal groan outdoors",
+      "clapQuery": "distant low steel pipe structure groan",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger_low",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Ambience.Sector06.stinger_03",
+      "relativePath": "Assets/_Project/Resources/Audio/Ambience/Sectors/stinger_sector_06_03.wav",
+      "category": "ambience",
+      "archetypeOrSurface": "Sector06_Chemiepark",
+      "sourceMode": "ezaudio",
+      "promptFamily": "amb_stinger_s06_03",
+      "prompt": "Soft distant muffled air pressure release hiss from an old industrial valve",
+      "clapQuery": "soft distant muffled air pressure release",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 1.8,
+      "maxDurationSec": 3.45,
+      "extractMode": "window",
+      "doTrim": false
+    },
+    {
+      "id": "Foley.Survival.heartbeat_pulse_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/heartbeat_pulse_01.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Survival",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_heartbeat",
+      "prompt": "A deep soft muffled human heartbeat thumping lub-dub slowly in the chest",
+      "clapQuery": "deep muffled human heartbeat lub dub",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley_low",
+      "minDurationSec": 0.5,
+      "maxDurationSec": 1.05,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.Survival.breath_heavy_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/breath_heavy_01.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Survival",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_breath_heavy",
+      "prompt": "A tired person breathing heavily and panting softly after sprinting",
+      "clapQuery": "tired human heavy breathing exhale",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.35,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.Survival.heartbeat_pulse_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/heartbeat_pulse_02.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Survival",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_heartbeat",
+      "prompt": "A deep soft muffled human heartbeat thumping lub-dub slowly in the chest",
+      "clapQuery": "deep muffled human heartbeat lub dub",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley_low",
+      "minDurationSec": 0.5,
+      "maxDurationSec": 1.05,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.Survival.breath_heavy_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/breath_heavy_02.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Survival",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_breath_heavy",
+      "prompt": "A tired person breathing heavily and panting softly after sprinting",
+      "clapQuery": "tired human heavy breathing exhale",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.35,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.Survival.breath_hold_in",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/breath_hold_in.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Survival",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_breath_in",
+      "prompt": "A person taking one calm deep steady quiet inhale through the mouth",
+      "clapQuery": "calm steady human breath inhale",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.35,
+      "maxDurationSec": 0.85,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.Survival.breath_hold_out",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/breath_hold_out.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Survival",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_breath_out",
+      "prompt": "A person exhaling one calm soft relieved steady breath out",
+      "clapQuery": "calm soft human breath exhale",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.35,
+      "maxDurationSec": 0.9,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.ItemUse.use_bandage_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/use_bandage_01.wav",
+      "category": "foley",
+      "archetypeOrSurface": "ItemUse",
+      "sourceMode": "cc0_layer",
+      "layers": [
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth1.ogg",
+          "offsetSec": 0.0,
+          "gain": 1.0
+        },
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/clothBelt.ogg",
+          "offsetSec": 0.3,
+          "gain": 0.92
+        }
+      ],
+      "masteringProfile": "foley_cloth",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.25,
+      "doTrim": true
+    },
+    {
+      "id": "Foley.ItemUse.use_bandage_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/use_bandage_02.wav",
+      "category": "foley",
+      "archetypeOrSurface": "ItemUse",
+      "sourceMode": "cc0_layer",
+      "layers": [
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth2.ogg",
+          "offsetSec": 0.0,
+          "gain": 1.0
+        },
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth3.ogg",
+          "offsetSec": 0.28,
+          "gain": 0.95
+        }
+      ],
+      "masteringProfile": "foley_cloth",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.25,
+      "doTrim": true,
+      "pitchSemitones": -0.6
+    },
+    {
+      "id": "Foley.ItemUse.use_medkit_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/use_medkit_01.wav",
+      "category": "foley",
+      "archetypeOrSurface": "ItemUse",
+      "sourceMode": "cc0_layer",
+      "layers": [
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/clothBelt2.ogg",
+          "offsetSec": 0.0,
+          "gain": 0.95
+        },
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/bb - Pill Bottles (Jun 2021)/Prescription - Shake 1.wav",
+          "offsetSec": 0.34,
+          "gain": 0.72
+        }
+      ],
+      "masteringProfile": "foley_cloth",
+      "minDurationSec": 0.65,
+      "maxDurationSec": 1.45,
+      "doTrim": true
+    },
+    {
+      "id": "Foley.ItemUse.use_medkit_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/use_medkit_02.wav",
+      "category": "foley",
+      "archetypeOrSurface": "ItemUse",
+      "sourceMode": "cc0_layer",
+      "layers": [
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth4.ogg",
+          "offsetSec": 0.0,
+          "gain": 0.95
+        },
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/bb - Pill Bottles (Jun 2021)/Prescription - Shake 2.wav",
+          "offsetSec": 0.32,
+          "gain": 0.7
+        }
+      ],
+      "masteringProfile": "foley_cloth",
+      "minDurationSec": 0.65,
+      "maxDurationSec": 1.45,
+      "doTrim": true
+    },
+    {
+      "id": "Foley.ItemUse.use_antidote",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/use_antidote.wav",
+      "category": "foley",
+      "archetypeOrSurface": "ItemUse",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_antidote",
+      "prompt": "A medical syringe auto-injector clicking firmly and releasing a short soft hiss",
+      "clapQuery": "medical injector click and soft hiss",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.35,
+      "maxDurationSec": 1.05,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.ItemUse.use_food_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/use_food_01.wav",
+      "category": "foley",
+      "archetypeOrSurface": "ItemUse",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_eat_food",
+      "prompt": "A person softly chewing crunchy dry rations and opening a small ration wrapper",
+      "clapQuery": "chewing dry food ration softly",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.35,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.ItemUse.use_drink_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/use_drink_01.wav",
+      "category": "foley",
+      "archetypeOrSurface": "ItemUse",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_drink_water",
+      "prompt": "A person drinking water from a canteen with soft gulping swallows",
+      "clapQuery": "person drinking water gulping swallows",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.35,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.ItemUse.use_food_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/use_food_02.wav",
+      "category": "foley",
+      "archetypeOrSurface": "ItemUse",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_eat_food",
+      "prompt": "A person softly chewing crunchy dry rations and opening a small ration wrapper",
+      "clapQuery": "chewing dry food ration softly",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.35,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.ItemUse.use_drink_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/use_drink_02.wav",
+      "category": "foley",
+      "archetypeOrSurface": "ItemUse",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_drink_water",
+      "prompt": "A person drinking water from a canteen with soft gulping swallows",
+      "clapQuery": "person drinking water gulping swallows",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.35,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Foley.Weapon.weapon_equip_light",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/weapon_equip_light.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Weapon",
+      "sourceMode": "cc0_layer",
+      "layers": [
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth2.ogg",
+          "offsetSec": 0.0,
+          "gain": 0.75
+        },
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/metalClick.ogg",
+          "offsetSec": 0.14,
+          "gain": 0.9
+        }
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.18,
+      "maxDurationSec": 0.58,
+      "doTrim": true
+    },
+    {
+      "id": "Foley.Weapon.weapon_equip_heavy",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/weapon_equip_heavy.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Weapon",
+      "sourceMode": "cc0_layer",
+      "layers": [
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/beltHandle2.ogg",
+          "offsetSec": 0.0,
+          "gain": 0.9
+        },
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/metalLatch.ogg",
+          "offsetSec": 0.16,
+          "gain": 0.88
+        }
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.25,
+      "maxDurationSec": 0.72,
+      "doTrim": true,
+      "pitchSemitones": -2.2
+    },
+    {
+      "id": "Foley.Weapon.reload_mag_out",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/reload_mag_out.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Weapon",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/metalLatch.ogg",
+      "masteringProfile": "foley",
+      "minDurationSec": 0.15,
+      "maxDurationSec": 0.52,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 1.6
+    },
+    {
+      "id": "Foley.Weapon.reload_mag_in",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/reload_mag_in.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Weapon",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/metalLatch.ogg",
+      "masteringProfile": "foley",
+      "minDurationSec": 0.15,
+      "maxDurationSec": 0.52,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -1.4
+    },
+    {
+      "id": "Foley.Weapon.reload_bolt_rack",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/reload_bolt_rack.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Weapon",
+      "sourceMode": "cc0_layer",
+      "layers": [
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/metalClick.ogg",
+          "offsetSec": 0.0,
+          "gain": 0.95
+        },
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/metalLatch.ogg",
+          "offsetSec": 0.18,
+          "gain": 0.95
+        }
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.28,
+      "maxDurationSec": 0.72,
+      "doTrim": true,
+      "pitchSemitones": -0.5
+    },
+    {
+      "id": "Foley.Weapon.reload_shotgun_shell_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/reload_shotgun_shell_01.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Weapon",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/metalClick.ogg",
+      "masteringProfile": "foley",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.42,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -2.5
+    },
+    {
+      "id": "Foley.Weapon.reload_shotgun_shell_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/reload_shotgun_shell_02.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Weapon",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/lock_open_01.ogg",
+      "masteringProfile": "foley",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.46,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 1.2
+    },
+    {
+      "id": "Foley.Weapon.reload_shotgun_pump",
+      "relativePath": "Assets/_Project/Resources/Audio/Foley/reload_shotgun_pump.wav",
+      "category": "foley",
+      "archetypeOrSurface": "Weapon",
+      "sourceMode": "ezaudio",
+      "promptFamily": "foley_shotgun_pump",
+      "prompt": "A pump action shotgun being racked chik-chak solidly close up",
+      "clapQuery": "pump action shotgun racking chik chak",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.28,
+      "maxDurationSec": 0.78,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "UI.ui_click",
+      "relativePath": "Assets/_Project/Resources/Audio/UI/ui_click.wav",
+      "category": "ui",
+      "archetypeOrSurface": "UI",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/kenney-interface-sounds/click_001.wav",
+      "masteringProfile": "ui",
+      "minDurationSec": 0.068,
+      "maxDurationSec": 0.25,
+      "doTrim": true,
+      "preMs": 2.0,
+      "postMs": 18.0
+    },
+    {
+      "id": "UI.ui_confirm",
+      "relativePath": "Assets/_Project/Resources/Audio/UI/ui_confirm.wav",
+      "category": "ui",
+      "archetypeOrSurface": "UI",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/kenney-interface-sounds/confirmation_001.wav",
+      "masteringProfile": "ui",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.45,
+      "doTrim": true,
+      "preMs": 2.0,
+      "postMs": 25.0
+    },
+    {
+      "id": "UI.ui_error",
+      "relativePath": "Assets/_Project/Resources/Audio/UI/ui_error.wav",
+      "category": "ui",
+      "archetypeOrSurface": "UI",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/kenney-interface-sounds/error_001.wav",
+      "masteringProfile": "ui",
+      "minDurationSec": 0.08,
+      "maxDurationSec": 0.45,
+      "doTrim": true,
+      "preMs": 2.0,
+      "postMs": 25.0
+    },
+    {
+      "id": "Combat.ZSE_Gunshot9mm",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_Gunshot9mm.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Firearms",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_gun_9mm",
+      "prompt": "Single 9mm pistol gunshots fired outdoors with sharp crisp crack",
+      "clapQuery": "realistic crisp single 9mm pistol gunshot outdoors",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "weapon",
+      "minDurationSec": 0.25,
+      "maxDurationSec": 0.78,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_GunshotSuppressed",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_GunshotSuppressed.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Firearms",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_gun_suppressed",
+      "prompt": "Silenced suppressed pistol gunshots making short quiet muffled thump and metallic slide clicks",
+      "clapQuery": "silenced suppressed pistol gunshot muffled thump",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "weapon_suppressed",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.45,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_GunshotSmg9mm",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_GunshotSmg9mm.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Firearms",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_gun_smg",
+      "prompt": "Tight snappy compact 9mm submachine gun single shots fired outdoors",
+      "clapQuery": "compact 9mm submachine gun shot outdoors",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "weapon",
+      "minDurationSec": 0.18,
+      "maxDurationSec": 0.55,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_GunshotShotgun12g",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_GunshotShotgun12g.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Firearms",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/warfork-cc0/sounds/weapons/riotgun_fire_strong.ogg",
+      "masteringProfile": "weapon_heavy",
+      "minDurationSec": 0.4,
+      "maxDurationSec": 1.25,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 70.0
+    },
+    {
+      "id": "Combat.ZSE_GunshotCarbine556",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_GunshotCarbine556.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Firearms",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_gun_carbine556",
+      "prompt": "Crisp realistic 5.56 assault rifle carbine single gunshots fired outdoors",
+      "clapQuery": "realistic 5.56 rifle carbine gunshot outdoors",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "weapon",
+      "minDurationSec": 0.28,
+      "maxDurationSec": 0.85,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_GunshotDmrSks",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_GunshotDmrSks.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Firearms",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_gun_dmr_sks",
+      "prompt": "Deep punchy 7.62 semi-automatic rifle gunshots barking outdoors with natural echo",
+      "clapQuery": "deep punchy 7.62 rifle gunshot outdoors",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "weapon_heavy",
+      "minDurationSec": 0.32,
+      "maxDurationSec": 0.95,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_GunshotSniper308",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_GunshotSniper308.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Firearms",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_gun_sniper308",
+      "prompt": "Thunderous heavy bolt-action sniper rifle gunshot booming across an open valley",
+      "clapQuery": "heavy bolt-action sniper rifle gunshot boom",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "weapon_heavy",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.3,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_RaiderGunshot",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_RaiderGunshot.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Firearms",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/25-CC0-bang-sfx/shot_01.ogg",
+      "masteringProfile": "weapon",
+      "minDurationSec": 0.22,
+      "maxDurationSec": 0.72,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -1.2
+    },
+    {
+      "id": "Combat.ZSE_CrowbarSwing",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_CrowbarSwing.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Melee",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_melee_swing_med",
+      "prompt": "A heavy metal crowbar swinging swiftly through the air making a whoosh",
+      "clapQuery": "metal bar swinging through air whoosh",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "melee_swing",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.45,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_CrowbarHit",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_CrowbarHit.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Melee",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/metal_hit_01.ogg",
+      "masteringProfile": "impact",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.48,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -2.0
+    },
+    {
+      "id": "Combat.ZSE_KnifeSwing",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_KnifeSwing.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Melee",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/drawKnife1.ogg",
+      "masteringProfile": "melee_swing",
+      "minDurationSec": 0.1,
+      "maxDurationSec": 0.36,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 1.2
+    },
+    {
+      "id": "Combat.ZSE_KnifeHit",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_KnifeHit.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Melee",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/knifeSlice.ogg",
+      "masteringProfile": "impact",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.42,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 0.8
+    },
+    {
+      "id": "Combat.ZSE_FireAxeSwing",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_FireAxeSwing.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Melee",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_melee_swing_heavy",
+      "prompt": "A heavy wooden-handled fire axe swinging deeply through the air with a low whoosh",
+      "clapQuery": "heavy axe swinging through air low whoosh",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "melee_swing",
+      "minDurationSec": 0.18,
+      "maxDurationSec": 0.55,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_FireAxeHit",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_FireAxeHit.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Melee",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/chop.ogg",
+      "masteringProfile": "impact",
+      "minDurationSec": 0.15,
+      "maxDurationSec": 0.52,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -2.2
+    },
+    {
+      "id": "Combat.ZSE_WoodBatSwing",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_WoodBatSwing.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Melee",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_melee_swing_bat",
+      "prompt": "A wooden baseball bat swinging briskly through air with a medium whoosh",
+      "clapQuery": "wooden bat swinging through air whoosh",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "melee_swing",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.45,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_WoodBatHit",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_WoodBatHit.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Melee",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/hammer_01.ogg",
+      "masteringProfile": "impact",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.48,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -1.8
+    },
+    {
+      "id": "Combat.ZSE_SledgeSwing",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_SledgeSwing.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Melee",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_melee_swing_sledge",
+      "prompt": "A massive heavy sledgehammer swinging slowly through the air with a deep heavy whoosh",
+      "clapQuery": "massive sledgehammer deep heavy air whoosh",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "melee_swing",
+      "minDurationSec": 0.22,
+      "maxDurationSec": 0.62,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_SledgeHit",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_SledgeHit.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Melee",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/hammer_02.ogg",
+      "masteringProfile": "impact",
+      "minDurationSec": 0.18,
+      "maxDurationSec": 0.58,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -5.5
+    },
+    {
+      "id": "Combat.ZSE_KillThud",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_KillThud.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Melee",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/warfork-cc0/sounds/weapons/blade_hitflsh2.ogg",
+      "masteringProfile": "impact",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.44,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -3.5
+    },
+    {
+      "id": "Combat.ZSE_JumpTakeoff",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_JumpTakeoff.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Movement",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth1.ogg",
+      "masteringProfile": "footstep",
+      "minDurationSec": 0.1,
+      "maxDurationSec": 0.36,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 1.0
+    },
+    {
+      "id": "Combat.ZSE_Land_01",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_Land_01.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Movement",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/footstep00.ogg",
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.4,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -4.6
+    },
+    {
+      "id": "Combat.ZSE_Land_02",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_Land_02.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Movement",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/footstep01.ogg",
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.4,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -4.0
+    },
+    {
+      "id": "Combat.ZSE_Land_03",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_Land_03.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Movement",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/footstep02.ogg",
+      "masteringProfile": "footstep_heavy",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.4,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -3.4
+    },
+    {
+      "id": "Combat.ZSE_FlashlightClick",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_FlashlightClick.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Tactical",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/kenney-interface-sounds/click_002.wav",
+      "masteringProfile": "ui",
+      "minDurationSec": 0.068,
+      "maxDurationSec": 0.22,
+      "doTrim": true,
+      "preMs": 2.0,
+      "postMs": 16.0,
+      "pitchSemitones": -1.2
+    },
+    {
+      "id": "Combat.ZSE_FireModeClick",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_FireModeClick.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Tactical",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/kenney-interface-sounds/click_001.wav",
+      "masteringProfile": "ui",
+      "minDurationSec": 0.068,
+      "maxDurationSec": 0.2,
+      "doTrim": true,
+      "preMs": 2.0,
+      "postMs": 16.0,
+      "pitchSemitones": 2.5
+    },
+    {
+      "id": "Combat.ZSE_LootLatch",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_LootLatch.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Tactical",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/beltHandle1.ogg",
+      "masteringProfile": "foley",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.45,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0
+    },
+    {
+      "id": "Combat.ZSE_ZombieBite",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_ZombieBite.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Combat",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_zombie_bite",
+      "prompt": "A ferocious monster jaw snapping shut with a wet fleshy bite crunch",
+      "clapQuery": "monster jaw snap wet bite crunch",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "impact",
+      "minDurationSec": 0.18,
+      "maxDurationSec": 0.55,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_ExfilSiren",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_ExfilSiren.wav",
+      "category": "combat",
+      "archetypeOrSurface": "World",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_exfil_siren",
+      "prompt": "A distant muted industrial warning horn pulse sounding steadily outdoors",
+      "clapQuery": "distant muted industrial warning horn pulse",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "ambience_stinger",
+      "minDurationSec": 0.55,
+      "maxDurationSec": 1.45,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_ReloadSlide",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_ReloadSlide.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Tactical",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/metalClick.ogg",
+      "masteringProfile": "foley",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.42,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -1.0
+    },
+    {
+      "id": "Combat.ZSE_DryFireClick",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_DryFireClick.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Tactical",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/kenney-interface-sounds/click_002.wav",
+      "masteringProfile": "ui",
+      "minDurationSec": 0.068,
+      "maxDurationSec": 0.2,
+      "doTrim": true,
+      "preMs": 2.0,
+      "postMs": 15.0,
+      "pitchSemitones": 3.2
+    },
+    {
+      "id": "Combat.ZSE_ImpactFlesh",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_ImpactFlesh.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Impact",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/warfork-cc0/sounds/weapons/blade_hitflsh1.ogg",
+      "masteringProfile": "impact",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.38,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -1.0
+    },
+    {
+      "id": "Combat.ZSE_ImpactHeadshotCrunch",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_ImpactHeadshotCrunch.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Impact",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_impact_headshot",
+      "prompt": "A crisp wet blunt impact crunch hitting solid bone and melon",
+      "clapQuery": "crisp blunt bone impact crunch",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "impact",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.42,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_ImpactConcrete",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_ImpactConcrete.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Impact",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_breaking_02.ogg",
+      "masteringProfile": "impact",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.42,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 1.5
+    },
+    {
+      "id": "Combat.ZSE_ImpactMetal",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_ImpactMetal.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Impact",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/metal_hit_02.ogg",
+      "masteringProfile": "impact",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.48,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": 1.8
+    },
+    {
+      "id": "Combat.ZSE_ImpactWood",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_ImpactWood.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Impact",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_breaking_03.ogg",
+      "masteringProfile": "impact",
+      "minDurationSec": 0.12,
+      "maxDurationSec": 0.42,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -1.0
+    },
+    {
+      "id": "Combat.ZSE_ImpactDirt",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_ImpactDirt.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Impact",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_grass_001.ogg",
+      "masteringProfile": "impact",
+      "minDurationSec": 0.1,
+      "maxDurationSec": 0.36,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -3.0
+    },
+    {
+      "id": "Combat.ZSE_MeleeImpactHard",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_MeleeImpactHard.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Impact",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/lavender-cc0-sounds/100-CC0-SFX/hit_02.ogg",
+      "masteringProfile": "impact",
+      "minDurationSec": 0.14,
+      "maxDurationSec": 0.44,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -1.2
+    },
+    {
+      "id": "Combat.ZSE_MeleeImpactMetal",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_MeleeImpactMetal.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Impact",
+      "sourceMode": "cc0",
+      "cc0Path": "sounds/jinglescript-sfx/metal-clang.wav",
+      "masteringProfile": "impact",
+      "minDurationSec": 0.16,
+      "maxDurationSec": 0.52,
+      "doTrim": true,
+      "preMs": 6.0,
+      "postMs": 32.0,
+      "pitchSemitones": -1.5
+    },
+    {
+      "id": "Combat.ZSE_HowlerScream",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_HowlerScream.wav",
+      "category": "combat",
+      "archetypeOrSurface": "World",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_howler_scream",
+      "prompt": "A haunting terrifying horror creature letting out a long high piercing shriek scream",
+      "clapQuery": "terrifying horror creature high shriek scream",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal_howler",
+      "minDurationSec": 0.75,
+      "maxDurationSec": 1.95,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_BruiserRoar",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_BruiserRoar.wav",
+      "category": "combat",
+      "archetypeOrSurface": "World",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_bruiser_charge_roar",
+      "prompt": "A huge deep monster roaring loudly with a booming low chest bellow",
+      "clapQuery": "massive deep monstrous low chest roar bellow",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "masteringProfile": "vocal_bruiser",
+      "minDurationSec": 0.75,
+      "maxDurationSec": 1.95,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_DoorKnock",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_DoorKnock.wav",
+      "category": "combat",
+      "archetypeOrSurface": "World",
+      "sourceMode": "ezaudio",
+      "promptFamily": "z_amb_door_knock",
+      "prompt": "Heavy frantic muffled banging and pounding fists on a solid wooden door from behind",
+      "clapQuery": "heavy muffled banging pounding on wooden door",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "impact",
+      "minDurationSec": 0.35,
+      "maxDurationSec": 1.15,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_RaiderReload",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_RaiderReload.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Raider",
+      "sourceMode": "cc0_layer",
+      "layers": [
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/metalLatch.ogg",
+          "offsetSec": 0.0,
+          "gain": 0.92
+        },
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/metalClick.ogg",
+          "offsetSec": 0.28,
+          "gain": 0.95
+        }
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.35,
+      "maxDurationSec": 0.85,
+      "doTrim": true,
+      "pitchSemitones": -1.0
+    },
+    {
+      "id": "Combat.ZSE_RaiderCallout",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_RaiderCallout.wav",
+      "category": "combat",
+      "archetypeOrSurface": "Raider",
+      "sourceMode": "ezaudio",
+      "promptFamily": "w_raider_callout",
+      "prompt": "A rough distant male soldier shouting a short muffled tactical warning whistle and grunt",
+      "clapQuery": "rough distant male shouting short warning",
+      "seeds": [
+        101,
+        202
+      ],
+      "masteringProfile": "vocal",
+      "minDurationSec": 0.35,
+      "maxDurationSec": 1.05,
+      "extractMode": "burst",
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_TripwireRattle",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_TripwireRattle.wav",
+      "category": "combat",
+      "archetypeOrSurface": "World",
+      "sourceMode": "cc0_layer",
+      "layers": [
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/metal_falling_01.ogg",
+          "offsetSec": 0.0,
+          "gain": 0.85
+        },
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/metal_hit_02.ogg",
+          "offsetSec": 0.24,
+          "gain": 0.75
+        }
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.2,
+      "doTrim": true
+    },
+    {
+      "id": "Combat.ZSE_ChestUnlock",
+      "relativePath": "Assets/_Project/Resources/Audio/Combat/ZSE_ChestUnlock.wav",
+      "category": "combat",
+      "archetypeOrSurface": "World",
+      "sourceMode": "cc0_layer",
+      "layers": [
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/lock_open_01.ogg",
+          "offsetSec": 0.0,
+          "gain": 0.95
+        },
+        {
+          "cc0Path": "sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/doorOpen_1.ogg",
+          "offsetSec": 0.22,
+          "gain": 0.85
+        }
+      ],
+      "masteringProfile": "foley",
+      "minDurationSec": 0.45,
+      "maxDurationSec": 1.25,
+      "doTrim": true
+    }
+  ]
+}

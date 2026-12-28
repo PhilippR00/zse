@@ -709,6 +709,78 @@ namespace ZSE.Tests.PlayMode
             Assert.That(hubUiAudio.LastPlayedUiClipName, Is.EqualTo("ui_click"));
         }
 
+        [UnityTest]
+        public IEnumerator AudioPipelineV2_LoadsAll45CombatWavs_AndPlaysNonLoopingSectorBedAfterGraceDelay()
+        {
+            ZseProceduralAudio audio = CreateTestAudioRig(out _);
+            yield return null;
+
+            Assert.That(audio.LoadedCombatWavClipCount, Is.EqualTo(ZseProceduralAudio.ExpectedCombatWavClipCount),
+                "All 45 combat/world SFX clips must load from real WAV assets under Resources/Audio/Combat/.");
+            Assert.That(audio.AllCombatClipsLoadedFromWav, Is.True);
+
+            string[] combatClipNames =
+            {
+                "ZSE_Gunshot9mm", "ZSE_GunshotSuppressed", "ZSE_GunshotSmg9mm", "ZSE_GunshotShotgun12g",
+                "ZSE_GunshotCarbine556", "ZSE_GunshotDmrSks", "ZSE_GunshotSniper308", "ZSE_RaiderGunshot",
+                "ZSE_CrowbarSwing", "ZSE_CrowbarHit", "ZSE_KnifeSwing", "ZSE_KnifeHit",
+                "ZSE_FireAxeSwing", "ZSE_FireAxeHit", "ZSE_WoodBatSwing", "ZSE_WoodBatHit",
+                "ZSE_SledgeSwing", "ZSE_SledgeHit", "ZSE_KillThud", "ZSE_JumpTakeoff",
+                "ZSE_Land_01", "ZSE_Land_02", "ZSE_Land_03", "ZSE_FlashlightClick",
+                "ZSE_FireModeClick", "ZSE_LootLatch", "ZSE_ZombieBite", "ZSE_ExfilSiren",
+                "ZSE_ReloadSlide", "ZSE_DryFireClick", "ZSE_ImpactFlesh", "ZSE_ImpactHeadshotCrunch",
+                "ZSE_ImpactConcrete", "ZSE_ImpactMetal", "ZSE_ImpactWood", "ZSE_ImpactDirt",
+                "ZSE_MeleeImpactHard", "ZSE_MeleeImpactMetal", "ZSE_HowlerScream", "ZSE_BruiserRoar",
+                "ZSE_DoorKnock", "ZSE_RaiderReload", "ZSE_RaiderCallout", "ZSE_TripwireRattle",
+                "ZSE_ChestUnlock"
+            };
+            Assert.That(combatClipNames.Length, Is.EqualTo(ZseProceduralAudio.ExpectedCombatWavClipCount));
+            for (int i = 0; i < combatClipNames.Length; i++)
+            {
+                AudioClip clip = Resources.Load<AudioClip>("Audio/Combat/" + combatClipNames[i]);
+                Assert.That(clip, Is.Not.Null, $"Combat clip '{combatClipNames[i]}' failed to load.");
+                Assert.That(clip.frequency, Is.EqualTo(44100), $"Combat clip '{combatClipNames[i]}' must be 44.1 kHz.");
+            }
+
+            GameSettingsState defaults = GameSettingsState.CreateDefault();
+            AudioSettingsApplier.Apply(defaults, isApplicationFocused: true);
+            audio.ApplyAudioSettings(defaults);
+
+            ZseAmbientAndFoleyController ambient = audio.AmbientAndFoleyController;
+            ambient.StopAll();
+            ambient.AmbientDirector.Reset();
+            ambient.SetSectorOverrideForTests(AmbientSectorProfile.Lindenstrasse);
+            ambient.SetIndoorOverrideForTests(false);
+
+            AssertRoutedNonLoopingSource(ambient.AmbienceBedAudioSource, AudioMixerRoutingRules.AmbientGroupName, "AmbienceBedAudioSource");
+            Assert.That(ambient.AmbienceBedLowPassFilter, Is.Not.Null, "AmbienceBedLowPassFilter must exist.");
+            Assert.That(ambient.AmbienceBedAudioSource.clip, Is.Null, "AmbienceBedAudioSource must stay clip-less (PlayOneShot).");
+
+            // First 5.9 s must remain silent (grace delay >= 6.0 s).
+            for (int i = 0; i < 10; i++)
+            {
+                ambient.StepDirectorsForTests(0.59f, inRaid: true, isNight: false, isAlive: true, 1f, 1f, false, false, null, 0f, 0f);
+            }
+
+            Assert.That(ambient.AmbientBedPlayCount, Is.EqualTo(0), "Sector bed must not trigger before 6.0 s grace delay.");
+            Assert.That(ambient.AmbienceBedAudioSource.isPlaying, Is.False);
+            Assert.That(ambient.AmbienceBedAudioSource.loop, Is.False);
+
+            // Cross default 7.5 s grace delay -> triggers bed_sector_01 via PlayOneShot without looping.
+            ambient.StepDirectorsForTests(2.0f, inRaid: true, isNight: false, isAlive: true, 1f, 1f, false, false, null, 0f, 0f);
+            Assert.That(ambient.AmbientBedPlayCount, Is.EqualTo(1));
+            Assert.That(ambient.LastPlayedAmbientBedClipName, Is.EqualTo("bed_sector_01"));
+            Assert.That(ambient.AmbienceBedAudioSource.loop, Is.False);
+            Assert.That(ambient.AmbienceBedAudioSource.clip, Is.Null);
+            Assert.That(ambient.LastPlayedAmbientBedVolume, Is.EqualTo(AmbientSoundscapeConfig.DefaultBedBaseVolume).Within(0.005f));
+
+            // Leaving raid stops the bed source and resets the bed timer.
+            ambient.StepDirectorsForTests(0.1f, inRaid: false, isNight: false, isAlive: true, 1f, 1f, false, false, null, 0f, 0f);
+            Assert.That(ambient.AmbientBedPlayCount, Is.EqualTo(1));
+            Assert.That(ambient.AmbienceBedAudioSource.isPlaying, Is.False);
+            Assert.That(ambient.AmbientDirector.BedElapsedRaidSeconds, Is.EqualTo(0f).Within(0.001f));
+        }
+
         private static void AssertRoutedNonLoopingSource(AudioSource source, string expectedGroupName, string label)
         {
             Assert.That(source, Is.Not.Null, $"{label} must not be null.");

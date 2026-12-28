@@ -2,6 +2,17 @@ using System;
 
 namespace ZSE.Core.Simulation
 {
+    public enum AmbientSectorProfile
+    {
+        Generic = 0,
+        Lindenstrasse = 1,
+        Altstadt = 2,
+        Klaerwerk = 3,
+        Klinik = 4,
+        Bahnhof = 5,
+        Chemiepark = 6
+    }
+
     public enum AmbientStingerCategory
     {
         None = 0,
@@ -59,6 +70,11 @@ namespace ZSE.Core.Simulation
         public const int DefaultVariantsPerCategory = 2;
         public const float DefaultPitchMin = 0.94f;
         public const float DefaultPitchMax = 1.06f;
+        public const float DefaultBedBaseVolume = 0.24f;
+        public const float MinAllowedBedRetriggerIntervalSeconds = 1.0f;
+        public const float DefaultBedRetriggerIntervalSeconds = 7.2f;
+        public const float DefaultSectorStingerProbability = 0.65f;
+        public const int DefaultSectorStingerCount = 3;
 
         public float InitialGraceDelaySeconds { get; set; } = DefaultInitialGraceDelaySeconds;
         public float MinIntervalSeconds { get; set; } = DefaultMinIntervalSeconds;
@@ -71,6 +87,10 @@ namespace ZSE.Core.Simulation
         public int VariantsPerCategory { get; set; } = DefaultVariantsPerCategory;
         public float PitchMin { get; set; } = DefaultPitchMin;
         public float PitchMax { get; set; } = DefaultPitchMax;
+        public float BedBaseVolume { get; set; } = DefaultBedBaseVolume;
+        public float BedRetriggerIntervalSeconds { get; set; } = DefaultBedRetriggerIntervalSeconds;
+        public float SectorStingerProbability { get; set; } = DefaultSectorStingerProbability;
+        public int SectorStingerCount { get; set; } = DefaultSectorStingerCount;
 
         public static AmbientSoundscapeConfig CreateDefault()
         {
@@ -91,7 +111,11 @@ namespace ZSE.Core.Simulation
                 BaseVolume = BaseVolume,
                 VariantsPerCategory = VariantsPerCategory,
                 PitchMin = PitchMin,
-                PitchMax = PitchMax
+                PitchMax = PitchMax,
+                BedBaseVolume = BedBaseVolume,
+                BedRetriggerIntervalSeconds = BedRetriggerIntervalSeconds,
+                SectorStingerProbability = SectorStingerProbability,
+                SectorStingerCount = SectorStingerCount
             };
             copy.Normalize();
             return copy;
@@ -117,6 +141,18 @@ namespace ZSE.Core.Simulation
             OutdoorLowPassCutoffHz = SimMath.ClampFinite(OutdoorLowPassCutoffHz, 200f, 22000f, DefaultOutdoorLowPassCutoffHz);
             BaseVolume = SimMath.ClampFinite(BaseVolume, 0f, 1f, DefaultBaseVolume);
             VariantsPerCategory = Math.Clamp(VariantsPerCategory, 1, 16);
+            BedBaseVolume = SimMath.ClampFinite(BedBaseVolume, 0f, 1f, DefaultBedBaseVolume);
+            BedRetriggerIntervalSeconds = SimMath.ClampFinite(
+                BedRetriggerIntervalSeconds,
+                MinAllowedBedRetriggerIntervalSeconds,
+                60f,
+                DefaultBedRetriggerIntervalSeconds);
+            SectorStingerProbability = SimMath.ClampFinite(
+                SectorStingerProbability,
+                0f,
+                1f,
+                DefaultSectorStingerProbability);
+            SectorStingerCount = Math.Clamp(SectorStingerCount, 1, 16);
 
             float pMin = SimMath.ClampFinite(PitchMin, 0.5f, 2.0f, DefaultPitchMin);
             float pMax = SimMath.ClampFinite(PitchMax, 0.5f, 2.0f, DefaultPitchMax);
@@ -160,6 +196,22 @@ namespace ZSE.Core.Simulation
         public static AmbientStingerDecision None => default;
     }
 
+    public readonly struct AmbientBedDecision
+    {
+        public AmbientBedDecision(bool shouldTrigger, float baseVolume, float lowPassCutoffHz)
+        {
+            ShouldTrigger = shouldTrigger;
+            BaseVolume = baseVolume;
+            LowPassCutoffHz = lowPassCutoffHz;
+        }
+
+        public bool ShouldTrigger { get; }
+        public float BaseVolume { get; }
+        public float LowPassCutoffHz { get; }
+
+        public static AmbientBedDecision None => default;
+    }
+
     /// <summary>
     /// Deterministic director scheduling raid ambient stingers with initial grace delay,
     /// organic intervals, day/night pools, anti-repeat selection, and indoor attenuation/LPF.
@@ -179,6 +231,13 @@ namespace ZSE.Core.Simulation
         private int _lastVariantIndex;
         private float _timeUntilNextStingerSeconds;
         private float _elapsedRaidSeconds;
+        private bool _bedWasInRaid;
+        private bool _bedTriggeredOnce;
+        private float _bedElapsedRaidSeconds;
+        private float _timeUntilNextBedSeconds;
+        private bool _hasLastSectorStingerVariant;
+        private AmbientSectorProfile _lastSectorStingerProfile;
+        private int _lastSectorStingerVariant;
 
         public AmbientSoundscapeDirector(uint seed = DefaultSeed, AmbientSoundscapeConfig config = null)
         {
@@ -191,6 +250,8 @@ namespace ZSE.Core.Simulation
         public float ElapsedRaidSeconds => _elapsedRaidSeconds;
         public AmbientStingerCategory LastCategory => _lastCategory;
         public int LastVariantIndex => _lastVariantIndex;
+        public float BedElapsedRaidSeconds => _bedElapsedRaidSeconds;
+        public float TimeUntilNextBedSeconds => _timeUntilNextBedSeconds;
 
         public void Reset()
         {
@@ -207,6 +268,54 @@ namespace ZSE.Core.Simulation
             _lastVariantIndex = -1;
             _elapsedRaidSeconds = 0f;
             _timeUntilNextStingerSeconds = GetEffectiveInitialGraceDelay();
+            _bedWasInRaid = false;
+            _bedTriggeredOnce = false;
+            _bedElapsedRaidSeconds = 0f;
+            _timeUntilNextBedSeconds = GetEffectiveInitialGraceDelay();
+            _hasLastSectorStingerVariant = false;
+            _lastSectorStingerProfile = AmbientSectorProfile.Generic;
+            _lastSectorStingerVariant = -1;
+        }
+
+        public static AmbientSectorProfile ResolveSectorProfile(string sceneOrSectorId)
+        {
+            if (string.IsNullOrWhiteSpace(sceneOrSectorId))
+            {
+                return AmbientSectorProfile.Generic;
+            }
+
+            string id = sceneOrSectorId.Trim();
+            if (ContainsIgnoreCase(id, "Map01") || ContainsIgnoreCase(id, "Lindenstrasse") || ContainsIgnoreCase(id, "sector_01"))
+            {
+                return AmbientSectorProfile.Lindenstrasse;
+            }
+
+            if (ContainsIgnoreCase(id, "Map02") || ContainsIgnoreCase(id, "Altstadt") || ContainsIgnoreCase(id, "sector_02"))
+            {
+                return AmbientSectorProfile.Altstadt;
+            }
+
+            if (ContainsIgnoreCase(id, "Map03") || ContainsIgnoreCase(id, "Klaerwerk") || ContainsIgnoreCase(id, "sector_03"))
+            {
+                return AmbientSectorProfile.Klaerwerk;
+            }
+
+            if (ContainsIgnoreCase(id, "Map04") || ContainsIgnoreCase(id, "Klinik") || ContainsIgnoreCase(id, "sector_04"))
+            {
+                return AmbientSectorProfile.Klinik;
+            }
+
+            if (ContainsIgnoreCase(id, "Map05") || ContainsIgnoreCase(id, "Bahnhof") || ContainsIgnoreCase(id, "sector_05"))
+            {
+                return AmbientSectorProfile.Bahnhof;
+            }
+
+            if (ContainsIgnoreCase(id, "Map06") || ContainsIgnoreCase(id, "Chemiepark") || ContainsIgnoreCase(id, "sector_06"))
+            {
+                return AmbientSectorProfile.Chemiepark;
+            }
+
+            return AmbientSectorProfile.Generic;
         }
 
         public static float ResolveTargetLowPassCutoffHz(bool isIndoor, AmbientSoundscapeConfig config = null)
@@ -291,6 +400,135 @@ namespace ZSE.Core.Simulation
                 baseVolume: volume,
                 pitch: pitch,
                 lowPassCutoffHz: cutoffHz);
+        }
+
+        public AmbientBedDecision StepBed(float deltaSeconds, bool inRaid, bool isIndoor)
+        {
+            float dt = SanitizeDelta(deltaSeconds);
+
+            if (!inRaid)
+            {
+                _bedWasInRaid = false;
+                _bedTriggeredOnce = false;
+                _bedElapsedRaidSeconds = 0f;
+                _timeUntilNextBedSeconds = GetEffectiveInitialGraceDelay();
+                return AmbientBedDecision.None;
+            }
+
+            if (!_bedWasInRaid)
+            {
+                _bedWasInRaid = true;
+                _bedTriggeredOnce = false;
+                _bedElapsedRaidSeconds = 0f;
+                _timeUntilNextBedSeconds = GetEffectiveInitialGraceDelay();
+            }
+
+            _bedElapsedRaidSeconds += dt;
+            float graceDelay = GetEffectiveInitialGraceDelay();
+
+            if (!_bedTriggeredOnce)
+            {
+                if (_bedElapsedRaidSeconds + TimingEpsilon < graceDelay)
+                {
+                    _timeUntilNextBedSeconds = Math.Max(0f, graceDelay - _bedElapsedRaidSeconds);
+                    return AmbientBedDecision.None;
+                }
+
+                _bedTriggeredOnce = true;
+                _timeUntilNextBedSeconds = GetEffectiveBedRetriggerInterval();
+                return BuildBedDecision(isIndoor);
+            }
+
+            _timeUntilNextBedSeconds -= dt;
+            if (_timeUntilNextBedSeconds > TimingEpsilon)
+            {
+                return AmbientBedDecision.None;
+            }
+
+            _timeUntilNextBedSeconds = GetEffectiveBedRetriggerInterval();
+            return BuildBedDecision(isIndoor);
+        }
+
+        public bool RollUseSectorStinger(AmbientSectorProfile sector)
+        {
+            if (sector == AmbientSectorProfile.Generic)
+            {
+                return false;
+            }
+
+            float probability = SimMath.ClampFinite(
+                Config.SectorStingerProbability,
+                0f,
+                1f,
+                AmbientSoundscapeConfig.DefaultSectorStingerProbability);
+            if (probability <= 0f)
+            {
+                return false;
+            }
+
+            if (probability >= 1f)
+            {
+                return true;
+            }
+
+            return DeterministicRng.NextUnitDouble(ref _rngState) < probability;
+        }
+
+        public int PickSectorStingerVariant(AmbientSectorProfile sector)
+        {
+            int count = Math.Clamp(Config.SectorStingerCount, 1, 16);
+            if (count <= 1)
+            {
+                _lastSectorStingerVariant = 0;
+                _lastSectorStingerProfile = sector;
+                _hasLastSectorStingerVariant = true;
+                return 0;
+            }
+
+            int pick;
+            if (_hasLastSectorStingerVariant &&
+                _lastSectorStingerProfile == sector &&
+                _lastSectorStingerVariant >= 0 &&
+                _lastSectorStingerVariant < count)
+            {
+                int draw = (int)(DeterministicRng.NextUInt(ref _rngState) % (uint)(count - 1));
+                pick = draw >= _lastSectorStingerVariant ? draw + 1 : draw;
+            }
+            else
+            {
+                pick = (int)(DeterministicRng.NextUInt(ref _rngState) % (uint)count);
+            }
+
+            _lastSectorStingerVariant = pick;
+            _lastSectorStingerProfile = sector;
+            _hasLastSectorStingerVariant = true;
+            return pick;
+        }
+
+        private AmbientBedDecision BuildBedDecision(bool isIndoor)
+        {
+            float baseVol = SimMath.ClampFinite(
+                Config.BedBaseVolume,
+                0f,
+                1f,
+                AmbientSoundscapeConfig.DefaultBedBaseVolume);
+            float volume = Math.Clamp(baseVol * ResolveIndoorVolumeScale(isIndoor, Config), 0f, 1f);
+            float cutoffHz = ResolveTargetLowPassCutoffHz(isIndoor, Config);
+            return new AmbientBedDecision(shouldTrigger: true, baseVolume: volume, lowPassCutoffHz: cutoffHz);
+        }
+
+        private float GetEffectiveBedRetriggerInterval()
+        {
+            return SimMath.ClampFinite(
+                Config.BedRetriggerIntervalSeconds,
+                AmbientSoundscapeConfig.MinAllowedBedRetriggerIntervalSeconds,
+                60f,
+                AmbientSoundscapeConfig.DefaultBedRetriggerIntervalSeconds);
+        }
+
+        private static bool ContainsIgnoreCase(string haystack, string needle)
+        {
+            return haystack.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private void SelectNextStingerNoRepeat(

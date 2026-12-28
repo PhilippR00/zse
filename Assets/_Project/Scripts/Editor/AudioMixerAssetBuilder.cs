@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
@@ -30,6 +31,9 @@ namespace ZSE.Game.Editor
 
         private const string ControllerTypeName = "UnityEditor.Audio.AudioMixerController";
         private const string ExposedParamTypeName = "UnityEditor.Audio.ExposedAudioParameter";
+        private const float AudioBankV2VorbisQuality = 0.65f;
+        private const float ShortClipLoadTypeThresholdSec = 0.601f;
+        private const string SectorBedAssetPrefix = "Assets/_Project/Resources/Audio/Ambience/Sectors/bed_sector_";
 
         private static ChannelSpec[] GetChannelSpecs()
         {
@@ -49,6 +53,131 @@ namespace ZSE.Game.Editor
             Debug.Log(
                 $"[ZSE AudioMixerAssetBuilder] Verified AudioMixer '{mixer.name}' at '{AudioMixerRoutingRules.MasterMixerAssetPath}' " +
                 "with groups Master/Effects/Ambient/Music/UI and exposed attenuation parameters.");
+        }
+
+        [MenuItem("ZSE/Audio/Configure Audio Bank v2 Importers")]
+        public static void ConfigureAudioBankV2ImportersCli()
+        {
+            int reimportedCount = ConfigureAudioBankV2Importers();
+            Debug.Log(
+                $"[ZSE AudioMixerAssetBuilder] Audio Bank v2 importers verified (reimported {reimportedCount} WAV asset(s)).");
+        }
+
+        public static int ConfigureAudioBankV2Importers()
+        {
+            string[] roots =
+            {
+                "Assets/_Project/Resources/Audio/Zombies",
+                "Assets/_Project/Resources/Audio/Footsteps",
+                "Assets/_Project/Resources/Audio/Ambience",
+                "Assets/_Project/Resources/Audio/Foley",
+                "Assets/_Project/Resources/Audio/UI",
+                "Assets/_Project/Resources/Audio/Combat"
+            };
+
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            if (!projectRoot.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
+            {
+                projectRoot += Path.DirectorySeparatorChar;
+            }
+
+            int reimportedCount = 0;
+            for (int r = 0; r < roots.Length; r++)
+            {
+                string fullRoot = Path.GetFullPath(Path.Combine(projectRoot, roots[r]));
+                if (!Directory.Exists(fullRoot))
+                {
+                    continue;
+                }
+
+                string[] files = Directory.GetFiles(fullRoot, "*.wav", SearchOption.AllDirectories);
+                Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+
+                for (int i = 0; i < files.Length; i++)
+                {
+                    string fullPath = Path.GetFullPath(files[i]);
+                    if (!fullPath.StartsWith(projectRoot, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    string assetPath = fullPath.Substring(projectRoot.Length).Replace('\\', '/');
+                    if (ConfigureSingleWavImporter(assetPath))
+                    {
+                        reimportedCount++;
+                    }
+                }
+            }
+
+            return reimportedCount;
+        }
+
+        private static bool ConfigureSingleWavImporter(string assetPath)
+        {
+            AudioImporter importer = AssetImporter.GetAtPath(assetPath) as AudioImporter;
+            if (importer == null)
+            {
+                return false;
+            }
+
+            bool isStereoBed = assetPath.StartsWith(SectorBedAssetPrefix, StringComparison.OrdinalIgnoreCase);
+            bool expectedForceToMono = !isStereoBed;
+            const bool expectedLoadInBackground = true;
+
+            AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(assetPath);
+            AudioImporterSampleSettings settings = importer.defaultSampleSettings;
+
+            AudioClipLoadType expectedLoadType = settings.loadType;
+            if (isStereoBed)
+            {
+                expectedLoadType = AudioClipLoadType.CompressedInMemory;
+            }
+            else if (clip != null)
+            {
+                expectedLoadType = clip.length <= ShortClipLoadTypeThresholdSec
+                    ? AudioClipLoadType.DecompressOnLoad
+                    : AudioClipLoadType.CompressedInMemory;
+            }
+
+            bool changed = false;
+            if (importer.forceToMono != expectedForceToMono)
+            {
+                importer.forceToMono = expectedForceToMono;
+                changed = true;
+            }
+
+            if (importer.loadInBackground != expectedLoadInBackground)
+            {
+                importer.loadInBackground = expectedLoadInBackground;
+                changed = true;
+            }
+
+            if (settings.compressionFormat != AudioCompressionFormat.Vorbis)
+            {
+                settings.compressionFormat = AudioCompressionFormat.Vorbis;
+                changed = true;
+            }
+
+            if (Mathf.Abs(settings.quality - AudioBankV2VorbisQuality) > 0.0005f)
+            {
+                settings.quality = AudioBankV2VorbisQuality;
+                changed = true;
+            }
+
+            if (settings.loadType != expectedLoadType)
+            {
+                settings.loadType = expectedLoadType;
+                changed = true;
+            }
+
+            if (!changed)
+            {
+                return false;
+            }
+
+            importer.defaultSampleSettings = settings;
+            importer.SaveAndReimport();
+            return true;
         }
 
         public static AudioMixer BuildOrVerifyMasterMixer()

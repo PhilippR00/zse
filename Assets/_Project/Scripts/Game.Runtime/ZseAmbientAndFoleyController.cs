@@ -1,12 +1,14 @@
 using UnityEngine;
 using UnityEngine.Audio;
+using UnityEngine.SceneManagement;
 using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
 {
     /// <summary>
-    /// Managed sibling audio controller hosting 5 dedicated non-looping 2D one-shot AudioSources:
-    /// Ambience (with indoor/outdoor Low-Pass Filter), Survival Foley, Item-Use Foley (cancelable),
+    /// Managed sibling audio controller hosting 6 dedicated non-looping 2D one-shot AudioSources:
+    /// Ambience stingers (with indoor/outdoor Low-Pass Filter), Ambience stereo bed one-shot
+    /// (with indoor/outdoor Low-Pass Filter), Survival Foley, Item-Use Foley (cancelable),
     /// Weapon Foley, and UI Feedback. Routes strictly through <see cref="AudioMixerRoutingRules"/>
     /// with zero sub-channel double-scaling and zero per-frame allocations.
     /// Zero static mutable or static readonly reference fields (Unity 6.7 LTS UAL0010-UAL0013 safe).
@@ -14,6 +16,7 @@ namespace ZSE.Game.Runtime
     public sealed class ZseAmbientAndFoleyController : MonoBehaviour
     {
         private const string AmbienceChildName = "ZSE_AmbienceOneShot";
+        private const string AmbienceBedChildName = "ZSE_AmbienceBedOneShot";
         private const string SurvivalChildName = "ZSE_SurvivalFoleyOneShot";
         private const string ItemUseChildName = "ZSE_ItemUseFoleyOneShot";
         private const string WeaponFoleyChildName = "ZSE_WeaponFoleyOneShot";
@@ -37,6 +40,8 @@ namespace ZSE.Game.Runtime
 
         private AudioSource _ambienceSource;
         private AudioLowPassFilter _ambienceLowPass;
+        private AudioSource _ambienceBedSource;
+        private AudioLowPassFilter _ambienceBedLowPass;
         private AudioSource _survivalSource;
         private AudioSource _itemUseSource;
         private AudioSource _weaponFoleySource;
@@ -54,6 +59,7 @@ namespace ZSE.Game.Runtime
         private bool _hasExplicitMixerOverride;
         private AudioMixer _mixerOverride;
         private bool? _indoorOverride;
+        private AmbientSectorProfile? _sectorOverride;
         private Transform _listenerOverride;
 
         private bool _sourcesEnsured;
@@ -67,6 +73,8 @@ namespace ZSE.Game.Runtime
 
         private float _lastAmbientBaseVolume;
         private bool _lastAmbientWasIndoors;
+        private float _lastAmbientBedBaseVolume;
+        private bool _lastAmbientBedWasIndoors;
         private float _lastSurvivalBaseVolume;
         private float _lastItemUseBaseVolume;
         private float _lastWeaponFoleyBaseVolume;
@@ -87,6 +95,24 @@ namespace ZSE.Game.Runtime
             {
                 EnsureSourcesCreated();
                 return _ambienceLowPass;
+            }
+        }
+
+        public AudioSource AmbienceBedAudioSource
+        {
+            get
+            {
+                EnsureSourcesCreated();
+                return _ambienceBedSource;
+            }
+        }
+
+        public AudioLowPassFilter AmbienceBedLowPassFilter
+        {
+            get
+            {
+                EnsureSourcesCreated();
+                return _ambienceBedLowPass;
             }
         }
 
@@ -133,6 +159,7 @@ namespace ZSE.Game.Runtime
         public bool EnableRaidAmbience { get; set; } = true;
         public bool EnableSurvivalFoley { get; set; } = true;
         public bool IsIndoor { get; private set; }
+        public AmbientSectorProfile CurrentSector { get; private set; }
         public float CurrentAmbienceCutoffHz { get; private set; } = AmbientSoundscapeConfig.DefaultOutdoorLowPassCutoffHz;
         public float CurrentEffectsGain => _effectsGain;
         public float CurrentAmbientGain => _ambientGain;
@@ -141,6 +168,10 @@ namespace ZSE.Game.Runtime
         public string LastPlayedAmbientClipName { get; private set; } = string.Empty;
         public float LastPlayedAmbientVolume { get; private set; }
         public int AmbientStingerPlayCount { get; private set; }
+
+        public string LastPlayedAmbientBedClipName { get; private set; } = string.Empty;
+        public float LastPlayedAmbientBedVolume { get; private set; }
+        public int AmbientBedPlayCount { get; private set; }
 
         public string LastPlayedSurvivalClipName { get; private set; } = string.Empty;
         public float LastPlayedSurvivalVolume { get; private set; }
@@ -190,6 +221,7 @@ namespace ZSE.Game.Runtime
                 ReadGainsFromSettings(initialSettings);
             }
 
+            RefreshCurrentSector();
             RefreshMixerRouting();
             ApplyIndoorFilterAndAttenuation();
         }
@@ -215,6 +247,7 @@ namespace ZSE.Game.Runtime
                 : AudioSettingsApplier.LoadMasterMixer();
 
             AssignSourceGroup(_ambienceSource, effectiveMixer, AudioMixerRoutingRules.AmbientGroupName);
+            AssignSourceGroup(_ambienceBedSource, effectiveMixer, AudioMixerRoutingRules.AmbientGroupName);
             AssignSourceGroup(_survivalSource, effectiveMixer, AudioMixerRoutingRules.EffectsGroupName);
             AssignSourceGroup(_itemUseSource, effectiveMixer, AudioMixerRoutingRules.EffectsGroupName);
             AssignSourceGroup(_weaponFoleySource, effectiveMixer, AudioMixerRoutingRules.EffectsGroupName);
@@ -230,6 +263,7 @@ namespace ZSE.Game.Runtime
             _mixerOverride = mixer;
 
             AssignSourceGroup(_ambienceSource, mixer, AudioMixerRoutingRules.AmbientGroupName);
+            AssignSourceGroup(_ambienceBedSource, mixer, AudioMixerRoutingRules.AmbientGroupName);
             AssignSourceGroup(_survivalSource, mixer, AudioMixerRoutingRules.EffectsGroupName);
             AssignSourceGroup(_itemUseSource, mixer, AudioMixerRoutingRules.EffectsGroupName);
             AssignSourceGroup(_weaponFoleySource, mixer, AudioMixerRoutingRules.EffectsGroupName);
@@ -246,6 +280,12 @@ namespace ZSE.Game.Runtime
                 IsIndoor = isIndoorOverride.Value;
                 ApplyIndoorFilterAndAttenuation();
             }
+        }
+
+        public void SetSectorOverrideForTests(AmbientSectorProfile? sectorOverride)
+        {
+            _sectorOverride = sectorOverride;
+            RefreshCurrentSector();
         }
 
         public void SetListenerOverrideForTests(Transform listenerOverride)
@@ -324,10 +364,22 @@ namespace ZSE.Game.Runtime
 
             if (EnableRaidAmbience)
             {
-                AmbientStingerDecision ambDecision = EnsureAmbientDirector().Step(deltaSeconds, inRaid, isNight, IsIndoor);
+                RefreshCurrentSector();
+                AmbientSoundscapeDirector ambientDir = EnsureAmbientDirector();
+                AmbientStingerDecision ambDecision = ambientDir.Step(deltaSeconds, inRaid, isNight, IsIndoor);
                 if (ambDecision.ShouldPlay)
                 {
                     ApplyAmbientDecision(ambDecision);
+                }
+
+                AmbientBedDecision bedDecision = ambientDir.StepBed(deltaSeconds, inRaid, IsIndoor);
+                if (!inRaid)
+                {
+                    StopAmbientBed();
+                }
+                else if (bedDecision.ShouldTrigger)
+                {
+                    ApplyAmbientBedDecision(bedDecision);
                 }
             }
 
@@ -439,6 +491,12 @@ namespace ZSE.Game.Runtime
         {
             StopItemUseFoley();
             StopSourceSafe(_ambienceSource);
+            if (_ambienceLowPass != null)
+            {
+                _ambienceLowPass.enabled = false;
+            }
+
+            StopAmbientBed();
             StopSourceSafe(_survivalSource);
             _survivalSourcePlayingContinuousCue = false;
             StopSourceSafe(_weaponFoleySource);
@@ -451,12 +509,14 @@ namespace ZSE.Game.Runtime
             EnsureSurvivalDirector();
             EnsureClipLibrary();
             EnsureSourcesCreated();
+            RefreshCurrentSector();
             RefreshMixerRouting();
             ApplyIndoorFilterAndAttenuation();
         }
 
         private void Start()
         {
+            RefreshCurrentSector();
             RefreshMixerRouting();
         }
 
@@ -470,6 +530,8 @@ namespace ZSE.Game.Runtime
             StopAll();
             _ambienceSource = null;
             _ambienceLowPass = null;
+            _ambienceBedSource = null;
+            _ambienceBedLowPass = null;
             _survivalSource = null;
             _itemUseSource = null;
             _weaponFoleySource = null;
@@ -497,9 +559,12 @@ namespace ZSE.Game.Runtime
             {
                 if (EnableRaidAmbience)
                 {
-                    EnsureAmbientDirector().Step(0f, inRaid: false, isNight: false, IsIndoor);
+                    AmbientSoundscapeDirector ambientDir = EnsureAmbientDirector();
+                    ambientDir.Step(0f, inRaid: false, isNight: false, IsIndoor);
+                    ambientDir.StepBed(0f, inRaid: false, IsIndoor);
                 }
 
+                StopAmbientBed();
                 return;
             }
 
@@ -526,10 +591,18 @@ namespace ZSE.Game.Runtime
             {
                 if (EnableRaidAmbience)
                 {
-                    EnsureAmbientDirector().Step(dt, inRaid: false, isNight: false, IsIndoor);
+                    AmbientSoundscapeDirector ambientDir = EnsureAmbientDirector();
+                    ambientDir.Step(dt, inRaid: false, isNight: false, IsIndoor);
+                    ambientDir.StepBed(dt, inRaid: false, IsIndoor);
                 }
 
                 StopSourceSafe(_ambienceSource);
+                if (_ambienceLowPass != null)
+                {
+                    _ambienceLowPass.enabled = false;
+                }
+
+                StopAmbientBed();
                 StopSourceSafe(_survivalSource);
                 _survivalSourcePlayingContinuousCue = false;
                 StopItemUseFoley();
@@ -560,10 +633,18 @@ namespace ZSE.Game.Runtime
             bool isNight = _coordinator.Atmosphere != null && _coordinator.Atmosphere.IsNight;
             if (EnableRaidAmbience)
             {
-                AmbientStingerDecision ambDecision = EnsureAmbientDirector().Step(dt, inRaid: true, isNight: isNight, isIndoor: IsIndoor);
+                RefreshCurrentSector();
+                AmbientSoundscapeDirector ambientDir = EnsureAmbientDirector();
+                AmbientStingerDecision ambDecision = ambientDir.Step(dt, inRaid: true, isNight: isNight, isIndoor: IsIndoor);
                 if (ambDecision.ShouldPlay)
                 {
                     ApplyAmbientDecision(ambDecision);
+                }
+
+                AmbientBedDecision bedDecision = ambientDir.StepBed(dt, inRaid: true, isIndoor: IsIndoor);
+                if (bedDecision.ShouldTrigger)
+                {
+                    ApplyAmbientBedDecision(bedDecision);
                 }
             }
 
@@ -615,7 +696,19 @@ namespace ZSE.Game.Runtime
 
         private void ApplyAmbientDecision(AmbientStingerDecision decision)
         {
-            AudioClip clip = EnsureClipLibrary().GetAmbientStingerClip(decision.Category, decision.VariantIndex);
+            AudioClip clip = null;
+            AmbientSoundscapeDirector dir = EnsureAmbientDirector();
+            if (CurrentSector != AmbientSectorProfile.Generic && dir.RollUseSectorStinger(CurrentSector))
+            {
+                int sectorVariant = dir.PickSectorStingerVariant(CurrentSector);
+                clip = EnsureClipLibrary().GetSectorAmbientStingerClip(CurrentSector, sectorVariant);
+            }
+
+            if (clip == null)
+            {
+                clip = EnsureClipLibrary().GetAmbientStingerClip(decision.Category, decision.VariantIndex);
+            }
+
             if (clip == null)
             {
                 return;
@@ -635,6 +728,64 @@ namespace ZSE.Game.Runtime
             LastPlayedAmbientClipName = clip.name;
             LastPlayedAmbientVolume = computedVol;
             AmbientStingerPlayCount++;
+        }
+
+        private void ApplyAmbientBedDecision(AmbientBedDecision decision)
+        {
+            EnsureSourcesCreated();
+            AudioClip bedClip = EnsureClipLibrary().GetSectorAmbientBedClip(CurrentSector);
+            if (bedClip == null || _ambienceBedSource == null)
+            {
+                return;
+            }
+
+            ApplyIndoorFilterAndAttenuation();
+            _lastAmbientBedBaseVolume = Mathf.Clamp01(decision.BaseVolume);
+            _lastAmbientBedWasIndoors = IsIndoor;
+
+            if (_ambienceBedLowPass != null)
+            {
+                _ambienceBedLowPass.cutoffFrequency = decision.LowPassCutoffHz;
+                _ambienceBedLowPass.enabled = true;
+            }
+
+            bool isRouted = _ambienceBedSource.outputAudioMixerGroup != null;
+            float computedVol = AudioMixerRoutingRules.ComputeSourceVolume(_lastAmbientBedBaseVolume, _ambientGain, isRouted);
+            _ambienceBedSource.loop = false;
+            _ambienceBedSource.clip = null;
+            _ambienceBedSource.pitch = 1.0f;
+            _ambienceBedSource.volume = computedVol;
+
+            if (!Application.isBatchMode)
+            {
+                _ambienceBedSource.PlayOneShot(bedClip, 1.0f);
+            }
+
+            LastPlayedAmbientBedClipName = bedClip.name;
+            LastPlayedAmbientBedVolume = computedVol;
+            AmbientBedPlayCount++;
+        }
+
+        private void StopAmbientBed()
+        {
+            _lastAmbientBedBaseVolume = 0f;
+            StopSourceSafe(_ambienceBedSource);
+            if (_ambienceBedLowPass != null)
+            {
+                _ambienceBedLowPass.enabled = false;
+            }
+        }
+
+        private void RefreshCurrentSector()
+        {
+            if (_sectorOverride.HasValue)
+            {
+                CurrentSector = _sectorOverride.Value;
+                return;
+            }
+
+            string sceneName = SceneManager.GetActiveScene().name;
+            CurrentSector = AmbientSoundscapeDirector.ResolveSectorProfile(sceneName);
         }
 
         private void ApplySurvivalFoleyEvents(SurvivalFoleyFrameEvents events)
@@ -751,6 +902,12 @@ namespace ZSE.Game.Runtime
                 _ambienceLowPass.enabled = _ambienceSource != null && _ambienceSource.clip != null;
             }
 
+            if (_ambienceBedLowPass != null)
+            {
+                _ambienceBedLowPass.cutoffFrequency = cutoffHz;
+                _ambienceBedLowPass.enabled = _ambienceBedSource != null && (_ambienceBedSource.isPlaying || _lastAmbientBedBaseVolume > 0f);
+            }
+
             if (_lastAmbientWasIndoors != IsIndoor)
             {
                 _lastAmbientWasIndoors = IsIndoor;
@@ -758,6 +915,16 @@ namespace ZSE.Game.Runtime
                 {
                     _lastAmbientBaseVolume = Mathf.Clamp01(
                         cfg.BaseVolume * AmbientSoundscapeDirector.ResolveIndoorVolumeScale(IsIndoor, cfg));
+                }
+            }
+
+            if (_lastAmbientBedWasIndoors != IsIndoor)
+            {
+                _lastAmbientBedWasIndoors = IsIndoor;
+                if (_lastAmbientBedBaseVolume > 0f)
+                {
+                    _lastAmbientBedBaseVolume = Mathf.Clamp01(
+                        cfg.BedBaseVolume * AmbientSoundscapeDirector.ResolveIndoorVolumeScale(IsIndoor, cfg));
                 }
             }
 
@@ -771,6 +938,17 @@ namespace ZSE.Game.Runtime
                     LastPlayedAmbientVolume = computedVol;
                 }
             }
+
+            if (_ambienceBedSource != null)
+            {
+                bool isRouted = _ambienceBedSource.outputAudioMixerGroup != null;
+                float computedVol = AudioMixerRoutingRules.ComputeSourceVolume(_lastAmbientBedBaseVolume, _ambientGain, isRouted);
+                _ambienceBedSource.volume = computedVol;
+                if (_lastAmbientBedBaseVolume > 0f)
+                {
+                    LastPlayedAmbientBedVolume = computedVol;
+                }
+            }
         }
 
         private void ApplyCurrentSourceVolumes()
@@ -779,6 +957,12 @@ namespace ZSE.Game.Runtime
             if (_lastAmbientBaseVolume > 0f)
             {
                 LastPlayedAmbientVolume = ambVol;
+            }
+
+            UpdateSourceVolume(_ambienceBedSource, _lastAmbientBedBaseVolume, _ambientGain, out float ambBedVol);
+            if (_lastAmbientBedBaseVolume > 0f)
+            {
+                LastPlayedAmbientBedVolume = ambBedVol;
             }
 
             UpdateSourceVolume(_survivalSource, _lastSurvivalBaseVolume, _effectsGain, out float survVol);
@@ -832,6 +1016,8 @@ namespace ZSE.Game.Runtime
             if (_sourcesEnsured &&
                 _ambienceSource != null &&
                 _ambienceLowPass != null &&
+                _ambienceBedSource != null &&
+                _ambienceBedLowPass != null &&
                 _survivalSource != null &&
                 _itemUseSource != null &&
                 _weaponFoleySource != null &&
@@ -846,6 +1032,21 @@ namespace ZSE.Game.Runtime
                 _ambienceLowPass.cutoffFrequency = CurrentAmbienceCutoffHz;
                 _ambienceLowPass.lowpassResonanceQ = 1.0f;
                 _ambienceLowPass.enabled = _ambienceSource != null && _ambienceSource.clip != null;
+            }
+
+            _ambienceBedSource = CreateOrGetChildSource(AmbienceBedChildName, bypassAllEffects: false, attachLowPass: true, out _ambienceBedLowPass);
+            if (_ambienceBedSource != null)
+            {
+                _ambienceBedSource.loop = false;
+                _ambienceBedSource.playOnAwake = false;
+                _ambienceBedSource.clip = null;
+            }
+
+            if (_ambienceBedLowPass != null)
+            {
+                _ambienceBedLowPass.cutoffFrequency = CurrentAmbienceCutoffHz;
+                _ambienceBedLowPass.lowpassResonanceQ = 1.0f;
+                _ambienceBedLowPass.enabled = _ambienceBedSource != null && (_ambienceBedSource.isPlaying || _lastAmbientBedBaseVolume > 0f);
             }
 
             _survivalSource = CreateOrGetChildSource(SurvivalChildName, bypassAllEffects: false, attachLowPass: false, out _);
