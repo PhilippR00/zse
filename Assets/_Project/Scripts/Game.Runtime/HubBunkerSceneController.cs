@@ -121,6 +121,7 @@ namespace ZSE.Game.Runtime
         private float _survivorOrbitTargetYawOffset;
         private BunkerStationType? _bunkerCameraFocus;
         private bool _loadoutModFocusActive;
+        private bool _moddingZoomActive;
         private Light _garageFocusWorkLight;
         private CharacterFacialExpressionController _survivorFacialController;
         private ZseAmbientAndFoleyController _hubUiAudio;
@@ -141,6 +142,26 @@ namespace ZSE.Game.Runtime
         public float SurvivorOrbitTargetYawOffset => _survivorOrbitTargetYawOffset;
         public CameraPose TargetCameraPose => _targetPose;
         public BunkerStationType? ActiveBunkerCameraFocus => _bunkerCameraFocus;
+        public bool IsModdingZoomActive => _moddingZoomActive;
+
+        public CameraPose GetModdingWorkbenchPose(bool zoomed)
+        {
+            Vector3 anchorPos = _liveStage != null && _liveStage.WorkbenchWeaponAnchor != null
+                ? _liveStage.WorkbenchWeaponAnchor.position
+                : new Vector3(4.68f, 1.02f, 0.25f);
+            if (zoomed)
+            {
+                return new CameraPose(
+                    anchorPos + new Vector3(-0.98f, 0.22f, 0.0f),
+                    anchorPos + new Vector3(0f, 0.17f, 0f),
+                    24f);
+            }
+
+            return new CameraPose(
+                anchorPos + new Vector3(-1.48f, 0.25f, 0.0f),
+                anchorPos + new Vector3(0f, 0.16f, 0f),
+                36f);
+        }
 
         private void Awake()
         {
@@ -334,6 +355,15 @@ namespace ZSE.Game.Runtime
                 _uiController.WeaponSelectRequested += HandleWeaponSelectRequested;
                 _uiController.ModAttachRequested += HandleModAttachRequested;
                 _uiController.ModDetachRequested += HandleModDetachRequested;
+                _uiController.ModAttachInstanceRequested += HandleModAttachInstanceRequested;
+                _uiController.ModDetachInstanceRequested += HandleModDetachInstanceRequested;
+                _uiController.ModDetachAllInstanceRequested += HandleModDetachAllInstanceRequested;
+                _uiController.WeaponInstanceSelectInSlotRequested += HandleWeaponInstanceSelectInSlotRequested;
+                _uiController.TraderSellInstanceRequested += HandleTraderSellInstanceRequested;
+                _uiController.ModdingSelectionChanged += HandleModdingSelectionChanged;
+                _uiController.ModdingOrbitDeltaRequested += HandleModdingOrbitDeltaRequested;
+                _uiController.ModdingOrbitResetRequested += HandleModdingOrbitResetRequested;
+                _uiController.ModdingZoomToggled += HandleModdingZoomToggled;
                 _uiController.ToggleTimeOfDayRequested += HandleToggleTimeOfDayRequested;
                 _uiController.HubTreatmentRequested += HandleHubTreatmentRequested;
                 _uiController.StartRaidRequested += HandleStartRaidRequested;
@@ -481,6 +511,15 @@ namespace ZSE.Game.Runtime
                 _uiController.WeaponSelectRequested -= HandleWeaponSelectRequested;
                 _uiController.ModAttachRequested -= HandleModAttachRequested;
                 _uiController.ModDetachRequested -= HandleModDetachRequested;
+                _uiController.ModAttachInstanceRequested -= HandleModAttachInstanceRequested;
+                _uiController.ModDetachInstanceRequested -= HandleModDetachInstanceRequested;
+                _uiController.ModDetachAllInstanceRequested -= HandleModDetachAllInstanceRequested;
+                _uiController.WeaponInstanceSelectInSlotRequested -= HandleWeaponInstanceSelectInSlotRequested;
+                _uiController.TraderSellInstanceRequested -= HandleTraderSellInstanceRequested;
+                _uiController.ModdingSelectionChanged -= HandleModdingSelectionChanged;
+                _uiController.ModdingOrbitDeltaRequested -= HandleModdingOrbitDeltaRequested;
+                _uiController.ModdingOrbitResetRequested -= HandleModdingOrbitResetRequested;
+                _uiController.ModdingZoomToggled -= HandleModdingZoomToggled;
                 _uiController.ToggleTimeOfDayRequested -= HandleToggleTimeOfDayRequested;
                 _uiController.HubTreatmentRequested -= HandleHubTreatmentRequested;
                 _uiController.StartRaidRequested -= HandleStartRaidRequested;
@@ -589,6 +628,24 @@ namespace ZSE.Game.Runtime
             if (_uiController != null)
             {
                 _uiController.SetProjected3DMapMode(_liveStage.HasMapTableAnchors);
+
+                if (!_uiController.IsMainMenuVisible && _uiController.ActiveTab == HubBunkerTab.Modding)
+                {
+                    _liveStage.SetModdingSpotlightBoost(true);
+                    if (_uiController.TryGetSelectedModdingWeaponVisual(out string modWepId, out WeaponAttachmentFlags modWepFlags))
+                    {
+                        _liveStage.SetModdingShowcaseWeapon(modWepId, modWepFlags, interactiveInspection: true);
+                    }
+                    else
+                    {
+                        _liveStage.SetModdingShowcaseWeapon(string.Empty, WeaponAttachmentFlags.None, interactiveInspection: false);
+                    }
+                }
+                else
+                {
+                    _liveStage.ClearModdingShowcaseOverride();
+                    _liveStage.SetModdingSpotlightBoost(false);
+                }
             }
         }
 
@@ -857,6 +914,17 @@ namespace ZSE.Game.Runtime
                 _survivorOrbitTargetYawOffset = 0f;
             }
 
+            if (tab == HubBunkerTab.Modding)
+            {
+                _liveStage?.SetModdingSpotlightBoost(true);
+            }
+            else
+            {
+                _moddingZoomActive = false;
+                _liveStage?.ClearModdingShowcaseOverride();
+                _liveStage?.SetModdingSpotlightBoost(false);
+            }
+
             UpdateTargetCameraPose();
             SyncLiveStage(snapAnimations: false);
         }
@@ -1020,6 +1088,195 @@ namespace ZSE.Game.Runtime
 
             UpdateTargetCameraPose();
             SyncLiveStage(snapAnimations: false);
+        }
+
+        private void HandleModAttachInstanceRequested(HubWeaponTarget target, string modItemId)
+        {
+            if (_app == null) return;
+            WeaponModdingActionResult result = _app.TryAttachModToInstance(target, modItemId);
+            if (result.Succeeded)
+            {
+                EnsureHubUiAudio()?.PlayUiConfirm();
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
+            }
+
+            if (_uiController != null)
+            {
+                _uiController.SetModdingFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+
+            if (_survivorAppearance != null)
+            {
+                _survivorAppearance.ApplyLoadout(_app.SelectedLoadout);
+            }
+
+            SyncLiveStage(snapAnimations: false);
+        }
+
+        private void HandleModDetachInstanceRequested(HubWeaponTarget target, WeaponAttachmentFlags flag)
+        {
+            if (_app == null) return;
+            WeaponModdingActionResult result = _app.TryDetachModFromInstance(target, flag);
+            if (result.Succeeded)
+            {
+                EnsureHubUiAudio()?.PlayUiConfirm();
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
+            }
+
+            if (_uiController != null)
+            {
+                _uiController.SetModdingFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+
+            if (_survivorAppearance != null)
+            {
+                _survivorAppearance.ApplyLoadout(_app.SelectedLoadout);
+            }
+
+            SyncLiveStage(snapAnimations: false);
+        }
+
+        private void HandleModDetachAllInstanceRequested(HubWeaponTarget target)
+        {
+            if (_app == null) return;
+            WeaponModdingActionResult result = _app.TryDetachAllModsFromInstance(target);
+            if (result.Succeeded)
+            {
+                EnsureHubUiAudio()?.PlayUiConfirm();
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
+            }
+
+            if (_uiController != null)
+            {
+                _uiController.SetModdingFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+
+            if (_survivorAppearance != null)
+            {
+                _survivorAppearance.ApplyLoadout(_app.SelectedLoadout);
+            }
+
+            SyncLiveStage(snapAnimations: false);
+        }
+
+        private void HandleWeaponInstanceSelectInSlotRequested(int slotIndex, string stashInstanceId)
+        {
+            if (_app == null) return;
+            WeaponModdingActionResult result = _app.TrySelectWeaponInstanceInSlot(slotIndex, stashInstanceId);
+            if (result.Succeeded)
+            {
+                EnsureHubUiAudio()?.PlayUiConfirm();
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
+            }
+
+            if (_uiController != null)
+            {
+                if (_uiController.ActiveTab == HubBunkerTab.Modding)
+                {
+                    _uiController.SetModdingFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                }
+                else
+                {
+                    _uiController.SetLoadoutModFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                }
+
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+
+            if (_survivorAppearance != null)
+            {
+                _survivorAppearance.ApplyLoadout(_app.SelectedLoadout);
+            }
+
+            UpdateTargetCameraPose();
+            SyncLiveStage(snapAnimations: false);
+        }
+
+        private void HandleTraderSellInstanceRequested(string traderId, string stashInstanceId)
+        {
+            if (_app == null) return;
+            TradeTransactionResult result = _app.TrySellStashInstanceToTrader(traderId, stashInstanceId);
+            if (result.Succeeded)
+            {
+                EnsureHubUiAudio()?.PlayUiConfirm();
+            }
+            else
+            {
+                EnsureHubUiAudio()?.PlayUiError();
+            }
+
+            if (_uiController != null)
+            {
+                _uiController.SetTraderFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+
+            if (result.Succeeded && _liveStage != null)
+            {
+                _liveStage.TriggerTradePulse();
+            }
+        }
+
+        private void HandleModdingSelectionChanged(string weaponId, WeaponAttachmentFlags attachments)
+        {
+            if (_liveStage == null || _uiController == null || _uiController.IsMainMenuVisible || _uiController.ActiveTab != HubBunkerTab.Modding)
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                _liveStage.SetModdingShowcaseWeapon(string.Empty, WeaponAttachmentFlags.None, interactiveInspection: false);
+                return;
+            }
+
+            _liveStage.SetModdingShowcaseWeapon(weaponId, attachments, interactiveInspection: true);
+        }
+
+        private void HandleModdingOrbitDeltaRequested(float yawDelta, float pitchDelta)
+        {
+            _liveStage?.AddModdingWeaponOrbit(yawDelta, pitchDelta);
+        }
+
+        private void HandleModdingOrbitResetRequested()
+        {
+            _liveStage?.ResetModdingWeaponOrbit();
+        }
+
+        private void HandleModdingZoomToggled(bool zoomed)
+        {
+            _moddingZoomActive = zoomed;
+            UpdateTargetCameraPose();
         }
 
         private void HandleToggleTimeOfDayRequested()
@@ -1514,6 +1771,9 @@ namespace ZSE.Game.Runtime
                 case HubBunkerTab.Loadout:
                     _targetPose = _loadoutModFocusActive ? _loadoutModFocusPose : _loadoutSurvivorPose;
                     break;
+                case HubBunkerTab.Modding:
+                    _targetPose = GetModdingWorkbenchPose(_moddingZoomActive);
+                    break;
                 case HubBunkerTab.Bunker:
                     _targetPose = _bunkerCameraFocus switch
                     {
@@ -1553,7 +1813,8 @@ namespace ZSE.Game.Runtime
 
             // Serene exponential glide with gentle micro-breathing on wide establishing shots
             float t = 1f - Mathf.Exp(-Mathf.Max(0.5f, _cameraBlendSpeed) * dt);
-            bool calmStaticShot = _uiController != null && !_uiController.IsMainMenuVisible && _uiController.ActiveTab == HubBunkerTab.Deploy;
+            bool calmStaticShot = _uiController != null && !_uiController.IsMainMenuVisible &&
+                                  (_uiController.ActiveTab == HubBunkerTab.Deploy || _uiController.ActiveTab == HubBunkerTab.Modding);
             float swayAmp = calmStaticShot ? 0.004f : 0.018f;
             Vector3 microSway = new Vector3(
                 Mathf.Sin(_ambienceClock * 0.42f) * swayAmp,

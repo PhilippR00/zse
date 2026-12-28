@@ -1498,6 +1498,26 @@ namespace ZSE.Core.Simulation
             return WeaponModdingService.TryDetachModFromSlot(this, slotIndex, flag, WeaponCatalog);
         }
 
+        public WeaponModdingActionResult TryAttachModToInstance(HubWeaponTarget target, string modItemId)
+        {
+            return WeaponModdingService.TryAttachModToInstance(this, target, modItemId, WeaponCatalog);
+        }
+
+        public WeaponModdingActionResult TryDetachModFromInstance(HubWeaponTarget target, WeaponAttachmentFlags flag)
+        {
+            return WeaponModdingService.TryDetachModFromInstance(this, target, flag, WeaponCatalog);
+        }
+
+        public WeaponModdingActionResult TryDetachAllModsFromInstance(HubWeaponTarget target)
+        {
+            return WeaponModdingService.TryDetachAllModsFromInstance(this, target, WeaponCatalog);
+        }
+
+        public WeaponModdingActionResult TrySelectWeaponInstanceInSlot(int slotIndex, string stashInstanceId)
+        {
+            return WeaponModdingService.TrySelectWeaponInstanceInSlot(this, slotIndex, stashInstanceId, WeaponCatalog);
+        }
+
         public WeaponStatsSnapshot GetSelectedWeaponStatsSnapshot(ActiveWeaponSlot slot)
         {
             PlayerProgressionModifiers mods = ComputeProgressionModifiers();

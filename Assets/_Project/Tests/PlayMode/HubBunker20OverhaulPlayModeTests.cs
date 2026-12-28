@@ -67,8 +67,8 @@ namespace ZSE.Tests.PlayMode
             sceneCtrl.SyncLiveStage(snapAnimations: true);
             yield return null;
 
-            // 1. Verify MainMenu + all 8 Tabs produce 9 DISTINCT camera poses (Position + LookTarget)!
-            var seenCameraPoses = new List<HubBunkerSceneController.CameraPose>(9);
+            // 1. Verify MainMenu + all 9 Tabs produce 10 DISTINCT camera poses (Position + LookTarget)!
+            var seenCameraPoses = new List<HubBunkerSceneController.CameraPose>(10);
             seenCameraPoses.Add(sceneCtrl.TargetCameraPose);
 
             ClickButton(ui.Root.Q<Button>("enter-hub-button"));
@@ -78,6 +78,7 @@ namespace ZSE.Tests.PlayMode
             {
                 "tab-deploy",
                 "tab-loadout",
+                "tab-modding",
                 "tab-bunker",
                 "tab-crew",
                 "tab-traders",
@@ -103,7 +104,7 @@ namespace ZSE.Tests.PlayMode
                 seenCameraPoses.Add(pose);
             }
 
-            Assert.That(seenCameraPoses.Count, Is.EqualTo(9), "Expected 9 distinct camera station poses.");
+            Assert.That(seenCameraPoses.Count, Is.EqualTo(10), "Expected 10 distinct camera station poses (MainMenu + 9 tabs incl. Modding).");
 
             // 2. Verify Bunker Station Sub-Focus Camera Pans (Overview / Workbench / Medbay / Garage)
             ClickButton(ui.Root.Q<Button>("tab-bunker"));

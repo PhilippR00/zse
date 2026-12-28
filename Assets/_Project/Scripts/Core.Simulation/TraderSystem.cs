@@ -1140,5 +1140,166 @@ namespace ZSE.Core.Simulation
                 repLevelAfter: repAfter,
                 messageDe: msg);
         }
+
+        public static TradeTransactionResult TrySellStashInstance(
+            PlayerProfileState profile,
+            string traderId,
+            string stashInstanceId,
+            TraderCatalogConfig tradersConfig,
+            ItemsAndLoadoutsConfig itemsConfig,
+            PlayerProgressionModifiers progressionModifiers = null,
+            WeaponCatalogConfig weaponCatalog = null)
+        {
+            if (profile == null)
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.InvalidProfile,
+                    traderId, string.Empty, 0, 0, 1, 1, "Kein aktives Profil geladen.");
+            }
+
+            TraderCatalogConfig tCfg = tradersConfig ?? TraderCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = itemsConfig ?? ItemsAndLoadoutsConfig.Default();
+            TraderDefinition trader = tCfg.FindById(traderId);
+            if (trader == null)
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.TraderNotFound,
+                    traderId, string.Empty, 0, 0, 1, 1, "Unbekannter Händler.");
+            }
+
+            int repBefore = trader.GetReputationLevel(profile);
+            if (string.IsNullOrWhiteSpace(stashInstanceId))
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.InsufficientItemQuantity,
+                    trader.TraderId, string.Empty, 0, 0, repBefore, repBefore, "Ungültiger Lager-Eintrag.");
+            }
+
+            profile.ReconcileStashGridWithLegacyContainer();
+            GridItemPlacement placement = profile.StashGrid.FindByInstanceId(stashInstanceId.Trim());
+            if (placement == null || placement.Quantity <= 0)
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.InsufficientItemQuantity,
+                    trader.TraderId, string.Empty, 0, 0, repBefore, repBefore, "Gegenstand nicht im Lager gefunden.");
+            }
+
+            if (!iCfg.TryGetItem(placement.ItemId, out ItemDefinition itemDef))
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.ItemNotFound,
+                    trader.TraderId, placement.ItemId, 0, 0, repBefore, repBefore, "Unbekannter Gegenstand.");
+            }
+
+            string targetInstanceId = placement.InstanceId;
+            int quantity = placement.Quantity;
+            int equippedSlot = profile.GetEquippedSlotIndexForStashInstance(targetInstanceId);
+            int totalPayout = ComputeSellTotalCredits(profile, trader.TraderId, itemDef.Id, quantity, tCfg, iCfg, progressionModifiers);
+
+            if (!profile.TryRemoveStashInstance(targetInstanceId, quantity, out GridItemPlacement removed))
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.InsufficientItemQuantity,
+                    trader.TraderId, itemDef.Id, 0, 0, repBefore, repBefore, "Konnte Gegenstand nicht aus Stash entfernen.");
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+            List<string> modIds = removed.Attachments != WeaponAttachmentFlags.None
+                ? catalog.ExpandAttachmentItemIds(removed.Attachments)
+                : new List<string>();
+
+            if (modIds.Count > 0)
+            {
+                var modStacks = new List<ItemStack>(modIds.Count);
+                for (int i = 0; i < modIds.Count; i++)
+                {
+                    modStacks.Add(new ItemStack(modIds[i], 1));
+                }
+
+                if (!profile.StashGrid.CanAutoAddBatch(modStacks, iCfg))
+                {
+                    GridItemPlacement restored = null;
+                    if (!profile.StashGrid.TryPlaceNew(
+                            removed.ItemId,
+                            removed.Quantity,
+                            removed.X,
+                            removed.Y,
+                            removed.IsRotated,
+                            iCfg,
+                            out restored,
+                            removed.Attachments))
+                    {
+                        profile.StashGrid.TryAutoAdd(removed.ItemId, removed.Quantity, iCfg, removed.Attachments);
+                    }
+
+                    profile.Stash.TryAdd(removed.ItemId, removed.Quantity);
+                    if (restored != null && (equippedSlot == 0 || equippedSlot == 1))
+                    {
+                        profile.TrySelectWeaponInstanceInSlot(equippedSlot, restored.InstanceId, catalog, out _);
+                    }
+
+                    return new TradeTransactionResult(false, false, TradeFailureReason.InsufficientStashSpace,
+                        trader.TraderId, itemDef.Id, 0, 0, repBefore, repBefore,
+                        string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Raster für die {0} montierten Mods.", modIds.Count));
+                }
+            }
+
+            if (equippedSlot == 0 || equippedSlot == 1)
+            {
+                profile.ClearSelectedWeaponInSlot(equippedSlot);
+            }
+
+            for (int i = 0; i < modIds.Count; i++)
+            {
+                profile.AddToStash(modIds[i], 1);
+            }
+
+            profile.AddCredits(totalPayout);
+            profile.AddTraderVolume(trader.TraderId, totalPayout);
+            int repAfter = trader.GetReputationLevel(profile);
+
+            string msg = repAfter > repBefore
+                ? string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Verkauft: {0}× {1} (+{2} CR) · RUF-AUFSTIEG STUFE {3} bei {4}!",
+                    quantity,
+                    itemDef.DisplayName,
+                    totalPayout,
+                    repAfter,
+                    trader.DisplayName)
+                : string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Verkauft: {0}× {1} für +{2} CR.",
+                    quantity,
+                    itemDef.DisplayName,
+                    totalPayout);
+
+            if (equippedSlot == 0 || equippedSlot == 1)
+            {
+                msg += modIds.Count > 0
+                    ? string.Format(
+                        CultureInfo.InvariantCulture,
+                        " Aus Slot {0} entfernt ({1} Mod(s) im Stash gesichert).",
+                        equippedSlot + 1,
+                        modIds.Count)
+                    : string.Format(
+                        CultureInfo.InvariantCulture,
+                        " Aus Slot {0} entfernt.",
+                        equippedSlot + 1);
+            }
+            else if (modIds.Count > 0)
+            {
+                msg += string.Format(
+                    CultureInfo.InvariantCulture,
+                    " ({0} montierte Mod(s) im Stash gesichert).",
+                    modIds.Count);
+            }
+
+            return new TradeTransactionResult(
+                succeeded: true,
+                isBuy: false,
+                failureReason: TradeFailureReason.None,
+                traderId: trader.TraderId,
+                itemId: itemDef.Id,
+                quantity: quantity,
+                creditsDelta: totalPayout,
+                repLevelBefore: repBefore,
+                repLevelAfter: repAfter,
+                messageDe: msg);
+        }
     }
 }

@@ -42,37 +42,6 @@ namespace ZSE.Game.Runtime
             bool infected = IsCurrentlyInfected();
             int credits = profile != null ? profile.Credits : 0;
 
-            WeaponStatsSnapshot slot1Stats = slot1Equipped
-                ? (_session != null
-                    ? _session.GetSelectedWeaponStatsSnapshotForSlot(0)
-                    : wCfg.BuildWeaponStatsSnapshot(slot1Id, slot1IsFirearm ? slot1Mods : WeaponAttachmentFlags.None))
-                : default;
-            WeaponStatsSnapshot slot2Stats = slot2Equipped
-                ? (_session != null
-                    ? _session.GetSelectedWeaponStatsSnapshotForSlot(1)
-                    : wCfg.BuildWeaponStatsSnapshot(slot2Id, slot2IsFirearm ? slot2Mods : WeaponAttachmentFlags.None))
-                : default;
-
-            // Choose which firearm slot is active in the modding panel
-            if (slot1IsFirearm && !slot2IsFirearm)
-            {
-                _activeModdingWeaponSlot = 0;
-            }
-            else if (slot2IsFirearm && !slot1IsFirearm)
-            {
-                _activeModdingWeaponSlot = 1;
-            }
-            else if (bothFirearms)
-            {
-                _activeModdingWeaponSlot = (_activeModdingWeaponSlot == 0 || _activeModdingWeaponSlot == 1) ? _activeModdingWeaponSlot : 1;
-            }
-
-            bool anyFirearmEquipped = slot1IsFirearm || slot2IsFirearm;
-            string modFirearmId = _activeModdingWeaponSlot == 0 ? slot1Id : slot2Id;
-            WeaponAttachmentFlags modFirearmAtt = _activeModdingWeaponSlot == 0 ? slot1Mods : slot2Mods;
-            WeaponStatsSnapshot modFirearmStats = _activeModdingWeaponSlot == 0 ? slot1Stats : slot2Stats;
-            bool hasModFirearm = _activeModdingWeaponSlot == 0 ? slot1IsFirearm : slot2IsFirearm;
-
             if (_loadoutSectorPill != null)
             {
                 SectorDefinition sec = (_sectorCatalog ?? SectorCatalogConfig.Default()).FindById(_selectedSectorId);
@@ -155,6 +124,10 @@ namespace ZSE.Game.Runtime
 
             SetVisible(_loadoutFistsAutoBadge, bothFirearms);
 
+            // Slot 1 & Slot 2 compact mod badges + direct MODDEN → jump button (firearms only)
+            RenderLoadoutSlotModdingControls(_loadoutSlot1ModBadges, _loadoutSlot1ModBtn, slot1IsFirearm, slot1Mods);
+            RenderLoadoutSlotModdingControls(_loadoutSlot2ModBadges, _loadoutSlot2ModBtn, slot2IsFirearm, slot2Mods);
+
             if (_loadoutAmmoTitle != null)
             {
                 _loadoutAmmoTitle.text = cfg.GetDisplayName(selectedAmmoId);
@@ -168,28 +141,6 @@ namespace ZSE.Game.Runtime
             if (_ammoCountValue != null)
             {
                 _ammoCountValue.text = _ammoCount.ToString(CultureInfo.InvariantCulture);
-            }
-
-            // Interactive 6-Slot Firearm Modding Panel & Live Stats (switchable between Slot 1 & Slot 2 when 2 firearms equipped!)
-            SetVisible(_loadoutModdingPanel, anyFirearmEquipped);
-            SetVisible(_loadoutModSlotSelector, bothFirearms);
-            if (bothFirearms)
-            {
-                if (_loadoutModSelectSlot1Btn != null)
-                {
-                    _loadoutModSelectSlot1Btn.text = string.Format(CultureInfo.InvariantCulture, "SLOT 1 · {0}", slot1Name);
-                    _loadoutModSelectSlot1Btn.EnableInClassList("filter-pill-active", _activeModdingWeaponSlot == 0);
-                }
-                if (_loadoutModSelectSlot2Btn != null)
-                {
-                    _loadoutModSelectSlot2Btn.text = string.Format(CultureInfo.InvariantCulture, "SLOT 2 · {0}", slot2Name);
-                    _loadoutModSelectSlot2Btn.EnableInClassList("filter-pill-active", _activeModdingWeaponSlot == 1);
-                }
-            }
-
-            if (anyFirearmEquipped && hasModFirearm)
-            {
-                RenderFirearmModdingPanel(modFirearmId, modFirearmAtt, modFirearmStats, true, wCfg, cfg, profile);
             }
 
             string selectedMeleeId = slot1Equipped && !slot1IsFirearm ? slot1Id : (slot2Equipped && !slot2IsFirearm ? slot2Id : string.Empty);
@@ -470,6 +421,20 @@ namespace ZSE.Game.Runtime
                 return true;
             }
 
+            if (srcKind == 1 && !string.IsNullOrWhiteSpace(instanceId))
+            {
+                GridItemPlacement stashPlacement = _session != null && _session.Profile != null && _session.Profile.StashGrid != null
+                    ? _session.Profile.StashGrid.FindByInstanceId(instanceId)
+                    : null;
+                if (stashPlacement == null || stashPlacement.Quantity <= 0 || !string.Equals(stashPlacement.ItemId, weaponDef.WeaponId, StringComparison.Ordinal))
+                {
+                    errorMessageDe = string.Format(CultureInfo.InvariantCulture, "{0} ist nicht im Lager vorhanden.", displayName);
+                    return false;
+                }
+
+                return true;
+            }
+
             if (_session == null || _session.Profile == null || _session.Profile.Stash.GetCount(weaponDef.WeaponId) <= 0)
             {
                 errorMessageDe = string.Format(CultureInfo.InvariantCulture, "{0} ist nicht im Lager vorhanden.", displayName);
@@ -510,10 +475,6 @@ namespace ZSE.Game.Runtime
                 _selectedLoadoutTileId = string.Empty;
                 if (slotIndex == 0) _takeMelee = true;
                 else _takeFirearm = true;
-                if (weaponDef.Slot == ActiveWeaponSlot.Firearm)
-                {
-                    _activeModdingWeaponSlot = slotIndex;
-                }
                 SetLoadoutModFeedback(localMsg, isWarning: false);
                 PersistDualSlotLoadoutChange();
                 Render();
@@ -549,10 +510,6 @@ namespace ZSE.Game.Runtime
             {
                 if (slotIndex == 0) _takeMelee = true;
                 else _takeFirearm = true;
-                if (weaponDef.Slot == ActiveWeaponSlot.Firearm)
-                {
-                    _activeModdingWeaponSlot = slotIndex;
-                }
                 SetLoadoutModFeedback(res.MessageDe, isWarning: false);
                 PersistDualSlotLoadoutChange();
                 Render();
@@ -611,416 +568,24 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void RenderFirearmModdingPanel(
-            string selectedFirearmId,
-            WeaponAttachmentFlags equippedMods,
-            WeaponStatsSnapshot stats,
-            bool hasFirearmInStash,
-            WeaponCatalogConfig weaponCatalog,
-            ItemsAndLoadoutsConfig itemsConfig,
-            PlayerProfileState profile)
+        private static void RenderLoadoutSlotModdingControls(
+            Label badgeLabel,
+            Button modButton,
+            bool isFirearm,
+            WeaponAttachmentFlags attachments)
         {
-            if (_loadoutModdingPanel == null)
+            SetVisible(badgeLabel, isFirearm);
+            SetVisible(modButton, isFirearm);
+            if (!isFirearm)
             {
                 return;
             }
 
-            string firearmName = WeaponUiFormatter.GetWeaponDisplayName(selectedFirearmId, itemsConfig);
-            if (_loadoutModHeaderTitle != null)
+            if (badgeLabel != null)
             {
-                string modesText = WeaponUiFormatter.FormatSupportedFireModesDe(stats.SupportedFireModes);
-                _loadoutModHeaderTitle.text = string.Format(
-                    CultureInfo.InvariantCulture,
-                    "WAFFEN-MODS · {0} · {1}",
-                    firearmName.ToUpperInvariant(),
-                    modesText);
+                badgeLabel.text = WeaponUiFormatter.FormatAttachmentBadgesSummary(attachments);
+                badgeLabel.EnableInClassList("loadout-slot-mod-badges-modded", attachments != WeaponAttachmentFlags.None);
             }
-
-            if (_loadoutModBadgesPill != null)
-            {
-                _loadoutModBadgesPill.text = WeaponUiFormatter.FormatAttachmentBadgesSummary(equippedMods);
-                _loadoutModBadgesPill.RemoveFromClassList("micro-pill-moss");
-                if ((equippedMods & WeaponAttachmentFlags.Suppressor) != 0)
-                {
-                    _loadoutModBadgesPill.AddToClassList("micro-pill-moss");
-                }
-            }
-
-            if (_loadoutStatDamage != null)
-            {
-                _loadoutStatDamage.text = stats.PelletCount > 1
-                    ? string.Format(CultureInfo.InvariantCulture, "{0}×{1}", stats.Damage, stats.PelletCount)
-                    : stats.Damage.ToString(CultureInfo.InvariantCulture);
-            }
-
-            if (_loadoutStatMagazine != null)
-            {
-                _loadoutStatMagazine.text = stats.MagazineCapacity.ToString(CultureInfo.InvariantCulture);
-            }
-
-            if (_loadoutStatReload != null)
-            {
-                _loadoutStatReload.text = string.Format(CultureInfo.InvariantCulture, "{0:0.0} s", stats.ReloadSeconds);
-            }
-
-            if (_loadoutStatNoise != null)
-            {
-                _loadoutStatNoise.text = stats.IsSuppressed
-                    ? string.Format(CultureInfo.InvariantCulture, "{0:0} m [SD]", stats.EffectiveNoiseRadius)
-                    : string.Format(CultureInfo.InvariantCulture, "{0:0} m", stats.EffectiveNoiseRadius);
-                _loadoutStatNoise.RemoveFromClassList("stat-moss");
-                _loadoutStatNoise.RemoveFromClassList("stat-amber");
-                _loadoutStatNoise.AddToClassList(stats.IsSuppressed ? "stat-moss" : "stat-amber");
-            }
-
-            if (_loadoutStatWeight != null)
-            {
-                _loadoutStatWeight.text = string.Format(CultureInfo.InvariantCulture, "{0:0.0} kg", stats.WeightKg);
-            }
-
-            if (_loadoutStatEffRange != null)
-            {
-                _loadoutStatEffRange.text = string.Format(CultureInfo.InvariantCulture, "{0:0} m", stats.EffectiveRangeMeters);
-            }
-
-            if (_loadoutStatMaxRange != null)
-            {
-                _loadoutStatMaxRange.text = string.Format(CultureInfo.InvariantCulture, "{0:0} m", stats.MaxBallisticRangeMeters);
-            }
-
-            if (_loadoutStatVelocity != null)
-            {
-                _loadoutStatVelocity.text = string.Format(CultureInfo.InvariantCulture, "{0:0} m/s", stats.MuzzleVelocityMps);
-            }
-
-            if (_loadoutStatZoom != null)
-            {
-                _loadoutStatZoom.text = string.Format(
-                    CultureInfo.InvariantCulture,
-                    "{0} · {1:0} m",
-                    WeaponUiFormatter.GetZoomLabelDe(stats),
-                    stats.ZeroingRangeMeters);
-                _loadoutStatZoom.EnableInClassList("mod-stat-val-optic", stats.HasScope3x || stats.HasScope6x);
-            }
-
-            if (_loadoutModSlotsGrid == null)
-            {
-                return;
-            }
-
-            _loadoutModSlotsGrid.Clear();
-            weaponCatalog.TryGetWeapon(selectedFirearmId, out WeaponDefinition weaponDef);
-
-            for (int s = (int)WeaponModSlot.Muzzle; s <= (int)WeaponModSlot.Stock; s++)
-            {
-                WeaponModSlot modSlot = (WeaponModSlot)s;
-                AddModSlotCard(_loadoutModSlotsGrid, modSlot, weaponDef, equippedMods, hasFirearmInStash, weaponCatalog, itemsConfig, profile);
-            }
-        }
-
-        private void AddModSlotCard(
-            VisualElement grid,
-            WeaponModSlot modSlot,
-            WeaponDefinition weaponDef,
-            WeaponAttachmentFlags equippedMods,
-            bool hasFirearmInStash,
-            WeaponCatalogConfig weaponCatalog,
-            ItemsAndLoadoutsConfig itemsConfig,
-            PlayerProfileState profile)
-        {
-            WeaponAttachmentFlags mountedFlag = weaponCatalog.GetMountedFlagInSlot(equippedMods, modSlot);
-            bool isMounted = mountedFlag != WeaponAttachmentFlags.None;
-            List<WeaponAttachmentDefinition> slotDefs = weaponCatalog.GetAttachmentsForSlot(modSlot);
-            WeaponAttachmentFlags preferredSlotFlag = WeaponUiFormatter.GetFlagForSlot(modSlot);
-
-            WeaponAttachmentDefinition mountedDef = null;
-            if (isMounted)
-            {
-                weaponCatalog.TryGetAttachmentByFlag(mountedFlag, out mountedDef);
-            }
-
-            var ownedCompatible = new List<WeaponAttachmentDefinition>(slotDefs.Count);
-            WeaponAttachmentDefinition anyCompatibleDef = null;
-            WeaponAttachmentDefinition ownedIncompatibleDef = null;
-
-            for (int i = 0; i < slotDefs.Count; i++)
-            {
-                WeaponAttachmentDefinition candidate = slotDefs[i];
-                bool supported = weaponDef != null && weaponDef.SupportsAttachment(candidate.Flag);
-                int count = profile != null ? profile.Stash.GetCount(candidate.ItemId) : 0;
-
-                if (supported)
-                {
-                    if (anyCompatibleDef == null || candidate.Flag == preferredSlotFlag)
-                    {
-                        anyCompatibleDef = candidate;
-                    }
-
-                    if (candidate.Flag != mountedFlag && count > 0)
-                    {
-                        ownedCompatible.Add(candidate);
-                    }
-                }
-                else if (count > 0)
-                {
-                    bool isPreferredMuzzle = modSlot == WeaponModSlot.Muzzle &&
-                                             string.Equals(candidate.ItemId, "mod_suppressor", StringComparison.Ordinal);
-                    if (ownedIncompatibleDef == null || isPreferredMuzzle || candidate.Flag == preferredSlotFlag)
-                    {
-                        if (ownedIncompatibleDef == null ||
-                            isPreferredMuzzle ||
-                            (modSlot != WeaponModSlot.Muzzle && candidate.Flag == preferredSlotFlag) ||
-                            !string.Equals(ownedIncompatibleDef.ItemId, "mod_suppressor", StringComparison.Ordinal))
-                        {
-                            ownedIncompatibleDef = candidate;
-                        }
-                    }
-                }
-            }
-
-            WeaponAttachmentDefinition primaryTargetDef = null;
-            if (!isMounted && ownedCompatible.Count > 0)
-            {
-                if (modSlot == WeaponModSlot.Muzzle)
-                {
-                    for (int i = 0; i < ownedCompatible.Count; i++)
-                    {
-                        if (string.Equals(ownedCompatible[i].ItemId, "mod_suppressor", StringComparison.Ordinal))
-                        {
-                            primaryTargetDef = ownedCompatible[i];
-                            break;
-                        }
-                    }
-                }
-
-                if (primaryTargetDef == null)
-                {
-                    for (int i = 0; i < ownedCompatible.Count; i++)
-                    {
-                        if (ownedCompatible[i].Flag == preferredSlotFlag)
-                        {
-                            primaryTargetDef = ownedCompatible[i];
-                            break;
-                        }
-                    }
-                }
-
-                if (primaryTargetDef == null)
-                {
-                    primaryTargetDef = ownedCompatible[0];
-                }
-            }
-
-            WeaponAttachmentDefinition displayDef = mountedDef ?? primaryTargetDef ?? ownedIncompatibleDef ?? anyCompatibleDef;
-            WeaponAttachmentFlags displayFlag = isMounted
-                ? mountedFlag
-                : (displayDef != null ? displayDef.Flag : preferredSlotFlag);
-            string displayModItemId = displayDef != null ? displayDef.ItemId : weaponCatalog.GetAttachmentItemId(displayFlag);
-            string displayModName = displayDef != null ? displayDef.DisplayName : itemsConfig.GetDisplayName(displayModItemId);
-            int displayStashCount = profile != null ? profile.Stash.GetCount(displayModItemId) : 0;
-            bool slotHasCompatible = anyCompatibleDef != null;
-
-            var card = new VisualElement();
-            card.name = "mod-slot-card-" + modSlot;
-            card.AddToClassList("mod-slot-card");
-            if (isMounted)
-            {
-                card.AddToClassList("mod-slot-card-mounted");
-            }
-            else if (primaryTargetDef == null && ownedIncompatibleDef != null)
-            {
-                card.AddToClassList("mod-slot-card-incompat");
-            }
-
-            var top = new VisualElement();
-            top.AddToClassList("mod-slot-card-top");
-
-            var icon = new VisualElement();
-            icon.AddToClassList("mod-slot-icon");
-            Texture2D iconTex = ResolveItemIcon(displayModItemId, ItemCategory.WeaponAttachment);
-            if (iconTex != null)
-            {
-                icon.style.backgroundImage = new StyleBackground(iconTex);
-            }
-            else
-            {
-                string shortTag = WeaponUiFormatter.GetAttachmentBadgeTag(displayFlag).Trim('[', ']');
-                var fallback = new Label(string.IsNullOrEmpty(shortTag) ? "MOD" : shortTag);
-                fallback.AddToClassList("mod-slot-icon-fallback");
-                fallback.pickingMode = PickingMode.Ignore;
-                icon.Add(fallback);
-            }
-
-            var textCol = new VisualElement();
-            textCol.AddToClassList("mod-slot-text-col");
-
-            var slotLbl = new Label(string.Format(
-                CultureInfo.InvariantCulture,
-                "{0} {1}",
-                WeaponUiFormatter.GetSlotLabelDe(modSlot),
-                WeaponUiFormatter.GetAttachmentBadgeTag(displayFlag)));
-            slotLbl.AddToClassList("mod-slot-title");
-
-            string stateText;
-            if (isMounted)
-            {
-                stateText = string.Format(CultureInfo.InvariantCulture, "AKTIV · {0}", displayModName);
-            }
-            else if (primaryTargetDef != null)
-            {
-                stateText = string.Format(CultureInfo.InvariantCulture, "{0} (×{1})", displayModName, displayStashCount);
-            }
-            else if (ownedIncompatibleDef != null || !slotHasCompatible)
-            {
-                stateText = "NICHT KOMPATIBEL";
-            }
-            else
-            {
-                stateText = "LEER (0 im Stash)";
-            }
-
-            var stateLbl = new Label(stateText);
-            stateLbl.AddToClassList("mod-slot-state");
-
-            textCol.Add(slotLbl);
-            textCol.Add(stateLbl);
-            top.Add(icon);
-            top.Add(textCol);
-            card.Add(top);
-
-            Button actionBtn;
-            if (isMounted)
-            {
-                WeaponAttachmentFlags capturedFlag = mountedFlag;
-                actionBtn = new Button(() =>
-                {
-                    EmitClickFeedback();
-                    if (_session != null)
-                    {
-                        WeaponModdingActionResult res = _session.TryDetachModFromSlot(_activeModdingWeaponSlot, capturedFlag);
-                        SetLoadoutModFeedback(res.MessageDe, isWarning: !res.Succeeded);
-                        if (res.Succeeded) PersistDualSlotLoadoutChange();
-                        Render();
-                    }
-                    else
-                    {
-                        ModDetachRequested?.Invoke(capturedFlag);
-                    }
-                });
-                actionBtn.text = "ENTFERNEN";
-                actionBtn.AddToClassList("ghost-button");
-                actionBtn.SetEnabled(true);
-            }
-            else if (primaryTargetDef != null)
-            {
-                string capturedModId = primaryTargetDef.ItemId;
-                actionBtn = new Button(() =>
-                {
-                    EmitClickFeedback();
-                    if (_session != null)
-                    {
-                        WeaponModdingActionResult res = _session.TryAttachModToSlot(_activeModdingWeaponSlot, capturedModId);
-                        SetLoadoutModFeedback(res.MessageDe, isWarning: !res.Succeeded);
-                        if (res.Succeeded) PersistDualSlotLoadoutChange();
-                        Render();
-                    }
-                    else
-                    {
-                        ModAttachRequested?.Invoke(capturedModId);
-                    }
-                });
-                actionBtn.text = "MONTIEREN";
-                actionBtn.AddToClassList("secondary-button");
-                actionBtn.AddToClassList("station-upgrade-btn-ready");
-                actionBtn.SetEnabled(hasFirearmInStash);
-            }
-            else if (ownedIncompatibleDef != null)
-            {
-                string capturedModId = ownedIncompatibleDef.ItemId;
-                actionBtn = new Button(() =>
-                {
-                    EmitClickFeedback();
-                    if (_session != null)
-                    {
-                        WeaponModdingActionResult res = _session.TryAttachModToSlot(_activeModdingWeaponSlot, capturedModId);
-                        SetLoadoutModFeedback(res.MessageDe, isWarning: !res.Succeeded);
-                        if (res.Succeeded) PersistDualSlotLoadoutChange();
-                        Render();
-                    }
-                    else
-                    {
-                        ModAttachRequested?.Invoke(capturedModId);
-                    }
-                });
-                actionBtn.text = "INKOMPATIBEL";
-                actionBtn.AddToClassList("secondary-button");
-                actionBtn.AddToClassList("mod-slot-btn-incompat");
-                actionBtn.SetEnabled(hasFirearmInStash);
-            }
-            else if (!slotHasCompatible)
-            {
-                actionBtn = new Button();
-                actionBtn.text = "INKOMPATIBEL";
-                actionBtn.AddToClassList("ghost-button");
-                actionBtn.SetEnabled(false);
-            }
-            else
-            {
-                actionBtn = new Button();
-                actionBtn.text = "NICHT IM STASH";
-                actionBtn.AddToClassList("ghost-button");
-                actionBtn.SetEnabled(false);
-            }
-
-            actionBtn.name = "mod-slot-btn-" + modSlot;
-            actionBtn.AddToClassList("mod-slot-action-btn");
-            card.Add(actionBtn);
-
-            bool showOptionsRow = ownedCompatible.Count > (isMounted ? 0 : 1);
-            if (showOptionsRow)
-            {
-                var optionsRow = new VisualElement();
-                optionsRow.AddToClassList("mod-slot-options-row");
-                for (int i = 0; i < ownedCompatible.Count; i++)
-                {
-                    WeaponAttachmentDefinition altDef = ownedCompatible[i];
-                    string capturedAltId = altDef.ItemId;
-                    int altCount = profile != null ? profile.Stash.GetCount(altDef.ItemId) : 0;
-                    var altBtn = new Button(() =>
-                    {
-                        EmitClickFeedback();
-                        if (_session != null)
-                        {
-                            WeaponModdingActionResult res = _session.TryAttachModToSlot(_activeModdingWeaponSlot, capturedAltId);
-                            SetLoadoutModFeedback(res.MessageDe, isWarning: !res.Succeeded);
-                            if (res.Succeeded) PersistDualSlotLoadoutChange();
-                            Render();
-                        }
-                        else
-                        {
-                            ModAttachRequested?.Invoke(capturedAltId);
-                        }
-                    });
-                    altBtn.name = "mod-slot-opt-" + altDef.ItemId;
-                    altBtn.text = WeaponUiFormatter.GetAttachmentBadgeTag(altDef.Flag);
-                    altBtn.tooltip = string.Format(CultureInfo.InvariantCulture, "{0} (×{1})", altDef.DisplayName, altCount);
-                    altBtn.AddToClassList("mod-slot-option-btn");
-                    if (altDef.Flag == WeaponAttachmentFlags.Suppressor)
-                    {
-                        altBtn.AddToClassList("mod-slot-option-btn-stealth");
-                    }
-                    else if (altDef.Flag == WeaponAttachmentFlags.Scope3x || altDef.Flag == WeaponAttachmentFlags.Scope6x)
-                    {
-                        altBtn.AddToClassList("mod-slot-option-btn-optic");
-                    }
-                    altBtn.SetEnabled(hasFirearmInStash);
-                    optionsRow.Add(altBtn);
-                }
-
-                card.Add(optionsRow);
-            }
-
-            grid.Add(card);
         }
 
         private void RenderStashFilterPills()
@@ -1045,8 +610,8 @@ namespace ZSE.Game.Runtime
 
             _stashList.Clear();
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
-            WeaponCatalogConfig wCfg = _session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default();
             PlayerProfileState profile = _session != null ? _session.Profile : null;
+            profile?.ReconcileStashGridWithLegacyContainer();
             List<ItemStack> allItems = profile != null ? profile.Stash.ToSortedList() : new List<ItemStack>();
             string equippedSlot1Id = _takeMelee && profile != null ? (profile.SelectedSlot1WeaponId ?? string.Empty) : string.Empty;
             string equippedSlot2Id = _takeFirearm && profile != null ? (profile.SelectedSlot2WeaponId ?? string.Empty) : string.Empty;
@@ -1064,9 +629,26 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
+                if (cat == ItemCategory.Firearm && profile != null && profile.StashGrid != null)
+                {
+                    List<GridItemPlacement> firearmInstances = CollectSortedStashPlacementsForItem(profile, stack.ItemId);
+                    if (firearmInstances.Count > 0)
+                    {
+                        bool fitsFirearmSecure = StackTransferRules.FitsSecureContainer(hasDef ? def : null);
+                        for (int f = 0; f < firearmInstances.Count; f++)
+                        {
+                            GridItemPlacement fp = firearmInstances[f];
+                            visibleCount++;
+                            RenderStashFirearmInstanceCard(fp, def, hasDef, profile, fitsFirearmSecure);
+                        }
+
+                        continue;
+                    }
+                }
+
                 visibleCount++;
                 bool isEquippedWeapon =
-                    (cat == ItemCategory.MeleeWeapon || cat == ItemCategory.Firearm) &&
+                    cat == ItemCategory.MeleeWeapon &&
                     ((!string.IsNullOrEmpty(equippedSlot1Id) && string.Equals(stack.ItemId, equippedSlot1Id, StringComparison.Ordinal)) ||
                      (!string.IsNullOrEmpty(equippedSlot2Id) && string.Equals(stack.ItemId, equippedSlot2Id, StringComparison.Ordinal)));
 
@@ -1197,6 +779,159 @@ namespace ZSE.Game.Runtime
             {
                 _loadoutStashSummary.text = string.Format(CultureInfo.InvariantCulture, "{0} POSTEN", allItems.Count);
             }
+        }
+
+        private List<GridItemPlacement> CollectSortedStashPlacementsForItem(PlayerProfileState profile, string itemId)
+        {
+            var result = new List<GridItemPlacement>(2);
+            if (profile == null || profile.StashGrid == null || profile.StashGrid.Placements == null)
+            {
+                return result;
+            }
+
+            IReadOnlyList<GridItemPlacement> placements = profile.StashGrid.Placements;
+            for (int i = 0; i < placements.Count; i++)
+            {
+                GridItemPlacement p = placements[i];
+                if (p != null && p.Quantity > 0 && string.Equals(p.ItemId, itemId, StringComparison.Ordinal))
+                {
+                    result.Add(p);
+                }
+            }
+
+            result.Sort((a, b) =>
+            {
+                int slotA = profile.GetEquippedSlotIndexForStashInstance(a.InstanceId);
+                int slotB = profile.GetEquippedSlotIndexForStashInstance(b.InstanceId);
+                int rankA = slotA == 0 ? 0 : (slotA == 1 ? 1 : 2);
+                int rankB = slotB == 0 ? 0 : (slotB == 1 ? 1 : 2);
+                int rankCmp = rankA.CompareTo(rankB);
+                if (rankCmp != 0) return rankCmp;
+                return string.Compare(a.InstanceId, b.InstanceId, StringComparison.Ordinal);
+            });
+
+            return result;
+        }
+
+        private void RenderStashFirearmInstanceCard(
+            GridItemPlacement placement,
+            ItemDefinition def,
+            bool hasDef,
+            PlayerProfileState profile,
+            bool fitsSecure)
+        {
+            int equippedSlot = profile.GetEquippedSlotIndexForStashInstance(placement.InstanceId);
+            if (equippedSlot == 0 && !_takeMelee) equippedSlot = -1;
+            if (equippedSlot == 1 && !_takeFirearm) equippedSlot = -1;
+            bool isEquipped = equippedSlot == 0 || equippedSlot == 1;
+
+            var card = new VisualElement();
+            card.name = "stash-item-" + placement.ItemId + "-" + placement.InstanceId;
+            card.AddToClassList("stash-item-card");
+            card.AddToClassList("stash-firearm-instance-card");
+            card.AddToClassList(GetStashCategoryClass(placement.ItemId, ItemCategory.Firearm));
+            if (isEquipped)
+            {
+                card.AddToClassList("stash-item-card-equipped");
+            }
+
+            var iconBox = new VisualElement();
+            iconBox.AddToClassList("stash-item-icon");
+            Texture2D iconTex = ResolveItemIcon(placement.ItemId, ItemCategory.Firearm);
+            if (iconTex != null)
+            {
+                iconBox.style.backgroundImage = new StyleBackground(iconTex);
+            }
+            else
+            {
+                var fallback = new Label(GetCategoryShortTag(ItemCategory.Firearm));
+                fallback.AddToClassList("stash-item-icon-fallback");
+                iconBox.Add(fallback);
+            }
+
+            var copy = new VisualElement();
+            copy.AddToClassList("stash-item-copy");
+
+            var nameRow = new VisualElement();
+            nameRow.AddToClassList("stash-item-name-row");
+            var nameLabel = new Label(hasDef ? def.DisplayName : placement.ItemId);
+            nameLabel.AddToClassList("stash-item-name");
+            nameRow.Add(nameLabel);
+
+            if (isEquipped)
+            {
+                var equippedBadge = new Label(equippedSlot == 0 ? "SLOT 1" : "SLOT 2");
+                equippedBadge.name = "stash-equipped-badge-" + placement.InstanceId;
+                equippedBadge.AddToClassList("stash-equipped-badge");
+                nameRow.Add(equippedBadge);
+            }
+
+            copy.Add(nameRow);
+
+            var modBadgesLbl = new Label(WeaponUiFormatter.FormatAttachmentBadgesSummary(placement.Attachments));
+            modBadgesLbl.name = "stash-mod-badges-" + placement.InstanceId;
+            modBadgesLbl.AddToClassList("stash-mod-badges");
+            if (placement.Attachments != WeaponAttachmentFlags.None)
+            {
+                modBadgesLbl.AddToClassList("stash-mod-badges-modded");
+            }
+            copy.Add(modBadgesLbl);
+
+            RegisterItemTooltip(card, placement.ItemId, 1, placement.Attachments);
+
+            string capturedItemId = placement.ItemId;
+            string capturedInstanceId = placement.InstanceId;
+
+            var packActions = new VisualElement();
+            packActions.AddToClassList("stash-pack-actions");
+
+            var modBtn = new Button(() =>
+            {
+                EmitClickFeedback();
+                OpenModdingForWeapon(HubWeaponTarget.ForStash(capturedInstanceId));
+            });
+            modBtn.name = "stash-mod-btn-" + placement.InstanceId;
+            modBtn.text = "MODDEN →";
+            modBtn.AddToClassList("stash-pack-btn");
+            modBtn.AddToClassList("stash-mod-btn");
+            packActions.Add(modBtn);
+
+            var btnBp = new Button(() =>
+            {
+                EmitClickFeedback();
+                PackStashInstanceToLoadoutRequested?.Invoke(capturedInstanceId, false, 1, null, null, null);
+            });
+            btnBp.name = "stash-pack-bp-" + placement.InstanceId;
+            btnBp.text = "→ BP";
+            btnBp.AddToClassList("stash-pack-btn");
+            packActions.Add(btnBp);
+
+            if (fitsSecure)
+            {
+                var btnSec = new Button(() =>
+                {
+                    EmitClickFeedback();
+                    PackStashInstanceToLoadoutRequested?.Invoke(capturedInstanceId, true, 1, null, null, null);
+                });
+                btnSec.name = "stash-pack-sec-" + placement.InstanceId;
+                btnSec.text = "→ SEC";
+                btnSec.AddToClassList("stash-pack-btn");
+                btnSec.AddToClassList("stash-pack-btn-sec");
+                packActions.Add(btnSec);
+            }
+
+            card.Add(iconBox);
+            card.Add(copy);
+            card.Add(packActions);
+
+            card.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.button != 0) return;
+                if (evt.target is Button) return;
+                BeginHubItemDrag(evt, sourceKind: 1, itemId: capturedItemId, instanceId: capturedInstanceId, quantity: 1, splitMode: false);
+            });
+
+            _stashList.Add(card);
         }
 
         /// <summary>
@@ -1805,6 +1540,10 @@ namespace ZSE.Game.Runtime
                     {
                         EquipWeaponFromLoadoutGrid(ActiveWeaponSlot.Melee, instId, srcKind == 3, meleeDef);
                     }
+                    else if (srcKind == 1 && !string.IsNullOrWhiteSpace(instId))
+                    {
+                        ExecuteEquipWeaponInstanceInSlot(0, instId, fromModdingTab: false);
+                    }
                     else
                     {
                         EquipWeaponInSlot(ActiveWeaponSlot.Melee, meleeDef);
@@ -1830,6 +1569,10 @@ namespace ZSE.Game.Runtime
                     if (srcKind == 2 || srcKind == 3)
                     {
                         EquipWeaponFromLoadoutGrid(ActiveWeaponSlot.Firearm, instId, srcKind == 3, firearmDef);
+                    }
+                    else if (srcKind == 1 && !string.IsNullOrWhiteSpace(instId))
+                    {
+                        ExecuteEquipWeaponInstanceInSlot(1, instId, fromModdingTab: false);
                     }
                     else
                     {

@@ -97,12 +97,28 @@ namespace ZSE.Game.Runtime
         private readonly List<TacticalMapRoutePlanner.RouteDashSegment> _routeDashSegmentsBuffer = new List<TacticalMapRoutePlanner.RouteDashSegment>(96);
         private ParticleSystem _craftSparkPs;
 
+        private Transform _benchInspectionPivot;
         private GameObject _benchWeaponInstance;
         private string _benchWeaponId = string.Empty;
         private WeaponAttachmentFlags _benchWeaponMods = WeaponAttachmentFlags.None;
+        private bool _benchWeaponPlacedForInspection;
         private readonly List<GameObject> _benchModInstances = new List<GameObject>(4);
         private readonly List<GameObject> _armoryWeaponInstances = new List<GameObject>(4);
         private string _armorySignature = string.Empty;
+
+        // Modding showcase & interactive inspection state
+        private bool _hasModdingOverride;
+        private string _moddingOverrideWeaponId = string.Empty;
+        private WeaponAttachmentFlags _moddingOverrideMods = WeaponAttachmentFlags.None;
+        private bool _moddingInteractiveInspection;
+        private bool _moddingSpotlightBoost;
+        private float _moddingOrbitTargetYaw;
+        private float _moddingOrbitTargetPitch;
+        private float _moddingOrbitCurrentYaw;
+        private float _moddingOrbitCurrentPitch;
+        private float _workbenchSpotlightBoostBlend;
+        private LoadoutSelection _lastAppliedLoadout;
+        private bool _hasLastAppliedLoadout;
 
         // Runtime animation state
         private bool _resolved;
@@ -143,6 +159,12 @@ namespace ZSE.Game.Runtime
         public int ActiveCoopSlots { get; private set; } = 1;
         public string ShowcaseWorkbenchWeaponId => _benchWeaponId;
         public WeaponAttachmentFlags ShowcaseWorkbenchMods => _benchWeaponMods;
+        public Transform WorkbenchWeaponAnchor => _workbenchWeaponAnchor;
+        public bool IsModdingInteractiveInspectionActive => _moddingInteractiveInspection;
+        public float ModdingOrbitYaw => _moddingOrbitCurrentYaw;
+        public float ModdingOrbitPitch => _moddingOrbitCurrentPitch;
+        public float ModdingOrbitTargetYaw => _moddingOrbitTargetYaw;
+        public float ModdingOrbitTargetPitch => _moddingOrbitTargetPitch;
         public float GarageShutterOpenRatio => 1f - Mathf.Clamp01((_shutterCurrentScaleY - 0.10f) / 0.90f);
         public bool IsGarageVehicleVisible => _garageVehicleInstance != null && _garageVehicleInstance.activeSelf;
         public bool HasMapTableAnchors => _mapAnchorTL != null && _mapAnchorTR != null && _mapAnchorBL != null && _mapAnchorBR != null;
@@ -162,6 +184,7 @@ namespace ZSE.Game.Runtime
 
             AnimateGarageShutter(dt);
             AnimateRadioNeedleAndLights(dt);
+            AnimateModdingInspection(dt);
             AnimateMapSelectionHalo();
             AnimateStationAmbiences();
         }
@@ -325,6 +348,8 @@ namespace ZSE.Game.Runtime
             AppliedInfectedInHub = infected;
 
             // 1. Workbench Tiers + Hero Weapon Showcase + Armory Rack
+            _lastAppliedLoadout = loadout;
+            _hasLastAppliedLoadout = true;
             SetActiveSafe(_workbenchLv1, wbLv >= 1);
             SetActiveSafe(_workbenchLv2, wbLv >= 2);
             SetActiveSafe(_workbenchLv3, wbLv >= 3);
@@ -806,10 +831,88 @@ namespace ZSE.Game.Runtime
 
         public GameObject WorkbenchWeaponInstance => _benchWeaponInstance;
 
+        public void SetModdingShowcaseWeapon(string weaponId, WeaponAttachmentFlags attachments, bool interactiveInspection)
+        {
+            ResolveHierarchyIfNeeded();
+
+            _hasModdingOverride = true;
+            _moddingInteractiveInspection = interactiveInspection;
+
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                _moddingOverrideWeaponId = string.Empty;
+                _moddingOverrideMods = WeaponAttachmentFlags.None;
+                ClearWorkbenchWeapon();
+                return;
+            }
+
+            _moddingOverrideWeaponId = weaponId.Trim();
+            _moddingOverrideMods = attachments;
+
+            if (_workbenchWeaponAnchor == null)
+            {
+                return;
+            }
+
+            ApplyWorkbenchShowcase(_moddingOverrideWeaponId, _moddingOverrideMods, _moddingInteractiveInspection);
+        }
+
+        public void ClearModdingShowcaseOverride()
+        {
+            _hasModdingOverride = false;
+            _moddingOverrideWeaponId = string.Empty;
+            _moddingOverrideMods = WeaponAttachmentFlags.None;
+            _moddingInteractiveInspection = false;
+            _moddingSpotlightBoost = false;
+            _moddingOrbitTargetYaw = 0f;
+            _moddingOrbitTargetPitch = 0f;
+            _moddingOrbitCurrentYaw = 0f;
+            _moddingOrbitCurrentPitch = 0f;
+            ApplyInspectionPivotRotation();
+
+            if (_hasLastAppliedLoadout)
+            {
+                UpdateWorkbenchHeroWeapon(_lastAppliedLoadout);
+            }
+            else if (_benchWeaponInstance != null && _workbenchWeaponAnchor != null)
+            {
+                PositionWorkbenchWeapon(_benchWeaponInstance, _benchWeaponId, interactiveInspection: false);
+            }
+        }
+
+        public void AddModdingWeaponOrbit(float yawDeltaDegrees, float pitchDeltaDegrees)
+        {
+            _moddingOrbitTargetYaw += yawDeltaDegrees;
+            _moddingOrbitTargetPitch = Mathf.Clamp(_moddingOrbitTargetPitch + pitchDeltaDegrees, -35f, 35f);
+        }
+
+        public void ResetModdingWeaponOrbit()
+        {
+            _moddingOrbitTargetYaw = 0f;
+            _moddingOrbitTargetPitch = 0f;
+        }
+
+        public void SetModdingSpotlightBoost(bool active)
+        {
+            _moddingSpotlightBoost = active;
+        }
+
         private void UpdateWorkbenchHeroWeapon(LoadoutSelection loadout)
         {
             if (_workbenchWeaponAnchor == null)
             {
+                return;
+            }
+
+            if (_hasModdingOverride)
+            {
+                if (string.IsNullOrWhiteSpace(_moddingOverrideWeaponId))
+                {
+                    ClearWorkbenchWeapon();
+                    return;
+                }
+
+                ApplyWorkbenchShowcase(_moddingOverrideWeaponId, _moddingOverrideMods, _moddingInteractiveInspection);
                 return;
             }
 
@@ -818,10 +921,25 @@ namespace ZSE.Game.Runtime
                 : (!string.IsNullOrWhiteSpace(loadout.MeleeWeaponId) ? loadout.MeleeWeaponId.Trim() : "gun_pistol_9mm");
             WeaponAttachmentFlags targetMods = loadout.TakeFirearm ? loadout.FirearmAttachments : WeaponAttachmentFlags.None;
 
+            ApplyWorkbenchShowcase(targetWeaponId, targetMods, interactiveInspection: false);
+        }
+
+        private void ApplyWorkbenchShowcase(string targetWeaponId, WeaponAttachmentFlags targetMods, bool interactiveInspection)
+        {
+            if (_workbenchWeaponAnchor == null)
+            {
+                return;
+            }
+
             if (_benchWeaponInstance != null &&
                 string.Equals(_benchWeaponId, targetWeaponId, StringComparison.Ordinal) &&
                 _benchWeaponMods == targetMods)
             {
+                if (_benchWeaponPlacedForInspection != interactiveInspection)
+                {
+                    PositionWorkbenchWeapon(_benchWeaponInstance, targetWeaponId, interactiveInspection);
+                }
+
                 return;
             }
 
@@ -829,8 +947,6 @@ namespace ZSE.Game.Runtime
 
             // Always use the clean armless WP_*_World prefab via data-driven WeaponVisualCatalog
             WeaponVisualCatalog visualCatalog = WeaponVisualCatalog.Shared;
-            visualCatalog.TryGetWeapon(targetWeaponId, out WeaponVisualEntry visualEntry);
-
             string worldPath = visualCatalog.GetWorldResourcePath(targetWeaponId);
             GameObject prefab = !string.IsNullOrEmpty(worldPath) ? Resources.Load<GameObject>(worldPath) : null;
             if (prefab == null)
@@ -847,12 +963,6 @@ namespace ZSE.Game.Runtime
             _benchWeaponInstance = Instantiate(prefab, _workbenchWeaponAnchor, worldPositionStays: false);
             _benchWeaponInstance.name = $"WorkbenchShowcase_{targetWeaponId}";
             StripNonVisualComponents(_benchWeaponInstance);
-
-            float scale = visualEntry != null ? visualEntry.WorkbenchScale : 1.0f;
-            Vector3 benchEuler = visualEntry != null ? visualEntry.WorkbenchEuler : new Vector3(0f, 8f, 90f);
-            _benchWeaponInstance.transform.localScale = Vector3.one * scale;
-            _benchWeaponInstance.transform.localPosition = Vector3.zero;
-            _benchWeaponInstance.transform.localRotation = Quaternion.Euler(benchEuler);
 
             _benchWeaponId = targetWeaponId;
             _benchWeaponMods = targetMods;
@@ -883,7 +993,129 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            SeatInstanceFlushOnWorkbenchMat(_benchWeaponInstance, _workbenchWeaponAnchor.position);
+            PositionWorkbenchWeapon(_benchWeaponInstance, targetWeaponId, interactiveInspection);
+        }
+
+        private Transform EnsureBenchInspectionPivot()
+        {
+            if (_workbenchWeaponAnchor == null)
+            {
+                return null;
+            }
+
+            if (_benchInspectionPivot == null)
+            {
+                Transform existing = _workbenchWeaponAnchor.Find("Workbench_InspectionPivot");
+                if (existing != null)
+                {
+                    _benchInspectionPivot = existing;
+                }
+                else
+                {
+                    var pivotGo = new GameObject("Workbench_InspectionPivot");
+                    pivotGo.transform.SetParent(_workbenchWeaponAnchor, worldPositionStays: false);
+                    _benchInspectionPivot = pivotGo.transform;
+                }
+            }
+
+            _benchInspectionPivot.localPosition = new Vector3(0f, 0.17f, 0f);
+            return _benchInspectionPivot;
+        }
+
+        private void PositionWorkbenchWeapon(GameObject instance, string weaponId, bool interactiveInspection)
+        {
+            if (instance == null || _workbenchWeaponAnchor == null)
+            {
+                return;
+            }
+
+            WeaponVisualCatalog.Shared.TryGetWeapon(weaponId, out WeaponVisualEntry visualEntry);
+            float baseScale = visualEntry != null ? visualEntry.WorkbenchScale : 1.0f;
+
+            if (interactiveInspection)
+            {
+                Transform pivot = EnsureBenchInspectionPivot();
+                Quaternion savedPivotRot = pivot.localRotation;
+                pivot.localRotation = Quaternion.identity;
+
+                instance.transform.SetParent(pivot, worldPositionStays: false);
+                instance.transform.localScale = Vector3.one * baseScale;
+                instance.transform.localPosition = Vector3.zero;
+                instance.transform.localRotation = Quaternion.Euler(0f, 168f, 0f);
+
+                SeatInstanceCenteredOnInspectionPivot(instance, pivot);
+                pivot.localRotation = savedPivotRot;
+                _benchWeaponPlacedForInspection = true;
+            }
+            else
+            {
+                if (_benchInspectionPivot != null)
+                {
+                    _benchInspectionPivot.localRotation = Quaternion.identity;
+                }
+
+                Vector3 benchEuler = visualEntry != null ? visualEntry.WorkbenchEuler : new Vector3(0f, 8f, 90f);
+                instance.transform.SetParent(_workbenchWeaponAnchor, worldPositionStays: false);
+                instance.transform.localScale = Vector3.one * baseScale;
+                instance.transform.localPosition = Vector3.zero;
+                instance.transform.localRotation = Quaternion.Euler(benchEuler);
+
+                SeatInstanceFlushOnWorkbenchMat(instance, _workbenchWeaponAnchor.position);
+                _benchWeaponPlacedForInspection = false;
+            }
+        }
+
+        private static void SeatInstanceCenteredOnInspectionPivot(GameObject instance, Transform pivot)
+        {
+            if (instance == null || pivot == null)
+            {
+                return;
+            }
+
+            Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(includeInactive: false);
+            if (!TryComputeCombinedBounds(renderers, out Bounds combined))
+            {
+                return;
+            }
+
+            const float maxInspectionSpan = 0.88f;
+            float maxSpan = Mathf.Max(combined.size.x, combined.size.y, combined.size.z);
+            if (maxSpan > maxInspectionSpan)
+            {
+                instance.transform.localScale *= maxInspectionSpan / Mathf.Max(0.001f, maxSpan);
+                if (!TryComputeCombinedBounds(renderers, out combined))
+                {
+                    return;
+                }
+            }
+
+            instance.transform.position += (pivot.position - combined.center);
+        }
+
+        private static bool TryComputeCombinedBounds(Renderer[] renderers, out Bounds combined)
+        {
+            combined = default;
+            if (renderers == null)
+            {
+                return false;
+            }
+
+            bool hasBounds = false;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null || !renderers[i].enabled) continue;
+                if (!hasBounds)
+                {
+                    combined = renderers[i].bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    combined.Encapsulate(renderers[i].bounds);
+                }
+            }
+
+            return hasBounds;
         }
 
         public void SetWorkbenchWeaponWearAndDirt(float wearAmount01, float dirtAmount01)
@@ -1001,6 +1233,7 @@ namespace ZSE.Game.Runtime
             }
             _benchWeaponId = string.Empty;
             _benchWeaponMods = WeaponAttachmentFlags.None;
+            _benchWeaponPlacedForInspection = false;
         }
 
         private void UpdateArmoryWeaponRack(PlayerProfileState profile)
@@ -1266,6 +1499,35 @@ namespace ZSE.Game.Runtime
             _radioNeedle.localPosition = _radioNeedleBaseLocalPos + viewerRightAxis * _radioNeedleCurrentOffset;
         }
 
+        private void AnimateModdingInspection(float dt)
+        {
+            if (_moddingInteractiveInspection ||
+                Mathf.Abs(_moddingOrbitCurrentYaw - _moddingOrbitTargetYaw) > 0.001f ||
+                Mathf.Abs(_moddingOrbitCurrentPitch - _moddingOrbitTargetPitch) > 0.001f)
+            {
+                float t = 1f - Mathf.Exp(-9f * dt);
+                _moddingOrbitCurrentYaw = Mathf.Lerp(_moddingOrbitCurrentYaw, _moddingOrbitTargetYaw, t);
+                _moddingOrbitCurrentPitch = Mathf.Lerp(_moddingOrbitCurrentPitch, _moddingOrbitTargetPitch, t);
+                ApplyInspectionPivotRotation();
+            }
+
+            float targetBoost = _moddingSpotlightBoost ? 1f : 0f;
+            float spotT = 1f - Mathf.Exp(-6f * dt);
+            _workbenchSpotlightBoostBlend = Mathf.Lerp(_workbenchSpotlightBoostBlend, targetBoost, spotT);
+        }
+
+        private void ApplyInspectionPivotRotation()
+        {
+            if (_benchInspectionPivot == null)
+            {
+                return;
+            }
+
+            _benchInspectionPivot.localRotation =
+                Quaternion.AngleAxis(_moddingOrbitCurrentYaw, Vector3.up) *
+                Quaternion.AngleAxis(_moddingOrbitCurrentPitch, Vector3.forward);
+        }
+
         private void AnimateMapSelectionHalo()
         {
             if (_selectedSectorHalo == null) return;
@@ -1278,8 +1540,9 @@ namespace ZSE.Game.Runtime
             if (_workbenchSpotLight != null)
             {
                 float hum = 0.96f + 0.04f * Mathf.PerlinNoise(_clock * 2.4f, 0.3f);
+                float baseIntensity = Mathf.Lerp(15.5f, 16.5f, _workbenchSpotlightBoostBlend);
                 float boost = _craftFlashTimer > 0f ? (1f + _craftFlashTimer * 1.4f) : 1f;
-                _workbenchSpotLight.intensity = 15.5f * hum * boost;
+                _workbenchSpotLight.intensity = baseIntensity * hum * boost;
             }
 
             if (_medbayAccentLight != null)

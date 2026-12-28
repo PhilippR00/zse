@@ -328,8 +328,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding-left: 18px;
-    padding-right: 18px;
+    padding-left: 12px;
+    padding-right: 12px;
     background-color: var(--zse-bar-bg);
     border-bottom-width: 1px;
     border-bottom-color: var(--zse-hairline-strong);
@@ -342,9 +342,9 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .hub-emblem {
-    width: 44px;
-    height: 44px;
-    margin-right: 10px;
+    width: 38px;
+    height: 38px;
+    margin-right: 8px;
     background-color: transparent;
     border-width: 0;
     justify-content: center;
@@ -362,34 +362,41 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .topbar-profile-copy {
     flex-direction: column;
-    margin-right: 12px;
+    margin-right: 8px;
+    max-width: 178px;
 }
 
 .topbar-profile-name {
     color: var(--zse-text-primary);
-    font-size: 14px;
+    font-size: 13px;
     -unity-font-style: bold;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .topbar-profile-sub {
     color: var(--zse-text-muted);
-    font-size: 10px;
-    letter-spacing: 1px;
+    font-size: 9px;
+    letter-spacing: 0.8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .topbar-profile-btn {
     height: 28px;
-    padding-left: 10px;
-    padding-right: 10px;
+    padding-left: 8px;
+    padding-right: 8px;
 }
 
 .hub-nav-strip {
     flex-direction: row;
     align-items: stretch;
     height: 100%;
-    margin-left: 10px;
-    margin-right: 10px;
+    margin-left: 6px;
+    margin-right: 6px;
     flex-shrink: 0;
 }
 
@@ -399,7 +406,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-direction: row;
     align-items: stretch;
     flex-shrink: 0;
-    margin: 0 2px 0 0;
+    margin: 0 1px 0 0;
 }
 
 .nav-tab-wrap-last { margin-right: 0; }
@@ -408,14 +415,14 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .nav-tab {
     height: 100%;
-    padding-left: 13px;
-    padding-right: 13px;
-    margin: 0 2px 0 0;
+    padding-left: 9px;
+    padding-right: 9px;
+    margin: 0 1px 0 0;
     background-color: transparent;
     color: var(--zse-text-secondary);
-    font-size: 12px;
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1.2px;
+    letter-spacing: 0.85px;
     white-space: nowrap;
     border-width: 0 0 3px;
     border-bottom-color: transparent;
@@ -467,13 +474,13 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .infection-pill:hover { background-color: var(--zse-red-hover); }
 
 .resource-badge {
-    padding: 6px 10px;
-    margin-right: 6px;
+    padding: 5px 8px;
+    margin-right: 4px;
     background-color: var(--zse-card-bg);
     color: var(--zse-text-primary);
-    font-size: 12px;
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.9px;
+    letter-spacing: 0.6px;
     border-width: 1px 1px 1px 3px;
     border-top-color: var(--zse-hairline);
     border-right-color: var(--zse-hairline);
@@ -493,10 +500,10 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .resource-badge-last { margin-right: 0; }
 
 .topbar-options-btn {
-    height: 30px;
-    padding-left: 11px;
-    padding-right: 11px;
-    margin-left: 8px;
+    height: 28px;
+    padding-left: 9px;
+    padding-right: 9px;
+    margin-left: 6px;
     flex-shrink: 0;
 }
 
@@ -6653,4 +6660,583 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-shrink: 0;
     height: 42px;
     font-size: 15px;
+}
+
+/* ============================================================================
+   MODDING TAB (3-Column Workbench & Unstacked Firearm Cards)
+   ============================================================================ */
+
+.loadout-slot-mod-badges {
+    color: var(--zse-text-muted);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.5px;
+    margin-top: 1px;
+}
+
+.loadout-slot-mod-badges-modded {
+    color: var(--zse-moss-pale);
+}
+
+.loadout-slot-mod-btn {
+    height: 22px;
+    padding-left: 7px;
+    padding-right: 7px;
+    margin-right: 6px;
+    font-size: 9px;
+    letter-spacing: 0.6px;
+    border-color: var(--zse-amber-border);
+    color: var(--zse-amber);
+    background-color: var(--zse-amber-08);
+    flex-shrink: 0;
+}
+
+.loadout-slot-mod-btn:hover {
+    background-color: var(--zse-amber-wash);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber-highlight);
+}
+
+.stash-mod-badges {
+    color: var(--zse-text-muted);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.5px;
+    margin-top: 2px;
+}
+
+.stash-mod-badges-modded {
+    color: var(--zse-moss-pale);
+}
+
+.stash-mod-btn {
+    border-color: var(--zse-amber-border);
+    color: var(--zse-amber);
+    background-color: var(--zse-amber-08);
+    margin-right: 3px;
+}
+
+.stash-mod-btn:hover {
+    background-color: var(--zse-amber-wash);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber-highlight);
+}
+
+.trade-sell-inst-btn {
+    min-width: 132px;
+}
+
+.view-modding {
+    flex-direction: row;
+    padding: 12px 16px;
+    background-color: transparent;
+}
+
+.modding-col-left {
+    width: 27%;
+    flex-shrink: 0;
+    flex-direction: column;
+    background-color: var(--zse-surface-glass);
+    min-height: 0;
+}
+
+.modding-col-center {
+    width: 42%;
+    flex-shrink: 0;
+    flex-direction: column;
+    justify-content: space-between;
+    padding-left: 12px;
+    padding-right: 12px;
+    background-color: transparent;
+    min-height: 0;
+}
+
+.modding-col-right {
+    width: 31%;
+    flex-shrink: 0;
+    flex-direction: column;
+    background-color: var(--zse-surface-glass);
+    min-height: 0;
+}
+
+.modding-weapon-scroll {
+    flex-grow: 1;
+    min-height: 0;
+}
+
+.modding-weapon-list {
+    flex-direction: column;
+    padding-right: 4px;
+}
+
+.modding-weapon-card {
+    flex-direction: row;
+    align-items: center;
+    background-color: var(--zse-card-bg);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-sm);
+    padding: 7px 9px;
+    margin-bottom: 6px;
+    margin-left: 0;
+    margin-right: 0;
+    -unity-text-align: middle-left;
+}
+
+.modding-weapon-card:hover {
+    background-color: var(--zse-card-hover);
+    border-color: var(--zse-border-strong);
+}
+
+.modding-weapon-card-equipped {
+    border-left-color: var(--zse-moss-bright);
+}
+
+.modding-weapon-card-selected {
+    background-color: var(--zse-amber-16);
+    border-top-color: var(--zse-amber-border);
+    border-right-color: var(--zse-amber-border);
+    border-bottom-color: var(--zse-amber-border);
+    border-left-color: var(--zse-amber);
+}
+
+.modding-weapon-card-icon {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    margin-right: 10px;
+    background-color: var(--zse-overlay-88);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.modding-weapon-card-copy {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    flex-direction: column;
+}
+
+.modding-weapon-card-top {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.modding-weapon-card-name {
+    color: var(--zse-text-primary);
+    font-size: 13px;
+    -unity-font-style: bold;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-right: 6px;
+}
+
+.modding-weapon-card-meta {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 3px;
+}
+
+.modding-caliber-tag {
+    color: var(--zse-amber);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+    margin-right: 8px;
+}
+
+.modding-loc-badge {
+    padding: 2px 5px;
+    border-radius: var(--zse-radius-xs);
+    border-width: 1px;
+    font-size: 8px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+    flex-shrink: 0;
+}
+
+.modding-loc-badge-slot1 {
+    background-color: var(--zse-moss);
+    border-color: var(--zse-moss-bright);
+    color: var(--zse-moss-pale);
+}
+
+.modding-loc-badge-slot2 {
+    background-color: var(--zse-amber-wash-strong);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber-highlight);
+}
+
+.modding-loc-badge-stash {
+    background-color: var(--zse-surface-track);
+    border-color: var(--zse-hairline-strong);
+    color: var(--zse-text-secondary);
+}
+
+.modding-loc-badge-pack {
+    background-color: var(--zse-info-wash);
+    border-color: var(--zse-info-border);
+    color: var(--zse-info-text);
+}
+
+.modding-loc-badge-secure {
+    background-color: var(--zse-moss-wash);
+    border-color: var(--zse-moss-border);
+    color: var(--zse-moss-pale);
+}
+
+.modding-empty-state {
+    padding: 18px 12px;
+    background-color: var(--zse-overlay-60);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+    align-items: center;
+    margin-top: 10px;
+}
+
+.modding-empty-title {
+    color: var(--zse-text-primary);
+    font-size: 13px;
+    -unity-font-style: bold;
+}
+
+.modding-empty-desc {
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+    margin-top: 4px;
+    margin-bottom: 10px;
+}
+
+.modding-empty-actions {
+    flex-direction: row;
+    align-items: center;
+}
+
+.modding-empty-btn {
+    height: 30px;
+    margin-right: 6px;
+    font-size: 10px;
+}
+
+.modding-empty-btn-last {
+    margin-right: 0;
+}
+
+.modding-slot-actions-footer {
+    flex-shrink: 0;
+    padding-top: 10px;
+    margin-top: 8px;
+    border-top-width: 1px;
+    border-top-color: var(--zse-hairline);
+}
+
+.modding-selected-location-label {
+    color: var(--zse-text-secondary);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 0.7px;
+    white-space: normal;
+    margin-bottom: 6px;
+}
+
+.modding-equip-btns-row {
+    flex-direction: row;
+}
+
+.modding-equip-btn {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 32px;
+    font-size: 10px;
+    letter-spacing: 0.8px;
+    margin-right: 6px;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+.modding-equip-btn-last {
+    margin-right: 0;
+}
+
+.modding-slot-action-equipped {
+    border-color: var(--zse-red-border);
+    background-color: var(--zse-red-wash);
+    color: var(--zse-red-pale);
+}
+
+.modding-stage-window {
+    flex-grow: 1;
+    background-color: transparent;
+    min-height: 160px;
+}
+
+.modding-orbit-controls {
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.modding-orbit-controls .stage-focus-pill {
+    background-color: var(--zse-bar-bg);
+    border-color: var(--zse-border-default);
+}
+
+.modding-orbit-controls .stage-focus-pill-active {
+    background-color: var(--zse-bar-bg);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber);
+}
+
+.modding-stats-panel {
+    flex-shrink: 0;
+    padding: 8px 10px;
+    background-color: var(--zse-surface-glass);
+}
+
+.modding-stats-row {
+    flex-direction: row;
+    align-items: stretch;
+    margin-bottom: 5px;
+}
+
+.modding-stats-row-last {
+    margin-bottom: 0;
+}
+
+.mod-stat-delta-better {
+    color: var(--zse-moss-bright);
+}
+
+.mod-stat-delta-worse {
+    color: var(--zse-red-soft);
+}
+
+.modding-detail-header {
+    align-items: center;
+}
+
+.modding-strip-all-btn {
+    height: 24px;
+    padding-left: 8px;
+    padding-right: 8px;
+    margin-left: 6px;
+    font-size: 9px;
+    letter-spacing: 0.6px;
+    border-color: var(--zse-red-border);
+    color: var(--zse-red-pale);
+    background-color: var(--zse-red-wash);
+    flex-shrink: 0;
+}
+
+.modding-strip-all-btn:hover {
+    background-color: var(--zse-red-wash-strong);
+    border-color: var(--zse-red);
+    color: var(--zse-red-text);
+}
+
+.modding-slots-scroll {
+    flex-grow: 1;
+    min-height: 0;
+}
+
+.modding-slots-list {
+    flex-direction: column;
+    padding-right: 4px;
+}
+
+.modding-slot-card {
+    background-color: var(--zse-card-bg);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-sm);
+    padding: 7px 9px;
+    margin-bottom: 7px;
+}
+
+.modding-slot-card-mounted {
+    border-left-color: var(--zse-moss-bright);
+    background-color: var(--zse-moss-12);
+}
+
+.modding-slot-card-unsupported {
+    background-color: var(--zse-bg-backdrop-soft);
+    border-left-color: var(--zse-hairline);
+    opacity: 0.58;
+    padding: 5px 9px;
+}
+
+.modding-slot-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.modding-slot-card-unsupported .modding-slot-header {
+    margin-bottom: 0;
+}
+
+.modding-slot-header-title {
+    color: var(--zse-amber);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+}
+
+.modding-slot-unsupported-text {
+    color: var(--zse-text-muted);
+    font-size: 10px;
+    -unity-font-style: italic;
+}
+
+.modding-slot-status-pill {
+    padding: 1px 5px;
+    border-radius: var(--zse-radius-xs);
+    border-width: 1px;
+    font-size: 8px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+}
+
+.modding-slot-status-mounted {
+    background-color: var(--zse-moss);
+    border-color: var(--zse-moss-bright);
+    color: var(--zse-moss-pale);
+}
+
+.modding-slot-status-free {
+    background-color: var(--zse-surface-track);
+    border-color: var(--zse-hairline-strong);
+    color: var(--zse-text-secondary);
+}
+
+.modding-mounted-row {
+    flex-direction: row;
+    align-items: center;
+    background-color: var(--zse-moss-24);
+    border-width: 1px;
+    border-color: var(--zse-moss-border);
+    border-radius: var(--zse-radius-xs);
+    padding: 4px 6px;
+    margin-bottom: 5px;
+}
+
+.modding-option-row {
+    flex-direction: row;
+    align-items: center;
+    background-color: var(--zse-overlay-75);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-xs);
+    padding: 4px 6px;
+    margin-bottom: 4px;
+}
+
+.modding-option-row:hover {
+    border-color: var(--zse-amber-border);
+    background-color: var(--zse-card-hover);
+}
+
+.modding-option-missing {
+    background-color: var(--zse-bg-backdrop-soft);
+    opacity: 0.78;
+}
+
+.modding-option-icon {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    margin-right: 7px;
+    background-color: var(--zse-overlay-88);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-xs);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.modding-option-copy {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 6px;
+}
+
+.modding-option-name-row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.modding-option-name {
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    margin-right: 5px;
+}
+
+.modding-option-qty {
+    color: var(--zse-amber);
+    font-size: 9px;
+    -unity-font-style: bold;
+}
+
+.modding-option-missing-qty {
+    color: var(--zse-text-muted);
+    font-size: 9px;
+}
+
+.modding-option-meta {
+    color: var(--zse-text-secondary);
+    font-size: 9px;
+    margin-top: 1px;
+}
+
+.modding-option-btn {
+    height: 24px;
+    padding-left: 7px;
+    padding-right: 7px;
+    font-size: 9px;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+}
+
+.modding-detach-btn {
+    border-color: var(--zse-red-border);
+    color: var(--zse-red-pale);
+}
+
+.modding-link-actions {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.modding-link-btn {
+    height: 22px;
+    padding-left: 6px;
+    padding-right: 6px;
+    margin-left: 4px;
+    font-size: 8px;
+    letter-spacing: 0.5px;
+    border-color: var(--zse-amber-border);
+    color: var(--zse-amber);
+    flex-shrink: 0;
 }

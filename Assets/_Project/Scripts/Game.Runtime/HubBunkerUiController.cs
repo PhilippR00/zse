@@ -16,7 +16,8 @@ namespace ZSE.Game.Runtime
         Traders = 4,
         Crafting = 5,
         Character = 6,
-        Coop = 7
+        Coop = 7,
+        Modding = 8
     }
 
     public enum StashFilterCategory
@@ -68,7 +69,7 @@ namespace ZSE.Game.Runtime
 
     /// <summary>
     /// Thin UI Toolkit presentation controller for the Main Menu / Profile Selector
-    /// and the full-window 8-tab Tarkov-style Bunker Hub.
+    /// and the full-window 9-tab Tarkov-style Bunker Hub.
     /// Reads simulation models (<see cref="ProfileCatalogState"/>, <see cref="HubRaidSession"/>,
     /// <see cref="SectorCatalogConfig"/>) and emits clean user intent events.
     /// </summary>
@@ -149,10 +150,10 @@ namespace ZSE.Game.Runtime
         private VisualElement _tabAlertCharacter;
         private VisualElement _tabAlertCoop;
 
-        // 8 Navigation tabs & views
-        private readonly Dictionary<HubBunkerTab, Button> _tabButtons = new Dictionary<HubBunkerTab, Button>(8);
-        private readonly Dictionary<HubBunkerTab, VisualElement> _tabViews = new Dictionary<HubBunkerTab, VisualElement>(8);
-        private readonly Dictionary<HubBunkerTab, Action> _tabClickHandlers = new Dictionary<HubBunkerTab, Action>(8);
+        // 9 Navigation tabs & views
+        private readonly Dictionary<HubBunkerTab, Button> _tabButtons = new Dictionary<HubBunkerTab, Button>(9);
+        private readonly Dictionary<HubBunkerTab, VisualElement> _tabViews = new Dictionary<HubBunkerTab, VisualElement>(9);
+        private readonly Dictionary<HubBunkerTab, Action> _tabClickHandlers = new Dictionary<HubBunkerTab, Action>(9);
 
         // Tab 1: Deploy / Sector Map
         private VisualElement _deployMapColumn;
@@ -280,25 +281,12 @@ namespace ZSE.Game.Runtime
         private Label _loadoutFirearmStatusPill;
         private Button _loadoutFirearmUnequipButton;
         private Label _loadoutAmmoTitle;
-        private VisualElement _loadoutModdingPanel;
-        private VisualElement _loadoutModSlotSelector;
-        private Button _loadoutModSelectSlot1Btn;
-        private Button _loadoutModSelectSlot2Btn;
-        private int _activeModdingWeaponSlot = 1;
+        private Label _loadoutSlot1ModBadges;
+        private Label _loadoutSlot2ModBadges;
+        private Button _loadoutSlot1ModBtn;
+        private Button _loadoutSlot2ModBtn;
         private Label _loadoutFistsAutoBadge;
         private VisualElement _itemTooltip;
-        private Label _loadoutModHeaderTitle;
-        private Label _loadoutModBadgesPill;
-        private Label _loadoutStatDamage;
-        private Label _loadoutStatMagazine;
-        private Label _loadoutStatReload;
-        private Label _loadoutStatNoise;
-        private Label _loadoutStatWeight;
-        private Label _loadoutStatEffRange;
-        private Label _loadoutStatMaxRange;
-        private Label _loadoutStatVelocity;
-        private Label _loadoutStatZoom;
-        private VisualElement _loadoutModSlotsGrid;
         private Label _ammoAvailSub;
         private Label _ammoCountValue;
         private Button _loadoutToCraftingButton;
@@ -604,11 +592,20 @@ namespace ZSE.Game.Runtime
         public event Action<string, bool, int?, int?, int?, bool?> UnpackLoadoutInstanceRequested;
         public event Action<string, bool, int?, int?, bool?> TransferLoadoutItemRequested;
         public event Action<bool, string, int?, int?, int?, bool?, bool?> SplitLoadoutItemRequested;
-#pragma warning disable CS0067 // Legacy compatibility event retained for external subscribers/tests
+#pragma warning disable CS0067 // Legacy compatibility events retained for external subscribers/tests
         public event Action<ActiveWeaponSlot, string> WeaponSelectRequested;
-#pragma warning restore CS0067
         public event Action<string> ModAttachRequested;
         public event Action<WeaponAttachmentFlags> ModDetachRequested;
+#pragma warning restore CS0067
+        public event Action<HubWeaponTarget, string> ModAttachInstanceRequested;
+        public event Action<HubWeaponTarget, WeaponAttachmentFlags> ModDetachInstanceRequested;
+        public event Action<HubWeaponTarget> ModDetachAllInstanceRequested;
+        public event Action<int, string> WeaponInstanceSelectInSlotRequested;
+        public event Action<string, string> TraderSellInstanceRequested;
+        public event Action<string, WeaponAttachmentFlags> ModdingSelectionChanged;
+        public event Action<float, float> ModdingOrbitDeltaRequested;
+        public event Action ModdingOrbitResetRequested;
+        public event Action<bool> ModdingZoomToggled;
         public event Action UiClickFeedbackRequested;
         public event Action<string> TraderSelected;
         public event Action<BunkerStationType?> BunkerStationFocusRequested;
@@ -669,6 +666,7 @@ namespace ZSE.Game.Runtime
             }
 
             UnbindStaticControls();
+            ClearModdingHoverPreview();
             Root = null;
             _lastReloadVersion = -1;
         }
@@ -1134,6 +1132,12 @@ namespace ZSE.Game.Runtime
         {
             HideItemTooltip();
             bool changed = _activeTab != tab;
+            if (changed && _activeTab == HubBunkerTab.Modding)
+            {
+                ClearModdingHoverPreview();
+                SetModdingZoomState(false, notify: false);
+                _hasBroadcastModdingVisual = false;
+            }
             _activeTab = tab;
             if (_batchDepth > 0)
             {
@@ -1336,6 +1340,7 @@ namespace ZSE.Game.Runtime
             _tabViews.Clear();
             RegisterTabElements(HubBunkerTab.Deploy, "tab-deploy", "view-deploy");
             RegisterTabElements(HubBunkerTab.Loadout, "tab-loadout", "view-loadout");
+            RegisterTabElements(HubBunkerTab.Modding, "tab-modding", "view-modding");
             RegisterTabElements(HubBunkerTab.Bunker, "tab-bunker", "view-bunker");
             RegisterTabElements(HubBunkerTab.Crew, "tab-crew", "view-crew");
             RegisterTabElements(HubBunkerTab.Traders, "tab-traders", "view-traders");
@@ -1456,28 +1461,17 @@ namespace ZSE.Game.Runtime
             _loadoutFirearmStatusPill = Root.Q<Label>("loadout-firearm-status-pill");
             _loadoutFirearmUnequipButton = Root.Q<Button>("loadout-firearm-unequip-button");
             _loadoutAmmoTitle = Root.Q<Label>("loadout-ammo-title");
-            _loadoutModdingPanel = Root.Q("loadout-modding-panel");
-            _loadoutModSlotSelector = Root.Q("loadout-mod-slot-selector");
-            _loadoutModSelectSlot1Btn = Root.Q<Button>("loadout-mod-select-slot1");
-            _loadoutModSelectSlot2Btn = Root.Q<Button>("loadout-mod-select-slot2");
+            _loadoutSlot1ModBadges = Root.Q<Label>("loadout-slot1-mod-badges");
+            _loadoutSlot2ModBadges = Root.Q<Label>("loadout-slot2-mod-badges");
+            _loadoutSlot1ModBtn = Root.Q<Button>("loadout-slot1-mod-btn");
+            _loadoutSlot2ModBtn = Root.Q<Button>("loadout-slot2-mod-btn");
             _loadoutFistsAutoBadge = Root.Q<Label>("loadout-fists-auto-badge");
             _itemTooltip = Root.Q("hub-item-tooltip");
-            _loadoutModHeaderTitle = Root.Q<Label>("loadout-mod-header-title");
-            _loadoutModBadgesPill = Root.Q<Label>("loadout-mod-badges-pill");
-            _loadoutStatDamage = Root.Q<Label>("loadout-stat-damage");
-            _loadoutStatMagazine = Root.Q<Label>("loadout-stat-magazine");
-            _loadoutStatReload = Root.Q<Label>("loadout-stat-reload");
-            _loadoutStatNoise = Root.Q<Label>("loadout-stat-noise");
-            _loadoutStatWeight = Root.Q<Label>("loadout-stat-weight");
-            _loadoutStatEffRange = Root.Q<Label>("loadout-stat-eff-range");
-            _loadoutStatMaxRange = Root.Q<Label>("loadout-stat-max-range");
-            _loadoutStatVelocity = Root.Q<Label>("loadout-stat-velocity");
-            _loadoutStatZoom = Root.Q<Label>("loadout-stat-zoom");
-            _loadoutModSlotsGrid = Root.Q("loadout-mod-slots-grid");
             _ammoAvailSub = Root.Q<Label>("ammo-avail-sub");
             _ammoCountValue = Root.Q<Label>("ammo-count-value");
             _loadoutToCraftingButton = Root.Q<Button>("loadout-to-crafting-button");
             _loadoutToMapButton = Root.Q<Button>("loadout-to-map-button");
+            QueryModdingElements();
 
             _bunkerBottomDock = Root.Q("bunker-bottom-dock");
             _bunkerOverviewStrip = Root.Q("bunker-overview-strip");
@@ -1723,8 +1717,9 @@ namespace ZSE.Game.Runtime
             if (_bunkerOvMedbayBtn != null) _bunkerOvMedbayBtn.clicked += HandleFocusBunkerMedbay;
             if (_bunkerOvGarageBtn != null) _bunkerOvGarageBtn.clicked += HandleFocusBunkerGarage;
             if (_bunkerOvVehicleBtn != null) _bunkerOvVehicleBtn.clicked += HandleFocusBunkerGarage;
-            if (_loadoutModSelectSlot1Btn != null) _loadoutModSelectSlot1Btn.clicked += HandleSelectModdingSlot1;
-            if (_loadoutModSelectSlot2Btn != null) _loadoutModSelectSlot2Btn.clicked += HandleSelectModdingSlot2;
+            if (_loadoutSlot1ModBtn != null) _loadoutSlot1ModBtn.clicked += HandleOpenModdingForSlot1;
+            if (_loadoutSlot2ModBtn != null) _loadoutSlot2ModBtn.clicked += HandleOpenModdingForSlot2;
+            BindModdingControls();
             if (_craftingSearchInput != null) _craftingSearchInput.RegisterValueChangedCallback(OnCraftingSearchChanged);
             if (_loadoutRotateLeftBtn != null) _loadoutRotateLeftBtn.clicked += HandleRotateSurvivorLeft;
             if (_loadoutRotateRightBtn != null) _loadoutRotateRightBtn.clicked += HandleRotateSurvivorRight;
@@ -1861,8 +1856,9 @@ namespace ZSE.Game.Runtime
             if (_bunkerOvMedbayBtn != null) _bunkerOvMedbayBtn.clicked -= HandleFocusBunkerMedbay;
             if (_bunkerOvGarageBtn != null) _bunkerOvGarageBtn.clicked -= HandleFocusBunkerGarage;
             if (_bunkerOvVehicleBtn != null) _bunkerOvVehicleBtn.clicked -= HandleFocusBunkerGarage;
-            if (_loadoutModSelectSlot1Btn != null) _loadoutModSelectSlot1Btn.clicked -= HandleSelectModdingSlot1;
-            if (_loadoutModSelectSlot2Btn != null) _loadoutModSelectSlot2Btn.clicked -= HandleSelectModdingSlot2;
+            if (_loadoutSlot1ModBtn != null) _loadoutSlot1ModBtn.clicked -= HandleOpenModdingForSlot1;
+            if (_loadoutSlot2ModBtn != null) _loadoutSlot2ModBtn.clicked -= HandleOpenModdingForSlot2;
+            UnbindModdingControls();
             if (_craftingSearchInput != null) _craftingSearchInput.UnregisterValueChangedCallback(OnCraftingSearchChanged);
             if (_loadoutRotateLeftBtn != null) _loadoutRotateLeftBtn.clicked -= HandleRotateSurvivorLeft;
             if (_loadoutRotateRightBtn != null) _loadoutRotateRightBtn.clicked -= HandleRotateSurvivorRight;
@@ -2258,18 +2254,37 @@ namespace ZSE.Game.Runtime
             BunkerStationFocusRequested?.Invoke(BunkerStationType.Garage);
         }
 
-        private void HandleSelectModdingSlot1()
+        private void HandleOpenModdingForSlot1()
         {
-            EmitClickFeedback();
-            _activeModdingWeaponSlot = 0;
-            RenderLoadoutView();
+            OpenModdingForEquippedSlot(0);
         }
 
-        private void HandleSelectModdingSlot2()
+        private void HandleOpenModdingForSlot2()
         {
+            OpenModdingForEquippedSlot(1);
+        }
+
+        private void OpenModdingForEquippedSlot(int slotIndex)
+        {
+            if (_session == null || _session.Profile == null)
+            {
+                return;
+            }
+
             EmitClickFeedback();
-            _activeModdingWeaponSlot = 1;
-            RenderLoadoutView();
+            PlayerProfileState profile = _session.Profile;
+            profile.ReconcileStashGridWithLegacyContainer();
+            string instId = profile.GetSelectedInstanceIdInSlot(slotIndex);
+            if (string.IsNullOrWhiteSpace(instId))
+            {
+                string weaponId = profile.GetSelectedWeaponIdInSlot(slotIndex);
+                GridItemPlacement fallback = !string.IsNullOrWhiteSpace(weaponId)
+                    ? profile.StashGrid.FindWeaponPlacement(weaponId)
+                    : null;
+                instId = fallback != null ? fallback.InstanceId : string.Empty;
+            }
+
+            OpenModdingForWeapon(!string.IsNullOrWhiteSpace(instId) ? HubWeaponTarget.ForStash(instId) : default);
         }
 
         private void OnCraftingSearchChanged(ChangeEvent<string> evt)
@@ -2784,6 +2799,9 @@ namespace ZSE.Game.Runtime
                     break;
                 case HubBunkerTab.Loadout:
                     RenderLoadoutView();
+                    break;
+                case HubBunkerTab.Modding:
+                    RenderModdingView();
                     break;
                 case HubBunkerTab.Bunker:
                     RenderBunkerView();

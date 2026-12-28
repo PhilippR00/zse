@@ -446,38 +446,66 @@ namespace ZSE.Tests.PlayMode
                 }
             };
 
+            ui.ModAttachInstanceRequested += (target, modItemId) =>
+            {
+                WeaponModdingActionResult res = session.TryAttachModToInstance(target, modItemId);
+                ui.SetModdingFeedback(res.MessageDe, !res.Succeeded);
+                if (res.Succeeded)
+                {
+                    ui.ApplyState(catalog, session, SectorCatalogConfig.Default(), 200, traderCfg, bunkerCfg);
+                }
+            };
+
+            ui.ModDetachInstanceRequested += (target, flag) =>
+            {
+                WeaponModdingActionResult res = session.TryDetachModFromInstance(target, flag);
+                ui.SetModdingFeedback(res.MessageDe, !res.Succeeded);
+                if (res.Succeeded)
+                {
+                    ui.ApplyState(catalog, session, SectorCatalogConfig.Default(), 200, traderCfg, bunkerCfg);
+                }
+            };
+
             ui.SetMainMenuVisible(false);
             ui.ApplyState(catalog, session, SectorCatalogConfig.Default(), 200, traderCfg, bunkerCfg);
             ui.SelectTab(HubBunkerTab.Loadout, notify: false);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+
+            ScrollView loadoutScroll = rootVisualElement.Q<ScrollView>("loadout-right-scroll");
+            Button slot2ModBtn = rootVisualElement.Q<Button>("loadout-slot2-mod-btn");
+            Assert.That(slot2ModBtn, Is.Not.Null);
+            loadoutScroll?.ScrollTo(slot2ModBtn);
+            simulate.FrameUpdate();
+            simulate.Click(slot2ModBtn);
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Modding));
 
             string[] slots = { "Muzzle", "Optic", "Magazine", "Rail", "Underbarrel", "Stock" };
             for (int i = 0; i < slots.Length; i++)
             {
-                Assert.That(rootVisualElement.Q("mod-slot-card-" + slots[i]), Is.Not.Null, $"Missing slot card '{slots[i]}'.");
-                Assert.That(rootVisualElement.Q<Button>("mod-slot-btn-" + slots[i]), Is.Not.Null, $"Missing slot button '{slots[i]}'.");
+                Assert.That(rootVisualElement.Q("modding-slot-card-" + slots[i]), Is.Not.Null, $"Missing slot card '{slots[i]}'.");
             }
 
-            Assert.That(rootVisualElement.Q<Label>("loadout-stat-eff-range").text, Is.EqualTo("260 m"));
-            Assert.That(rootVisualElement.Q<Label>("loadout-stat-max-range").text, Is.EqualTo("580 m"));
-            Assert.That(rootVisualElement.Q<Label>("loadout-stat-velocity").text, Is.EqualTo("920 m/s"));
-            Assert.That(rootVisualElement.Q<Label>("loadout-stat-zoom").text, Does.Contain("KIMME"));
+            Assert.That(rootVisualElement.Q<Label>("modding-stat-eff-range").text, Is.EqualTo("260 m"));
+            Assert.That(rootVisualElement.Q<Label>("modding-stat-max-range").text, Is.EqualTo("580 m"));
+            Assert.That(rootVisualElement.Q<Label>("modding-stat-velocity").text, Is.EqualTo("920 m/s"));
+            Assert.That(rootVisualElement.Q<Label>("modding-stat-zoom").text, Does.Contain("KIMME"));
 
-            ScrollView loadoutScroll = rootVisualElement.Q<ScrollView>("loadout-right-scroll");
-            Button redDotOptBtn = rootVisualElement.Q<Button>("mod-slot-opt-mod_red_dot");
-            Assert.That(redDotOptBtn, Is.Not.Null, "Expected optic option button for mod_red_dot.");
-            loadoutScroll?.ScrollTo(redDotOptBtn);
+            ScrollView modSlotsScroll = rootVisualElement.Q<ScrollView>("modding-slots-scroll");
+            Button redDotOptBtn = rootVisualElement.Q<Button>("modding-attach-btn-mod_red_dot");
+            Assert.That(redDotOptBtn, Is.Not.Null, "Expected optic attach button for mod_red_dot.");
+            modSlotsScroll?.ScrollTo(redDotOptBtn);
             simulate.FrameUpdate();
             simulate.Click(redDotOptBtn);
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
 
             Assert.That(session.Profile.EquippedFirearmAttachments & WeaponAttachmentFlags.OpticSlotMask, Is.EqualTo(WeaponAttachmentFlags.Optic));
             Assert.That(session.Profile.Stash.GetCount("mod_red_dot"), Is.EqualTo(0));
-            Assert.That(rootVisualElement.Q<Label>("loadout-stat-zoom").text, Does.Contain("1× OPT"));
+            Assert.That(rootVisualElement.Q<Label>("modding-stat-zoom").text, Does.Contain("1× OPT"));
 
-            Button scope6xOptBtn = rootVisualElement.Q<Button>("mod-slot-opt-mod_scope_6x");
+            Button scope6xOptBtn = rootVisualElement.Q<Button>("modding-attach-btn-mod_scope_6x");
             Assert.That(scope6xOptBtn, Is.Not.Null, "Expected optic swap button for mod_scope_6x while red dot is mounted.");
-            loadoutScroll?.ScrollTo(scope6xOptBtn);
+            modSlotsScroll?.ScrollTo(scope6xOptBtn);
             simulate.FrameUpdate();
             simulate.Click(scope6xOptBtn);
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
@@ -485,8 +513,8 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.Profile.EquippedFirearmAttachments & WeaponAttachmentFlags.OpticSlotMask, Is.EqualTo(WeaponAttachmentFlags.Scope6x));
             Assert.That(session.Profile.Stash.GetCount("mod_red_dot"), Is.EqualTo(1), "Atomic swap must return mod_red_dot to stash.");
             Assert.That(session.Profile.Stash.GetCount("mod_scope_6x"), Is.EqualTo(0));
-            Assert.That(rootVisualElement.Q<Label>("loadout-stat-zoom").text, Does.Contain("6×"));
-            Assert.That(rootVisualElement.Q<Label>("loadout-mod-badges-pill").text, Does.Contain("[6X]"));
+            Assert.That(rootVisualElement.Q<Label>("modding-stat-zoom").text, Does.Contain("6×"));
+            Assert.That(rootVisualElement.Q<Label>("modding-detail-badges-pill").text, Does.Contain("[6X]"));
         }
 
         [UnityTest]

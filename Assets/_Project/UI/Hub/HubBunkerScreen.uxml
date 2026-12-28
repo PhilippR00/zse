@@ -57,7 +57,7 @@
         </ui:VisualElement>
 
         <!-- ===================================================================== -->
-        <!-- FULL-WINDOW TARKOV-STYLE BUNKER HUB (8 TABS)                          -->
+        <!-- FULL-WINDOW TARKOV-STYLE BUNKER HUB (9 TABS)                          -->
         <!-- ===================================================================== -->
         <ui:VisualElement name="hub-shell" class="hub-shell hidden" picking-mode="Ignore">
 
@@ -75,10 +75,11 @@
                     <ui:Button name="return-main-menu-button" text="PROFIL" class="ghost-button topbar-profile-btn" />
                 </ui:VisualElement>
 
-                <!-- Center 8 Tabs -->
+                <!-- Center 9 Tabs -->
                 <ui:VisualElement name="hub-nav-strip" class="hub-nav-strip">
                     <ui:Button name="tab-deploy" text="EINSATZ" class="nav-tab" />
                     <ui:Button name="tab-loadout" text="AUSRÜSTUNG" class="nav-tab nav-tab-active" />
+                    <ui:Button name="tab-modding" text="MODDING" class="nav-tab" />
                     <ui:VisualElement class="nav-tab-wrap">
                         <ui:Button name="tab-bunker" text="BUNKER" class="nav-tab" />
                         <ui:VisualElement name="tab-alert-bunker" class="tab-alert-dot hidden" picking-mode="Ignore" />
@@ -403,8 +404,10 @@
                                     <ui:VisualElement class="control-label-stack" picking-mode="Ignore">
                                         <ui:Label name="loadout-melee-slot-caption" text="WAFFEN-SLOT 1" class="loadout-slot-caption" picking-mode="Ignore" />
                                         <ui:Label name="loadout-melee-title" text="Brechstange" class="control-title" picking-mode="Ignore" />
+                                        <ui:Label name="loadout-slot1-mod-badges" text="SERIE" class="loadout-slot-mod-badges hidden" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                     <ui:VisualElement class="loadout-slot-actions">
+                                        <ui:Button name="loadout-slot1-mod-btn" text="MODDEN →" class="ghost-button loadout-slot-mod-btn hidden" />
                                         <ui:Label name="loadout-melee-status-pill" text="AUSGERÜSTET" class="micro-pill micro-pill-moss loadout-slot-status-pill" picking-mode="Ignore" />
                                         <ui:Button name="loadout-melee-unequip-button" text="×" tooltip="Waffe ablegen (verbleibt im Lager)" class="ghost-button loadout-slot-unequip-btn" />
                                     </ui:VisualElement>
@@ -417,8 +420,10 @@
                                     <ui:VisualElement class="control-label-stack" picking-mode="Ignore">
                                         <ui:Label name="loadout-firearm-slot-caption" text="WAFFEN-SLOT 2" class="loadout-slot-caption" picking-mode="Ignore" />
                                         <ui:Label name="loadout-firearm-title" text="9mm Pistole" class="control-title" picking-mode="Ignore" />
+                                        <ui:Label name="loadout-slot2-mod-badges" text="SERIE" class="loadout-slot-mod-badges hidden" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                     <ui:VisualElement class="loadout-slot-actions">
+                                        <ui:Button name="loadout-slot2-mod-btn" text="MODDEN →" class="ghost-button loadout-slot-mod-btn hidden" />
                                         <ui:Label name="loadout-firearm-status-pill" text="AUSGERÜSTET" class="micro-pill micro-pill-moss loadout-slot-status-pill" picking-mode="Ignore" />
                                         <ui:Button name="loadout-firearm-unequip-button" text="×" tooltip="Waffe ablegen (verbleibt im Lager)" class="ghost-button loadout-slot-unequip-btn" />
                                     </ui:VisualElement>
@@ -488,61 +493,6 @@
                                     </ui:VisualElement>
                                 </ui:VisualElement>
 
-                                <!-- Interactive 6-Slot Firearm Modding + Live Stats & Ballistics -->
-                                <ui:VisualElement name="loadout-modding-panel" class="loadout-modding-panel">
-                                    <ui:VisualElement class="loadout-mod-header">
-                                        <ui:Label name="loadout-mod-header-title" text="WAFFEN-MODS · 9MM PISTOLE" class="section-eyebrow" />
-                                        <ui:Label name="loadout-mod-badges-pill" text="SERIE" class="micro-pill" />
-                                    </ui:VisualElement>
-                                    <ui:VisualElement name="loadout-mod-slot-selector" class="filter-bar hidden">
-                                        <ui:Button name="loadout-mod-select-slot1" text="SLOT 1" class="filter-pill filter-pill-active" />
-                                        <ui:Button name="loadout-mod-select-slot2" text="SLOT 2" class="filter-pill filter-pill-last" />
-                                    </ui:VisualElement>
-
-                                    <ui:VisualElement name="loadout-weapon-stats-row" class="loadout-weapon-stats-row">
-                                        <ui:VisualElement class="mod-stat-chip">
-                                            <ui:Label text="SCHADEN" class="mod-stat-caption" />
-                                            <ui:Label name="loadout-stat-damage" text="45" class="mod-stat-val" />
-                                        </ui:VisualElement>
-                                        <ui:VisualElement class="mod-stat-chip">
-                                            <ui:Label text="MAGAZIN" class="mod-stat-caption" />
-                                            <ui:Label name="loadout-stat-magazine" text="12" class="mod-stat-val" />
-                                        </ui:VisualElement>
-                                        <ui:VisualElement class="mod-stat-chip">
-                                            <ui:Label text="RELOAD" class="mod-stat-caption" />
-                                            <ui:Label name="loadout-stat-reload" text="1.5 s" class="mod-stat-val" />
-                                        </ui:VisualElement>
-                                        <ui:VisualElement class="mod-stat-chip">
-                                            <ui:Label text="LÄRMRADIUS" class="mod-stat-caption" />
-                                            <ui:Label name="loadout-stat-noise" text="44 m" class="mod-stat-val stat-amber" />
-                                        </ui:VisualElement>
-                                        <ui:VisualElement class="mod-stat-chip mod-stat-chip-last">
-                                            <ui:Label text="WAFFE" class="mod-stat-caption" />
-                                            <ui:Label name="loadout-stat-weight" text="1.2 kg" class="mod-stat-val" />
-                                        </ui:VisualElement>
-                                    </ui:VisualElement>
-
-                                    <ui:VisualElement name="loadout-weapon-ballistics-row" class="loadout-weapon-stats-row loadout-weapon-ballistics-row">
-                                        <ui:VisualElement class="mod-stat-chip">
-                                            <ui:Label text="EFF. REICHW." class="mod-stat-caption" />
-                                            <ui:Label name="loadout-stat-eff-range" text="35 m" class="mod-stat-val" />
-                                        </ui:VisualElement>
-                                        <ui:VisualElement class="mod-stat-chip">
-                                            <ui:Label text="MAX. FLUGW." class="mod-stat-caption" />
-                                            <ui:Label name="loadout-stat-max-range" text="120 m" class="mod-stat-val" />
-                                        </ui:VisualElement>
-                                        <ui:VisualElement class="mod-stat-chip">
-                                            <ui:Label text="GESCHW. v0" class="mod-stat-caption" />
-                                            <ui:Label name="loadout-stat-velocity" text="360 m/s" class="mod-stat-val" />
-                                        </ui:VisualElement>
-                                        <ui:VisualElement class="mod-stat-chip mod-stat-chip-last">
-                                            <ui:Label text="OPTIK / ZOOM" class="mod-stat-caption" />
-                                            <ui:Label name="loadout-stat-zoom" text="KIMME · 25 m" class="mod-stat-val" />
-                                        </ui:VisualElement>
-                                    </ui:VisualElement>
-
-                                    <ui:VisualElement name="loadout-mod-slots-grid" class="loadout-mod-slots-grid" />
-                                </ui:VisualElement>
                             </ui:VisualElement>
                         </ui:ScrollView>
 
@@ -551,6 +501,123 @@
                             <ui:Button name="loadout-to-crafting-button" text="CRAFTING →" class="ghost-button cross-link-btn hidden" />
                             <ui:Button name="loadout-to-map-button" text="ZUR SEKTORKARTE (EINSATZ)" class="secondary-button loadout-map-btn loadout-map-btn-full" />
                         </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- =========================================================== -->
+                <!-- TAB 9: MODDING (3-Col Workbench + Interactive 3D Weapon)    -->
+                <!-- =========================================================== -->
+                <ui:VisualElement name="view-modding" class="tab-view view-modding hidden" picking-mode="Ignore">
+                    <!-- LEFT (~27%): WAFFEN-ARSENAL -->
+                    <ui:VisualElement class="modding-col-left glass-panel">
+                        <ui:VisualElement class="panel-header-row compact-header">
+                            <ui:VisualElement class="panel-title-stack">
+                                <ui:Label text="WAFFEN-ARSENAL" class="panel-eyebrow" />
+                                <ui:Label text="SCHUSSWAFFEN" class="panel-heading" />
+                            </ui:VisualElement>
+                            <ui:Label name="modding-weapon-count-pill" text="0 WAFFEN" class="micro-pill micro-pill-last" />
+                        </ui:VisualElement>
+
+                        <ui:ScrollView name="modding-weapon-scroll" class="modding-weapon-scroll">
+                            <ui:VisualElement name="modding-weapon-list" class="modding-weapon-list" />
+                            <ui:VisualElement name="modding-empty-state" class="modding-empty-state hidden">
+                                <ui:Label text="Keine Schusswaffen im Besitz." class="modding-empty-title" />
+                                <ui:Label text="Erwirb eine Schusswaffe beim Händler oder stelle sie an der Werkbank her." class="modding-empty-desc" />
+                                <ui:VisualElement class="modding-empty-actions">
+                                    <ui:Button name="modding-empty-goto-trader-btn" text="HÄNDLER →" class="secondary-button modding-empty-btn" />
+                                    <ui:Button name="modding-empty-goto-crafting-btn" text="CRAFTING →" class="ghost-button modding-empty-btn modding-empty-btn-last" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:ScrollView>
+
+                        <ui:VisualElement class="modding-slot-actions-footer">
+                            <ui:Label name="modding-selected-location-label" text="STANDORT: —" class="modding-selected-location-label" />
+                            <ui:VisualElement class="modding-equip-btns-row">
+                                <ui:Button name="modding-equip-slot1-btn" text="IN SLOT 1" class="secondary-button modding-equip-btn" />
+                                <ui:Button name="modding-equip-slot2-btn" text="IN SLOT 2" class="secondary-button modding-equip-btn modding-equip-btn-last" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- CENTER (~42%): TRANSPARENT 3D WORKBENCH INSPECTION + STATS -->
+                    <ui:VisualElement class="modding-col-center" picking-mode="Ignore">
+                        <ui:VisualElement name="modding-stage-window" class="modding-stage-window" picking-mode="Position" />
+
+                        <ui:VisualElement class="stage-orbit-controls modding-orbit-controls">
+                            <ui:Button name="modding-rotate-left-btn" text="↺ DREHEN" class="ghost-button stage-focus-pill" />
+                            <ui:Button name="modding-zoom-btn" text="ZOOM" class="ghost-button stage-focus-pill" />
+                            <ui:Button name="modding-reset-orbit-btn" text="RESET" class="ghost-button stage-focus-pill" />
+                            <ui:Button name="modding-rotate-right-btn" text="DREHEN ↻" class="ghost-button stage-focus-pill stage-focus-pill-last" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement name="modding-stats-panel" class="modding-stats-panel glass-panel">
+                            <ui:VisualElement class="modding-stats-row">
+                                <ui:VisualElement class="mod-stat-chip">
+                                    <ui:Label text="SCHADEN" class="mod-stat-caption" />
+                                    <ui:Label name="modding-stat-damage" text="—" class="mod-stat-val" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="mod-stat-chip">
+                                    <ui:Label text="MAGAZIN" class="mod-stat-caption" />
+                                    <ui:Label name="modding-stat-magazine" text="—" class="mod-stat-val" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="mod-stat-chip">
+                                    <ui:Label text="RELOAD" class="mod-stat-caption" />
+                                    <ui:Label name="modding-stat-reload" text="—" class="mod-stat-val" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="mod-stat-chip">
+                                    <ui:Label text="LÄRMRADIUS" class="mod-stat-caption" />
+                                    <ui:Label name="modding-stat-noise" text="—" class="mod-stat-val stat-amber" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="mod-stat-chip mod-stat-chip-last">
+                                    <ui:Label text="GEWICHT" class="mod-stat-caption" />
+                                    <ui:Label name="modding-stat-weight" text="—" class="mod-stat-val" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement class="modding-stats-row modding-stats-row-last">
+                                <ui:VisualElement class="mod-stat-chip">
+                                    <ui:Label text="EFF. REICHW." class="mod-stat-caption" />
+                                    <ui:Label name="modding-stat-eff-range" text="—" class="mod-stat-val" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="mod-stat-chip">
+                                    <ui:Label text="MAX. FLUGW." class="mod-stat-caption" />
+                                    <ui:Label name="modding-stat-max-range" text="—" class="mod-stat-val" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="mod-stat-chip">
+                                    <ui:Label text="GESCHW. v0" class="mod-stat-caption" />
+                                    <ui:Label name="modding-stat-velocity" text="—" class="mod-stat-val" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="mod-stat-chip">
+                                    <ui:Label text="OPTIK / ZOOM" class="mod-stat-caption" />
+                                    <ui:Label name="modding-stat-zoom" text="—" class="mod-stat-val" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="mod-stat-chip mod-stat-chip-last">
+                                    <ui:Label text="STREUUNG / RÜCKST." class="mod-stat-caption" />
+                                    <ui:Label name="modding-stat-handling" text="—" class="mod-stat-val" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- RIGHT (~31%): 6 MOD-SLOTS & KOMPATIBLE AUFSÄTZE -->
+                    <ui:VisualElement class="modding-col-right glass-panel">
+                        <ui:VisualElement class="panel-header-row compact-header modding-detail-header">
+                            <ui:VisualElement class="panel-title-stack">
+                                <ui:Label name="modding-detail-firemodes" text="9mm · EINZEL" class="panel-eyebrow" />
+                                <ui:Label name="modding-detail-weapon-name" text="9MM PISTOLE" class="panel-heading panel-heading-sm" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="header-pill-group">
+                                <ui:Label name="modding-detail-badges-pill" text="SERIE" class="micro-pill micro-pill-last" />
+                                <ui:Button name="modding-strip-all-btn" text="ALLE ABMONTIEREN" class="ghost-button modding-strip-all-btn hidden" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement name="modding-feedback-banner" class="econ-feedback-banner compact-feedback-banner hidden">
+                            <ui:Label name="modding-feedback-text" text="" class="econ-feedback-text" />
+                        </ui:VisualElement>
+
+                        <ui:ScrollView name="modding-slots-scroll" class="modding-slots-scroll">
+                            <ui:VisualElement name="modding-slots-list" class="modding-slots-list" />
+                        </ui:ScrollView>
                     </ui:VisualElement>
                 </ui:VisualElement>
 

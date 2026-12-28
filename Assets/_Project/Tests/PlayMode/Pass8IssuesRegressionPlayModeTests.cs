@@ -157,13 +157,20 @@ namespace ZSE.Tests.PlayMode
                 "Selling equipped firearm must clear SelectedFirearmWeaponId (Issue #1).");
             Assert.That(app.Session.Profile.Stash.GetCount("mod_suppressor"), Is.EqualTo(1),
                 "Mounted Suppressor must safely return to Stash when its weapon is sold (Issue #1).");
-            VisualElement modPanel = hubUi.Root.Q("loadout-modding-panel");
-            Assert.That(modPanel, Is.Not.Null);
-            Assert.That(modPanel.ClassListContains("hidden"), Is.True,
-                "Modding panel must hide when no firearm is equipped (Issue #1).");
+            Assert.That(hubUi.Root.Q("loadout-modding-panel"), Is.Null,
+                "Legacy #loadout-modding-panel must be moved to dedicated MODDING tab.");
+            Button slot2ModBtn = hubUi.Root.Q<Button>("loadout-slot2-mod-btn");
+            Assert.That(slot2ModBtn, Is.Not.Null);
+            Assert.That(slot2ModBtn.ClassListContains("hidden"), Is.True,
+                "Slot 2 MODDEN → button must hide when no firearm is equipped (Issue #1).");
             Label slotFirearmVal = hubUi.Root.Q<Label>("slot-firearm-value");
             Assert.That(slotFirearmVal != null && slotFirearmVal.text.Contains("Leer"), Is.True,
                 "Firearm paper-doll slot must show 'Leer' after selling the only firearm (Issue #1).");
+
+            ClickButton(hubUi.Root.Q<Button>("tab-modding"));
+            yield return null;
+            Assert.That(hubUi.Root.Q("modding-empty-state").ClassListContains("hidden"), Is.False,
+                "MODDING tab must show empty state after selling all firearms (Issue #1).");
 
             // Deploy into Raid via EINSATZ tab -> verify packed #8 items arrive 1:1 in CurrentRaid!
             ClickButton(hubUi.Root.Q<Button>("tab-deploy"));

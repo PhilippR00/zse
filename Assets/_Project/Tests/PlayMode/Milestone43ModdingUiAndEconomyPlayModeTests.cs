@@ -146,6 +146,75 @@ namespace ZSE.Tests.PlayMode
                     ui.ApplyState(catalog, session, SectorCatalogConfig.Default(), 200, traderCfg, bunkerCfg);
                 }
             };
+
+            ui.WeaponInstanceSelectInSlotRequested += (slotIndex, stashInstanceId) =>
+            {
+                WeaponModdingActionResult res = session.TrySelectWeaponInstanceInSlot(slotIndex, stashInstanceId);
+                ui.SetLoadoutModFeedback(res.MessageDe, !res.Succeeded);
+                ui.SetModdingFeedback(res.MessageDe, !res.Succeeded);
+                if (res.Succeeded)
+                {
+                    PlayerProfileState p = session.Profile;
+                    LoadoutSelection current = ui.GetSelectedLoadout();
+                    bool takeSlot1 = slotIndex == 0
+                        ? true
+                        : (current.TakeSlot1 && !string.IsNullOrWhiteSpace(p.SelectedSlot1WeaponId));
+                    bool takeSlot2 = slotIndex == 1
+                        ? true
+                        : (current.TakeSlot2 && !string.IsNullOrWhiteSpace(p.SelectedSlot2WeaponId));
+                    string activeAmmo = p.SelectedAmmoItemId;
+                    int availAmmo = !string.IsNullOrWhiteSpace(activeAmmo) ? p.Stash.GetCount(activeAmmo) : 0;
+                    LoadoutSelection updated = new LoadoutSelection(
+                        takeSlot1,
+                        p.SelectedSlot1WeaponId,
+                        p.EquippedSlot1Attachments,
+                        takeSlot2,
+                        p.SelectedSlot2WeaponId,
+                        p.EquippedSlot2Attachments,
+                        Math.Min(current.AmmoCount, availAmmo),
+                        current.PutAntidoteInSecureContainer,
+                        current.BandageCount,
+                        current.MedkitCount,
+                        current.FoodCount,
+                        current.WaterCount,
+                        p.SelectedSlot1AmmoItemId,
+                        p.SelectedSlot2AmmoItemId);
+                    ui.BeginBatchUpdate();
+                    ui.SetSelectedLoadout(updated, notify: false);
+                    ui.ApplyState(catalog, session, SectorCatalogConfig.Default(), 200, traderCfg, bunkerCfg);
+                    ui.EndBatchUpdate();
+                }
+            };
+
+            ui.ModAttachInstanceRequested += (target, modItemId) =>
+            {
+                WeaponModdingActionResult res = session.TryAttachModToInstance(target, modItemId);
+                ui.SetModdingFeedback(res.MessageDe, !res.Succeeded);
+                if (res.Succeeded)
+                {
+                    ui.ApplyState(catalog, session, SectorCatalogConfig.Default(), 200, traderCfg, bunkerCfg);
+                }
+            };
+
+            ui.ModDetachInstanceRequested += (target, flag) =>
+            {
+                WeaponModdingActionResult res = session.TryDetachModFromInstance(target, flag);
+                ui.SetModdingFeedback(res.MessageDe, !res.Succeeded);
+                if (res.Succeeded)
+                {
+                    ui.ApplyState(catalog, session, SectorCatalogConfig.Default(), 200, traderCfg, bunkerCfg);
+                }
+            };
+
+            ui.ModDetachAllInstanceRequested += target =>
+            {
+                WeaponModdingActionResult res = session.TryDetachAllModsFromInstance(target);
+                ui.SetModdingFeedback(res.MessageDe, !res.Succeeded);
+                if (res.Succeeded)
+                {
+                    ui.ApplyState(catalog, session, SectorCatalogConfig.Default(), 200, traderCfg, bunkerCfg);
+                }
+            };
         }
 
         [UnityTest]
@@ -210,7 +279,7 @@ namespace ZSE.Tests.PlayMode
             DragStashCardToSlot("stash-item-melee_combat_knife", "loadout-melee-drop-slot");
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
 
-            DragStashCardToSlot("stash-item-gun_shotgun_12g", "loadout-firearm-drop-slot");
+            DragStashCardToSlot(FindStashFirearmCardName(session.Profile, "gun_shotgun_12g"), "loadout-firearm-drop-slot");
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
 
             Assert.That(session.Profile.SelectedMeleeWeaponId, Is.EqualTo("melee_combat_knife"));
@@ -219,9 +288,20 @@ namespace ZSE.Tests.PlayMode
             Assert.That(rootVisualElement.Q<Label>("hub-loadout-weight-pill"), Is.Not.Null);
             Assert.That(rootVisualElement.Q<Label>("slot-melee-value").text, Does.Contain("Kampfmesser"));
             Assert.That(rootVisualElement.Q<Label>("slot-firearm-value").text, Does.Contain("Schrotflinte"));
-            Assert.That(rootVisualElement.Q<Label>("loadout-stat-damage").text, Does.Contain("×8"));
 
-            DragStashCardToSlot("stash-item-gun_carbine_556", "loadout-firearm-drop-slot");
+            ScrollView loadoutScroll = rootVisualElement.Q<ScrollView>("loadout-right-scroll");
+            Button slot2ModBtn = rootVisualElement.Q<Button>("loadout-slot2-mod-btn");
+            Assert.That(slot2ModBtn, Is.Not.Null);
+            loadoutScroll?.ScrollTo(slot2ModBtn);
+            simulate.FrameUpdate();
+            simulate.Click(slot2ModBtn);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Modding));
+            Assert.That(rootVisualElement.Q<Label>("modding-stat-damage").text, Does.Contain("×8"));
+
+            ui.SelectTab(HubBunkerTab.Loadout, notify: false);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+            DragStashCardToSlot(FindStashFirearmCardName(session.Profile, "gun_carbine_556"), "loadout-firearm-drop-slot");
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
             Assert.That(session.Profile.SelectedAmmoItemId, Is.EqualTo("ammo_556"));
             Assert.That(rootVisualElement.Q<Label>("slot-firearm-value").text, Does.Contain("Karabiner"));
@@ -247,39 +327,55 @@ namespace ZSE.Tests.PlayMode
             ui.SelectTab(HubBunkerTab.Loadout, notify: false);
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
 
-            // 1. Switch to 12G Shotgun via Drag & Drop and verify incompatible Suppressor shows clear error feedback without consuming mod
-            DragStashCardToSlot("stash-item-gun_shotgun_12g", "loadout-firearm-drop-slot");
+            // 1. Switch to 12G Shotgun via Drag & Drop, open MODDING tab, verify incompatible Suppressor is omitted and rejected atomically
+            DragStashCardToSlot(FindStashFirearmCardName(session.Profile, "gun_shotgun_12g"), "loadout-firearm-drop-slot");
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
 
             ScrollView loadoutScroll = rootVisualElement.Q<ScrollView>("loadout-right-scroll");
-            Button muzzleBtn = rootVisualElement.Q<Button>("mod-slot-btn-Muzzle");
-            Assert.That(muzzleBtn, Is.Not.Null);
-            Assert.That(muzzleBtn.enabledSelf, Is.True, "Owned incompatible suppressor button stays clickable to emit incompatibility error.");
-            loadoutScroll?.ScrollTo(muzzleBtn);
+            Button slot2ModBtnShotgun = rootVisualElement.Q<Button>("loadout-slot2-mod-btn");
+            Assert.That(slot2ModBtnShotgun, Is.Not.Null);
+            loadoutScroll?.ScrollTo(slot2ModBtnShotgun);
             simulate.FrameUpdate();
-            simulate.Click(muzzleBtn);
+            simulate.Click(slot2ModBtnShotgun);
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Modding));
+            Assert.That(rootVisualElement.Q("modding-slot-card-Muzzle"), Is.Not.Null);
+            Assert.That(rootVisualElement.Q<Button>("modding-attach-btn-mod_suppressor"), Is.Null,
+                "Incompatible Suppressor must not offer an attach button on 12G Shotgun.");
 
+            WeaponModdingActionResult incompatRes = session.TryAttachModToInstance(ui.SelectedModdingTarget, "mod_suppressor");
+            Assert.That(incompatRes.Succeeded, Is.False);
+            Assert.That(incompatRes.MessageDe, Does.Contain("nicht kompatibel"));
             Assert.That(session.Profile.EquippedFirearmAttachments & WeaponAttachmentFlags.Suppressor, Is.EqualTo(WeaponAttachmentFlags.None));
             Assert.That(session.Profile.Stash.GetCount("mod_suppressor"), Is.EqualTo(1));
-            Assert.That(ui.CurrentLoadoutModFeedback, Does.Contain("nicht kompatibel"));
 
-            // 2. Switch to 5.56 Carbine via Drag & Drop and mount all 4 mods from StashGrid, verifying live stats + [SD] stealth readout
-            DragStashCardToSlot("stash-item-gun_carbine_556", "loadout-firearm-drop-slot");
+            // 2. Switch to 5.56 Carbine via Drag & Drop, open MODDING tab, and mount all 4 mods from StashGrid
+            ui.SelectTab(HubBunkerTab.Loadout, notify: false);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+            DragStashCardToSlot(FindStashFirearmCardName(session.Profile, "gun_carbine_556"), "loadout-firearm-drop-slot");
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
 
-            string[] modSlotButtons =
+            Button slot2ModBtnCarbine = rootVisualElement.Q<Button>("loadout-slot2-mod-btn");
+            Assert.That(slot2ModBtnCarbine, Is.Not.Null);
+            loadoutScroll?.ScrollTo(slot2ModBtnCarbine);
+            simulate.FrameUpdate();
+            simulate.Click(slot2ModBtnCarbine);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Modding));
+
+            ScrollView modSlotsScroll = rootVisualElement.Q<ScrollView>("modding-slots-scroll");
+            string[] modAttachButtons =
             {
-                "mod-slot-btn-Muzzle",
-                "mod-slot-btn-Optic",
-                "mod-slot-btn-Magazine",
-                "mod-slot-btn-Rail"
+                "modding-attach-btn-mod_suppressor",
+                "modding-attach-btn-mod_red_dot",
+                "modding-attach-btn-mod_extended_mag",
+                "modding-attach-btn-mod_tactical_light"
             };
-            for (int m = 0; m < modSlotButtons.Length; m++)
+            for (int m = 0; m < modAttachButtons.Length; m++)
             {
-                Button btn = rootVisualElement.Q<Button>(modSlotButtons[m]);
-                Assert.That(btn, Is.Not.Null, $"Missing mod button '{modSlotButtons[m]}'.");
-                loadoutScroll?.ScrollTo(btn);
+                Button btn = rootVisualElement.Q<Button>(modAttachButtons[m]);
+                Assert.That(btn, Is.Not.Null, $"Missing mod button '{modAttachButtons[m]}'.");
+                modSlotsScroll?.ScrollTo(btn);
                 simulate.FrameUpdate();
                 simulate.Click(btn);
                 for (int f = 0; f < 2; f++) simulate.FrameUpdate();
@@ -296,10 +392,13 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.Profile.Stash.GetCount("mod_extended_mag"), Is.EqualTo(0));
             Assert.That(session.Profile.Stash.GetCount("mod_tactical_light"), Is.EqualTo(0));
 
-            Assert.That(rootVisualElement.Q<Label>("loadout-mod-badges-pill").text, Is.EqualTo("[SD] [OPT] [MAG] [LGT]"));
-            Assert.That(rootVisualElement.Q<Label>("loadout-stat-noise").text, Does.Contain("[SD]"));
+            Assert.That(rootVisualElement.Q<Label>("modding-detail-badges-pill").text, Is.EqualTo("[SD] [OPT] [MAG] [LGT]"));
+            Assert.That(rootVisualElement.Q<Label>("modding-stat-noise").text, Does.Contain("[SD]"));
+            Assert.That(int.Parse(rootVisualElement.Q<Label>("modding-stat-magazine").text), Is.GreaterThan(24));
+
+            ui.SelectTab(HubBunkerTab.Loadout, notify: false);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
             Assert.That(rootVisualElement.Q<Label>("stat-noise-value").text, Does.StartWith("LEISE"));
-            Assert.That(int.Parse(rootVisualElement.Q<Label>("loadout-stat-magazine").text), Is.GreaterThan(24));
 
             // 3. Issue #198: Unlimited Stash accepts 200+ items and never blocks mod detach
             for (int fill = 0; fill < 200; fill++)
@@ -308,14 +407,21 @@ namespace ZSE.Tests.PlayMode
             }
             Assert.That(session.Profile.StashGrid.IsUnlimitedList, Is.True);
             ui.ApplyState(catalog, session, SectorCatalogConfig.Default(), 200, traderCfg, bunkerCfg);
+            ui.SelectTab(HubBunkerTab.Modding, notify: false);
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
 
             // 4. Detach suppressor returns it atomically to unlimited StashGrid even with 200+ items
-            simulate.Click(rootVisualElement.Q<Button>("mod-slot-btn-Muzzle"));
+            Button detachMuzzleBtn = rootVisualElement.Q<Button>("modding-detach-btn-Muzzle");
+            Assert.That(detachMuzzleBtn, Is.Not.Null);
+            modSlotsScroll?.ScrollTo(detachMuzzleBtn);
+            simulate.FrameUpdate();
+            simulate.Click(detachMuzzleBtn);
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
 
             Assert.That(session.Profile.EquippedFirearmAttachments & WeaponAttachmentFlags.Suppressor, Is.EqualTo(WeaponAttachmentFlags.None));
             Assert.That(session.Profile.Stash.GetCount("mod_suppressor"), Is.EqualTo(1));
+            ui.SelectTab(HubBunkerTab.Loadout, notify: false);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
             Assert.That(rootVisualElement.Q<Label>("stat-noise-value").text, Does.StartWith("LAUT"));
         }
 
@@ -364,25 +470,30 @@ namespace ZSE.Tests.PlayMode
 
             VisualElement meleeSlot = rootVisualElement.Q("loadout-melee-drop-slot");
             VisualElement firearmSlot = rootVisualElement.Q("loadout-firearm-drop-slot");
-            VisualElement modPanel = rootVisualElement.Q("loadout-modding-panel");
             VisualElement stashPanel = rootVisualElement.Q("stash-panel");
+            Button slot1ModBtn = rootVisualElement.Q<Button>("loadout-slot1-mod-btn");
+            Button slot2ModBtn = rootVisualElement.Q<Button>("loadout-slot2-mod-btn");
             Assert.That(meleeSlot, Is.Not.Null);
             Assert.That(firearmSlot, Is.Not.Null);
-            Assert.That(modPanel, Is.Not.Null);
+            Assert.That(rootVisualElement.Q("loadout-modding-panel"), Is.Null, "Legacy modding panel must be removed from AUSRÜSTUNG.");
+            Assert.That(slot1ModBtn, Is.Not.Null);
+            Assert.That(slot2ModBtn, Is.Not.Null);
             Assert.That(stashPanel, Is.Not.Null);
 
-            // Default start state: equipped weapons visible in slots, modding panel visible, stash still holds weapons with AUSGERÜSTET badge
+            // Default start state: equipped weapons visible in slots, Slot 2 MODDEN → button visible, stash still holds weapons with badge
             string initialMeleeId = session.Profile.SelectedMeleeWeaponId;
             string initialFirearmId = session.Profile.SelectedFirearmWeaponId;
+            string initialFirearmInstId = session.Profile.GetSelectedInstanceIdInSlot(1);
             int initialMeleeCount = session.Profile.Stash.GetCount(initialMeleeId);
             int initialFirearmCount = session.Profile.Stash.GetCount(initialFirearmId);
             Assert.That(meleeSlot.ClassListContains("loadout-weapon-drop-slot-equipped"), Is.True);
             Assert.That(firearmSlot.ClassListContains("loadout-weapon-drop-slot-equipped"), Is.True);
-            Assert.That(modPanel.ClassListContains("hidden"), Is.False);
+            Assert.That(slot1ModBtn.ClassListContains("hidden"), Is.True);
+            Assert.That(slot2ModBtn.ClassListContains("hidden"), Is.False);
             Assert.That(rootVisualElement.Q<Label>("loadout-melee-status-pill").text, Is.EqualTo("AUSGERÜSTET"));
             Assert.That(rootVisualElement.Q<Label>("loadout-firearm-status-pill").text, Is.EqualTo("AUSGERÜSTET"));
             Assert.That(rootVisualElement.Q<Label>("stash-equipped-badge-" + initialMeleeId), Is.Not.Null);
-            Assert.That(rootVisualElement.Q<Label>("stash-equipped-badge-" + initialFirearmId), Is.Not.Null);
+            Assert.That(rootVisualElement.Q<Label>("stash-equipped-badge-" + initialFirearmInstId), Is.Not.Null);
 
             // Plain left click inside occupied slot must NOT unequip
             ScrollView loadoutScroll = rootVisualElement.Q<ScrollView>("loadout-right-scroll");
@@ -410,7 +521,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(rootVisualElement.Q<Label>("stash-equipped-badge-" + initialMeleeId), Is.Null);
             Assert.That(session.Profile.Stash.GetCount(initialMeleeId), Is.EqualTo(initialMeleeCount));
 
-            // Unequip Firearm via right-click -> placeholder state & WAFFEN-MODS hidden
+            // Unequip Firearm via right-click -> placeholder state & Slot 2 MODDEN → button hidden
             loadoutScroll?.ScrollTo(firearmSlot);
             simulate.FrameUpdate();
             DispatchPointerDown(firearmSlot, 1, firearmSlot.worldBound.center);
@@ -421,7 +532,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(firearmSlot.ClassListContains("loadout-weapon-drop-slot-empty"), Is.True);
             Assert.That(rootVisualElement.Q<Label>("loadout-firearm-status-pill").text, Is.EqualTo("LEER"));
             Assert.That(rootVisualElement.Q<Label>("slot-firearm-value").text, Is.EqualTo("Leer"));
-            Assert.That(modPanel.ClassListContains("hidden"), Is.True, "WAFFEN-MODS must hide when no firearm is equipped.");
+            Assert.That(slot2ModBtn.ClassListContains("hidden"), Is.True, "Slot 2 MODDEN → must hide when Slot 2 is empty.");
             Assert.That(session.Profile.Stash.GetCount(initialFirearmId), Is.EqualTo(initialFirearmCount));
 
             // #199: Non-weapon drops are rejected; BOTH Slot 1 and Slot 2 accept ANY melee OR firearm weapon!
@@ -430,19 +541,20 @@ namespace ZSE.Tests.PlayMode
             Assert.That(ui.GetSelectedLoadout().TakeFirearm, Is.False);
             Assert.That(ui.CurrentLoadoutModFeedback, Does.Contain("Waffen"));
 
-            // Equip firearm into Slot 1 and firearm into Slot 2 -> Fäuste [3] automatically active!
-            DragStashCardToSlot("stash-item-gun_shotgun_12g", "loadout-melee-drop-slot");
+            // Equip firearm into Slot 1 and firearm into Slot 2 -> Fäuste [3] automatically active & both MODDEN → buttons visible!
+            DragStashCardToSlot(FindStashFirearmCardName(session.Profile, "gun_shotgun_12g"), "loadout-melee-drop-slot");
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
             Assert.That(session.Profile.SelectedSlot1WeaponId, Is.EqualTo("gun_shotgun_12g"));
-            Assert.That(modPanel.ClassListContains("hidden"), Is.False);
+            Assert.That(slot1ModBtn.ClassListContains("hidden"), Is.False);
 
-            DragStashCardToSlot("stash-item-gun_carbine_556", "loadout-firearm-drop-slot");
+            DragStashCardToSlot(FindStashFirearmCardName(session.Profile, "gun_carbine_556"), "loadout-firearm-drop-slot");
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
             Assert.That(session.Profile.SelectedSlot2WeaponId, Is.EqualTo("gun_carbine_556"));
+            Assert.That(slot2ModBtn.ClassListContains("hidden"), Is.False);
             Assert.That(rootVisualElement.Q<Label>("loadout-fists-auto-badge").ClassListContains("hidden"), Is.False,
                 "Fäuste [3] auto badge must show when 2 firearms are equipped (#199).");
 
-            // Swap melee back into Slot 1 -> Fäuste auto badge hides cleanly
+            // Swap melee back into Slot 1 -> Fäuste auto badge & Slot 1 MODDEN → hide cleanly
             DragStashCardToSlot("stash-item-melee_fire_axe", "loadout-melee-drop-slot");
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
             Assert.That(ui.GetSelectedLoadout().TakeMelee, Is.True);
@@ -450,18 +562,19 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.Profile.Stash.GetCount("melee_fire_axe"), Is.EqualTo(1));
             Assert.That(rootVisualElement.Q<Label>("slot-melee-value").text, Does.Contain("Feuerwehraxt"));
             Assert.That(rootVisualElement.Q<Label>("stash-equipped-badge-melee_fire_axe"), Is.Not.Null);
+            Assert.That(slot1ModBtn.ClassListContains("hidden"), Is.True);
             Assert.That(rootVisualElement.Q<Label>("loadout-fists-auto-badge").ClassListContains("hidden"), Is.True);
 
-            // Drag Shotgun into Slot 2 -> equipped, WAFFEN-MODS visible, ammo caliber synced
-            DragStashCardToSlot("stash-item-gun_shotgun_12g", "loadout-firearm-drop-slot");
+            // Drag Shotgun into Slot 2 -> equipped, Slot 2 MODDEN → visible, ammo caliber synced
+            DragStashCardToSlot(FindStashFirearmCardName(session.Profile, "gun_shotgun_12g"), "loadout-firearm-drop-slot");
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
             Assert.That(ui.GetSelectedLoadout().TakeFirearm, Is.True);
             Assert.That(session.Profile.SelectedSlot2WeaponId, Is.EqualTo("gun_shotgun_12g"));
             Assert.That(session.Profile.SelectedAmmoItemId, Is.EqualTo("ammo_12g"));
             Assert.That(session.Profile.Stash.GetCount("gun_shotgun_12g"), Is.EqualTo(1));
-            Assert.That(modPanel.ClassListContains("hidden"), Is.False);
+            Assert.That(slot2ModBtn.ClassListContains("hidden"), Is.False);
             Assert.That(rootVisualElement.Q<Label>("slot-firearm-value").text, Does.Contain("Schrotflinte"));
-            Assert.That(rootVisualElement.Q<Label>("stash-equipped-badge-gun_shotgun_12g"), Is.Not.Null);
+            Assert.That(rootVisualElement.Q<Label>("stash-equipped-badge-" + session.Profile.GetSelectedInstanceIdInSlot(1)), Is.Not.Null);
 
             // Dragging equipped Firearm out to Stash panel unequips it back to placeholder
             loadoutScroll?.ScrollTo(firearmSlot);
@@ -475,15 +588,31 @@ namespace ZSE.Tests.PlayMode
 
             Assert.That(ui.GetSelectedLoadout().TakeFirearm, Is.False);
             Assert.That(firearmSlot.ClassListContains("loadout-weapon-drop-slot-empty"), Is.True);
-            Assert.That(modPanel.ClassListContains("hidden"), Is.True);
+            Assert.That(slot2ModBtn.ClassListContains("hidden"), Is.True);
             Assert.That(session.Profile.Stash.GetCount("gun_shotgun_12g"), Is.EqualTo(1));
 
             // Re-dragging the SAME weapon back into the slot re-equips it cleanly
-            DragStashCardToSlot("stash-item-gun_shotgun_12g", "loadout-firearm-drop-slot");
+            DragStashCardToSlot(FindStashFirearmCardName(session.Profile, "gun_shotgun_12g"), "loadout-firearm-drop-slot");
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
             Assert.That(ui.GetSelectedLoadout().TakeFirearm, Is.True);
             Assert.That(session.Profile.SelectedFirearmWeaponId, Is.EqualTo("gun_shotgun_12g"));
-            Assert.That(modPanel.ClassListContains("hidden"), Is.False);
+            Assert.That(slot2ModBtn.ClassListContains("hidden"), Is.False);
+        }
+
+        private static string FindStashFirearmCardName(PlayerProfileState profile, string itemId)
+        {
+            profile.ReconcileStashGridWithLegacyContainer();
+            for (int i = 0; i < profile.StashGrid.Placements.Count; i++)
+            {
+                GridItemPlacement p = profile.StashGrid.Placements[i];
+                if (p != null && p.Quantity > 0 && string.Equals(p.ItemId, itemId, StringComparison.Ordinal))
+                {
+                    return "stash-item-" + p.ItemId + "-" + p.InstanceId;
+                }
+            }
+
+            Assert.Fail($"No stash placement found for firearm '{itemId}'.");
+            return string.Empty;
         }
 
         private void DragStashCardToSlot(string stashCardName, string targetSlotName)
