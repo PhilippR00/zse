@@ -391,8 +391,9 @@ class TestWorldGenPipeline(unittest.TestCase):
                 "build_traffic_sign",
                 "build_groundcover_clump",
                 "build_autumn_tree",
+                "export_poi_v6_fbx",
             }
-            asset_prefixes = ("Env_", "Prop_", "Mod_", "Landmark_", "Char_", "WP_", "Item_")
+            asset_prefixes = ("Env_", "Prop_", "Mod_", "Landmark_", "Char_", "WP_", "Item_", "POI_V6_")
 
             def _record_asset_str(val: str) -> None:
                 if val.startswith(asset_prefixes):
@@ -484,6 +485,9 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(script_exports.get("env_v4_baker.py"), set())
         self.assertEqual(script_exports.get("prop_v4_baker.py"), set())
         self.assertEqual(script_exports.get("prop_v5_baker.py"), set())
+        for helper_name in ("poi_v6_common.py", "poi_v6_baker.py"):
+            if helper_name in script_exports:
+                self.assertEqual(script_exports[helper_name], set())
 
         # Single character builder must own ALL 14 official Humanoid character FBXs (Viktor + 9 Zombies v3 + 4 Raiders)
         expected_characters_all = {

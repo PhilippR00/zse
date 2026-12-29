@@ -3,10 +3,14 @@
   "buildingId": "building_efh_park",
   "displayName": "Einfamilienhaus am Park",
   "sectorId": "sector_01_lindenstrasse",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S01/POI_V6_S01_efh_park.fbx",
+  "v6SectorCode": "S01",
+  "v6RoofType": "hip",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 6,
-  "gridDepth": 5,
+  "floorHeightMeters": 3.7,
+  "gridWidth": 8,
+  "gridDepth": 6,
   "worldPlacement": {
     "centerX": 244.0,
     "baseY": 11.65,
@@ -16,20 +20,19 @@
     "frontStreetLabel": "Eichenweg Nord"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
-    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "interiorWallMaterial": "Mat_Interior_WallWarm",
-    "floorMaterial": "Mat_Interior_WoodFloor",
-    "roofStyle": "hip_terracotta",
-    "roofMaterial": "Mat_RoofTiles_Terracotta",
-    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "groundExteriorMaterial": "Mat_POI_S01_ConcreteFortified_Warm",
+    "upperExteriorMaterial": "Mat_POI_S01_MineralPutzFine_Warm",
+    "interiorWallMaterial": "Mat_POI_S01_MineralPutzFine_Cream",
+    "floorMaterial": "Mat_POI_S01_OakParquetVilla_Warm",
+    "roofStyle": "hip_slate",
+    "roofMaterial": "Mat_POI_S01_StandingSeamRoof",
+    "windowFrameMaterial": "Mat_POI_S01_FrameWood",
     "facadeAccents": {
       "chimney": true,
       "dormers": true,
       "gutters": true,
       "downspouts": true,
       "beltCornice": true,
-      "shutters": true,
       "entranceCanopy": true
     },
     "heroLandmark": null
@@ -88,9 +91,11 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (L-Terrasse NO, Wohnen, Küche & HWR)",
+      "label": "EG (Parkvilla, Wohn-Salon, Küche & Wintergarten-Terrasse)",
       "tiles": [
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -104,10 +109,14 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
           "STAIR_RUN_2",
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -119,11 +128,25 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "SOLID",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "0",
           "0"
         ],
         [
-          "SOLID",
+          "F",
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -137,6 +160,8 @@
           "living_room",
           "living_room",
           "living_room",
+          "living_room",
+          "laundry_room",
           "laundry_room",
           "laundry_room"
         ],
@@ -145,6 +170,8 @@
           "living_room",
           "living_room",
           "living_room",
+          "living_room",
+          "kitchen",
           "kitchen",
           "kitchen"
         ],
@@ -153,11 +180,25 @@
           "living_room",
           "living_room",
           "living_room",
+          "living_room",
+          "kitchen",
           "kitchen",
           "kitchen"
         ],
         [
           "stairwell",
+          "living_room",
+          "living_room",
+          "living_room",
+          "living_room",
+          "kitchen",
+          "kitchen",
+          "kitchen"
+        ],
+        [
+          "",
+          "living_room",
+          "living_room",
           "living_room",
           "living_room",
           "living_room",
@@ -165,7 +206,9 @@
           ""
         ],
         [
-          "",
+          "living_room",
+          "living_room",
+          "living_room",
           "living_room",
           "living_room",
           "living_room",
@@ -175,64 +218,64 @@
       ],
       "openings": [
         {
-          "x": 3,
-          "z": 3,
+          "x": 5,
+          "z": 4,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Terrassentür"
+          "label": "Wintergarten-Tür"
         },
         {
-          "x": 2,
+          "x": 3,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
           "label": "Haustür Süd"
         },
         {
-          "x": 5,
-          "z": 2,
+          "x": 7,
+          "z": 3,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Gartentür Küche"
         },
         {
           "x": 1,
-          "z": 4,
+          "z": 5,
           "dir": "N",
-          "kind": "WIN"
+          "kind": "WIN_SHOP"
         },
         {
           "x": 3,
-          "z": 4,
+          "z": 5,
           "dir": "N",
-          "kind": "WIN"
+          "kind": "WIN_SHOP"
         },
         {
-          "x": 3,
-          "z": 4,
+          "x": 5,
+          "z": 5,
           "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 7,
           "z": 2,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 5,
-          "z": 1,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 5,
+          "x": 7,
           "z": 0,
           "dir": "E",
           "kind": "WIN_BROKEN"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
@@ -244,14 +287,20 @@
           "kind": "WIN"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 1,
           "dir": "E",
           "kind": "OPEN"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 2,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 4,
+          "z": 3,
           "dir": "E",
           "kind": "OPEN"
         },
@@ -262,7 +311,7 @@
           "kind": "D_INT"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 0,
           "dir": "N",
           "kind": "D_INT"
@@ -270,14 +319,14 @@
       ],
       "anchors": [
         {
-          "x": 5,
+          "x": 7,
           "z": 1,
           "kind": "LOOT_SUPPLY",
           "label": "Küchen-Insel"
         },
         {
           "x": 1,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Parkblick-Schrank"
         }
@@ -294,12 +343,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "STAIR_VOID",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -310,10 +353,34 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
           "STAIR_VOID",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "STAIR_VOID",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "STAIR_TOP",
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -321,7 +388,9 @@
           "0"
         ],
         [
-          "STAIR_TOP",
+          "F",
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -336,6 +405,8 @@
           "bedroom",
           "bedroom",
           "bedroom",
+          "bedroom",
+          "bedroom",
           "bedroom"
         ],
         [
@@ -343,6 +414,8 @@
           "corridor",
           "bedroom",
           "bedroom",
+          "bedroom",
+          "bathroom",
           "bathroom",
           "bathroom"
         ],
@@ -351,12 +424,26 @@
           "corridor",
           "corridor",
           "corridor",
+          "corridor",
+          "bathroom",
           "bathroom",
           "bathroom"
         ],
         [
           "",
           "corridor",
+          "corridor",
+          "study_room",
+          "study_room",
+          "study_room",
+          "bathroom",
+          "bathroom"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "study_room",
           "study_room",
           "study_room",
           "",
@@ -365,6 +452,8 @@
         [
           "corridor",
           "corridor",
+          "corridor",
+          "study_room",
           "study_room",
           "study_room",
           "",
@@ -392,42 +481,54 @@
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 2,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 3,
-          "z": 4,
-          "dir": "E",
-          "kind": "WIN"
-        },
-        {
           "x": 4,
-          "z": 2,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 5,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
           "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 0,
           "dir": "E",
           "kind": "WIN"
         },
         {
           "x": 5,
           "z": 0,
-          "dir": "E",
+          "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 3,
+          "x": 2,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
@@ -445,13 +546,13 @@
           "kind": "WIN"
         },
         {
-          "x": 1,
-          "z": 3,
+          "x": 2,
+          "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 2,
           "dir": "E",
           "kind": "D_INT"
@@ -471,14 +572,14 @@
       ],
       "anchors": [
         {
-          "x": 5,
+          "x": 7,
           "z": 2,
           "kind": "LOOT_MED",
           "label": "Hausapotheke"
         },
         {
-          "x": 3,
-          "z": 4,
+          "x": 4,
+          "z": 5,
           "kind": "LOOT_TECH",
           "label": "Schreibtisch-Loot"
         }

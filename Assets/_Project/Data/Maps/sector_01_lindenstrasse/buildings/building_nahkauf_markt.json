@@ -3,10 +3,14 @@
   "buildingId": "building_nahkauf_markt",
   "displayName": "Nahkauf-Supermarkt",
   "sectorId": "sector_01_lindenstrasse",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S01/POI_V6_S01_nahkauf_markt.fbx",
+  "v6SectorCode": "S01",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 9,
-  "gridDepth": 7,
+  "floorHeightMeters": 4.8,
+  "gridWidth": 12,
+  "gridDepth": 9,
   "worldPlacement": {
     "centerX": 268.0,
     "baseY": 9.5,
@@ -16,17 +20,17 @@
     "frontStreetLabel": "Lindenstraße (Osten)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorTile",
+    "groundExteriorMaterial": "Mat_POI_S01_RetailSandwich_Dark",
+    "upperExteriorMaterial": "Mat_POI_S01_RetailSandwich",
+    "interiorWallMaterial": "Mat_POI_S01_HygieneTileWall",
+    "floorMaterial": "Mat_POI_S01_TerrazzoFloor",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S01_StandingSeamRoof",
+    "windowFrameMaterial": "Mat_POI_S01_FrameAnodized",
     "facadeAccents": {
       "downspouts": true
     },
-    "heroLandmark": "Nahkauf_CanopySign"
+    "heroLandmark": null
   },
   "rooms": {
     "market_aisles": {
@@ -76,7 +80,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (L-Anlieferung, Markt, Bäckerei & Kühlraum)",
+      "label": "EG (Großer Supermarkt, Bäckerei & Kühlzone)",
       "tiles": [
         [
           "F",
@@ -87,14 +91,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F",
@@ -109,6 +105,23 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -120,9 +133,43 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -142,11 +189,17 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
           "0",
           "0",
+          "F",
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -163,6 +216,9 @@
           "market_aisles",
           "market_aisles",
           "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "bakery_corner",
           "bakery_corner",
           "bakery_corner",
           "bakery_corner",
@@ -174,17 +230,9 @@
           "market_aisles",
           "market_aisles",
           "market_aisles",
+          "market_aisles",
+          "market_aisles",
           "market_checkout",
-          "market_checkout",
-          "market_checkout",
-          "market_checkout"
-        ],
-        [
-          "market_aisles",
-          "market_aisles",
-          "market_aisles",
-          "market_aisles",
-          "market_aisles",
           "market_checkout",
           "market_checkout",
           "market_checkout",
@@ -197,6 +245,37 @@
           "market_aisles",
           "market_aisles",
           "market_aisles",
+          "market_aisles",
+          "market_checkout",
+          "market_checkout",
+          "market_checkout",
+          "market_checkout",
+          "market_checkout"
+        ],
+        [
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_checkout",
+          "market_checkout",
+          "market_checkout",
+          "market_checkout",
+          "market_checkout"
+        ],
+        [
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "cold_meat",
+          "cold_meat",
           "cold_meat",
           "cold_meat",
           "cold_meat"
@@ -207,17 +286,23 @@
           "market_stockroom",
           "market_stockroom",
           "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "cold_meat",
           "cold_meat",
           "cold_meat",
           "cold_meat",
           "cold_meat"
         ],
         [
-          "",
-          "",
           "market_stockroom",
           "market_stockroom",
           "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "break_room",
           "break_room",
           "break_room",
           "office_archive",
@@ -229,6 +314,23 @@
           "market_stockroom",
           "market_stockroom",
           "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "break_room",
+          "break_room",
+          "break_room",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "",
+          "",
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "break_room",
           "break_room",
           "break_room",
           "office_archive",
@@ -237,7 +339,7 @@
       ],
       "openings": [
         {
-          "x": 8,
+          "x": 11,
           "z": 2,
           "dir": "E",
           "kind": "D_EXT",
@@ -245,51 +347,69 @@
         },
         {
           "x": 1,
-          "z": 4,
+          "z": 6,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Laderampe NW"
         },
         {
           "x": 0,
-          "z": 1,
+          "z": 2,
           "dir": "W",
           "kind": "D_EXT",
           "label": "Notausgang West"
         },
         {
-          "x": 6,
+          "x": 8,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
           "label": "Vorbäckerei Süd"
         },
         {
-          "x": 8,
+          "x": 11,
           "z": 0,
           "dir": "E",
           "kind": "WIN_SHOP"
         },
         {
-          "x": 8,
+          "x": 11,
           "z": 1,
           "dir": "E",
           "kind": "WIN_SHOP"
         },
         {
-          "x": 8,
+          "x": 11,
           "z": 3,
           "dir": "E",
           "kind": "WIN_SHOP"
         },
         {
-          "x": 8,
+          "x": 11,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 11,
           "z": 0,
           "dir": "S",
           "kind": "WIN_SHOP"
         },
         {
-          "x": 7,
+          "x": 10,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 9,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 5,
           "z": 0,
           "dir": "S",
           "kind": "WIN_SHOP"
@@ -308,123 +428,141 @@
         },
         {
           "x": 0,
-          "z": 2,
+          "z": 3,
           "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 2,
-          "z": 5,
+          "z": 7,
           "dir": "W",
           "kind": "WIN"
         },
         {
-          "x": 2,
-          "z": 6,
+          "x": 3,
+          "z": 8,
           "dir": "N",
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 6,
-          "z": 6,
+          "x": 8,
+          "z": 8,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 8,
-          "z": 6,
+          "x": 11,
+          "z": 8,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 8,
-          "z": 5,
+          "x": 11,
+          "z": 7,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 1,
           "dir": "E",
           "kind": "OPEN"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 2,
           "dir": "E",
           "kind": "OPEN"
         },
         {
-          "x": 5,
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 9,
           "z": 0,
           "dir": "N",
           "kind": "OPEN"
         },
         {
           "x": 6,
-          "z": 0,
-          "dir": "N",
-          "kind": "OPEN"
-        },
-        {
-          "x": 5,
-          "z": 3,
+          "z": 4,
           "dir": "E",
           "kind": "OPEN"
         },
         {
-          "x": 5,
+          "x": 7,
+          "z": 3,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 8,
           "z": 3,
           "dir": "N",
           "kind": "OPEN"
         },
         {
           "x": 2,
-          "z": 3,
+          "z": 4,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 4,
-          "z": 4,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
-          "x": 4,
-          "z": 5,
+          "x": 6,
+          "z": 6,
           "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 6,
-          "z": 5,
+          "z": 7,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 7,
-          "z": 4,
+          "x": 9,
+          "z": 7,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
+          "z": 5,
           "dir": "N",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 3,
-          "z": 6,
+          "x": 4,
+          "z": 8,
           "kind": "LOOT_SUPPLY",
           "label": "Paletten-Lager"
         },
         {
-          "x": 8,
-          "z": 6,
+          "x": 11,
+          "z": 8,
           "kind": "LOOT_TECH",
           "label": "Büro-Elektronik"
         },
@@ -435,8 +573,8 @@
           "label": "Regal-Vorräte"
         },
         {
-          "x": 8,
-          "z": 4,
+          "x": 11,
+          "z": 5,
           "kind": "LOOT_MED",
           "label": "Erste-Hilfe-Kühlraum"
         }
@@ -476,5 +614,27 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S01/POI_V6_Prop_S01_CoolerIsland.fbx",
+      "room": "market_aisles",
+      "x": 4.0,
+      "z": 2.0,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "CoolerIsland_Sued"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S01/POI_V6_Prop_S01_CoolerIsland.fbx",
+      "room": "market_aisles",
+      "x": 4.0,
+      "z": 3.5,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "CoolerIsland_Nord"
+    }
+  ]
 }

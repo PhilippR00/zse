@@ -6,18 +6,18 @@
   "minHeightMeters": 4.8739,
   "maxHeightMeters": 30.6396,
   "maxTerrainSlopeDegrees": 66.44,
-  "meanTerrainSlopeDegrees": 6.4,
+  "meanTerrainSlopeDegrees": 6.39,
   "heightmapFile": "terrain_heightmap.raw",
   "splatmapFile": "terrain_splatmap.png",
   "pois": {
     "poi_linden_apotheke": {
       "center": [
-        318.0,
+        321.0,
         318.0
       ],
       "footprintMeters": [
-        12.0,
-        12.0
+        16.0,
+        14.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 10.65
@@ -28,8 +28,8 @@
         266.0
       ],
       "footprintMeters": [
-        18.0,
-        14.0
+        24.0,
+        18.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 10.35
@@ -40,8 +40,8 @@
         444.0
       ],
       "footprintMeters": [
-        14.0,
-        12.0
+        18.0,
+        14.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 11.7
@@ -52,8 +52,8 @@
         344.0
       ],
       "footprintMeters": [
-        18.0,
-        14.0
+        22.0,
+        16.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 11.5
@@ -64,8 +64,8 @@
         332.0
       ],
       "footprintMeters": [
-        12.0,
-        10.0
+        14.0,
+        12.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 9.6
@@ -76,8 +76,8 @@
         444.0
       ],
       "footprintMeters": [
-        12.0,
-        10.0
+        16.0,
+        12.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 11.65
@@ -88,8 +88,8 @@
         184.0
       ],
       "footprintMeters": [
-        12.0,
-        8.0
+        16.0,
+        10.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 5.65
@@ -100,8 +100,8 @@
         118.0
       ],
       "footprintMeters": [
-        12.0,
-        10.0
+        16.0,
+        12.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 9.75
@@ -112,8 +112,8 @@
         174.0
       ],
       "footprintMeters": [
-        10.0,
-        8.0
+        14.0,
+        10.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 9.5
@@ -124,8 +124,8 @@
         434.0
       ],
       "footprintMeters": [
-        10.0,
-        8.0
+        12.0,
+        10.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 12.25

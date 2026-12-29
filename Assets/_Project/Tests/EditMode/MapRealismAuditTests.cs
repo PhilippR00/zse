@@ -534,6 +534,10 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void PlayableMap_V5WorldDressing_DensityColliderHygieneAndVramAudit() =>
                 RunV5WorldDressing_DensityColliderHygieneAndVramAudit(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_PoiV6_UniquenessAndZeroStandardMaterialReuseAudit() =>
+                RunPoiV6_UniquenessAndZeroStandardMaterialReuseAudit(Spec.ScenePath);
         private static readonly string[] KnownV4VehicleNames =
         {
             "Prop_Veh_Hatchback_V3_Ajar",
@@ -1960,8 +1964,16 @@ namespace ZSE.Tests.EditMode
             {
                 foreach (Transform t in poi.GetComponentsInChildren<Transform>(true))
                 {
-                    if (t.name.Contains("PoiRoof_GableRoof")) gableCount++;
-                    if (t.name.Contains("PoiRoof_HipRoof")) hipCount++;
+                    if (t.name.Contains("PoiRoof_GableRoof") ||
+                        t.name.Contains("V6_Roof_Gable") ||
+                        t.name.Contains("V6_Roof_Spire") ||
+                        t.name.Contains("V6_Roof_Tent") ||
+                        t.name.Contains("V6_Roof_Greenhouse"))
+                        gableCount++;
+                    if (t.name.Contains("PoiRoof_HipRoof") ||
+                        t.name.Contains("V6_Roof_Hip") ||
+                        t.name.Contains("V6_Roof_Mansard"))
+                        hipCount++;
                 }
 
                 foreach (MeshRenderer mr in poi.GetComponentsInChildren<MeshRenderer>(false))
@@ -1969,9 +1981,11 @@ namespace ZSE.Tests.EditMode
                     string n = mr.gameObject.name;
                     string pn = mr.transform.parent != null ? mr.transform.parent.name : string.Empty;
                     bool isFloor = n.StartsWith("Floor_", StringComparison.Ordinal) || pn.StartsWith("Floor_", StringComparison.Ordinal) ||
-                                   n.StartsWith("CombinedShell_Floor", StringComparison.Ordinal);
+                                   n.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) ||
+                                   n.StartsWith("V6_Floor", StringComparison.Ordinal);
                     bool isIntWall = n.StartsWith("IntWall_", StringComparison.Ordinal) || pn.StartsWith("IntWall_", StringComparison.Ordinal) ||
-                                     n.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal);
+                                     n.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal) ||
+                                     n.StartsWith("V6_IntWall", StringComparison.Ordinal);
                     bool isDoorLeaf = n.StartsWith("DoorLeaf_", StringComparison.Ordinal) || pn.StartsWith("DoorLeaf_", StringComparison.Ordinal);
                     bool isBoardedExt = pn.Contains("ExtWall_") && mr.gameObject.name.Contains("WindowBoarded");
 
@@ -1980,13 +1994,15 @@ namespace ZSE.Tests.EditMode
                         if (m == null) continue;
                         if (isFloor &&
                             (m.name.StartsWith("Mat_Interior_", StringComparison.OrdinalIgnoreCase) ||
-                             m.name.StartsWith("Mat_V4_Interior_", StringComparison.OrdinalIgnoreCase)))
+                             m.name.StartsWith("Mat_V4_Interior_", StringComparison.OrdinalIgnoreCase) ||
+                             m.name.StartsWith("Mat_POI_S0", StringComparison.OrdinalIgnoreCase)))
                         {
                             floorMats.Add(m.name);
                         }
                         if (isIntWall &&
                             (m.name.StartsWith("Mat_Interior_Wall", StringComparison.OrdinalIgnoreCase) ||
-                             m.name.StartsWith("Mat_V4_Interior_Wall", StringComparison.OrdinalIgnoreCase)))
+                             m.name.StartsWith("Mat_V4_Interior_Wall", StringComparison.OrdinalIgnoreCase) ||
+                             m.name.StartsWith("Mat_POI_S0", StringComparison.OrdinalIgnoreCase)))
                         {
                             intWallMats.Add(m.name);
                         }
@@ -2636,7 +2652,9 @@ namespace ZSE.Tests.EditMode
                 {
                     string n = tf.name;
                     bool isCombinedWall = n.StartsWith("CombinedShell_ExtWall", StringComparison.Ordinal) ||
-                                          n.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal);
+                                          n.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal) ||
+                                          n.StartsWith("V6_ExtWall", StringComparison.Ordinal) ||
+                                          n.StartsWith("V6_IntWall", StringComparison.Ordinal);
                     bool isSingleWall = n.StartsWith("ExtWall_", StringComparison.Ordinal) ||
                                         n.StartsWith("IntWall_", StringComparison.Ordinal) ||
                                         (n.StartsWith("Wall_", StringComparison.Ordinal) &&
@@ -2827,6 +2845,7 @@ namespace ZSE.Tests.EditMode
                         string rn = allRends[i].gameObject.name;
                         bool isFootprint = rn.StartsWith("FoundationPlinth", StringComparison.Ordinal) ||
                                            rn.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) ||
+                                           rn.StartsWith("V6_Floor", StringComparison.Ordinal) ||
                                            (rn.StartsWith("Floor_", StringComparison.Ordinal) && allRends[i].bounds.min.y < minFloorY + 1.0f);
                         if (isFootprint) fpRends.Add(allRends[i]);
                     }
@@ -3348,7 +3367,8 @@ namespace ZSE.Tests.EditMode
                 foreach (Transform t in bld.transform.GetComponentsInChildren<Transform>(true))
                 {
                     if (!t.name.StartsWith("Floor_", StringComparison.Ordinal) &&
-                        !t.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))
+                        !t.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) &&
+                        !t.name.StartsWith("V6_Floor", StringComparison.Ordinal))
                         continue;
                     if (t.GetComponent<MeshRenderer>() == null) continue;
                     Bounds fb = ComputeHierarchyBounds(t);
@@ -3469,7 +3489,8 @@ namespace ZSE.Tests.EditMode
                 foreach (Transform t in floorScanRoot.GetComponentsInChildren<Transform>(true))
                 {
                     if (!t.name.StartsWith("Floor_", StringComparison.Ordinal) &&
-                        !t.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))
+                        !t.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) &&
+                        !t.name.StartsWith("V6_Floor", StringComparison.Ordinal))
                         continue;
                     MeshRenderer mr = t.GetComponent<MeshRenderer>();
                     if (mr == null || !mr.enabled) continue;
@@ -3529,7 +3550,9 @@ namespace ZSE.Tests.EditMode
                                     hn.StartsWith("SolidUnderStair_", StringComparison.Ordinal) ||
                                     hn.StartsWith("Corner_", StringComparison.Ordinal) ||
                                     hn.StartsWith("CombinedShell_ExtWall", StringComparison.Ordinal) ||
-                                    hn.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal))
+                                    hn.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal) ||
+                                    hn.StartsWith("V6_ExtWall", StringComparison.Ordinal) ||
+                                    hn.StartsWith("V6_IntWall", StringComparison.Ordinal))
                                 {
                                     isSolidWall = true;
                                     break;
@@ -3635,10 +3658,12 @@ namespace ZSE.Tests.EditMode
                             Collider oc = overlaps[oi];
                             if (oc == null || oc == supportCol || oc is TerrainCollider) continue;
                             if (oc.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal) ||
-                                oc.gameObject.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal)) continue;
+                                oc.gameObject.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) ||
+                                oc.gameObject.name.StartsWith("V6_Floor", StringComparison.Ordinal)) continue;
                             if (oc.transform.parent != null &&
                                 (oc.transform.parent.name.StartsWith("Floor_", StringComparison.Ordinal) ||
-                                 oc.transform.parent.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))) continue;
+                                 oc.transform.parent.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) ||
+                                 oc.transform.parent.name.StartsWith("V6_Floor", StringComparison.Ordinal))) continue;
                             looseClearanceViolations.Add($"Anchor #{anchorId} (indoor zk={zk}) at {pos} overlaps '{oc.gameObject.name}'.");
                             break;
                         }
@@ -4082,7 +4107,9 @@ namespace ZSE.Tests.EditMode
                 if (n.StartsWith("IntWall_", StringComparison.Ordinal) ||
                     n.StartsWith("ExtWall_", StringComparison.Ordinal) ||
                     n.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal) ||
-                    n.StartsWith("CombinedShell_ExtWall", StringComparison.Ordinal))
+                    n.StartsWith("CombinedShell_ExtWall", StringComparison.Ordinal) ||
+                    n.StartsWith("V6_IntWall", StringComparison.Ordinal) ||
+                    n.StartsWith("V6_ExtWall", StringComparison.Ordinal))
                 {
                     return true;
                 }
@@ -4103,7 +4130,8 @@ namespace ZSE.Tests.EditMode
                 if (c == null || !c.transform.IsChildOf(bldRoot)) return false;
                 string n = c.gameObject.name;
                 if (n.StartsWith("Ceiling_", StringComparison.Ordinal) ||
-                    n.StartsWith("CombinedShell_Ceil", StringComparison.Ordinal))
+                    n.StartsWith("CombinedShell_Ceil", StringComparison.Ordinal) ||
+                    n.StartsWith("V6_Ceiling", StringComparison.Ordinal))
                 {
                     return true;
                 }
@@ -4135,7 +4163,8 @@ namespace ZSE.Tests.EditMode
                     foreach (MeshRenderer mr in floor1Tf.GetComponentsInChildren<MeshRenderer>(false))
                     {
                         if (mr.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal) ||
-                            mr.gameObject.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))
+                            mr.gameObject.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) ||
+                            mr.gameObject.name.StartsWith("V6_Floor", StringComparison.Ordinal))
                         {
                             floor1TopY = float.IsNaN(floor1TopY) ? mr.bounds.max.y : Mathf.Max(floor1TopY, mr.bounds.max.y);
                         }
@@ -4144,7 +4173,8 @@ namespace ZSE.Tests.EditMode
                     {
                         foreach (MeshRenderer mr in structureTf.GetComponentsInChildren<MeshRenderer>(false))
                         {
-                            if (mr.gameObject.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))
+                            if (mr.gameObject.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) ||
+                                mr.gameObject.name.StartsWith("V6_Floor", StringComparison.Ordinal))
                             {
                                 floor1TopY = float.IsNaN(floor1TopY) ? mr.bounds.max.y : Mathf.Max(floor1TopY, mr.bounds.max.y);
                             }
@@ -4342,6 +4372,7 @@ namespace ZSE.Tests.EditMode
                 string n = c.gameObject.name;
                 bool isFloor = n.StartsWith("Floor_", StringComparison.Ordinal) ||
                                n.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) ||
+                               n.StartsWith("V6_Floor", StringComparison.Ordinal) ||
                                (c.transform.parent != null && c.transform.parent.name.StartsWith("Floor_", StringComparison.Ordinal));
                 if (!isFloor) return false;
                 Transform cur = c.transform;
@@ -4460,6 +4491,8 @@ namespace ZSE.Tests.EditMode
                     bool isWall =
                         hn.StartsWith("CombinedShell_ExtWall", StringComparison.Ordinal) ||
                         hn.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal) ||
+                        hn.StartsWith("V6_ExtWall", StringComparison.Ordinal) ||
+                        hn.StartsWith("V6_IntWall", StringComparison.Ordinal) ||
                         hn.StartsWith("ExtWall_", StringComparison.Ordinal) ||
                         hn.StartsWith("IntWall_", StringComparison.Ordinal);
                     if (!isWall && c.transform.parent != null)
@@ -4621,6 +4654,8 @@ namespace ZSE.Tests.EditMode
                     bool isWall =
                         hn.StartsWith("CombinedShell_ExtWall", StringComparison.Ordinal) ||
                         hn.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal) ||
+                        hn.StartsWith("V6_ExtWall", StringComparison.Ordinal) ||
+                        hn.StartsWith("V6_IntWall", StringComparison.Ordinal) ||
                         hn.StartsWith("ExtWall_", StringComparison.Ordinal) ||
                         hn.StartsWith("IntWall_", StringComparison.Ordinal);
                     if (!isWall && c.transform.parent != null)
@@ -5084,7 +5119,7 @@ namespace ZSE.Tests.EditMode
             foreach (Transform t in env.GetComponentsInChildren<Transform>(true))
             {
                 string n = t.name;
-                if (n.StartsWith("ExtWall_", StringComparison.Ordinal))
+                if (n.StartsWith("ExtWall_", StringComparison.Ordinal) || n.StartsWith("V6_ExtWall", StringComparison.Ordinal))
                 {
                     Renderer r = t.GetComponentInChildren<Renderer>(true);
                     if (r != null) wallBounds.Add(r.bounds);
@@ -6322,7 +6357,7 @@ namespace ZSE.Tests.EditMode
                 }
             }
 
-            // 4. Check F VRAM guardrail (<= 450 MB estimated GPU VRAM)
+            // 4. Unified RTX-3070 V6 VRAM guardrail (<= 750 MB estimated GPU VRAM, aligned with CheckF)
             var uniqueTextures = new HashSet<Texture>();
             foreach (Renderer r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
             {
@@ -6366,10 +6401,10 @@ namespace ZSE.Tests.EditMode
                 totalBytes += Profiler.GetRuntimeMemorySizeLong(tex);
             }
             double estimatedGpuVramMb = (totalBytes / (1024.0 * 1024.0)) * 0.5;
-            Assert.That(estimatedGpuVramMb, Is.LessThanOrEqualTo(450.0),
-                $"{scenePath}: Estimated GPU VRAM {estimatedGpuVramMb:F1} MB exceeds 450 MB guardrail.");
+            Assert.That(estimatedGpuVramMb, Is.LessThanOrEqualTo(750.0),
+                $"{scenePath}: Estimated GPU VRAM {estimatedGpuVramMb:F1} MB exceeds 750 MB V6 RTX-3070 guardrail.");
 
-            string msg = $"[S03 SECTOR FEATURES AUDIT] {scenePath}: waterway OK (Mat_Water_River + NotWalkable), 2 bridges OK (colliders + NavMesh), 6 clarifier basins OK, estGpuVram={estimatedGpuVramMb:F1} MB <= 450 MB.";
+            string msg = $"[S03 SECTOR FEATURES AUDIT] {scenePath}: waterway OK (Mat_Water_River + NotWalkable), 2 bridges OK (colliders + NavMesh), 6 clarifier basins OK, estGpuVram={estimatedGpuVramMb:F1} MB <= 750 MB.";
             TestContext.Out.WriteLine(msg);
             Debug.Log(msg);
         }
@@ -6417,10 +6452,14 @@ namespace ZSE.Tests.EditMode
                 }
             }
 
-            // 2. Elevated Skybridge landmark on Nordfluegel
+            // 2. Elevated Skybridge landmark on Nordfluegel (legacy or POI V6)
             Transform nordTf = env.transform.Find("Buildings/Compiled_building_klinik_nordfluegel");
-            Assert.That(nordTf.Find("Landmark_Klinik_SkybridgeNorth"), Is.Not.Null,
-                $"{scenePath}: Compiled_building_klinik_nordfluegel missing Landmark_Klinik_SkybridgeNorth.");
+            Assert.That(
+                nordTf.Find("Landmark_Klinik_SkybridgeNorth") != null ||
+                nordTf.Find("POI_V6_S04_Skybridge") != null ||
+                FindChildByNameRecursive(nordTf, "POI_V6_S04_Skybridge") != null,
+                Is.True,
+                $"{scenePath}: Compiled_building_klinik_nordfluegel missing Landmark_Klinik_SkybridgeNorth / POI_V6_S04_Skybridge.");
 
             // 3. Helipad hp_st_elisabeth with collider & baked walkable NavMesh deck
             Transform hpTf = env.transform.Find("SetDressing/SectorFeatures/Helipad_hp_st_elisabeth");
@@ -6431,7 +6470,7 @@ namespace ZSE.Tests.EditMode
             Assert.That(NavMesh.SamplePosition(deckProbe, out NavMeshHit hpHit, 1.5f, NavMesh.AllAreas), Is.True,
                 $"{scenePath}: Helipad_hp_st_elisabeth center at {deckProbe} must carry baked walkable NavMesh.");
 
-            // 4. VRAM budget guardrail (<= 450 MB estimated GPU VRAM)
+            // 4. Unified RTX-3070 V6 VRAM guardrail (<= 750 MB estimated GPU VRAM, aligned with CheckF)
             var uniqueTextures = new HashSet<Texture>();
             foreach (Renderer r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
             {
@@ -6475,10 +6514,10 @@ namespace ZSE.Tests.EditMode
                 totalBytes += Profiler.GetRuntimeMemorySizeLong(tex);
             }
             double estimatedGpuVramMb = (totalBytes / (1024.0 * 1024.0)) * 0.5;
-            Assert.That(estimatedGpuVramMb, Is.LessThanOrEqualTo(450.0),
-                $"{scenePath}: Estimated GPU VRAM {estimatedGpuVramMb:F1} MB exceeds 450 MB guardrail.");
+            Assert.That(estimatedGpuVramMb, Is.LessThanOrEqualTo(750.0),
+                $"{scenePath}: Estimated GPU VRAM {estimatedGpuVramMb:F1} MB exceeds 750 MB V6 RTX-3070 guardrail.");
 
-            string msg = $"[S04 3G & HELIPAD AUDIT] {scenePath}: 2x 3G buildings OK (F0/F1/F2 + 4 stair ramps + NavMesh), Skybridge OK, Helipad OK (collider + NavMesh @ {hpHit.position.y:F2}m), estGpuVram={estimatedGpuVramMb:F1} MB <= 450 MB.";
+            string msg = $"[S04 3G & HELIPAD AUDIT] {scenePath}: 2x 3G buildings OK (F0/F1/F2 + 4 stair ramps + NavMesh), Skybridge OK, Helipad OK (collider + NavMesh @ {hpHit.position.y:F2}m), estGpuVram={estimatedGpuVramMb:F1} MB <= 750 MB.";
             TestContext.Out.WriteLine(msg);
             Debug.Log(msg);
         }
@@ -6521,8 +6560,11 @@ namespace ZSE.Tests.EditMode
                     $"{scenePath}: Compiled_building_stellwerk failed NavMesh walkability on F{fi}: {failReason}");
             }
 
-            Assert.That(stTf.Find("Landmark_Stellwerk_GlassTower"), Is.Not.Null,
-                $"{scenePath}: Compiled_building_stellwerk missing Landmark_Stellwerk_GlassTower.");
+            Assert.That(
+                stTf.Find("Landmark_Stellwerk_GlassTower") != null ||
+                stTf.Find("Structure/POI_V6_Shell") != null,
+                Is.True,
+                $"{scenePath}: Compiled_building_stellwerk missing Landmark_Stellwerk_GlassTower or Structure/POI_V6_Shell.");
 
             // 2. SectorFeatures: 6 RailTracks, 22 RailCars & B54 Overpass with walkable deck/ramps + NavMesh OVER and UNDER
             Transform sfRoot = env.transform.Find("SetDressing/SectorFeatures");
@@ -6579,7 +6621,7 @@ namespace ZSE.Tests.EditMode
             Assert.That(NavMesh.SamplePosition(underProbe, out NavMeshHit underHit, 2.5f, NavMesh.AllAreas), Is.True,
                 $"{scenePath}: Rail yard under overpass at {underProbe} must carry baked walkable NavMesh.");
 
-            // 3. VRAM budget guardrail (<= 450 MB estimated GPU VRAM)
+            // 3. Unified RTX-3070 V6 VRAM guardrail (<= 750 MB estimated GPU VRAM, aligned with CheckF)
             var uniqueTextures = new HashSet<Texture>();
             foreach (Renderer r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
             {
@@ -6623,10 +6665,10 @@ namespace ZSE.Tests.EditMode
                 totalBytes += Profiler.GetRuntimeMemorySizeLong(tex);
             }
             double estimatedGpuVramMb = (totalBytes / (1024.0 * 1024.0)) * 0.5;
-            Assert.That(estimatedGpuVramMb, Is.LessThanOrEqualTo(450.0),
-                $"{scenePath}: Estimated GPU VRAM {estimatedGpuVramMb:F1} MB exceeds 450 MB guardrail.");
+            Assert.That(estimatedGpuVramMb, Is.LessThanOrEqualTo(750.0),
+                $"{scenePath}: Estimated GPU VRAM {estimatedGpuVramMb:F1} MB exceeds 750 MB V6 RTX-3070 guardrail.");
 
-            string msg = $"[S05 3G & RAILYARD AUDIT] {scenePath}: Stellwerk 3G OK (F0/F1/F2 + 2 stair ramps + GlassTower + NavMesh), 6 RailTracks OK, 22 RailCars OK, Overpass OK (deck @ {overHit.position.y:F2}m + under @ {underHit.position.y:F2}m), estGpuVram={estimatedGpuVramMb:F1} MB <= 450 MB.";
+            string msg = $"[S05 3G & RAILYARD AUDIT] {scenePath}: Stellwerk 3G OK (F0/F1/F2 + 2 stair ramps + GlassTower + NavMesh), 6 RailTracks OK, 22 RailCars OK, Overpass OK (deck @ {overHit.position.y:F2}m + under @ {underHit.position.y:F2}m), estGpuVram={estimatedGpuVramMb:F1} MB <= 750 MB.";
             TestContext.Out.WriteLine(msg);
             Debug.Log(msg);
         }
@@ -6671,8 +6713,11 @@ namespace ZSE.Tests.EditMode
                     $"{scenePath}: Compiled_building_leitstand failed NavMesh walkability on F{fi}: {failReason}");
             }
 
-            Assert.That(lsTf.Find("Landmark_Leitstand_ControlGlass"), Is.Not.Null,
-                $"{scenePath}: Compiled_building_leitstand missing Landmark_Leitstand_ControlGlass.");
+            Assert.That(
+                lsTf.Find("Landmark_Leitstand_ControlGlass") != null ||
+                lsTf.Find("Structure/POI_V6_Shell") != null,
+                Is.True,
+                $"{scenePath}: Compiled_building_leitstand missing Landmark_Leitstand_ControlGlass or Structure/POI_V6_Shell.");
 
             // 2. SectorFeatures: 14 Silos (Not Walkable, 0 roof NavMesh islands), 3 PipeBridges (walkable NavMesh below), 2 B54 GantrySigns
             Transform sfRoot = env.transform.Find("SetDressing/SectorFeatures");
@@ -6790,7 +6835,7 @@ namespace ZSE.Tests.EditMode
             Transform tankerWreckTf = env.transform.Find("SetDressing/StorytellingVignettes/Vig_vig_b54_megastau/TankerWreck_vig_b54_megastau");
             Assert.That(tankerWreckTf, Is.Not.Null, $"{scenePath}: Missing TankerWreck_vig_b54_megastau on B54 megastau.");
 
-            // 3. VRAM budget guardrail (<= 450 MB estimated GPU VRAM)
+            // 3. Unified RTX-3070 V6 VRAM guardrail (<= 750 MB estimated GPU VRAM, aligned with CheckF)
             var uniqueTextures = new HashSet<Texture>();
             foreach (Renderer r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
             {
@@ -6834,10 +6879,10 @@ namespace ZSE.Tests.EditMode
                 totalBytes += Profiler.GetRuntimeMemorySizeLong(tex);
             }
             double estimatedGpuVramMb = (totalBytes / (1024.0 * 1024.0)) * 0.5;
-            Assert.That(estimatedGpuVramMb, Is.LessThanOrEqualTo(450.0),
-                $"{scenePath}: Estimated GPU VRAM {estimatedGpuVramMb:F1} MB exceeds 450 MB guardrail.");
+            Assert.That(estimatedGpuVramMb, Is.LessThanOrEqualTo(750.0),
+                $"{scenePath}: Estimated GPU VRAM {estimatedGpuVramMb:F1} MB exceeds 750 MB V6 RTX-3070 guardrail.");
 
-            string msg = $"[S06 3G, SILOS & PIPEBRIDGES AUDIT] {scenePath}: Leitstand 3G OK (F0/F1/F2 + 2 stair ramps + ControlGlass + NavMesh), 14 Silos OK (0 roof islands), 3 PipeBridges OK (road NavMesh clear underneath), 2 B54GantrySigns + TankerWreck OK, estGpuVram={estimatedGpuVramMb:F1} MB <= 450 MB.";
+            string msg = $"[S06 3G, SILOS & PIPEBRIDGES AUDIT] {scenePath}: Leitstand 3G OK (F0/F1/F2 + 2 stair ramps + ControlGlass + NavMesh), 14 Silos OK (0 roof islands), 3 PipeBridges OK (road NavMesh clear underneath), 2 B54GantrySigns + TankerWreck OK, estGpuVram={estimatedGpuVramMb:F1} MB <= 750 MB.";
             TestContext.Out.WriteLine(msg);
             Debug.Log(msg);
         }
@@ -8017,7 +8062,8 @@ namespace ZSE.Tests.EditMode
             foreach (Transform t in bld.GetComponentsInChildren<Transform>(true))
             {
                 if (!t.name.StartsWith("Floor_", StringComparison.Ordinal) &&
-                    !t.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))
+                    !t.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) &&
+                    !t.name.StartsWith("V6_Floor", StringComparison.Ordinal))
                     continue;
                 if (!t.TryGetComponent(out MeshRenderer mr)) continue;
                 if (mr.bounds.max.y > highest) highest = mr.bounds.max.y;
@@ -8091,6 +8137,7 @@ namespace ZSE.Tests.EditMode
                 string n = mf.name;
                 bool isRoof = n.StartsWith("PoiRoof_", StringComparison.Ordinal) ||
                               n.StartsWith("CombinedShell_Roof", StringComparison.Ordinal) ||
+                              n.StartsWith("V6_Roof", StringComparison.Ordinal) ||
                               n.StartsWith("Mod_RoofSlab", StringComparison.Ordinal) ||
                               n.StartsWith("RoofSlab", StringComparison.Ordinal);
                 if (!isRoof) continue;
@@ -9123,7 +9170,225 @@ namespace ZSE.Tests.EditMode
             }
             Assert.That(colliderViolations, Is.Empty, $"{scenePath}: V5 non-blocking collider violations:\n" + string.Join("\n", colliderViolations));
             Assert.That(editorTexMb, Is.LessThanOrEqualTo(1100.0), $"{scenePath}: Editor texture memory {editorTexMb:F1} MB exceeds 1100 MB V5 guardrail.");
-            Assert.That(estGpuVramMb, Is.LessThanOrEqualTo(550.0), $"{scenePath}: Estimated GPU VRAM {estGpuVramMb:F1} MB exceeds 550 MB V5 guardrail.");
+            // Unified RTX-3070 V6 VRAM guardrail (<= 750 MB estimated GPU VRAM, aligned with CheckF)
+            Assert.That(estGpuVramMb, Is.LessThanOrEqualTo(750.0), $"{scenePath}: Estimated GPU VRAM {estGpuVramMb:F1} MB exceeds 750 MB V6 RTX-3070 guardrail.");
+        }
+
+        private static readonly HashSet<string> ForbiddenPoiV6ExactMaterials = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Mat_Plaster",
+            "Mat_Plaster_WarmSand",
+            "Mat_Plaster_MutedSage",
+            "Mat_Plaster_OldTownCream",
+            "Mat_ClinkerBrick",
+            "Mat_Clinker_DarkBrown",
+            "Mat_Concrete",
+            "Mat_CorrugatedMetal",
+            "Mat_HalfTimber_Altstadt",
+            "Mat_RoofSlate",
+            "Mat_RoofTiles_Terracotta",
+            "Mat_RoofTiles_WeatheredBrown",
+            "Mat_Roof_BitumenFlat",
+            "Mat_Interior_WallPlaster",
+            "Mat_Interior_WallSage",
+            "Mat_Interior_WallWarm",
+            "Mat_Interior_WallCool",
+            "Mat_Interior_FloorTile",
+            "Mat_Interior_FloorConcrete",
+            "Mat_Interior_WoodFloor",
+        };
+
+        private static readonly string[] ForbiddenPoiV6MaterialPrefixes =
+        {
+            "Mat_V4_Plaster_",
+            "Mat_V4_Clinker_",
+            "Mat_V4_RoofTiles_",
+            "Mat_V4_RoofSlate_",
+            "Mat_V4_Interior_",
+        };
+
+        private void RunPoiV6_UniquenessAndZeroStandardMaterialReuseAudit(string scenePath)
+        {
+            EnsureSceneOpen(scenePath);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            string mapFile = Path.GetFileNameWithoutExtension(scenePath);
+            string expectedSectorMatPrefix =
+                mapFile.StartsWith("Map01", StringComparison.OrdinalIgnoreCase) ? "Mat_POI_S01_" :
+                mapFile.StartsWith("Map02", StringComparison.OrdinalIgnoreCase) ? "Mat_POI_S02_" :
+                mapFile.StartsWith("Map03", StringComparison.OrdinalIgnoreCase) ? "Mat_POI_S03_" :
+                mapFile.StartsWith("Map04", StringComparison.OrdinalIgnoreCase) ? "Mat_POI_S04_" :
+                mapFile.StartsWith("Map05", StringComparison.OrdinalIgnoreCase) ? "Mat_POI_S05_" :
+                mapFile.StartsWith("Map06", StringComparison.OrdinalIgnoreCase) ? "Mat_POI_S06_" :
+                string.Empty;
+            Assert.That(expectedSectorMatPrefix, Is.Not.Empty, $"{scenePath}: Could not determine expected Mat_POI_S0X_ prefix.");
+
+            List<GameObject> poiRoots = CollectPoiRoots(env);
+            Assert.That(poiRoots.Count, Is.EqualTo(10), $"{scenePath}: Expected 10 compiled POIs for POI-V6 audit, found {poiRoots.Count}.");
+
+            var violations = new List<string>();
+            var uniquePoiAssets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var assetOwners = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+
+            static string ResolveRelativePath(Transform root, Transform leaf)
+            {
+                var parts = new List<string>();
+                Transform cur = leaf;
+                while (cur != null && cur != root)
+                {
+                    parts.Add(cur.name);
+                    cur = cur.parent;
+                }
+                parts.Reverse();
+                return string.Join("/", parts);
+            }
+
+            static string ResolvePoiV6StructureAssetKey(Transform shellTf)
+            {
+                UnityEngine.Object prefabSrc = PrefabUtility.GetCorrespondingObjectFromSource(shellTf.gameObject);
+                if (prefabSrc != null)
+                {
+                    string prefabPath = AssetDatabase.GetAssetPath(prefabSrc);
+                    if (!string.IsNullOrEmpty(prefabPath)) return prefabPath;
+                }
+
+                MeshFilter primary = null;
+                MeshFilter[] filters = shellTf.GetComponentsInChildren<MeshFilter>(true);
+                for (int i = 0; i < filters.Length; i++)
+                {
+                    MeshFilter mf = filters[i];
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    if (mf.gameObject.name.StartsWith("V6_ExtWall", StringComparison.Ordinal))
+                    {
+                        primary = mf;
+                        break;
+                    }
+                    if (primary == null ||
+                        (!primary.gameObject.name.StartsWith("V6_Floor", StringComparison.Ordinal) &&
+                         mf.gameObject.name.StartsWith("V6_Floor", StringComparison.Ordinal)))
+                    {
+                        primary = mf;
+                    }
+                }
+
+                if (primary == null || primary.sharedMesh == null) return string.Empty;
+                string meshAssetPath = AssetDatabase.GetAssetPath(primary.sharedMesh);
+                return !string.IsNullOrEmpty(meshAssetPath) ? meshAssetPath : primary.sharedMesh.name;
+            }
+
+            foreach (GameObject poi in poiRoots)
+            {
+                Transform structTf = poi.transform.Find("Structure");
+                if (structTf == null)
+                {
+                    violations.Add($"{poi.name}: Missing Structure node.");
+                    continue;
+                }
+
+                Transform shellTf = structTf.Find("POI_V6_Shell");
+                if (shellTf == null)
+                {
+                    violations.Add($"{poi.name}: Missing Structure/POI_V6_Shell (POI-V6 bespoke pipeline not active).");
+                    continue;
+                }
+
+                string assetKey = ResolvePoiV6StructureAssetKey(shellTf);
+                if (string.IsNullOrEmpty(assetKey))
+                {
+                    violations.Add($"{poi.name}: Structure/POI_V6_Shell has no resolvable primary mesh/FBX asset.");
+                }
+                else
+                {
+                    uniquePoiAssets.Add(assetKey);
+                    if (!assetOwners.TryGetValue(assetKey, out List<string> owners))
+                    {
+                        owners = new List<string>();
+                        assetOwners[assetKey] = owners;
+                    }
+                    owners.Add(poi.name);
+                }
+
+                foreach (MeshRenderer mr in structTf.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (mr == null) continue;
+                    string relPath = ResolveRelativePath(structTf, mr.transform);
+                    Material[] mats = mr.sharedMaterials;
+                    if (mats == null || mats.Length == 0)
+                    {
+                        violations.Add($"{poi.name}/Structure/{relPath}: Empty sharedMaterials.");
+                        continue;
+                    }
+
+                    for (int mi = 0; mi < mats.Length; mi++)
+                    {
+                        Material m = mats[mi];
+                        if (m == null)
+                        {
+                            violations.Add($"{poi.name}/Structure/{relPath}: Null material in slot {mi}.");
+                            continue;
+                        }
+
+                        string matName = m.name ?? string.Empty;
+                        bool isForbiddenExact = ForbiddenPoiV6ExactMaterials.Contains(matName);
+                        bool isForbiddenPrefix = false;
+                        if (!isForbiddenExact)
+                        {
+                            for (int pi = 0; pi < ForbiddenPoiV6MaterialPrefixes.Length; pi++)
+                            {
+                                if (matName.StartsWith(ForbiddenPoiV6MaterialPrefixes[pi], StringComparison.OrdinalIgnoreCase))
+                                {
+                                    isForbiddenPrefix = true;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (isForbiddenExact || isForbiddenPrefix)
+                        {
+                            violations.Add($"{poi.name}/Structure/{relPath} [slot {mi}]: Forbidden standard/residential material '{matName}' reused on POI-V6 structure.");
+                        }
+                        else if (!matName.StartsWith(expectedSectorMatPrefix, StringComparison.OrdinalIgnoreCase))
+                        {
+                            violations.Add($"{poi.name}/Structure/{relPath} [slot {mi}]: Material '{matName}' does not start with dedicated sector prefix '{expectedSectorMatPrefix}'.");
+                        }
+                    }
+                }
+
+                var flaggedCols = new HashSet<Collider>();
+                foreach (Transform t in shellTf.GetComponentsInChildren<Transform>(true))
+                {
+                    if (!t.name.StartsWith("V6_Glass", StringComparison.OrdinalIgnoreCase) &&
+                        !t.name.StartsWith("V6_Detail", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    foreach (Collider col in t.GetComponentsInChildren<Collider>(true))
+                    {
+                        if (col == null || !flaggedCols.Add(col)) continue;
+                        string colRel = ResolveRelativePath(shellTf, col.transform);
+                        violations.Add($"{poi.name}/Structure/POI_V6_Shell/{colRel}: Forbidden {col.GetType().Name} on V6_Glass/V6_Detail node '{t.name}'.");
+                    }
+                }
+            }
+
+            foreach (var kv in assetOwners)
+            {
+                if (kv.Value.Count > 1)
+                {
+                    violations.Add($"Duplicate POI-V6 structure asset '{kv.Key}' shared by: {string.Join(", ", kv.Value)}.");
+                }
+            }
+
+            Assert.That(uniquePoiAssets.Count, Is.EqualTo(10),
+                $"{scenePath}: Expected 10 unique POI-V6 mesh/FBX assets across 10 POIs, found {uniquePoiAssets.Count}.\n{FormatSample(violations)}");
+            Assert.That(violations, Is.Empty,
+                $"{scenePath}: Found {violations.Count} POI-V6 uniqueness/material/collider violation(s):\n{FormatSample(violations)}");
+
+            string summary = $"[POI-V6 AUDIT] {scenePath}: 10/10 unique POI_V6_Shell assets, 0 forbidden material reuse, 100% '{expectedSectorMatPrefix}*' on Structure, 0 glass/detail colliders.";
+            TestContext.Out.WriteLine(summary);
+            Debug.Log(summary);
         }
         }
     }

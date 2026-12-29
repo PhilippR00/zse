@@ -595,12 +595,12 @@
       "districtId": "d_linden_allee",
       "buildingRef": "buildings/building_linden_apotheke.json",
       "center": [
-        318,
+        321.0,
         318
       ],
       "footprintMeters": [
-        12.0,
-        12.0
+        16.0,
+        14.0
       ],
       "rotationY": 0,
       "labelOffset": [
@@ -611,7 +611,7 @@
       "antidoteEligible": true,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "LindenApotheke_FasciaAndRedCross",
+      "heroLandmark": null,
       "facadeStyle": "clinker_plaster",
       "enemyBudget": {
         "min": 2,
@@ -631,15 +631,15 @@
         266
       ],
       "footprintMeters": [
-        18.0,
-        14.0
+        24.0,
+        18.0
       ],
       "rotationY": 0,
       "lootFocus": "Konserven, Wasser, Basis-Vorräte",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "Nahkauf_CanopySign",
+      "heroLandmark": null,
       "facadeStyle": "commercial_plaster",
       "enemyBudget": {
         "min": 3,
@@ -663,15 +663,15 @@
         444
       ],
       "footprintMeters": [
-        14.0,
-        12.0
+        18.0,
+        14.0
       ],
       "rotationY": 0,
       "lootFocus": "Gegenmittel, Feldverbände, Labortechnik",
       "antidoteEligible": true,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "Arztpraxis_EntranceCanopy",
+      "heroLandmark": null,
       "facadeStyle": "plaster_modern",
       "enemyBudget": {
         "min": 2,
@@ -695,15 +695,15 @@
         344
       ],
       "footprintMeters": [
-        18.0,
-        14.0
+        22.0,
+        16.0
       ],
       "rotationY": 0,
       "lootFocus": "Fahrzeugteile, Werkzeug, Elektronik",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "Werkstatt_GantrySign",
+      "heroLandmark": null,
       "facadeStyle": "industrial_concrete",
       "enemyBudget": {
         "min": 3,
@@ -727,8 +727,8 @@
         332
       ],
       "footprintMeters": [
-        12.0,
-        10.0
+        14.0,
+        12.0
       ],
       "rotationY": 0,
       "lootFocus": "Vorräte, Kleidung, Kleinteile",
@@ -787,7 +787,7 @@
           333.18
         ],
         "end": [
-          177.62,
+          177.0,
           332.55
         ],
         "widthMeters": 1.5
@@ -808,8 +808,8 @@
         444
       ],
       "footprintMeters": [
-        12.0,
-        10.0
+        16.0,
+        12.0
       ],
       "rotationY": 0,
       "lootFocus": "Konserven, Med-Basis, Werkzeuge",
@@ -857,8 +857,8 @@
           470.15
         ],
         "end": [
-          252.65,
-          449.04
+          253.8,
+          449.5
         ],
         "widthMeters": 3.4
       },
@@ -889,8 +889,8 @@
         184
       ],
       "footprintMeters": [
-        12.0,
-        8.0
+        16.0,
+        10.0
       ],
       "rotationY": 0,
       "lootFocus": "Werkzeug, Munition, Ersatzteile",
@@ -921,15 +921,15 @@
         118
       ],
       "footprintMeters": [
-        12.0,
-        10.0
+        16.0,
+        12.0
       ],
       "rotationY": 0,
       "lootFocus": "Gegenmittel-Chance, Verbände, Triage-Medkits",
       "antidoteEligible": true,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "Checkpoint_QuarantineArch",
+      "heroLandmark": null,
       "facadeStyle": "plaster_medical",
       "enemyBudget": {
         "min": 2,
@@ -953,8 +953,8 @@
         174
       ],
       "footprintMeters": [
-        10.0,
-        8.0
+        14.0,
+        10.0
       ],
       "rotationY": 0,
       "lootFocus": "9mm-Munition, Funk-Elektronik",
@@ -998,8 +998,8 @@
           155.2
         ],
         "end": [
-          431.57,
-          175.07
+          432.0,
+          168.5
         ],
         "widthMeters": 3.4
       },
@@ -1030,8 +1030,8 @@
         434
       ],
       "footprintMeters": [
-        10.0,
-        8.0
+        12.0,
+        10.0
       ],
       "rotationY": 0,
       "lootFocus": "Elektronik, Batterien, Schrott",
@@ -1688,7 +1688,7 @@
           ],
           "end": [
             410.0,
-            439.0
+            441.5
           ],
           "widthMeters": 5.8,
           "label": "Trafo-Zufahrt"

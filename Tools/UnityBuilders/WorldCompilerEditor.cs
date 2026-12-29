@@ -38,6 +38,8 @@ public static class WorldCompilerEditor
 {
     private const string MatRoot = "Assets/_Project/Art/Materials";
     private const string TexRoot = "Assets/_Project/Art/Textures";
+    private const string PoiV6MatRoot = "Assets/_Project/Art/Materials/POI_V6";
+    private const string PoiV6TexRoot = "Assets/_Project/Art/Textures/POI_V6";
     private const string ModRoot = "Assets/_Project/Art/Models/Architecture/Modules";
     private const string LandmarkRoot = "Assets/_Project/Art/Models/Architecture/Landmarks";
     private const string PropRoot = "Assets/_Project/Art/Models/Architecture/InteriorProps";
@@ -3935,6 +3937,18 @@ public static class WorldCompilerEditor
         List<WorldObb2D> outFootprintObbs = null)
     {
         string buildingId = Str(data["buildingId"]);
+        bool isPoiV6 = !isResidentialArchetype &&
+            data.TryGetValue("architecturePipeline", out object apObj) &&
+            string.Equals(Str(apObj), "poi_v6", StringComparison.OrdinalIgnoreCase);
+        if (isPoiV6)
+        {
+            return BuildV6BespokePoiBuilding(
+                parent, data, mats, enemyIdBase, isMainPoi, terrain,
+                ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal,
+                isPipelineV4, roadPolylines, overrideRootName, skipEnemySpawnZone, overrideMinEnemies, overrideMaxEnemies,
+                outExteriorDoors, outFootprintObbs);
+        }
+
         var placement = (Dictionary<string, object>)data["worldPlacement"];
         float centerX = Num(placement["centerX"]);
         float centerZ = Num(placement["centerZ"]);
@@ -5825,6 +5839,7 @@ public static class WorldCompilerEditor
     {
         Transform structRoot = buildingRoot.transform.Find("Structure");
         if (structRoot == null) return;
+        if (structRoot.Find("POI_V6_Shell") != null) return;
 
         var buckets = new Dictionary<(string bucket, Material mat), List<(CombineInstance ci, bool addCollider, bool notWalkable)>>();
         var modulesToDestroy = new HashSet<GameObject>();
@@ -5963,7 +5978,8 @@ public static class WorldCompilerEditor
         Dictionary<string, Material> mats,
         System.Random rng,
         Dictionary<int, List<DoorClearanceSpec>> doorClearancesPerFloor = null,
-        Dictionary<string, object> roomsMeta = null)
+        Dictionary<string, object> roomsMeta = null,
+        bool isPoiV6 = false)
     {
         var spawnedLampsPerFloor = new Dictionary<int, List<Vector3>>();
         int gw = Int(data["gridWidth"]);
@@ -6131,7 +6147,8 @@ public static class WorldCompilerEditor
                     if (pickIdx >= 0)
                     {
                         var lc = cells[pickIdx];
-                        Vector3 lPos = new Vector3(ox + (lc.x + 0.5f) * cs, fy + fh - 0.16f, oz + (lc.z + 0.5f) * cs);
+                        float lampY = isPoiV6 ? (fy + Mathf.Min(fh - 0.18f, 4.1f)) : (fy + fh - 0.16f);
+                        Vector3 lPos = new Vector3(ox + (lc.x + 0.5f) * cs, lampY, oz + (lc.z + 0.5f) * cs);
                         SpawnNonBlockingClutter(lampFbx, $"CeilLamp_{floorIdx}_{rid}", lPos, Quaternion.Euler(0f, (idx % 2) * 90f, 0f));
                         if (!spawnedLampsPerFloor.TryGetValue(floorIdx, out var lampList))
                         {
@@ -21743,6 +21760,1449 @@ public static class WorldCompilerEditor
             AssetDatabase.StopAssetEditing();
         }
         if (modified > 0) AssetDatabase.Refresh();
+        ConfigurePoiV6TextureImporters();
+    }
+
+    private sealed class PoiV6SectorDef
+    {
+        public readonly string Code;
+        public readonly string[] TextureSets;
+        public readonly string[] ExteriorWallSets;
+        public readonly string[] MetallicSets;
+        public readonly string[] HeroSets;
+
+        public PoiV6SectorDef(string code, string[] textureSets, string[] exteriorWallSets, string[] metallicSets)
+        {
+            Code = code;
+            TextureSets = textureSets;
+            ExteriorWallSets = exteriorWallSets;
+            MetallicSets = metallicSets;
+            HeroSets = new[] { textureSets[0], textureSets[1], textureSets[2] };
+        }
+    }
+
+    private static readonly PoiV6SectorDef[] PoiV6Sectors =
+    {
+        new PoiV6SectorDef(
+            "S01",
+            new[] { "RetailSandwich", "MineralPutzFine", "TownClinker", "TerrazzoFloor", "WorkshopEpoxy", "AcousticCeiling", "HygieneTileWall", "StandingSeamRoof", "TentCanvas", "OakParquetVilla", "ConcreteFortified" },
+            new[] { "RetailSandwich", "MineralPutzFine", "TownClinker", "TentCanvas", "ConcreteFortified" },
+            new[] { "RetailSandwich", "StandingSeamRoof" }),
+        new PoiV6SectorDef(
+            "S02",
+            new[] { "BaroqueSandstone", "ChurchQuarryStone", "AltstadtSlateHang", "WilhelminianClinker", "PatricianHalfTimber", "GymSportsParquet", "GymAcousticWood", "ChurchFlagstone", "HistoricTerrazzo", "HistoricPlasterVault", "CopperPatina" },
+            new[] { "BaroqueSandstone", "ChurchQuarryStone", "AltstadtSlateHang", "WilhelminianClinker", "PatricianHalfTimber" },
+            new[] { "CopperPatina" }),
+        new PoiV6SectorDef(
+            "S03",
+            new[] { "BoardFormConcrete", "PetrolSteelCladding", "TarredTimber", "SteelGratingFloor", "WaterLabTiles", "GalvanizedBarn", "BunkerConcrete", "BitumenRoofMembrane", "ClubhousePlankFloor", "RustPipeMetal", "AcousticLabWall" },
+            new[] { "BoardFormConcrete", "PetrolSteelCladding", "TarredTimber", "GalvanizedBarn", "BunkerConcrete" },
+            new[] { "PetrolSteelCladding", "SteelGratingFloor", "GalvanizedBarn", "RustPipeMetal" }),
+        new PoiV6SectorDef(
+            "S04",
+            new[] { "AlucobondFacade", "BrutalistWashConcrete", "MedTechTrapezoid", "ClinicLinoleumFloor", "SterileWallPanels", "OrStainlessTile", "EmsRedPanel", "HospitalRoofMembrane", "WarmWoodPavilion", "LogisticsConcrete", "ClinicCeiling" },
+            new[] { "AlucobondFacade", "BrutalistWashConcrete", "MedTechTrapezoid", "EmsRedPanel", "WarmWoodPavilion", "LogisticsConcrete" },
+            new[] { "AlucobondFacade", "MedTechTrapezoid" }),
+        new PoiV6SectorDef(
+            "S05",
+            new[] { "SootRailClinker", "WeatheredRailSteel", "OliveMilitaryCanvas", "DepotPitConcrete", "ControlRoomTile", "MilitaryConcrete", "FreightWoodDock", "RailRoofSlateMetal", "IsoContainerRibs", "RustSteelTruss", "StationPlasterWall" },
+            new[] { "SootRailClinker", "WeatheredRailSteel", "OliveMilitaryCanvas", "MilitaryConcrete", "IsoContainerRibs" },
+            new[] { "WeatheredRailSteel", "RailRoofSlateMetal", "IsoContainerRibs", "RustSteelTruss" }),
+        new PoiV6SectorDef(
+            "S06",
+            new[] { "ChemAluCladding", "CleanroomCurtain", "FireStationClinker", "AcidEpoxyFloor", "CatwalkGrating", "BlastConcrete", "HazardStripeTrim", "ChemRoofTech", "ControlRoomFloor", "DepotFloorNonSlip", "CleanroomCeiling" },
+            new[] { "ChemAluCladding", "CleanroomCurtain", "FireStationClinker", "BlastConcrete" },
+            new[] { "ChemAluCladding", "CleanroomCurtain", "CatwalkGrating" }),
+    };
+
+    private static readonly (string suffix, Color color)[] PoiV6TintVariants =
+    {
+        ("_Warm",   new Color(1.04f, 0.94f, 0.84f, 1f)),
+        ("_Dark",   new Color(0.62f, 0.61f, 0.60f, 1f)),
+        ("_Light",  new Color(1.12f, 1.11f, 1.09f, 1f)),
+        ("_Cream",  new Color(0.96f, 0.92f, 0.83f, 1f)),
+        ("_Blue",   new Color(0.70f, 0.80f, 0.92f, 1f)),
+        ("_Green",  new Color(0.74f, 0.84f, 0.72f, 1f)),
+        ("_Red",    new Color(0.88f, 0.62f, 0.58f, 1f)),
+        ("_Yellow", new Color(0.95f, 0.89f, 0.64f, 1f)),
+        ("_Cyan",   new Color(0.68f, 0.86f, 0.89f, 1f)),
+        ("_Slate",  new Color(0.66f, 0.71f, 0.77f, 1f)),
+        ("_Ochre",  new Color(0.92f, 0.82f, 0.64f, 1f)),
+    };
+
+    private static readonly HashSet<string> PoiV6HeroTexNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "RetailSandwich", "MineralPutzFine", "TownClinker",
+        "BaroqueSandstone", "ChurchQuarryStone", "AltstadtSlateHang",
+        "BoardFormConcrete", "PetrolSteelCladding", "TarredTimber",
+        "AlucobondFacade", "BrutalistWashConcrete", "MedTechTrapezoid",
+        "SootRailClinker", "WeatheredRailSteel", "OliveMilitaryCanvas",
+        "ChemAluCladding", "CleanroomCurtain", "FireStationClinker",
+    };
+
+    private static readonly Dictionary<string, Color> PoiV6BaseFallbackColors = new Dictionary<string, Color>(StringComparer.OrdinalIgnoreCase)
+    {
+        { "RetailSandwich",        new Color(0.73f, 0.75f, 0.76f, 1f) },
+        { "MineralPutzFine",       new Color(0.84f, 0.81f, 0.76f, 1f) },
+        { "TownClinker",           new Color(0.56f, 0.31f, 0.24f, 1f) },
+        { "TerrazzoFloor",         new Color(0.74f, 0.72f, 0.68f, 1f) },
+        { "WorkshopEpoxy",         new Color(0.36f, 0.38f, 0.40f, 1f) },
+        { "AcousticCeiling",       new Color(0.85f, 0.84f, 0.82f, 1f) },
+        { "HygieneTileWall",       new Color(0.86f, 0.89f, 0.88f, 1f) },
+        { "StandingSeamRoof",      new Color(0.31f, 0.34f, 0.36f, 1f) },
+        { "TentCanvas",            new Color(0.76f, 0.74f, 0.67f, 1f) },
+        { "OakParquetVilla",       new Color(0.55f, 0.40f, 0.26f, 1f) },
+        { "ConcreteFortified",     new Color(0.49f, 0.50f, 0.48f, 1f) },
+        { "BaroqueSandstone",      new Color(0.78f, 0.71f, 0.59f, 1f) },
+        { "ChurchQuarryStone",     new Color(0.51f, 0.49f, 0.45f, 1f) },
+        { "AltstadtSlateHang",     new Color(0.27f, 0.29f, 0.31f, 1f) },
+        { "WilhelminianClinker",   new Color(0.54f, 0.27f, 0.21f, 1f) },
+        { "PatricianHalfTimber",   new Color(0.77f, 0.72f, 0.63f, 1f) },
+        { "GymSportsParquet",      new Color(0.66f, 0.50f, 0.31f, 1f) },
+        { "GymAcousticWood",       new Color(0.61f, 0.47f, 0.33f, 1f) },
+        { "ChurchFlagstone",       new Color(0.46f, 0.45f, 0.43f, 1f) },
+        { "HistoricTerrazzo",      new Color(0.69f, 0.66f, 0.61f, 1f) },
+        { "HistoricPlasterVault",  new Color(0.83f, 0.80f, 0.74f, 1f) },
+        { "CopperPatina",          new Color(0.32f, 0.50f, 0.45f, 1f) },
+        { "BoardFormConcrete",     new Color(0.52f, 0.52f, 0.49f, 1f) },
+        { "PetrolSteelCladding",   new Color(0.21f, 0.36f, 0.40f, 1f) },
+        { "TarredTimber",          new Color(0.26f, 0.21f, 0.17f, 1f) },
+        { "SteelGratingFloor",     new Color(0.34f, 0.36f, 0.37f, 1f) },
+        { "WaterLabTiles",         new Color(0.75f, 0.82f, 0.82f, 1f) },
+        { "GalvanizedBarn",        new Color(0.58f, 0.60f, 0.61f, 1f) },
+        { "BunkerConcrete",        new Color(0.42f, 0.44f, 0.40f, 1f) },
+        { "BitumenRoofMembrane",   new Color(0.24f, 0.24f, 0.25f, 1f) },
+        { "ClubhousePlankFloor",   new Color(0.48f, 0.36f, 0.25f, 1f) },
+        { "RustPipeMetal",         new Color(0.46f, 0.29f, 0.21f, 1f) },
+        { "AcousticLabWall",       new Color(0.76f, 0.78f, 0.77f, 1f) },
+        { "AlucobondFacade",       new Color(0.77f, 0.79f, 0.81f, 1f) },
+        { "BrutalistWashConcrete", new Color(0.57f, 0.56f, 0.54f, 1f) },
+        { "MedTechTrapezoid",      new Color(0.58f, 0.64f, 0.68f, 1f) },
+        { "ClinicLinoleumFloor",   new Color(0.72f, 0.76f, 0.75f, 1f) },
+        { "SterileWallPanels",     new Color(0.86f, 0.89f, 0.89f, 1f) },
+        { "OrStainlessTile",       new Color(0.67f, 0.72f, 0.73f, 1f) },
+        { "EmsRedPanel",           new Color(0.70f, 0.19f, 0.17f, 1f) },
+        { "HospitalRoofMembrane",  new Color(0.42f, 0.44f, 0.46f, 1f) },
+        { "WarmWoodPavilion",      new Color(0.60f, 0.45f, 0.30f, 1f) },
+        { "LogisticsConcrete",     new Color(0.55f, 0.55f, 0.53f, 1f) },
+        { "ClinicCeiling",         new Color(0.88f, 0.89f, 0.89f, 1f) },
+        { "SootRailClinker",       new Color(0.40f, 0.26f, 0.22f, 1f) },
+        { "WeatheredRailSteel",    new Color(0.35f, 0.33f, 0.31f, 1f) },
+        { "OliveMilitaryCanvas",   new Color(0.36f, 0.39f, 0.29f, 1f) },
+        { "DepotPitConcrete",      new Color(0.36f, 0.35f, 0.33f, 1f) },
+        { "ControlRoomTile",       new Color(0.64f, 0.67f, 0.68f, 1f) },
+        { "MilitaryConcrete",      new Color(0.46f, 0.47f, 0.43f, 1f) },
+        { "FreightWoodDock",       new Color(0.46f, 0.36f, 0.26f, 1f) },
+        { "RailRoofSlateMetal",    new Color(0.28f, 0.30f, 0.32f, 1f) },
+        { "IsoContainerRibs",      new Color(0.33f, 0.41f, 0.46f, 1f) },
+        { "RustSteelTruss",        new Color(0.42f, 0.28f, 0.22f, 1f) },
+        { "StationPlasterWall",    new Color(0.76f, 0.72f, 0.64f, 1f) },
+        { "ChemAluCladding",       new Color(0.69f, 0.72f, 0.74f, 1f) },
+        { "CleanroomCurtain",      new Color(0.79f, 0.84f, 0.86f, 1f) },
+        { "FireStationClinker",    new Color(0.58f, 0.22f, 0.19f, 1f) },
+        { "AcidEpoxyFloor",        new Color(0.36f, 0.43f, 0.40f, 1f) },
+        { "CatwalkGrating",        new Color(0.32f, 0.35f, 0.37f, 1f) },
+        { "BlastConcrete",         new Color(0.44f, 0.45f, 0.44f, 1f) },
+        { "HazardStripeTrim",      new Color(0.84f, 0.68f, 0.14f, 1f) },
+        { "ChemRoofTech",          new Color(0.35f, 0.38f, 0.40f, 1f) },
+        { "ControlRoomFloor",      new Color(0.42f, 0.45f, 0.48f, 1f) },
+        { "DepotFloorNonSlip",     new Color(0.38f, 0.37f, 0.36f, 1f) },
+        { "CleanroomCeiling",      new Color(0.89f, 0.91f, 0.92f, 1f) },
+    };
+
+    private static void ConfigurePoiV6TextureImporters()
+    {
+        if (!Directory.Exists(PoiV6TexRoot)) return;
+        string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { PoiV6TexRoot });
+        if (guids == null || guids.Length == 0) return;
+
+        int modified = 0;
+        AssetDatabase.StartAssetEditing();
+        try
+        {
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                string fileName = Path.GetFileName(path);
+                if (string.IsNullOrEmpty(fileName) || !fileName.StartsWith("T_POI_", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                TextureImporter ti = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (ti == null) continue;
+
+                bool isNormal = fileName.EndsWith("_Normal.png", StringComparison.OrdinalIgnoreCase);
+                bool isMask = fileName.EndsWith("_MaskMap.png", StringComparison.OrdinalIgnoreCase);
+                bool isAlbedo = fileName.EndsWith("_Albedo.png", StringComparison.OrdinalIgnoreCase);
+                if (!isNormal && !isMask && !isAlbedo) continue;
+
+                string stem = Path.GetFileNameWithoutExtension(fileName);
+                int lastUnderscore = stem.LastIndexOf('_');
+                string baseStem = lastUnderscore > 0 ? stem.Substring(0, lastUnderscore) : stem;
+                // Strip "T_POI_S0X_" prefix (10 chars) to extract canonical texture set name
+                string setName = baseStem.Length > 10 ? baseStem.Substring(10) : baseStem;
+                bool isHero = PoiV6HeroTexNames.Contains(setName);
+
+                bool dirty = false;
+                TextureImporterType targetType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                if (ti.textureType != targetType) { ti.textureType = targetType; dirty = true; }
+
+                bool targetSrgb = isAlbedo;
+                if (ti.sRGBTexture != targetSrgb) { ti.sRGBTexture = targetSrgb; dirty = true; }
+
+                if (!ti.mipmapEnabled) { ti.mipmapEnabled = true; dirty = true; }
+                if (!ti.streamingMipmaps) { ti.streamingMipmaps = true; dirty = true; }
+
+                int targetMax = isHero ? 2048 : 1024;
+                if (ti.maxTextureSize != targetMax) { ti.maxTextureSize = targetMax; dirty = true; }
+
+                if (ti.textureCompression != TextureImporterCompression.Compressed)
+                {
+                    ti.textureCompression = TextureImporterCompression.Compressed;
+                    dirty = true;
+                }
+                if (ti.crunchedCompression) { ti.crunchedCompression = false; dirty = true; }
+
+                int targetAniso = isMask ? 1 : 8;
+                if (ti.anisoLevel != targetAniso) { ti.anisoLevel = targetAniso; dirty = true; }
+
+                if (dirty)
+                {
+                    ti.SaveAndReimport();
+                    modified++;
+                }
+            }
+        }
+        finally
+        {
+            AssetDatabase.StopAssetEditing();
+        }
+        if (modified > 0) AssetDatabase.Refresh();
+    }
+
+    private static void EnsurePoiV6AssetFolderExists(string assetFolderPath)
+    {
+        if (string.IsNullOrEmpty(assetFolderPath)) return;
+        string normalized = assetFolderPath.Replace('\\', '/').TrimEnd('/');
+        string fullDir = Path.GetFullPath(normalized);
+        if (!Directory.Exists(fullDir)) Directory.CreateDirectory(fullDir);
+        if (AssetDatabase.IsValidFolder(normalized)) return;
+
+        string[] parts = normalized.Split('/');
+        string current = parts[0];
+        for (int i = 1; i < parts.Length; i++)
+        {
+            string next = $"{current}/{parts[i]}";
+            if (!AssetDatabase.IsValidFolder(next))
+            {
+                AssetDatabase.CreateFolder(current, parts[i]);
+            }
+            current = next;
+        }
+    }
+
+    private static Material EnsurePoiV6MaterialAssetSlot(
+        Dictionary<string, Material> dict,
+        string sectorCode,
+        string matName,
+        Shader shader,
+        ref bool createdAny)
+    {
+        string sectorDir = $"{PoiV6MatRoot}/{sectorCode}";
+        EnsurePoiV6AssetFolderExists(sectorDir);
+
+        string assetPath = $"{sectorDir}/{matName}.mat";
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+        if (mat == null)
+        {
+            mat = new Material(shader) { name = matName, enableInstancing = true };
+            AssetDatabase.CreateAsset(mat, assetPath);
+            createdAny = true;
+        }
+        else
+        {
+            if (shader != null && mat.shader != shader) mat.shader = shader;
+            mat.enableInstancing = true;
+        }
+        dict[matName] = mat;
+        return mat;
+    }
+
+    private static void RegisterPoiV6Materials(Dictionary<string, Material> dict)
+    {
+        Shader envShader = Shader.Find("ZSE/EnvironmentPBR");
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+        if (envShader == null) envShader = urpLit;
+
+        bool createdAny = false;
+        for (int si = 0; si < PoiV6Sectors.Length; si++)
+        {
+            PoiV6SectorDef sec = PoiV6Sectors[si];
+            string sCode = sec.Code;
+            string texDir = $"{PoiV6TexRoot}/{sCode}";
+            var extSet = new HashSet<string>(sec.ExteriorWallSets, StringComparer.OrdinalIgnoreCase);
+            var metSet = new HashSet<string>(sec.MetallicSets, StringComparer.OrdinalIgnoreCase);
+            var heroSet = new HashSet<string>(sec.HeroSets, StringComparer.OrdinalIgnoreCase);
+
+            // 1) 11 canonical PBR texture sets + Zero-VRAM tint variants on hero facade sets
+            for (int ti = 0; ti < sec.TextureSets.Length; ti++)
+            {
+                string setName = sec.TextureSets[ti];
+                string matName = $"Mat_POI_{sCode}_{setName}";
+                string texPrefix = $"{texDir}/T_POI_{sCode}_{setName}";
+                bool hasTex = File.Exists($"{texPrefix}_Albedo.png");
+                bool isExt = extSet.Contains(setName);
+                bool isMet = metSet.Contains(setName);
+                bool hasMask = File.Exists($"{texPrefix}_MaskMap.png");
+
+                Color baseCol = hasTex
+                    ? Color.white
+                    : (PoiV6BaseFallbackColors.TryGetValue(setName, out Color fbCol) ? fbCol : new Color(0.58f, 0.58f, 0.56f, 1f));
+                float metallic = isMet ? 0.58f : 0.0f;
+                float smoothness = hasMask ? (isMet ? 0.56f : 0.45f) : (isMet ? 0.42f : 0.24f);
+                float macroVar = isExt ? 0.14f : 0.10f;
+                float dirtStr = isExt ? 0.42f : 0.0f;
+                float mossStr = isExt ? 0.20f : 0.0f;
+                float vwStr = isExt ? 0.60f : 0.40f;
+                float streakStr = isExt ? 0.20f : 0.0f;
+                float moistVar = isExt ? 0.04f : 0.02f;
+
+                EnsurePoiV6MaterialAssetSlot(dict, sCode, matName, envShader, ref createdAny);
+                EnsureEnvPbrMaterialV4(
+                    dict, matName, texPrefix, baseCol, smoothness, metallic,
+                    usePlinth: isExt, macroVar: macroVar, dirtStrength: dirtStr, mossStrength: mossStr,
+                    vwStrength: vwStr, streakStrength: streakStr, moistureVar: moistVar,
+                    fallbackTexPrefix: null);
+
+                // Register Zero-VRAM tint variants on hero facade sets (all other sets resolve lazily in ResolvePoiV6Material!)
+                if (heroSet.Contains(setName))
+                {
+                    for (int vi = 0; vi < PoiV6TintVariants.Length; vi++)
+                    {
+                        var (suffix, tint) = PoiV6TintVariants[vi];
+                        string tintName = $"{matName}{suffix}";
+                        Color tintCol = hasTex ? tint : new Color(baseCol.r * tint.r, baseCol.g * tint.g, baseCol.b * tint.b, 1f);
+                        EnsurePoiV6MaterialAssetSlot(dict, sCode, tintName, envShader, ref createdAny);
+                        EnsureEnvPbrMaterialV4(
+                            dict, tintName, texPrefix, tintCol, smoothness, metallic,
+                            usePlinth: isExt, macroVar: macroVar, dirtStrength: dirtStr, mossStrength: mossStr,
+                            vwStrength: vwStr, streakStrength: streakStr, moistureVar: moistVar,
+                            fallbackTexPrefix: null);
+                    }
+                }
+            }
+
+            // 2) Universal sector materials (zero forbidden standard textures!)
+            var universals = new (string key, Color col, float smooth, float metal, bool plinth)[]
+            {
+                ("MetalDark",     new Color(0.19f, 0.21f, 0.23f, 1f), 0.42f, 0.78f, false),
+                ("MetalZinc",     new Color(0.58f, 0.61f, 0.64f, 1f), 0.48f, 0.75f, false),
+                ("SteelTruss",    new Color(0.30f, 0.33f, 0.35f, 1f), 0.38f, 0.80f, false),
+                ("FrameAnodized", new Color(0.26f, 0.28f, 0.31f, 1f), 0.52f, 0.72f, false),
+                ("FrameWhite",    new Color(0.90f, 0.89f, 0.86f, 1f), 0.42f, 0.00f, false),
+                ("FrameWood",     new Color(0.42f, 0.30f, 0.20f, 1f), 0.28f, 0.00f, false),
+                ("Door",          sCode == "S04" ? new Color(0.80f, 0.83f, 0.84f, 1f) : new Color(0.38f, 0.29f, 0.22f, 1f), 0.34f, 0.00f, false),
+                ("DoorMetal",     new Color(0.34f, 0.38f, 0.41f, 1f), 0.40f, 0.65f, false),
+                ("Stair",         new Color(0.52f, 0.52f, 0.50f, 1f), 0.22f, 0.00f, false),
+                ("Plinth",        new Color(0.39f, 0.40f, 0.38f, 1f), 0.20f, 0.00f, true),
+                ("WoodTrim",      new Color(0.46f, 0.34f, 0.23f, 1f), 0.26f, 0.00f, false),
+                ("AccentRed",     new Color(0.68f, 0.16f, 0.14f, 1f), 0.38f, 0.10f, false),
+                ("AccentYellow",  new Color(0.82f, 0.66f, 0.16f, 1f), 0.36f, 0.05f, false),
+                ("AccentGreen",   new Color(0.18f, 0.44f, 0.28f, 1f), 0.36f, 0.05f, false),
+                ("AccentBlue",    new Color(0.18f, 0.36f, 0.58f, 1f), 0.38f, 0.10f, false),
+            };
+            for (int ui = 0; ui < universals.Length; ui++)
+            {
+                var u = universals[ui];
+                string uName = $"Mat_POI_{sCode}_{u.key}";
+                Material um = EnsurePoiV6MaterialAssetSlot(dict, sCode, uName, envShader, ref createdAny);
+                um.SetColor("_BaseColor", u.col);
+                um.SetFloat("_Smoothness", u.smooth);
+                um.SetFloat("_Metallic", u.metal);
+                if (um.HasProperty("_UseObjectYPlinth")) um.SetFloat("_UseObjectYPlinth", u.plinth ? 1.0f : 0.0f);
+                if (um.HasProperty("_GroundDirtStrength")) um.SetFloat("_GroundDirtStrength", u.plinth ? 0.42f : 0.0f);
+                if (um.HasProperty("_DryMossStrength")) um.SetFloat("_DryMossStrength", u.plinth ? 0.22f : 0.0f);
+                if (um.HasProperty("_MacroVariation")) um.SetFloat("_MacroVariation", 0.09f);
+                if (um.HasProperty("_StreakStrength")) um.SetFloat("_StreakStrength", u.plinth ? 0.16f : 0.0f);
+                EditorUtility.SetDirty(um);
+            }
+
+            // 3) Transparent glass (URP Lit Transparent, RenderQueue=3000, ZWrite=0)
+            var glasses = new (string key, Color col, float smooth, float metal)[]
+            {
+                ("Glass_Clear",   new Color(0.74f, 0.82f, 0.86f, 0.24f), 0.92f, 0.12f),
+                ("Glass_Tinted",  new Color(0.32f, 0.42f, 0.46f, 0.46f), 0.90f, 0.20f),
+                ("Glass_Frosted", new Color(0.82f, 0.86f, 0.85f, 0.68f), 0.42f, 0.05f),
+                ("Glass_Stained", new Color(0.58f, 0.40f, 0.28f, 0.58f), 0.80f, 0.10f),
+            };
+            for (int gi = 0; gi < glasses.Length; gi++)
+            {
+                var g = glasses[gi];
+                string gName = $"Mat_POI_{sCode}_{g.key}";
+                Material gm = EnsurePoiV6MaterialAssetSlot(dict, sCode, gName, urpLit, ref createdAny);
+                gm.SetFloat("_Surface", 1f);
+                gm.SetFloat("_Blend", 0f);
+                gm.SetFloat("_ZWrite", 0f);
+                gm.SetFloat("_AlphaClip", 0f);
+                gm.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                gm.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                gm.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+                gm.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+                gm.SetColor("_BaseColor", g.col);
+                gm.SetFloat("_Smoothness", g.smooth);
+                gm.SetFloat("_Metallic", g.metal);
+                gm.SetOverrideTag("RenderType", "Transparent");
+                gm.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                gm.DisableKeyword("_ALPHATEST_ON");
+                gm.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+                gm.renderQueue = 3000;
+                EditorUtility.SetDirty(gm);
+            }
+
+            // 4) Emissive lights & signage (URP Lit + _EMISSION)
+            var emissives = new (string key, Color baseCol, Color emCol)[]
+            {
+                ("Emissive_Warm",     new Color(0.95f, 0.82f, 0.58f, 1f), new Color(2.4f, 1.85f, 1.05f, 1f)),
+                ("Emissive_Cool",     new Color(0.86f, 0.94f, 1.00f, 1f), new Color(1.8f, 2.20f, 2.60f, 1f)),
+                ("Emissive_RedCross", new Color(0.92f, 0.14f, 0.12f, 1f), new Color(3.0f, 0.28f, 0.24f, 1f)),
+                ("Emissive_Amber",    new Color(0.98f, 0.64f, 0.14f, 1f), new Color(2.6f, 1.45f, 0.20f, 1f)),
+                ("Emissive_Cyan",     new Color(0.26f, 0.86f, 0.96f, 1f), new Color(0.4f, 2.20f, 2.60f, 1f)),
+                ("Emissive_Green",    new Color(0.24f, 0.84f, 0.42f, 1f), new Color(0.36f, 2.10f, 0.78f, 1f)),
+            };
+            for (int ei = 0; ei < emissives.Length; ei++)
+            {
+                var em = emissives[ei];
+                string eName = $"Mat_POI_{sCode}_{em.key}";
+                Material emMat = EnsurePoiV6MaterialAssetSlot(dict, sCode, eName, urpLit, ref createdAny);
+                emMat.SetColor("_BaseColor", em.baseCol);
+                emMat.SetFloat("_Smoothness", 0.35f);
+                emMat.SetFloat("_Metallic", 0.0f);
+                emMat.EnableKeyword("_EMISSION");
+                emMat.SetColor("_EmissionColor", em.emCol);
+                emMat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                EditorUtility.SetDirty(emMat);
+            }
+
+            // 5) Sector Signage Atlas
+            string signName = $"Mat_POI_{sCode}_SignAtlas";
+            Material signMat = EnsurePoiV6MaterialAssetSlot(dict, sCode, signName, urpLit, ref createdAny);
+            Texture2D signTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{texDir}/T_POI_{sCode}_Signs_Albedo.png");
+            if (signTex != null)
+            {
+                signMat.SetTexture("_BaseMap", signTex);
+                signMat.SetTexture("_MainTex", signTex);
+            }
+            signMat.SetColor("_BaseColor", Color.white);
+            signMat.SetFloat("_Metallic", 0.12f);
+            signMat.SetFloat("_Smoothness", 0.34f);
+            EditorUtility.SetDirty(signMat);
+        }
+
+        if (createdAny) AssetDatabase.SaveAssets();
+    }
+
+    private static string NormalizePoiV6SectorCode(string rawSector)
+    {
+        string s = (rawSector ?? string.Empty).Trim().ToUpperInvariant();
+        if (s == "S01" || s == "S02" || s == "S03" || s == "S04" || s == "S05" || s == "S06") return s;
+        if (s.Contains("01") || s.Contains("LINDEN")) return "S01";
+        if (s.Contains("02") || s.Contains("ALTSTADT")) return "S02";
+        if (s.Contains("03") || s.Contains("KLAER")) return "S03";
+        if (s.Contains("04") || s.Contains("KLINIK")) return "S04";
+        if (s.Contains("05") || s.Contains("BAHNHOF")) return "S05";
+        if (s.Contains("06") || s.Contains("CHEMIE")) return "S06";
+        return "S01";
+    }
+
+    private static Material ResolvePoiV6Material(string slotName, string sectorCode, Dictionary<string, Material> mats)
+    {
+        string sec = NormalizePoiV6SectorCode(sectorCode);
+        string clean = (slotName ?? string.Empty).Trim();
+        clean = clean.Replace(" (Instance)", string.Empty).Replace("(Instance)", string.Empty).Trim();
+
+        int lastDot = clean.LastIndexOf('.');
+        if (lastDot > 0 && lastDot < clean.Length - 1)
+        {
+            string afterDot = clean.Substring(lastDot + 1);
+            bool allDigits = true;
+            for (int i = 0; i < afterDot.Length; i++)
+            {
+                if (!char.IsDigit(afterDot[i])) { allDigits = false; break; }
+            }
+            if (allDigits) clean = clean.Substring(0, lastDot);
+        }
+
+        if (!string.IsNullOrEmpty(clean))
+        {
+            if (mats.TryGetValue(clean, out Material exact) && exact != null) return exact;
+
+            if (clean.EndsWith("_Tint", StringComparison.OrdinalIgnoreCase))
+            {
+                string stripped = clean.Substring(0, clean.Length - 5);
+                if (mats.TryGetValue(stripped, out Material baseTintMat) && baseTintMat != null) return baseTintMat;
+            }
+
+            // On-demand Zero-VRAM tint creation for any canonical sector texture set not pre-expanded
+            if (clean.StartsWith("Mat_POI_S0", StringComparison.OrdinalIgnoreCase) && clean.Length > 13)
+            {
+                for (int vi = 0; vi < PoiV6TintVariants.Length; vi++)
+                {
+                    var (suffix, tint) = PoiV6TintVariants[vi];
+                    if (!clean.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
+                    string baseName = clean.Substring(0, clean.Length - suffix.Length);
+                    if (mats.TryGetValue(baseName, out Material baseMat) && baseMat != null)
+                    {
+                        string targetSec = NormalizePoiV6SectorCode(clean.Substring(8, 3));
+                        string dir = $"{PoiV6MatRoot}/{targetSec}";
+                        EnsurePoiV6AssetFolderExists(dir);
+                        string matPath = $"{dir}/{clean}.mat";
+                        Material tinted = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+                        if (tinted == null)
+                        {
+                            tinted = new Material(baseMat) { name = clean, enableInstancing = true };
+                            Color srcCol = baseMat.HasProperty("_BaseColor") ? baseMat.GetColor("_BaseColor") : Color.white;
+                            tinted.SetColor("_BaseColor", new Color(srcCol.r * tint.r, srcCol.g * tint.g, srcCol.b * tint.b, srcCol.a));
+                            AssetDatabase.CreateAsset(tinted, matPath);
+                            EditorUtility.SetDirty(tinted);
+                        }
+                        mats[clean] = tinted;
+                        return tinted;
+                    }
+                }
+            }
+        }
+
+        string fallbackKey = $"Mat_POI_{sec}_MetalDark";
+        if (mats.TryGetValue(fallbackKey, out Material fb) && fb != null) return fb;
+
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+        var emergency = new Material(urpLit) { name = fallbackKey, enableInstancing = true };
+        emergency.SetColor("_BaseColor", new Color(0.19f, 0.21f, 0.23f, 1f));
+        emergency.SetFloat("_Metallic", 0.78f);
+        emergency.SetFloat("_Smoothness", 0.42f);
+        mats[fallbackKey] = emergency;
+        return emergency;
+    }
+
+    private static void RematerializeAllRenderers(GameObject root, Material mat)
+    {
+        if (root == null || mat == null) return;
+        foreach (MeshRenderer mr in root.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            int len = Mathf.Max(1, mr.sharedMaterials.Length);
+            var arr = new Material[len];
+            for (int i = 0; i < len; i++) arr[i] = mat;
+            mr.sharedMaterials = arr;
+        }
+    }
+
+    private static void RematerializeStairRenderers(GameObject stairRoot, Material treadMat, Material metalMat)
+    {
+        if (stairRoot == null) return;
+        foreach (MeshRenderer mr in stairRoot.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            Material[] shared = mr.sharedMaterials;
+            int len = Mathf.Max(1, shared.Length);
+            var arr = new Material[len];
+            for (int i = 0; i < len; i++)
+            {
+                string sn = shared[i] != null ? shared[i].name : string.Empty;
+                bool isMetal = sn.IndexOf("Metal", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                               sn.IndexOf("Rail", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                               sn.IndexOf("Steel", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                               sn.IndexOf("Iron", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                               sn.IndexOf("Zinc", StringComparison.OrdinalIgnoreCase) >= 0;
+                arr[i] = (isMetal && metalMat != null) ? metalMat : (treadMat ?? metalMat);
+            }
+            mr.sharedMaterials = arr;
+        }
+    }
+
+    private static (int modules, int lootCrates, Light primaryBeacon, GameObject buildingRoot) BuildV6BespokePoiBuilding(
+        Transform parent,
+        Dictionary<string, object> data,
+        Dictionary<string, Material> mats,
+        int enemyIdBase,
+        bool isMainPoi,
+        Terrain terrain,
+        ref int medCrateOrdinal,
+        ref int techVehicleOrdinal,
+        ref int techHighValueOrdinal,
+        ref int techStandardOrdinal,
+        ref int supplyCrateOrdinal,
+        bool isPipelineV4,
+        List<(string kind, string surface, float width, List<Vector2> pts)> roadPolylines,
+        string overrideRootName,
+        bool skipEnemySpawnZone,
+        int overrideMinEnemies,
+        int overrideMaxEnemies,
+        List<Vector2> outExteriorDoors,
+        List<WorldObb2D> outFootprintObbs)
+    {
+        string buildingId = Str(data["buildingId"]);
+        string rawSector = data.TryGetValue("v6SectorCode", out object scObj) && scObj != null
+            ? Str(scObj)
+            : (data.TryGetValue("sectorId", out object sidObj) && sidObj != null ? Str(sidObj) : "S01");
+        string sectorCode = NormalizePoiV6SectorCode(rawSector);
+        string v6MeshPath = data.TryGetValue("v6MeshAsset", out object mpObj) && mpObj != null ? Str(mpObj) : string.Empty;
+
+        var placement = (Dictionary<string, object>)data["worldPlacement"];
+        float centerX = Num(placement["centerX"]);
+        float centerZ = Num(placement["centerZ"]);
+        float rotY = placement.TryGetValue("rotationY", out object rObj) ? Num(rObj) : 0f;
+        float cs = Num(data["gridCellSizeMeters"]);
+        float fh = Num(data["floorHeightMeters"]);
+        int gw = Int(data["gridWidth"]);
+        int gd = Int(data["gridDepth"]);
+
+        float maxFootprintY = 0f;
+        if (terrain != null)
+        {
+            if (isPipelineV4)
+            {
+                WorldObb2D fpObb = WorldObb2D.FromCenterExtentsYaw(centerX, centerZ, gw * cs * 0.5f, gd * cs * 0.5f, rotY);
+                SampleObbFootprintMinMaxHeights(terrain, in fpObb, out _, out maxFootprintY, out _);
+            }
+            else
+            {
+                maxFootprintY = terrain.SampleHeight(new Vector3(centerX, 0f, centerZ));
+            }
+        }
+        else
+        {
+            maxFootprintY = Num(placement["baseY"]);
+        }
+        float baseY = maxFootprintY;
+
+        var style = (Dictionary<string, object>)data["style"];
+        // For POI V6: skip hardcoded legacy heroLandmark overrides; only keep explicit JSON heroLandmark (e.g. Klinik_SkybridgeNorth).
+        string heroLandmark = style.TryGetValue("heroLandmark", out object hlObj) && hlObj != null ? Str(hlObj) : string.Empty;
+
+        string rootName = !string.IsNullOrEmpty(overrideRootName) ? overrideRootName : $"Compiled_{buildingId}";
+        var buildingRoot = new GameObject(rootName);
+        buildingRoot.transform.SetParent(parent, false);
+        float rootBaseY = baseY + 0.04f;
+        buildingRoot.transform.position = new Vector3(centerX, rootBaseY, centerZ);
+        buildingRoot.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
+
+        float ox = -gw * cs * 0.5f;
+        float oz = -gd * cs * 0.5f;
+
+        var structureRoot = CreateChild(buildingRoot.transform, "Structure");
+        var propsRoot = CreateChild(buildingRoot.transform, "InteriorProps");
+        GameObject clutterRoot = isPipelineV4 ? CreateChild(buildingRoot.transform, "InteriorClutter") : null;
+        var lightsRoot = CreateChild(buildingRoot.transform, "InteriorLights");
+        var lootRoot = CreateChild(buildingRoot.transform, "InteriorLoot");
+
+        // 1) Load & instantiate bespoke Blender V6 shell under Structure/POI_V6_Shell
+        if (string.IsNullOrEmpty(v6MeshPath))
+        {
+            throw new InvalidDataException($"[POI_V6] Building '{buildingId}' is missing 'v6MeshAsset'.");
+        }
+        GameObject v6Asset = AssetDatabase.LoadAssetAtPath<GameObject>(v6MeshPath);
+        if (v6Asset == null)
+        {
+            throw new FileNotFoundException($"[POI_V6] Missing v6MeshAsset '{v6MeshPath}' for building '{buildingId}'.");
+        }
+
+        GameObject shellGo = (GameObject)PrefabUtility.InstantiatePrefab(v6Asset, structureRoot.transform);
+        shellGo.name = "POI_V6_Shell";
+        shellGo.transform.localPosition = Vector3.zero;
+        shellGo.transform.localRotation = Quaternion.identity;
+        shellGo.transform.localScale = Vector3.one;
+
+        int moduleCount = 0;
+        int lootCount = 0;
+
+        bool IsAnyToken(string name, string[] prefixes)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            for (int i = 0; i < prefixes.Length; i++)
+                if (name.StartsWith(prefixes[i], StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+        string[] solidPrefixes = { "V6_Floor", "V6_ExtWall", "V6_IntWall", "V6_Ceiling", "V6_Roof", "V6_Plinth", "V6_HeroSolid" };
+
+        foreach (Transform tf in shellGo.GetComponentsInChildren<Transform>(true))
+        {
+            MarkStaticModule(tf.gameObject);
+        }
+
+        foreach (MeshRenderer mr in shellGo.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            GameObject go = mr.gameObject;
+            string gn = go.name;
+            string pn = (go.transform.parent != null && go.transform.parent != shellGo.transform && go.transform.parent != structureRoot.transform)
+                ? go.transform.parent.name
+                : string.Empty;
+
+            Material[] shared = mr.sharedMaterials;
+            int matLen = Mathf.Max(1, shared.Length);
+            var remapped = new Material[matLen];
+            for (int mi = 0; mi < matLen; mi++)
+            {
+                string rawName = (mi < shared.Length && shared[mi] != null) ? shared[mi].name : string.Empty;
+                remapped[mi] = ResolvePoiV6Material(rawName, sectorCode, mats);
+            }
+            mr.sharedMaterials = remapped;
+
+            bool isGlass = gn.StartsWith("V6_Glass", StringComparison.OrdinalIgnoreCase) ||
+                           pn.StartsWith("V6_Glass", StringComparison.OrdinalIgnoreCase) ||
+                           gn.IndexOf("V6_Glass", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool isDetail = gn.StartsWith("V6_Detail", StringComparison.OrdinalIgnoreCase) ||
+                            pn.StartsWith("V6_Detail", StringComparison.OrdinalIgnoreCase);
+            bool isNoCol = gn.EndsWith("_NoCol", StringComparison.OrdinalIgnoreCase) ||
+                           pn.EndsWith("_NoCol", StringComparison.OrdinalIgnoreCase) ||
+                           gn.IndexOf("_NoCol", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool isRoof = gn.StartsWith("V6_Roof", StringComparison.OrdinalIgnoreCase) ||
+                          pn.StartsWith("V6_Roof", StringComparison.OrdinalIgnoreCase);
+            bool isPlinth = gn.StartsWith("V6_Plinth", StringComparison.OrdinalIgnoreCase) ||
+                            pn.StartsWith("V6_Plinth", StringComparison.OrdinalIgnoreCase);
+            bool isColSuffix = gn.EndsWith("_Col", StringComparison.OrdinalIgnoreCase) ||
+                               pn.EndsWith("_Col", StringComparison.OrdinalIgnoreCase);
+            bool wantCollider = !isGlass && !isDetail && !isNoCol &&
+                                (IsAnyToken(gn, solidPrefixes) || IsAnyToken(pn, solidPrefixes) || isColSuffix);
+
+            if (isGlass)
+            {
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+            else
+            {
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+            }
+
+            if (wantCollider)
+            {
+                MeshFilter mf = go.GetComponent<MeshFilter>();
+                if (mf != null && mf.sharedMesh != null && go.GetComponent<Collider>() == null)
+                {
+                    MeshCollider mc = go.AddComponent<MeshCollider>();
+                    mc.sharedMesh = mf.sharedMesh;
+                    mc.convex = false;
+                }
+            }
+
+            if (isRoof || isPlinth)
+            {
+                MarkNotWalkableNavMeshModifier(go);
+            }
+            moduleCount++;
+        }
+
+        // 2) Floor-0 outFootprintObbs for seamless PavedZone clipping
+        var floors = (List<object>)data["floors"];
+        if (isPipelineV4 && floors.Count > 0 && outFootprintObbs != null)
+        {
+            var f0Tiles = ReadStringMatrix((List<object>)((Dictionary<string, object>)floors[0])["tiles"]);
+            const float fpInset = 0.10f;
+            const float seamOverlap = 0.02f;
+            Vector3 rightW = buildingRoot.transform.right;
+            for (int rz = 0; rz < gd; rz++)
+            {
+                int rx = 0;
+                while (rx < gw)
+                {
+                    if (f0Tiles[rz][rx] == "0") { rx++; continue; }
+                    bool outS = rz == 0 || f0Tiles[rz - 1][rx] == "0";
+                    bool outN = rz == gd - 1 || f0Tiles[rz + 1][rx] == "0";
+                    bool outW = rx == 0 || f0Tiles[rz][rx - 1] == "0";
+                    int startX = rx;
+                    while (rx + 1 < gw && f0Tiles[rz][rx + 1] != "0")
+                    {
+                        bool nextOutS = rz == 0 || f0Tiles[rz - 1][rx + 1] == "0";
+                        bool nextOutN = rz == gd - 1 || f0Tiles[rz + 1][rx + 1] == "0";
+                        if (nextOutS != outS || nextOutN != outN) break;
+                        rx++;
+                    }
+                    int endX = rx;
+                    bool outE = endX == gw - 1 || f0Tiles[rz][endX + 1] == "0";
+                    float lx0 = ox + startX * cs + (outW ? fpInset : -seamOverlap);
+                    float lx1 = ox + (endX + 1) * cs - (outE ? fpInset : -seamOverlap);
+                    float lz0 = oz + rz * cs + (outS ? fpInset : -seamOverlap);
+                    float lz1 = oz + (rz + 1) * cs - (outN ? fpInset : -seamOverlap);
+                    if (lx1 > lx0 + 0.02f && lz1 > lz0 + 0.02f)
+                    {
+                        Vector3 cw = buildingRoot.transform.TransformPoint(new Vector3(0.5f * (lx0 + lx1), 0f, 0.5f * (lz0 + lz1)));
+                        outFootprintObbs.Add(new WorldObb2D(cw.x, cw.z, 0.5f * (lx1 - lx0), 0.5f * (lz1 - lz0), rightW.x, rightW.z));
+                    }
+                    rx++;
+                }
+            }
+        }
+
+        // Pre-index stair clearance cells per floor
+        var stairCellsByFloor = new Dictionary<int, HashSet<(int x, int z)>>();
+        var stairEntryLandingCellsByFloor = new Dictionary<int, HashSet<(int x, int z)>>();
+        var stairTopRunEdgesByFloor = new Dictionary<int, HashSet<(int ax, int az, int bx, int bz)>>();
+        if (data.TryGetValue("stairs", out object preStairsObj) && preStairsObj is List<object> preStairsList)
+        {
+            foreach (object s in preStairsList)
+            {
+                var st = (Dictionary<string, object>)s;
+                int fFrom = Int(st["fromFloor"]);
+                int fTo = Int(st["toFloor"]);
+                if (!stairCellsByFloor.TryGetValue(fFrom, out var fromSet)) { fromSet = new HashSet<(int, int)>(); stairCellsByFloor[fFrom] = fromSet; }
+                if (!stairCellsByFloor.TryGetValue(fTo, out var toSet)) { toSet = new HashSet<(int, int)>(); stairCellsByFloor[fTo] = toSet; }
+                if (!stairEntryLandingCellsByFloor.TryGetValue(fFrom, out var fromEntrySet)) { fromEntrySet = new HashSet<(int, int)>(); stairEntryLandingCellsByFloor[fFrom] = fromEntrySet; }
+                if (!stairEntryLandingCellsByFloor.TryGetValue(fTo, out var toEntrySet)) { toEntrySet = new HashSet<(int, int)>(); stairEntryLandingCellsByFloor[fTo] = toEntrySet; }
+                var bc = (List<object>)st["bottomEntryCell"];
+                fromSet.Add((Int(bc[0]), Int(bc[1])));
+                fromEntrySet.Add((Int(bc[0]), Int(bc[1])));
+                var runCells = (List<object>)st["runCells"];
+                foreach (object rc in runCells)
+                {
+                    var rcp = (List<object>)rc;
+                    fromSet.Add((Int(rcp[0]), Int(rcp[1])));
+                }
+                var tc = (List<object>)st["topLandingCell"];
+                toSet.Add((Int(tc[0]), Int(tc[1])));
+                toEntrySet.Add((Int(tc[0]), Int(tc[1])));
+                if (runCells.Count > 0 && tc.Count >= 2)
+                {
+                    var lastRun = (List<object>)runCells[runCells.Count - 1];
+                    int lx = Int(lastRun[0]), lz = Int(lastRun[1]);
+                    int tx = Int(tc[0]), tz = Int(tc[1]);
+                    if (Math.Abs(tx - lx) + Math.Abs(tz - lz) == 1)
+                    {
+                        if (!stairTopRunEdgesByFloor.TryGetValue(fFrom, out var edgeSet))
+                        {
+                            edgeSet = new HashSet<(int, int, int, int)>();
+                            stairTopRunEdgesByFloor[fFrom] = edgeSet;
+                        }
+                        edgeSet.Add((lx, lz, tx, tz));
+                        edgeSet.Add((tx, tz, lx, lz));
+                    }
+                }
+            }
+        }
+
+        // Sector materials for doors, steps, stairs & railings (0 forbidden standard materials under Structure/)
+        bool useMetalDoor =
+            sectorCode == "S04" || sectorCode == "S05" || sectorCode == "S06" ||
+            buildingId.IndexOf("werkstatt", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            buildingId.IndexOf("trafo", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            buildingId.IndexOf("wachposten", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            buildingId.IndexOf("garage", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            buildingId.IndexOf("klaerwerk", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            buildingId.IndexOf("pumpwerk", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            buildingId.IndexOf("schleuse", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            buildingId.IndexOf("sperrlinie", StringComparison.OrdinalIgnoreCase) >= 0;
+        Material doorMat = ResolvePoiV6Material(useMetalDoor ? $"Mat_POI_{sectorCode}_DoorMetal" : $"Mat_POI_{sectorCode}_Door", sectorCode, mats);
+        Material plinthMat = ResolvePoiV6Material($"Mat_POI_{sectorCode}_Plinth", sectorCode, mats);
+        Material metalDarkMat = ResolvePoiV6Material($"Mat_POI_{sectorCode}_MetalDark", sectorCode, mats);
+        Material stairMat = ResolvePoiV6Material($"Mat_POI_{sectorCode}_Stair", sectorCode, mats);
+
+        var roomWalkableWorld = new Dictionary<(int, string), List<Vector3>>();
+        var lootLocalPositionsPerFloor = new Dictionary<int, List<Vector3>>();
+        var lootLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
+        var doorLocalPositionsPerFloor = new Dictionary<int, List<Vector3>>();
+        var doorClearancesPerFloor = new Dictionary<int, List<DoorClearanceSpec>>();
+        var fixedPropLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
+        var floorTilesCache = new Dictionary<int, string[][]>();
+        var crateMetricsCache = new Dictionary<string, LootCrateMetrics>(StringComparer.OrdinalIgnoreCase);
+        var damageRng = new System.Random(buildingId.GetHashCode() ^ 0x19C5);
+        int totalWalkableCells = 0;
+
+        for (int fi = 0; fi < floors.Count; fi++)
+        {
+            var fl = (Dictionary<string, object>)floors[fi];
+            int floorIdx = Int(fl["floorIndex"]);
+            float fy = floorIdx * fh;
+            var floorNode = CreateChild(structureRoot.transform, $"Floor_{floorIdx}_{Str(fl["code"])}");
+            var tiles = ReadStringMatrix((List<object>)fl["tiles"]);
+            var rgrid = ReadStringMatrix((List<object>)fl["roomGrid"]);
+            floorTilesCache[floorIdx] = tiles;
+
+            var openings = new Dictionary<(int, int, string), string>();
+            if (fl.TryGetValue("openings", out object opsObj) && opsObj is List<object> opsList)
+            {
+                foreach (object o in opsList)
+                {
+                    var op = (Dictionary<string, object>)o;
+                    openings[(Int(op["x"]), Int(op["z"]), Str(op["dir"]))] = Str(op["kind"]);
+                }
+            }
+
+            lootLocalPositionsPerFloor[floorIdx] = new List<Vector3>();
+            lootLocalBoundsPerFloor[floorIdx] = new List<Bounds>();
+            doorLocalPositionsPerFloor[floorIdx] = new List<Vector3>();
+            doorClearancesPerFloor[floorIdx] = new List<DoorClearanceSpec>();
+            fixedPropLocalBoundsPerFloor[floorIdx] = new List<Bounds>();
+            var floorDoorRecords = new List<DoorPlacementRecord>();
+
+            var floorRoomCellCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int rz = 0; rz < gd; rz++)
+            {
+                for (int rx = 0; rx < gw; rx++)
+                {
+                    string t = tiles[rz][rx];
+                    string rr = rgrid[rz][rx];
+                    if (t == "F" && !string.IsNullOrEmpty(rr))
+                    {
+                        floorRoomCellCounts[rr] = floorRoomCellCounts.TryGetValue(rr, out int cnt) ? cnt + 1 : 1;
+                        Vector3 cellLocal = new Vector3(ox + (rx + 0.5f) * cs, fy, oz + (rz + 0.5f) * cs);
+                        Vector3 worldPos = buildingRoot.transform.TransformPoint(cellLocal + new Vector3(0f, 0.05f, 0f));
+                        var key = (floorIdx, rr);
+                        if (!roomWalkableWorld.TryGetValue(key, out List<Vector3> wList))
+                        {
+                            wList = new List<Vector3>();
+                            roomWalkableWorld[key] = wList;
+                        }
+                        wList.Add(worldPos);
+                        totalWalkableCells++;
+                    }
+                }
+            }
+
+            stairCellsByFloor.TryGetValue(floorIdx, out var floorStairCells);
+            stairEntryLandingCellsByFloor.TryGetValue(floorIdx, out var floorStairEntryLandingCells);
+            stairTopRunEdgesByFloor.TryGetValue(floorIdx, out var floorStairTopRunEdges);
+            var floorLootAnchorCells = new HashSet<(int x, int z)>();
+            if (fl.TryGetValue("anchors", out object preAncObj) && preAncObj is List<object> preAncList)
+            {
+                foreach (object ao in preAncList)
+                {
+                    if (ao is Dictionary<string, object> ad &&
+                        ad.TryGetValue("kind", out object akObj) &&
+                        Str(akObj).StartsWith("LOOT_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        floorLootAnchorCells.Add((Int(ad["x"]), Int(ad["z"])));
+                    }
+                }
+            }
+
+            // 3) Functional doors (D_EXT / D_INT), EntranceSteps & RAILINGs only (shell holds walls/floors/ceilings/roof!)
+            for (int z = 0; z < gd; z++)
+            {
+                for (int x = 0; x < gw; x++)
+                {
+                    string t = tiles[z][x];
+                    if (t == "0") continue;
+                    string rid = rgrid[z][x];
+
+                    foreach (var kv in DirInfo)
+                    {
+                        string dr = kv.Key;
+                        int nx = x + kv.Value.dx;
+                        int nz = z + kv.Value.dz;
+                        bool outside = nx < 0 || nx >= gw || nz < 0 || nz >= gd || tiles[nz][nx] == "0";
+                        Vector3 edgeLocal = new Vector3(
+                            ox + (x + 0.5f + kv.Value.dx * 0.5f) * cs,
+                            fy,
+                            oz + (z + 0.5f + kv.Value.dz * 0.5f) * cs);
+                        Quaternion edgeRot = Quaternion.Euler(0f, kv.Value.rotY, 0f);
+
+                        if (outside)
+                        {
+                            openings.TryGetValue((x, z, dr), out string opKind);
+                            if (opKind != "D_EXT") continue;
+
+                            ComputeDoorSwingConfiguration(
+                                x, z, dr, swingIntoCellA: true, isExterior: true,
+                                gw, gd, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells,
+                                out bool rightJamb, out float openSwingDeg);
+                            string extLeafName = $"DoorLeaf_F{floorIdx}_{x}_{z}_{dr}_ExtIn";
+                            DoorClearanceSpec extSpec = SpawnAjarDoorLeaf(
+                                floorNode.transform, edgeLocal, edgeRot, mats,
+                                swingIntoLocalPlusZ: true, hingeOnRightJamb: rightJamb,
+                                openSwingDeg: openSwingDeg, floorIdx: floorIdx, isExterior: true,
+                                leafName: extLeafName, out GameObject extLeafGo);
+                            RematerializeAllRenderers(extLeafGo, doorMat);
+
+                            int extSpecIdx = doorClearancesPerFloor[floorIdx].Count;
+                            doorClearancesPerFloor[floorIdx].Add(extSpec);
+                            doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
+                            int extHingePosIdx = doorLocalPositionsPerFloor[floorIdx].Count;
+                            doorLocalPositionsPerFloor[floorIdx].Add(extSpec.HingeLocal);
+                            floorDoorRecords.Add(new DoorPlacementRecord
+                            {
+                                Leaf = extLeafGo, EdgeLocal = edgeLocal, EdgeRot = edgeRot,
+                                SwingIntoLocalPlusZ = true, HingeOnRightJamb = rightJamb, OpenSwingDeg = openSwingDeg,
+                                IsExterior = true, SpecIndex = extSpecIdx, HingePosLocalIndex = extHingePosIdx,
+                                Name = extLeafName, Ax = x, Az = z, Dir = dr,
+                            });
+
+                            if (floorIdx == 0 && outExteriorDoors != null)
+                            {
+                                Vector3 doorWorldPos = buildingRoot.transform.TransformPoint(edgeLocal);
+                                outExteriorDoors.Add(new Vector2(doorWorldPos.x, doorWorldPos.z));
+                            }
+
+                            if (isPipelineV4 && floorIdx == 0 && terrain != null)
+                            {
+                                Vector3 outDirLocal = -(edgeRot * Vector3.forward);
+                                Vector3 probeWorld = buildingRoot.transform.TransformPoint(edgeLocal + outDirLocal * 1.15f);
+                                float groundY = terrain.SampleHeight(new Vector3(probeWorld.x, 0f, probeWorld.z));
+                                if (rootBaseY - groundY > 0.10f && !IsPointOnAnyAsphaltRoad(new Vector2(probeWorld.x, probeWorld.z), roadPolylines, 0.35f))
+                                {
+                                    GameObject steps = SpawnModule(
+                                        $"{ModRoot}/Mod_EntranceSteps_2m.fbx",
+                                        $"EntranceSteps_{x}_{z}_{dr}",
+                                        floorNode.transform,
+                                        edgeLocal + outDirLocal * 0.14f,
+                                        edgeRot * Quaternion.Euler(0f, 180f, 0f),
+                                        mats,
+                                        addCollider: true);
+                                    RematerializeAllRenderers(steps, plinthMat);
+                                    MarkStaticModule(steps);
+                                }
+                            }
+                        }
+                        else if (dr == "E" || dr == "N")
+                        {
+                            string nt = tiles[nz][nx];
+                            string nrid = rgrid[nz][nx];
+                            string opKind = null;
+                            if (openings.TryGetValue((x, z, dr), out string opA)) opKind = opA;
+                            string opp = dr == "E" ? "W" : "S";
+                            if (opKind == null && openings.TryGetValue((nx, nz, opp), out string opB)) opKind = opB;
+
+                            if (opKind == "RAILING")
+                            {
+                                GameObject rail = SpawnModule($"{ModRoot}/Mod_Railing_2m.fbx", $"Railing_{x}_{z}_{dr}", floorNode.transform, edgeLocal, edgeRot, mats, addCollider: true);
+                                RematerializeAllRenderers(rail, metalDarkMat);
+                                MarkStaticModule(rail);
+                                moduleCount++;
+                                continue;
+                            }
+
+                            bool stairVoidBoundary = (t == "STAIR_VOID") != (nt == "STAIR_VOID");
+                            bool stairArrival = (t == "STAIR_VOID" && nt == "STAIR_TOP") || (t == "STAIR_TOP" && nt == "STAIR_VOID");
+                            bool stairTopRunEdge = floorStairTopRunEdges != null && floorStairTopRunEdges.Contains((x, z, nx, nz));
+                            bool solidBoundary = (t == "SOLID") != (nt == "SOLID");
+                            bool diffRoom = !string.IsNullOrEmpty(rid) && !string.IsNullOrEmpty(nrid) && rid != nrid;
+                            if (stairArrival || stairTopRunEdge) continue;
+
+                            if ((diffRoom || stairVoidBoundary || solidBoundary) && opKind == "D_INT")
+                            {
+                                bool swingIntoA = ShouldInteriorDoorSwingIntoCellA(
+                                    x, z, nx, nz, gw, gd, tiles, rgrid, openings, floorRoomCellCounts, floorStairCells);
+                                ComputeDoorSwingConfiguration(
+                                    x, z, dr, swingIntoCellA: swingIntoA, isExterior: false,
+                                    gw, gd, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells,
+                                    out bool rightJamb, out float openSwingDeg);
+                                string swingTag = swingIntoA ? "IntoA" : "IntoB";
+                                string intLeafName = $"DoorLeaf_F{floorIdx}_{x}_{z}_{dr}_{swingTag}";
+                                DoorClearanceSpec intSpec = SpawnAjarDoorLeaf(
+                                    floorNode.transform, edgeLocal, edgeRot, mats,
+                                    swingIntoLocalPlusZ: swingIntoA, hingeOnRightJamb: rightJamb,
+                                    openSwingDeg: openSwingDeg, floorIdx: floorIdx, isExterior: false,
+                                    leafName: intLeafName, out GameObject intLeafGo);
+                                RematerializeAllRenderers(intLeafGo, doorMat);
+
+                                int intSpecIdx = doorClearancesPerFloor[floorIdx].Count;
+                                doorClearancesPerFloor[floorIdx].Add(intSpec);
+                                doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
+                                int intHingePosIdx = doorLocalPositionsPerFloor[floorIdx].Count;
+                                doorLocalPositionsPerFloor[floorIdx].Add(intSpec.HingeLocal);
+                                floorDoorRecords.Add(new DoorPlacementRecord
+                                {
+                                    Leaf = intLeafGo, EdgeLocal = edgeLocal, EdgeRot = edgeRot,
+                                    SwingIntoLocalPlusZ = swingIntoA, HingeOnRightJamb = rightJamb, OpenSwingDeg = openSwingDeg,
+                                    IsExterior = false, SpecIndex = intSpecIdx, HingePosLocalIndex = intHingePosIdx,
+                                    Name = intLeafName, Ax = x, Az = z, Dir = dr,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+
+            ValidateAndResolveFloorDoorClearances(
+                buildingId, floorIdx, gw, gd, ox, oz, cs, tiles, rgrid, openings,
+                floorStairCells, floorLootAnchorCells,
+                doorClearancesPerFloor[floorIdx],
+                doorLocalPositionsPerFloor[floorIdx],
+                floorDoorRecords);
+
+            // 4) Loot Anchors (exact standard safety solver!)
+            if (fl.TryGetValue("anchors", out object ancObj) && ancObj is List<object> ancList)
+            {
+                var stairClearCenters = new List<Vector3>();
+                if (floorStairCells != null)
+                    foreach (var sc in floorStairCells)
+                        stairClearCenters.Add(new Vector3(ox + (sc.x + 0.5f) * cs, fy, oz + (sc.z + 0.5f) * cs));
+                var stairEntryCenters = new List<Vector3>();
+                if (floorStairEntryLandingCells != null)
+                    foreach (var sec in floorStairEntryLandingCells)
+                        stairEntryCenters.Add(new Vector3(ox + (sec.x + 0.5f) * cs, fy, oz + (sec.z + 0.5f) * cs));
+
+                fixedPropLocalBoundsPerFloor.TryGetValue(floorIdx, out List<Bounds> floorFixedProps);
+                foreach (object a in ancList)
+                {
+                    var anc = (Dictionary<string, object>)a;
+                    string kind = Str(anc["kind"]);
+                    if (!kind.StartsWith("LOOT_", StringComparison.Ordinal)) continue;
+                    int ax = Int(anc["x"]);
+                    int az = Int(anc["z"]);
+                    string lbl = anc.TryGetValue("label", out object lo) ? Str(lo) : kind;
+                    string anchorRoom = (az >= 0 && az < gd && ax >= 0 && ax < gw) ? rgrid[az][ax] : string.Empty;
+
+                    string resolvedLootAsset = LootContainerVisualResolver.ResolveAssetPath(lbl, kind);
+                    string cratePrefabPath = File.Exists(resolvedLootAsset) ? resolvedLootAsset : ResolveLootCratePrefabPath(kind);
+                    LootCrateMetrics crateMetrics = MeasureLootCrateMetrics(cratePrefabPath, crateMetricsCache);
+
+                    (Vector3 safeLocalPos, float yawDegrees, Bounds placedLocalBounds) = ResolveSafeLootAnchorLocalPos(
+                        ax, az, anchorRoom, fy, ox, oz, cs, gw, gd, tiles, rgrid, openings,
+                        doorClearancesPerFloor[floorIdx], stairClearCenters,
+                        lootLocalPositionsPerFloor[floorIdx], lootLocalBoundsPerFloor[floorIdx],
+                        floorFixedProps, crateMetrics, stairEntryCenters);
+                    SpawnLootCrateFromAnchor(
+                        lootRoot.transform, rootName, kind, lbl, safeLocalPos, yawDegrees, crateMetrics, floorIdx,
+                        ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal,
+                        cratePrefabPath, mats);
+                    lootLocalPositionsPerFloor[floorIdx].Add(safeLocalPos);
+                    lootLocalBoundsPerFloor[floorIdx].Add(placedLocalBounds);
+                    lootCount++;
+                }
+            }
+        }
+
+        // 5) Staircases scaled exactly to runMeters & fh, plus exact ramp colliders
+        if (data.TryGetValue("stairs", out object stairsObj) && stairsObj is List<object> stairsList)
+        {
+            foreach (object s in stairsList)
+            {
+                var st = (Dictionary<string, object>)s;
+                var runCells = (List<object>)st["runCells"];
+                var firstCell = (List<object>)runCells[0];
+                int sx = Int(firstCell[0]);
+                int sz = Int(firstCell[1]);
+                int fromF = Int(st["fromFloor"]);
+                string sDir = st.TryGetValue("direction", out object sdObj) && sdObj != null ? Str(sdObj).ToUpperInvariant() : "E";
+
+                float stairYaw = 0f;
+                Vector3 stairOrigin;
+                if (sDir == "W")
+                {
+                    stairYaw = 180f;
+                    stairOrigin = new Vector3(ox + (sx + 1) * cs, fromF * fh, oz + (sz + 0.5f) * cs);
+                }
+                else if (sDir == "S")
+                {
+                    stairYaw = 90f;
+                    stairOrigin = new Vector3(ox + (sx + 0.5f) * cs, fromF * fh, oz + (sz + 1) * cs);
+                }
+                else if (sDir == "N")
+                {
+                    stairYaw = 270f;
+                    stairOrigin = new Vector3(ox + (sx + 0.5f) * cs, fromF * fh, oz + sz * cs);
+                }
+                else
+                {
+                    stairYaw = 0f;
+                    stairOrigin = new Vector3(ox + sx * cs, fromF * fh, oz + (sz + 0.5f) * cs);
+                }
+
+                float runMeters = runCells.Count * cs;
+                Quaternion stairRot = Quaternion.Euler(0f, stairYaw, 0f);
+                GameObject stairVis = SpawnModule($"{ModRoot}/Mod_Stair_Flight_6m.fbx", $"Stair_{Str(st["id"])}", structureRoot.transform, stairOrigin, stairRot, mats, addCollider: false);
+                stairVis.transform.localScale = new Vector3(runMeters / 6.0f, fh / 3.5f, 1.0f);
+                RematerializeStairRenderers(stairVis, stairMat, metalDarkMat);
+                MarkStaticModule(stairVis);
+
+                float slopeLen = Mathf.Sqrt(runMeters * runMeters + fh * fh) + 0.25f;
+                float slopeAngleDeg = Mathf.Atan2(fh, runMeters) * Mathf.Rad2Deg;
+                var rampGo = new GameObject($"StairRampCollider_{Str(st["id"])}");
+                rampGo.transform.SetParent(structureRoot.transform, false);
+                rampGo.transform.localPosition = stairOrigin + stairRot * new Vector3(runMeters * 0.5f, fh * 0.5f - 0.14f, 0f);
+                rampGo.transform.localRotation = stairRot * Quaternion.Euler(0f, 0f, slopeAngleDeg);
+                BoxCollider bc = rampGo.AddComponent<BoxCollider>();
+                bc.size = new Vector3(slopeLen, 0.26f, cs - 0.12f);
+                MarkStaticModule(rampGo);
+            }
+        }
+
+        // 6) Explicit heroLandmark overlay only (e.g. Klinik_SkybridgeNorth)
+        if (!string.IsNullOrEmpty(heroLandmark) && HeroLandmarkAssetMap.TryGetValue(heroLandmark, out string lmPath) && File.Exists(lmPath))
+        {
+            GameObject lm = SpawnModule(lmPath, $"Landmark_{heroLandmark}", buildingRoot.transform, Vector3.zero, Quaternion.identity, mats, addCollider: false);
+            ApplyLandmarkSignMaterialOverrides(lm, heroLandmark, mats);
+            MarkStaticModule(lm);
+        }
+
+        // 7) Bespoke v6HeroProps with door (>=1.30m) & loot non-overlap safety checks
+        if (data.TryGetValue("v6HeroProps", out object hpObj) && hpObj is List<object> hpList)
+        {
+            Matrix4x4 worldToBuildingLocal = buildingRoot.transform.worldToLocalMatrix;
+            Vector2[] shiftOffsets =
+            {
+                Vector2.zero,
+                new Vector2(0.6f, 0f), new Vector2(-0.6f, 0f), new Vector2(0f, 0.6f), new Vector2(0f, -0.6f),
+                new Vector2(1.0f, 0f), new Vector2(-1.0f, 0f), new Vector2(0f, 1.0f), new Vector2(0f, -1.0f),
+                new Vector2(0.8f, 0.8f), new Vector2(-0.8f, 0.8f), new Vector2(0.8f, -0.8f), new Vector2(-0.8f, -0.8f),
+                new Vector2(1.4f, 0f), new Vector2(-1.4f, 0f), new Vector2(0f, 1.4f), new Vector2(0f, -1.4f),
+            };
+
+            bool HasHeroPropConflict(Bounds bLocal, int fIdx, out string reason)
+            {
+                reason = string.Empty;
+                if (doorClearancesPerFloor.TryGetValue(fIdx, out var fDoors))
+                {
+                    for (int di = 0; di < fDoors.Count; di++)
+                    {
+                        var d = fDoors[di];
+                        Vector3 cp = bLocal.ClosestPoint(new Vector3(d.CenterLocal.x, bLocal.center.y, d.CenterLocal.z));
+                        float distCenter = Vector2.Distance(new Vector2(cp.x, cp.z), new Vector2(d.CenterLocal.x, d.CenterLocal.z));
+                        if (distCenter < 1.30f)
+                        {
+                            reason = $"door clearance {distCenter:F2}m < 1.30m";
+                            return true;
+                        }
+                        float distLeaf = DistToSegment2D(
+                            new Vector2(cp.x, cp.z),
+                            new Vector2(d.HingeLocal.x, d.HingeLocal.z),
+                            new Vector2(d.LeafTipLocal.x, d.LeafTipLocal.z));
+                        if (distLeaf < 0.55f)
+                        {
+                            reason = $"door leaf clearance {distLeaf:F2}m < 0.55m";
+                            return true;
+                        }
+                    }
+                }
+                if (lootLocalBoundsPerFloor.TryGetValue(fIdx, out var fLoots))
+                {
+                    for (int li = 0; li < fLoots.Count; li++)
+                    {
+                        if (bLocal.Intersects(fLoots[li]))
+                        {
+                            reason = "loot crate overlap";
+                            return true;
+                        }
+                    }
+                }
+                if (fixedPropLocalBoundsPerFloor.TryGetValue(fIdx, out var fProps))
+                {
+                    for (int pi = 0; pi < fProps.Count; pi++)
+                    {
+                        if (bLocal.Intersects(fProps[pi]))
+                        {
+                            reason = "existing hero prop overlap";
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+
+            Bounds MeasureLocalBounds(GameObject go)
+            {
+                bool has = false;
+                Bounds acc = default;
+                foreach (MeshFilter mf in go.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    Bounds mb = TransformBounds(worldToBuildingLocal * mf.transform.localToWorldMatrix, mf.sharedMesh.bounds);
+                    if (!has) { acc = mb; has = true; }
+                    else acc.Encapsulate(mb);
+                }
+                return has ? acc : new Bounds(go.transform.localPosition, new Vector3(0.5f, 0.5f, 0.5f));
+            }
+
+            for (int hi = 0; hi < hpList.Count; hi++)
+            {
+                if (!(hpList[hi] is Dictionary<string, object> hp)) continue;
+                string assetPath = hp.TryGetValue("asset", out object ao) && ao != null ? Str(ao) : string.Empty;
+                if (string.IsNullOrEmpty(assetPath)) continue;
+                GameObject hpAsset = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+                if (hpAsset == null)
+                {
+                    Debug.LogWarning($"[POI_V6] Missing v6HeroProp FBX '{assetPath}' in '{buildingId}'.");
+                    continue;
+                }
+
+                float px = Num(hp["x"]);
+                float pz = Num(hp["z"]);
+                int pFloor = Int(hp["floor"]);
+                float pRotY = hp.TryGetValue("rotY", out object ryObj) && ryObj != null ? Num(ryObj) : 0f;
+                bool wantCol = !hp.TryGetValue("collider", out object colObj) || colObj == null || Convert.ToBoolean(colObj, CultureInfo.InvariantCulture);
+                string hpLabel = hp.TryGetValue("label", out object lbObj) && lbObj != null ? Str(lbObj) : Path.GetFileNameWithoutExtension(assetPath);
+
+                Vector3 baseLocalPos = new Vector3(ox + (px + 0.5f) * cs, pFloor * fh, oz + (pz + 0.5f) * cs);
+                GameObject hpInst = (GameObject)PrefabUtility.InstantiatePrefab(hpAsset, propsRoot.transform);
+                hpInst.name = $"V6HeroProp_{hi}_{hpLabel.Replace(" ", "_")}";
+                hpInst.transform.localPosition = baseLocalPos;
+                hpInst.transform.localRotation = Quaternion.Euler(0f, pRotY, 0f);
+                hpInst.transform.localScale = Vector3.one;
+
+                foreach (MeshRenderer mr in hpInst.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    Material[] shared = mr.sharedMaterials;
+                    int matLen = Mathf.Max(1, shared.Length);
+                    var mapped = new Material[matLen];
+                    for (int mi = 0; mi < matLen; mi++)
+                    {
+                        string rawName = (mi < shared.Length && shared[mi] != null) ? shared[mi].name : string.Empty;
+                        mapped[mi] = ResolvePoiV6Material(rawName, sectorCode, mats);
+                    }
+                    mr.sharedMaterials = mapped;
+                }
+
+                if (wantCol)
+                {
+                    bool placedClean = false;
+                    Bounds finalBounds = default;
+                    string lastReason = string.Empty;
+                    floorTilesCache.TryGetValue(pFloor, out var fTiles);
+
+                    for (int si = 0; si < shiftOffsets.Length; si++)
+                    {
+                        Vector2 sh = shiftOffsets[si];
+                        Vector3 candPos = baseLocalPos + new Vector3(sh.x, 0f, sh.y);
+                        if (si > 0 && fTiles != null)
+                        {
+                            int tx = Mathf.FloorToInt((candPos.x - ox) / cs);
+                            int tz = Mathf.FloorToInt((candPos.z - oz) / cs);
+                            if (tx < 0 || tx >= gw || tz < 0 || tz >= gd || fTiles[tz][tx] != "F") continue;
+                        }
+                        hpInst.transform.localPosition = candPos;
+                        Physics.SyncTransforms();
+                        Bounds candBounds = MeasureLocalBounds(hpInst);
+                        if (!HasHeroPropConflict(candBounds, pFloor, out string reason))
+                        {
+                            if (si > 0)
+                            {
+                                Debug.LogWarning($"[POI_V6] Shifted hero prop '{hpInst.name}' in '{buildingId}' by ({sh.x:F1}, {sh.y:F1})m to resolve {lastReason}.");
+                            }
+                            finalBounds = candBounds;
+                            placedClean = true;
+                            break;
+                        }
+                        lastReason = reason;
+                    }
+
+                    if (!placedClean)
+                    {
+                        Debug.LogWarning($"[POI_V6] Skipped hero prop '{hpInst.name}' in '{buildingId}' (unresolved {lastReason}).");
+                        UnityEngine.Object.DestroyImmediate(hpInst);
+                        continue;
+                    }
+
+                    foreach (MeshFilter mf in hpInst.GetComponentsInChildren<MeshFilter>(true))
+                    {
+                        if (mf == null || mf.sharedMesh == null || mf.GetComponent<Collider>() != null) continue;
+                        if (mf.gameObject.name.IndexOf("Glass", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            mf.gameObject.name.EndsWith("_NoCol", StringComparison.OrdinalIgnoreCase)) continue;
+                        MeshCollider mc = mf.gameObject.AddComponent<MeshCollider>();
+                        mc.sharedMesh = mf.sharedMesh;
+                        mc.convex = false;
+                    }
+                    MarkNotWalkableNavMeshModifier(hpInst);
+
+                    if (!fixedPropLocalBoundsPerFloor.TryGetValue(pFloor, out var listB))
+                    {
+                        listB = new List<Bounds>();
+                        fixedPropLocalBoundsPerFloor[pFloor] = listB;
+                    }
+                    listB.Add(finalBounds);
+                }
+
+                foreach (Transform tf in hpInst.GetComponentsInChildren<Transform>(true))
+                {
+                    MarkStaticModule(tf.gameObject);
+                }
+            }
+        }
+
+        // 8) Generic interior props (avoiding both loot crates & v6HeroProps!) + clutter (ceiling lamps clamped to <= 4.1m!)
+        var mergedBlockedBounds = new Dictionary<int, List<Bounds>>();
+        foreach (var kv in lootLocalBoundsPerFloor)
+            mergedBlockedBounds[kv.Key] = new List<Bounds>(kv.Value);
+        foreach (var kv in fixedPropLocalBoundsPerFloor)
+        {
+            if (!mergedBlockedBounds.TryGetValue(kv.Key, out var bl))
+            {
+                bl = new List<Bounds>();
+                mergedBlockedBounds[kv.Key] = bl;
+            }
+            bl.AddRange(kv.Value);
+        }
+
+        PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, mergedBlockedBounds, doorClearancesPerFloor, isPipelineV4);
+
+        Dictionary<int, List<Vector3>> spawnedLampPositionsPerFloor = null;
+        if (isPipelineV4 && clutterRoot != null)
+        {
+            var roomsMetaForClutter = data.TryGetValue("rooms", out object rmClutterObj) ? rmClutterObj as Dictionary<string, object> : null;
+            spawnedLampPositionsPerFloor = PopulateInteriorDetailClutterV4(clutterRoot.transform, data, ox, oz, cs, fh, mats, damageRng, doorClearancesPerFloor, roomsMetaForClutter, isPoiV6: true);
+        }
+
+        // 9) Dynamic InteriorLights tuned to floor height fh
+        string lampFbxLocal = $"{PropRoot}/Prop_CeilingLamp_V4.fbx";
+        bool hasLampFbx = File.Exists(lampFbxLocal);
+        bool isHighHall = fh >= 4.5f;
+        float mainInt = isHighHall ? (isMainPoi ? 3.2f : 2.6f) : (isMainPoi ? 2.4f : 1.9f);
+        float mainRange = isHighHall ? (isMainPoi ? 13.0f : 10.5f) : (isMainPoi ? 9.8f : 8.5f);
+        float upperInt = isHighHall ? 2.6f : 1.9f;
+        float upperRange = isHighHall ? 11.0f : 8.4f;
+
+        Vector3 ResolveV6LightPos(int fIdx, Vector3 preferred)
+        {
+            if (spawnedLampPositionsPerFloor != null &&
+                spawnedLampPositionsPerFloor.TryGetValue(fIdx, out var floorLamps) &&
+                floorLamps.Count > 0)
+            {
+                Vector3 bestLamp = floorLamps[0];
+                float bestD = (new Vector2(bestLamp.x, bestLamp.z) - new Vector2(preferred.x, preferred.z)).sqrMagnitude;
+                for (int li = 1; li < floorLamps.Count; li++)
+                {
+                    float d = (new Vector2(floorLamps[li].x, floorLamps[li].z) - new Vector2(preferred.x, preferred.z)).sqrMagnitude;
+                    if (d < bestD) { bestD = d; bestLamp = floorLamps[li]; }
+                }
+                return new Vector3(bestLamp.x, bestLamp.y - 0.24f, bestLamp.z);
+            }
+            if (hasLampFbx && clutterRoot != null)
+            {
+                float lampY = fIdx * fh + Mathf.Min(fh - 0.18f, 4.1f);
+                Vector3 ceilAnchor = new Vector3(preferred.x, lampY, preferred.z);
+                GameObject lampGo = SpawnModule(lampFbxLocal, $"CeilLamp_{fIdx}_LightAnchor", clutterRoot.transform, ceilAnchor, Quaternion.identity, mats, addCollider: false);
+                foreach (Renderer rr in lampGo.GetComponentsInChildren<Renderer>(true)) rr.shadowCastingMode = ShadowCastingMode.Off;
+                MarkStaticModule(lampGo);
+                return new Vector3(ceilAnchor.x, ceilAnchor.y - 0.24f, ceilAnchor.z);
+            }
+            return new Vector3(preferred.x, fIdx * fh + Mathf.Min(fh - 0.42f, 3.85f), preferred.z);
+        }
+
+        Light beacon = null;
+        for (int fi = 0; fi < floors.Count; fi++)
+        {
+            var fl = (Dictionary<string, object>)floors[fi];
+            int fIdx = Int(fl["floorIndex"]);
+            Vector3 preferred = PickSafeInteriorLightLocalPos(data, fIdx, ox, oz, cs, fh);
+            Vector3 lPos = ResolveV6LightPos(fIdx, preferred);
+            Color lCol = fIdx == 0
+                ? (isMainPoi ? new Color(1.0f, 0.86f, 0.66f) : new Color(0.96f, 0.88f, 0.72f))
+                : new Color(0.86f, 0.92f, 1.0f);
+            float lInt = fIdx == 0 ? mainInt : upperInt;
+            float lRange = fIdx == 0 ? mainRange : upperRange;
+            string suffix = fIdx == 0 ? "EG" : (fIdx == 1 ? "OG" : $"F{fIdx}");
+            Light created = CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_{suffix}", lPos, lCol, lInt, lRange, castShadows: false);
+            if (fIdx == 0) beacon = created;
+
+            // Large bespoke halls: add up to 2 evenly spaced fill lights anchored beneath real spawned ceiling lamps
+            if (totalWalkableCells >= 24 && spawnedLampPositionsPerFloor != null &&
+                spawnedLampPositionsPerFloor.TryGetValue(fIdx, out var extraLamps) && extraLamps.Count > 1)
+            {
+                int added = 0;
+                for (int eli = 0; eli < extraLamps.Count && added < 2; eli++)
+                {
+                    Vector3 cand = new Vector3(extraLamps[eli].x, extraLamps[eli].y - 0.24f, extraLamps[eli].z);
+                    if ((new Vector2(cand.x, cand.z) - new Vector2(lPos.x, lPos.z)).magnitude < 5.0f) continue;
+                    CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_{suffix}_Fill{added}", cand, lCol, lInt * 0.82f, lRange * 0.90f, castShadows: false);
+                    added++;
+                }
+            }
+        }
+
+        // 10) Dynamic Enemy Spawn Zone
+        if (!skipEnemySpawnZone)
+        {
+            ConfigureDynamicEnemySpawnZone(buildingRoot, data, roomWalkableWorld, enemyIdBase, overrideRootName, overrideMinEnemies, overrideMaxEnemies);
+        }
+
+        return (moduleCount, lootCount, isMainPoi ? beacon : null, buildingRoot);
     }
 
     private static Dictionary<string, Material> LoadAndEnsureMaterials()
@@ -22096,6 +23556,8 @@ public static class WorldCompilerEditor
         EnsurePbrMaskMaterial(dict, "Mat_CarBody_V4_White", $"{TexRoot}/V4/Vehicles/T_Veh_V4_BodyWear", new Color(0.90f, 0.89f, 0.85f), 0.86f, 0.38f);
         EnsurePbrMaskMaterial(dict, "Mat_CarBody_V4_Burgundy", $"{TexRoot}/V4/Vehicles/T_Veh_V4_BodyWear", new Color(0.52f, 0.21f, 0.22f), 0.90f, 0.62f);
         EnsurePbrMaskMaterial(dict, "Mat_CarBody_V4_SlateBlue", $"{TexRoot}/V4/Vehicles/T_Veh_V4_BodyWear", new Color(0.27f, 0.38f, 0.49f), 0.90f, 0.62f);
+
+        RegisterPoiV6Materials(dict);
 
         return dict;
     }

@@ -66,6 +66,7 @@ public static class MapQaDiagnosticAndScreenshotRunner
     private static readonly string[] StructuralRendererTokens =
     {
         "CombinedShell", "Mod_Wall", "ExtWall_", "IntWall_", "Mod_Floor", "Floor_", "Ceiling_", "Roof",
+        "V6_Floor", "V6_ExtWall", "V6_IntWall", "V6_Ceiling", "V6_Roof", "V6_Plinth", "V6_HeroSolid", "POI_V6_Shell",
         "Bridge", "Silo", "RailCar", "Landmark", "Road", "Sidewalk", "PavedZone", "Terrace", "Walkway", "Driveway", "BallastBed",
     };
 
@@ -320,6 +321,284 @@ public static class MapQaDiagnosticAndScreenshotRunner
                 MainRoadPos = new Vector3(2.85f, 1.85f, -3.15f), MainRoadLook = new Vector3(0.0f, 1.30f, 0.25f),
             },
         };
+    }
+
+    public static void CapturePoiV6ShowcaseMap01() => CapturePoiV6ShowcaseForMap(1);
+    public static void CapturePoiV6ShowcaseMap02() => CapturePoiV6ShowcaseForMap(2);
+    public static void CapturePoiV6ShowcaseMap03() => CapturePoiV6ShowcaseForMap(3);
+    public static void CapturePoiV6ShowcaseMap04() => CapturePoiV6ShowcaseForMap(4);
+    public static void CapturePoiV6ShowcaseMap05() => CapturePoiV6ShowcaseForMap(5);
+    public static void CapturePoiV6ShowcaseMap06() => CapturePoiV6ShowcaseForMap(6);
+
+    private static void CapturePoiV6ShowcaseForMap(int mapIndex)
+    {
+        const int width = 1920;
+        const int height = 1080;
+
+        MapShotSpec[] specs = BuildSpecs();
+        if (mapIndex < 1 || mapIndex > 6 || mapIndex > specs.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(mapIndex), $"Expected mapIndex 1..6, got {mapIndex}");
+        }
+
+        MapShotSpec spec = specs[mapIndex - 1];
+        if (!File.Exists(spec.ScenePath))
+        {
+            throw new FileNotFoundException($"Scene not found: {spec.ScenePath}");
+        }
+
+        string outDir = Path.Combine("Docs", "Art", "POI_V6", "Showcase", $"Map{mapIndex:00}");
+        Directory.CreateDirectory(outDir);
+
+        Scene scene = EditorSceneManager.OpenScene(spec.ScenePath, OpenSceneMode.Single);
+        Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+        string sectorDir = Path.GetDirectoryName(spec.WorldMasterPath)?.Replace('\\', '/') ?? string.Empty;
+
+        Vector3 SampleTerrainOffset(Vector3 pos)
+        {
+            if (terrain == null) return pos;
+            float ty = terrain.SampleHeight(new Vector3(pos.x, 0f, pos.z));
+            return new Vector3(pos.x, ty + pos.y, pos.z);
+        }
+
+        var allTfs = new List<Transform>(8192);
+        GetAllSceneObjects(scene, allTfs);
+
+        Transform FindBuildingRoot(string buildingId, string poiId)
+        {
+            string targetA = $"Compiled_{buildingId}";
+            string targetB = $"Compiled_{poiId}";
+            for (int i = 0; i < allTfs.Count; i++)
+            {
+                Transform tf = allTfs[i];
+                if (tf == null || !tf.gameObject.activeInHierarchy) continue;
+                if (string.Equals(tf.name, targetA, StringComparison.OrdinalIgnoreCase)) return tf;
+            }
+            for (int i = 0; i < allTfs.Count; i++)
+            {
+                Transform tf = allTfs[i];
+                if (tf == null || !tf.gameObject.activeInHierarchy) continue;
+                if (string.Equals(tf.name, targetB, StringComparison.OrdinalIgnoreCase)) return tf;
+            }
+            return null;
+        }
+
+        Vector3 FrontSideWorldDir(Transform tf, string frontSide)
+        {
+            switch ((frontSide ?? "S").ToUpperInvariant())
+            {
+                case "N": return tf.forward;
+                case "E": return tf.right;
+                case "W": return -tf.right;
+                default:  return -tf.forward;
+            }
+        }
+
+        bool TryPickInteriorShot(Dictionary<string, object> bData, Transform root, out Vector3 camPos, out Vector3 lookAt)
+        {
+            camPos = Vector3.zero;
+            lookAt = Vector3.zero;
+            if (bData == null || root == null) return false;
+            if (!bData.TryGetValue("floors", out object flObj) || !(flObj is List<object> flList) || flList.Count == 0)
+                return false;
+            var f0 = flList[0] as Dictionary<string, object>;
+            if (f0 == null) return false;
+            var tilesObj = f0.TryGetValue("tiles", out object tO) ? tO as List<object> : null;
+            var rgObj = f0.TryGetValue("roomGrid", out object rO) ? rO as List<object> : null;
+            if (tilesObj == null || rgObj == null) return false;
+
+            int gw = Mathf.RoundToInt(ToFloat(bData["gridWidth"]));
+            int gd = Mathf.RoundToInt(ToFloat(bData["gridDepth"]));
+            float cs = ToFloat(bData["gridCellSizeMeters"]);
+            float fh = ToFloat(bData["floorHeightMeters"]);
+            float ox = -gw * cs * 0.5f;
+            float oz = -gd * cs * 0.5f;
+
+            var roomCells = new Dictionary<string, List<Vector2Int>>(StringComparer.Ordinal);
+            for (int z = 0; z < gd && z < tilesObj.Count && z < rgObj.Count; z++)
+            {
+                var tRow = tilesObj[z] as List<object>;
+                var rRow = rgObj[z] as List<object>;
+                if (tRow == null || rRow == null) continue;
+                for (int x = 0; x < gw && x < tRow.Count && x < rRow.Count; x++)
+                {
+                    string tVal = Convert.ToString(tRow[x], CultureInfo.InvariantCulture);
+                    if (tVal != "F") continue;
+                    string rId = Convert.ToString(rRow[x], CultureInfo.InvariantCulture) ?? string.Empty;
+                    if (string.IsNullOrEmpty(rId) || rId == "stairwell") continue;
+                    if (!roomCells.TryGetValue(rId, out var list))
+                    {
+                        list = new List<Vector2Int>();
+                        roomCells[rId] = list;
+                    }
+                    list.Add(new Vector2Int(x, z));
+                }
+            }
+
+            List<Vector2Int> bestCells = null;
+            foreach (var kv in roomCells)
+            {
+                if (bestCells == null || kv.Value.Count > bestCells.Count) bestCells = kv.Value;
+            }
+            if (bestCells == null || bestCells.Count == 0) return false;
+
+            Vector2 avg = Vector2.zero;
+            for (int i = 0; i < bestCells.Count; i++) avg += new Vector2(bestCells[i].x, bestCells[i].y);
+            avg /= bestCells.Count;
+
+            // Choose a walkable corner tile pulled slightly toward room centroid to avoid wall clipping
+            Vector2Int startCell = bestCells[0];
+            float maxDist = -1f;
+            for (int i = 0; i < bestCells.Count; i++)
+            {
+                float d = (new Vector2(bestCells[i].x, bestCells[i].y) - avg).sqrMagnitude;
+                if (d > maxDist) { maxDist = d; startCell = bestCells[i]; }
+            }
+            Vector2Int farCell = startCell;
+            float maxSpan = -1f;
+            for (int i = 0; i < bestCells.Count; i++)
+            {
+                float d = (new Vector2(bestCells[i].x - startCell.x, bestCells[i].y - startCell.y)).sqrMagnitude;
+                if (d > maxSpan) { maxSpan = d; farCell = bestCells[i]; }
+            }
+
+            Vector3 startLocal = new Vector3(ox + (startCell.x + 0.5f) * cs, 1.70f, oz + (startCell.y + 0.5f) * cs);
+            Vector3 avgLocal = new Vector3(ox + (avg.x + 0.5f) * cs, 1.70f, oz + (avg.y + 0.5f) * cs);
+            Vector3 pulledStart = Vector3.Lerp(startLocal, avgLocal, bestCells.Count >= 4 ? 0.18f : 0.0f);
+            float lookY = Mathf.Clamp(fh * 0.54f, 1.85f, 3.15f);
+            Vector3 farLocal = new Vector3(ox + (farCell.x + 0.5f) * cs, lookY, oz + (farCell.y + 0.5f) * cs);
+            if ((farLocal - pulledStart).sqrMagnitude < 1.0f)
+            {
+                farLocal = avgLocal + new Vector3(2.0f, lookY - 1.70f, 2.0f);
+            }
+
+            camPos = root.TransformPoint(pulledStart);
+            lookAt = root.TransformPoint(farLocal);
+            return true;
+        }
+
+        int shotCount = 0;
+        var camGo = new GameObject("__PoiV6ShowcaseCam") { hideFlags = HideFlags.DontSave };
+        try
+        {
+            Camera cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 58f;
+            cam.nearClipPlane = 0.08f;
+            cam.farClipPlane = 900f;
+            cam.clearFlags = CameraClearFlags.Skybox;
+            var urpCam = camGo.AddComponent<UniversalAdditionalCameraData>();
+            urpCam.renderPostProcessing = true;
+            urpCam.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+
+            // 1) Oblique 3/4 aerial overview
+            RenderShot(cam, SampleTerrainOffset(spec.OverviewPos), SampleTerrainOffset(spec.OverviewLook), Path.Combine(outDir, "00_overview_aerial.png"), width, height);
+            shotCount++;
+
+            if (!File.Exists(spec.WorldMasterPath))
+            {
+                Debug.LogWarning($"[POI_V6 Showcase] Missing world_master.json at {spec.WorldMasterPath}");
+                return;
+            }
+            var wm = MiniJson.Parse(File.ReadAllText(spec.WorldMasterPath)) as Dictionary<string, object>;
+            var pois = wm != null && wm.TryGetValue("pois", out object po) ? po as List<object> : null;
+            if (pois == null) return;
+
+            for (int i = 0; i < pois.Count; i++)
+            {
+                var poi = pois[i] as Dictionary<string, object>;
+                if (poi == null) continue;
+                string poiId = poi.TryGetValue("id", out object idO) ? Convert.ToString(idO, CultureInfo.InvariantCulture) : $"poi_{i:00}";
+                string tier = poi.TryGetValue("tier", out object tierO) ? Convert.ToString(tierO, CultureInfo.InvariantCulture) : "secondary";
+                bool isMain = string.Equals(tier, "main", StringComparison.OrdinalIgnoreCase);
+                string bRef = poi.TryGetValue("buildingRef", out object brO) ? Convert.ToString(brO, CultureInfo.InvariantCulture) : string.Empty;
+                string bPath = !string.IsNullOrEmpty(bRef) ? $"{sectorDir}/{bRef}" : string.Empty;
+
+                Dictionary<string, object> bData = null;
+                string buildingId = poiId;
+                string frontSide = "S";
+                if (!string.IsNullOrEmpty(bPath) && File.Exists(bPath))
+                {
+                    bData = MiniJson.Parse(File.ReadAllText(bPath)) as Dictionary<string, object>;
+                    if (bData != null)
+                    {
+                        if (bData.TryGetValue("buildingId", out object bidO) && bidO != null)
+                            buildingId = Convert.ToString(bidO, CultureInfo.InvariantCulture);
+                        if (bData.TryGetValue("worldPlacement", out object wpO) && wpO is Dictionary<string, object> wp &&
+                            wp.TryGetValue("frontSide", out object fsO) && fsO != null)
+                            frontSide = Convert.ToString(fsO, CultureInfo.InvariantCulture);
+                    }
+                }
+
+                Transform root = FindBuildingRoot(buildingId, poiId);
+                if (root == null)
+                {
+                    Debug.LogWarning($"[POI_V6 Showcase] Building root not found in {spec.MapName} for '{poiId}' / '{buildingId}'.");
+                    continue;
+                }
+
+                Transform structTf = root.Find("Structure") ?? root;
+                if (!TryComputeRendererBounds(structTf, out Bounds b))
+                {
+                    b = new Bounds(root.position + Vector3.up * 3f, new Vector3(12f, 6f, 12f));
+                }
+
+                Vector3 frontDir = FrontSideWorldDir(root, frontSide);
+                frontDir.y = 0f;
+                if (frontDir.sqrMagnitude < 1e-4f) frontDir = Vector3.back;
+                frontDir.Normalize();
+                Vector3 rightOfFront = Vector3.Cross(Vector3.up, frontDir).normalized;
+
+                float maxHoriz = Mathf.Max(b.size.x, b.size.z);
+                float dist = Mathf.Clamp(Mathf.Max(maxHoriz * 1.15f, b.size.y * 1.95f), 11f, 52f);
+                float groundY = terrain != null ? terrain.SampleHeight(new Vector3(b.center.x, 0f, b.center.z)) : b.min.y;
+                float camHeight = Mathf.Max(groundY + 2.8f, b.min.y + Mathf.Clamp(b.size.y * 0.48f, 2.8f, 14f));
+                Vector3 lookTarget = b.center + Vector3.up * (b.size.y * 0.08f);
+
+                Vector3 dirA = (frontDir * 0.85f + rightOfFront * 0.52f).normalized;
+                Vector3 dirB = (frontDir * 0.85f - rightOfFront * 0.52f).normalized;
+                Vector3 extPosA = new Vector3(b.center.x + dirA.x * dist, camHeight, b.center.z + dirA.z * dist);
+                Vector3 extPosB = new Vector3(b.center.x + dirB.x * dist, camHeight, b.center.z + dirB.z * dist);
+                if (terrain != null)
+                {
+                    extPosA.y = Mathf.Max(extPosA.y, terrain.SampleHeight(new Vector3(extPosA.x, 0f, extPosA.z)) + 2.2f);
+                    extPosB.y = Mathf.Max(extPosB.y, terrain.SampleHeight(new Vector3(extPosB.x, 0f, extPosB.z)) + 2.2f);
+                }
+
+                bool IsClear(Vector3 from, Vector3 to)
+                {
+                    if (!Physics.Linecast(from, to, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore)) return true;
+                    return hit.transform != null && hit.transform.IsChildOf(root);
+                }
+                Vector3 extCamPos = IsClear(extPosA, lookTarget) ? extPosA : (IsClear(extPosB, lookTarget) ? extPosB : extPosA);
+
+                string safePoi = SanitizeFileToken(poiId);
+                RenderShot(cam, extCamPos, lookTarget, Path.Combine(outDir, $"{safePoi}_01_ext_day.png"), width, height);
+                shotCount++;
+
+                if (!TryPickInteriorShot(bData, root, out Vector3 intPos, out Vector3 intLook))
+                {
+                    intPos = b.center + new Vector3(-3f, 1.7f - b.extents.y * 0.65f, -3f);
+                    intLook = b.center + new Vector3(3f, 1.9f - b.extents.y * 0.45f, 3f);
+                }
+                RenderShot(cam, intPos, intLook, Path.Combine(outDir, $"{safePoi}_02_int_day.png"), width, height);
+                shotCount++;
+
+                if (isMain)
+                {
+                    using (new NightPresetScope())
+                    {
+                        RenderShot(cam, extCamPos, lookTarget, Path.Combine(outDir, $"{safePoi}_03_ext_night.png"), width, height);
+                        shotCount++;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(camGo);
+        }
+
+        Debug.Log($"[POI_V6 Showcase] Captured {shotCount} 1920x1080 screenshots for {spec.MapName} -> {outDir}");
     }
 
     public static string RunFullDiagnosticAndCapture()
@@ -2041,16 +2320,21 @@ public static class MapQaDiagnosticAndScreenshotRunner
 
     private static void RenderShot(Camera cam, Vector3 pos, Vector3 lookAt, string filePath)
     {
+        RenderShot(cam, pos, lookAt, filePath, ShotWidth, ShotHeight);
+    }
+
+    private static void RenderShot(Camera cam, Vector3 pos, Vector3 lookAt, string filePath, int width, int height)
+    {
         cam.transform.position = pos;
         cam.transform.LookAt(lookAt);
-        var rt = new RenderTexture(ShotWidth, ShotHeight, 24, RenderTextureFormat.ARGB32);
-        var tex = new Texture2D(ShotWidth, ShotHeight, TextureFormat.RGB24, false);
+        var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+        var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
         try
         {
             cam.targetTexture = rt;
             cam.Render();
             RenderTexture.active = rt;
-            tex.ReadPixels(new Rect(0, 0, ShotWidth, ShotHeight), 0, 0);
+            tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             tex.Apply();
             File.WriteAllBytes(filePath, tex.EncodeToPNG());
         }

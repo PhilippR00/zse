@@ -281,6 +281,14 @@ namespace ZSE.Tests.EditMode
                 "Mod_Wall_Door",
                 "ExtWall_",
                 "IntWall_",
+                "V6_Floor",
+                "V6_ExtWall",
+                "V6_IntWall",
+                "V6_Ceiling",
+                "V6_Roof",
+                "V6_Plinth",
+                "V6_HeroSolid",
+                "POI_V6_Shell",
                 "Mod_Wall_Window",
                 "Prop_GardenGate",
                 "ParcelGate_",
@@ -343,6 +351,8 @@ namespace ZSE.Tests.EditMode
                 "GroundCover_3D",
                 "ApocIvy_",
                 "ApocWeed_",
+                "V6_Glass",
+                "V6_Detail",
                 "Bush",
                 "Fern",
                 "Grass",
@@ -371,6 +381,14 @@ namespace ZSE.Tests.EditMode
             private static readonly string[] StructuralRendererTokens =
             {
                 "CombinedShell",
+                "POI_V6_Shell",
+                "V6_Floor",
+                "V6_ExtWall",
+                "V6_IntWall",
+                "V6_Ceiling",
+                "V6_Roof",
+                "V6_Plinth",
+                "V6_HeroSolid",
                 "Mod_Wall",
                 "ExtWall_",
                 "IntWall_",
@@ -421,6 +439,7 @@ namespace ZSE.Tests.EditMode
             private static readonly string[] LegitAlphaMatTokens =
             {
                 "glass",
+                "v6_glass",
                 "window",
                 "water",
                 "chainlink",
@@ -1845,6 +1864,8 @@ namespace ZSE.Tests.EditMode
                     string hn = c.gameObject.name;
                     bool isWall = hn.StartsWith("CombinedShell_ExtWall", StringComparison.Ordinal)
                         || hn.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal)
+                        || hn.StartsWith("V6_ExtWall", StringComparison.Ordinal)
+                        || hn.StartsWith("V6_IntWall", StringComparison.Ordinal)
                         || hn.StartsWith("ExtWall_", StringComparison.Ordinal)
                         || hn.StartsWith("IntWall_", StringComparison.Ordinal);
                     if (!isWall && c.transform.parent != null)
@@ -2029,9 +2050,11 @@ namespace ZSE.Tests.EditMode
                         continue;
                     }
 
-                    bool isInterior = HasAncestorToken(r.transform, new[] { "IntWall_", "DoorLeaf_", "InteriorProps", "InteriorLoot" })
+                    bool isInterior = HasAncestorToken(r.transform, new[] { "IntWall_", "V6_IntWall", "DoorLeaf_", "InteriorProps", "InteriorLoot" })
                         || name.StartsWith("Floor_", StringComparison.Ordinal)
-                        || name.StartsWith("Ceiling_", StringComparison.Ordinal);
+                        || name.StartsWith("V6_Floor", StringComparison.Ordinal)
+                        || name.StartsWith("Ceiling_", StringComparison.Ordinal)
+                        || name.StartsWith("V6_Ceiling", StringComparison.Ordinal);
                     bool isPoliceVehicle = HasAncestorToken(r.transform, new[] { "Police", "Polizei", "RTW" });
                     bool isLargePaved = name.StartsWith("PavedZone_", StringComparison.Ordinal)
                         && (r.bounds.size.x * r.bounds.size.z > 40f || Math.Max(r.bounds.size.x, r.bounds.size.z) > 8f);
@@ -2245,7 +2268,7 @@ namespace ZSE.Tests.EditMode
                     if (t == null || !t.gameObject.activeInHierarchy) continue;
                     string n = t.name;
 
-                    if (n.StartsWith("ExtWall_", StringComparison.Ordinal))
+                    if (n.StartsWith("ExtWall_", StringComparison.Ordinal) || n.StartsWith("V6_ExtWall", StringComparison.Ordinal))
                     {
                         Renderer r = t.GetComponentInChildren<Renderer>(false);
                         if (r != null) wallBounds.Add(r.bounds);
@@ -2354,6 +2377,8 @@ namespace ZSE.Tests.EditMode
                                 if (cn.StartsWith("Roof", StringComparison.Ordinal) ||
                                     cn.StartsWith("CombinedShell_Roof", StringComparison.Ordinal) ||
                                     cn.StartsWith("CombinedShell_Ceiling", StringComparison.Ordinal) ||
+                                    cn.StartsWith("V6_Roof", StringComparison.Ordinal) ||
+                                    cn.StartsWith("V6_Ceiling", StringComparison.Ordinal) ||
                                     cn.StartsWith("Ceiling_", StringComparison.Ordinal))
                                 {
                                     if (ch.GetComponentInChildren<MeshRenderer>(false) != null)
