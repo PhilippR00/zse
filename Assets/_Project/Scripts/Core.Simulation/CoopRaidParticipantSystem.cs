@@ -447,6 +447,7 @@ namespace ZSE.Core.Simulation
         public bool IsFlashlightOn { get; internal set; }
         public bool IsDisconnected { get; internal set; }
         public bool HasCompletedInitialRegistration { get; internal set; }
+        public bool HasCompletedActiveRaidResync { get; internal set; }
         public bool HasEnteredCombatOrLoot { get; internal set; }
         public float LastReviveAdvanceServerTime { get; internal set; }
         public float FootstepNoiseAccumulatorSeconds { get; internal set; }
@@ -558,6 +559,69 @@ namespace ZSE.Core.Simulation
 
         public int GetActiveSlotAmmoReserve() =>
             ActiveSlotIndex == 0 || ActiveSlotIndex == 1 ? GetSlotAmmoReserve(ActiveSlotIndex) : 0;
+
+        /// <summary>
+        /// Central single-caliber ammo reconciliation (Security #52 &amp; cross-caliber drop protection):
+        /// clamps ONLY the slot(s) matching <paramref name="ammoItemId"/> so <c>Slot1Mag + Slot2Mag &lt;= BackpackCount</c>
+        /// (preferring the currently active slot first) without touching any other caliber's magazine, then syncs legacy views.
+        /// </summary>
+        public void ReconcileDualSlotAmmoWithBackpack(string ammoItemId, WeaponCatalogConfig catalog = null)
+        {
+            if (Loadout == null || string.IsNullOrWhiteSpace(ammoItemId))
+            {
+                return;
+            }
+
+            string targetAmmo = ammoItemId.Trim();
+            WeaponCatalogConfig effectiveCatalog = catalog ?? WeaponCatalogConfig.Default();
+            int backpackTotal = Math.Max(0, Loadout.BackpackGrid.GetCount(targetAmmo));
+
+            bool s1Matches = IsSlotWeaponFirearm(Slot1WeaponId, Loadout, 0, effectiveCatalog) &&
+                             string.Equals(Slot1AmmoItemId, targetAmmo, StringComparison.Ordinal);
+            bool s2Matches = IsSlotWeaponFirearm(Slot2WeaponId, Loadout, 1, effectiveCatalog) &&
+                             string.Equals(Slot2AmmoItemId, targetAmmo, StringComparison.Ordinal);
+
+            if (!s1Matches && !s2Matches)
+            {
+                return;
+            }
+
+            if (s1Matches && s2Matches)
+            {
+                if (ActiveSlotIndex == 1)
+                {
+                    Slot2AmmoInMag = Math.Clamp(Slot2AmmoInMag, 0, backpackTotal);
+                    Slot1AmmoInMag = Math.Clamp(Slot1AmmoInMag, 0, Math.Max(0, backpackTotal - Slot2AmmoInMag));
+                }
+                else
+                {
+                    Slot1AmmoInMag = Math.Clamp(Slot1AmmoInMag, 0, backpackTotal);
+                    Slot2AmmoInMag = Math.Clamp(Slot2AmmoInMag, 0, Math.Max(0, backpackTotal - Slot1AmmoInMag));
+                }
+            }
+            else if (s1Matches)
+            {
+                Slot1AmmoInMag = Math.Clamp(Slot1AmmoInMag, 0, backpackTotal);
+            }
+            else
+            {
+                Slot2AmmoInMag = Math.Clamp(Slot2AmmoInMag, 0, backpackTotal);
+            }
+
+            int viewSlot = GetFirearmViewSlotIndex(effectiveCatalog);
+            if (viewSlot == 0 && s1Matches)
+            {
+                AmmoInMag = Math.Max(0, Slot1AmmoInMag);
+                AmmoReserve = Math.Max(0, backpackTotal - Slot1AmmoInMag - (s2Matches ? Slot2AmmoInMag : 0));
+            }
+            else if (viewSlot == 1 && s2Matches)
+            {
+                AmmoInMag = Math.Max(0, Slot2AmmoInMag);
+                AmmoReserve = Math.Max(0, backpackTotal - Slot2AmmoInMag - (s1Matches ? Slot1AmmoInMag : 0));
+            }
+
+            SyncLegacySlotViews(effectiveCatalog);
+        }
 
         public void SyncLegacySlotViews(WeaponCatalogConfig catalog = null)
         {
@@ -1012,6 +1076,7 @@ namespace ZSE.Core.Simulation
         {
             WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
             CoopRaidParticipantState p = GetParticipant(clientId);
+            bool hadExisting = p != null;
             if (p == null)
             {
                 if (_participants.Count >= Config.MaxPlayers)
@@ -1038,6 +1103,19 @@ namespace ZSE.Core.Simulation
                 p.DisplayName = CoopJoinRequest.SanitizeName(displayName);
             }
 
+            bool preserveUnchanged = hadExisting && !isInitialRegistration;
+            string prevS1Id = preserveUnchanged ? (p.Slot1WeaponId ?? string.Empty) : string.Empty;
+            string prevS2Id = preserveUnchanged ? (p.Slot2WeaponId ?? string.Empty) : string.Empty;
+            string prevS1Ammo = preserveUnchanged ? (p.Slot1AmmoItemId ?? string.Empty) : string.Empty;
+            string prevS2Ammo = preserveUnchanged ? (p.Slot2AmmoItemId ?? string.Empty) : string.Empty;
+            int prevS1Mag = preserveUnchanged ? p.Slot1AmmoInMag : 0;
+            int prevS2Mag = preserveUnchanged ? p.Slot2AmmoInMag : 0;
+            WeaponFireMode prevS1Mode = preserveUnchanged ? p.Slot1FireMode : WeaponFireMode.Semi;
+            WeaponFireMode prevS2Mode = preserveUnchanged ? p.Slot2FireMode : WeaponFireMode.Semi;
+            WeaponAttachmentFlags prevS1Att = preserveUnchanged ? p.Slot1Attachments : WeaponAttachmentFlags.None;
+            WeaponAttachmentFlags prevS2Att = preserveUnchanged ? p.Slot2Attachments : WeaponAttachmentFlags.None;
+            byte prevActiveSlot = p.ActiveSlotIndex;
+
             ActiveRaidLoadout effectiveLoadout = loadout ?? p.Loadout ?? new ActiveRaidLoadout(string.Empty, string.Empty, _itemsConfig.SecureContainerCapacity, _itemsConfig);
             p.Loadout = effectiveLoadout;
             p.UsesLoadoutBackedAmmo = true;
@@ -1055,16 +1133,54 @@ namespace ZSE.Core.Simulation
 
             p.Slot1AmmoItemId = s1Firearm ? ResolveWeaponAmmoItemId(p.Slot1WeaponId, effectiveLoadout.Slot1AmmoItemId, catalog) : string.Empty;
             p.Slot2AmmoItemId = s2Firearm ? ResolveWeaponAmmoItemId(p.Slot2WeaponId, effectiveLoadout.Slot2AmmoItemId, catalog) : string.Empty;
-            p.Slot1FireMode = s1Firearm ? ResolveDefaultFireMode(p.Slot1WeaponId, catalog) : WeaponFireMode.Semi;
-            p.Slot2FireMode = s2Firearm ? ResolveDefaultFireMode(p.Slot2WeaponId, catalog) : WeaponFireMode.Semi;
 
+            bool s1Unchanged = preserveUnchanged && s1Firearm &&
+                               string.Equals(prevS1Id, p.Slot1WeaponId, StringComparison.Ordinal) &&
+                               string.Equals(prevS1Ammo, p.Slot1AmmoItemId, StringComparison.Ordinal);
+            bool s2Unchanged = preserveUnchanged && s2Firearm &&
+                               string.Equals(prevS2Id, p.Slot2WeaponId, StringComparison.Ordinal) &&
+                               string.Equals(prevS2Ammo, p.Slot2AmmoItemId, StringComparison.Ordinal);
+
+            p.Slot1FireMode = s1Firearm
+                ? (s1Unchanged
+                    ? catalog.BuildWeaponStatsSnapshot(p.Slot1WeaponId, p.Slot1Attachments, p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity).NormalizeFireMode(prevS1Mode)
+                    : ResolveDefaultFireMode(p.Slot1WeaponId, catalog))
+                : WeaponFireMode.Semi;
+            p.Slot2FireMode = s2Firearm
+                ? (s2Unchanged
+                    ? catalog.BuildWeaponStatsSnapshot(p.Slot2WeaponId, p.Slot2Attachments, p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity).NormalizeFireMode(prevS2Mode)
+                    : ResolveDefaultFireMode(p.Slot2WeaponId, catalog))
+                : WeaponFireMode.Semi;
+
+            // Two-pass allocation: unchanged firearm slots reserve their existing rounds first,
+            // then newly equipped firearm slots draw only from remaining BackpackGrid ammo.
             var allocatedByCaliber = new Dictionary<string, int>(StringComparer.Ordinal);
-            p.Slot1AmmoInMag = s1Firearm
-                ? AllocateSlotMagazineFromBackpack(effectiveLoadout, p.Slot1WeaponId, p.Slot1Attachments, p.Slot1AmmoItemId, p.ProgressionModifiers, catalog, allocatedByCaliber)
-                : 0;
-            p.Slot2AmmoInMag = s2Firearm
-                ? AllocateSlotMagazineFromBackpack(effectiveLoadout, p.Slot2WeaponId, p.Slot2Attachments, p.Slot2AmmoItemId, p.ProgressionModifiers, catalog, allocatedByCaliber)
-                : 0;
+            p.Slot1AmmoInMag = 0;
+            p.Slot2AmmoInMag = 0;
+
+            if (s1Unchanged)
+            {
+                p.Slot1AmmoInMag = PreserveSlotMagazineWithinBackpack(
+                    effectiveLoadout, p.Slot1WeaponId, p.Slot1Attachments, p.Slot1AmmoItemId, prevS1Mag, p.ProgressionModifiers, catalog, allocatedByCaliber);
+            }
+
+            if (s2Unchanged)
+            {
+                p.Slot2AmmoInMag = PreserveSlotMagazineWithinBackpack(
+                    effectiveLoadout, p.Slot2WeaponId, p.Slot2Attachments, p.Slot2AmmoItemId, prevS2Mag, p.ProgressionModifiers, catalog, allocatedByCaliber);
+            }
+
+            if (s1Firearm && !s1Unchanged)
+            {
+                p.Slot1AmmoInMag = AllocateSlotMagazineFromBackpack(
+                    effectiveLoadout, p.Slot1WeaponId, p.Slot1Attachments, p.Slot1AmmoItemId, p.ProgressionModifiers, catalog, allocatedByCaliber);
+            }
+
+            if (s2Firearm && !s2Unchanged)
+            {
+                p.Slot2AmmoInMag = AllocateSlotMagazineFromBackpack(
+                    effectiveLoadout, p.Slot2WeaponId, p.Slot2Attachments, p.Slot2AmmoItemId, p.ProgressionModifiers, catalog, allocatedByCaliber);
+            }
 
             bool s1Has = !string.IsNullOrEmpty(p.Slot1WeaponId);
             bool s2Has = !string.IsNullOrEmpty(p.Slot2WeaponId);
@@ -1093,10 +1209,17 @@ namespace ZSE.Core.Simulation
                 p.ActiveSlotIndex = 2;
             }
 
-            ClearParticipantReloadState(p);
-            p.NextAllowedAttackTimeSeconds = 0.0;
-            p.BurstShotsRemaining = 0;
-            p.SustainedFireBloomDegrees = 0f;
+            bool activeSlotModified = !preserveUnchanged ||
+                                      prevActiveSlot != p.ActiveSlotIndex ||
+                                      (p.ActiveSlotIndex == 0 && (!s1Unchanged || prevS1Att != p.Slot1Attachments)) ||
+                                      (p.ActiveSlotIndex == 1 && (!s2Unchanged || prevS2Att != p.Slot2Attachments));
+            if (activeSlotModified)
+            {
+                ClearParticipantReloadState(p);
+                p.NextAllowedAttackTimeSeconds = 0.0;
+                p.BurstShotsRemaining = 0;
+                p.SustainedFireBloomDegrees = 0f;
+            }
 
             if (baseMaxHealth.HasValue && p.LifeState == PlayerLifeState.Alive)
             {
@@ -1110,6 +1233,55 @@ namespace ZSE.Core.Simulation
 
             p.SyncLegacySlotViews(catalog);
             return p;
+        }
+
+        private static int PreserveSlotMagazineWithinBackpack(
+            ActiveRaidLoadout loadout,
+            string weaponId,
+            WeaponAttachmentFlags attachments,
+            string ammoItemId,
+            int previousMag,
+            PlayerProgressionModifiers mods,
+            WeaponCatalogConfig catalog,
+            Dictionary<string, int> allocatedByCaliber)
+        {
+            if (loadout == null || string.IsNullOrWhiteSpace(ammoItemId))
+            {
+                return 0;
+            }
+
+            int totalOwned = Math.Max(0, loadout.BackpackGrid.GetCount(ammoItemId));
+            int alreadyAllocated = allocatedByCaliber.TryGetValue(ammoItemId, out int used) ? used : 0;
+            int available = Math.Max(0, totalOwned - alreadyAllocated);
+            WeaponStatsSnapshot snap = catalog.BuildWeaponStatsSnapshot(weaponId, attachments, mods ?? PlayerProgressionModifiers.Identity);
+            int magCap = Math.Max(1, snap.MagazineCapacity);
+            int kept = Math.Clamp(Math.Max(0, previousMag), 0, Math.Min(magCap, available));
+            allocatedByCaliber[ammoItemId] = alreadyAllocated + kept;
+            return kept;
+        }
+
+        public void ReconcileParticipantAmmoWithBackpack(ulong clientId, string ammoItemId, WeaponCatalogConfig catalog = null)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            p?.ReconcileDualSlotAmmoWithBackpack(ammoItemId, catalog);
+        }
+
+        public void MarkParticipantEnteredCombatOrLoot(ulong clientId)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p != null)
+            {
+                p.HasEnteredCombatOrLoot = true;
+            }
+        }
+
+        public void MarkParticipantCompletedActiveRaidResync(ulong clientId)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p != null)
+            {
+                p.HasCompletedActiveRaidResync = true;
+            }
         }
 
         public bool SwitchParticipantSlot(ulong clientId, byte targetSlotIndex, WeaponCatalogConfig weaponCatalog = null)
@@ -1351,6 +1523,7 @@ namespace ZSE.Core.Simulation
                 }
 
                 p.Infection.ForceCureFromExternalConsumption();
+                p.HasEnteredCombatOrLoot = true;
                 int antidoteHealed = 0;
                 PlayerProgressionModifiers cureMods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
                 if (cureMods.AntidoteHealHp > 0 && p.LifeState == PlayerLifeState.Alive)
@@ -1378,6 +1551,7 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
+            p.HasEnteredCombatOrLoot = true;
             bool stoppedBleed = effectiveStopsBleeding && p.Survival != null && p.Survival.StopBleeding();
             float restoreMul = mods.ConsumableRestoreMultiplier;
             float hungerRestored = def.RestoreHunger > 0f ? def.RestoreHunger * restoreMul : 0f;
@@ -1460,6 +1634,7 @@ namespace ZSE.Core.Simulation
             }
 
             ClearParticipantReloadState(p);
+            p.HasEnteredCombatOrLoot = true;
             p.IsUsingItem = true;
             p.UsingItemId = def.Id;
             p.UsingItemFromSecure = fromSecure;
@@ -1555,8 +1730,17 @@ namespace ZSE.Core.Simulation
             {
                 InventoryGrid grid = fromSecure ? p.Loadout.SecureGrid : p.Loadout.BackpackGrid;
                 GridItemPlacement placed = grid.FindByInstanceId(instanceId);
-                if (placed == null || !string.Equals(placed.ItemId, def.Id, StringComparison.Ordinal) || placed.Quantity <= 0)
+                if (placed != null)
                 {
+                    if (!string.Equals(placed.ItemId, def.Id, StringComparison.Ordinal) || placed.Quantity <= 0)
+                    {
+                        feedbackDe = $"Kein {def.DisplayName} im gewählten Container.";
+                        return false;
+                    }
+                }
+                else if (grid.GetCount(def.Id) <= 0)
+                {
+                    // Client-sent GUIDs differ from Host GUIDs; fall back to itemId inside the requested container only.
                     feedbackDe = $"Kein {def.DisplayName} im gewählten Container.";
                     return false;
                 }
@@ -1679,7 +1863,20 @@ namespace ZSE.Core.Simulation
 
             if (!string.IsNullOrWhiteSpace(instanceId))
             {
-                return loadout.TryConsumeInstance(instanceId, fromSecure, 1);
+                if (loadout.TryConsumeInstance(instanceId, fromSecure, 1))
+                {
+                    return true;
+                }
+
+                // Client-sent GUIDs do not match Host GUIDs; fall back to itemId strictly within the requested container.
+                InventoryGrid grid = fromSecure ? loadout.SecureGrid : loadout.BackpackGrid;
+                if (grid != null && grid.TryRemoveByItemId(itemId, 1))
+                {
+                    loadout.SyncLegacyMirrors();
+                    return true;
+                }
+
+                return false;
             }
 
             if (explicitContainer && fromSecure)
@@ -1759,6 +1956,10 @@ namespace ZSE.Core.Simulation
             float before = p.Health;
             p.Health = Math.Max(0f, p.Health - effectiveAmount);
             float applied = Math.Max(0f, before - p.Health);
+            if (applied > 0f)
+            {
+                p.HasEnteredCombatOrLoot = true;
+            }
 
             if (causesBleed)
             {
@@ -2940,7 +3141,9 @@ namespace ZSE.Core.Simulation
             bool modInSecure,
             WeaponCatalogConfig catalog,
             ItemsAndLoadoutsConfig itemsCfg,
-            out RaidWeaponModdingActionResult result)
+            out RaidWeaponModdingActionResult result,
+            string targetWeaponId = null,
+            WeaponAttachmentFlags targetPriorAttachments = WeaponAttachmentFlags.None)
         {
             CoopRaidParticipantState p = GetParticipant(clientId);
             if (p == null || !p.CanMoveAndAct || p.Loadout == null)
@@ -2972,6 +3175,44 @@ namespace ZSE.Core.Simulation
             WeaponCatalogConfig effectiveCatalog = catalog ?? WeaponCatalogConfig.Default();
             ItemsAndLoadoutsConfig effectiveItems = itemsCfg ?? _itemsConfig;
 
+            string resolvedWeaponPlacementId = weaponPlacementId;
+            if ((target == RaidModWeaponTarget.BackpackItem || target == RaidModWeaponTarget.SecureItem) &&
+                !string.IsNullOrWhiteSpace(targetWeaponId))
+            {
+                InventoryGrid targetGrid = target == RaidModWeaponTarget.SecureItem
+                    ? p.Loadout.SecureGrid
+                    : p.Loadout.BackpackGrid;
+                if (targetGrid != null && targetGrid.FindByInstanceId(resolvedWeaponPlacementId) == null)
+                {
+                    string normalizedWid = targetWeaponId.Trim();
+                    GridItemPlacement fallback = null;
+                    for (int i = 0; i < targetGrid.Placements.Count; i++)
+                    {
+                        GridItemPlacement cand = targetGrid.Placements[i];
+                        if (cand.Quantity <= 0 || !string.Equals(cand.ItemId, normalizedWid, StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+
+                        if (cand.Attachments == targetPriorAttachments)
+                        {
+                            fallback = cand;
+                            break;
+                        }
+
+                        if (fallback == null)
+                        {
+                            fallback = cand;
+                        }
+                    }
+
+                    if (fallback != null)
+                    {
+                        resolvedWeaponPlacementId = fallback.InstanceId;
+                    }
+                }
+            }
+
             if (attach)
             {
                 result = WeaponModdingService.TryAttachModToLoadout(
@@ -2979,7 +3220,7 @@ namespace ZSE.Core.Simulation
                     effectiveItems,
                     effectiveCatalog,
                     target,
-                    weaponPlacementId,
+                    resolvedWeaponPlacementId,
                     modItemId,
                     combatState: null,
                     survivalState: null,
@@ -2995,7 +3236,7 @@ namespace ZSE.Core.Simulation
                     effectiveItems,
                     effectiveCatalog,
                     target,
-                    weaponPlacementId,
+                    resolvedWeaponPlacementId,
                     detachFlag,
                     combatState: null,
                     survivalState: null,
@@ -3006,6 +3247,8 @@ namespace ZSE.Core.Simulation
             {
                 return false;
             }
+
+            p.HasEnteredCombatOrLoot = true;
 
             int affectedSlotIdx = target switch
             {
@@ -3161,6 +3404,7 @@ namespace ZSE.Core.Simulation
 
             newAmmoInMag = p.AmmoInMag;
             newAmmoReserve = p.AmmoReserve;
+            p.HasEnteredCombatOrLoot = true;
             return true;
         }
 
@@ -3341,6 +3585,7 @@ namespace ZSE.Core.Simulation
 
             ClearParticipantReloadState(p);
             p.IsReloading = true;
+            p.HasEnteredCombatOrLoot = true;
             p.BurstShotsRemaining = 0;
 
             bool isShotgun = snap.WeaponClass == WeaponClass.Shotgun ||

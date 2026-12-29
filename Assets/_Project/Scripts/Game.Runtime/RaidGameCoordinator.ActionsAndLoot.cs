@@ -394,6 +394,7 @@ namespace ZSE.Game.Runtime
             }
 
             _participantsEnteredCombatOrLoot.Add(clientId);
+            _participantSystem?.MarkParticipantEnteredCombatOrLoot(clientId);
 
             if (p != null && p.Loadout != null)
             {
@@ -565,6 +566,8 @@ namespace ZSE.Game.Runtime
                     reserve,
                     normalizedSlot,
                     weaponCatalog: wCfg);
+                _participantsEnteredCombatOrLoot.Add(clientId);
+                _participantSystem.MarkParticipantEnteredCombatOrLoot(clientId);
             }
             else
             {
@@ -695,41 +698,18 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            // Strictly derive ammo count from authoritative Host BackpackGrid (ignore client-reported activeAmmoItemId/totalAmmo).
-            string effectiveAmmoId = updated.HasFirearm && !string.IsNullOrWhiteSpace(updated.AmmoItemId)
-                ? updated.AmmoItemId.Trim()
-                : string.Empty;
-            int hostTotalAmmo = !string.IsNullOrWhiteSpace(effectiveAmmoId)
-                ? updated.BackpackGrid.GetCount(effectiveAmmoId)
-                : 0;
-
-            WeaponStatsSnapshot gunStats = updated.HasFirearm
-                ? wCfg.BuildWeaponStatsSnapshot(updated.FirearmWeaponId, updated.FirearmAttachments, p.ProgressionModifiers)
-                : default;
-            int magCap = updated.HasFirearm ? Math.Max(1, gunStats.MagazineCapacity) : 0;
-            int inMag = updated.HasFirearm ? Math.Min(Math.Max(0, hostTotalAmmo), magCap) : 0;
-            int reserve = updated.HasFirearm ? Math.Max(0, hostTotalAmmo - inMag) : 0;
-
             byte clampedSlot = updated.ClampActiveWeaponSlotIndex(normalizedSlot);
 
-            _participantSystem.ApplyParticipantLoadoutAndAmmo(
+            // Finding #3: Preserve Dual-Slot state, UsesLoadoutBackedAmmo, and both slots' ammo/fire modes.
+            _participantSystem.RegisterOrUpdateParticipantDualSlots(
                 clientId,
                 p.DisplayName,
                 updated,
-                inMag,
-                reserve,
-                clampedSlot == 1 ? (byte)1 : (byte)0,
-                weaponCatalog: wCfg);
-            if (clampedSlot == 2)
-            {
-                _participantSystem.UpdateWeaponState(
-                    clientId,
-                    2,
-                    updated.MeleeWeaponId,
-                    updated.FirearmWeaponId,
-                    updated.FirearmAttachments,
-                    wCfg);
-            }
+                clampedSlot,
+                weaponCatalog: wCfg,
+                isInitialRegistration: false);
+            _participantsEnteredCombatOrLoot.Add(clientId);
+            _participantSystem.MarkParticipantEnteredCombatOrLoot(clientId);
 
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             if (!string.IsNullOrWhiteSpace(atomicDropWeaponId))
@@ -766,8 +746,14 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            string trimmedId = itemId.Trim();
             InventoryGrid source = fromSecure ? p.Loadout.SecureGrid : p.Loadout.BackpackGrid;
-            GridItemPlacement match = FindPlacementByItemAndMods(source, itemId.Trim(), (WeaponAttachmentFlags)attachmentFlags);
+            // Finding #2b: Prefer exact quantity match so post-split transfers move the exact requested stack!
+            GridItemPlacement match = FindPlacementByItemAndMods(
+                source,
+                trimmedId,
+                (WeaponAttachmentFlags)attachmentFlags,
+                quantity);
             if (match == null)
             {
                 return;
@@ -778,7 +764,10 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            p.SyncLegacySlotViews(_weaponCatalog);
+            // Finding #2a: Clamp matching firearm caliber magazine(s) against BackpackGrid immediately (#52 parity).
+            _participantSystem.ReconcileParticipantAmmoWithBackpack(clientId, trimmedId, _weaponCatalog);
+            _participantsEnteredCombatOrLoot.Add(clientId);
+            _participantSystem.MarkParticipantEnteredCombatOrLoot(clientId);
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             _cachedNetAuth?.PushAuthoritativeState();
         }
@@ -825,6 +814,8 @@ namespace ZSE.Game.Runtime
             }
 
             p.SyncLegacySlotViews(_weaponCatalog);
+            _participantsEnteredCombatOrLoot.Add(clientId);
+            _participantSystem.MarkParticipantEnteredCombatOrLoot(clientId);
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             _cachedNetAuth?.PushAuthoritativeState();
         }
@@ -835,7 +826,9 @@ namespace ZSE.Game.Runtime
             string weaponPlacementId,
             string modItemId,
             bool attach,
-            bool modInSecure)
+            bool modInSecure,
+            string targetWeaponId = "",
+            WeaponAttachmentFlags targetPriorAttachments = WeaponAttachmentFlags.None)
         {
             if (!IsAuthority || _participantSystem == null || targetKind > 4 || string.IsNullOrWhiteSpace(modItemId))
             {
@@ -853,8 +846,12 @@ namespace ZSE.Game.Runtime
                     modInSecure,
                     wCfg,
                     iCfg,
-                    out _))
+                    out _,
+                    targetWeaponId,
+                    targetPriorAttachments))
             {
+                _participantsEnteredCombatOrLoot.Add(clientId);
+                _participantSystem.MarkParticipantEnteredCombatOrLoot(clientId);
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
                 _cachedNetAuth?.PushAuthoritativeState();
             }
@@ -863,13 +860,16 @@ namespace ZSE.Game.Runtime
         private static GridItemPlacement FindPlacementByItemAndMods(
             InventoryGrid grid,
             string itemId,
-            WeaponAttachmentFlags preferredAttachments)
+            WeaponAttachmentFlags preferredAttachments,
+            int preferredQuantity = -1)
         {
             if (grid == null || string.IsNullOrWhiteSpace(itemId))
             {
                 return null;
             }
 
+            GridItemPlacement bestSufficientModMatch = null;
+            GridItemPlacement firstModMatch = null;
             GridItemPlacement fallback = null;
             for (int i = 0; i < grid.Placements.Count; i++)
             {
@@ -881,13 +881,24 @@ namespace ZSE.Game.Runtime
 
                 if (p.Attachments == preferredAttachments)
                 {
-                    return p;
+                    if (preferredQuantity > 0 && p.Quantity == preferredQuantity)
+                    {
+                        return p;
+                    }
+
+                    if (preferredQuantity > 0 && p.Quantity >= preferredQuantity &&
+                        (bestSufficientModMatch == null || p.Quantity < bestSufficientModMatch.Quantity))
+                    {
+                        bestSufficientModMatch = p;
+                    }
+
+                    firstModMatch ??= p;
                 }
 
                 fallback ??= p;
             }
 
-            return fallback;
+            return bestSufficientModMatch ?? firstModMatch ?? fallback;
         }
 
         public void ApplyClientFirearmAttachmentsUpdateOnHost(
@@ -976,6 +987,10 @@ namespace ZSE.Game.Runtime
                  _session.CurrentRaid.BackpackGrid.GetCount(modItemId) <= 0 &&
                  _session.CurrentRaid.SecureGrid.GetCount(modItemId) > 0);
 
+            WeaponAttachmentFlags targetPriorAttachments = ResolveTargetWeaponPriorAttachments(
+                _session.CurrentRaid,
+                target,
+                targetWeaponInstanceId);
             WeaponCatalogConfig wCfg = _weaponCatalog ?? _session.WeaponCatalog ?? WeaponCatalogConfig.Default();
             RaidWeaponModdingActionResult res = _session.TryAttachModInRaid(
                 target,
@@ -988,7 +1003,7 @@ namespace ZSE.Game.Runtime
                 preferredModFromSecure,
                 wCfg);
 
-            HandleRaidModdingResult(res, modItemId, isAttach: true, modInSecure: effectiveModInSecure);
+            HandleRaidModdingResult(res, modItemId, isAttach: true, modInSecure: effectiveModInSecure, targetPriorAttachments);
             return res;
         }
 
@@ -1016,6 +1031,10 @@ namespace ZSE.Game.Runtime
                 SyncAllLoadedFirearmAmmoToLoadout();
             }
 
+            WeaponAttachmentFlags targetPriorAttachments = ResolveTargetWeaponPriorAttachments(
+                _session.CurrentRaid,
+                target,
+                targetWeaponInstanceId);
             WeaponCatalogConfig wCfg = _weaponCatalog ?? _session.WeaponCatalog ?? WeaponCatalogConfig.Default();
             string detachModItemId = wCfg.TryGetAttachmentByFlag(flag, out WeaponAttachmentDefinition attDef)
                 ? attDef.ItemId
@@ -1029,15 +1048,37 @@ namespace ZSE.Game.Runtime
                 IsLocalPlayerDownedOrDead(),
                 wCfg);
 
-            HandleRaidModdingResult(res, detachModItemId, isAttach: false, modInSecure: false);
+            HandleRaidModdingResult(res, detachModItemId, isAttach: false, modInSecure: false, targetPriorAttachments);
             return res;
+        }
+
+        private static WeaponAttachmentFlags ResolveTargetWeaponPriorAttachments(
+            ActiveRaidLoadout raid,
+            RaidModWeaponTarget target,
+            string targetWeaponInstanceId)
+        {
+            if (raid == null)
+            {
+                return WeaponAttachmentFlags.None;
+            }
+
+            return target switch
+            {
+                RaidModWeaponTarget.EquippedSlot1 => raid.Slot1IsFirearm ? raid.Slot1Attachments : WeaponAttachmentFlags.None,
+                RaidModWeaponTarget.EquippedSlot2 => raid.Slot2IsFirearm ? raid.Slot2Attachments : WeaponAttachmentFlags.None,
+                RaidModWeaponTarget.EquippedFirearm => raid.HasFirearm ? raid.FirearmAttachments : WeaponAttachmentFlags.None,
+                RaidModWeaponTarget.BackpackItem => raid.BackpackGrid.FindByInstanceId(targetWeaponInstanceId)?.Attachments ?? WeaponAttachmentFlags.None,
+                RaidModWeaponTarget.SecureItem => raid.SecureGrid.FindByInstanceId(targetWeaponInstanceId)?.Attachments ?? WeaponAttachmentFlags.None,
+                _ => WeaponAttachmentFlags.None
+            };
         }
 
         private void HandleRaidModdingResult(
             RaidWeaponModdingActionResult res,
             string modItemId = "",
             bool isAttach = true,
-            bool modInSecure = false)
+            bool modInSecure = false,
+            WeaponAttachmentFlags targetPriorAttachments = WeaponAttachmentFlags.None)
         {
             if (!res.Succeeded)
             {
@@ -1070,22 +1111,23 @@ namespace ZSE.Game.Runtime
 
                 SyncTacticalLightToAtmosphere();
 
-                string activeAmmoId = GetActiveRaidAmmoItemId();
-                int backpackAmmoTotal = _session.CurrentRaid.BackpackGrid.GetCount(activeAmmoId);
                 if (IsAuthority)
                 {
                     if (_participantSystem != null && _combatBridge != null && _combatBridge.CombatState != null)
                     {
+                        // Finding #4a: Sync BOTH slots explicitly via RegisterOrUpdateParticipantDualSlots —
+                        // NEVER overwrite Slot 1 with CurrentRaid.FirearmAttachments (which always returns Slot 2)!
                         ulong hostId = LocalClientId;
-                        _participantSystem.TryApplyClientFirearmAttachmentsUpdate(
+                        CoopRaidParticipantState hostP = _participantSystem.GetParticipant(hostId);
+                        string hostName = hostP != null ? hostP.DisplayName : "Host";
+                        byte activeHostSlot = (byte)Mathf.Clamp(_combatBridge.CombatState.ActiveSlotIndex, 0, 2);
+                        _participantSystem.RegisterOrUpdateParticipantDualSlots(
                             hostId,
-                            _session.CurrentRaid.FirearmAttachments,
-                            backpackAmmoTotal,
-                            wCfg,
-                            out _,
-                            out _,
-                            out _,
-                            out _);
+                            hostName,
+                            _session.CurrentRaid,
+                            activeHostSlot,
+                            weaponCatalog: wCfg,
+                            isInitialRegistration: false);
                         _participantSystem.UpdateAmmoAndSurvival(
                             hostId,
                             _combatBridge.CombatState.AmmoInMagazine,
@@ -1099,7 +1141,7 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            // A2-3 / A10-03: Clients forward ALL mod changes (Slot 1, Slot 2, Backpack, Secure) authoritatively to Host.
+            // A2-3 / A10-03 / Finding #4b: Clients forward ALL mod changes (incl. targetWeaponId & priorAttachments fallback for Host GUID matching).
             if (!IsAuthority && !string.IsNullOrWhiteSpace(modItemId))
             {
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
@@ -1110,7 +1152,9 @@ namespace ZSE.Game.Runtime
                         res.TargetInstanceId ?? string.Empty,
                         modItemId,
                         isAttach,
-                        modInSecure);
+                        modInSecure,
+                        res.WeaponId ?? string.Empty,
+                        (ushort)targetPriorAttachments);
                 }
             }
 
@@ -3547,14 +3591,20 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // A10-05: Reject mid-raid resupply registration once client has entered combat or looted!
+            // A10-05 / Finding #5: Reject mid-raid resupply registration once client entered combat/loot OR exhausted max 1 pre-combat resync!
             CoopRaidParticipantState existing = _participantSystem.GetParticipant(clientId);
             if (existing != null && (existing.HasEnteredCombatOrLoot || _participantsEnteredCombatOrLoot.Contains(clientId)))
             {
                 return;
             }
 
-            if (existing != null && existing.HasCompletedInitialRegistration && isInitialSync)
+            bool wasInitialAlreadyDone = existing != null && existing.HasCompletedInitialRegistration;
+            if (wasInitialAlreadyDone && existing.HasCompletedActiveRaidResync)
+            {
+                return;
+            }
+
+            if (wasInitialAlreadyDone && isInitialSync)
             {
                 return;
             }
@@ -3612,8 +3662,12 @@ namespace ZSE.Game.Runtime
                 normalizedActive,
                 baseMaxHealth: 100f,
                 weaponCatalog: wCfg,
-                isInitialRegistration: isInitialSync);
+                isInitialRegistration: !wasInitialAlreadyDone);
             participant?.ApplyProgressionModifiers(cachedMods);
+            if (!isInitialSync && wasInitialAlreadyDone)
+            {
+                _participantSystem.MarkParticipantCompletedActiveRaidResync(clientId);
+            }
             _clientSpreadBloomByClientId.Remove(clientId);
 
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
@@ -5044,6 +5098,7 @@ namespace ZSE.Game.Runtime
             }
 
             _participantsEnteredCombatOrLoot.Add(clientId);
+            _participantSystem.MarkParticipantEnteredCombatOrLoot(clientId);
 
             if (isFirearm)
             {
@@ -5800,6 +5855,11 @@ namespace ZSE.Game.Runtime
 
             // BUG-4.1: Start timed consumable use instead of instant consumption!
             bool started = _participantSystem.TryStartTimedConsumableItem(clientId, itemId, out string feedbackDe, fromSecure, instanceId);
+            if (started)
+            {
+                _participantsEnteredCombatOrLoot.Add(clientId);
+                _participantSystem.MarkParticipantEnteredCombatOrLoot(clientId);
+            }
             if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
             {
                 if (started)

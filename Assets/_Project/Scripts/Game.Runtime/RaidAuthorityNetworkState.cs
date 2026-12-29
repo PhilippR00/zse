@@ -2147,10 +2147,13 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // A10-05: Block mid-raid resupply exploit via re-registration after combat or looting.
-            if (_coordinator.ParticipantSystem != null &&
-                _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState existingParticipant) &&
-                existingParticipant.HasEnteredCombatOrLoot)
+            // A10-05: Block mid-raid resupply exploit via re-registration after combat/loot or after the single pre-combat resync.
+            CoopRaidParticipantState existingParticipant = null;
+            bool hadExistingParticipant = _coordinator.ParticipantSystem != null &&
+                                          _coordinator.ParticipantSystem.TryGetParticipant(senderId, out existingParticipant);
+            if (hadExistingParticipant &&
+                (existingParticipant.HasEnteredCombatOrLoot ||
+                 (existingParticipant.HasCompletedInitialRegistration && existingParticipant.HasCompletedActiveRaidResync)))
             {
                 return;
             }
@@ -2198,6 +2201,11 @@ namespace ZSE.Game.Runtime
                 hasAntidoteInSecure,
                 enforceAntiResupply: true);
 
+            if (hadExistingParticipant && existingParticipant.HasCompletedInitialRegistration)
+            {
+                _coordinator.ParticipantSystem?.MarkParticipantCompletedActiveRaidResync(senderId);
+            }
+
             PushAuthoritativeState();
 
             if (HasValidSquadSpawn.Value)
@@ -2236,10 +2244,13 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // A10-05: Block mid-raid resupply exploit after combat or looting.
-            if (_coordinator.ParticipantSystem != null &&
-                _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState existingParticipant) &&
-                existingParticipant.HasEnteredCombatOrLoot)
+            // A10-05: Block mid-raid resupply exploit after combat/loot or after the single server-tracked pre-combat resync.
+            CoopRaidParticipantState existingParticipant = null;
+            bool hadExistingParticipant = _coordinator.ParticipantSystem != null &&
+                                          _coordinator.ParticipantSystem.TryGetParticipant(senderId, out existingParticipant);
+            if (hadExistingParticipant &&
+                (existingParticipant.HasEnteredCombatOrLoot ||
+                 (existingParticipant.HasCompletedInitialRegistration && existingParticipant.HasCompletedActiveRaidResync)))
             {
                 return;
             }
@@ -2289,6 +2300,11 @@ namespace ZSE.Game.Runtime
                 antidoteCountInSecure,
                 isInitialSync);
 
+            if (hadExistingParticipant && existingParticipant.HasCompletedInitialRegistration)
+            {
+                _coordinator.ParticipantSystem?.MarkParticipantCompletedActiveRaidResync(senderId);
+            }
+
             if (!hadExistingPose && initialPos.sqrMagnitude > 0.0001f)
             {
                 _coordinator.ParticipantSystem?.UpdateValidatedPosition(senderId, initialPos.x, initialPos.y, initialPos.z);
@@ -2313,6 +2329,8 @@ namespace ZSE.Game.Runtime
             string modItemId,
             bool attach,
             bool modInSecure,
+            string targetWeaponId = "",
+            ushort targetPriorAttachmentFlags = 0,
             RpcParams rpcParams = default)
         {
             ulong senderId = rpcParams.Receive.SenderClientId;
@@ -2327,7 +2345,9 @@ namespace ZSE.Game.Runtime
                 weaponPlacementId,
                 modItemId,
                 attach,
-                modInSecure);
+                modInSecure,
+                targetWeaponId,
+                (WeaponAttachmentFlags)targetPriorAttachmentFlags);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -3165,6 +3185,7 @@ namespace ZSE.Game.Runtime
 
             if (opened)
             {
+                _coordinator.ParticipantSystem?.MarkParticipantEnteredCombatOrLoot(senderId);
                 if (grantedLoot != null && grantedLoot.Count > 0)
                 {
                     var items = new CoopOutpostLootNetEntry[grantedLoot.Count];
@@ -3426,11 +3447,8 @@ namespace ZSE.Game.Runtime
                     bool matchesSlot2Ammo = !string.IsNullOrEmpty(pState.Slot2AmmoItemId) && string.Equals(trimmedId, pState.Slot2AmmoItemId, StringComparison.Ordinal);
                     if (matchesSlot1Ammo || matchesSlot2Ammo || string.Equals(trimmedId, pState.Loadout.AmmoItemId, StringComparison.Ordinal))
                     {
-                        // Issue #52: Only BackpackGrid ammo feeds magazine + reserve (never Secure Container ammo).
-                        int remainingBackpack = pState.Loadout.BackpackGrid.GetCount(trimmedId);
-                        int nextMag = Math.Min(pState.AmmoInMag, remainingBackpack);
-                        int nextReserve = Math.Max(0, remainingBackpack - nextMag);
-                        pSys.UpdateAmmoAndSurvival(senderId, nextMag, nextReserve, pState.LegStamina, pState.ArmStamina);
+                        // Issue #52 / Finding #2c: Clamp ONLY slots matching dropped caliber without wiping other calibers.
+                        pSys.ReconcileParticipantAmmoWithBackpack(senderId, trimmedId, _coordinator.WeaponCatalog);
                         PushAuthoritativeState();
                     }
                 }
@@ -3441,6 +3459,7 @@ namespace ZSE.Game.Runtime
                 : Vector3.forward;
 
             _coordinator.SpawnWorldDropItemOnHost(trimmedId, safeQty, authoritativePos, safeForward, dropAttachments);
+            pSys?.MarkParticipantEnteredCombatOrLoot(senderId);
             PushEnemyAndLootSnapshot();
         }
 
@@ -3477,6 +3496,7 @@ namespace ZSE.Game.Runtime
                 Math.Max(0, totalAmmo),
                 activeSlotIndex,
                 previousWeaponPlacedInGrid);
+            _coordinator.ParticipantSystem?.MarkParticipantEnteredCombatOrLoot(senderId);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -3520,6 +3540,7 @@ namespace ZSE.Game.Runtime
                 targetSlotIndex,
                 toOrFromSecure,
                 previousWeaponPlacedInGrid);
+            _coordinator.ParticipantSystem?.MarkParticipantEnteredCombatOrLoot(senderId);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]

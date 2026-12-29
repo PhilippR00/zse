@@ -482,6 +482,183 @@ namespace ZSE.Core.Simulation.Tests
             Assert.That(p.ActiveFirearmWeaponId, Is.EqualTo("gun_pistol_9mm"));
         }
 
+        [Test]
+        public void VerifierFix1_ConsumableClientGuidFallback_RespectsContainerAndPreservesEchoId()
+        {
+            ItemsAndLoadoutsConfig iCfg = ItemsAndLoadoutsConfig.Default();
+            var coop = new CoopRaidParticipantSystem(CoopRaidConfig.Default(), SurvivalConfig.Default(), InfectionConfig.Default(), iCfg);
+            ActiveRaidLoadout loadout = CreateDualLoadout("melee_crowbar", WeaponAttachmentFlags.None, "gun_pistol_9mm", WeaponAttachmentFlags.None, iCfg);
+            Assert.That(loadout.TryAddInitialBackpackItem("med_bandage", 1), Is.True);
+            Assert.That(loadout.TryAddInitialSecureItem("med_bandage", 1), Is.True);
+
+            CoopRaidParticipantState p = coop.RegisterOrUpdateParticipantDualSlots(2, "Bravo", loadout, 0, 100f);
+            coop.ApplyDamage(2, 30f, causesBleed: true, bleedRoll01: 0.0);
+
+            // Unknown client GUID for Backpack must consume ONLY Backpack, and preserve echo instanceId.
+            const string clientBpGuid = "client-only-bp-guid";
+            Assert.That(coop.TryStartTimedConsumableItem(2, "med_bandage", out _, fromSecure: false, instanceId: clientBpGuid), Is.True);
+            Assert.That(p.UsingItemInstanceId, Is.EqualTo(clientBpGuid));
+            Assert.That(coop.TickParticipantItemUses(10.0), Is.EqualTo(1));
+            Assert.That(loadout.BackpackGrid.GetCount("med_bandage"), Is.EqualTo(0));
+            Assert.That(loadout.SecureGrid.GetCount("med_bandage"), Is.EqualTo(1));
+
+            // Subsequent Backpack request fails cleanly even though Secure still has a bandage (no container leak).
+            coop.ApplyDamage(2, 10f, causesBleed: true, bleedRoll01: 0.0);
+            Assert.That(coop.TryStartTimedConsumableItem(2, "med_bandage", out _, fromSecure: false, instanceId: "client-only-bp-guid-2"), Is.False);
+
+            // Unknown client GUID for Secure consumes Secure cleanly and echoes client GUID.
+            const string clientSecGuid = "client-only-sec-guid";
+            Assert.That(coop.TryStartTimedConsumableItem(2, "med_bandage", out _, fromSecure: true, instanceId: clientSecGuid), Is.True);
+            Assert.That(p.UsingItemInstanceId, Is.EqualTo(clientSecGuid));
+            Assert.That(coop.TickParticipantItemUses(10.0), Is.EqualTo(1));
+            Assert.That(loadout.SecureGrid.GetCount("med_bandage"), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void VerifierFix2_ReconcileDualSlotAmmoWithBackpack_BlocksInfiniteAmmoAndProtectsOtherCaliber()
+        {
+            WeaponCatalogConfig wCat = WeaponCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = ItemsAndLoadoutsConfig.Default();
+            var coop = new CoopRaidParticipantSystem(CoopRaidConfig.Default(), SurvivalConfig.Default(), InfectionConfig.Default(), iCfg);
+
+            // Case A: Distinct calibers (Slot1 = 9mm pistol, Slot2 = 5.56 carbine, active = Slot2)
+            ActiveRaidLoadout distinct = CreateDualLoadout("gun_pistol_9mm", WeaponAttachmentFlags.None, "gun_carbine_556", WeaponAttachmentFlags.None, iCfg);
+            Assert.That(distinct.TryAddInitialBackpackItem("ammo_9mm", 20), Is.True);
+            Assert.That(distinct.TryAddInitialBackpackItem("ammo_556", 40), Is.True);
+            CoopRaidParticipantState p = coop.RegisterOrUpdateParticipantDualSlots(1, "Alpha", distinct, activeSlotIndex: 1, baseMaxHealth: 100f, weaponCatalog: wCat);
+            int carbineMagBefore = p.Slot2AmmoInMag;
+            Assert.That(p.Slot1AmmoInMag, Is.EqualTo(12));
+
+            // Move/drop all 9mm from Backpack -> clamps Slot1 ONLY, Slot2 (5.56) untouched!
+            Assert.That(distinct.BackpackGrid.TryRemoveByItemId("ammo_9mm", 20), Is.True);
+            coop.ReconcileParticipantAmmoWithBackpack(1, "ammo_9mm", wCat);
+            Assert.That(p.Slot1AmmoInMag, Is.EqualTo(0));
+            Assert.That(p.Slot2AmmoInMag, Is.EqualTo(carbineMagBefore));
+            Assert.That(p.AmmoInMag, Is.EqualTo(carbineMagBefore));
+            Assert.That(p.AmmoReserve, Is.EqualTo(40 - carbineMagBefore));
+
+            // Case B: Shared caliber (Slot1 = 9mm pistol [12], Slot2 = 9mm smg [30], active = Slot2)
+            ActiveRaidLoadout shared = CreateDualLoadout("gun_pistol_9mm", WeaponAttachmentFlags.None, "gun_smg_9mm", WeaponAttachmentFlags.None, iCfg);
+            Assert.That(shared.TryAddInitialBackpackItem("ammo_9mm", 50), Is.True);
+            CoopRaidParticipantState p2 = coop.RegisterOrUpdateParticipantDualSlots(2, "Bravo", shared, activeSlotIndex: 1, baseMaxHealth: 100f, weaponCatalog: wCat);
+            int pistolMag = p2.Slot1AmmoInMag;
+            int smgMag = p2.Slot2AmmoInMag;
+            Assert.That(pistolMag + smgMag, Is.LessThanOrEqualTo(50));
+
+            // Move 35 rounds to Secure so Backpack only holds 15 -> active Slot2 kept up to 15, inactive Slot1 gets remainder!
+            Assert.That(shared.BackpackGrid.TryRemoveByItemId("ammo_9mm", 35), Is.True);
+            coop.ReconcileParticipantAmmoWithBackpack(2, "ammo_9mm", wCat);
+            Assert.That(p2.Slot2AmmoInMag, Is.EqualTo(Math.Min(smgMag, 15)));
+            Assert.That(p2.Slot1AmmoInMag, Is.EqualTo(Math.Max(0, 15 - p2.Slot2AmmoInMag)));
+            Assert.That(p2.Slot1AmmoInMag + p2.Slot2AmmoInMag, Is.EqualTo(15));
+            Assert.That(p2.AmmoReserve, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void VerifierFix3_DualSlotUpdateMidRaid_PreservesUnchangedMagAndFireMode()
+        {
+            WeaponCatalogConfig wCat = WeaponCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = ItemsAndLoadoutsConfig.Default();
+            var coop = new CoopRaidParticipantSystem(CoopRaidConfig.Default(), SurvivalConfig.Default(), InfectionConfig.Default(), iCfg);
+
+            ActiveRaidLoadout initial = CreateDualLoadout("gun_smg_9mm", WeaponAttachmentFlags.None, "melee_crowbar", WeaponAttachmentFlags.None, iCfg);
+            Assert.That(initial.TryAddInitialBackpackItem("ammo_9mm", 50), Is.True);
+            Assert.That(initial.TryAddInitialBackpackItem("ammo_556", 40), Is.True);
+
+            CoopRaidParticipantState p = coop.RegisterOrUpdateParticipantDualSlots(2, "Bravo", initial, activeSlotIndex: 0, baseMaxHealth: 100f, weaponCatalog: wCat, isInitialRegistration: true);
+            Assert.That(coop.TrySetFireMode(2, WeaponFireMode.Semi, wCat), Is.True);
+            p.Slot1AmmoInMag = 11;
+            p.SyncLegacySlotViews(wCat);
+
+            // Swap Slot 2 from melee_crowbar to gun_carbine_556 mid-raid (isInitialRegistration: false)
+            ActiveRaidLoadout swapped = CreateDualLoadout("gun_smg_9mm", WeaponAttachmentFlags.None, "gun_carbine_556", WeaponAttachmentFlags.None, iCfg);
+            Assert.That(swapped.TryAddInitialBackpackItem("ammo_9mm", 50), Is.True);
+            Assert.That(swapped.TryAddInitialBackpackItem("ammo_556", 40), Is.True);
+            coop.RegisterOrUpdateParticipantDualSlots(2, "Bravo", swapped, activeSlotIndex: 1, baseMaxHealth: 100f, weaponCatalog: wCat, isInitialRegistration: false);
+
+            Assert.That(p.Slot1AmmoInMag, Is.EqualTo(11));
+            Assert.That(p.Slot1FireMode, Is.EqualTo(WeaponFireMode.Semi));
+            Assert.That(p.Slot2WeaponId, Is.EqualTo("gun_carbine_556"));
+            int carbineCap = wCat.BuildWeaponStatsSnapshot("gun_carbine_556").MagazineCapacity;
+            Assert.That(p.Slot2AmmoInMag, Is.EqualTo(Math.Min(carbineCap, 40)));
+            Assert.That(p.ActiveSlotIndex, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void VerifierFix4b_ModChangeAuthoritative_FallsBackFromClientGuidOnBackpackAndSecureWeapons()
+        {
+            WeaponCatalogConfig wCat = WeaponCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = ItemsAndLoadoutsConfig.Default();
+            var coop = new CoopRaidParticipantSystem(CoopRaidConfig.Default(), SurvivalConfig.Default(), InfectionConfig.Default(), iCfg);
+
+            ActiveRaidLoadout loadout = CreateDualLoadout("melee_crowbar", WeaponAttachmentFlags.None, string.Empty, WeaponAttachmentFlags.None, iCfg);
+            Assert.That(loadout.TryAddInitialBackpackItem("gun_pistol_9mm", 1), Is.True);
+            Assert.That(loadout.BackpackGrid.TryPlaceNew("gun_pistol_9mm", 1, 0, 0, false, iCfg, out GridItemPlacement moddedPistol, WeaponAttachmentFlags.Suppressor), Is.True);
+            Assert.That(loadout.TryAddInitialBackpackItem("mod_red_dot", 1), Is.True);
+            Assert.That(loadout.TryAddInitialSecureItem("gun_pistol_9mm", 1), Is.True);
+            Assert.That(loadout.TryAddInitialSecureItem("mod_extended_mag", 1), Is.True);
+
+            coop.RegisterOrUpdateParticipantDualSlots(2, "Bravo", loadout, activeSlotIndex: 0, baseMaxHealth: 100f, weaponCatalog: wCat);
+
+            // Attach mod_red_dot specifically to the suppressed pistol using a fake client GUID
+            Assert.That(coop.TryApplyClientModChangeAuthoritative(
+                2, RaidModWeaponTarget.BackpackItem, "client-fake-bp-guid", "mod_red_dot",
+                attach: true, modInSecure: false, wCat, iCfg,
+                out RaidWeaponModdingActionResult bpRes,
+                targetWeaponId: "gun_pistol_9mm",
+                targetPriorAttachments: WeaponAttachmentFlags.Suppressor), Is.True);
+            Assert.That(bpRes.Succeeded, Is.True);
+            Assert.That(moddedPistol.Attachments, Is.EqualTo(WeaponAttachmentFlags.Suppressor | WeaponAttachmentFlags.Optic));
+
+            // Attach mod_extended_mag from Secure onto Secure pistol using a fake client GUID
+            Assert.That(coop.TryApplyClientModChangeAuthoritative(
+                2, RaidModWeaponTarget.SecureItem, "client-fake-sec-guid", "mod_extended_mag",
+                attach: true, modInSecure: true, wCat, iCfg,
+                out RaidWeaponModdingActionResult secRes,
+                targetWeaponId: "gun_pistol_9mm",
+                targetPriorAttachments: WeaponAttachmentFlags.None), Is.True);
+            Assert.That(secRes.Succeeded, Is.True);
+            Assert.That(loadout.SecureGrid.FindByInstanceId(secRes.TargetInstanceId).Attachments, Is.EqualTo(WeaponAttachmentFlags.ExtendedMagazine));
+        }
+
+        [Test]
+        public void VerifierFix5_HasEnteredCombatOrLoot_AndHasCompletedActiveRaidResyncFlags()
+        {
+            WeaponCatalogConfig wCat = WeaponCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = ItemsAndLoadoutsConfig.Default();
+            var coop = new CoopRaidParticipantSystem(CoopRaidConfig.Default(), SurvivalConfig.Default(), InfectionConfig.Default(), iCfg);
+
+            ActiveRaidLoadout loadout = CreateDualLoadout("gun_pistol_9mm", WeaponAttachmentFlags.None, string.Empty, WeaponAttachmentFlags.None, iCfg);
+            Assert.That(loadout.TryAddInitialBackpackItem("ammo_9mm", 24), Is.True);
+            Assert.That(loadout.TryAddInitialBackpackItem("mod_suppressor", 1), Is.True);
+            Assert.That(loadout.TryAddInitialBackpackItem("med_bandage", 1), Is.True);
+
+            CoopRaidParticipantState pDamage = coop.RegisterOrUpdateParticipantDualSlots(1, "Alpha", loadout, 0, 100f, wCat);
+            Assert.That(pDamage.HasEnteredCombatOrLoot, Is.False);
+            Assert.That(pDamage.HasCompletedActiveRaidResync, Is.False);
+            coop.ApplyDamage(1, 10f);
+            Assert.That(pDamage.HasEnteredCombatOrLoot, Is.True);
+            coop.MarkParticipantCompletedActiveRaidResync(1);
+            Assert.That(pDamage.HasCompletedActiveRaidResync, Is.True);
+
+            CoopRaidParticipantState pMod = coop.RegisterOrUpdateParticipantDualSlots(2, "Bravo", CreateDualLoadout("gun_pistol_9mm", WeaponAttachmentFlags.None, string.Empty, WeaponAttachmentFlags.None, iCfg), 0, 100f, wCat);
+            pMod.Loadout.TryAddInitialBackpackItem("mod_suppressor", 1);
+            Assert.That(coop.TryApplyClientModChangeAuthoritative(2, RaidModWeaponTarget.EquippedSlot1, string.Empty, "mod_suppressor", true, false, wCat, iCfg, out _), Is.True);
+            Assert.That(pMod.HasEnteredCombatOrLoot, Is.True);
+
+            CoopRaidParticipantState pReload = coop.RegisterOrUpdateParticipantDualSlots(3, "Charlie", CreateDualLoadout("gun_pistol_9mm", WeaponAttachmentFlags.None, string.Empty, WeaponAttachmentFlags.None, iCfg), 0, 100f, wCat);
+            pReload.Loadout.TryAddInitialBackpackItem("ammo_9mm", 24);
+            pReload.Slot1AmmoInMag = 6;
+            pReload.SyncLegacySlotViews(wCat);
+            Assert.That(coop.TryStartParticipantReload(3, wCat), Is.True);
+            Assert.That(pReload.HasEnteredCombatOrLoot, Is.True);
+
+            CoopRaidParticipantState pManual = coop.RegisterParticipant(4, "Delta");
+            Assert.That(pManual.HasEnteredCombatOrLoot, Is.False);
+            coop.MarkParticipantEnteredCombatOrLoot(4);
+            Assert.That(pManual.HasEnteredCombatOrLoot, Is.True);
+        }
+
         private static PlayerProgressionModifiers BuildProgressionModifiers(ItemsAndLoadoutsConfig itemsCfg, params object[] skillAndRanks)
         {
             CrewAndSkillsConfig csCfg = CrewAndSkillsConfig.Default();

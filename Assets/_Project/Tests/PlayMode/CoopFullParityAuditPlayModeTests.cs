@@ -1009,6 +1009,438 @@ namespace ZSE.Tests.PlayMode
 #endif
         }
 
+        [UnityTest]
+        public IEnumerator VerifierFix01_ClientInventoryConsumable_ForeignClientInstanceId_ConsumesFromRequestedContainer()
+        {
+#if UNITY_EDITOR
+            var ctx = new TwoPeerContext();
+            yield return SetupTwoPeerCoopSession(testPort: 7853, ctx, withHud: false);
+
+            ulong clientId = ctx.ClientNm.LocalClientId;
+            CoopRaidParticipantState p = ctx.HostCoordinator.ParticipantSystem.GetParticipant(clientId);
+            Assert.That(p, Is.Not.Null);
+
+            ItemsAndLoadoutsConfig iCfg = ctx.HostCoordinator.Session.Config;
+            WeaponCatalogConfig wCat = ctx.HostCoordinator.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            ActiveRaidLoadout loadout = ActiveRaidLoadout.CreateWithDualSlots(
+                "gun_pistol_9mm", WeaponAttachmentFlags.None,
+                "melee_crowbar", WeaponAttachmentFlags.None,
+                iCfg.SecureContainerCapacity, iCfg);
+            Assert.That(loadout.TryAddInitialBackpackItem("med_bandage", 1), Is.True);
+            Assert.That(loadout.TryAddInitialSecureItem("med_bandage", 1), Is.True);
+            ctx.HostCoordinator.ParticipantSystem.RegisterOrUpdateParticipantDualSlots(
+                clientId, "Bravo", loadout, 0, 100f, wCat, isInitialRegistration: true);
+
+            // 1. Secure container consumable requested with a foreign Client-local GUID -> consumes ONLY from SecureGrid
+            ctx.HostCoordinator.ParticipantSystem.ApplyDamage(clientId, 35f, causesBleed: true, bleedRoll01: 0.0);
+            ctx.ClientNetAuth.RequestClientUseItemServerRpc("med_bandage", "client-guid-secure-foreign", fromSecure: true);
+
+            yield return PumpUntil(ctx, () =>
+                !p.IsUsingItem &&
+                !p.Survival.IsBleeding &&
+                p.Loadout.SecureGrid.GetCount("med_bandage") == 0, 8.0f);
+
+            Assert.That(p.Loadout.SecureGrid.GetCount("med_bandage"), Is.EqualTo(0),
+                "Verifier #1: Foreign Client GUID must still consume requested med_bandage from SecureGrid.");
+            Assert.That(p.Loadout.BackpackGrid.GetCount("med_bandage"), Is.EqualTo(1),
+                "Verifier #1: SecureGrid request must NOT touch BackpackGrid.");
+            Assert.That(p.Survival.IsBleeding, Is.False);
+
+            // 2. Backpack consumable requested with a foreign Client-local GUID -> consumes ONLY from BackpackGrid
+            ctx.HostCoordinator.ParticipantSystem.ApplyDamage(clientId, 25f, causesBleed: true, bleedRoll01: 0.0);
+            ctx.ClientNetAuth.RequestClientUseItemServerRpc("med_bandage", "client-guid-backpack-foreign", fromSecure: false);
+
+            yield return PumpUntil(ctx, () =>
+                !p.IsUsingItem &&
+                !p.Survival.IsBleeding &&
+                p.Loadout.BackpackGrid.GetCount("med_bandage") == 0, 8.0f);
+
+            Assert.That(p.Loadout.BackpackGrid.GetCount("med_bandage"), Is.EqualTo(0),
+                "Verifier #1: Foreign Client GUID must still consume requested med_bandage from BackpackGrid.");
+            Assert.That(p.Survival.IsBleeding, Is.False);
+
+            ctx.ClientNm.Shutdown();
+            ctx.HostNm.Shutdown();
+            yield return null;
+#else
+            Assert.Ignore("Editor-only AssetDatabase prefab lookup.");
+            yield break;
+#endif
+        }
+
+        [UnityTest]
+        public IEnumerator VerifierFix02_AmmoTransferSecureClamp_ExactSplitStackTransfer_AndCrossCaliberDropPreservesOtherMag()
+        {
+#if UNITY_EDITOR
+            var ctx = new TwoPeerContext();
+            yield return SetupTwoPeerCoopSession(testPort: 7854, ctx, withHud: false);
+
+            ulong clientId = ctx.ClientNm.LocalClientId;
+            CoopRaidParticipantState p = ctx.HostCoordinator.ParticipantSystem.GetParticipant(clientId);
+            Assert.That(p, Is.Not.Null);
+
+            WeaponCatalogConfig wCat = ctx.HostCoordinator.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = ctx.HostCoordinator.Session.Config;
+            ActiveRaidLoadout loadout = ActiveRaidLoadout.CreateWithDualSlots(
+                "gun_dmr_sks", WeaponAttachmentFlags.None,
+                "gun_smg_9mm", WeaponAttachmentFlags.None,
+                iCfg.SecureContainerCapacity, iCfg);
+            Assert.That(loadout.TryAddInitialBackpackItem("ammo_762", 30), Is.True);
+            Assert.That(loadout.TryAddInitialBackpackItem("ammo_9mm", 30), Is.True);
+            ctx.HostCoordinator.ParticipantSystem.RegisterOrUpdateParticipantDualSlots(
+                clientId, "Bravo", loadout, 1, 100f, wCat, isInitialRegistration: true);
+
+            Assert.That(p.Slot1AmmoInMag, Is.GreaterThan(0));
+            Assert.That(p.Slot2AmmoInMag, Is.GreaterThan(0));
+            int initialSksMag = p.Slot1AmmoInMag;
+
+            // (a) #52 Infinite-Ammo fix: Transferring ammo_9mm Backpack -> Secure MUST immediately clamp Slot2AmmoInMag to 0
+            ctx.ClientNetAuth.RequestClientInventoryTransferServerRpc("ammo_9mm", 30, 0, fromSecure: false);
+            yield return PumpUntil(ctx, () => p.Loadout.SecureGrid.GetCount("ammo_9mm") == 30, 3.0f);
+
+            Assert.That(p.Loadout.BackpackGrid.GetCount("ammo_9mm"), Is.EqualTo(0));
+            Assert.That(p.Slot2AmmoInMag, Is.EqualTo(0),
+                "Verifier #2a: Moving 9mm ammo to Secure must clamp Slot2AmmoInMag to 0 (no infinite ammo!).");
+            Assert.That(p.Slot1AmmoInMag, Is.EqualTo(initialSksMag),
+                "Verifier #2a: Clamping 9mm ammo must NOT touch 7.62 SKS magazine in Slot 1.");
+
+            // (b) Exact split-stack transfer: move 30 back, split [30] -> [20, 10], transfer quantity=10 -> Secure gets EXACTLY 10
+            ctx.ClientNetAuth.RequestClientInventoryTransferServerRpc("ammo_9mm", 30, 0, fromSecure: true);
+            yield return PumpUntil(ctx, () => p.Loadout.BackpackGrid.GetCount("ammo_9mm") == 30, 3.0f);
+
+            int placementsBeforeSplit = p.Loadout.BackpackGrid.Placements.Count;
+            ctx.ClientNetAuth.RequestClientInventorySplitServerRpc("ammo_9mm", 10, inSecure: false);
+            yield return PumpUntil(ctx, () => p.Loadout.BackpackGrid.Placements.Count == placementsBeforeSplit + 1, 3.0f);
+
+            ctx.ClientNetAuth.RequestClientInventoryTransferServerRpc("ammo_9mm", 10, 0, fromSecure: false);
+            yield return PumpUntil(ctx, () => p.Loadout.SecureGrid.GetCount("ammo_9mm") == 10, 3.0f);
+
+            Assert.That(p.Loadout.SecureGrid.GetCount("ammo_9mm"), Is.EqualTo(10),
+                "Verifier #2b: Split-stack transfer with quantity=10 must move the 10-round stack, not the 20-round stack.");
+            Assert.That(p.Loadout.BackpackGrid.GetCount("ammo_9mm"), Is.EqualTo(20));
+
+            // (c) Cross-caliber drop: while Slot 2 (9mm) is active with 20 rounds loaded, dropping all ammo_762 keeps Slot 2 mag intact
+            p.Slot2AmmoInMag = 20;
+            p.SyncLegacySlotViews(wCat);
+            Assert.That(p.ActiveSlotIndex, Is.EqualTo((byte)1));
+
+            Vector3 clientPos = ctx.ClientController.transform.position;
+            ctx.HostCoordinator.ParticipantSystem.UpdateValidatedPosition(clientId, clientPos.x, clientPos.y, clientPos.z);
+            ctx.ClientNetAuth.RequestClientDropWorldItemServerRpc("ammo_762", 30, clientPos, Vector3.forward, 0);
+            yield return PumpUntil(ctx, () => p.Loadout.BackpackGrid.GetCount("ammo_762") == 0, 3.0f);
+
+            Assert.That(p.Slot1AmmoInMag, Is.EqualTo(0),
+                "Verifier #2c: Dropping all 7.62 ammo must clamp Slot 1 (7.62 SKS) magazine to 0.");
+            Assert.That(p.Slot2AmmoInMag, Is.EqualTo(20),
+                "Verifier #2c: Dropping 7.62 ammo must NEVER wipe active Slot 2 (9mm SMG) magazine.");
+
+            ctx.ClientNm.Shutdown();
+            ctx.HostNm.Shutdown();
+            yield return null;
+#else
+            Assert.Ignore("Editor-only AssetDatabase prefab lookup.");
+            yield break;
+#endif
+        }
+
+        [UnityTest]
+        public IEnumerator VerifierFix03_ApplyClientDualSlotLoadoutUpdateOnHost_PreservesUsesLoadoutBackedAmmoAndBothSlots()
+        {
+#if UNITY_EDITOR
+            var ctx = new TwoPeerContext();
+            yield return SetupTwoPeerCoopSession(testPort: 7855, ctx, withHud: false);
+
+            ulong clientId = ctx.ClientNm.LocalClientId;
+            CoopRaidParticipantState p = ctx.HostCoordinator.ParticipantSystem.GetParticipant(clientId);
+            Assert.That(p, Is.Not.Null);
+
+            WeaponCatalogConfig wCat = ctx.HostCoordinator.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = ctx.HostCoordinator.Session.Config;
+
+            // 1. Two firearms swapped via ApplyClientDualSlotLoadoutUpdateOnHost keep UsesLoadoutBackedAmmo == true & both slots intact
+            ActiveRaidLoadout dualGuns = ActiveRaidLoadout.CreateWithDualSlots(
+                "gun_dmr_sks", WeaponAttachmentFlags.Optic,
+                "gun_smg_9mm", WeaponAttachmentFlags.Suppressor,
+                iCfg.SecureContainerCapacity, iCfg);
+            Assert.That(dualGuns.TryAddInitialBackpackItem("ammo_762", 30), Is.True);
+            Assert.That(dualGuns.TryAddInitialBackpackItem("ammo_9mm", 45), Is.True);
+            ctx.HostCoordinator.ParticipantSystem.RegisterOrUpdateParticipantDualSlots(
+                clientId, "Bravo", dualGuns, 0, 100f, wCat, isInitialRegistration: true);
+
+            ctx.HostCoordinator.ApplyClientDualSlotLoadoutUpdateOnHost(
+                clientId,
+                slot1WeaponId: "gun_smg_9mm",
+                slot1Attachments: WeaponAttachmentFlags.Suppressor,
+                slot2WeaponId: "gun_dmr_sks",
+                slot2Attachments: WeaponAttachmentFlags.Optic,
+                activeAmmoItemId: "ammo_9mm",
+                totalAmmo: 45,
+                activeSlotIndex: 0,
+                actionKind: 2,
+                targetSlotIndex: -1,
+                toOrFromSecure: false);
+
+            Assert.That(p.UsesLoadoutBackedAmmo, Is.True,
+                "Verifier #3: ApplyClientDualSlotLoadoutUpdateOnHost must keep UsesLoadoutBackedAmmo == true.");
+            Assert.That(p.Slot1WeaponId, Is.EqualTo("gun_smg_9mm"));
+            Assert.That(p.Slot2WeaponId, Is.EqualTo("gun_dmr_sks"));
+            Assert.That(p.Slot1Attachments, Is.EqualTo(WeaponAttachmentFlags.Suppressor));
+            Assert.That(p.Slot2Attachments, Is.EqualTo(WeaponAttachmentFlags.Optic));
+            Assert.That(p.Slot1AmmoInMag, Is.GreaterThan(0));
+            Assert.That(p.Slot2AmmoInMag, Is.GreaterThan(0));
+            Assert.That(p.ActiveSlotIndex, Is.EqualTo((byte)0));
+
+            // 2. Two melee weapons swapped with activeSlotIndex=1 must stay on Slot 2 (NOT collapsed to Unarmed!)
+            ActiveRaidLoadout dualMelee = ActiveRaidLoadout.CreateWithDualSlots(
+                "melee_crowbar", WeaponAttachmentFlags.None,
+                "melee_combat_knife", WeaponAttachmentFlags.None,
+                iCfg.SecureContainerCapacity, iCfg);
+            ctx.HostCoordinator.ParticipantSystem.RegisterOrUpdateParticipantDualSlots(
+                clientId, "Bravo", dualMelee, 0, 100f, wCat, isInitialRegistration: false);
+
+            ctx.HostCoordinator.ApplyClientDualSlotLoadoutUpdateOnHost(
+                clientId,
+                slot1WeaponId: "melee_combat_knife",
+                slot1Attachments: WeaponAttachmentFlags.None,
+                slot2WeaponId: "melee_crowbar",
+                slot2Attachments: WeaponAttachmentFlags.None,
+                activeAmmoItemId: string.Empty,
+                totalAmmo: 0,
+                activeSlotIndex: 1,
+                actionKind: 2,
+                targetSlotIndex: -1,
+                toOrFromSecure: false);
+
+            Assert.That(p.UsesLoadoutBackedAmmo, Is.True);
+            Assert.That(p.Slot1WeaponId, Is.EqualTo("melee_combat_knife"));
+            Assert.That(p.Slot2WeaponId, Is.EqualTo("melee_crowbar"));
+            Assert.That(p.ActiveSlotIndex, Is.EqualTo((byte)1),
+                "Verifier #3: Dual melee with activeSlotIndex=1 must stay on Slot 2 instead of collapsing to Unarmed.");
+
+            ctx.ClientNm.Shutdown();
+            ctx.HostNm.Shutdown();
+            yield return null;
+#else
+            Assert.Ignore("Editor-only AssetDatabase prefab lookup.");
+            yield break;
+#endif
+        }
+
+        [UnityTest]
+        public IEnumerator VerifierFix04_HostSlot1ModdingNotOverwritten_AndClientBackpackWeaponModWithForeignGuid()
+        {
+#if UNITY_EDITOR
+            var ctx = new TwoPeerContext();
+            yield return SetupTwoPeerCoopSession(testPort: 7856, ctx, withHud: false);
+
+            ulong hostId = ctx.HostCoordinator.LocalClientId;
+            ulong clientId = ctx.ClientNm.LocalClientId;
+            WeaponCatalogConfig wCat = ctx.HostCoordinator.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = ctx.HostCoordinator.Session.Config;
+
+            // (a) Host with 2 firearms: Slot 1 = SKS (None), Slot 2 = SMG (Suppressor) -> modding Slot 1 keeps Slot 1 Optic & Slot 2 Suppressor
+            Assert.That(ctx.HostCoordinator.RequestUnequipRaidWeaponSlot(0).Succeeded, Is.True);
+            Assert.That(ctx.HostCoordinator.RequestUnequipRaidWeaponSlot(1).Succeeded, Is.True);
+            Assert.That(ctx.HostCoordinator.RequestAddRaidLoot("gun_dmr_sks", 1, false, WeaponAttachmentFlags.None), Is.True);
+            Assert.That(ctx.HostCoordinator.RequestAddRaidLoot("gun_smg_9mm", 1, false, WeaponAttachmentFlags.Suppressor), Is.True);
+            Assert.That(ctx.HostCoordinator.RequestAddRaidLoot("ammo_762", 20, false), Is.True);
+            Assert.That(ctx.HostCoordinator.RequestAddRaidLoot("ammo_9mm", 30, false), Is.True);
+            Assert.That(ctx.HostCoordinator.RequestAddRaidLoot("mod_red_dot", 1, false), Is.True);
+
+            GridItemPlacement hostSks = FindPlacementByItemAndFlags(ctx.HostCoordinator.Session.CurrentRaid.BackpackGrid, "gun_dmr_sks", WeaponAttachmentFlags.None);
+            GridItemPlacement hostSmg = FindPlacementByItemAndFlags(ctx.HostCoordinator.Session.CurrentRaid.BackpackGrid, "gun_smg_9mm", WeaponAttachmentFlags.Suppressor);
+            Assert.That(hostSks, Is.Not.Null);
+            Assert.That(hostSmg, Is.Not.Null);
+            Assert.That(ctx.HostCoordinator.RequestEquipRaidWeapon(hostSks.InstanceId, false).SwappedSlotIndex, Is.EqualTo(0));
+            Assert.That(ctx.HostCoordinator.RequestEquipRaidWeapon(hostSmg.InstanceId, false).SwappedSlotIndex, Is.EqualTo(1));
+
+            RaidWeaponModdingActionResult hostModRes = ctx.HostCoordinator.RequestAttachRaidMod(
+                RaidModWeaponTarget.EquippedSlot1, string.Empty, "mod_red_dot");
+            Assert.That(hostModRes.Succeeded, Is.True, hostModRes.MessageDe);
+
+            CoopRaidParticipantState hostParticipant = ctx.HostCoordinator.ParticipantSystem.GetParticipant(hostId);
+            Assert.That(hostParticipant, Is.Not.Null);
+            Assert.That(ctx.HostCoordinator.Session.CurrentRaid.Slot1Attachments, Is.EqualTo(WeaponAttachmentFlags.Optic));
+            Assert.That(ctx.HostCoordinator.Session.CurrentRaid.Slot2Attachments, Is.EqualTo(WeaponAttachmentFlags.Suppressor));
+            Assert.That(hostParticipant.Slot1Attachments, Is.EqualTo(WeaponAttachmentFlags.Optic),
+                "Verifier #4a: Host Slot 1 mod must NOT be overwritten by Slot 2 Suppressor.");
+            Assert.That(hostParticipant.Slot2Attachments, Is.EqualTo(WeaponAttachmentFlags.Suppressor));
+
+            // (b) Client modding a weapon inside Backpack using a foreign Client-local GUID finds Host weapon via targetWeaponId + prior flags
+            CoopRaidParticipantState clientP = ctx.HostCoordinator.ParticipantSystem.GetParticipant(clientId);
+            Assert.That(clientP, Is.Not.Null);
+            ActiveRaidLoadout clientLoadout = ActiveRaidLoadout.CreateWithDualSlots(
+                "melee_crowbar", WeaponAttachmentFlags.None,
+                string.Empty, WeaponAttachmentFlags.None,
+                iCfg.SecureContainerCapacity, iCfg);
+            Assert.That(clientLoadout.TryAddFoundLoot("gun_dmr_sks", 1, false, WeaponAttachmentFlags.None), Is.True);
+            Assert.That(clientLoadout.TryAddInitialBackpackItem("mod_red_dot", 1), Is.True);
+            ctx.HostCoordinator.ParticipantSystem.RegisterOrUpdateParticipantDualSlots(
+                clientId, "Bravo", clientLoadout, 0, 100f, wCat, isInitialRegistration: true);
+
+            ctx.ClientNetAuth.RequestClientModifyWeaponAttachmentServerRpc(
+                targetKind: (byte)RaidModWeaponTarget.BackpackItem,
+                weaponPlacementId: "client-local-backpack-guid-999",
+                modItemId: "mod_red_dot",
+                attach: true,
+                modInSecure: false,
+                targetWeaponId: "gun_dmr_sks",
+                targetPriorAttachmentFlags: (ushort)WeaponAttachmentFlags.None);
+
+            yield return PumpUntil(ctx, () => clientP.Loadout.BackpackGrid.GetCount("mod_red_dot") == 0, 3.0f);
+
+            GridItemPlacement moddedBpWeapon = FindPlacementByItemAndFlags(
+                clientP.Loadout.BackpackGrid, "gun_dmr_sks", WeaponAttachmentFlags.Optic);
+            Assert.That(moddedBpWeapon, Is.Not.Null,
+                "Verifier #4b: Client Backpack weapon modding with foreign GUID must succeed via targetWeaponId + prior attachment flags.");
+
+            ctx.ClientNm.Shutdown();
+            ctx.HostNm.Shutdown();
+            yield return null;
+#else
+            Assert.Ignore("Editor-only AssetDatabase prefab lookup.");
+            yield break;
+#endif
+        }
+
+        [UnityTest]
+        public IEnumerator VerifierFix05_AntiResupply_AfterDropBlocksReplay_AndMaxOnePreCombatResync()
+        {
+#if UNITY_EDITOR
+            // Part A: Max 1 pre-combat resync allowed (HasCompletedActiveRaidResync blocks 2nd replay even with isInitialSync=false)
+            var ctx = new TwoPeerContext();
+            yield return SetupTwoPeerCoopSession(testPort: 7857, ctx, withHud: false);
+
+            ulong clientId = ctx.ClientNm.LocalClientId;
+            yield return PumpUntil(ctx, () =>
+            {
+                CoopRaidParticipantState ps = ctx.HostCoordinator.ParticipantSystem.GetParticipant(clientId);
+                return ps != null && ps.HasCompletedInitialRegistration;
+            }, 3.0f);
+
+            CoopRaidParticipantState p = ctx.HostCoordinator.ParticipantSystem.GetParticipant(clientId);
+            Assert.That(p, Is.Not.Null);
+            Assert.That(p.HasCompletedInitialRegistration, Is.True);
+            Assert.That(p.HasEnteredCombatOrLoot, Is.False);
+            Assert.That(p.HasCompletedActiveRaidResync, Is.False,
+                "Freshly spawned client must still have its single pre-combat resync slot unused.");
+
+            // 1st pre-combat resync succeeds and latches HasCompletedActiveRaidResync
+            ctx.ClientNetAuth.RequestClientJoinRaidParticipantDualSlotServerRpc(
+                displayName: "Bravo",
+                slot1WeaponId: "melee_crowbar",
+                slot1AttachmentFlags: 0,
+                slot2WeaponId: string.Empty,
+                slot2AttachmentFlags: 0,
+                activeSlotIndex: 0,
+                slot1AmmoItemId: string.Empty,
+                slot1AmmoCount: 0,
+                slot2AmmoItemId: string.Empty,
+                slot2AmmoCount: 0,
+                bandageCount: 2,
+                medkitCount: 0,
+                foodCount: 0,
+                waterCount: 0,
+                antidoteCountInSecure: 0,
+                isInitialSync: false);
+
+            yield return PumpUntil(ctx, () => p.HasCompletedActiveRaidResync, 3.0f);
+            Assert.That(p.HasCompletedActiveRaidResync, Is.True);
+            int bandagesAfterFirstResync = p.Loadout.BackpackGrid.GetCount("med_bandage");
+            Assert.That(bandagesAfterFirstResync, Is.EqualTo(2));
+
+            // 2nd resync replay MUST be rejected regardless of isInitialSync=false
+            ctx.ClientNetAuth.RequestClientJoinRaidParticipantDualSlotServerRpc(
+                displayName: "Bravo",
+                slot1WeaponId: "melee_crowbar",
+                slot1AttachmentFlags: 0,
+                slot2WeaponId: string.Empty,
+                slot2AttachmentFlags: 0,
+                activeSlotIndex: 0,
+                slot1AmmoItemId: string.Empty,
+                slot1AmmoCount: 0,
+                slot2AmmoItemId: string.Empty,
+                slot2AmmoCount: 0,
+                bandageCount: 4,
+                medkitCount: 0,
+                foodCount: 0,
+                waterCount: 0,
+                antidoteCountInSecure: 0,
+                isInitialSync: false);
+
+            for (int f = 0; f < 6; f++)
+            {
+                ctx.HostNetAuth.PushAuthoritativeState();
+                yield return null;
+            }
+            Assert.That(p.Loadout.BackpackGrid.GetCount("med_bandage"), Is.EqualTo(bandagesAfterFirstResync),
+                "Verifier #5: More than 1 pre-combat resync must be rejected via HasCompletedActiveRaidResync.");
+
+            ctx.ClientNm.Shutdown();
+            ctx.HostNm.Shutdown();
+            yield return PlayModeSceneTestHelper.ShutdownNetworkManagers();
+
+            // Part B: Dropping a starting item latches HasEnteredCombatOrLoot and blocks even the 1st resync replay (no item dupe!)
+            var ctx2 = new TwoPeerContext();
+            yield return SetupTwoPeerCoopSession(testPort: 7858, ctx2, withHud: false);
+
+            ulong clientId2 = ctx2.ClientNm.LocalClientId;
+            yield return PumpUntil(ctx2, () =>
+            {
+                CoopRaidParticipantState ps = ctx2.HostCoordinator.ParticipantSystem.GetParticipant(clientId2);
+                return ps != null && ps.HasCompletedInitialRegistration;
+            }, 3.0f);
+
+            CoopRaidParticipantState p2 = ctx2.HostCoordinator.ParticipantSystem.GetParticipant(clientId2);
+            Assert.That(p2, Is.Not.Null);
+            Assert.That(p2.HasEnteredCombatOrLoot, Is.False);
+            Assert.That(p2.Loadout.TryAddInitialBackpackItem("med_bandage", 2), Is.True);
+            int bandagesBeforeDrop = p2.Loadout.BackpackGrid.GetCount("med_bandage");
+
+            Vector3 dropPos = ctx2.ClientController.transform.position;
+            ctx2.HostCoordinator.ParticipantSystem.UpdateValidatedPosition(clientId2, dropPos.x, dropPos.y, dropPos.z);
+            ctx2.ClientNetAuth.RequestClientDropWorldItemServerRpc("med_bandage", 1, dropPos, Vector3.forward, 0);
+
+            yield return PumpUntil(ctx2, () => p2.Loadout.BackpackGrid.GetCount("med_bandage") == bandagesBeforeDrop - 1 && p2.HasEnteredCombatOrLoot, 3.0f);
+            Assert.That(p2.HasEnteredCombatOrLoot, Is.True,
+                "Verifier #5: Dropping a starting item must set HasEnteredCombatOrLoot == true.");
+
+            // Resupply replay attempt MUST be rejected
+            ctx2.ClientNetAuth.RequestClientJoinRaidParticipantDualSlotServerRpc(
+                displayName: "Bravo",
+                slot1WeaponId: "melee_crowbar",
+                slot1AttachmentFlags: 0,
+                slot2WeaponId: string.Empty,
+                slot2AttachmentFlags: 0,
+                activeSlotIndex: 0,
+                slot1AmmoItemId: string.Empty,
+                slot1AmmoCount: 0,
+                slot2AmmoItemId: string.Empty,
+                slot2AmmoCount: 0,
+                bandageCount: bandagesBeforeDrop + 2,
+                medkitCount: 0,
+                foodCount: 0,
+                waterCount: 0,
+                antidoteCountInSecure: 0,
+                isInitialSync: false);
+
+            for (int f = 0; f < 6; f++)
+            {
+                ctx2.HostNetAuth.PushAuthoritativeState();
+                yield return null;
+            }
+            Assert.That(p2.Loadout.BackpackGrid.GetCount("med_bandage"), Is.EqualTo(bandagesBeforeDrop - 1),
+                "Verifier #5: Post-drop join resync replay must be rejected (no resupply/duplication).");
+
+            ctx2.ClientNm.Shutdown();
+            ctx2.HostNm.Shutdown();
+            yield return null;
+#else
+            Assert.Ignore("Editor-only AssetDatabase prefab lookup.");
+            yield break;
+#endif
+        }
+
         private sealed class TwoPeerContext
         {
             public RaidGameCoordinator HostCoordinator;
@@ -1208,6 +1640,27 @@ namespace ZSE.Tests.PlayMode
                 }
             }
             return count;
+        }
+
+        private static GridItemPlacement FindPlacementByItemAndFlags(InventoryGrid grid, string itemId, WeaponAttachmentFlags attachments)
+        {
+            if (grid == null || string.IsNullOrEmpty(itemId))
+            {
+                return null;
+            }
+
+            for (int i = 0; i < grid.Placements.Count; i++)
+            {
+                GridItemPlacement p = grid.Placements[i];
+                if (p != null &&
+                    string.Equals(p.ItemId, itemId, StringComparison.Ordinal) &&
+                    p.Attachments == attachments)
+                {
+                    return p;
+                }
+            }
+
+            return null;
         }
     }
 
