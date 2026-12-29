@@ -561,58 +561,123 @@ namespace ZSE.Game.Runtime
                 SetVisible(_deployLoadoutBadges, _deployLoadoutBadges.childCount > 0);
             }
 
-            bool showBlocker = !deployCheck.CanDeploy;
+            bool isCoopClient = _coopLobbyState != null && _coopLobbyState.IsClient;
+            bool isCoopHost = _coopLobbyState != null && _coopLobbyState.IsHost;
+            CoopStartCheck coopCheck = isCoopHost
+                ? _coopLobbyState.EvaluateStartCoopRaid(_coopLobbyState.HostClientId, deployCheck)
+                : default;
+            bool showSoloBlocker = !deployCheck.CanDeploy;
+            bool showCoopClientInfo = !showSoloBlocker && isCoopClient;
+            bool showCoopHostBlocker = !showSoloBlocker && isCoopHost && !coopCheck.CanStart;
+            bool showBlocker = showSoloBlocker || showCoopClientInfo || showCoopHostBlocker;
             SetVisible(_deployBlockerBanner, showBlocker);
             if (showBlocker && _deployBlockerBanner != null)
             {
-                bool isInfectedBlock = string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeInfectedInHub, StringComparison.Ordinal);
-                bool isVehicleBlock = string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeVehicleRequired, StringComparison.Ordinal);
-                bool isFuelBlock = string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeFuelRequired, StringComparison.Ordinal);
-                bool isDanger = isInfectedBlock || isVehicleBlock || isFuelBlock;
-                _deployBlockerBanner.RemoveFromClassList("blocker-banner-info");
-                if (!isDanger)
+                if (showSoloBlocker)
+                {
+                    bool isInfectedBlock = string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeInfectedInHub, StringComparison.Ordinal);
+                    bool isVehicleBlock = string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeVehicleRequired, StringComparison.Ordinal);
+                    bool isFuelBlock = string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeFuelRequired, StringComparison.Ordinal);
+                    bool isDanger = isInfectedBlock || isVehicleBlock || isFuelBlock;
+                    _deployBlockerBanner.RemoveFromClassList("blocker-banner-info");
+                    if (!isDanger)
+                    {
+                        _deployBlockerBanner.AddToClassList("blocker-banner-info");
+                    }
+
+                    if (_deployBlockerTitle != null)
+                    {
+                        _deployBlockerTitle.text = deployCheck.ReasonCode switch
+                        {
+                            SectorDeployCheck.CodeInfectedInHub => "QUARANTÄNE-SPERRE AKTIV",
+                            SectorDeployCheck.CodeVehicleRequired => "EINSATZFAHRZEUG BENÖTIGT",
+                            SectorDeployCheck.CodeFuelRequired => "BENZINKANISTER BENÖTIGT",
+                            _ => "ABGERIEGELT · AUFKLÄRUNG AUSSTEHEND"
+                        };
+                    }
+
+                    if (_deployBlockerText != null)
+                    {
+                        _deployBlockerText.text = deployCheck.ReasonMessageDe;
+                    }
+
+                    if (_deployBlockerActionBtn != null)
+                    {
+                        SetVisible(_deployBlockerActionBtn, isDanger);
+                        if (isInfectedBlock)
+                        {
+                            _deployBlockerActionBtn.text = "Sanitätsstation öffnen →";
+                        }
+                        else if (isVehicleBlock)
+                        {
+                            _deployBlockerActionBtn.text = "Garage öffnen →";
+                        }
+                        else if (isFuelBlock)
+                        {
+                            _deployBlockerActionBtn.text = "Händler öffnen →";
+                        }
+                    }
+                }
+                else if (showCoopClientInfo)
                 {
                     _deployBlockerBanner.AddToClassList("blocker-banner-info");
-                }
-
-                if (_deployBlockerTitle != null)
-                {
-                    _deployBlockerTitle.text = deployCheck.ReasonCode switch
+                    if (_deployBlockerTitle != null)
                     {
-                        SectorDeployCheck.CodeInfectedInHub => "QUARANTÄNE-SPERRE AKTIV",
-                        SectorDeployCheck.CodeVehicleRequired => "EINSATZFAHRZEUG BENÖTIGT",
-                        SectorDeployCheck.CodeFuelRequired => "BENZINKANISTER BENÖTIGT",
-                        _ => "ABGERIEGELT · AUFKLÄRUNG AUSSTEHEND"
-                    };
-                }
-
-                if (_deployBlockerText != null)
-                {
-                    _deployBlockerText.text = deployCheck.ReasonMessageDe;
-                }
-
-                if (_deployBlockerActionBtn != null)
-                {
-                    SetVisible(_deployBlockerActionBtn, isDanger);
-                    if (isInfectedBlock)
-                    {
-                        _deployBlockerActionBtn.text = "Sanitätsstation öffnen →";
+                        _deployBlockerTitle.text = "CO-OP-CLIENT · WARTEN AUF HOST";
                     }
-                    else if (isVehicleBlock)
+
+                    if (_deployBlockerText != null)
                     {
-                        _deployBlockerActionBtn.text = "Garage öffnen →";
+                        _deployBlockerText.text = "Du bist als Client in einer aktiven Co-op-Lobby. Nur der Host kann Sektor, Einsatzzeit und den gemeinsamen Start festlegen.";
                     }
-                    else if (isFuelBlock)
+
+                    if (_deployBlockerActionBtn != null)
                     {
-                        _deployBlockerActionBtn.text = "Händler öffnen →";
+                        SetVisible(_deployBlockerActionBtn, false);
+                    }
+                }
+                else
+                {
+                    _deployBlockerBanner.AddToClassList("blocker-banner-info");
+                    if (_deployBlockerTitle != null)
+                    {
+                        _deployBlockerTitle.text = "TRUPP NOCH NICHT BEREIT";
+                    }
+
+                    if (_deployBlockerText != null)
+                    {
+                        _deployBlockerText.text = coopCheck.ReasonMessageDe;
+                    }
+
+                    if (_deployBlockerActionBtn != null)
+                    {
+                        SetVisible(_deployBlockerActionBtn, false);
                     }
                 }
             }
 
             if (_deployStartRaidButton != null)
             {
-                _deployStartRaidButton.SetEnabled(deployCheck.CanDeploy);
-                _deployStartRaidButton.text = deployCheck.CanDeploy ? "EINSATZ STARTEN" : "EINSATZ GESPERRT";
+                if (isCoopClient)
+                {
+                    _deployStartRaidButton.SetEnabled(false);
+                    _deployStartRaidButton.text = "WARTEN AUF HOST";
+                }
+                else if (!deployCheck.CanDeploy)
+                {
+                    _deployStartRaidButton.SetEnabled(false);
+                    _deployStartRaidButton.text = "EINSATZ GESPERRT";
+                }
+                else if (isCoopHost && !coopCheck.CanStart)
+                {
+                    _deployStartRaidButton.SetEnabled(false);
+                    _deployStartRaidButton.text = "TRUPP NICHT BEREIT";
+                }
+                else
+                {
+                    _deployStartRaidButton.SetEnabled(true);
+                    _deployStartRaidButton.text = "EINSATZ STARTEN";
+                }
             }
         }
 

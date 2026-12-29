@@ -98,6 +98,20 @@ namespace ZSE.Game.Runtime
         private string _meleeWeaponId = "melee_crowbar";
         private string _firearmWeaponId = "gun_pistol_9mm";
 
+        private bool _usingDualSlotPose;
+        private byte _activeSlotIndex;
+        private string _slot1WeaponId = string.Empty;
+        private string _slot2WeaponId = string.Empty;
+        private WeaponAttachmentFlags _slot1Attachments;
+        private WeaponAttachmentFlags _slot2Attachments;
+        private string _lastSlot1WeaponId = string.Empty;
+        private string _lastSlot2WeaponId = string.Empty;
+        private WeaponAttachmentFlags _lastSlot1Attachments;
+        private WeaponAttachmentFlags _lastSlot2Attachments;
+        private byte _lastActiveSlotIndex = 255;
+        private bool _isFlashlightOn;
+        private Light _flashlightSpotLight;
+
         private bool _hasAppliedLoadout;
         private bool _lastHasMelee;
         private bool _lastHasFirearm;
@@ -129,6 +143,8 @@ namespace ZSE.Game.Runtime
         public float BleedoutNormalized => _bleedoutPct / 255f;
         public float ReviveNormalized => _revivePct / 255f;
         public byte EquippedWeaponIndex => _weaponIndex;
+        public byte ActiveSlotIndex => _usingDualSlotPose ? _activeSlotIndex : _weaponIndex;
+        public bool IsFlashlightActive => _flashlightSpotLight != null && _flashlightSpotLight.enabled;
         public WeaponAttachmentFlags AttachmentFlags => _attachmentFlags;
         public Animator CharacterAnimator => _animator;
         public bool HasActiveAnimator => _animator != null && _animator.isActiveAndEnabled && _animator.runtimeAnimatorController != null;
@@ -141,6 +157,11 @@ namespace ZSE.Game.Runtime
         public float CurrentLeanNormalized => _smoothedLeanNormalized;
         public float LeftHandIkWeight => _leftHandIkWeight;
         public int RemoteMuzzleVfxCount { get; private set; }
+
+        public bool TryGetMuzzleWorldPose(out Vector3 position, out Vector3 forward)
+        {
+            return TryGetMuzzleWorldPose(out position, out forward, out _, out _);
+        }
 
         public bool TryGetMuzzleWorldPose(out Vector3 position, out Vector3 forward, out Vector3 right, out Vector3 up)
         {
@@ -201,7 +222,8 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(_firearmWeaponId, _attachmentFlags);
+            ResolveActiveFirearmInfo(out string activeGunId, out WeaponAttachmentFlags activeGunMods);
+            CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(activeGunId, activeGunMods);
             _barrelHeat01 = CombatImpactRules.StepBarrelHeat(_barrelHeat01, 0f, 1, profile.HeatPerShot, out _);
 
             ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
@@ -213,8 +235,8 @@ namespace ZSE.Game.Runtime
                     MuzzleForward = muzzleFwd,
                     MuzzleRight = muzzleRight,
                     MuzzleUp = muzzleUp,
-                    WeaponId = _firearmWeaponId,
-                    Attachments = _attachmentFlags,
+                    WeaponId = activeGunId,
+                    Attachments = activeGunMods,
                     PelletCount = Mathf.Max(1, _cachedFirearmPelletCount),
                     IsFirstPerson = false,
                     BarrelHeat01 = _barrelHeat01
@@ -513,6 +535,153 @@ namespace ZSE.Game.Runtime
                 leanNormalized: (sbyte)0);
         }
 
+        public void ApplyReplicatedPose(in CoopPlayerPoseNetData pose)
+        {
+            var replicatedLife = (PlayerLifeState)pose.LifeState;
+            if (pose.IsDead && replicatedLife == PlayerLifeState.Alive)
+            {
+                replicatedLife = PlayerLifeState.Dead;
+            }
+
+            _isFlashlightOn = pose.IsFlashlightOn;
+
+            bool hasDualSlotData =
+                !string.IsNullOrEmpty(pose.Slot1WeaponId) ||
+                !string.IsNullOrEmpty(pose.Slot2WeaponId) ||
+                pose.Slot1AttachmentFlags != 0 ||
+                pose.Slot2AttachmentFlags != 0 ||
+                (!pose.HasMelee && !pose.HasFirearm);
+
+            if (!hasDualSlotData)
+            {
+                _usingDualSlotPose = false;
+                ApplyReplicatedState(
+                    pose.Position,
+                    pose.YawDegrees,
+                    pose.HasMelee,
+                    pose.HasFirearm,
+                    replicatedLife,
+                    pose.BleedoutPct,
+                    pose.RevivePct,
+                    pose.WeaponIndex,
+                    (WeaponAttachmentFlags)pose.AttachmentFlags,
+                    pose.MeleeWeaponId,
+                    pose.FirearmWeaponId,
+                    pose.IsAiming,
+                    pose.ActionEventSeq,
+                    pose.ActionEventKind,
+                    pose.DisplayName,
+                    pose.LeanNormalized);
+                SyncFlashlightState();
+                return;
+            }
+
+            _usingDualSlotPose = true;
+            if (!string.IsNullOrWhiteSpace(pose.DisplayName))
+            {
+                _displayName = pose.DisplayName.Trim();
+            }
+
+            _targetLeanNormalized = replicatedLife == PlayerLifeState.Alive
+                ? PlayerLeanState.DequantizeNetworkValue(pose.LeanNormalized)
+                : 0f;
+
+            bool firstPose = !_hasPose;
+            if (firstPose)
+            {
+                transform.position = pose.Position;
+                transform.rotation = Quaternion.Euler(0f, pose.YawDegrees, 0f);
+                _lastFramePosition = pose.Position;
+                _previousYawDegrees = pose.YawDegrees;
+                _yawVelocity = 0f;
+                _smoothedBankDegrees = 0f;
+                _smoothedSpeed = 0f;
+                _smoothedVerticalSpeed = 0f;
+                _isAirborne = false;
+                _footIkAirborneBlend = 1f;
+                _currentMoveAnimSpeed = 1f;
+                _hasPose = true;
+            }
+
+            PlayerLifeState prevLifeState = _lifeState;
+            _targetPosition = pose.Position;
+            _targetYawDegrees = pose.YawDegrees;
+            _lifeState = replicatedLife;
+            _bleedoutPct = pose.BleedoutPct;
+            _revivePct = pose.RevivePct;
+            _isDead = replicatedLife == PlayerLifeState.Dead;
+            _activeSlotIndex = pose.ActiveSlotIndex <= 2 ? pose.ActiveSlotIndex : (byte)2;
+            _slot1WeaponId = string.IsNullOrWhiteSpace(pose.Slot1WeaponId) ? string.Empty : pose.Slot1WeaponId.Trim();
+            _slot2WeaponId = string.IsNullOrWhiteSpace(pose.Slot2WeaponId) ? string.Empty : pose.Slot2WeaponId.Trim();
+            _slot1Attachments = (WeaponAttachmentFlags)pose.Slot1AttachmentFlags;
+            _slot2Attachments = (WeaponAttachmentFlags)pose.Slot2AttachmentFlags;
+
+            WeaponCatalogConfig wCat = WeaponCatalogConfig.Default();
+            bool s1IsFirearm = !string.IsNullOrEmpty(_slot1WeaponId) && wCat.TryGetWeapon(_slot1WeaponId, out WeaponDefinition d1) && d1.Slot == ActiveWeaponSlot.Firearm;
+            bool s2IsFirearm = !string.IsNullOrEmpty(_slot2WeaponId) && wCat.TryGetWeapon(_slot2WeaponId, out WeaponDefinition d2) && d2.Slot == ActiveWeaponSlot.Firearm;
+            bool hasAnyFirearm = s1IsFirearm || s2IsFirearm;
+            bool hasAnyMelee = (!string.IsNullOrEmpty(_slot1WeaponId) && !s1IsFirearm) || (!string.IsNullOrEmpty(_slot2WeaponId) && !s2IsFirearm);
+            bool activeIsFirearm = (_activeSlotIndex == 0 && s1IsFirearm) || (_activeSlotIndex == 1 && s2IsFirearm);
+
+            _lastHasFirearm = hasAnyFirearm;
+            _lastHasMelee = hasAnyMelee;
+            _weaponIndex = _activeSlotIndex == 2 ? (byte)2 : (activeIsFirearm ? (byte)1 : (byte)0);
+            _firearmWeaponId = activeIsFirearm
+                ? (_activeSlotIndex == 0 ? _slot1WeaponId : _slot2WeaponId)
+                : (s1IsFirearm ? _slot1WeaponId : (s2IsFirearm ? _slot2WeaponId : string.Empty));
+            _attachmentFlags = activeIsFirearm
+                ? (_activeSlotIndex == 0 ? _slot1Attachments : _slot2Attachments)
+                : (s1IsFirearm ? _slot1Attachments : (s2IsFirearm ? _slot2Attachments : WeaponAttachmentFlags.None));
+            _meleeWeaponId = ResolveActiveMeleeWeaponId();
+            _isAiming = replicatedLife == PlayerLifeState.Alive && pose.IsAiming && activeIsFirearm;
+
+            if (replicatedLife != PlayerLifeState.Dead || prevLifeState != PlayerLifeState.Dead)
+            {
+                _deadCorpseElapsed = 0f;
+            }
+
+            bool loadoutDirty = !_hasAppliedLoadout ||
+                                !string.Equals(_lastSlot1WeaponId, _slot1WeaponId, StringComparison.Ordinal) ||
+                                !string.Equals(_lastSlot2WeaponId, _slot2WeaponId, StringComparison.Ordinal) ||
+                                _lastSlot1Attachments != _slot1Attachments ||
+                                _lastSlot2Attachments != _slot2Attachments;
+
+            if (loadoutDirty || _lastActiveSlotIndex != _activeSlotIndex)
+            {
+                _cachedFirearmPelletCount = !string.IsNullOrEmpty(_firearmWeaponId) && wCat.TryGetWeapon(_firearmWeaponId, out WeaponDefinition fDef)
+                    ? Mathf.Max(1, fDef.PelletCount)
+                    : 1;
+            }
+
+            if (_appearanceRig != null && loadoutDirty)
+            {
+                _appearanceRig.ApplyDualSlotWeaponLoadout(
+                    _slot1WeaponId,
+                    _slot1Attachments,
+                    _slot2WeaponId,
+                    _slot2Attachments,
+                    _activeSlotIndex);
+                ZseRenderingLayers.ApplyRendererLayerMask(_visualModelTransform, ZseRenderingLayers.CharacterMask);
+                _hasAppliedLoadout = true;
+                _lastSlot1WeaponId = _slot1WeaponId;
+                _lastSlot2WeaponId = _slot2WeaponId;
+                _lastSlot1Attachments = _slot1Attachments;
+                _lastSlot2Attachments = _slot2Attachments;
+                _lastActiveSlotIndex = _activeSlotIndex;
+                _lastWeaponIndex = _weaponIndex;
+            }
+            else if (_appearanceRig != null && _lastActiveSlotIndex != _activeSlotIndex)
+            {
+                _appearanceRig.SetHeldDualWeaponSlot(_activeSlotIndex);
+                _lastActiveSlotIndex = _activeSlotIndex;
+                _lastWeaponIndex = _weaponIndex;
+            }
+
+            ProcessActionEvent(pose.ActionEventSeq, pose.ActionEventKind, replicatedLife);
+            UpdateLifeStatePose(lifeStateChanged: firstPose || replicatedLife != prevLifeState);
+            SyncFlashlightState();
+        }
+
         public void ApplyReplicatedState(
             Vector3 worldPosition,
             float yawDegrees,
@@ -531,6 +700,7 @@ namespace ZSE.Game.Runtime
             string displayName,
             sbyte leanNormalized)
         {
+            _usingDualSlotPose = false;
             if (!string.IsNullOrWhiteSpace(displayName))
             {
                 _displayName = displayName.Trim();
@@ -565,8 +735,10 @@ namespace ZSE.Game.Runtime
             _revivePct = revivePct;
             _weaponIndex = weaponIndex;
             _attachmentFlags = attachments;
-            _meleeWeaponId = string.IsNullOrWhiteSpace(meleeWeaponId) ? "melee_crowbar" : meleeWeaponId.Trim();
-            _firearmWeaponId = string.IsNullOrWhiteSpace(firearmWeaponId) ? "gun_pistol_9mm" : firearmWeaponId.Trim();
+            _meleeWeaponId = weaponIndex == 2
+                ? string.Empty
+                : (string.IsNullOrWhiteSpace(meleeWeaponId) ? (hasMelee ? "melee_crowbar" : string.Empty) : meleeWeaponId.Trim());
+            _firearmWeaponId = string.IsNullOrWhiteSpace(firearmWeaponId) ? (hasFirearm ? "gun_pistol_9mm" : string.Empty) : firearmWeaponId.Trim();
             _isDead = lifeState == PlayerLifeState.Dead;
             _isAiming = lifeState == PlayerLifeState.Alive && isAiming && _weaponIndex == 1 && hasFirearm;
 
@@ -588,7 +760,7 @@ namespace ZSE.Game.Runtime
 
             if (weaponDirty)
             {
-                _cachedFirearmPelletCount = WeaponCatalogConfig.Default().TryGetWeapon(_firearmWeaponId, out WeaponDefinition fDef)
+                _cachedFirearmPelletCount = !string.IsNullOrEmpty(_firearmWeaponId) && WeaponCatalogConfig.Default().TryGetWeapon(_firearmWeaponId, out WeaponDefinition fDef)
                     ? Mathf.Max(1, fDef.PelletCount)
                     : 1;
             }
@@ -617,60 +789,185 @@ namespace ZSE.Game.Runtime
 
             if (_appearanceRig != null && (_lastWeaponIndex != _weaponIndex || weaponDirty))
             {
-                // Issue #22: Hold EITHER the active Melee weapon (slot 0) OR active Firearm (slot 1) in hand!
-                bool holdFirearm = _weaponIndex == 1 && hasFirearm;
-                bool holdMelee = !holdFirearm && hasMelee;
+                // Unarmed [3] (weaponIndex == 2) stows BOTH weapons on back with empty hands.
+                bool isUnarmed = _weaponIndex == 2;
+                bool holdFirearm = !isUnarmed && _weaponIndex == 1 && hasFirearm;
+                bool holdMelee = !isUnarmed && !holdFirearm && hasMelee;
                 _appearanceRig.SetHeldWeaponSlots(holdMeleeInHand: holdMelee, holdFirearmInHand: holdFirearm);
                 _lastWeaponIndex = _weaponIndex;
             }
 
+            ProcessActionEvent(actionEventSeq, actionEventKind, lifeState);
+            UpdateLifeStatePose(lifeStateChanged: firstPose || lifeState != prevLifeState);
+            SyncFlashlightState();
+        }
+
+        private void ProcessActionEvent(byte actionEventSeq, byte actionEventKind, PlayerLifeState lifeState)
+        {
             if (!_hasActionSeqSeeded)
             {
                 _hasActionSeqSeeded = true;
                 _lastActionEventSeq = actionEventSeq;
+                return;
             }
-            else if (actionEventSeq != _lastActionEventSeq)
+
+            if (actionEventSeq == _lastActionEventSeq)
             {
-                _lastActionEventSeq = actionEventSeq;
-                if (lifeState == PlayerLifeState.Alive)
+                return;
+            }
+
+            _lastActionEventSeq = actionEventSeq;
+            if (lifeState != PlayerLifeState.Alive)
+            {
+                return;
+            }
+
+            if (HasActiveAnimator)
+            {
+                if (actionEventKind == 1 && _hasAnimFireParam)
                 {
-                    if (HasActiveAnimator)
-                    {
-                        if (actionEventKind == 1 && _hasAnimFireParam)
-                        {
-                            _animator.SetTrigger(_hashFire);
-                        }
-                        else if (actionEventKind == 2 && _hasAnimAttackMeleeParam)
-                        {
-                            _animator.SetTrigger(_hashAttackMelee);
-                        }
-                        else if (actionEventKind == 3 && _hasAnimHitParam)
-                        {
-                            _animator.SetTrigger(_hashHit);
-                        }
-                    }
-
-                    // BUG-064: Play distance-attenuated Co-op teammate weapon shots & melee swings
-                    if (actionEventKind == 1)
-                    {
-                        _facialCombatPulseTimer = 0.65f;
-                        if ((Time.unscaledTime - _lastExplicitVfxTime) > 0.06f)
-                        {
-                            PlayRemoteMuzzleVfx(Vector3.zero, hasExplicitImpact: false);
-                        }
-
-                        bool suppressed = (_attachmentFlags & WeaponAttachmentFlags.Suppressor) != 0;
-                        ResolveProceduralAudio()?.PlayWorldFirearmShot(_firearmWeaponId, suppressed, transform.position);
-                    }
-                    else if (actionEventKind == 2)
-                    {
-                        _facialCombatPulseTimer = 0.65f;
-                        ResolveProceduralAudio()?.PlayWorldMeleeSwing(_meleeWeaponId, transform.position);
-                    }
+                    _animator.SetTrigger(_hashFire);
+                }
+                else if (actionEventKind == 2 && _hasAnimAttackMeleeParam)
+                {
+                    _animator.SetTrigger(_hashAttackMelee);
+                }
+                else if (actionEventKind == 3 && _hasAnimHitParam)
+                {
+                    _animator.SetTrigger(_hashHit);
                 }
             }
 
-            UpdateLifeStatePose(lifeStateChanged: firstPose || lifeState != prevLifeState);
+            // BUG-064: Play distance-attenuated Co-op teammate weapon shots & melee swings (never crowbar audio on Unarmed fists!).
+            if (actionEventKind == 1)
+            {
+                _facialCombatPulseTimer = 0.65f;
+                if ((Time.unscaledTime - _lastExplicitVfxTime) > 0.06f)
+                {
+                    PlayRemoteMuzzleVfx(Vector3.zero, hasExplicitImpact: false);
+                }
+
+                ResolveActiveFirearmInfo(out string gunId, out WeaponAttachmentFlags gunMods);
+                bool suppressed = (gunMods & WeaponAttachmentFlags.Suppressor) != 0;
+                ResolveProceduralAudio()?.PlayWorldFirearmShot(gunId, suppressed, transform.position);
+            }
+            else if (actionEventKind == 2)
+            {
+                _facialCombatPulseTimer = 0.65f;
+                bool isUnarmed = _usingDualSlotPose ? _activeSlotIndex == 2 : _weaponIndex == 2;
+                string swingWeaponId = isUnarmed ? string.Empty : ResolveActiveMeleeWeaponId();
+                if (!isUnarmed && !string.IsNullOrEmpty(swingWeaponId))
+                {
+                    ResolveProceduralAudio()?.PlayWorldMeleeSwing(swingWeaponId, transform.position);
+                }
+            }
+        }
+
+        private bool IsHoldingFirearmNow()
+        {
+            if (_usingDualSlotPose)
+            {
+                if (_activeSlotIndex != 0 && _activeSlotIndex != 1)
+                {
+                    return false;
+                }
+
+                string id = _activeSlotIndex == 0 ? _slot1WeaponId : _slot2WeaponId;
+                return !string.IsNullOrEmpty(id) &&
+                       WeaponCatalogConfig.Default().TryGetWeapon(id, out WeaponDefinition def) &&
+                       def.Slot == ActiveWeaponSlot.Firearm;
+            }
+
+            return _weaponIndex == 1 && _lastHasFirearm;
+        }
+
+        private void ResolveActiveFirearmInfo(out string firearmId, out WeaponAttachmentFlags attachments)
+        {
+            if (_usingDualSlotPose)
+            {
+                if (_activeSlotIndex == 0 && !string.IsNullOrEmpty(_slot1WeaponId))
+                {
+                    firearmId = _slot1WeaponId;
+                    attachments = _slot1Attachments;
+                    return;
+                }
+
+                if (_activeSlotIndex == 1 && !string.IsNullOrEmpty(_slot2WeaponId))
+                {
+                    firearmId = _slot2WeaponId;
+                    attachments = _slot2Attachments;
+                    return;
+                }
+            }
+
+            firearmId = _firearmWeaponId;
+            attachments = _attachmentFlags;
+        }
+
+        private string ResolveActiveMeleeWeaponId()
+        {
+            if (_usingDualSlotPose)
+            {
+                if (_activeSlotIndex == 0 || _activeSlotIndex == 1)
+                {
+                    string activeId = _activeSlotIndex == 0 ? _slot1WeaponId : _slot2WeaponId;
+                    if (!string.IsNullOrEmpty(activeId) &&
+                        WeaponCatalogConfig.Default().TryGetWeapon(activeId, out WeaponDefinition def) &&
+                        def.Slot != ActiveWeaponSlot.Firearm)
+                    {
+                        return activeId;
+                    }
+                }
+
+                return string.Empty;
+            }
+
+            return _weaponIndex == 2 ? string.Empty : _meleeWeaponId;
+        }
+
+        private void SyncFlashlightState()
+        {
+            bool shouldEnable = _isFlashlightOn && !_isDead && _lifeState != PlayerLifeState.Dead && _lifeState != PlayerLifeState.Extracted;
+            if (!shouldEnable)
+            {
+                if (_flashlightSpotLight != null && _flashlightSpotLight.enabled)
+                {
+                    _flashlightSpotLight.enabled = false;
+                }
+                return;
+            }
+
+            if (_flashlightSpotLight == null)
+            {
+                var lightGo = new GameObject("RemoteFlashlightSpot");
+                lightGo.transform.SetParent(transform, worldPositionStays: false);
+                lightGo.transform.localPosition = new Vector3(0f, 1.52f, 0.26f);
+                lightGo.transform.localRotation = Quaternion.identity;
+
+                Light spot = lightGo.AddComponent<Light>();
+                spot.type = LightType.Spot;
+                spot.color = new Color(1.0f, 0.96f, 0.86f, 1.0f);
+                spot.intensity = 2.2f;
+                spot.range = 22f;
+                spot.spotAngle = 54f;
+                spot.shadows = LightShadows.None;
+                spot.renderMode = LightRenderMode.ForcePixel;
+                _flashlightSpotLight = spot;
+            }
+
+            if (!_flashlightSpotLight.enabled)
+            {
+                _flashlightSpotLight.enabled = true;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_flashlightSpotLight != null)
+            {
+                _flashlightSpotLight.enabled = false;
+                _flashlightSpotLight = null;
+            }
         }
 
         private void UpdateLifeStatePose(bool lifeStateChanged)
@@ -901,12 +1198,13 @@ namespace ZSE.Game.Runtime
 
         private int ResolveWeaponStance(bool hasFirearm)
         {
-            if (_weaponIndex != 1 || !hasFirearm)
+            if (!IsHoldingFirearmNow())
             {
                 return 0;
             }
 
-            if (WeaponVisualCatalog.Shared.TryGetWeapon(_firearmWeaponId, out WeaponVisualEntry entry))
+            ResolveActiveFirearmInfo(out string activeGunId, out _);
+            if (WeaponVisualCatalog.Shared.TryGetWeapon(activeGunId, out WeaponVisualEntry entry))
             {
                 switch (entry.GripType)
                 {
@@ -924,15 +1222,15 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            if (!string.IsNullOrEmpty(_firearmWeaponId) &&
-                (_firearmWeaponId.IndexOf("smg", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                 _firearmWeaponId.IndexOf("shotgun", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                 _firearmWeaponId.IndexOf("carbine", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                 _firearmWeaponId.IndexOf("rifle", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                 _firearmWeaponId.IndexOf("dmr", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                 _firearmWeaponId.IndexOf("sks", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                 _firearmWeaponId.IndexOf("sniper", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                 _firearmWeaponId.IndexOf("awp", StringComparison.OrdinalIgnoreCase) >= 0))
+            if (!string.IsNullOrEmpty(activeGunId) &&
+                (activeGunId.IndexOf("smg", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 activeGunId.IndexOf("shotgun", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 activeGunId.IndexOf("carbine", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 activeGunId.IndexOf("rifle", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 activeGunId.IndexOf("dmr", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 activeGunId.IndexOf("sks", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 activeGunId.IndexOf("sniper", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 activeGunId.IndexOf("awp", StringComparison.OrdinalIgnoreCase) >= 0))
             {
                 return 2;
             }
@@ -1055,7 +1353,7 @@ namespace ZSE.Game.Runtime
             if (_barrelHeat01 > 0f)
             {
                 _barrelHeat01 = CombatImpactRules.StepBarrelHeat(_barrelHeat01, dt, 0, 0f, out bool emitAfterSmoke);
-                if (emitAfterSmoke && _hasPose && _lifeState == PlayerLifeState.Alive && _weaponIndex == 1 && _lastHasFirearm)
+                if (emitAfterSmoke && _hasPose && _lifeState == PlayerLifeState.Alive && IsHoldingFirearmNow())
                 {
                     _afterSmokeTimer -= dt;
                     if (_afterSmokeTimer <= 0f)
@@ -1664,8 +1962,9 @@ namespace ZSE.Game.Runtime
                 else
                 {
                     WeaponGripType gripType = WeaponGripType.TwoHandRifle;
-                    if (_weaponIndex == 1 && _lastHasFirearm &&
-                        WeaponVisualCatalog.Shared.TryGetWeapon(_firearmWeaponId, out WeaponVisualEntry fEntry))
+                    ResolveActiveFirearmInfo(out string heldGunId, out _);
+                    if (IsHoldingFirearmNow() &&
+                        WeaponVisualCatalog.Shared.TryGetWeapon(heldGunId, out WeaponVisualEntry fEntry))
                     {
                         gripType = fEntry.GripType;
                     }

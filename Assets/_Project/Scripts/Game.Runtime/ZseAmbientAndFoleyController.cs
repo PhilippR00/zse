@@ -583,6 +583,8 @@ namespace ZSE.Game.Runtime
             }
 
             bool isClientActiveInRaid = !_coordinator.IsAuthority &&
+                                        !_coordinator.HasRecordedClientOutcome &&
+                                        !_coordinator.IsSpectating &&
                                         (_coordinator.HasAppliedClientRaidInit || _coordinator.CurrentPhase == GameLoopPhase.InRaid);
             bool inRaid = _coordinator.CurrentPhase == GameLoopPhase.InRaid || isClientActiveInRaid;
             float dt = Time.deltaTime;
@@ -669,11 +671,26 @@ namespace ZSE.Game.Runtime
                 }
 
                 bool isSprinting = _player != null && _player.enabled && _player.IsSprinting;
-                PlayerSurvivalState survival = _coordinator.Survival;
-                bool isUsingItem = survival != null && survival.IsUsingItem;
-                string usingItemId = isUsingItem ? survival.UsingItemId : string.Empty;
-                float useDurationSec = isUsingItem ? survival.UseDurationSeconds : 0f;
-                float useProgress01 = isUsingItem ? survival.UseProgress01 : 0f;
+                bool isUsingItem;
+                string usingItemId;
+                float useDurationSec;
+                float useProgress01;
+                if (_coordinator.IsAuthority)
+                {
+                    PlayerSurvivalState survival = _coordinator.Survival;
+                    isUsingItem = survival != null && survival.IsUsingItem;
+                    usingItemId = isUsingItem ? survival.UsingItemId : string.Empty;
+                    useDurationSec = isUsingItem ? survival.UseDurationSeconds : 0f;
+                    useProgress01 = isUsingItem ? survival.UseProgress01 : 0f;
+                }
+                else
+                {
+                    isUsingItem = _coordinator.TryGetActiveClientItemUseState(
+                        out usingItemId,
+                        out useDurationSec,
+                        out useProgress01,
+                        out _);
+                }
 
                 bool completedThisFrame = _pendingItemUseCompletedThisFrame;
                 _pendingItemUseCompletedThisFrame = false;

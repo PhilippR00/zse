@@ -59,11 +59,47 @@ namespace ZSE.Game.Runtime
         private VisualElement _contractTrackerCard;
         private VisualElement _contractTrackerList;
         private VisualElement _compassStripCard;
+        private VisualElement _compassViewport;
         private VisualElement _compassTape;
         private Label _compassHeadingValue;
         private Label _compassExfilQuiet;
         private Label _compassExfilLoud;
         private readonly Label[] _compassPoiMarkers = new Label[3];
+        private readonly Label[] _compassTeammateMarkers = new Label[3];
+        private readonly bool[] _lastCompassTeammateVisible = new bool[3];
+        private readonly string[] _lastCompassTeammateText = new string[3];
+        private readonly int[] _lastCompassTeammateSlotIdx = new int[3] { -1, -1, -1 };
+        private readonly List<CompassTeammateEntry> _compassTeammateData = new List<CompassTeammateEntry>(3);
+        private Vector3 _compassLocalPlayerPos;
+        private float _compassTeammateYawDeg;
+        private bool _compassTeammatesDirty = true;
+        private int _renderedCompassTeammateMarkerCount;
+
+        private struct CompassTeammateEntry
+        {
+            public int SlotIndex;
+            public string DisplayName;
+            public Vector3 Position;
+            public bool IsDowned;
+        }
+
+        private sealed class SquadRowWidgets
+        {
+            public VisualElement Row;
+            public VisualElement Swatch;
+            public Label NameLabel;
+            public Label DistanceLabel;
+            public Label InfectedBadge;
+            public Label StateBadge;
+            public string LastNameText = string.Empty;
+            public int LastDistanceMeters = int.MinValue;
+            public string LastStateText = string.Empty;
+            public string LastStateClass = string.Empty;
+            public int LastCallsignSlot = -1;
+            public bool LastInfectedVisible;
+            public bool LastDistanceVisible;
+            public bool LastRowVisible;
+        }
         private VisualElement _statusClusterCard;
         private VisualElement _controlsHelpPanel;
         private Label _timeOfDayPill;
@@ -283,8 +319,13 @@ namespace ZSE.Game.Runtime
         private string _reviveTargetName = string.Empty;
         private float _reviveTargetProgress01;
         private readonly List<CoopPlayerPoseNetData> _squadStatuses = new List<CoopPlayerPoseNetData>(4);
+        private readonly SquadRowWidgets[] _squadRowPool = new SquadRowWidgets[4];
+        private bool _squadRowPoolInitialized;
+        private bool _hasSquadLocalPlayerPos;
+        private Vector3 _squadLocalPlayerPos;
         private ulong _squadLocalClientId;
         private string _lastSquadSummary = string.Empty;
+        private readonly List<string> _squadSummaryPartsScratch = new List<string>(4);
         private bool _isSpectating;
         private bool _spectatorIsHost;
         private bool _spectatorHostAbortArmed;
@@ -309,6 +350,7 @@ namespace ZSE.Game.Runtime
         public bool IsContractTrackerCollapsed => !_showContractTracker;
         public int RenderedContractTrackerRowCount => _renderedContractTrackerRowCount;
         public int RenderedCompassPoiMarkerCount => _renderedCompassPoiMarkerCount;
+        public int RenderedCompassTeammateMarkerCount => _renderedCompassTeammateMarkerCount;
         public IReadOnlyList<string> GetVisibleCompassPoiLabels() => _visibleCompassPoiLabels;
         public bool IsControlsHelpVisible => _controlsHelpPanel != null && !_controlsHelpPanel.ClassListContains("hidden");
         public string CurrentSectorLabelText => _raidSectorLabel != null ? _raidSectorLabel.text : string.Empty;
@@ -962,11 +1004,65 @@ namespace ZSE.Game.Runtime
 
         public void SetSquadStatusList(IReadOnlyList<CoopPlayerPoseNetData> squadPoses, ulong localClientId)
         {
-            _squadStatuses.Clear();
-            _squadLocalClientId = localClientId;
+            SetSquadStatusListInternal(squadPoses, localClientId, hasLocalPos: false, localPlayerPos: Vector3.zero);
+        }
+
+        public void SetSquadStatusList(IReadOnlyList<CoopPlayerPoseNetData> squadPoses, ulong localClientId, Vector3 localPlayerPos)
+        {
+            SetSquadStatusListInternal(squadPoses, localClientId, hasLocalPos: true, localPlayerPos: localPlayerPos);
+        }
+
+        private void SetSquadStatusListInternal(
+            IReadOnlyList<CoopPlayerPoseNetData> squadPoses,
+            ulong localClientId,
+            bool hasLocalPos,
+            Vector3 localPlayerPos)
+        {
+            bool changed = _squadLocalClientId != localClientId ||
+                           _hasSquadLocalPlayerPos != hasLocalPos ||
+                           (hasLocalPos && (_squadLocalPlayerPos - localPlayerPos).sqrMagnitude >= 0.25f);
+
+            int incomingCount = 0;
             if (squadPoses != null)
             {
-                for (int i = 0; i < squadPoses.Count && i < 4; i++)
+                for (int i = 0; i < squadPoses.Count && incomingCount < 4; i++)
+                {
+                    if (!squadPoses[i].Occupied)
+                    {
+                        continue;
+                    }
+
+                    if (!changed && incomingCount < _squadStatuses.Count)
+                    {
+                        CoopPlayerPoseNetData prev = _squadStatuses[incomingCount];
+                        CoopPlayerPoseNetData next = squadPoses[i];
+                        if (!prev.Equals(next))
+                        {
+                            changed = true;
+                        }
+                    }
+
+                    incomingCount++;
+                }
+            }
+
+            if (incomingCount != _squadStatuses.Count)
+            {
+                changed = true;
+            }
+
+            if (!changed)
+            {
+                return;
+            }
+
+            _squadStatuses.Clear();
+            _squadLocalClientId = localClientId;
+            _hasSquadLocalPlayerPos = hasLocalPos;
+            _squadLocalPlayerPos = localPlayerPos;
+            if (squadPoses != null)
+            {
+                for (int i = 0; i < squadPoses.Count && _squadStatuses.Count < 4; i++)
                 {
                     if (squadPoses[i].Occupied)
                     {
@@ -975,7 +1071,77 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            RequestRender();
+            if (Root != null && Root.panel != null && _visible)
+            {
+                RenderSquadStatusPooled();
+            }
+            else
+            {
+                RequestRender();
+            }
+        }
+
+        public void SetCompassTeammateMarkers(
+            IReadOnlyList<CoopPlayerPoseNetData> poses,
+            ulong localClientId,
+            Vector3 localPlayerPos,
+            float cameraYawDegrees)
+        {
+            float wrappedYaw = NormalizeAngle360(cameraYawDegrees);
+            bool changed = Mathf.Abs(Mathf.DeltaAngle(_compassTeammateYawDeg, wrappedYaw)) >= 0.2f ||
+                           (_compassLocalPlayerPos - localPlayerPos).sqrMagnitude >= 0.25f;
+
+            _compassTeammateData.Clear();
+            if (poses != null)
+            {
+                int slotIdx = 0;
+                for (int i = 0; i < poses.Count && _compassTeammateData.Count < 3; i++)
+                {
+                    CoopPlayerPoseNetData member = poses[i];
+                    if (!member.Occupied)
+                    {
+                        slotIdx++;
+                        continue;
+                    }
+
+                    var life = (PlayerLifeState)member.LifeState;
+                    if (member.IsDead && life == PlayerLifeState.Alive)
+                    {
+                        life = PlayerLifeState.Dead;
+                    }
+
+                    if (member.ClientId != localClientId &&
+                        life != PlayerLifeState.Dead &&
+                        life != PlayerLifeState.Extracted)
+                    {
+                        _compassTeammateData.Add(new CompassTeammateEntry
+                        {
+                            SlotIndex = slotIdx,
+                            DisplayName = member.DisplayName ?? string.Empty,
+                            Position = member.Position,
+                            IsDowned = life == PlayerLifeState.Downed
+                        });
+                    }
+
+                    slotIdx++;
+                }
+            }
+
+            _compassLocalPlayerPos = localPlayerPos;
+            _compassTeammateYawDeg = wrappedYaw;
+            _compassTeammatesDirty = true;
+
+            if (_compassStripCard != null && _showCompassStrip && _visible)
+            {
+                if (changed || _compassTeammateData.Count > 0 || _renderedCompassTeammateMarkerCount > 0)
+                {
+                    UpdateCompassTeammateMarkers();
+                }
+            }
+            else if (!_showCompassStrip)
+            {
+                HideAllCompassTeammateMarkers();
+            }
         }
 
         public void SetSpectatorStatus(
@@ -1185,6 +1351,7 @@ namespace ZSE.Game.Runtime
             _contractTrackerList = Root.Q("contract-tracker-list");
 
             _compassStripCard = Root.Q("compass-strip-card");
+            _compassViewport = Root.Q("compass-viewport");
             _compassTape = Root.Q("compass-tape");
             _compassHeadingValue = Root.Q<Label>("compass-heading-value");
             _compassExfilQuiet = Root.Q<Label>("compass-exfil-quiet");
@@ -1194,6 +1361,7 @@ namespace ZSE.Game.Runtime
                 _compassPoiMarkers[i] = Root.Q<Label>(string.Format(CultureInfo.InvariantCulture, "compass-poi-marker-{0}", i));
                 _lastCompassPoiVisible[i] = false;
             }
+            BuildCompassTeammateMarkerPool();
             BuildCompassTape();
 
             _statusClusterCard = Root.Q("status-cluster-card");
@@ -1320,6 +1488,12 @@ namespace ZSE.Game.Runtime
             _revivePctValue = Root.Q<Label>("revive-pct-value");
             _squadStatusCard = Root.Q("squad-status-card");
             _squadStatusList = Root.Q("squad-status-list");
+            _squadRowPoolInitialized = false;
+            for (int i = 0; i < _squadRowPool.Length; i++)
+            {
+                _squadRowPool[i] = null;
+            }
+            EnsureSquadRowPool();
             _spectatorCard = Root.Q("spectator-card");
             _spectatorLifeStatePill = Root.Q<Label>("spectator-lifestate-pill");
             _spectatorTargetName = Root.Q<Label>("spectator-target-name");
@@ -1518,6 +1692,11 @@ namespace ZSE.Game.Runtime
             UpdateCompassExfilMarker(_compassExfilQuiet, _quietExfilAngleDeg, ref _lastQuietExfilVisible);
             UpdateCompassExfilMarker(_compassExfilLoud, _loudExfilAngleDeg, ref _lastLoudExfilVisible);
             UpdateCompassPoiMarkers();
+            if (_compassTeammatesDirty || _compassTeammateData.Count > 0)
+            {
+                _compassTeammateYawDeg = _compassYawDeg;
+                UpdateCompassTeammateMarkers();
+            }
         }
 
         private void UpdateCompassPoiMarkers()
@@ -1594,6 +1773,129 @@ namespace ZSE.Game.Runtime
             _renderedCompassPoiMarkerCount = visibleCount;
         }
 
+        private void BuildCompassTeammateMarkerPool()
+        {
+            for (int i = 0; i < _compassTeammateMarkers.Length; i++)
+            {
+                _compassTeammateMarkers[i] = null;
+                _lastCompassTeammateVisible[i] = false;
+                _lastCompassTeammateText[i] = string.Empty;
+                _lastCompassTeammateSlotIdx[i] = -1;
+            }
+
+            if (_compassViewport == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _compassTeammateMarkers.Length; i++)
+            {
+                var marker = new Label(string.Empty);
+                marker.name = string.Format(CultureInfo.InvariantCulture, "compass-teammate-marker-{0}", i);
+                marker.AddToClassList("compass-poi-marker");
+                marker.AddToClassList("hidden");
+                marker.pickingMode = PickingMode.Ignore;
+                marker.style.top = 1;
+                marker.style.fontSize = 9;
+                marker.style.borderTopWidth = 1;
+                marker.style.borderBottomWidth = 1;
+                marker.style.borderLeftWidth = 1;
+                marker.style.borderRightWidth = 1;
+                _compassViewport.Add(marker);
+                _compassTeammateMarkers[i] = marker;
+            }
+
+            _compassTeammatesDirty = true;
+        }
+
+        private void UpdateCompassTeammateMarkers()
+        {
+            int visibleCount = 0;
+            for (int i = 0; i < _compassTeammateMarkers.Length; i++)
+            {
+                Label marker = _compassTeammateMarkers[i];
+                if (marker == null)
+                {
+                    continue;
+                }
+
+                if (i >= _compassTeammateData.Count)
+                {
+                    if (_lastCompassTeammateVisible[i])
+                    {
+                        _lastCompassTeammateVisible[i] = false;
+                        SetVisible(marker, false);
+                    }
+                    continue;
+                }
+
+                CompassTeammateEntry data = _compassTeammateData[i];
+                if (_lastCompassTeammateSlotIdx[i] != data.SlotIndex)
+                {
+                    _lastCompassTeammateSlotIdx[i] = data.SlotIndex;
+                    Color accent = CoopPlayerCallsignPalette.GetPresetForSlot(data.SlotIndex).PatchAccentColor;
+                    marker.style.color = accent;
+                    marker.style.borderTopColor = accent;
+                    marker.style.borderBottomColor = accent;
+                    marker.style.borderLeftColor = accent;
+                    marker.style.borderRightColor = accent;
+                }
+
+                float dx = data.Position.x - _compassLocalPlayerPos.x;
+                float dz = data.Position.z - _compassLocalPlayerPos.z;
+                float distMeters = Mathf.Sqrt((dx * dx) + (dz * dz));
+                float bearingDeg = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg;
+
+                string shortName = string.IsNullOrWhiteSpace(data.DisplayName) ? "TRUPP" : data.DisplayName.Trim();
+                if (shortName.Length > 8)
+                {
+                    shortName = shortName.Substring(0, 7) + "…";
+                }
+
+                string prefix = data.IsDowned ? "✚" : "●";
+                string text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} {1} {2}m",
+                    prefix,
+                    shortName.ToUpperInvariant(),
+                    Mathf.RoundToInt(distMeters));
+                if (!string.Equals(_lastCompassTeammateText[i], text, StringComparison.Ordinal))
+                {
+                    _lastCompassTeammateText[i] = text;
+                    marker.text = text;
+                }
+
+                if (!_lastCompassTeammateVisible[i])
+                {
+                    _lastCompassTeammateVisible[i] = true;
+                    SetVisible(marker, true);
+                }
+
+                float delta = Mathf.DeltaAngle(_compassTeammateYawDeg, bearingDeg);
+                float estWidth = Mathf.Clamp((text.Length * 5.6f) + 10f, 34f, 118f);
+                float rawCenter = CompassHalfViewportPx + (delta * CompassPxPerDegree);
+                float left = Mathf.Clamp(rawCenter - (estWidth * 0.5f), 2f, CompassViewportWidthPx - estWidth - 2f);
+                marker.style.left = left;
+                visibleCount++;
+            }
+
+            _renderedCompassTeammateMarkerCount = visibleCount;
+            _compassTeammatesDirty = false;
+        }
+
+        private void HideAllCompassTeammateMarkers()
+        {
+            _renderedCompassTeammateMarkerCount = 0;
+            for (int i = 0; i < _compassTeammateMarkers.Length; i++)
+            {
+                if (_compassTeammateMarkers[i] != null && _lastCompassTeammateVisible[i])
+                {
+                    _lastCompassTeammateVisible[i] = false;
+                    SetVisible(_compassTeammateMarkers[i], false);
+                }
+            }
+        }
+
         private void HideAllCompassPoiMarkers()
         {
             _visibleCompassPoiLabels.Clear();
@@ -1606,6 +1908,8 @@ namespace ZSE.Game.Runtime
                     SetVisible(_compassPoiMarkers[i], false);
                 }
             }
+
+            HideAllCompassTeammateMarkers();
         }
 
         private void RenderContractTracker()
@@ -2483,69 +2787,249 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            RenderSquadStatusPooled();
+        }
+
+        private void EnsureSquadRowPool()
+        {
+            if (_squadRowPoolInitialized || _squadStatusList == null)
+            {
+                return;
+            }
+
+            _squadRowPoolInitialized = true;
+            _squadStatusList.Clear();
+
+            for (int i = 0; i < _squadRowPool.Length; i++)
+            {
+                var row = new VisualElement();
+                row.AddToClassList("squad-member-row");
+                row.AddToClassList("hidden");
+                row.pickingMode = PickingMode.Ignore;
+
+                var leftGroup = new VisualElement();
+                leftGroup.style.flexDirection = FlexDirection.Row;
+                leftGroup.style.alignItems = Align.Center;
+                leftGroup.style.marginRight = 8;
+                leftGroup.pickingMode = PickingMode.Ignore;
+
+                var swatch = new VisualElement();
+                swatch.name = "squad-callsign-swatch-" + i.ToString(CultureInfo.InvariantCulture);
+                swatch.style.width = 7;
+                swatch.style.height = 7;
+                swatch.style.borderTopLeftRadius = 2;
+                swatch.style.borderTopRightRadius = 2;
+                swatch.style.borderBottomLeftRadius = 2;
+                swatch.style.borderBottomRightRadius = 2;
+                swatch.style.marginRight = 6;
+                swatch.pickingMode = PickingMode.Ignore;
+
+                var nameLbl = new Label(string.Empty);
+                nameLbl.AddToClassList("squad-member-name");
+                nameLbl.style.marginRight = 6;
+                nameLbl.pickingMode = PickingMode.Ignore;
+
+                var distLbl = new Label(string.Empty);
+                distLbl.AddToClassList("hidden");
+                distLbl.style.fontSize = 9;
+                distLbl.style.color = new Color(0.68f, 0.74f, 0.80f, 1.0f);
+                distLbl.pickingMode = PickingMode.Ignore;
+
+                leftGroup.Add(swatch);
+                leftGroup.Add(nameLbl);
+                leftGroup.Add(distLbl);
+
+                var rightGroup = new VisualElement();
+                rightGroup.style.flexDirection = FlexDirection.Row;
+                rightGroup.style.alignItems = Align.Center;
+                rightGroup.pickingMode = PickingMode.Ignore;
+
+                var infectedLbl = new Label("INFIZIERT");
+                infectedLbl.AddToClassList("squad-member-state");
+                infectedLbl.AddToClassList("squad-state-downed");
+                infectedLbl.AddToClassList("hidden");
+                infectedLbl.style.marginRight = 4;
+                infectedLbl.pickingMode = PickingMode.Ignore;
+
+                var stateLbl = new Label(string.Empty);
+                stateLbl.AddToClassList("squad-member-state");
+                stateLbl.pickingMode = PickingMode.Ignore;
+
+                rightGroup.Add(infectedLbl);
+                rightGroup.Add(stateLbl);
+
+                row.Add(leftGroup);
+                row.Add(rightGroup);
+                _squadStatusList.Add(row);
+
+                _squadRowPool[i] = new SquadRowWidgets
+                {
+                    Row = row,
+                    Swatch = swatch,
+                    NameLabel = nameLbl,
+                    DistanceLabel = distLbl,
+                    InfectedBadge = infectedLbl,
+                    StateBadge = stateLbl
+                };
+            }
+        }
+
+        private void RenderSquadStatusPooled()
+        {
             bool showSquad = _squadStatuses.Count > 1;
             SetVisible(_squadStatusCard, showSquad);
-            if (showSquad && _squadStatusList != null)
+            if (!showSquad || _squadStatusList == null)
             {
-                _squadStatusList.Clear();
-                var summaryParts = new List<string>(_squadStatuses.Count);
-                for (int i = 0; i < _squadStatuses.Count; i++)
+                _lastSquadSummary = string.Empty;
+                if (_squadRowPoolInitialized)
                 {
-                    CoopPlayerPoseNetData member = _squadStatuses[i];
-                    var row = new VisualElement();
-                    row.AddToClassList("squad-member-row");
-
-                    string labelName = member.ClientId == _squadLocalClientId
-                        ? $"{member.DisplayName} (DU)"
-                        : member.DisplayName;
-                    var nameLbl = new Label(labelName);
-                    nameLbl.AddToClassList("squad-member-name");
-
-                    var state = (PlayerLifeState)member.LifeState;
-                    if (member.IsDead && state == PlayerLifeState.Alive)
+                    for (int i = 0; i < _squadRowPool.Length; i++)
                     {
-                        state = PlayerLifeState.Dead;
+                        SquadRowWidgets w = _squadRowPool[i];
+                        if (w != null && w.LastRowVisible)
+                        {
+                            w.LastRowVisible = false;
+                            SetVisible(w.Row, false);
+                        }
                     }
+                }
+                return;
+            }
 
-                    string badgeText;
-                    string badgeClass;
-                    switch (state)
+            EnsureSquadRowPool();
+            _squadSummaryPartsScratch.Clear();
+
+            for (int i = 0; i < _squadRowPool.Length; i++)
+            {
+                SquadRowWidgets w = _squadRowPool[i];
+                if (w == null)
+                {
+                    continue;
+                }
+
+                if (i >= _squadStatuses.Count)
+                {
+                    if (w.LastRowVisible)
                     {
-                        case PlayerLifeState.Downed:
-                            badgeText = "DOWNED";
-                            badgeClass = "squad-state-downed";
-                            break;
-                        case PlayerLifeState.Dead:
-                            badgeText = "TOT";
-                            badgeClass = "squad-state-dead";
-                            break;
-                        case PlayerLifeState.Extracted:
-                            badgeText = "EXFIL";
+                        w.LastRowVisible = false;
+                        SetVisible(w.Row, false);
+                    }
+                    continue;
+                }
+
+                if (!w.LastRowVisible)
+                {
+                    w.LastRowVisible = true;
+                    SetVisible(w.Row, true);
+                }
+
+                CoopPlayerPoseNetData member = _squadStatuses[i];
+                if (w.LastCallsignSlot != i)
+                {
+                    w.LastCallsignSlot = i;
+                    w.Swatch.style.backgroundColor = CoopPlayerCallsignPalette.GetPresetForSlot(i).PatchAccentColor;
+                }
+
+                bool isLocal = member.ClientId == _squadLocalClientId;
+                string labelName = isLocal
+                    ? $"{member.DisplayName} (DU)"
+                    : member.DisplayName;
+                if (!string.Equals(w.LastNameText, labelName, StringComparison.Ordinal))
+                {
+                    w.LastNameText = labelName;
+                    w.NameLabel.text = labelName;
+                }
+
+                var state = (PlayerLifeState)member.LifeState;
+                if (member.IsDead && state == PlayerLifeState.Alive)
+                {
+                    state = PlayerLifeState.Dead;
+                }
+
+                bool showDist = _hasSquadLocalPlayerPos && !isLocal && state != PlayerLifeState.Extracted;
+                if (showDist != w.LastDistanceVisible)
+                {
+                    w.LastDistanceVisible = showDist;
+                    SetVisible(w.DistanceLabel, showDist);
+                }
+
+                if (showDist)
+                {
+                    float dx = member.Position.x - _squadLocalPlayerPos.x;
+                    float dz = member.Position.z - _squadLocalPlayerPos.z;
+                    int distMeters = Mathf.RoundToInt(Mathf.Sqrt((dx * dx) + (dz * dz)));
+                    if (distMeters != w.LastDistanceMeters)
+                    {
+                        w.LastDistanceMeters = distMeters;
+                        w.DistanceLabel.text = string.Format(CultureInfo.InvariantCulture, "{0} m", distMeters);
+                    }
+                }
+
+                bool showInfected = member.IsInfected && state != PlayerLifeState.Dead && state != PlayerLifeState.Extracted;
+                if (showInfected != w.LastInfectedVisible)
+                {
+                    w.LastInfectedVisible = showInfected;
+                    SetVisible(w.InfectedBadge, showInfected);
+                }
+
+                string badgeText;
+                string badgeClass;
+                switch (state)
+                {
+                    case PlayerLifeState.Downed:
+                        badgeText = "DOWNED";
+                        badgeClass = "squad-state-downed";
+                        break;
+                    case PlayerLifeState.Dead:
+                        badgeText = "TOT";
+                        badgeClass = "squad-state-dead";
+                        break;
+                    case PlayerLifeState.Extracted:
+                        badgeText = "EXFIL";
+                        badgeClass = "squad-state-exfil";
+                        break;
+                    default:
+                        if (member.IsExtracting)
+                        {
+                            badgeText = "EXTRAHIERT...";
                             badgeClass = "squad-state-exfil";
-                            break;
-                        default:
+                        }
+                        else
+                        {
                             int maxHp = member.MaxHp > 0 ? member.MaxHp : 100;
                             badgeText = string.Format(CultureInfo.InvariantCulture, "{0}/{1} HP", Math.Max(0, member.Hp), maxHp);
                             badgeClass = "squad-state-alive";
-                            break;
-                    }
-
-                    var badgeLbl = new Label(badgeText);
-                    badgeLbl.AddToClassList("squad-member-state");
-                    badgeLbl.AddToClassList(badgeClass);
-
-                    row.Add(nameLbl);
-                    row.Add(badgeLbl);
-                    _squadStatusList.Add(row);
-                    summaryParts.Add($"{labelName}:{badgeText}");
+                        }
+                        break;
                 }
 
-                _lastSquadSummary = string.Join(" | ", summaryParts);
+                if (!string.Equals(w.LastStateText, badgeText, StringComparison.Ordinal))
+                {
+                    w.LastStateText = badgeText;
+                    w.StateBadge.text = badgeText;
+                }
+
+                if (!string.Equals(w.LastStateClass, badgeClass, StringComparison.Ordinal))
+                {
+                    if (!string.IsNullOrEmpty(w.LastStateClass))
+                    {
+                        w.StateBadge.RemoveFromClassList(w.LastStateClass);
+                    }
+                    w.LastStateClass = badgeClass;
+                    w.StateBadge.AddToClassList(badgeClass);
+                }
+
+                if (showInfected)
+                {
+                    _squadSummaryPartsScratch.Add($"{labelName}:{badgeText} [INFIZIERT]");
+                }
+                else
+                {
+                    _squadSummaryPartsScratch.Add($"{labelName}:{badgeText}");
+                }
             }
-            else if (!showSquad)
-            {
-                _lastSquadSummary = string.Empty;
-            }
+
+            _lastSquadSummary = string.Join(" | ", _squadSummaryPartsScratch);
         }
 
         private void RenderCrosshairFeedback()

@@ -767,7 +767,17 @@ namespace ZSE.Tests.PlayMode
             ThirdPersonCapsuleController player = Object.FindAnyObjectByType<ThirdPersonCapsuleController>();
             PlayerCombatBridge combat = Object.FindAnyObjectByType<PlayerCombatBridge>();
             ZombieEnemyController zombieTemplate = Object.FindAnyObjectByType<ZombieEnemyController>(FindObjectsInactive.Include);
-            RaiderEnemyController raiderTemplate = Object.FindAnyObjectByType<RaiderEnemyController>(FindObjectsInactive.Include);
+            RaiderEnemyController[] allRaiders = Object.FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
+            RaiderEnemyController raiderTemplate = null;
+            for (int ri = 0; ri < allRaiders.Length; ri++)
+            {
+                if (allRaiders[ri] != null && allRaiders[ri].ActiveRole != RaiderRole.Leader)
+                {
+                    raiderTemplate = allRaiders[ri];
+                    break;
+                }
+            }
+            if (raiderTemplate == null && allRaiders.Length > 0) raiderTemplate = allRaiders[0];
             Assert.That(player, Is.Not.Null);
             Assert.That(combat, Is.Not.Null);
             Assert.That(zombieTemplate, Is.Not.Null);
@@ -882,7 +892,17 @@ namespace ZSE.Tests.PlayMode
             ThirdPersonCapsuleController player = Object.FindAnyObjectByType<ThirdPersonCapsuleController>();
             PlayerCombatBridge combat = Object.FindAnyObjectByType<PlayerCombatBridge>();
             ZombieEnemyController zombieTemplate = Object.FindAnyObjectByType<ZombieEnemyController>(FindObjectsInactive.Include);
-            RaiderEnemyController raiderTemplate = Object.FindAnyObjectByType<RaiderEnemyController>(FindObjectsInactive.Include);
+            RaiderEnemyController[] allRaiders = Object.FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
+            RaiderEnemyController raiderTemplate = null;
+            for (int ri = 0; ri < allRaiders.Length; ri++)
+            {
+                if (allRaiders[ri] != null && allRaiders[ri].ActiveRole != RaiderRole.Leader)
+                {
+                    raiderTemplate = allRaiders[ri];
+                    break;
+                }
+            }
+            if (raiderTemplate == null && allRaiders.Length > 0) raiderTemplate = allRaiders[0];
             Assert.That(player, Is.Not.Null);
             Assert.That(combat, Is.Not.Null);
             Assert.That(zombieTemplate, Is.Not.Null);
@@ -1005,7 +1025,17 @@ namespace ZSE.Tests.PlayMode
 
             RaidGameCoordinator coordinator = Object.FindAnyObjectByType<RaidGameCoordinator>();
             ZombieEnemyController zombieTemplate = Object.FindAnyObjectByType<ZombieEnemyController>(FindObjectsInactive.Include);
-            RaiderEnemyController raiderTemplate = Object.FindAnyObjectByType<RaiderEnemyController>(FindObjectsInactive.Include);
+            RaiderEnemyController[] allRaiders = Object.FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
+            RaiderEnemyController raiderTemplate = null;
+            for (int ri = 0; ri < allRaiders.Length; ri++)
+            {
+                if (allRaiders[ri] != null && allRaiders[ri].ActiveRole != RaiderRole.Leader)
+                {
+                    raiderTemplate = allRaiders[ri];
+                    break;
+                }
+            }
+            if (raiderTemplate == null && allRaiders.Length > 0) raiderTemplate = allRaiders[0];
             Assert.That(coordinator, Is.Not.Null);
             Assert.That(coordinator.IsAuthority, Is.True);
             Assert.That(zombieTemplate, Is.Not.Null);
@@ -1048,6 +1078,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(CombatHitZoneResolver.ClassifyTargetHit(r, rBodyCol, r.WorldPosition + up * 1.40f, eyeOrigin, fwd, isMelee: true), Is.EqualTo(CombatHitZone.Body));
 
             // 2) Client melee surface reach (pivot 1.98m > knife 1.85m, capsule skin <= 1.70m) hits!
+            coordinator.ApplyClientWeaponSwitchOnHost(remoteClientId, 0);
             int hpBefore = z.State.CurrentHp;
             coordinator.ApplyClientAttackOnHost(remoteClientId, eyeOrigin, fwd, weaponIndex: 0);
             Assert.That(z.State.CurrentHp, Is.LessThan(hpBefore), "Client melee must hit zombie whose collider surface is inside knife range.");
@@ -1118,6 +1149,7 @@ namespace ZSE.Tests.PlayMode
             while (coordinator.CurrentRaidElapsedSeconds - t0 < 0.45 && Time.realtimeSinceStartup < deadline) yield return null;
 
             int rHpBefore = r.State.CurrentHp;
+            coordinator.ApplyClientWeaponSwitchOnHost(remoteClientId, 1);
             Vector3 rShoulder = r.WorldPosition + (up * 1.12f) + (right * 0.18f);
             coordinator.ApplyClientAttackOnHost(remoteClientId, rOrigin, (rShoulder - rOrigin).normalized, weaponIndex: 1);
             Assert.That(rHpBefore - r.State.CurrentHp, Is.EqualTo(expectedBody), "Client shoulder shot must deal Body damage (not Headshot).");

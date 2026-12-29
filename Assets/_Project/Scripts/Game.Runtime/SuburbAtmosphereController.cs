@@ -434,10 +434,7 @@ namespace ZSE.Game.Runtime
             // Loud exfil red emergency alarm strobe (dramatic when extracting!)
             if (_loudExfilAlarmLight != null)
             {
-                bool alarmActive = _coordinator != null && _coordinator.Extraction != null &&
-                                   _coordinator.Extraction.IsExtracting &&
-                                   _coordinator.Extraction.ActiveZone != null &&
-                                   _coordinator.Extraction.ActiveZone.EmitsAlarmNoise;
+                bool alarmActive = _coordinator != null && _coordinator.IsAnySquadMemberExtractingLoud;
                 float speed = alarmActive ? 14.0f : 2.2f;
                 float wave = 0.5f + 0.5f * Mathf.Sin(_flickerClock * speed);
                 _loudExfilAlarmLight.intensity = alarmActive
@@ -454,11 +451,56 @@ namespace ZSE.Game.Runtime
             }
 
             bool inRaid = _coordinator.CurrentPhase == GameLoopPhase.InRaid;
-            bool infected = inRaid && _coordinator.Infection != null && _coordinator.Infection.IsInfected;
-            bool critical = infected && _coordinator.Infection.Stage == InfectionStage.InfectedCritical;
-            float hpPct = (inRaid && _coordinator.CombatBridge != null && _coordinator.CombatBridge.CombatState != null && _coordinator.CombatBridge.CombatState.MaxHp > 0)
-                ? (float)_coordinator.CombatBridge.CombatState.CurrentHp / _coordinator.CombatBridge.CombatState.MaxHp
-                : 1f;
+            bool infected = false;
+            bool critical = false;
+            float hpPct = 1f;
+
+            if (inRaid)
+            {
+                if (_coordinator.IsAuthority)
+                {
+                    infected = _coordinator.Infection != null && _coordinator.Infection.IsInfected;
+                    critical = infected && _coordinator.Infection.Stage == InfectionStage.InfectedCritical;
+                    if (_coordinator.CombatBridge != null && _coordinator.CombatBridge.CombatState != null)
+                    {
+                        int effectiveMaxHp = _coordinator.CombatBridge.CombatState.EffectiveMaxHp > 0
+                            ? _coordinator.CombatBridge.CombatState.EffectiveMaxHp
+                            : _coordinator.CombatBridge.CombatState.MaxHp;
+                        if (effectiveMaxHp > 0)
+                        {
+                            hpPct = (float)_coordinator.CombatBridge.CombatState.CurrentHp / effectiveMaxHp;
+                        }
+                    }
+                }
+                else
+                {
+                    bool hasSnap = _coordinator.TryGetLocalClientInfectionSnapshot(
+                        out bool clientInfected,
+                        out float clientInfectionSec,
+                        out float clientEffectiveMaxHp);
+                    if (hasSnap)
+                    {
+                        infected = clientInfected;
+                        float criticalThreshold = _coordinator.Infection != null && _coordinator.Infection.Config != null
+                            ? (float)_coordinator.Infection.Config.CriticalStageThresholdSeconds
+                            : 120f;
+                        critical = infected && clientInfectionSec <= criticalThreshold;
+                    }
+
+                    if (_coordinator.CombatBridge != null && _coordinator.CombatBridge.CombatState != null)
+                    {
+                        float maxHp = clientEffectiveMaxHp > 0f
+                            ? clientEffectiveMaxHp
+                            : (_coordinator.CombatBridge.CombatState.EffectiveMaxHp > 0
+                                ? _coordinator.CombatBridge.CombatState.EffectiveMaxHp
+                                : _coordinator.CombatBridge.CombatState.MaxHp);
+                        if (maxHp > 0f)
+                        {
+                            hpPct = _coordinator.CombatBridge.CombatState.CurrentHp / maxHp;
+                        }
+                    }
+                }
+            }
 
             float baseVignette = (_state != null && _state.IsNight) ? 0.34f : 0.24f;
             Color targetColor = ZseArtPalette.CoolShadowBase;

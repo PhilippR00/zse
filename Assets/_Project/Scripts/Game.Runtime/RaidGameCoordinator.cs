@@ -84,10 +84,30 @@ namespace ZSE.Game.Runtime
         private RaidOutcome _hostPendingFinishDeathOutcome = RaidOutcome.Died;
         private bool _hostPendingFinishRecorded;
         private bool _clientOutcomeRecorded;
+        private bool _clientOutcomeCameraPoseApplied;
         private bool _clientViewingSpectatorInsteadOfSummary;
         private bool _isHoldingRevive;
         private ulong _reviveTargetClientId = CoopRaidParticipantState.NoReviverClientId;
         private float _clientReviveSendCooldown;
+        private float _clientMoveSlowRemainingSeconds;
+        private float _clientMoveSlowMultiplier = 1.0f;
+        private struct ActiveClientItemUseMeta
+        {
+            public ulong ClientId;
+            public string ItemId;
+            public string InstanceId;
+            public bool FromSecure;
+            public int TotalCountBefore;
+        }
+        private struct ClientSpreadBloomState
+        {
+            public float BloomDegrees;
+            public float LastShotServerTime;
+        }
+        private readonly List<ActiveClientItemUseMeta> _itemUseTickBuffer = new List<ActiveClientItemUseMeta>(4);
+        private readonly List<string> _completedItemUseFeedbackBuffer = new List<string>(4);
+        private readonly Dictionary<ulong, ClientSpreadBloomState> _clientSpreadBloomByClientId = new Dictionary<ulong, ClientSpreadBloomState>(4);
+        private readonly List<CoopSquadContractEventNetData> _pendingRemoteContractEvents = new List<CoopSquadContractEventNetData>(8);
         private PlayerProgressionModifiers _activeProgressionModifiers = PlayerProgressionModifiers.Identity;
         private RaidContractTracker _contractTracker;
         private readonly HashSet<string> _visitedPoiIdsThisRaid = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -154,6 +174,156 @@ namespace ZSE.Game.Runtime
         public bool HasValidHostSquadSpawn { get; private set; }
         public bool HasAppliedClientRaidInit { get; private set; }
         public bool ClientOutcomeRecorded => _clientOutcomeRecorded;
+        public bool HasRecordedClientOutcome => _clientOutcomeRecorded;
+        public bool IsHostActiveInWorld =>
+            IsAuthority &&
+            _session != null &&
+            _session.Phase == GameLoopPhase.InRaid &&
+            !_spectatorState.IsSpectating &&
+            !_hostPendingFinishRecorded;
+        public bool IsAnySquadMemberExtractingLoud
+        {
+            get
+            {
+                if (IsAuthority)
+                {
+                    if (_extraction != null &&
+                        _extraction.IsExtracting &&
+                        _extraction.ActiveZone != null &&
+                        _extraction.ActiveZone.ZoneType == ExtractionZoneType.LoudEarly)
+                    {
+                        return true;
+                    }
+
+                    if (_participantSystem != null)
+                    {
+                        IReadOnlyList<CoopRaidParticipantState> participants = _participantSystem.Participants;
+                        for (int i = 0; i < participants.Count; i++)
+                        {
+                            CoopRaidParticipantState p = participants[i];
+                            if (p != null &&
+                                !p.IsDisconnected &&
+                                p.LifeState == PlayerLifeState.Alive &&
+                                p.ExtractionState != null &&
+                                p.ExtractionState.IsExtracting &&
+                                p.ExtractionState.ActiveZone != null &&
+                                p.ExtractionState.ActiveZone.ZoneType == ExtractionZoneType.LoudEarly)
+                            {
+                                return true;
+                            }
+                        }
+                    }
+
+                    return false;
+                }
+
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    if (_cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap) &&
+                        snap.Extracting == 2)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+        public float ResolveParticipantEnemySightMultiplier(ulong clientId, bool isNight)
+        {
+            AtmosphereConfig atmCfg = _atmosphere != null ? _atmosphere.Config : AtmosphereConfig.Default();
+            if (_participantSystem != null && _participantSystem.TryGetParticipant(clientId, out CoopRaidParticipantState p))
+            {
+                float nightMul = p.ProgressionModifiers != null ? p.ProgressionModifiers.NightEnemySightMultiplier : 1.0f;
+                return AtmosphereAndFlashlightState.ComputeEnemySightRangeMultiplier(atmCfg, isNight, p.IsFlashlightOn, nightMul);
+            }
+
+            bool fallbackLight = _atmosphere != null && _atmosphere.IsFlashlightOn;
+            float fallbackNightMul = _activeProgressionModifiers != null ? _activeProgressionModifiers.NightEnemySightMultiplier : 1.0f;
+            return AtmosphereAndFlashlightState.ComputeEnemySightRangeMultiplier(atmCfg, isNight, fallbackLight, fallbackNightMul);
+        }
+        public bool TryGetLocalClientInfectionSnapshot(out bool isInfected, out float infectionSeconds, out float effectiveMaxHp)
+        {
+            isInfected = false;
+            infectionSeconds = 0f;
+            effectiveMaxHp = _combatBridge != null && _combatBridge.CombatState != null ? _combatBridge.CombatState.EffectiveMaxHp : 100f;
+
+            if (IsAuthority)
+            {
+                if (_infection != null)
+                {
+                    isInfected = _infection.IsInfected;
+                    infectionSeconds = (float)_infection.RemainingSeconds;
+                }
+
+                return true;
+            }
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned &&
+                _cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap))
+            {
+                isInfected = snap.Infected != 0;
+                infectionSeconds = Math.Max(0f, snap.InfectionSeconds);
+                if (snap.MaxHealth > 0.01f)
+                {
+                    effectiveMaxHp = snap.MaxHealth;
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+        public bool TryGetActiveClientItemUseState(
+            out string itemId,
+            out float durationSeconds,
+            out float progress01,
+            out float remainingSeconds)
+        {
+            itemId = string.Empty;
+            durationSeconds = 0f;
+            progress01 = 0f;
+            remainingSeconds = 0f;
+
+            if (IsAuthority)
+            {
+                if (_survival != null && _survival.IsUsingItem)
+                {
+                    itemId = _survival.UsingItemId ?? string.Empty;
+                    durationSeconds = _survival.UseDurationSeconds;
+                    progress01 = _survival.UseProgress01;
+                    remainingSeconds = _survival.UseRemainingSeconds;
+                    return true;
+                }
+
+                return false;
+            }
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned &&
+                _cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap) &&
+                snap.IsUsingItem)
+            {
+                itemId = snap.UsingItemId ?? string.Empty;
+                progress01 = Mathf.Clamp01(snap.ItemUseProgress01);
+                remainingSeconds = Mathf.Max(0f, snap.ItemUseRemainingSeconds);
+                float derivedDur = remainingSeconds > 0.001f && progress01 < 0.99f
+                    ? remainingSeconds / Math.Max(0.01f, 1f - progress01)
+                    : 0f;
+                if (derivedDur <= 0.01f && _session != null && _session.Config != null &&
+                    !string.IsNullOrWhiteSpace(itemId) && _session.Config.TryGetItem(itemId, out ItemDefinition def))
+                {
+                    derivedDur = def.UseDurationSeconds * (_activeProgressionModifiers != null ? _activeProgressionModifiers.ItemUseDurationMultiplier : 1.0f);
+                }
+
+                durationSeconds = Math.Max(remainingSeconds, derivedDur);
+                return true;
+            }
+
+            return false;
+        }
         public RaidContractTracker ContractTracker => _contractTracker;
         public ContractCatalogConfig ContractCatalog =>
             ZseGameApp.Instance != null ? ZseGameApp.Instance.ContractCatalog : ContractCatalogConfig.Default();
@@ -526,6 +696,14 @@ namespace ZSE.Game.Runtime
                 // BUG-058: Keep client's local flashlight battery & spotlight ticking cleanly
                 float clientFlashlightDrainMul = _combatBridge != null ? _combatBridge.ActiveTacticalLightDrainMultiplier : 1.0f;
                 _atmosphere?.Tick(Time.deltaTime * clientFlashlightDrainMul);
+                if (_clientMoveSlowRemainingSeconds > 0f)
+                {
+                    _clientMoveSlowRemainingSeconds = Mathf.Max(0f, _clientMoveSlowRemainingSeconds - Time.deltaTime);
+                    if (_clientMoveSlowRemainingSeconds <= 0f)
+                    {
+                        _clientMoveSlowMultiplier = 1.0f;
+                    }
+                }
                 _directionalDamageTracker.Tick(Time.deltaTime);
                 SyncLocalMovementAndCombatFeelContext();
 
@@ -550,8 +728,13 @@ namespace ZSE.Game.Runtime
                 SyncHostParticipantToSystem();
                 EvaluateSpectatorLifecycleHost();
 
-                // While Host is in Co-op Spectator mode, keep ticking active teammates/AI without killing the host again.
-                if (!_spectatorState.IsSpectating)
+                // While Host is in Co-op Spectator mode or Downed in Co-op, pause Host survival & infection timers.
+                CoopRaidParticipantState hostStateForPause = _participantSystem != null ? _participantSystem.GetParticipant(LocalClientId) : null;
+                bool hostDownedInCoop = _participantSystem != null &&
+                                        !_participantSystem.IsSoloSession &&
+                                        hostStateForPause != null &&
+                                        hostStateForPause.LifeState == PlayerLifeState.Downed;
+                if (!_spectatorState.IsSpectating && !hostDownedInCoop)
                 {
                     // Tick survival BEFORE infection so an antidote finishing on the exact same tick saves the player.
                     if (TickSurvival(Time.deltaTime))
@@ -689,6 +872,13 @@ namespace ZSE.Game.Runtime
             _toastMessage = string.Empty;
             _toastRemainingSeconds = 0f;
             _clientLocalIsUsingItem = false;
+            _clientOutcomeCameraPoseApplied = false;
+            _clientMoveSlowRemainingSeconds = 0f;
+            _clientMoveSlowMultiplier = 1.0f;
+            _itemUseTickBuffer.Clear();
+            _completedItemUseFeedbackBuffer.Clear();
+            _clientSpreadBloomByClientId.Clear();
+            _pendingRemoteContractEvents.Clear();
             _directionalDamageTracker.Clear();
             _noiseBus.Clear();
             _activeProgressionModifiers = _session != null

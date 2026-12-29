@@ -30,6 +30,13 @@ namespace ZSE.Game.Runtime
         public byte ActionEventSeq;
         public byte ActionEventKind; // 0 = None, 1 = Fire, 2 = Melee, 3 = Hit
         public sbyte LeanNormalized; // -100..+100
+        public string Slot1WeaponId;
+        public string Slot2WeaponId;
+        public ushort Slot1AttachmentFlags;
+        public ushort Slot2AttachmentFlags;
+        public byte ActiveSlotIndex; // 0 = Slot1, 1 = Slot2, 2 = Unarmed
+        public bool IsFlashlightOn;
+        public bool IsExtracting;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -61,6 +68,17 @@ namespace ZSE.Game.Runtime
             serializer.SerializeValue(ref ActionEventSeq);
             serializer.SerializeValue(ref ActionEventKind);
             serializer.SerializeValue(ref LeanNormalized);
+            string slot1Id = Slot1WeaponId ?? string.Empty;
+            serializer.SerializeValue(ref slot1Id);
+            Slot1WeaponId = slot1Id;
+            string slot2Id = Slot2WeaponId ?? string.Empty;
+            serializer.SerializeValue(ref slot2Id);
+            Slot2WeaponId = slot2Id;
+            serializer.SerializeValue(ref Slot1AttachmentFlags);
+            serializer.SerializeValue(ref Slot2AttachmentFlags);
+            serializer.SerializeValue(ref ActiveSlotIndex);
+            serializer.SerializeValue(ref IsFlashlightOn);
+            serializer.SerializeValue(ref IsExtracting);
         }
 
         public bool Equals(CoopPlayerPoseNetData other)
@@ -69,7 +87,7 @@ namespace ZSE.Game.Runtime
                    ClientId == other.ClientId &&
                    string.Equals(DisplayName ?? string.Empty, other.DisplayName ?? string.Empty, StringComparison.Ordinal) &&
                    (Position - other.Position).sqrMagnitude < 0.0004f &&
-                   Mathf.Abs(YawDegrees - other.YawDegrees) < 0.25f &&
+                   Mathf.Abs(Mathf.DeltaAngle(YawDegrees, other.YawDegrees)) < 0.25f &&
                    Hp == other.Hp &&
                    MaxHp == other.MaxHp &&
                    IsDead == other.IsDead &&
@@ -86,7 +104,14 @@ namespace ZSE.Game.Runtime
                    IsAiming == other.IsAiming &&
                    ActionEventSeq == other.ActionEventSeq &&
                    ActionEventKind == other.ActionEventKind &&
-                   LeanNormalized == other.LeanNormalized;
+                   LeanNormalized == other.LeanNormalized &&
+                   string.Equals(Slot1WeaponId ?? string.Empty, other.Slot1WeaponId ?? string.Empty, StringComparison.Ordinal) &&
+                   string.Equals(Slot2WeaponId ?? string.Empty, other.Slot2WeaponId ?? string.Empty, StringComparison.Ordinal) &&
+                   Slot1AttachmentFlags == other.Slot1AttachmentFlags &&
+                   Slot2AttachmentFlags == other.Slot2AttachmentFlags &&
+                   ActiveSlotIndex == other.ActiveSlotIndex &&
+                   IsFlashlightOn == other.IsFlashlightOn &&
+                   IsExtracting == other.IsExtracting;
         }
     }
 
@@ -115,6 +140,18 @@ namespace ZSE.Game.Runtime
         public float ExtractionRemainingSeconds;
         public float ExtractionProgress01;
         public string ExtractionZoneLabel;
+        public byte ActiveSlotIndex;
+        public int Slot1AmmoInMag;
+        public int Slot2AmmoInMag;
+        public byte Slot1FireMode;
+        public byte Slot2FireMode;
+        public bool IsReloading;
+        public float ReloadProgress01;
+        public byte ShotgunReloadPhase;
+        public bool IsUsingItem;
+        public float ItemUseProgress01;
+        public float ItemUseRemainingSeconds;
+        public string UsingItemId;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -143,6 +180,20 @@ namespace ZSE.Game.Runtime
             string exLabel = ExtractionZoneLabel ?? string.Empty;
             serializer.SerializeValue(ref exLabel);
             ExtractionZoneLabel = exLabel;
+            serializer.SerializeValue(ref ActiveSlotIndex);
+            serializer.SerializeValue(ref Slot1AmmoInMag);
+            serializer.SerializeValue(ref Slot2AmmoInMag);
+            serializer.SerializeValue(ref Slot1FireMode);
+            serializer.SerializeValue(ref Slot2FireMode);
+            serializer.SerializeValue(ref IsReloading);
+            serializer.SerializeValue(ref ReloadProgress01);
+            serializer.SerializeValue(ref ShotgunReloadPhase);
+            serializer.SerializeValue(ref IsUsingItem);
+            serializer.SerializeValue(ref ItemUseProgress01);
+            serializer.SerializeValue(ref ItemUseRemainingSeconds);
+            string useItemId = UsingItemId ?? string.Empty;
+            serializer.SerializeValue(ref useItemId);
+            UsingItemId = useItemId;
         }
 
         public bool Equals(CoopParticipantSnapshotNetData other)
@@ -169,7 +220,19 @@ namespace ZSE.Game.Runtime
                    Extracting == other.Extracting &&
                    Mathf.Abs(ExtractionRemainingSeconds - other.ExtractionRemainingSeconds) < 0.05f &&
                    Mathf.Abs(ExtractionProgress01 - other.ExtractionProgress01) < 0.01f &&
-                   string.Equals(ExtractionZoneLabel ?? string.Empty, other.ExtractionZoneLabel ?? string.Empty, StringComparison.Ordinal);
+                   string.Equals(ExtractionZoneLabel ?? string.Empty, other.ExtractionZoneLabel ?? string.Empty, StringComparison.Ordinal) &&
+                   ActiveSlotIndex == other.ActiveSlotIndex &&
+                   Slot1AmmoInMag == other.Slot1AmmoInMag &&
+                   Slot2AmmoInMag == other.Slot2AmmoInMag &&
+                   Slot1FireMode == other.Slot1FireMode &&
+                   Slot2FireMode == other.Slot2FireMode &&
+                   IsReloading == other.IsReloading &&
+                   Mathf.Abs(ReloadProgress01 - other.ReloadProgress01) < 0.01f &&
+                   ShotgunReloadPhase == other.ShotgunReloadPhase &&
+                   IsUsingItem == other.IsUsingItem &&
+                   Mathf.Abs(ItemUseProgress01 - other.ItemUseProgress01) < 0.01f &&
+                   Mathf.Abs(ItemUseRemainingSeconds - other.ItemUseRemainingSeconds) < 0.05f &&
+                   string.Equals(UsingItemId ?? string.Empty, other.UsingItemId ?? string.Empty, StringComparison.Ordinal);
         }
     }
 
@@ -223,6 +286,7 @@ namespace ZSE.Game.Runtime
         public Vector3 Position;
         public float YawDegrees;
         public ushort AttachmentFlags;
+        public bool IsRaiderLootBag;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -234,6 +298,7 @@ namespace ZSE.Game.Runtime
             serializer.SerializeValue(ref Position);
             serializer.SerializeValue(ref YawDegrees);
             serializer.SerializeValue(ref AttachmentFlags);
+            serializer.SerializeValue(ref IsRaiderLootBag);
         }
 
         public bool Equals(CoopWorldDropNetEntry other)
@@ -243,7 +308,8 @@ namespace ZSE.Game.Runtime
                    Quantity == other.Quantity &&
                    (Position - other.Position).sqrMagnitude < 0.0004f &&
                    Mathf.Abs(YawDegrees - other.YawDegrees) < 1.0f &&
-                   AttachmentFlags == other.AttachmentFlags;
+                   AttachmentFlags == other.AttachmentFlags &&
+                   IsRaiderLootBag == other.IsRaiderLootBag;
         }
     }
 
@@ -741,6 +807,11 @@ namespace ZSE.Game.Runtime
         private readonly List<int> _lootedIdxBuffer = new List<int>(64);
         private readonly List<int> _lootedSeedSlotIdsBuffer = new List<int>(64);
         private readonly List<CoopWorldDropNetEntry> _worldDropsPushBuffer = new List<CoopWorldDropNetEntry>(32);
+        private readonly List<ScoredWorldDrop> _worldDropSortScratch = new List<ScoredWorldDrop>(64);
+        private readonly List<CoopEnemyNetEntry> _lastPushedEnemies = new List<CoopEnemyNetEntry>(MaxReplicatedEnemies);
+        private readonly List<int> _lastPushedLootedIndices = new List<int>(64);
+        private readonly List<int> _lastPushedLootedSeedSlotIds = new List<int>(64);
+        private readonly List<CoopWorldDropNetEntry> _lastPushedWorldDrops = new List<CoopWorldDropNetEntry>(32);
         private readonly HashSet<int> _seenClientDropIdsScratch = new HashSet<int>();
         private readonly List<int> _removeClientDropIdsScratch = new List<int>(16);
         private readonly List<Vector3> _squadPositionsBuffer = new List<Vector3>(4);
@@ -772,9 +843,28 @@ namespace ZSE.Game.Runtime
             public float PriorityScoreSq;
         }
 
+        private struct ScoredWorldDrop
+        {
+            public LootContainerInteractable Drop;
+            public bool IsKeyOutpost;
+            public bool IsRaiderBag;
+            public float MinDistSq;
+        }
+
         private static int CompareScoredZombies(ScoredZombie a, ScoredZombie b) => a.PriorityScoreSq.CompareTo(b.PriorityScoreSq);
         private static int CompareScoredRaiders(ScoredRaider a, ScoredRaider b) => a.PriorityScoreSq.CompareTo(b.PriorityScoreSq);
+        private static int CompareScoredWorldDrops(ScoredWorldDrop a, ScoredWorldDrop b)
+        {
+            if (a.IsKeyOutpost != b.IsKeyOutpost) return a.IsKeyOutpost ? -1 : 1;
+            if (a.IsRaiderBag != b.IsRaiderBag) return a.IsRaiderBag ? -1 : 1;
+            int distCmp = a.MinDistSq.CompareTo(b.MinDistSq);
+            if (distCmp != 0) return distCmp;
+            int idA = a.Drop != null ? a.Drop.DynamicDropId : 0;
+            int idB = b.Drop != null ? b.Drop.DynamicDropId : 0;
+            return idA.CompareTo(idB);
+        }
         private const float ClientPoseSendIntervalSeconds = 0.05f;
+        private const float EntitySnapshotHeartbeatIntervalSeconds = 1.0f;
         private const float MaxClientLootDistanceFromServerPoseMeters = 6.0f;
         private const float MaxValidWorldCoordAbs = 10000.0f;
         private float _entitySyncCooldown;
@@ -806,7 +896,10 @@ namespace ZSE.Game.Runtime
         private readonly Dictionary<ulong, byte> _serverClientEffectiveEventKind = new Dictionary<ulong, byte>(4);
         private int _entitySnapshotRevision;
         private int _lastAppliedEntityRevision = -1;
+        private bool _hasPushedEntitySnapshot;
+        private float _lastEntitySnapshotPushTime = -10f;
         private int _lastSpawnedClientLootSeed;
+        private bool _lastSpawnedClientLootIsNight;
         private Transform _remoteAvatarsRoot;
         private LargeMapWorldRuntime _cachedLargeMapRuntime;
         private ThirdPersonCapsuleController _cachedLocalController;
@@ -1055,6 +1148,7 @@ namespace ZSE.Game.Runtime
                 _lastSentLeanNormalized = 0;
                 _clientPoseSendCooldown = 0f;
                 _lastSpawnedClientLootSeed = 0;
+                _lastSpawnedClientLootIsNight = false;
                 if (_cachedLocalController != null)
                 {
                     // BUG-048: Lock local client movement & gravity until authoritative squad spawn arrives.
@@ -1073,7 +1167,14 @@ namespace ZSE.Game.Runtime
             _serverClientPoses.Clear();
             _entitySnapshotRevision = 0;
             _lastAppliedEntityRevision = -1;
+            _hasPushedEntitySnapshot = false;
+            _lastEntitySnapshotPushTime = -10f;
+            _lastPushedEnemies.Clear();
+            _lastPushedLootedIndices.Clear();
+            _lastPushedLootedSeedSlotIds.Clear();
+            _lastPushedWorldDrops.Clear();
             _lastSpawnedClientLootSeed = 0;
+            _lastSpawnedClientLootIsNight = false;
             if (!IsServer && _cachedLargeMapRuntime != null)
             {
                 _cachedLargeMapRuntime.ClearSeededWorldLoot(_coordinator);
@@ -1227,17 +1328,105 @@ namespace ZSE.Game.Runtime
         /// </summary>
         public IReadOnlyList<Vector3> GatherActiveSquadPositions(Vector3 hostFallbackPos)
         {
-            _squadPositionsBuffer.Clear();
-            _squadPositionsBuffer.Add(hostFallbackPos);
+            GatherActiveSquadPositions(hostFallbackPos, _squadPositionsBuffer);
+            return _squadPositionsBuffer;
+        }
+
+        public void GatherActiveSquadPositions(Vector3 hostFallbackPos, List<Vector3> output)
+        {
+            if (output == null)
+            {
+                return;
+            }
+
+            output.Clear();
+            bool hostActive = _coordinator == null || _coordinator.IsHostActiveInWorld;
+            if (hostActive)
+            {
+                output.Add(hostFallbackPos);
+            }
+
+            CoopRaidParticipantSystem pSys = _coordinator != null ? _coordinator.ParticipantSystem : null;
             foreach (KeyValuePair<ulong, CoopPlayerPoseNetData> kvp in _serverClientPoses)
             {
-                if (kvp.Value.Occupied && !kvp.Value.IsDead)
+                CoopPlayerPoseNetData pose = kvp.Value;
+                if (!IsRemotePoseActiveInWorld(pose, pSys))
                 {
-                    _squadPositionsBuffer.Add(kvp.Value.Position);
+                    continue;
+                }
+
+                output.Add(pose.Position);
+            }
+        }
+
+        public void GatherActiveSquadPositionsAndForwards(
+            Vector3 hostFallbackPos,
+            Vector3 hostFallbackForward,
+            bool hostIsActive,
+            List<Vector3> positionsOut,
+            List<Vector3> forwardsOut)
+        {
+            if (positionsOut == null || forwardsOut == null)
+            {
+                return;
+            }
+
+            positionsOut.Clear();
+            forwardsOut.Clear();
+
+            if (hostIsActive)
+            {
+                positionsOut.Add(hostFallbackPos);
+                Vector3 hostFwdXz = new Vector3(hostFallbackForward.x, 0f, hostFallbackForward.z);
+                if (hostFwdXz.sqrMagnitude > 0.0001f)
+                {
+                    hostFwdXz.Normalize();
+                }
+                else
+                {
+                    hostFwdXz = Vector3.forward;
+                }
+
+                forwardsOut.Add(hostFwdXz);
+            }
+
+            CoopRaidParticipantSystem pSys = _coordinator != null ? _coordinator.ParticipantSystem : null;
+            foreach (KeyValuePair<ulong, CoopPlayerPoseNetData> kvp in _serverClientPoses)
+            {
+                CoopPlayerPoseNetData pose = kvp.Value;
+                if (!IsRemotePoseActiveInWorld(pose, pSys))
+                {
+                    continue;
+                }
+
+                float yawRad = pose.YawDegrees * Mathf.Deg2Rad;
+                positionsOut.Add(pose.Position);
+                forwardsOut.Add(new Vector3(Mathf.Sin(yawRad), 0f, Mathf.Cos(yawRad)));
+            }
+        }
+
+        private static bool IsRemotePoseActiveInWorld(CoopPlayerPoseNetData pose, CoopRaidParticipantSystem pSys)
+        {
+            if (!pose.Occupied || pose.IsDead)
+            {
+                return false;
+            }
+
+            var life = (PlayerLifeState)pose.LifeState;
+            if (life == PlayerLifeState.Dead || life == PlayerLifeState.Extracted)
+            {
+                return false;
+            }
+
+            if (pSys != null && pSys.TryGetParticipant(pose.ClientId, out CoopRaidParticipantState pState))
+            {
+                if (pState.IsDisconnected || pState.LifeState == PlayerLifeState.Dead || pState.LifeState == PlayerLifeState.Extracted)
+                {
+                    return false;
                 }
             }
 
-            return _squadPositionsBuffer;
+            return true;
         }
 
         /// <summary>
@@ -1493,8 +1682,9 @@ namespace ZSE.Game.Runtime
             _coordinator.FillLootedWorldSeedSlotIds(_lootedSeedSlotIdsBuffer);
 
             _worldDropsPushBuffer.Clear();
+            _worldDropSortScratch.Clear();
             IReadOnlyList<LootContainerInteractable> dynDrops = _coordinator.DynamicLootContainers;
-            for (int i = 0; i < dynDrops.Count && _worldDropsPushBuffer.Count < 32; i++)
+            for (int i = 0; i < dynDrops.Count; i++)
             {
                 LootContainerInteractable d = dynDrops[i];
                 if (d == null || d.IsLooted || !d.DestroyOnLoot || d.DynamicDropId <= 0)
@@ -1502,6 +1692,24 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
+                _worldDropSortScratch.Add(new ScoredWorldDrop
+                {
+                    Drop = d,
+                    IsKeyOutpost = string.Equals(d.ItemId, "key_raider_outpost", StringComparison.Ordinal),
+                    IsRaiderBag = d.IsRaiderLootBag,
+                    MinDistSq = ComputeMinSquaredDistanceToSquad(d.transform.position, squadPositions)
+                });
+            }
+
+            if (_worldDropSortScratch.Count > 32)
+            {
+                _worldDropSortScratch.Sort(CompareScoredWorldDrops);
+            }
+
+            int dropTake = Math.Min(_worldDropSortScratch.Count, 32);
+            for (int i = 0; i < dropTake; i++)
+            {
+                LootContainerInteractable d = _worldDropSortScratch[i].Drop;
                 _worldDropsPushBuffer.Add(new CoopWorldDropNetEntry
                 {
                     DropId = d.DynamicDropId,
@@ -1509,10 +1717,22 @@ namespace ZSE.Game.Runtime
                     Quantity = d.Quantity,
                     Position = d.transform.position,
                     YawDegrees = d.transform.eulerAngles.y,
-                    AttachmentFlags = (ushort)d.Attachments
+                    AttachmentFlags = (ushort)d.Attachments,
+                    IsRaiderLootBag = d.IsRaiderLootBag
                 });
             }
 
+            // A10-08: Idle-Diff-Guard — avoid re-serializing identical snapshots every 80ms; send >=1.0s heartbeat.
+            float now = Time.unscaledTime;
+            bool heartbeatDue = (now - _lastEntitySnapshotPushTime) >= EntitySnapshotHeartbeatIntervalSeconds;
+            if (_hasPushedEntitySnapshot && !heartbeatDue && IsEntitySnapshotContentEqualToLastPushed())
+            {
+                return;
+            }
+
+            CopyLastPushedEntitySnapshot();
+            _hasPushedEntitySnapshot = true;
+            _lastEntitySnapshotPushTime = now;
             _entitySnapshotRevision++;
             WorldEntitiesSnapshot.Value = new CoopWorldEntitiesSnapshot
             {
@@ -1522,6 +1742,66 @@ namespace ZSE.Game.Runtime
                 LootedWorldSeedSlotIds = _lootedSeedSlotIdsBuffer.ToArray(),
                 DynamicDrops = _worldDropsPushBuffer.ToArray()
             };
+        }
+
+        private bool IsEntitySnapshotContentEqualToLastPushed()
+        {
+            if (_enemyPushBuffer.Count != _lastPushedEnemies.Count ||
+                _lootedIdxBuffer.Count != _lastPushedLootedIndices.Count ||
+                _lootedSeedSlotIdsBuffer.Count != _lastPushedLootedSeedSlotIds.Count ||
+                _worldDropsPushBuffer.Count != _lastPushedWorldDrops.Count)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < _enemyPushBuffer.Count; i++)
+            {
+                if (!_enemyPushBuffer[i].Equals(_lastPushedEnemies[i]))
+                {
+                    return false;
+                }
+            }
+
+            for (int i = 0; i < _lootedIdxBuffer.Count; i++)
+            {
+                if (_lootedIdxBuffer[i] != _lastPushedLootedIndices[i])
+                {
+                    return false;
+                }
+            }
+
+            for (int i = 0; i < _lootedSeedSlotIdsBuffer.Count; i++)
+            {
+                if (_lootedSeedSlotIdsBuffer[i] != _lastPushedLootedSeedSlotIds[i])
+                {
+                    return false;
+                }
+            }
+
+            for (int i = 0; i < _worldDropsPushBuffer.Count; i++)
+            {
+                if (!_worldDropsPushBuffer[i].Equals(_lastPushedWorldDrops[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private void CopyLastPushedEntitySnapshot()
+        {
+            _lastPushedEnemies.Clear();
+            for (int i = 0; i < _enemyPushBuffer.Count; i++) _lastPushedEnemies.Add(_enemyPushBuffer[i]);
+
+            _lastPushedLootedIndices.Clear();
+            for (int i = 0; i < _lootedIdxBuffer.Count; i++) _lastPushedLootedIndices.Add(_lootedIdxBuffer[i]);
+
+            _lastPushedLootedSeedSlotIds.Clear();
+            for (int i = 0; i < _lootedSeedSlotIdsBuffer.Count; i++) _lastPushedLootedSeedSlotIds.Add(_lootedSeedSlotIdsBuffer[i]);
+
+            _lastPushedWorldDrops.Clear();
+            for (int i = 0; i < _worldDropsPushBuffer.Count; i++) _lastPushedWorldDrops.Add(_worldDropsPushBuffer[i]);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone, Delivery = RpcDelivery.Unreliable)]
@@ -1613,25 +1893,27 @@ namespace ZSE.Game.Runtime
             if (ApplyValidatedClientPoseOnServer(senderId, worldPosition, yawDegrees, hasMelee, hasFirearm, displayName) &&
                 _serverClientPoses.TryGetValue(senderId, out CoopPlayerPoseNetData pose))
             {
+                CoopRaidParticipantState pState = null;
+                bool hasParticipant = _coordinator != null && _coordinator.ParticipantSystem != null &&
+                                      _coordinator.ParticipantSystem.TryGetParticipant(senderId, out pState);
+                bool canAct = !hasParticipant || pState.CanMoveAndAct;
+
                 pose.WeaponIndex = weaponIndex;
                 pose.AttachmentFlags = attachmentFlags;
                 pose.MeleeWeaponId = meleeWeaponId ?? string.Empty;
                 pose.FirearmWeaponId = firearmWeaponId ?? string.Empty;
-                pose.IsAiming = isAiming;
+                pose.IsAiming = canAct && isAiming;
                 pose.ActionEventSeq = actionEventSeq;
-                pose.ActionEventKind = actionEventKind;
-                pose.LeanNormalized = (sbyte)Mathf.Clamp(leanNormalized, -100, 100);
-                _serverClientPoses[senderId] = pose;
+                pose.ActionEventKind = canAct ? actionEventKind : (byte)0;
+                pose.LeanNormalized = canAct ? (sbyte)Mathf.Clamp(leanNormalized, -100, 100) : (sbyte)0;
 
                 // Issue #38: Client sends only its sprint/grounded INTENT; Host simulates and owns LegStamina (one writer).
                 if (_coordinator != null && _coordinator.ParticipantSystem != null)
                 {
-                    _coordinator.ParticipantSystem.ReportLocomotionIntent(senderId, sprintRequested, isGrounded);
+                    _coordinator.ParticipantSystem.ReportLocomotionIntent(senderId, canAct && sprintRequested, isGrounded);
                 }
 
-                if (_coordinator != null && _coordinator.ParticipantSystem != null &&
-                    _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) &&
-                    pState.CanMoveAndAct)
+                if (hasParticipant && pState.CanMoveAndAct)
                 {
                     // BUG-062: Single Writer for weapon slots on Host — NEVER let an Unreliable pose packet
                     // overwrite authoritative weapon switches; mirror Host's authoritative slot onto pose instead.
@@ -1639,8 +1921,16 @@ namespace ZSE.Game.Runtime
                     pose.AttachmentFlags = (ushort)pState.ActiveAttachments;
                     pose.MeleeWeaponId = pState.ActiveMeleeWeaponId ?? string.Empty;
                     pose.FirearmWeaponId = pState.ActiveFirearmWeaponId ?? string.Empty;
-                    _serverClientPoses[senderId] = pose;
+                    pose.Slot1WeaponId = pState.Slot1WeaponId ?? string.Empty;
+                    pose.Slot2WeaponId = pState.Slot2WeaponId ?? string.Empty;
+                    pose.Slot1AttachmentFlags = (ushort)pState.Slot1Attachments;
+                    pose.Slot2AttachmentFlags = (ushort)pState.Slot2Attachments;
+                    pose.ActiveSlotIndex = pState.ActiveSlotIndex;
+                    pose.IsFlashlightOn = pState.IsFlashlightOn;
+                    pose.IsExtracting = pState.IsExtracting;
                 }
+
+                _serverClientPoses[senderId] = pose;
             }
         }
 
@@ -1857,6 +2147,17 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            // A10-05: Block mid-raid resupply exploit via re-registration after combat/loot or after the single pre-combat resync.
+            CoopRaidParticipantState existingParticipant = null;
+            bool hadExistingParticipant = _coordinator.ParticipantSystem != null &&
+                                          _coordinator.ParticipantSystem.TryGetParticipant(senderId, out existingParticipant);
+            if (hadExistingParticipant &&
+                (existingParticipant.HasEnteredCombatOrLoot ||
+                 (existingParticipant.HasCompletedInitialRegistration && existingParticipant.HasCompletedActiveRaidResync)))
+            {
+                return;
+            }
+
             int assignedSlot = ResolveServerClientSquadSlot(senderId);
             Vector3 initialPos;
             if (_serverClientPoses.TryGetValue(senderId, out CoopPlayerPoseNetData pose) && pose.Occupied)
@@ -1897,7 +2198,13 @@ namespace ZSE.Game.Runtime
                 medkitCount,
                 foodCount,
                 waterCount,
-                hasAntidoteInSecure);
+                hasAntidoteInSecure,
+                enforceAntiResupply: true);
+
+            if (hadExistingParticipant && existingParticipant.HasCompletedInitialRegistration)
+            {
+                _coordinator.ParticipantSystem?.MarkParticipantCompletedActiveRaidResync(senderId);
+            }
 
             PushAuthoritativeState();
 
@@ -1908,6 +2215,222 @@ namespace ZSE.Game.Runtime
                     SquadSpawnYawDegrees.Value,
                     assignedSlot,
                     RpcTarget.Single(senderId, RpcTargetUse.Temp));
+            }
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientJoinRaidParticipantDualSlotServerRpc(
+            string displayName,
+            string slot1WeaponId,
+            ushort slot1AttachmentFlags,
+            string slot2WeaponId,
+            ushort slot2AttachmentFlags,
+            byte activeSlotIndex,
+            string slot1AmmoItemId,
+            int slot1AmmoCount,
+            string slot2AmmoItemId,
+            int slot2AmmoCount,
+            int bandageCount,
+            int medkitCount,
+            int foodCount,
+            int waterCount,
+            int antidoteCountInSecure,
+            bool isInitialSync = true,
+            RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (_coordinator == null || (NetworkManager != null && senderId == NetworkManager.LocalClientId))
+            {
+                return;
+            }
+
+            // A10-05: Block mid-raid resupply exploit after combat/loot or after the single server-tracked pre-combat resync.
+            CoopRaidParticipantState existingParticipant = null;
+            bool hadExistingParticipant = _coordinator.ParticipantSystem != null &&
+                                          _coordinator.ParticipantSystem.TryGetParticipant(senderId, out existingParticipant);
+            if (hadExistingParticipant &&
+                (existingParticipant.HasEnteredCombatOrLoot ||
+                 (existingParticipant.HasCompletedInitialRegistration && existingParticipant.HasCompletedActiveRaidResync)))
+            {
+                return;
+            }
+
+            int assignedSlot = ResolveServerClientSquadSlot(senderId);
+            Vector3 initialPos;
+            bool hadExistingPose = _serverClientPoses.TryGetValue(senderId, out CoopPlayerPoseNetData existingPose) && existingPose.Occupied;
+            if (hadExistingPose)
+            {
+                initialPos = existingPose.Position;
+            }
+            else if (HasValidSquadSpawn.Value)
+            {
+                initialPos = ComputeGroundedFormationSpawnPosition(
+                    SquadSpawnPosition.Value,
+                    SquadSpawnYawDegrees.Value,
+                    assignedSlot);
+            }
+            else if (_coordinator.HasValidHostSquadSpawn)
+            {
+                initialPos = ComputeGroundedFormationSpawnPosition(
+                    _coordinator.HostSquadSpawnPosition,
+                    _coordinator.HostSquadSpawnYawDegrees,
+                    assignedSlot);
+            }
+            else
+            {
+                initialPos = Vector3.zero;
+            }
+
+            _coordinator.RegisterOrUpdateClientParticipantDualSlotOnHost(
+                senderId,
+                displayName,
+                slot1WeaponId,
+                slot1AttachmentFlags,
+                slot2WeaponId,
+                slot2AttachmentFlags,
+                activeSlotIndex,
+                slot1AmmoItemId,
+                slot1AmmoCount,
+                slot2AmmoItemId,
+                slot2AmmoCount,
+                bandageCount,
+                medkitCount,
+                foodCount,
+                waterCount,
+                antidoteCountInSecure,
+                isInitialSync);
+
+            if (hadExistingParticipant && existingParticipant.HasCompletedInitialRegistration)
+            {
+                _coordinator.ParticipantSystem?.MarkParticipantCompletedActiveRaidResync(senderId);
+            }
+
+            if (!hadExistingPose && initialPos.sqrMagnitude > 0.0001f)
+            {
+                _coordinator.ParticipantSystem?.UpdateValidatedPosition(senderId, initialPos.x, initialPos.y, initialPos.z);
+            }
+
+            PushAuthoritativeState();
+
+            if (isInitialSync && HasValidSquadSpawn.Value)
+            {
+                TeleportClientToSquadSpawnClientRpc(
+                    SquadSpawnPosition.Value,
+                    SquadSpawnYawDegrees.Value,
+                    assignedSlot,
+                    RpcTarget.Single(senderId, RpcTargetUse.Temp));
+            }
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientModifyWeaponAttachmentServerRpc(
+            byte targetKind,
+            string weaponPlacementId,
+            string modItemId,
+            bool attach,
+            bool modInSecure,
+            string targetWeaponId = "",
+            ushort targetPriorAttachmentFlags = 0,
+            RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (_coordinator == null || (NetworkManager != null && senderId == NetworkManager.LocalClientId))
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientModifyWeaponAttachmentOnHost(
+                senderId,
+                targetKind,
+                weaponPlacementId,
+                modItemId,
+                attach,
+                modInSecure,
+                targetWeaponId,
+                (WeaponAttachmentFlags)targetPriorAttachmentFlags);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientInventoryTransferServerRpc(
+            string itemId,
+            int quantity,
+            ushort attachmentFlags,
+            bool fromSecure,
+            RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (_coordinator == null || (NetworkManager != null && senderId == NetworkManager.LocalClientId))
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientInventoryTransferOnHost(senderId, itemId, quantity, attachmentFlags, fromSecure);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientInventorySplitServerRpc(
+            string itemId,
+            int splitAmount,
+            bool inSecure,
+            RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (_coordinator == null || (NetworkManager != null && senderId == NetworkManager.LocalClientId))
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientInventorySplitOnHost(senderId, itemId, splitAmount, inSecure);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientSetFlashlightServerRpc(bool isOn, RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (_coordinator == null || (NetworkManager != null && senderId == NetworkManager.LocalClientId))
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientSetFlashlightOnHost(senderId, isOn);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        public void NotifyClientMovementImpulseClientRpc(
+            ulong targetClientId,
+            float slowSeconds,
+            float slowMultiplier,
+            Vector3 knockbackImpulse)
+        {
+            if (NetworkManager != null && NetworkManager.LocalClientId == targetClientId && !IsServer)
+            {
+                _coordinator?.ApplyClientMovementImpulse(slowSeconds, slowMultiplier, knockbackImpulse);
+            }
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        public void NotifyClientRaidOutcomeDetailedClientRpc(
+            ulong targetClientId,
+            bool extracted,
+            bool infected,
+            int kills,
+            int zombieKills,
+            int raiderKills,
+            int headshotKills,
+            float raidDurationSeconds,
+            bool isNightRaid)
+        {
+            if (NetworkManager != null && NetworkManager.LocalClientId == targetClientId && !IsServer)
+            {
+                _coordinator?.ApplyAuthoritativeClientRaidOutcomeDetailed(
+                    extracted,
+                    infected,
+                    kills,
+                    zombieKills,
+                    raiderKills,
+                    headshotKills,
+                    raidDurationSeconds,
+                    isNightRaid);
             }
         }
 
@@ -2159,11 +2682,16 @@ namespace ZSE.Game.Runtime
             Vector3 muzzleRight = Vector3.Cross(upRef, muzzleFwd).normalized;
             Vector3 muzzleUp = Vector3.Cross(muzzleFwd, muzzleRight).normalized;
 
+            Vector3 tracerStart = evt.MuzzlePosition;
             if (!evt.IsRaider && !evt.IsMelee)
             {
                 if (_remoteAvatars.TryGetValue(evt.AttackerClientId, out CoopRemotePlayerAvatar avatar) && avatar != null)
                 {
                     avatar.PlayRemoteMuzzleVfx(evt.ImpactPoint, hasExplicitImpact: true);
+                    if (avatar.TryGetMuzzleWorldPose(out Vector3 mPos, out _))
+                    {
+                        tracerStart = mPos;
+                    }
                 }
                 else if (evt.HasMuzzle && vfx != null)
                 {
@@ -2269,7 +2797,7 @@ namespace ZSE.Game.Runtime
             if (!evt.IsMelee && evt.HasMuzzle && vfx != null)
             {
                 string tracerWeaponId = evt.IsRaider && string.IsNullOrEmpty(weaponId) ? "gun_carbine_556" : weaponId;
-                vfx.SpawnWorldTracer(evt.MuzzlePosition, evt.ImpactPoint, tracerWeaponId, attachments, pellets);
+                vfx.SpawnWorldTracer(tracerStart, evt.ImpactPoint, tracerWeaponId, attachments, pellets);
             }
 
             if (evt.IsHitTarget || evt.IsEnvironmentHit)
@@ -2366,7 +2894,7 @@ namespace ZSE.Game.Runtime
         public void RequestClientReviveHoldServerRpc(ulong targetClientId, float deltaSeconds, RpcParams rpcParams = default)
         {
             ulong senderId = rpcParams.Receive.SenderClientId;
-            _coordinator?.ApplyReviveHoldOnHost(senderId, targetClientId, deltaSeconds);
+            _coordinator?.ApplyReviveHoldOnHost(senderId, targetClientId, deltaSeconds, useServerClockRateLimit: true);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -2380,10 +2908,19 @@ namespace ZSE.Game.Runtime
         public void RequestClientExtractServerRpc(Vector3 claimedPos, RpcParams rpcParams = default)
         {
             ulong senderId = rpcParams.Receive.SenderClientId;
-            if (ValidateClientLootRequestOnServer(senderId, claimedPos, out _))
+            if (!ValidateClientLootRequestOnServer(senderId, claimedPos, out _))
             {
-                _coordinator?.ApplyClientExtractOnHost(senderId);
+                return;
             }
+
+            if (_coordinator != null && _coordinator.ParticipantSystem != null &&
+                _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) &&
+                !pState.CanMoveAndAct)
+            {
+                return;
+            }
+
+            _coordinator?.ApplyClientExtractOnHost(senderId, enforceZoneAndCountdown: true);
         }
 
         public bool ApplyValidatedClientPoseOnServer(
@@ -2426,9 +2963,19 @@ namespace ZSE.Game.Runtime
             byte actionEventKind = 0;
             sbyte leanNormalized = 0;
 
+            bool isFlashlightOn = false;
+            bool isExtracting = false;
+            string slot1WeaponId = string.Empty;
+            string slot2WeaponId = string.Empty;
+            ushort slot1Attachments = 0;
+            ushort slot2Attachments = 0;
+            byte activeSlotIdx = weaponIdx;
+            bool allowActionEvents = true;
+
             CoopRaidParticipantSystem pSys = _coordinator != null ? _coordinator.ParticipantSystem : null;
             if (pSys != null && pSys.TryGetParticipant(senderId, out CoopRaidParticipantState pState))
             {
+                allowActionEvents = pState.CanMoveAndAct;
                 if (!pState.CanMoveAndAct)
                 {
                     effectivePos = new Vector3(pState.PosX, pState.PosY, pState.PosZ);
@@ -2449,6 +2996,13 @@ namespace ZSE.Game.Runtime
                 attachments = (ushort)pState.ActiveAttachments;
                 meleeId = pState.ActiveMeleeWeaponId;
                 firearmId = pState.ActiveFirearmWeaponId;
+                slot1WeaponId = pState.Slot1WeaponId ?? string.Empty;
+                slot2WeaponId = pState.Slot2WeaponId ?? string.Empty;
+                slot1Attachments = (ushort)pState.Slot1Attachments;
+                slot2Attachments = (ushort)pState.Slot2Attachments;
+                activeSlotIdx = pState.ActiveSlotIndex;
+                isFlashlightOn = pState.IsFlashlightOn;
+                isExtracting = pState.IsExtracting;
             }
             if (_serverClientPoses.TryGetValue(senderId, out CoopPlayerPoseNetData existing) && existing.Occupied)
             {
@@ -2465,12 +3019,19 @@ namespace ZSE.Game.Runtime
                     attachments = existing.AttachmentFlags;
                     meleeId = existing.MeleeWeaponId ?? meleeId;
                     firearmId = existing.FirearmWeaponId ?? firearmId;
+                    slot1WeaponId = existing.Slot1WeaponId ?? string.Empty;
+                    slot2WeaponId = existing.Slot2WeaponId ?? string.Empty;
+                    slot1Attachments = existing.Slot1AttachmentFlags;
+                    slot2Attachments = existing.Slot2AttachmentFlags;
+                    activeSlotIdx = existing.ActiveSlotIndex;
+                    isFlashlightOn = existing.IsFlashlightOn;
+                    isExtracting = existing.IsExtracting;
                 }
 
-                isAiming = existing.IsAiming;
+                isAiming = allowActionEvents && existing.IsAiming;
                 actionEventSeq = existing.ActionEventSeq;
-                actionEventKind = existing.ActionEventKind;
-                leanNormalized = existing.LeanNormalized;
+                actionEventKind = allowActionEvents ? existing.ActionEventKind : (byte)0;
+                leanNormalized = allowActionEvents ? existing.LeanNormalized : (sbyte)0;
             }
 
             _serverClientPoses[senderId] = new CoopPlayerPoseNetData
@@ -2496,7 +3057,14 @@ namespace ZSE.Game.Runtime
                 IsAiming = isAiming,
                 ActionEventSeq = actionEventSeq,
                 ActionEventKind = actionEventKind,
-                LeanNormalized = leanNormalized
+                LeanNormalized = leanNormalized,
+                Slot1WeaponId = slot1WeaponId,
+                Slot2WeaponId = slot2WeaponId,
+                Slot1AttachmentFlags = slot1Attachments,
+                Slot2AttachmentFlags = slot2Attachments,
+                ActiveSlotIndex = activeSlotIdx,
+                IsFlashlightOn = isFlashlightOn,
+                IsExtracting = isExtracting
             };
             return true;
         }
@@ -2549,6 +3117,14 @@ namespace ZSE.Game.Runtime
 
             ulong senderId = rpcParams.Receive.SenderClientId;
             if (!ValidateClientLootRequestOnServer(senderId, clientPos, out Vector3 authoritativePos))
+            {
+                return;
+            }
+
+            if (NetworkManager != null && senderId != NetworkManager.LocalClientId &&
+                (_coordinator.ParticipantSystem == null ||
+                 !_coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) ||
+                 !pState.CanMoveAndAct))
             {
                 return;
             }
@@ -2609,6 +3185,7 @@ namespace ZSE.Game.Runtime
 
             if (opened)
             {
+                _coordinator.ParticipantSystem?.MarkParticipantEnteredCombatOrLoot(senderId);
                 if (grantedLoot != null && grantedLoot.Count > 0)
                 {
                     var items = new CoopOutpostLootNetEntry[grantedLoot.Count];
@@ -2693,6 +3270,14 @@ namespace ZSE.Game.Runtime
 
             ulong senderId = rpcParams.Receive.SenderClientId;
             if (!ValidateClientLootRequestOnServer(senderId, clientPos, out Vector3 authoritativePos))
+            {
+                return;
+            }
+
+            if (NetworkManager != null && senderId != NetworkManager.LocalClientId &&
+                (_coordinator.ParticipantSystem == null ||
+                 !_coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) ||
+                 !pState.CanMoveAndAct))
             {
                 return;
             }
@@ -2799,16 +3384,57 @@ namespace ZSE.Game.Runtime
                 bool removed = pState.Loadout.TryDropItemWithAttachments(trimmedId, safeQty, dropAttachments, out WeaponAttachmentFlags removedAttachments);
                 if (!removed)
                 {
-                    // Allow weapon-swap overflow drop (previous equipped weapon wasn't in backpack grid)
+                    // A10-04 / A2-5: No unauthorized weapon-overflow bypass — only drop if explicitly equipped in Slot 1 or Slot 2 with matching mods!
                     if (!isWeaponOverflow)
                     {
                         return;
                     }
 
-                    if (isFirearm && string.Equals(trimmedId, pState.Loadout.FirearmWeaponId, StringComparison.Ordinal))
+                    int matchedSlot = -1;
+                    for (int slotIdx = 0; slotIdx <= 1; slotIdx++)
                     {
-                        dropAttachments = _coordinator.SanitizeDropAttachments(trimmedId, pState.Loadout.FirearmAttachments);
+                        string slotWeaponId = pState.Loadout.GetWeaponIdInSlot(slotIdx);
+                        if (!string.Equals(slotWeaponId, trimmedId, StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+
+                        if (isFirearm)
+                        {
+                            WeaponAttachmentFlags slotMods = _coordinator.SanitizeDropAttachments(trimmedId, pState.Loadout.GetAttachmentsInSlot(slotIdx));
+                            if (slotMods != dropAttachments)
+                            {
+                                continue;
+                            }
+                        }
+
+                        matchedSlot = slotIdx;
+                        break;
                     }
+
+                    if (matchedSlot < 0)
+                    {
+                        return;
+                    }
+
+                    WeaponCatalogConfig wCat = WeaponCatalogConfig.Default();
+                    if (!pState.Loadout.TryDropWeaponFromSlot(matchedSlot, out GridItemPlacement droppedFromSlot, weaponCatalog: wCat))
+                    {
+                        return;
+                    }
+
+                    dropAttachments = isFirearm
+                        ? _coordinator.SanitizeDropAttachments(trimmedId, droppedFromSlot.Attachments)
+                        : WeaponAttachmentFlags.None;
+                    byte nextActiveSlot = pState.ActiveSlotIndex == matchedSlot ? (byte)2 : pState.ActiveSlotIndex;
+                    pSys.RegisterOrUpdateParticipantDualSlots(
+                        senderId,
+                        pState.DisplayName,
+                        pState.Loadout,
+                        nextActiveSlot,
+                        weaponCatalog: wCat,
+                        isInitialRegistration: false);
+                    PushAuthoritativeState();
                 }
                 else
                 {
@@ -2817,13 +3443,12 @@ namespace ZSE.Game.Runtime
                         dropAttachments = _coordinator.SanitizeDropAttachments(trimmedId, removedAttachments);
                     }
 
-                    if (string.Equals(trimmedId, pState.Loadout.AmmoItemId, StringComparison.Ordinal))
+                    bool matchesSlot1Ammo = !string.IsNullOrEmpty(pState.Slot1AmmoItemId) && string.Equals(trimmedId, pState.Slot1AmmoItemId, StringComparison.Ordinal);
+                    bool matchesSlot2Ammo = !string.IsNullOrEmpty(pState.Slot2AmmoItemId) && string.Equals(trimmedId, pState.Slot2AmmoItemId, StringComparison.Ordinal);
+                    if (matchesSlot1Ammo || matchesSlot2Ammo || string.Equals(trimmedId, pState.Loadout.AmmoItemId, StringComparison.Ordinal))
                     {
-                        // Issue #52: Only BackpackGrid ammo feeds magazine + reserve (never Secure Container ammo).
-                        int remainingBackpack = pState.Loadout.BackpackGrid.GetCount(trimmedId);
-                        int nextMag = Math.Min(pState.AmmoInMag, remainingBackpack);
-                        int nextReserve = Math.Max(0, remainingBackpack - nextMag);
-                        pSys.UpdateAmmoAndSurvival(senderId, nextMag, nextReserve, pState.LegStamina, pState.ArmStamina);
+                        // Issue #52 / Finding #2c: Clamp ONLY slots matching dropped caliber without wiping other calibers.
+                        pSys.ReconcileParticipantAmmoWithBackpack(senderId, trimmedId, _coordinator.WeaponCatalog);
                         PushAuthoritativeState();
                     }
                 }
@@ -2834,6 +3459,7 @@ namespace ZSE.Game.Runtime
                 : Vector3.forward;
 
             _coordinator.SpawnWorldDropItemOnHost(trimmedId, safeQty, authoritativePos, safeForward, dropAttachments);
+            pSys?.MarkParticipantEnteredCombatOrLoot(senderId);
             PushEnemyAndLootSnapshot();
         }
 
@@ -2854,6 +3480,13 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            if (_coordinator.ParticipantSystem != null &&
+                _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) &&
+                (!pState.CanMoveAndAct || pState.IsUsingItem))
+            {
+                return;
+            }
+
             _coordinator.ApplyClientWeaponLoadoutSwapOnHost(
                 senderId,
                 meleeWeaponId,
@@ -2863,6 +3496,7 @@ namespace ZSE.Game.Runtime
                 Math.Max(0, totalAmmo),
                 activeSlotIndex,
                 previousWeaponPlacedInGrid);
+            _coordinator.ParticipantSystem?.MarkParticipantEnteredCombatOrLoot(senderId);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -2886,6 +3520,13 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            if (_coordinator.ParticipantSystem != null &&
+                _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) &&
+                (!pState.CanMoveAndAct || pState.IsUsingItem))
+            {
+                return;
+            }
+
             _coordinator.ApplyClientDualSlotLoadoutUpdateOnHost(
                 senderId,
                 slot1WeaponId,
@@ -2899,6 +3540,7 @@ namespace ZSE.Game.Runtime
                 targetSlotIndex,
                 toOrFromSecure,
                 previousWeaponPlacedInGrid);
+            _coordinator.ParticipantSystem?.MarkParticipantEnteredCombatOrLoot(senderId);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -2913,10 +3555,24 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            int clampedAmmo = Math.Max(0, totalBackpackAmmo);
+            if (_coordinator.ParticipantSystem != null &&
+                _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState))
+            {
+                if (!pState.CanMoveAndAct || pState.IsUsingItem)
+                {
+                    return;
+                }
+
+                // Never let client raise ammo above Host-authoritative reserve + mag.
+                int authoritativeTotal = Math.Max(0, pState.AmmoInMag) + Math.Max(0, pState.AmmoReserve);
+                clampedAmmo = Math.Min(clampedAmmo, authoritativeTotal);
+            }
+
             _coordinator.ApplyClientFirearmAttachmentsUpdateOnHost(
                 senderId,
                 (WeaponAttachmentFlags)attachmentFlags,
-                totalBackpackAmmo);
+                clampedAmmo);
         }
 
         public bool ValidateClientLootRequestOnServer(ulong senderId, Vector3 claimedPosition, out Vector3 authoritativePos)
@@ -2934,6 +3590,14 @@ namespace ZSE.Game.Runtime
             }
 
             if (!_serverClientPoses.TryGetValue(senderId, out CoopPlayerPoseNetData pose) || !pose.Occupied || pose.IsDead)
+            {
+                return false;
+            }
+
+            // A10-06: Downed/Dead/Extracted/Disconnected clients may not loot, disarm tripwires, or extract.
+            if (_coordinator != null && _coordinator.ParticipantSystem != null &&
+                _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) &&
+                (!pState.CanMoveAndAct || pState.IsDisconnected))
             {
                 return false;
             }
@@ -2995,6 +3659,26 @@ namespace ZSE.Game.Runtime
             }
             _lastHostPoseHp = hostHp;
 
+            string hostSlot1Id = combatState != null
+                ? combatState.GetWeaponIdInSlot(0)
+                : (hostParticipant != null ? (hostParticipant.Slot1WeaponId ?? string.Empty) : string.Empty);
+            string hostSlot2Id = combatState != null
+                ? combatState.GetWeaponIdInSlot(1)
+                : (hostParticipant != null ? (hostParticipant.Slot2WeaponId ?? string.Empty) : string.Empty);
+            ushort hostSlot1Mods = combatState != null
+                ? (ushort)combatState.GetAttachmentsForSlot(0)
+                : (hostParticipant != null ? (ushort)hostParticipant.Slot1Attachments : (ushort)0);
+            ushort hostSlot2Mods = combatState != null
+                ? (ushort)combatState.GetAttachmentsForSlot(1)
+                : (hostParticipant != null ? (ushort)hostParticipant.Slot2Attachments : (ushort)0);
+            byte hostActiveSlot = combatState != null
+                ? (byte)Math.Clamp(combatState.ActiveSlotIndex, 0, 2)
+                : (hostParticipant != null ? hostParticipant.ActiveSlotIndex : (byte)2);
+            bool hostFlashlightOn = _coordinator != null && _coordinator.Atmosphere != null
+                ? _coordinator.Atmosphere.IsFlashlightOn
+                : (hostParticipant != null && hostParticipant.IsFlashlightOn);
+            bool hostExtracting = ExtractionActive.Value || (hostParticipant != null && hostParticipant.IsExtracting);
+
             var hostPose = new CoopPlayerPoseNetData
             {
                 Occupied = true,
@@ -3022,7 +3706,14 @@ namespace ZSE.Game.Runtime
                 ActionEventKind = _hostOverlayEventKind,
                 LeanNormalized = _coordinator?.PlayerController != null && hostLife == PlayerLifeState.Alive
                     ? _coordinator.PlayerController.QuantizedLeanNormalized
-                    : (sbyte)0
+                    : (sbyte)0,
+                Slot1WeaponId = hostSlot1Id,
+                Slot2WeaponId = hostSlot2Id,
+                Slot1AttachmentFlags = hostSlot1Mods,
+                Slot2AttachmentFlags = hostSlot2Mods,
+                ActiveSlotIndex = hostActiveSlot,
+                IsFlashlightOn = hostFlashlightOn,
+                IsExtracting = hostExtracting
             };
             WritePoseIfChanged(SquadPose0, hostPose);
 
@@ -3036,7 +3727,8 @@ namespace ZSE.Game.Runtime
                 for (int i = 0; i < pSys.Participants.Count; i++)
                 {
                     CoopRaidParticipantState p = pSys.Participants[i];
-                    if (p == null || p.ClientId == hostId) continue;
+                    // A1-07: Skip disconnected participants so remote avatar & squad HUD row disappear cleanly.
+                    if (p == null || p.ClientId == hostId || p.IsDisconnected) continue;
 
                     CoopPlayerPoseNetData existingPose = default;
                     _serverClientPoses.TryGetValue(p.ClientId, out existingPose);
@@ -3051,7 +3743,7 @@ namespace ZSE.Game.Runtime
                         if (existingPose.ActionEventSeq != lastCliSeq)
                         {
                             _serverClientLastActionSeq[p.ClientId] = existingPose.ActionEventSeq;
-                            effKind = existingPose.ActionEventKind;
+                            effKind = p.CanMoveAndAct ? existingPose.ActionEventKind : (byte)0;
                             unchecked { effSeq++; }
                             _serverClientEffectiveEventSeq[p.ClientId] = effSeq;
                             _serverClientEffectiveEventKind[p.ClientId] = effKind;
@@ -3079,8 +3771,8 @@ namespace ZSE.Game.Runtime
                         MaxHp = Mathf.Max(1, Mathf.RoundToInt(p.MaxHealth)),
                         IsDead = p.LifeState == PlayerLifeState.Dead,
                         IsInfected = p.Infection != null && p.Infection.IsInfected,
-                        HasMelee = p.Loadout != null ? p.Loadout.HasMeleeWeapon : true,
-                        HasFirearm = p.Loadout != null ? p.Loadout.HasFirearm : true,
+                        HasMelee = p.Loadout != null && p.Loadout.HasAnyMeleeWeapon,
+                        HasFirearm = p.Loadout != null && (p.Loadout.Slot1IsFirearm || p.Loadout.Slot2IsFirearm),
                         LifeState = (byte)p.LifeState,
                         BleedoutPct = EncodeBleedoutByte(p, coopCfg),
                         RevivePct = EncodeNormalizedByte(p.ReviveProgress01),
@@ -3093,7 +3785,14 @@ namespace ZSE.Game.Runtime
                         ActionEventKind = effKind,
                         LeanNormalized = existingPose.Occupied && p.LifeState == PlayerLifeState.Alive
                             ? existingPose.LeanNormalized
-                            : (sbyte)0
+                            : (sbyte)0,
+                        Slot1WeaponId = p.Slot1WeaponId ?? string.Empty,
+                        Slot2WeaponId = p.Slot2WeaponId ?? string.Empty,
+                        Slot1AttachmentFlags = (ushort)p.Slot1Attachments,
+                        Slot2AttachmentFlags = (ushort)p.Slot2Attachments,
+                        ActiveSlotIndex = p.ActiveSlotIndex,
+                        IsFlashlightOn = p.IsFlashlightOn,
+                        IsExtracting = p.IsExtracting
                     };
 
                     if (idx == 0) p1 = slotPose;
@@ -3136,9 +3835,17 @@ namespace ZSE.Game.Runtime
                 if (slot < pSys.Participants.Count && pSys.Participants[slot] != null)
                 {
                     CoopRaidParticipantState p = pSys.Participants[slot];
-                    byte fireMode = p.ClientId == hostId && hostCombatState != null
+                    bool isHostRow = p.ClientId == hostId;
+                    byte fireMode = isHostRow && hostCombatState != null
                         ? (byte)hostCombatState.ActiveFireMode
                         : (byte)p.ActiveFireMode;
+                    byte slot1FireMode = isHostRow && hostCombatState != null && hostCombatState.ActiveSlotIndex == 0
+                        ? (byte)hostCombatState.ActiveFireMode
+                        : (byte)p.Slot1FireMode;
+                    byte slot2FireMode = isHostRow && hostCombatState != null && hostCombatState.ActiveSlotIndex == 1
+                        ? (byte)hostCombatState.ActiveFireMode
+                        : (byte)p.Slot2FireMode;
+                    PlayerSurvivalState hostSurv = isHostRow ? _coordinator.Survival : null;
                     snap = new CoopParticipantSnapshotNetData
                     {
                         Occupied = true,
@@ -3163,7 +3870,27 @@ namespace ZSE.Game.Runtime
                         Extracting = (byte)(p.IsExtracting ? (p.IsExtractingLoud ? 2 : 1) : 0),
                         ExtractionRemainingSeconds = p.ExtractionRemainingSeconds,
                         ExtractionProgress01 = p.ExtractionProgress01,
-                        ExtractionZoneLabel = p.IsExtracting ? p.ExtractionZoneLabel : string.Empty
+                        ExtractionZoneLabel = p.IsExtracting ? p.ExtractionZoneLabel : string.Empty,
+                        ActiveSlotIndex = isHostRow && hostCombatState != null
+                            ? (byte)Math.Clamp(hostCombatState.ActiveSlotIndex, 0, 2)
+                            : p.ActiveSlotIndex,
+                        Slot1AmmoInMag = isHostRow && hostCombatState != null
+                            ? hostCombatState.GetAmmoInMagazineForSlot(0)
+                            : p.Slot1AmmoInMag,
+                        Slot2AmmoInMag = isHostRow && hostCombatState != null
+                            ? hostCombatState.GetAmmoInMagazineForSlot(1)
+                            : p.Slot2AmmoInMag,
+                        Slot1FireMode = slot1FireMode,
+                        Slot2FireMode = slot2FireMode,
+                        IsReloading = isHostRow && hostCombatState != null ? hostCombatState.IsReloading : p.IsReloading,
+                        ReloadProgress01 = isHostRow && hostCombatState != null ? hostCombatState.ReloadProgress01 : p.ReloadProgress01,
+                        ShotgunReloadPhase = isHostRow && hostCombatState != null
+                            ? (byte)hostCombatState.ActiveShotgunReloadPhase
+                            : (byte)p.ActiveShotgunReloadPhase,
+                        IsUsingItem = hostSurv != null ? hostSurv.IsUsingItem : p.IsUsingItem,
+                        ItemUseProgress01 = hostSurv != null ? hostSurv.UseProgress01 : p.ItemUseProgress01,
+                        ItemUseRemainingSeconds = hostSurv != null ? hostSurv.UseRemainingSeconds : p.UseRemainingSeconds,
+                        UsingItemId = hostSurv != null ? (hostSurv.UsingItemId ?? string.Empty) : (p.UsingItemId ?? string.Empty)
                     };
                 }
 
@@ -3190,7 +3917,7 @@ namespace ZSE.Game.Runtime
             }
 
             _hasJoinedRaidParticipant = true;
-            SendLocalParticipantRegistrationRpc();
+            SendLocalParticipantRegistrationRpc(isInitialSync: true);
         }
 
         /// <summary>
@@ -3206,73 +3933,101 @@ namespace ZSE.Game.Runtime
             }
 
             _hasJoinedRaidParticipant = true;
-            SendLocalParticipantRegistrationRpc();
+            SendLocalParticipantRegistrationRpc(isInitialSync: false);
         }
 
-        private void SendLocalParticipantRegistrationRpc()
+        private void SendLocalParticipantRegistrationRpc(bool isInitialSync = true)
         {
             ZseGameApp app = ZseGameApp.Instance;
             ItemsAndLoadoutsConfig iCfg = _coordinator != null && _coordinator.Session != null
                 ? _coordinator.Session.Config
                 : (app != null && app.Session != null ? app.Session.Config : ItemsAndLoadoutsConfig.Default());
+            WeaponCatalogConfig wCat = _coordinator != null && _coordinator.Session != null && _coordinator.Session.WeaponCatalog != null
+                ? _coordinator.Session.WeaponCatalog
+                : (app != null && app.Session != null && app.Session.WeaponCatalog != null ? app.Session.WeaponCatalog : WeaponCatalogConfig.Default());
 
-            LoadoutSelection loadout;
-            if (app != null && (app.SelectedLoadout.TakeMelee || app.SelectedLoadout.TakeFirearm || app.SelectedLoadout.AmmoCount > 0))
-            {
-                loadout = app.SelectedLoadout;
-            }
-            else if (_coordinator != null && _coordinator.Session != null)
-            {
-                loadout = _coordinator.Session.Config.CreateDefaultLoadoutSelection();
-            }
-            else
-            {
-                loadout = iCfg.CreateDefaultLoadoutSelection();
-            }
+            // A1-06: Respect deliberately unarmed deployments — never fabricate a default crowbar/pistol!
+            LoadoutSelection loadout = app != null
+                ? app.SelectedLoadout
+                : (_coordinator != null && _coordinator.Session != null
+                    ? _coordinator.Session.Config.CreateDefaultLoadoutSelection()
+                    : iCfg.CreateDefaultLoadoutSelection());
 
-            string meleeId = loadout.MeleeWeaponId ?? "melee_crowbar";
-            string firearmId = loadout.FirearmWeaponId ?? "gun_pistol_9mm";
-            string ammoId = loadout.AmmoItemId ?? iCfg.AmmoItemId;
-            ushort attachments = (ushort)loadout.FirearmAttachments;
-            bool takeMelee = loadout.TakeMelee;
-            bool takeFirearm = loadout.TakeFirearm;
-            int totalAmmo = loadout.AmmoCount;
+            string slot1WeaponId = loadout.TakeSlot1 ? (loadout.Slot1WeaponId ?? string.Empty).Trim() : string.Empty;
+            ushort slot1Mods = loadout.TakeSlot1 ? (ushort)loadout.Slot1Attachments : (ushort)0;
+            string slot2WeaponId = loadout.TakeSlot2 ? (loadout.Slot2WeaponId ?? string.Empty).Trim() : string.Empty;
+            ushort slot2Mods = loadout.TakeSlot2 ? (ushort)loadout.Slot2Attachments : (ushort)0;
+            WeaponDefinition s1Def = null;
+            WeaponDefinition s2Def = null;
+            bool s1IsFirearm = !string.IsNullOrEmpty(slot1WeaponId) && wCat.TryGetWeapon(slot1WeaponId, out s1Def) && s1Def.Slot == ActiveWeaponSlot.Firearm;
+            bool s2IsFirearm = !string.IsNullOrEmpty(slot2WeaponId) && wCat.TryGetWeapon(slot2WeaponId, out s2Def) && s2Def.Slot == ActiveWeaponSlot.Firearm;
+            string slot1AmmoId = s1IsFirearm
+                ? (!string.IsNullOrWhiteSpace(loadout.Slot1AmmoItemId) ? loadout.Slot1AmmoItemId : (s1Def != null ? s1Def.AmmoItemId : iCfg.AmmoItemId))
+                : string.Empty;
+            string slot2AmmoId = s2IsFirearm
+                ? (!string.IsNullOrWhiteSpace(loadout.Slot2AmmoItemId) ? loadout.Slot2AmmoItemId : (s2Def != null ? s2Def.AmmoItemId : iCfg.AmmoItemId))
+                : string.Empty;
+            int slot1AmmoCount = s1IsFirearm ? Math.Max(0, loadout.AmmoCount) : 0;
+            int slot2AmmoCount = s2IsFirearm && (!s1IsFirearm || !string.Equals(slot2AmmoId, slot1AmmoId, StringComparison.Ordinal))
+                ? Math.Max(0, loadout.AmmoCount)
+                : 0;
+            byte activeSlotIndex = !string.IsNullOrEmpty(slot1WeaponId) ? (byte)0 : (!string.IsNullOrEmpty(slot2WeaponId) ? (byte)1 : (byte)2);
+
             int bandages = loadout.BandageCount;
             int medkits = loadout.MedkitCount;
             int food = loadout.FoodCount;
             int water = loadout.WaterCount;
-            bool hasAntidoteInSecure = loadout.PutAntidoteInSecureContainer;
+            int antidoteCountInSecure = loadout.PutAntidoteInSecureContainer ? 1 : 0;
 
             // Issue #31: Prefer the Client's actual ActiveRaidLoadout (or packed Hub Loadout grids) so
-            // ammo & consumables packed into Hub 2D grids (where SelectedLoadout.AmmoCount == 0!) are accurately synced!
+            // both weapon slots, exact mods, ammo for both calibers, and consumables are accurately synced!
             ActiveRaidLoadout activeRaid = _coordinator != null && _coordinator.Session != null && _coordinator.Session.CurrentRaid != null
                 ? _coordinator.Session.CurrentRaid
                 : (app != null && app.Session != null ? app.Session.CurrentRaid : null);
 
             if (activeRaid != null)
             {
-                takeMelee = activeRaid.HasMeleeWeapon;
-                takeFirearm = activeRaid.HasFirearm;
-                meleeId = activeRaid.MeleeWeaponId ?? string.Empty;
-                firearmId = activeRaid.FirearmWeaponId ?? string.Empty;
-                ammoId = !string.IsNullOrWhiteSpace(activeRaid.AmmoItemId) ? activeRaid.AmmoItemId : ammoId;
-                attachments = (ushort)activeRaid.FirearmAttachments;
-                totalAmmo = activeRaid.BackpackGrid.GetCount(ammoId);
+                slot1WeaponId = activeRaid.Slot1WeaponId ?? string.Empty;
+                slot1Mods = (ushort)activeRaid.Slot1Attachments;
+                slot2WeaponId = activeRaid.Slot2WeaponId ?? string.Empty;
+                slot2Mods = (ushort)activeRaid.Slot2Attachments;
+                slot1AmmoId = activeRaid.Slot1IsFirearm ? (activeRaid.Slot1AmmoItemId ?? string.Empty) : string.Empty;
+                slot2AmmoId = activeRaid.Slot2IsFirearm ? (activeRaid.Slot2AmmoItemId ?? string.Empty) : string.Empty;
+                slot1AmmoCount = !string.IsNullOrWhiteSpace(slot1AmmoId) ? activeRaid.BackpackGrid.GetCount(slot1AmmoId) : 0;
+                slot2AmmoCount = !string.IsNullOrWhiteSpace(slot2AmmoId) ? activeRaid.BackpackGrid.GetCount(slot2AmmoId) : 0;
+                if (_coordinator != null && _coordinator.CombatBridge != null && _coordinator.CombatBridge.CombatState != null)
+                {
+                    activeSlotIndex = (byte)Math.Clamp(_coordinator.CombatBridge.CombatState.ActiveSlotIndex, 0, 2);
+                }
+                else
+                {
+                    activeSlotIndex = !string.IsNullOrEmpty(slot1WeaponId) ? (byte)0 : (!string.IsNullOrEmpty(slot2WeaponId) ? (byte)1 : (byte)2);
+                }
+
                 bandages = activeRaid.GetTotalCount(iCfg.BandageItemId);
                 medkits = activeRaid.GetTotalCount(iCfg.MedkitItemId);
                 food = activeRaid.GetTotalCount(iCfg.FoodItemId);
                 water = activeRaid.GetTotalCount(iCfg.WaterItemId);
-                hasAntidoteInSecure = activeRaid.GetTotalCount(iCfg.AntidoteItemId) > 0;
+                antidoteCountInSecure = activeRaid.SecureGrid != null
+                    ? activeRaid.SecureGrid.GetCount(iCfg.AntidoteItemId)
+                    : activeRaid.GetTotalCount(iCfg.AntidoteItemId);
             }
             else if (app != null && app.Session != null && app.Session.Profile != null && app.Session.Profile.HasPackedHubLoadoutItems)
             {
                 PlayerProfileState prof = app.Session.Profile;
-                totalAmmo = prof.GetTotalPackedLoadoutCount(ammoId);
+                slot1AmmoCount = !string.IsNullOrWhiteSpace(slot1AmmoId) && prof.LoadoutBackpackGrid != null
+                    ? prof.LoadoutBackpackGrid.GetCount(slot1AmmoId)
+                    : 0;
+                slot2AmmoCount = !string.IsNullOrWhiteSpace(slot2AmmoId) && prof.LoadoutBackpackGrid != null
+                    ? prof.LoadoutBackpackGrid.GetCount(slot2AmmoId)
+                    : 0;
                 bandages = prof.GetTotalPackedLoadoutCount(iCfg.BandageItemId);
                 medkits = prof.GetTotalPackedLoadoutCount(iCfg.MedkitItemId);
                 food = prof.GetTotalPackedLoadoutCount(iCfg.FoodItemId);
                 water = prof.GetTotalPackedLoadoutCount(iCfg.WaterItemId);
-                hasAntidoteInSecure = prof.GetTotalPackedLoadoutCount(iCfg.AntidoteItemId) > 0;
+                antidoteCountInSecure = prof.LoadoutSecureGrid != null
+                    ? prof.LoadoutSecureGrid.GetCount(iCfg.AntidoteItemId)
+                    : prof.GetTotalPackedLoadoutCount(iCfg.AntidoteItemId);
             }
 
             string displayName = app != null && app.ActiveProfile != null ? app.ActiveProfile.DisplayName : "Mitspieler";
@@ -3280,20 +4035,23 @@ namespace ZSE.Game.Runtime
                 ? _coordinator.Session.Profile
                 : (app != null && app.Session != null ? app.Session.Profile : null);
             SendLocalProgressionRpc(localProfile);
-            RequestClientJoinRaidParticipantServerRpc(
+            RequestClientJoinRaidParticipantDualSlotServerRpc(
                 displayName,
-                meleeId,
-                firearmId,
-                ammoId,
-                attachments,
-                totalAmmo,
-                takeMelee,
-                takeFirearm,
+                slot1WeaponId,
+                slot1Mods,
+                slot2WeaponId,
+                slot2Mods,
+                activeSlotIndex,
+                slot1AmmoId,
+                slot1AmmoCount,
+                slot2AmmoId,
+                slot2AmmoCount,
                 bandages,
                 medkits,
                 food,
                 water,
-                hasAntidoteInSecure);
+                antidoteCountInSecure,
+                isInitialSync);
         }
 
         private void SendLocalProgressionRpc(PlayerProfileState profile)
@@ -3426,8 +4184,11 @@ namespace ZSE.Game.Runtime
             SyncRemotePlayerAvatars(localId);
 
             int replicatedSeed = RaidLootSeed.Value;
+            bool replicatedIsNight = TimeOfDayPreset.Value == (int)RaidTimeOfDayPreset.QuarantineNight;
             bool spawnedSeedLootNow = false;
-            if (replicatedSeed != 0 && _lastSpawnedClientLootSeed != replicatedSeed && _coordinator != null)
+            if (replicatedSeed != 0 &&
+                (_lastSpawnedClientLootSeed != replicatedSeed || _lastSpawnedClientLootIsNight != replicatedIsNight) &&
+                _coordinator != null)
             {
                 if (_cachedLargeMapRuntime == null)
                 {
@@ -3436,8 +4197,9 @@ namespace ZSE.Game.Runtime
 
                 if (_cachedLargeMapRuntime != null)
                 {
-                    _cachedLargeMapRuntime.SpawnSeededWorldLoot(_coordinator, replicatedSeed);
+                    _cachedLargeMapRuntime.SpawnSeededWorldLoot(_coordinator, replicatedSeed, replicatedIsNight);
                     _lastSpawnedClientLootSeed = replicatedSeed;
+                    _lastSpawnedClientLootIsNight = replicatedIsNight;
                     spawnedSeedLootNow = true;
                 }
             }
@@ -3699,7 +4461,8 @@ namespace ZSE.Game.Runtime
                             d.Quantity,
                             d.Position,
                             d.YawDegrees,
-                            (WeaponAttachmentFlags)d.AttachmentFlags);
+                            (WeaponAttachmentFlags)d.AttachmentFlags,
+                            d.IsRaiderLootBag);
                         if (created != null)
                         {
                             _clientReplicatedDrops[d.DropId] = created;
@@ -4108,29 +4871,7 @@ namespace ZSE.Game.Runtime
                     avatar.ApplyCallsignSlot(i);
                 }
 
-                var replicatedLife = (PlayerLifeState)pose.LifeState;
-                if (pose.IsDead && replicatedLife == PlayerLifeState.Alive)
-                {
-                    replicatedLife = PlayerLifeState.Dead;
-                }
-
-                avatar.ApplyReplicatedState(
-                    pose.Position,
-                    pose.YawDegrees,
-                    pose.HasMelee,
-                    pose.HasFirearm,
-                    replicatedLife,
-                    pose.BleedoutPct,
-                    pose.RevivePct,
-                    pose.WeaponIndex,
-                    (WeaponAttachmentFlags)pose.AttachmentFlags,
-                    pose.MeleeWeaponId,
-                    pose.FirearmWeaponId,
-                    pose.IsAiming,
-                    pose.ActionEventSeq,
-                    pose.ActionEventKind,
-                    pose.DisplayName,
-                    pose.LeanNormalized);
+                avatar.ApplyReplicatedPose(in pose);
             }
 
             if (_remoteAvatars.Count > _seenRemoteIdsScratch.Count)

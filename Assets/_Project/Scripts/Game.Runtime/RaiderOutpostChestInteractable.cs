@@ -65,6 +65,11 @@ namespace ZSE.Game.Runtime
             ApplyVisualState();
         }
 
+        public void SetIsNightRaid(bool isNightRaid)
+        {
+            IsNightRaid = isNightRaid;
+        }
+
         public bool IsPlayerInRange(Vector3 playerPosition)
         {
             Vector3 delta = transform.position - playerPosition;
@@ -326,6 +331,7 @@ namespace ZSE.Game.Runtime
                 highlightRenderer: highlight,
                 destroyOnLoot: true,
                 dynamicDropId: dropId);
+            interactable.SetIsRaiderLootBag(true);
             coordinator?.RegisterDynamicLootContainer(interactable);
             coordinator?.NotifyDynamicDropSpawnedOnHost();
         }

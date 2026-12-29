@@ -17,6 +17,9 @@ namespace ZSE.Game.Runtime
     public sealed class CoopSessionController : MonoBehaviour
     {
         private const string LobbyNetworkPrefabResourcePath = "Network/CoopLobbyNetworkState";
+        private const float ClientLoadingSafetyTimeoutSeconds = 20f;
+        private const float ClientLoadingPostSceneFallbackSeconds = 3.0f;
+        private const float ClientLoadingSettleDelaySeconds = 0.14f;
 
         private readonly CoopLobbyState _lobbyState = new CoopLobbyState();
         private readonly DirectIpCoopTransportBackend _directIpBackend = new DirectIpCoopTransportBackend();
@@ -35,11 +38,18 @@ namespace ZSE.Game.Runtime
 
         private NetworkManager _managedNetworkManager;
         private NetworkManager _destroyingNetworkManager;
+        private NetworkSceneManager _boundSceneManager;
         private UnityTransport _managedUnityTransport;
         private SteamNetworkingSocketsTransport _managedSteamTransport;
         private CoopLobbyNetworkState _lobbyNetState;
         private bool _ownsNetworkManagerGameObject;
         private bool _callbacksBound;
+        private bool _clientSceneLoadingOverlayActive;
+        private bool _clientSceneLoadedFallbackBound;
+        private float _clientLoadingSafetyDeadline = -1f;
+        private float _clientLoadingPostSceneHideDeadline = -1f;
+        private int _inNetworkCallbackDepth;
+        private bool _isDestroyingOrQuitting;
         private bool _isPendingSteamHost;
         private bool _isPendingSteamJoin;
         private string _lastFeedbackMessage = "Solo-Modus aktiv. Starte eine Freunde-Lobby oder tritt per Steam / IP bei.";
@@ -210,6 +220,17 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
+            if (_clientSceneLoadingOverlayActive)
+            {
+                float now = Time.realtimeSinceStartup;
+                bool postSceneExpired = _clientLoadingPostSceneHideDeadline > 0f && now >= _clientLoadingPostSceneHideDeadline;
+                bool safetyExpired = _clientLoadingSafetyDeadline > 0f && now >= _clientLoadingSafetyDeadline;
+                if (postSceneExpired || safetyExpired)
+                {
+                    HideClientLoadingOverlay();
+                }
+            }
+
             if (_joinTimeoutTracker.IsActive && _joinTimeoutTracker.Tick(Time.unscaledDeltaTime))
             {
                 string target = string.IsNullOrWhiteSpace(_joinTimeoutTracker.TargetDescription)
@@ -229,12 +250,14 @@ namespace ZSE.Game.Runtime
 
         private void OnDestroy()
         {
+            _isDestroyingOrQuitting = true;
             UnbindSteamBackendEvents(_steamBackend);
             ShutdownTransportAndLobby(silent: true);
         }
 
         private void OnApplicationQuit()
         {
+            _isDestroyingOrQuitting = true;
             ShutdownTransportAndLobby(silent: true);
         }
 
@@ -596,6 +619,7 @@ namespace ZSE.Game.Runtime
                 return new CoopActionResult(false, "NGO_CLIENT_REFUSED", msg);
             }
 
+            BindSceneManagerCallbacks(_managedNetworkManager);
             _joinTimeoutTracker.Begin(CoopConfig.SteamJoinTimeoutSeconds, string.Format(CultureInfo.InvariantCulture, "{0}:{1}", ip, validPort));
             SetFeedback(beginRes.MessageDe, isWarning: false);
             NotifyLobbyChanged();
@@ -799,14 +823,27 @@ namespace ZSE.Game.Runtime
 
             LoadoutSelection loadout = _app != null ? _app.SelectedLoadout : default;
             ItemsAndLoadoutsConfig cfg = session != null ? session.Config : ItemsAndLoadoutsConfig.Default();
-            // Issue #20: List strictly Melee weapon (line 1) and Firearm + mods (line 2), nothing else.
-            string summary = WeaponUiFormatter.FormatCoopWeaponsLoadoutSummary(
-                loadout.TakeMelee,
-                loadout.MeleeWeaponId,
-                loadout.TakeFirearm,
-                loadout.FirearmWeaponId,
-                loadout.FirearmAttachments,
-                cfg);
+            WeaponCatalogConfig wCat = _app != null && _app.WeaponCatalog != null
+                ? _app.WeaponCatalog
+                : (session != null ? session.WeaponCatalog : WeaponCatalogConfig.Default());
+            PlayerProfileState profile = session != null ? session.Profile : null;
+            bool inRaid = session != null && session.Phase == GameLoopPhase.InRaid;
+            string slot1Id = loadout.Slot1WeaponId;
+            string slot2Id = loadout.Slot2WeaponId;
+            bool takeSlot1 = loadout.TakeSlot1 && !string.IsNullOrWhiteSpace(slot1Id) &&
+                             (inRaid || profile == null || profile.Stash.GetCount(slot1Id) > 0);
+            bool sameWeapon = takeSlot1 && string.Equals(slot1Id, slot2Id, StringComparison.Ordinal);
+            bool takeSlot2 = loadout.TakeSlot2 && !string.IsNullOrWhiteSpace(slot2Id) &&
+                             (inRaid || profile == null || profile.Stash.GetCount(slot2Id) >= (sameWeapon ? 2 : 1));
+            string summary = WeaponUiFormatter.FormatCoopDualSlotWeaponsLoadoutSummary(
+                takeSlot1,
+                slot1Id,
+                loadout.Slot1Attachments,
+                takeSlot2,
+                slot2Id,
+                loadout.Slot2Attachments,
+                cfg,
+                wCat);
 
             return new CoopJoinRequest(displayName, level, xp, raids, summary, infected, vehicle);
         }
@@ -828,6 +865,7 @@ namespace ZSE.Game.Runtime
             NetworkManager nm = ActiveNetworkManager;
             if (nm != null && nm.IsConnectedClient && _lobbyNetState.IsSpawned)
             {
+                BindSceneManagerCallbacks(nm);
                 _joinTimeoutTracker.Complete();
                 CoopJoinRequest req = BuildLocalJoinRequest();
                 _lobbyNetState.SubmitClientProfileServerRpc(
@@ -1088,6 +1126,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            BindSceneManagerCallbacks(_managedNetworkManager);
             SetFeedback(result.MessageDe, isWarning: false);
             NotifyLobbyChanged();
         }
@@ -1337,154 +1376,328 @@ namespace ZSE.Game.Runtime
             netState.ClientReadyToggledOnServer -= HandleServerReceivedClientReady;
         }
 
-        private void HandleNgoClientConnected(ulong clientId)
+        private void BindSceneManagerCallbacks(NetworkManager nm)
         {
-            NetworkManager nm = ActiveNetworkManager;
-            if (nm == null)
+            if (nm == null || nm.IsServer || nm.SceneManager == null)
             {
                 return;
             }
 
-            if (nm.IsServer)
+            if (_boundSceneManager == nm.SceneManager)
             {
-                if (clientId != nm.LocalClientId)
+                return;
+            }
+
+            UnbindSceneManagerCallbacks();
+            _boundSceneManager = nm.SceneManager;
+            _boundSceneManager.OnSceneEvent += HandleNgoSceneEvent;
+        }
+
+        private void UnbindSceneManagerCallbacks()
+        {
+            if (_boundSceneManager != null)
+            {
+                _boundSceneManager.OnSceneEvent -= HandleNgoSceneEvent;
+                _boundSceneManager = null;
+            }
+        }
+
+        private void BindClientSceneLoadedFallback()
+        {
+            if (_clientSceneLoadedFallbackBound)
+            {
+                return;
+            }
+
+            SceneManager.sceneLoaded += HandleClientSceneLoadedFallback;
+            _clientSceneLoadedFallbackBound = true;
+        }
+
+        private void UnbindClientSceneLoadedFallback()
+        {
+            if (_clientSceneLoadedFallbackBound)
+            {
+                SceneManager.sceneLoaded -= HandleClientSceneLoadedFallback;
+                _clientSceneLoadedFallbackBound = false;
+            }
+        }
+
+        private void HandleNgoSceneEvent(SceneEvent sceneEvent)
+        {
+            _inNetworkCallbackDepth++;
+            try
+            {
+                if (sceneEvent == null)
                 {
-                    CoopActionResult addRes = _lobbyState.TryAddClient(
-                        clientId,
-                        new CoopJoinRequest($"Freund #{clientId}", 1, 0, 0, "Verbindet...", false));
-                    if (!addRes.Succeeded)
+                    return;
+                }
+
+                NetworkManager nm = ActiveNetworkManager;
+                if (nm == null || !nm.IsListening || nm.IsServer)
+                {
+                    return;
+                }
+
+                if (sceneEvent.SceneEventType == SceneEventType.Load && !string.IsNullOrWhiteSpace(sceneEvent.SceneName))
+                {
+                    if (Application.isBatchMode)
                     {
-                        nm.DisconnectClient(clientId);
                         return;
                     }
 
-                    PushLobbyToNetworkIfHost();
-                    PushActiveSteamMetadataIfHost();
-                    SetFeedback(addRes.MessageDe, isWarning: false);
-                    NotifyLobbyChanged();
-                }
+                    string sceneName = sceneEvent.SceneName.Trim();
+                    string hubSceneName = _app != null ? _app.HubSceneName : ZseGameApp.DefaultHubSceneName;
+                    bool isReturnToHub = string.Equals(sceneName, hubSceneName, StringComparison.OrdinalIgnoreCase);
 
+                    SceneLoadingContext loadingCtx;
+                    if (isReturnToHub)
+                    {
+                        loadingCtx = SceneLoadingContext.CreateForReturnToHub(isCoop: true);
+                    }
+                    else
+                    {
+                        SectorCatalogConfig catalog = _app != null && _app.SectorCatalog != null
+                            ? _app.SectorCatalog
+                            : SectorCatalogConfig.Default();
+                        SectorDefinition sector = catalog != null ? catalog.FindBySceneName(sceneName) : null;
+                        RaidTimeOfDayPreset tod = _lobbyState.IsClient
+                            ? _lobbyState.SelectedTimeOfDay
+                            : (_app != null ? _app.SelectedTimeOfDay : RaidTimeOfDayPreset.LateAutumnDay);
+                        loadingCtx = SceneLoadingContext.CreateForSectorDeploy(sector, tod, isCoop: true);
+                    }
+
+                    // Show the overlay directly without calling BeginCoopSceneTransition on clients:
+                    // BeginCoopSceneTransition invokes SceneManager.LoadScene synchronously when !IsServer,
+                    // which would abort NGO's asynchronous NetworkSceneManager load.
+                    SceneLoadingOverlayController overlay = SceneLoadingOverlayController.EnsureInstance();
+                    if (overlay != null)
+                    {
+                        overlay.Show(loadingCtx);
+                        _clientSceneLoadingOverlayActive = true;
+                        _clientLoadingSafetyDeadline = Time.realtimeSinceStartup + ClientLoadingSafetyTimeoutSeconds;
+                        _clientLoadingPostSceneHideDeadline = -1f;
+                        BindClientSceneLoadedFallback();
+                    }
+                }
+                else if (sceneEvent.SceneEventType == SceneEventType.LoadEventCompleted && _clientSceneLoadingOverlayActive)
+                {
+                    float hideAt = Time.realtimeSinceStartup + ClientLoadingSettleDelaySeconds;
+                    if (_clientLoadingPostSceneHideDeadline <= 0f || hideAt < _clientLoadingPostSceneHideDeadline)
+                    {
+                        _clientLoadingPostSceneHideDeadline = hideAt;
+                    }
+                }
+            }
+            finally
+            {
+                _inNetworkCallbackDepth--;
+            }
+        }
+
+        private void HandleClientSceneLoadedFallback(Scene scene, LoadSceneMode mode)
+        {
+            if (!_clientSceneLoadingOverlayActive)
+            {
                 return;
             }
 
-            // Connected as remote Client -> complete timeout tracker, find spawned CoopLobbyNetworkState and send profile
-            if (clientId == nm.LocalClientId)
+            float fallbackHideAt = Time.realtimeSinceStartup + ClientLoadingPostSceneFallbackSeconds;
+            if (_clientLoadingPostSceneHideDeadline <= 0f || fallbackHideAt < _clientLoadingPostSceneHideDeadline)
             {
-                _joinTimeoutTracker.Complete();
-                if (_lobbyNetState == null)
+                _clientLoadingPostSceneHideDeadline = fallbackHideAt;
+            }
+        }
+
+        private void HideClientLoadingOverlay()
+        {
+            UnbindClientSceneLoadedFallback();
+            _clientLoadingSafetyDeadline = -1f;
+            _clientLoadingPostSceneHideDeadline = -1f;
+            if (!_clientSceneLoadingOverlayActive)
+            {
+                return;
+            }
+
+            _clientSceneLoadingOverlayActive = false;
+            if (SceneLoadingOverlayController.Instance != null)
+            {
+                SceneLoadingOverlayController.Instance.Hide();
+            }
+        }
+
+        private void HandleNgoClientConnected(ulong clientId)
+        {
+            _inNetworkCallbackDepth++;
+            try
+            {
+                NetworkManager nm = ActiveNetworkManager;
+                if (nm == null)
                 {
-                    _lobbyNetState = FindAnyObjectByType<CoopLobbyNetworkState>();
-                    BindLobbyNetEvents(_lobbyNetState);
+                    return;
                 }
 
-                if (_lobbyNetState != null && _lobbyNetState.IsSpawned)
+                if (nm.IsServer)
                 {
-                    CoopJoinRequest req = BuildLocalJoinRequest();
-                    _lobbyNetState.SubmitClientProfileServerRpc(
-                        req.DisplayName,
-                        req.PlayerLevel,
-                        req.Xp,
-                        req.RaidsCompleted,
-                        req.LoadoutSummary,
-                        req.IsInfectedInHub,
-                        req.HasVehicleUnlocked);
-                    ApplyReplicatedLobbyToClientState();
+                    if (clientId != nm.LocalClientId)
+                    {
+                        CoopActionResult addRes = _lobbyState.TryAddClient(
+                            clientId,
+                            new CoopJoinRequest($"Freund #{clientId}", 1, 0, 0, "Verbindet...", false));
+                        if (!addRes.Succeeded)
+                        {
+                            nm.DisconnectClient(clientId);
+                            return;
+                        }
+
+                        PushLobbyToNetworkIfHost();
+                        PushActiveSteamMetadataIfHost();
+                        SetFeedback(addRes.MessageDe, isWarning: false);
+                        NotifyLobbyChanged();
+                    }
+
+                    return;
                 }
 
-                SetFeedback("Mit Co-op-Host verbunden.", isWarning: false);
-                NotifyLobbyChanged();
+                // Connected as remote Client -> complete timeout tracker, find spawned CoopLobbyNetworkState and send profile
+                if (clientId == nm.LocalClientId)
+                {
+                    BindSceneManagerCallbacks(nm);
+                    _joinTimeoutTracker.Complete();
+                    if (_lobbyNetState == null)
+                    {
+                        _lobbyNetState = FindAnyObjectByType<CoopLobbyNetworkState>();
+                        BindLobbyNetEvents(_lobbyNetState);
+                    }
+
+                    if (_lobbyNetState != null && _lobbyNetState.IsSpawned)
+                    {
+                        CoopJoinRequest req = BuildLocalJoinRequest();
+                        _lobbyNetState.SubmitClientProfileServerRpc(
+                            req.DisplayName,
+                            req.PlayerLevel,
+                            req.Xp,
+                            req.RaidsCompleted,
+                            req.LoadoutSummary,
+                            req.IsInfectedInHub,
+                            req.HasVehicleUnlocked);
+                        ApplyReplicatedLobbyToClientState();
+                    }
+
+                    SetFeedback("Mit Co-op-Host verbunden.", isWarning: false);
+                    NotifyLobbyChanged();
+                }
+            }
+            finally
+            {
+                _inNetworkCallbackDepth--;
             }
         }
 
         private void HandleNgoClientDisconnected(ulong clientId)
         {
-            NetworkManager nm = ActiveNetworkManager;
-            if (nm != null && nm.IsServer)
+            _inNetworkCallbackDepth++;
+            try
             {
-                if (clientId != nm.LocalClientId)
+                NetworkManager nm = ActiveNetworkManager;
+                if (nm != null && nm.IsServer)
                 {
-                    CoopActionResult res = _lobbyState.HandleMemberDisconnected(clientId);
-
-                    // Clean up active Raid participant & remote 3D avatar if disconnecting mid-raid or mid-load.
-                    RaidAuthorityNetworkState raidNet = FindAnyObjectByType<RaidAuthorityNetworkState>();
-                    if (raidNet != null)
+                    if (clientId != nm.LocalClientId)
                     {
-                        raidNet.RemoveRemoteSquadPoseAsHost(clientId);
+                        CoopActionResult res = _lobbyState.HandleMemberDisconnected(clientId);
+
+                        // Clean up active Raid participant & remote 3D avatar if disconnecting mid-raid or mid-load.
+                        RaidAuthorityNetworkState raidNet = FindAnyObjectByType<RaidAuthorityNetworkState>();
+                        if (raidNet != null)
+                        {
+                            raidNet.RemoveRemoteSquadPoseAsHost(clientId);
+                        }
+
+                        RaidGameCoordinator raidCoord = FindAnyObjectByType<RaidGameCoordinator>();
+                        if (raidCoord != null && raidCoord.ParticipantSystem != null)
+                        {
+                            raidCoord.ParticipantSystem.RemoveOrDisconnectParticipant(clientId);
+                        }
+
+                        PushLobbyToNetworkIfHost();
+                        PushActiveSteamMetadataIfHost();
+                        SetFeedback(res.MessageDe, isWarning: true);
+                        NotifyLobbyChanged();
                     }
 
-                    RaidGameCoordinator raidCoord = FindAnyObjectByType<RaidGameCoordinator>();
-                    if (raidCoord != null && raidCoord.ParticipantSystem != null)
-                    {
-                        raidCoord.ParticipantSystem.RemoveOrDisconnectParticipant(clientId);
-                    }
-
-                    PushLobbyToNetworkIfHost();
-                    PushActiveSteamMetadataIfHost();
-                    SetFeedback(res.MessageDe, isWarning: true);
-                    NotifyLobbyChanged();
+                    return;
                 }
 
-                return;
+                // Client lost connection to host (or Host closed lobby / cancelled raid)
+                if (nm != null && clientId != nm.LocalClientId)
+                {
+                    return;
+                }
+
+                bool wasConnecting = _lobbyState.ConnectionPhase == CoopConnectionPhase.Connecting;
+                bool wasInRaid = !wasConnecting && (
+                                 _lobbyState.IsRaidInProgress ||
+                                 (_app != null && _app.Session != null && _app.Session.Phase == GameLoopPhase.InRaid) ||
+                                 IsActiveSceneARaidSectorScene());
+                string disconnectDetail = nm != null && nm.NetworkConfig != null && nm.NetworkConfig.NetworkTransport != null
+                    ? nm.NetworkConfig.NetworkTransport.DisconnectEventMessage
+                    : string.Empty;
+
+                ShutdownTransportAndLobby(silent: true);
+
+                string feedbackMsg;
+                if (wasInRaid)
+                {
+                    feedbackMsg = "Verbindung zum Host während des Raids verloren — Ausrüstung gesichert, Rückkehr zum Solo-Bunker.";
+                }
+                else if (wasConnecting)
+                {
+                    feedbackMsg = string.IsNullOrWhiteSpace(disconnectDetail)
+                        ? "Verbindung zum Host fehlgeschlagen oder abgelehnt — zurück im Solo-Modus."
+                        : string.Format(CultureInfo.InvariantCulture, "Verbindung fehlgeschlagen ({0}) — zurück im Solo-Modus.", disconnectDetail);
+                }
+                else
+                {
+                    feedbackMsg = "Host hat die Lobby geschlossen oder Verbindung getrennt — zurück im Solo-Modus.";
+                }
+
+                SetFeedback(feedbackMsg, isWarning: true);
+                NotifyLobbyChanged();
+
+                if (wasInRaid && _app != null)
+                {
+                    Time.timeScale = 1f;
+                    Cursor.lockState = CursorLockMode.None;
+                    Cursor.visible = true;
+                    _app.ReturnToHubBunker(loadScene: true);
+                }
             }
-
-            // Client lost connection to host (or Host closed lobby / cancelled raid)
-            if (nm != null && clientId != nm.LocalClientId)
+            finally
             {
-                return;
-            }
-
-            bool wasConnecting = _lobbyState.ConnectionPhase == CoopConnectionPhase.Connecting;
-            bool wasInRaid = !wasConnecting && (
-                             _lobbyState.IsRaidInProgress ||
-                             (_app != null && _app.Session != null && _app.Session.Phase == GameLoopPhase.InRaid) ||
-                             IsActiveSceneARaidSectorScene());
-            string disconnectDetail = nm != null && nm.NetworkConfig != null && nm.NetworkConfig.NetworkTransport != null
-                ? nm.NetworkConfig.NetworkTransport.DisconnectEventMessage
-                : string.Empty;
-
-            ShutdownTransportAndLobby(silent: true);
-
-            string feedbackMsg;
-            if (wasInRaid)
-            {
-                feedbackMsg = "Verbindung zum Host während des Raids verloren — Ausrüstung gesichert, Rückkehr zum Solo-Bunker.";
-            }
-            else if (wasConnecting)
-            {
-                feedbackMsg = string.IsNullOrWhiteSpace(disconnectDetail)
-                    ? "Verbindung zum Host fehlgeschlagen oder abgelehnt — zurück im Solo-Modus."
-                    : string.Format(CultureInfo.InvariantCulture, "Verbindung fehlgeschlagen ({0}) — zurück im Solo-Modus.", disconnectDetail);
-            }
-            else
-            {
-                feedbackMsg = "Host hat die Lobby geschlossen oder Verbindung getrennt — zurück im Solo-Modus.";
-            }
-
-            SetFeedback(feedbackMsg, isWarning: true);
-            NotifyLobbyChanged();
-
-            if (wasInRaid && _app != null)
-            {
-                Time.timeScale = 1f;
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-                _app.ReturnToHubBunker(loadScene: true);
+                _inNetworkCallbackDepth--;
             }
         }
 
         private void HandleNgoServerStopped(bool _)
         {
-            if (_lobbyState.IsLobbyActive || IsConnectingOrPending)
+            _inNetworkCallbackDepth++;
+            try
             {
-                bool wasClientInRaid = _lobbyState.IsClient && _lobbyState.IsRaidInProgress;
-                ShutdownTransportAndLobby(silent: true);
-                SetFeedback("Co-op-Sitzung beendet — zurück im Solo-Modus.", isWarning: true);
-                NotifyLobbyChanged();
-
-                if (wasClientInRaid && _app != null)
+                if (_lobbyState.IsLobbyActive || IsConnectingOrPending)
                 {
-                    _app.ReturnToHubBunker(loadScene: true);
+                    bool wasClientInRaid = _lobbyState.IsClient && _lobbyState.IsRaidInProgress;
+                    ShutdownTransportAndLobby(silent: true);
+                    SetFeedback("Co-op-Sitzung beendet — zurück im Solo-Modus.", isWarning: true);
+                    NotifyLobbyChanged();
+
+                    if (wasClientInRaid && _app != null)
+                    {
+                        _app.ReturnToHubBunker(loadScene: true);
+                    }
                 }
+            }
+            finally
+            {
+                _inNetworkCallbackDepth--;
             }
         }
 
@@ -1557,6 +1770,8 @@ namespace ZSE.Game.Runtime
             _joinTimeoutTracker.Cancel();
 
             NetworkManager nm = _managedNetworkManager;
+            UnbindSceneManagerCallbacks();
+            HideClientLoadingOverlay();
             UnbindNetworkCallbacks(nm);
 
             if (_lobbyNetState != null)
@@ -1581,24 +1796,49 @@ namespace ZSE.Game.Runtime
                 _lobbyNetState = null;
             }
 
-            if (nm != null && nm.IsListening)
+            bool isActiveNgo = nm != null && (nm.IsListening || nm.IsServer || nm.IsClient);
+            if (isActiveNgo)
             {
-                nm.Shutdown();
+                nm.Shutdown(discardMessageQueue: true);
             }
 
-            if (_managedSteamTransport != null)
-            {
-                _managedSteamTransport.Shutdown();
-            }
+            bool canDestroyImmediately = _ownsNetworkManagerGameObject &&
+                                         nm != null &&
+                                         nm.gameObject != null &&
+                                         !_isDestroyingOrQuitting &&
+                                         _inNetworkCallbackDepth == 0 &&
+                                         nm.gameObject.activeInHierarchy;
 
-            if (_ownsNetworkManagerGameObject && nm != null)
+            if (canDestroyImmediately)
             {
                 _destroyingNetworkManager = nm;
-                Destroy(nm.gameObject);
+                DestroyImmediate(nm.gameObject);
                 _managedNetworkManager = null;
                 _managedUnityTransport = null;
                 _managedSteamTransport = null;
                 _ownsNetworkManagerGameObject = false;
+            }
+            else
+            {
+                if (_managedUnityTransport != null && (nm == null || nm.ShutdownInProgress))
+                {
+                    _managedUnityTransport.Shutdown();
+                }
+
+                if (_managedSteamTransport != null)
+                {
+                    _managedSteamTransport.Shutdown();
+                }
+
+                if (_ownsNetworkManagerGameObject && nm != null)
+                {
+                    _destroyingNetworkManager = nm;
+                    Destroy(nm.gameObject);
+                    _managedNetworkManager = null;
+                    _managedUnityTransport = null;
+                    _managedSteamTransport = null;
+                    _ownsNetworkManagerGameObject = false;
+                }
             }
 
             _directIpBackend.Shutdown();

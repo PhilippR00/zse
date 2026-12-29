@@ -416,6 +416,7 @@ namespace ZSE.Game.Runtime
                 if (_app.Session.Phase == GameLoopPhase.InRaid)
                 {
                     _app.Session.AbortRaidSafelyToHub();
+                    _app.ReconcileAndSaveAfterCoopAbort();
                 }
                 else if (_app.Session.Phase == GameLoopPhase.RaidSummary)
                 {
@@ -614,13 +615,14 @@ namespace ZSE.Game.Runtime
             PlayerProfileState profile = _app.Session != null ? _app.Session.Profile : null;
             CoopSessionController coop = _app.CoopSessionOrNull;
             string traderId = _uiController != null ? _uiController.SelectedTraderId : "trader_medic";
+            ResolveDisplayedMissionSelection(coop, out string displaySectorId, out RaidTimeOfDayPreset displayTimeOfDay);
 
             _liveStage.ApplyFullState(
                 profile,
                 _app.SelectedLoadout,
                 _app.SectorCatalog,
-                _app.SelectedSectorId,
-                _app.SelectedTimeOfDay,
+                displaySectorId,
+                displayTimeOfDay,
                 traderId,
                 coop != null ? coop.LobbyState : null,
                 snapAnimations);
@@ -679,12 +681,13 @@ namespace ZSE.Game.Runtime
             }
 
             _app.InitializeIfNeeded();
+            CoopSessionController coop = _app.EnsureCoopSession();
+            ResolveDisplayedMissionSelection(coop, out string displaySectorId, out RaidTimeOfDayPreset displayTimeOfDay);
             _uiController.BeginBatchUpdate();
             _uiController.SetSelectedLoadout(_app.SelectedLoadout, notify: false);
-            _uiController.SelectSector(_app.SelectedSectorId, notify: false);
-            _uiController.SetTimeOfDayPreset(_app.SelectedTimeOfDay);
+            _uiController.SelectSector(displaySectorId, notify: false);
+            _uiController.SetTimeOfDayPreset(displayTimeOfDay);
             _uiController.SetContractCatalog(_app.ContractCatalog);
-            CoopSessionController coop = _app.EnsureCoopSession();
             _uiController.ApplyState(
                 _app.Catalog,
                 _app.Session,
@@ -953,9 +956,40 @@ namespace ZSE.Game.Runtime
             UpdateTargetCameraPose();
         }
 
+        private void ResolveDisplayedMissionSelection(
+            CoopSessionController coop,
+            out string sectorId,
+            out RaidTimeOfDayPreset timeOfDay)
+        {
+            if (coop != null &&
+                coop.LobbyState != null &&
+                coop.LobbyState.IsClient &&
+                !string.IsNullOrWhiteSpace(coop.LobbyState.SelectedSectorId))
+            {
+                sectorId = coop.LobbyState.SelectedSectorId;
+                timeOfDay = coop.LobbyState.SelectedTimeOfDay;
+                return;
+            }
+
+            sectorId = _app != null ? _app.SelectedSectorId : ProfileSaveRecord.DefaultSectorId;
+            timeOfDay = _app != null ? _app.SelectedTimeOfDay : RaidTimeOfDayPreset.LateAutumnDay;
+        }
+
         private void HandleSectorSelected(string sectorId)
         {
             if (_app == null) return;
+            CoopSessionController coop = _app.CoopSessionOrNull;
+            if (coop != null && coop.LobbyState != null && coop.LobbyState.IsClient)
+            {
+                if (_uiController != null)
+                {
+                    _uiController.SetSaveStatusText("Sektor wird vom Host festgelegt.", isWarning: true);
+                }
+
+                PushStateToUi();
+                return;
+            }
+
             _app.SelectSector(sectorId);
         }
 
@@ -1282,6 +1316,18 @@ namespace ZSE.Game.Runtime
         private void HandleToggleTimeOfDayRequested()
         {
             if (_app == null) return;
+            CoopSessionController coop = _app.CoopSessionOrNull;
+            if (coop != null && coop.LobbyState != null && coop.LobbyState.IsClient)
+            {
+                if (_uiController != null)
+                {
+                    _uiController.SetSaveStatusText("Einsatzzeit wird vom Host festgelegt.", isWarning: true);
+                }
+
+                PushStateToUi();
+                return;
+            }
+
             _app.ToggleTimeOfDay();
         }
 
@@ -1736,6 +1782,18 @@ namespace ZSE.Game.Runtime
         private void HandleStartRaidRequested(string sectorId, LoadoutSelection loadout)
         {
             if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            if (coop != null && coop.LobbyState != null && coop.LobbyState.IsClient)
+            {
+                EnsureHubUiAudio()?.PlayUiError();
+                if (_uiController != null)
+                {
+                    _uiController.SetSaveStatusText("Nur der Host kann den gemeinsamen Einsatz starten.", isWarning: true);
+                }
+
+                return;
+            }
+
             if (!string.IsNullOrWhiteSpace(sectorId))
             {
                 _app.SelectSector(sectorId);
@@ -1747,9 +1805,24 @@ namespace ZSE.Game.Runtime
             {
                 EnsureHubUiAudio()?.PlayUiError();
                 SectorDeployCheck check = _app.EvaluateSelectedSectorDeployment();
+                string msg = check.ReasonMessageDe;
+                if (coop != null && coop.LobbyState != null && coop.LobbyState.IsHost)
+                {
+                    CoopStartCheck coopCheck = coop.EvaluateCoopDeployReadiness(check);
+                    if (!coopCheck.CanStart && !string.IsNullOrWhiteSpace(coopCheck.ReasonMessageDe))
+                    {
+                        msg = coopCheck.ReasonMessageDe;
+                    }
+
+                    if (_uiController != null)
+                    {
+                        _uiController.SetCoopFeedback(msg, isWarning: true);
+                    }
+                }
+
                 if (_uiController != null)
                 {
-                    _uiController.SetSaveStatusText(check.ReasonMessageDe, isWarning: true);
+                    _uiController.SetSaveStatusText(msg, isWarning: true);
                 }
             }
         }

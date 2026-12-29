@@ -53,7 +53,9 @@ namespace ZSE.Core.Simulation
     {
         EquippedFirearm = 0,
         BackpackItem = 1,
-        SecureItem = 2
+        SecureItem = 2,
+        EquippedSlot1 = 3,
+        EquippedSlot2 = 4
     }
 
     public enum HubWeaponTargetKind
@@ -2875,33 +2877,68 @@ namespace ZSE.Core.Simulation
                 return FailRaid(WeaponModFailureReason.InvalidSessionOrPhase, "In-Raid-Modding ist nur während eines laufenden Raids verfügbar.", target, targetWeaponInstanceId);
             }
 
+            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            return TryAttachModToLoadout(
+                session.CurrentRaid,
+                session.Config,
+                catalog,
+                target,
+                targetWeaponInstanceId,
+                modItemId,
+                combatState,
+                survivalState,
+                isDownedOrDead,
+                preferredModInstanceId,
+                preferredModFromSecure);
+        }
+
+        public static RaidWeaponModdingActionResult TryAttachModToLoadout(
+            ActiveRaidLoadout raid,
+            ItemsAndLoadoutsConfig itemsConfig,
+            WeaponCatalogConfig catalog,
+            RaidModWeaponTarget target,
+            string targetWeaponInstanceId,
+            string modItemId,
+            PlayerCombatState combatState = null,
+            PlayerSurvivalState survivalState = null,
+            bool isDownedOrDead = false,
+            string preferredModInstanceId = null,
+            bool? preferredModFromSecure = null)
+        {
+            if (raid == null)
+            {
+                return FailRaid(WeaponModFailureReason.InvalidSessionOrPhase, "Kein aktives Raid-Loadout verfügbar.", target, targetWeaponInstanceId);
+            }
+
             if (isDownedOrDead || (combatState != null && combatState.IsDead))
             {
                 return FailRaid(WeaponModFailureReason.BlockedWhileDeadOrDowned, "Modding ist im verletzten oder toten Zustand nicht möglich.", target, targetWeaponInstanceId);
             }
 
-            if (target == RaidModWeaponTarget.EquippedFirearm && survivalState != null && survivalState.IsUsingItem)
+            bool isEquippedTarget = IsEquippedRaidModTarget(target);
+            if (isEquippedTarget && survivalState != null && survivalState.IsUsingItem)
             {
                 return FailRaid(WeaponModFailureReason.BlockedWhileUsingItem, "Aktive Waffe kann während einer laufenden Anwendung nicht modifiziert werden.", target, targetWeaponInstanceId);
             }
 
-            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
-            ActiveRaidLoadout raid = session.CurrentRaid;
+            WeaponCatalogConfig effectiveCatalog = catalog ?? WeaponCatalogConfig.Default();
+            ItemsAndLoadoutsConfig effectiveItems = itemsConfig ?? ItemsAndLoadoutsConfig.Default();
 
             if (string.IsNullOrWhiteSpace(modItemId) ||
-                !catalog.TryGetAttachmentByItemId(modItemId.Trim(), out WeaponAttachmentDefinition att))
+                !effectiveCatalog.TryGetAttachmentByItemId(modItemId.Trim(), out WeaponAttachmentDefinition att))
             {
                 return FailRaid(WeaponModFailureReason.UnknownModItem, "Unbekanntes Waffen-Attachment.", target, targetWeaponInstanceId);
             }
 
             if (!TryResolveRaidTargetWeapon(
                     raid,
-                    catalog,
+                    effectiveCatalog,
                     target,
                     targetWeaponInstanceId,
                     out WeaponDefinition weapon,
                     out GridItemPlacement targetPlacement,
                     out WeaponAttachmentFlags currentAttachments,
+                    out int? explicitSlotIndex,
                     out WeaponModFailureReason resolveErr,
                     out string resolveMsg))
             {
@@ -2948,12 +2985,12 @@ namespace ZSE.Core.Simulation
             }
 
             WeaponAttachmentFlags existingFlag = att.ModSlot != WeaponModSlot.None
-                ? catalog.GetMountedFlagInSlot(currentAttachments, att.ModSlot)
+                ? effectiveCatalog.GetMountedFlagInSlot(currentAttachments, att.ModSlot)
                 : WeaponAttachmentFlags.None;
             WeaponAttachmentDefinition existingAtt = null;
             if (existingFlag != WeaponAttachmentFlags.None && existingFlag != att.Flag)
             {
-                catalog.TryGetAttachmentByFlag(existingFlag, out existingAtt);
+                effectiveCatalog.TryGetAttachmentByFlag(existingFlag, out existingAtt);
             }
 
             if (!modSourceGrid.TryRemoveInstance(modPlacement.InstanceId, 1, out _))
@@ -2971,9 +3008,9 @@ namespace ZSE.Core.Simulation
             WeaponAttachmentFlags nextFlags;
             if (existingAtt != null)
             {
-                if (!raid.BackpackGrid.TryAutoAdd(existingAtt.ItemId, 1, session.Config))
+                if (!raid.BackpackGrid.TryAutoAdd(existingAtt.ItemId, 1, effectiveItems))
                 {
-                    modSourceGrid.TryAutoAdd(att.ItemId, 1, session.Config);
+                    modSourceGrid.TryAutoAdd(att.ItemId, 1, effectiveItems);
                     return FailRaid(
                         WeaponModFailureReason.StashGridFull,
                         string.Format(CultureInfo.InvariantCulture, "Kein Platz im Rucksack für {0} beim Tausch.", existingAtt.DisplayName),
@@ -2991,28 +3028,29 @@ namespace ZSE.Core.Simulation
                 nextFlags = currentAttachments | att.Flag;
             }
 
-            if (target == RaidModWeaponTarget.EquippedFirearm)
-            {
-                raid.SetFirearmAttachments(nextFlags);
-            }
-            else
-            {
-                targetPlacement.Attachments = nextFlags;
-            }
-
+            ApplyRaidTargetAttachments(raid, target, targetPlacement, nextFlags);
             raid.SyncLegacyMirrors();
 
             int magOverflow = 0;
             bool reloadCancelled = false;
-            bool affectedActive = target == RaidModWeaponTarget.EquippedFirearm;
-            if (affectedActive && combatState != null)
+            bool affectedActive = isEquippedTarget &&
+                                  (target == RaidModWeaponTarget.EquippedFirearm ||
+                                   combatState == null ||
+                                   !explicitSlotIndex.HasValue ||
+                                   combatState.ActiveSlotIndex == explicitSlotIndex.Value);
+            if (isEquippedTarget && combatState != null)
             {
-                combatState.UpdateActiveFirearmAttachmentsInRaid(raid, catalog, out magOverflow, out reloadCancelled);
+                combatState.UpdateActiveFirearmAttachmentsInRaid(
+                    raid,
+                    effectiveCatalog,
+                    out magOverflow,
+                    out reloadCancelled,
+                    explicitSlotIndex);
             }
 
             if (survivalState != null)
             {
-                survivalState.UpdateCarryWeight(raid.ComputeTotalCarriedWeightKg(session.Config, catalog));
+                survivalState.UpdateCarryWeight(raid.ComputeTotalCarriedWeightKg(effectiveItems, effectiveCatalog));
             }
 
             string msg = existingAtt != null
@@ -3025,7 +3063,7 @@ namespace ZSE.Core.Simulation
                 msg,
                 weapon.WeaponId,
                 target,
-                target == RaidModWeaponTarget.EquippedFirearm ? string.Empty : targetPlacement.InstanceId,
+                isEquippedTarget ? string.Empty : targetPlacement.InstanceId,
                 nextFlags,
                 returnedIds,
                 magOverflow,
@@ -3048,27 +3086,58 @@ namespace ZSE.Core.Simulation
                 return FailRaid(WeaponModFailureReason.InvalidSessionOrPhase, "In-Raid-Modding ist nur während eines laufenden Raids verfügbar.", target, targetWeaponInstanceId);
             }
 
+            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            return TryDetachModFromLoadout(
+                session.CurrentRaid,
+                session.Config,
+                catalog,
+                target,
+                targetWeaponInstanceId,
+                flag,
+                combatState,
+                survivalState,
+                isDownedOrDead);
+        }
+
+        public static RaidWeaponModdingActionResult TryDetachModFromLoadout(
+            ActiveRaidLoadout raid,
+            ItemsAndLoadoutsConfig itemsConfig,
+            WeaponCatalogConfig catalog,
+            RaidModWeaponTarget target,
+            string targetWeaponInstanceId,
+            WeaponAttachmentFlags flag,
+            PlayerCombatState combatState = null,
+            PlayerSurvivalState survivalState = null,
+            bool isDownedOrDead = false)
+        {
+            if (raid == null)
+            {
+                return FailRaid(WeaponModFailureReason.InvalidSessionOrPhase, "Kein aktives Raid-Loadout verfügbar.", target, targetWeaponInstanceId);
+            }
+
             if (isDownedOrDead || (combatState != null && combatState.IsDead))
             {
                 return FailRaid(WeaponModFailureReason.BlockedWhileDeadOrDowned, "Modding ist im verletzten oder toten Zustand nicht möglich.", target, targetWeaponInstanceId);
             }
 
-            if (target == RaidModWeaponTarget.EquippedFirearm && survivalState != null && survivalState.IsUsingItem)
+            bool isEquippedTarget = IsEquippedRaidModTarget(target);
+            if (isEquippedTarget && survivalState != null && survivalState.IsUsingItem)
             {
                 return FailRaid(WeaponModFailureReason.BlockedWhileUsingItem, "Aktive Waffe kann während einer laufenden Anwendung nicht modifiziert werden.", target, targetWeaponInstanceId);
             }
 
-            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
-            ActiveRaidLoadout raid = session.CurrentRaid;
+            WeaponCatalogConfig effectiveCatalog = catalog ?? WeaponCatalogConfig.Default();
+            ItemsAndLoadoutsConfig effectiveItems = itemsConfig ?? ItemsAndLoadoutsConfig.Default();
 
             if (!TryResolveRaidTargetWeapon(
                     raid,
-                    catalog,
+                    effectiveCatalog,
                     target,
                     targetWeaponInstanceId,
                     out WeaponDefinition weapon,
                     out GridItemPlacement targetPlacement,
                     out WeaponAttachmentFlags currentAttachments,
+                    out int? explicitSlotIndex,
                     out WeaponModFailureReason resolveErr,
                     out string resolveMsg))
             {
@@ -3076,7 +3145,7 @@ namespace ZSE.Core.Simulation
             }
 
             if (flag == WeaponAttachmentFlags.None || !IsSingleFlag(flag) ||
-                !catalog.TryGetAttachmentByFlag(flag, out WeaponAttachmentDefinition att))
+                !effectiveCatalog.TryGetAttachmentByFlag(flag, out WeaponAttachmentDefinition att))
             {
                 return FailRaid(WeaponModFailureReason.UnknownModItem, "Ungültiger Attachment-Slot.", target, targetWeaponInstanceId, weapon.WeaponId, currentAttachments);
             }
@@ -3092,7 +3161,7 @@ namespace ZSE.Core.Simulation
                     currentAttachments);
             }
 
-            if (!raid.BackpackGrid.TryAutoAdd(att.ItemId, 1, session.Config))
+            if (!raid.BackpackGrid.TryAutoAdd(att.ItemId, 1, effectiveItems))
             {
                 return FailRaid(
                     WeaponModFailureReason.StashGridFull,
@@ -3104,28 +3173,29 @@ namespace ZSE.Core.Simulation
             }
 
             WeaponAttachmentFlags nextFlags = currentAttachments & ~flag;
-            if (target == RaidModWeaponTarget.EquippedFirearm)
-            {
-                raid.SetFirearmAttachments(nextFlags);
-            }
-            else
-            {
-                targetPlacement.Attachments = nextFlags;
-            }
-
+            ApplyRaidTargetAttachments(raid, target, targetPlacement, nextFlags);
             raid.SyncLegacyMirrors();
 
             int magOverflow = 0;
             bool reloadCancelled = false;
-            bool affectedActive = target == RaidModWeaponTarget.EquippedFirearm;
-            if (affectedActive && combatState != null)
+            bool affectedActive = isEquippedTarget &&
+                                  (target == RaidModWeaponTarget.EquippedFirearm ||
+                                   combatState == null ||
+                                   !explicitSlotIndex.HasValue ||
+                                   combatState.ActiveSlotIndex == explicitSlotIndex.Value);
+            if (isEquippedTarget && combatState != null)
             {
-                combatState.UpdateActiveFirearmAttachmentsInRaid(raid, catalog, out magOverflow, out reloadCancelled);
+                combatState.UpdateActiveFirearmAttachmentsInRaid(
+                    raid,
+                    effectiveCatalog,
+                    out magOverflow,
+                    out reloadCancelled,
+                    explicitSlotIndex);
             }
 
             if (survivalState != null)
             {
-                survivalState.UpdateCarryWeight(raid.ComputeTotalCarriedWeightKg(session.Config, catalog));
+                survivalState.UpdateCarryWeight(raid.ComputeTotalCarriedWeightKg(effectiveItems, effectiveCatalog));
             }
 
             return new RaidWeaponModdingActionResult(
@@ -3134,12 +3204,41 @@ namespace ZSE.Core.Simulation
                 string.Format(CultureInfo.InvariantCulture, "{0} von {1} abmontiert und in den Rucksack gelegt.", att.DisplayName, weapon.DisplayName),
                 weapon.WeaponId,
                 target,
-                target == RaidModWeaponTarget.EquippedFirearm ? string.Empty : targetPlacement.InstanceId,
+                isEquippedTarget ? string.Empty : targetPlacement.InstanceId,
                 nextFlags,
                 new[] { att.ItemId },
                 magOverflow,
                 reloadCancelled,
                 affectedActive);
+        }
+
+        private static bool IsEquippedRaidModTarget(RaidModWeaponTarget target) =>
+            target == RaidModWeaponTarget.EquippedFirearm ||
+            target == RaidModWeaponTarget.EquippedSlot1 ||
+            target == RaidModWeaponTarget.EquippedSlot2;
+
+        private static void ApplyRaidTargetAttachments(
+            ActiveRaidLoadout raid,
+            RaidModWeaponTarget target,
+            GridItemPlacement targetPlacement,
+            WeaponAttachmentFlags nextFlags)
+        {
+            if (target == RaidModWeaponTarget.EquippedSlot1)
+            {
+                raid.SetAttachmentsInSlot(0, nextFlags);
+            }
+            else if (target == RaidModWeaponTarget.EquippedSlot2)
+            {
+                raid.SetAttachmentsInSlot(1, nextFlags);
+            }
+            else if (target == RaidModWeaponTarget.EquippedFirearm)
+            {
+                raid.SetFirearmAttachments(nextFlags);
+            }
+            else
+            {
+                targetPlacement.Attachments = nextFlags;
+            }
         }
 
         private static bool TryResolveRaidTargetWeapon(
@@ -3150,14 +3249,46 @@ namespace ZSE.Core.Simulation
             out WeaponDefinition weapon,
             out GridItemPlacement targetPlacement,
             out WeaponAttachmentFlags currentAttachments,
+            out int? explicitSlotIndex,
             out WeaponModFailureReason failureReason,
             out string failureMessageDe)
         {
             weapon = null;
             targetPlacement = null;
             currentAttachments = WeaponAttachmentFlags.None;
+            explicitSlotIndex = null;
             failureReason = WeaponModFailureReason.None;
             failureMessageDe = string.Empty;
+
+            if (target == RaidModWeaponTarget.EquippedSlot1 || target == RaidModWeaponTarget.EquippedSlot2)
+            {
+                int slotIdx = target == RaidModWeaponTarget.EquippedSlot1 ? 0 : 1;
+                explicitSlotIndex = slotIdx;
+                string wid = raid.GetWeaponIdInSlot(slotIdx);
+                if (string.IsNullOrWhiteSpace(wid))
+                {
+                    failureReason = WeaponModFailureReason.NoFirearmSelected;
+                    failureMessageDe = string.Format(CultureInfo.InvariantCulture, "Keine Waffe in Slot {0} ausgerüstet.", slotIdx + 1);
+                    return false;
+                }
+
+                if (!catalog.TryGetWeapon(wid, out weapon))
+                {
+                    failureReason = WeaponModFailureReason.UnknownWeapon;
+                    failureMessageDe = "Unbekannte ausgerüstete Waffe.";
+                    return false;
+                }
+
+                if (weapon.Slot != ActiveWeaponSlot.Firearm)
+                {
+                    failureReason = WeaponModFailureReason.InvalidWeaponSlot;
+                    failureMessageDe = "Nahkampfwaffen können nicht modifiziert werden.";
+                    return false;
+                }
+
+                currentAttachments = raid.GetAttachmentsInSlot(slotIdx);
+                return true;
+            }
 
             if (target == RaidModWeaponTarget.EquippedFirearm)
             {

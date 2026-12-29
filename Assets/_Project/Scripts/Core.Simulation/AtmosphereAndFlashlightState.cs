@@ -77,20 +77,34 @@ namespace ZSE.Core.Simulation
         public bool IsNight => TimeOfDay == RaidTimeOfDayPreset.QuarantineNight;
         public bool HasBattery => BatteryPercent > 0.01f;
 
-        public float EnemySightRangeMultiplier
-        {
-            get
-            {
-                if (!IsNight)
-                {
-                    return _config.DaySightMultiplier;
-                }
+        public float EnemySightRangeMultiplier =>
+            ComputeEnemySightRangeMultiplier(_config, IsNight, IsFlashlightOn, ProgressionModifiers.NightEnemySightMultiplier);
 
-                float nightMul = IsFlashlightOn
-                    ? _config.NightSightMultiplierFlashlightOn
-                    : _config.NightSightMultiplierFlashlightOff;
-                return nightMul * ProgressionModifiers.NightEnemySightMultiplier;
+        public static float ComputeEnemySightRangeMultiplier(
+            bool isNight,
+            bool isFlashlightOn,
+            float nightEnemySightMultiplier = 1.0f)
+        {
+            return ComputeEnemySightRangeMultiplier(AtmosphereConfig.Default(), isNight, isFlashlightOn, nightEnemySightMultiplier);
+        }
+
+        public static float ComputeEnemySightRangeMultiplier(
+            AtmosphereConfig config,
+            bool isNight,
+            bool isFlashlightOn,
+            float nightEnemySightMultiplier = 1.0f)
+        {
+            AtmosphereConfig cfg = config ?? AtmosphereConfig.Default();
+            if (!isNight)
+            {
+                return cfg.DaySightMultiplier;
             }
+
+            float nightMul = isFlashlightOn
+                ? cfg.NightSightMultiplierFlashlightOn
+                : cfg.NightSightMultiplierFlashlightOff;
+            float skillMul = Math.Max(0.05f, SimMath.SanitizeFinite(nightEnemySightMultiplier, 1.0f));
+            return nightMul * skillMul;
         }
 
         public AtmosphereAndFlashlightState(AtmosphereConfig config)
@@ -120,12 +134,30 @@ namespace ZSE.Core.Simulation
 
         public void ResetForRaid(RaidTimeOfDayPreset preset)
         {
+            ResetForRaid(preset, preserveProgressionAndBattery: false);
+        }
+
+        public void ResetForRaid(RaidTimeOfDayPreset preset, bool preserveProgressionAndBattery)
+        {
             TimeOfDay = preset;
-            BatteryPercent = 100f;
-            ProgressionModifiers = PlayerProgressionModifiers.Identity;
-            IsFlashlightOn = preset == RaidTimeOfDayPreset.QuarantineNight
+            if (!preserveProgressionAndBattery)
+            {
+                BatteryPercent = 100f;
+                ProgressionModifiers = PlayerProgressionModifiers.Identity;
+            }
+
+            IsFlashlightOn = HasBattery && (preset == RaidTimeOfDayPreset.QuarantineNight
                 ? _config.FlashlightStartsOnAtNight
-                : _config.FlashlightStartsOnAtDay;
+                : _config.FlashlightStartsOnAtDay);
+        }
+
+        /// <summary>
+        /// Updates the raid time-of-day preset and default flashlight state without wiping
+        /// skill-derived <see cref="ProgressionModifiers"/> or already drained battery (Co-op late night sync).
+        /// </summary>
+        public void ApplyPresetKeepingModifiers(RaidTimeOfDayPreset preset)
+        {
+            ResetForRaid(preset, preserveProgressionAndBattery: true);
         }
 
         public bool ToggleFlashlight()

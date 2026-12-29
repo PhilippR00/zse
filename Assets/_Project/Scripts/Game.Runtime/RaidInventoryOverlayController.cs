@@ -148,6 +148,15 @@ namespace ZSE.Game.Runtime
 
         private bool _isOpen;
         private bool _isDownedOrDead;
+        private bool _hasClientVitalsOverride;
+        private float _clientHungerPct = 100f;
+        private float _clientThirstPct = 100f;
+        private int _clientBleedStacks;
+        private bool _clientIsInfected;
+        private float _clientInfectionSeconds;
+        private bool _clientIsUsingItem;
+        private string _clientUsingItemId = string.Empty;
+        private float _clientUseRemainingSeconds;
         private HubRaidSession _session;
         private PlayerCombatState _combat;
         private InfectionState _infection;
@@ -533,9 +542,39 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        public void SetClientVitalsOverride(
+            bool active,
+            float hungerPct,
+            float thirstPct,
+            int bleedStacks,
+            bool isInfected,
+            float infectionSeconds,
+            bool isUsingItem,
+            string usingItemId,
+            float useRemainingSeconds)
+        {
+            _hasClientVitalsOverride = active;
+            _clientHungerPct = Mathf.Clamp(hungerPct, 0f, 100f);
+            _clientThirstPct = Mathf.Clamp(thirstPct, 0f, 100f);
+            _clientBleedStacks = Math.Max(0, bleedStacks);
+            _clientIsInfected = isInfected;
+            _clientInfectionSeconds = Math.Max(0f, infectionSeconds);
+            _clientIsUsingItem = isUsingItem;
+            _clientUsingItemId = usingItemId ?? string.Empty;
+            _clientUseRemainingSeconds = Math.Max(0f, useRemainingSeconds);
+        }
+
+        private bool IsInteractionLocked()
+        {
+            bool usingItem = _hasClientVitalsOverride
+                ? _clientIsUsingItem
+                : (_survival != null && _survival.IsUsingItem);
+            return _isDownedOrDead || (_combat != null && _combat.IsDead) || usingItem;
+        }
+
         private void OnEquipSlot1PointerDown(PointerDownEvent evt)
         {
-            if (evt.button != 0)
+            if (evt.button != 0 || IsInteractionLocked())
             {
                 return;
             }
@@ -545,7 +584,7 @@ namespace ZSE.Game.Runtime
 
         private void OnEquipSlot2PointerDown(PointerDownEvent evt)
         {
-            if (evt.button != 0)
+            if (evt.button != 0 || IsInteractionLocked())
             {
                 return;
             }
@@ -613,6 +652,11 @@ namespace ZSE.Game.Runtime
 
         private void HandleUseClicked()
         {
+            if (IsInteractionLocked())
+            {
+                return;
+            }
+
             GridItemPlacement sel = GetSelectedPlacement();
             if (sel == null)
             {
@@ -632,6 +676,11 @@ namespace ZSE.Game.Runtime
 
         private void HandleTransferClicked()
         {
+            if (IsInteractionLocked())
+            {
+                return;
+            }
+
             if (_selectionKind == SelectionKind.EquippedMelee)
             {
                 UnequipWeaponSlotRequested?.Invoke(0, false);
@@ -652,6 +701,11 @@ namespace ZSE.Game.Runtime
 
         private void HandleSplitClicked()
         {
+            if (IsInteractionLocked())
+            {
+                return;
+            }
+
             if (!string.IsNullOrEmpty(SelectedInstanceId))
             {
                 SplitItemRequested?.Invoke(SelectedInSecureContainer, SelectedInstanceId, null, null, null, null);
@@ -660,6 +714,11 @@ namespace ZSE.Game.Runtime
 
         private void HandleDropClicked()
         {
+            if (IsInteractionLocked())
+            {
+                return;
+            }
+
             if (_selectionKind == SelectionKind.EquippedMelee)
             {
                 DropEquippedWeaponSlotRequested?.Invoke(0);
@@ -902,7 +961,7 @@ namespace ZSE.Game.Runtime
 
                 row.RegisterCallback<PointerDownEvent>(evt =>
                 {
-                    if (evt.button != 0)
+                    if (evt.button != 0 || IsInteractionLocked())
                     {
                         return;
                     }
@@ -1119,12 +1178,16 @@ namespace ZSE.Game.Runtime
 
             if (_usePill != null)
             {
-                bool usingItem = _survival != null && _survival.IsUsingItem;
+                bool usingItem = _hasClientVitalsOverride
+                    ? _clientIsUsingItem
+                    : (_survival != null && _survival.IsUsingItem);
                 SetVisible(_usePill, usingItem);
                 if (usingItem)
                 {
-                    string name = cfg.GetDisplayName(_survival.UsingItemId);
-                    _usePill.text = string.Format(CultureInfo.InvariantCulture, "ANWENDUNG: {0} ({1:0.0}s)", name, _survival.UseRemainingSeconds);
+                    string usingId = _hasClientVitalsOverride ? _clientUsingItemId : _survival.UsingItemId;
+                    float remSec = _hasClientVitalsOverride ? _clientUseRemainingSeconds : _survival.UseRemainingSeconds;
+                    string name = cfg.GetDisplayName(usingId);
+                    _usePill.text = string.Format(CultureInfo.InvariantCulture, "ANWENDUNG: {0} ({1:0.0}s)", name, remSec);
                 }
             }
         }
@@ -1267,8 +1330,10 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            float hunger = _survival != null ? _survival.HungerPercent : 100f;
-            int hungerSev = _survival != null ? (int)_survival.HungerLevel : 0;
+            float hunger = _hasClientVitalsOverride ? _clientHungerPct : (_survival != null ? _survival.HungerPercent : 100f);
+            int hungerSev = _hasClientVitalsOverride
+                ? (hunger <= 20f ? 2 : (hunger <= 45f ? 1 : 0))
+                : (_survival != null ? (int)_survival.HungerLevel : 0);
             if (_statHunger != null)
             {
                 _statHunger.text = string.Format(CultureInfo.InvariantCulture, "{0:0}%", hunger);
@@ -1276,8 +1341,10 @@ namespace ZSE.Game.Runtime
             }
             UpdateMiniBar(_barHungerFill, hunger, hungerSev);
 
-            float thirst = _survival != null ? _survival.ThirstPercent : 100f;
-            int thirstSev = _survival != null ? (int)_survival.ThirstLevel : 0;
+            float thirst = _hasClientVitalsOverride ? _clientThirstPct : (_survival != null ? _survival.ThirstPercent : 100f);
+            int thirstSev = _hasClientVitalsOverride
+                ? (thirst <= 20f ? 2 : (thirst <= 45f ? 1 : 0))
+                : (_survival != null ? (int)_survival.ThirstLevel : 0);
             if (_statThirst != null)
             {
                 _statThirst.text = string.Format(CultureInfo.InvariantCulture, "{0:0}%", thirst);
@@ -1287,14 +1354,14 @@ namespace ZSE.Game.Runtime
 
             if (_statBleed != null)
             {
-                int stacks = _survival != null ? _survival.BleedStacks : 0;
+                int stacks = _hasClientVitalsOverride ? _clientBleedStacks : (_survival != null ? _survival.BleedStacks : 0);
                 _statBleed.text = stacks >= 2 ? "SCHWERE BLUTUNG" : (stacks == 1 ? "AKTIV ([B] VERBAND)" : "KEINE");
                 ApplySeverityClass(_statBleed, stacks > 0 ? 2 : 0);
             }
 
             if (_statInfection != null)
             {
-                bool inf = _infection != null && _infection.IsInfected;
+                bool inf = _hasClientVitalsOverride ? _clientIsInfected : (_infection != null && _infection.IsInfected);
                 if (!inf)
                 {
                     _statInfection.text = "SAUBER";
@@ -1302,10 +1369,14 @@ namespace ZSE.Game.Runtime
                 }
                 else
                 {
-                    int mins = (int)(_infection.RemainingSeconds / 60.0);
-                    int secs = (int)(_infection.RemainingSeconds % 60.0);
+                    double remSec = _hasClientVitalsOverride ? _clientInfectionSeconds : _infection.RemainingSeconds;
+                    int mins = (int)(remSec / 60.0);
+                    int secs = (int)(remSec % 60.0);
                     _statInfection.text = string.Format(CultureInfo.InvariantCulture, "AKTIV ({0:00}:{1:00})", mins, secs);
-                    ApplySeverityClass(_statInfection, _infection.Stage == InfectionStage.InfectedCritical ? 2 : 1);
+                    bool critical = _hasClientVitalsOverride
+                        ? (remSec > 0.0 && remSec < 60.0)
+                        : (_infection.Stage == InfectionStage.InfectedCritical);
+                    ApplySeverityClass(_statInfection, critical ? 2 : 1);
                 }
             }
 
@@ -1485,13 +1556,14 @@ namespace ZSE.Game.Runtime
                 RenderModItemQuickAttachPanel(raid, cfg, wCat, sel);
             }
 
+            bool locked = IsInteractionLocked();
             if (_btnUse != null)
             {
                 _btnUse.RemoveFromClassList("inv-action-equip");
                 bool isWeapon = selectedDef.Category == ItemCategory.MeleeWeapon || selectedDef.Category == ItemCategory.Firearm;
                 if (isWeapon)
                 {
-                    _btnUse.SetEnabled(true);
+                    _btnUse.SetEnabled(!locked);
                     if (raid != null && !raid.HasSlot1Weapon)
                     {
                         _btnUse.text = "AUSRÜSTEN (SLOT 1)";
@@ -1508,7 +1580,7 @@ namespace ZSE.Game.Runtime
                 }
                 else
                 {
-                    bool canUse = selectedDef.IsUsableInRaid && (_survival == null || !_survival.IsUsingItem);
+                    bool canUse = selectedDef.IsUsableInRaid && !locked;
                     _btnUse.SetEnabled(canUse);
                     _btnUse.text = selectedDef.IsUsableInRaid
                         ? string.Format(CultureInfo.InvariantCulture, "BENUTZEN ({0:0.0}s)", selectedDef.UseDurationSeconds)
@@ -1525,7 +1597,7 @@ namespace ZSE.Game.Runtime
                     secureFull = !raid.SecureGrid.CanAutoAdd(sel.ItemId, sel.Quantity, cfg, sel.Attachments);
                 }
 
-                _btnTransfer.SetEnabled(!blockedRaidOnly && !secureFull);
+                _btnTransfer.SetEnabled(!locked && !blockedRaidOnly && !secureFull);
                 if (SelectedInSecureContainer)
                 {
                     _btnTransfer.text = "→ RUCKSACK";
@@ -1546,9 +1618,9 @@ namespace ZSE.Game.Runtime
 
             if (_btnSplit != null)
             {
-                bool canSplit = sel.Quantity >= 2;
+                bool canSplit = !locked && sel.Quantity >= 2;
                 _btnSplit.SetEnabled(canSplit);
-                if (canSplit)
+                if (sel.Quantity >= 2)
                 {
                     int splitQty = Math.Max(1, sel.Quantity / 2);
                     int remainQty = sel.Quantity - splitQty;
@@ -1565,7 +1637,7 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            if (_btnDrop != null) _btnDrop.SetEnabled(true);
+            if (_btnDrop != null) _btnDrop.SetEnabled(!locked);
         }
 
         private void RenderEquippedFirearmInspector(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat, int slotIndex = 1)
@@ -1622,12 +1694,16 @@ namespace ZSE.Game.Runtime
             }
             SetVisible(_inspectEffect, true);
 
-            RenderFirearmModdingPanel(raid, cfg, wCat, RaidModWeaponTarget.EquippedFirearm, string.Empty, weaponId, atts);
+            RaidModWeaponTarget slotModTarget = slotIndex == 0
+                ? RaidModWeaponTarget.EquippedSlot1
+                : RaidModWeaponTarget.EquippedSlot2;
+            RenderFirearmModdingPanel(raid, cfg, wCat, slotModTarget, string.Empty, weaponId, atts);
 
+            bool gunLocked = IsInteractionLocked();
             if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "AKTIV AUSGERÜSTET"; _btnUse.RemoveFromClassList("inv-action-equip"); }
-            if (_btnTransfer != null) { _btnTransfer.SetEnabled(true); _btnTransfer.text = "IN RUCKSACK LEGEN"; }
+            if (_btnTransfer != null) { _btnTransfer.SetEnabled(!gunLocked); _btnTransfer.text = "IN RUCKSACK LEGEN"; }
             if (_btnSplit != null) { _btnSplit.SetEnabled(false); _btnSplit.text = "HALBIEREN"; }
-            if (_btnDrop != null) { _btnDrop.SetEnabled(true); _btnDrop.text = "ABLEGEN / DROPPEN"; }
+            if (_btnDrop != null) { _btnDrop.SetEnabled(!gunLocked); _btnDrop.text = "ABLEGEN / DROPPEN"; }
         }
 
         private void RenderEquippedMeleeInspector(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat, int slotIndex = 0)
@@ -1684,10 +1760,11 @@ namespace ZSE.Game.Runtime
             }
             SetVisible(_inspectEffect, !string.IsNullOrEmpty(summary));
 
+            bool meleeLocked = IsInteractionLocked();
             if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "AKTIV AUSGERÜSTET"; _btnUse.RemoveFromClassList("inv-action-equip"); }
-            if (_btnTransfer != null) { _btnTransfer.SetEnabled(true); _btnTransfer.text = "IN RUCKSACK LEGEN"; }
+            if (_btnTransfer != null) { _btnTransfer.SetEnabled(!meleeLocked); _btnTransfer.text = "IN RUCKSACK LEGEN"; }
             if (_btnSplit != null) { _btnSplit.SetEnabled(false); _btnSplit.text = "HALBIEREN"; }
-            if (_btnDrop != null) { _btnDrop.SetEnabled(true); _btnDrop.text = "ABLEGEN / DROPPEN"; }
+            if (_btnDrop != null) { _btnDrop.SetEnabled(!meleeLocked); _btnDrop.text = "ABLEGEN / DROPPEN"; }
         }
 
         private void HideModdingSection()
@@ -1708,21 +1785,30 @@ namespace ZSE.Game.Runtime
         private string _quickAttachModItemId = string.Empty;
         private string _quickAttachModInstanceId = string.Empty;
         private bool _quickAttachModFromSecure;
+        private int _quickAttachTargetSlot = -1;
 
         private void HandleQuickAttachActiveMod()
         {
-            if (string.IsNullOrEmpty(_quickAttachModItemId))
+            if (string.IsNullOrEmpty(_quickAttachModItemId) || IsInteractionLocked())
             {
                 return;
             }
 
+            RaidModWeaponTarget quickTarget = _quickAttachTargetSlot == 0
+                ? RaidModWeaponTarget.EquippedSlot1
+                : (_quickAttachTargetSlot == 1 ? RaidModWeaponTarget.EquippedSlot2 : RaidModWeaponTarget.EquippedFirearm);
             AttachModRequested?.Invoke(
-                RaidModWeaponTarget.EquippedFirearm,
+                quickTarget,
                 string.Empty,
                 _quickAttachModItemId,
                 _quickAttachModInstanceId,
                 _quickAttachModFromSecure);
         }
+
+        private static bool IsEquippedWeaponModTarget(RaidModWeaponTarget target) =>
+            target == RaidModWeaponTarget.EquippedFirearm ||
+            target == RaidModWeaponTarget.EquippedSlot1 ||
+            target == RaidModWeaponTarget.EquippedSlot2;
 
         private void RenderFirearmModdingPanel(
             ActiveRaidLoadout raid,
@@ -1739,6 +1825,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            bool isEquippedTarget = IsEquippedWeaponModTarget(target);
             SetVisible(_moddingSection, true);
             SetVisible(_weaponStatsBox, true);
             SetVisible(_btnQuickAttachMod, false);
@@ -1746,12 +1833,12 @@ namespace ZSE.Game.Runtime
 
             if (_moddingHeading != null)
             {
-                _moddingHeading.text = target == RaidModWeaponTarget.EquippedFirearm
+                _moddingHeading.text = isEquippedTarget
                     ? "WAFFEN-MODS · AKTIVE WAFFE"
                     : "WAFFEN-MODS · IM INVENTAR";
             }
 
-            PlayerProgressionModifiers progMods = target == RaidModWeaponTarget.EquippedFirearm && _combat != null
+            PlayerProgressionModifiers progMods = isEquippedTarget && _combat != null
                 ? _combat.ProgressionModifiers
                 : PlayerProgressionModifiers.Identity;
             WeaponStatsSnapshot stats = wCat.BuildWeaponStatsSnapshot(weaponId, currentAttachments, progMods);
@@ -1784,7 +1871,9 @@ namespace ZSE.Game.Runtime
             }
 
             bool isDeadOrDowned = _isDownedOrDead || (_combat != null && _combat.IsDead);
-            bool blockedUsingItem = target == RaidModWeaponTarget.EquippedFirearm && _survival != null && _survival.IsUsingItem;
+            bool blockedUsingItem = _hasClientVitalsOverride
+                ? _clientIsUsingItem
+                : (_survival != null && _survival.IsUsingItem);
             bool moddingBlocked = isDeadOrDowned || blockedUsingItem;
 
             if (_modLockNotice != null)
@@ -1796,7 +1885,7 @@ namespace ZSE.Game.Runtime
                 }
                 else if (blockedUsingItem)
                 {
-                    _modLockNotice.text = "Aktive Waffe kann während einer laufenden Anwendung nicht modifiziert werden.";
+                    _modLockNotice.text = "Modding ist während einer laufenden Anwendung gesperrt.";
                     SetVisible(_modLockNotice, true);
                 }
                 else
@@ -1967,19 +2056,65 @@ namespace ZSE.Game.Runtime
             }
 
             bool isDeadOrDowned = _isDownedOrDead || (_combat != null && _combat.IsDead);
-            bool blockedUsingItem = _survival != null && _survival.IsUsingItem;
+            bool blockedUsingItem = _hasClientVitalsOverride
+                ? _clientIsUsingItem
+                : (_survival != null && _survival.IsUsingItem);
+            bool quickModLocked = isDeadOrDowned || blockedUsingItem;
 
             bool activeGunCompatible = false;
             bool activeGunAlreadyHas = false;
             bool activeGunWillReplace = false;
             string activeGunName = string.Empty;
-            if (raid.HasFirearm && wCat.TryGetWeapon(raid.FirearmWeaponId, out WeaponDefinition activeDef))
+            int preferredSlot = -1;
+            if (_combat != null && (_combat.ActiveSlotIndex == 0 || _combat.ActiveSlotIndex == 1) && raid.IsSlotFirearm(_combat.ActiveSlotIndex))
             {
-                activeGunName = activeDef.DisplayName;
-                activeGunCompatible = activeDef.SupportsAttachment(attDef.Flag);
-                activeGunAlreadyHas = (raid.FirearmAttachments & attDef.Flag) != 0;
-                WeaponAttachmentFlags mountedInSlot = wCat.GetMountedFlagInSlot(raid.FirearmAttachments, attDef.ModSlot);
-                activeGunWillReplace = mountedInSlot != WeaponAttachmentFlags.None && mountedInSlot != attDef.Flag;
+                preferredSlot = _combat.ActiveSlotIndex;
+            }
+            else if (raid.IsSlotFirearm(1))
+            {
+                preferredSlot = 1;
+            }
+            else if (raid.IsSlotFirearm(0))
+            {
+                preferredSlot = 0;
+            }
+
+            _quickAttachTargetSlot = -1;
+            if (preferredSlot >= 0)
+            {
+                string slotWid = raid.GetWeaponIdInSlot(preferredSlot);
+                WeaponAttachmentFlags slotAtts = raid.GetAttachmentsInSlot(preferredSlot);
+                if (wCat.TryGetWeapon(slotWid, out WeaponDefinition activeDef))
+                {
+                    activeGunName = activeDef.DisplayName;
+                    activeGunCompatible = activeDef.SupportsAttachment(attDef.Flag);
+                    activeGunAlreadyHas = (slotAtts & attDef.Flag) != 0;
+                    WeaponAttachmentFlags mountedInSlot = wCat.GetMountedFlagInSlot(slotAtts, attDef.ModSlot);
+                    activeGunWillReplace = mountedInSlot != WeaponAttachmentFlags.None && mountedInSlot != attDef.Flag;
+                    if (activeGunCompatible)
+                    {
+                        _quickAttachTargetSlot = preferredSlot;
+                    }
+                }
+            }
+
+            if (!activeGunCompatible)
+            {
+                int otherSlot = preferredSlot == 0 ? 1 : 0;
+                if (raid.IsSlotFirearm(otherSlot))
+                {
+                    string otherWid = raid.GetWeaponIdInSlot(otherSlot);
+                    WeaponAttachmentFlags otherAtts = raid.GetAttachmentsInSlot(otherSlot);
+                    if (wCat.TryGetWeapon(otherWid, out WeaponDefinition otherDef) && otherDef.SupportsAttachment(attDef.Flag))
+                    {
+                        activeGunName = otherDef.DisplayName;
+                        activeGunCompatible = true;
+                        activeGunAlreadyHas = (otherAtts & attDef.Flag) != 0;
+                        WeaponAttachmentFlags mountedInOther = wCat.GetMountedFlagInSlot(otherAtts, attDef.ModSlot);
+                        activeGunWillReplace = mountedInOther != WeaponAttachmentFlags.None && mountedInOther != attDef.Flag;
+                        _quickAttachTargetSlot = otherSlot;
+                    }
+                }
             }
 
             _quickAttachModItemId = modPlacement.ItemId;
@@ -2042,8 +2177,8 @@ namespace ZSE.Game.Runtime
             SetVisible(_compatibleWeaponsBox, true);
 
             int compatibleCount = activeGunCompatible ? 1 : 0;
-            AddCompatibleWeaponRowsFromList(raid.BackpackGrid, false, wCat, cfg, attDef, modPlacement, isDeadOrDowned, ref compatibleCount);
-            AddCompatibleWeaponRowsFromList(raid.SecureGrid, true, wCat, cfg, attDef, modPlacement, isDeadOrDowned, ref compatibleCount);
+            AddCompatibleWeaponRowsFromList(raid.BackpackGrid, false, wCat, cfg, attDef, modPlacement, quickModLocked, ref compatibleCount);
+            AddCompatibleWeaponRowsFromList(raid.SecureGrid, true, wCat, cfg, attDef, modPlacement, quickModLocked, ref compatibleCount);
 
             if (compatibleCount == 0)
             {
