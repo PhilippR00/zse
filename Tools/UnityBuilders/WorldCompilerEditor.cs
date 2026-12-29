@@ -21818,7 +21818,7 @@ public static class WorldCompilerEditor
     private static readonly (string suffix, Color color)[] PoiV6TintVariants =
     {
         ("_Warm",   new Color(1.04f, 0.94f, 0.84f, 1f)),
-        ("_Dark",   new Color(0.62f, 0.61f, 0.60f, 1f)),
+        ("_Dark",   new Color(0.72f, 0.72f, 0.72f, 1f)),
         ("_Light",  new Color(1.12f, 1.11f, 1.09f, 1f)),
         ("_Cream",  new Color(0.96f, 0.92f, 0.83f, 1f)),
         ("_Blue",   new Color(0.70f, 0.80f, 0.92f, 1f)),
@@ -21983,8 +21983,6 @@ public static class WorldCompilerEditor
     {
         if (string.IsNullOrEmpty(assetFolderPath)) return;
         string normalized = assetFolderPath.Replace('\\', '/').TrimEnd('/');
-        string fullDir = Path.GetFullPath(normalized);
-        if (!Directory.Exists(fullDir)) Directory.CreateDirectory(fullDir);
         if (AssetDatabase.IsValidFolder(normalized)) return;
 
         string[] parts = normalized.Split('/');
@@ -22503,7 +22501,13 @@ public static class WorldCompilerEditor
                 }
             }
 
-            if (isRoof || isPlinth)
+            if (isPlinth)
+            {
+                NavMeshModifier nmm = go.GetComponent<NavMeshModifier>();
+                if (nmm == null) nmm = go.AddComponent<NavMeshModifier>();
+                nmm.ignoreFromBuild = true;
+            }
+            else if (isRoof)
             {
                 MarkNotWalkableNavMeshModifier(go);
             }

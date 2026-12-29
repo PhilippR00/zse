@@ -124,6 +124,77 @@ def _make_builder(json_file: str) -> PoiV6Builder:
     return PoiV6Builder(os.path.join(BLD_DIR, json_file), "S01")
 
 
+def _add_sign_plaque(
+    b: PoiV6Builder,
+    cx: float,
+    cy: float,
+    cz: float,
+    width: float,
+    height: float,
+    depth: float,
+    face_dir: str,
+    slot_idx: int,
+    frame_mat: Optional[str] = None,
+    back_mat: str = M_METAL_DARK,
+) -> None:
+    """Closed manifold signage plaque so recalc_face_normals ALWAYS keeps the front SignAtlas face outward."""
+    right, up, out_n = _face_dir_basis(face_dir)
+    yaw = _face_dir_yaw(face_dir)
+
+    # Solid backing plate behind the graphic slab (sits from -depth .. 0 along out_n)
+    back_c = Vector((cx, cy, cz)) - out_n * (depth * 0.5)
+    b.add_box_unity("V6_Detail_NoCol", back_c.x, back_c.y, back_c.z, width, height, depth, back_mat, rot_y_deg=yaw, bevel=0.006, vc_mode="detail")
+
+    # Optional perimeter metal frame border
+    if frame_mat:
+        ft = 0.048
+        fd = depth + 0.022
+        fc = Vector((cx, cy, cz)) - out_n * (depth * 0.45)
+        for sgn in (-1.0, 1.0):
+            hp = fc + up * (sgn * (height * 0.5 + ft * 0.35))
+            b.add_box_unity("V6_Detail_NoCol", hp.x, hp.y, hp.z, width + ft * 1.4, ft, fd, frame_mat, rot_y_deg=yaw, vc_mode="trim")
+            vp = fc + right * (sgn * (width * 0.5 + ft * 0.35))
+            b.add_box_unity("V6_Detail_NoCol", vp.x, vp.y, vp.z, ft, height + ft * 1.4, fd, frame_mat, rot_y_deg=yaw, vc_mode="trim")
+
+    # Closed 0.028m-thick manifold SignAtlas graphic plate protruding cleanly in front of backing (0.002 .. 0.030)
+    hw, hh = width * 0.5, height * 0.5
+    c_b = Vector((cx, cy, cz)) + out_n * 0.002
+    c_f = Vector((cx, cy, cz)) + out_n * 0.030
+    u0, v0, u1, v1 = sign_atlas_uv_rect(slot_idx)
+
+    # Emit 6 faces of a closed manifold prism directly into V6_Detail_NoCol (front uses SignAtlas UVs!)
+    bkt = b._bucket("V6_Detail_NoCol")
+    m_sign = bkt.mat_index(M_SIGN)
+    m_edge = bkt.mat_index(back_mat)
+
+    pts_b = [c_b - right * hw - up * hh, c_b + right * hw - up * hh, c_b + right * hw + up * hh, c_b - right * hw + up * hh]
+    pts_f = [c_f - right * hw - up * hh, c_f + right * hw - up * hh, c_f + right * hw + up * hh, c_f - right * hw + up * hh]
+    vb = [bkt.bm.verts.new(u2b(p.x, p.y, p.z)) for p in pts_b]
+    vf = [bkt.bm.verts.new(u2b(p.x, p.y, p.z)) for p in pts_f]
+
+    # Front face (outward normal = +out_n)
+    f_front = bkt.bm.faces.new([vf[0], vf[1], vf[2], vf[3]])
+    f_front.material_index = m_sign
+    for idx_l, uv in enumerate(((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+        f_front.loops[idx_l][bkt.uv_layer].uv = uv
+        f_front.loops[idx_l][bkt.col_layer] = (0.98, 0.98, 0.96, 1.0)
+
+    # Back face (reversed) + 4 side rims to close manifold volume cleanly
+    side_quads = [
+        [vb[3], vb[2], vb[1], vb[0]],
+        [vb[0], vb[1], vf[1], vf[0]],
+        [vb[1], vb[2], vf[2], vf[1]],
+        [vb[2], vb[3], vf[3], vf[2]],
+        [vb[3], vb[0], vf[0], vf[3]],
+    ]
+    for sq in side_quads:
+        nf = bkt.bm.faces.new(sq)
+        nf.material_index = m_edge
+        for l in nf.loops:
+            l[bkt.uv_layer].uv = (0.0, 0.0)
+            l[bkt.col_layer] = (0.85, 0.85, 0.85, 1.0)
+
+
 # ---------------------------------------------------------------------------
 # Lightweight Standalone Prop Mesh Builder (strictly Mat_POI_S01_*)
 # ---------------------------------------------------------------------------
@@ -276,8 +347,8 @@ def build_nahkauf_markt() -> str:
     b.add_box_unity("V6_Detail_NoCol", 0.0, 5.18, -9.22, 24.0, 0.14, 0.08, M_ACC_YELLOW)
 
     # NAHKAUF Sign (Slot 0) on East canopy fascia + secondary South storefront sign
-    b.add_sign_plaque_unity(15.72, 4.22, -3.0, width=6.4, height=1.25, depth=0.14, face_dir="E", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(0), frame_mat=M_METAL_DARK, back_mat=M_METAL_DARK)
-    b.add_sign_plaque_unity(6.0, 4.25, -9.40, width=4.6, height=0.95, depth=0.12, face_dir="S", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(0), frame_mat=M_METAL_DARK, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, 15.74, 4.22, -3.0, width=6.4, height=1.25, depth=0.14, face_dir="E", slot_idx=0, frame_mat=M_METAL_DARK, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, 6.0, 4.25, -9.42, width=4.6, height=0.95, depth=0.12, face_dir="S", slot_idx=0, frame_mat=M_METAL_DARK, back_mat=M_METAL_DARK)
 
     # Rooftop HVAC cluster
     for hx, hz in ((-3.5, -2.5), (3.8, 3.2), (7.5, -4.5)):
@@ -342,8 +413,8 @@ def build_linden_apotheke() -> str:
     b.add_box_unity("V6_Detail_NoCol", -8.95, 3.04, 0.0, 1.3, 0.04, 5.2, M_EMIT_WARM)
 
     # LINDEN-APOTHEKE Sign (Slot 1) + protruding 3D illuminated Red Cross!
-    b.add_sign_plaque_unity(-10.12, 3.74, 0.0, width=4.8, height=0.94, depth=0.12, face_dir="W", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(1), frame_mat=M_ACC_RED, back_mat=M_METAL_DARK)
-    b.add_sign_plaque_unity(-2.0, 4.38, -7.32, width=4.6, height=0.94, depth=0.12, face_dir="S", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(1), frame_mat=M_ACC_RED, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, -10.14, 3.74, 0.0, width=4.8, height=0.94, depth=0.12, face_dir="W", slot_idx=1, frame_mat=M_ACC_RED, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, -2.0, 4.38, -7.36, width=4.6, height=0.94, depth=0.12, face_dir="S", slot_idx=1, frame_mat=M_ACC_RED, back_mat=M_METAL_DARK)
     # Iconic pharmacy bracket projecting from SW corner
     b.add_box_unity("V6_Detail_NoCol", -8.62, 4.95, -5.8, 1.0, 0.10, 0.10, M_METAL_DARK)
     b.add_red_cross_3d(-9.25, 4.95, -5.8, size=1.05, depth=0.16, face_dir="S", mat_name=M_EMIT_RED, backing_mat=M_FRAME_WHITE)
@@ -402,9 +473,9 @@ def build_arztpraxis_nord() -> str:
     b.add_box_unity("V6_Detail_NoCol", -6.2, 3.00, -6.0, 1.8, 0.04, 2.4, M_EMIT_COOL)
 
     # ARZTPRAXIS Sign (Slot 2) + 3D blue/red medical cross
-    b.add_sign_plaque_unity(-9.34, 3.85, 2.2, width=4.4, height=0.90, depth=0.12, face_dir="W", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(2), frame_mat=M_ACC_BLUE, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, -9.36, 3.85, 2.2, width=4.4, height=0.90, depth=0.12, face_dir="W", slot_idx=2, frame_mat=M_ACC_BLUE, back_mat=M_METAL_DARK)
     b.add_red_cross_3d(-9.28, 4.05, 5.4, size=0.95, depth=0.14, face_dir="W", mat_name=M_EMIT_RED, backing_mat=M_FRAME_WHITE)
-    b.add_sign_plaque_unity(0.0, 3.85, -7.34, width=3.8, height=0.80, depth=0.10, face_dir="S", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(2), frame_mat=M_ACC_BLUE, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, 0.0, 3.85, -7.36, width=3.8, height=0.80, depth=0.10, face_dir="S", slot_idx=2, frame_mat=M_ACC_BLUE, back_mat=M_METAL_DARK)
 
     b.add_belt_cornice(3.80, M_METAL_ZINC, proj=0.08, height=0.14, floor_idx=0)
     b.add_interior_trusses_and_trim(0, wall_trim_mat=M_FRAME_ANO, rail_mat=M_ACC_BLUE, ceiling_grid_mat=M_FRAME_WHITE, guardrail_h=0.96, acoustic_grid=True)
@@ -478,9 +549,9 @@ def build_kfz_werkstatt() -> str:
     b.add_box_unity("V6_Detail_NoCol", -11.42, 4.18, 1.0, 0.24, 0.16, 10.6, M_STEEL_TRUSS)
     b.add_box_unity("V6_Detail_NoCol", -11.32, 3.65, -3.6, 0.16, 7.2, 0.16, M_STEEL_TRUSS)
     b.add_box_unity("V6_Detail_NoCol", -11.32, 3.65, 5.6, 0.16, 7.2, 0.16, M_STEEL_TRUSS)
-    b.add_sign_plaque_unity(-11.66, 4.90, 1.0, width=6.0, height=1.22, depth=0.14, face_dir="W", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(3), frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
-    b.add_sign_plaque_unity(-4.0, 4.90, 8.34, width=4.6, height=0.95, depth=0.12, face_dir="N", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(3), frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
-    b.add_sign_plaque_unity(2.0, 5.10, -8.38, width=5.2, height=1.08, depth=0.12, face_dir="S", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(3), frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, -11.68, 4.90, 1.0, width=6.0, height=1.22, depth=0.14, face_dir="W", slot_idx=3, frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, -4.0, 4.90, 8.38, width=4.6, height=0.95, depth=0.12, face_dir="N", slot_idx=3, frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, 2.0, 5.10, -8.40, width=5.2, height=1.08, depth=0.12, face_dir="S", slot_idx=3, frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
     b.add_box_unity("V6_Detail_NoCol", 2.0, 4.18, -8.24, 18.0, 0.22, 0.08, M_ACC_RED)
     b.add_box_unity("V6_Detail_NoCol", 2.0, 3.92, -8.24, 18.0, 0.14, 0.08, M_ACC_YELLOW)
     # South service bay sectional shutter frame around D_EXT (3,0,S -> x=-4.0, z=-8.0)
@@ -741,9 +812,9 @@ def build_sanitaetszelt_sued() -> str:
     b.add_red_cross_3d(-1.0, 2.95, -6.16, size=1.25, depth=0.08, face_dir="S", mat_name=M_EMIT_RED, backing_mat=M_FRAME_WHITE)
 
     # SANITAET (Slot 4) + NOTAUFNAHME (Slot 7) enamel signs on East, South & North frames
-    b.add_sign_plaque_unity(9.72, 3.30, 1.0, width=3.1, height=0.72, depth=0.08, face_dir="E", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(4), frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
-    b.add_sign_plaque_unity(-4.2, 3.15, -6.32, width=3.2, height=0.72, depth=0.08, face_dir="S", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(4), frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
-    b.add_sign_plaque_unity(-1.0, 3.35, 6.26, width=3.1, height=0.72, depth=0.08, face_dir="N", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(7), frame_mat=M_ACC_RED, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, 9.74, 3.30, 1.0, width=3.1, height=0.72, depth=0.08, face_dir="E", slot_idx=4, frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, -4.2, 3.15, -6.34, width=3.2, height=0.72, depth=0.08, face_dir="S", slot_idx=4, frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, -1.0, 3.35, 6.28, width=3.1, height=0.72, depth=0.08, face_dir="N", slot_idx=7, frame_mat=M_ACC_RED, back_mat=M_METAL_DARK)
 
     # Overhead hanging mobile work-light bar inside main ward
     for lx in (-4.0, 0.0, 4.0):
@@ -759,7 +830,7 @@ def build_wachposten_so() -> str:
     b.build_ceilings(ceil_mat_fn=lambda fi, rid, rt: M_CONC_LIGHT, slab_thick=0.16)
 
     b.build_exterior_walls(
-        ext_mat_fn=lambda fi, rid, rt: M_CONC_SLATE if fi == 0 else M_CONC_DARK,
+        ext_mat_fn=lambda fi, rid, rt: M_CONC,
         int_mat_fn=lambda fi, rid, rt: M_CONC_LIGHT,
         wt_ext=0.38,
         window_style_fn=lambda fi, x, z, dr, kind: "bunker_slit" if dr in ("E", "N") else "industrial_grid",
@@ -801,7 +872,7 @@ def build_wachposten_so() -> str:
     b.add_cyl_unity("V6_Detail_NoCol", 6.5, 4.02, -9.15, 0.11, 0.20, M_EMIT_AMBER, segs=10)
 
     # WACHPOSTEN Sign (Slot 6) on South canopy fascia
-    b.add_sign_plaque_unity(0.0, 4.05, -9.52, width=5.4, height=1.08, depth=0.14, face_dir="S", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(6), frame_mat=M_METAL_DARK, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, 0.0, 4.05, -9.54, width=5.4, height=1.08, depth=0.14, face_dir="S", slot_idx=6, frame_mat=M_METAL_DARK, back_mat=M_METAL_DARK)
     b.add_downspouts(M_METAL_DARK)
 
     return export_poi_v6_fbx(b.finalize(), os.path.join(OUT_DIR, "POI_V6_S01_wachposten_so.fbx"))
@@ -864,9 +935,9 @@ def build_trafo_nordost() -> str:
     b.add_box_unity("V6_Detail_NoCol", 2.0, 4.45, 1.2, 5.2, 0.10, 0.45, M_METAL_ZINC)
 
     # STADTWERKE Sign (Slot 5) on East front, South wall & North gate warning plaque
-    b.add_sign_plaque_unity(6.34, 3.85, 0.0, width=4.4, height=0.92, depth=0.12, face_dir="E", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(5), frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
-    b.add_sign_plaque_unity(0.0, 4.15, -5.34, width=4.0, height=0.82, depth=0.12, face_dir="S", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(5), frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
-    b.add_sign_plaque_unity(-2.6, 3.95, 5.34, width=3.4, height=0.72, depth=0.10, face_dir="N", mat_name=M_SIGN, uv_rect=sign_atlas_uv_rect(5), frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, 6.38, 3.85, 0.0, width=4.4, height=0.92, depth=0.12, face_dir="E", slot_idx=5, frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, 0.0, 4.15, -5.36, width=4.0, height=0.82, depth=0.12, face_dir="S", slot_idx=5, frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
+    _add_sign_plaque(b, -2.6, 3.95, 5.36, width=3.4, height=0.72, depth=0.10, face_dir="N", slot_idx=5, frame_mat=M_ACC_YELLOW, back_mat=M_METAL_DARK)
     b.add_downspouts(M_METAL_ZINC)
 
     return export_poi_v6_fbx(b.finalize(), os.path.join(OUT_DIR, "POI_V6_S01_trafo_nordost.fbx"))

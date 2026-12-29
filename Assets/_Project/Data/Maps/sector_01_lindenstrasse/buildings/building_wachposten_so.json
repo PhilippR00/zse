@@ -20,8 +20,8 @@
     "frontStreetLabel": "Sperrlinie Süd"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_POI_S01_ConcreteFortified_Slate",
-    "upperExteriorMaterial": "Mat_POI_S01_ConcreteFortified_Dark",
+    "groundExteriorMaterial": "Mat_POI_S01_ConcreteFortified",
+    "upperExteriorMaterial": "Mat_POI_S01_ConcreteFortified",
     "interiorWallMaterial": "Mat_POI_S01_ConcreteFortified_Light",
     "floorMaterial": "Mat_POI_S01_WorkshopEpoxy",
     "roofStyle": "flat_parapet",
