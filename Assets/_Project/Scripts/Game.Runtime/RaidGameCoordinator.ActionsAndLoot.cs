@@ -5196,7 +5196,21 @@ namespace ZSE.Game.Runtime
                 float adsBlend = avSpread != null && avSpread.IsAiming ? 1f : 0f;
                 float baseSpread = snap.SpreadHipDegrees + ((snap.SpreadAdsDegrees - snap.SpreadHipDegrees) * adsBlend);
                 float airborneMul = isAirborne ? 1.5f : 1.0f;
-                float spreadDeg = Math.Max(0f, ((baseSpread * modeSpreadMul) + bloomState.BloomDegrees) * airborneMul);
+                float spreadDeg;
+                if (pellets > 1)
+                {
+                    spreadDeg = Math.Max(2.5f, baseSpread) * modeSpreadMul * airborneMul;
+                }
+                else if (isAirborne || modeSpreadMul > 1.001f || bloomState.BloomDegrees > 0.01f)
+                {
+                    float dynamicBase = isAirborne ? baseSpread : (modeSpreadMul > 1.001f ? baseSpread * 0.45f * modeSpreadMul : 0f);
+                    spreadDeg = Math.Max(0f, (dynamicBase + bloomState.BloomDegrees) * airborneMul);
+                }
+                else
+                {
+                    // Grounded first Semi shot follows Client's aimed ray without double-applying hipfire cone (320m AWP / tight hitbox parity).
+                    spreadDeg = 0f;
+                }
 
                 if (snap.SustainedBloomPerShotDegrees > 0f && snap.MaxSustainedBloomDegrees > 0f)
                 {

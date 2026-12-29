@@ -536,7 +536,7 @@ namespace ZSE.Core.Simulation
                 return 0;
             }
 
-            if (Loadout != null && (UsesLoadoutBackedAmmo || Loadout.BackpackGrid.GetCount(ammoId) > 0))
+            if (Loadout != null && UsesLoadoutBackedAmmo)
             {
                 int thisMag = slotIndex == 0 ? Slot1AmmoInMag : Slot2AmmoInMag;
                 int otherSlot = slotIndex == 0 ? 1 : 0;
