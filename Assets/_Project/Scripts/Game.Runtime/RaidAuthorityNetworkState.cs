@@ -2244,6 +2244,32 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            int assignedSlot = ResolveServerClientSquadSlot(senderId);
+            Vector3 initialPos;
+            bool hadExistingPose = _serverClientPoses.TryGetValue(senderId, out CoopPlayerPoseNetData existingPose) && existingPose.Occupied;
+            if (hadExistingPose)
+            {
+                initialPos = existingPose.Position;
+            }
+            else if (HasValidSquadSpawn.Value)
+            {
+                initialPos = ComputeGroundedFormationSpawnPosition(
+                    SquadSpawnPosition.Value,
+                    SquadSpawnYawDegrees.Value,
+                    assignedSlot);
+            }
+            else if (_coordinator.HasValidHostSquadSpawn)
+            {
+                initialPos = ComputeGroundedFormationSpawnPosition(
+                    _coordinator.HostSquadSpawnPosition,
+                    _coordinator.HostSquadSpawnYawDegrees,
+                    assignedSlot);
+            }
+            else
+            {
+                initialPos = Vector3.zero;
+            }
+
             _coordinator.RegisterOrUpdateClientParticipantDualSlotOnHost(
                 senderId,
                 displayName,
@@ -2263,11 +2289,15 @@ namespace ZSE.Game.Runtime
                 antidoteCountInSecure,
                 isInitialSync);
 
+            if (!hadExistingPose && initialPos.sqrMagnitude > 0.0001f)
+            {
+                _coordinator.ParticipantSystem?.UpdateValidatedPosition(senderId, initialPos.x, initialPos.y, initialPos.z);
+            }
+
             PushAuthoritativeState();
 
             if (isInitialSync && HasValidSquadSpawn.Value)
             {
-                int assignedSlot = ResolveServerClientSquadSlot(senderId);
                 TeleportClientToSquadSpawnClientRpc(
                     SquadSpawnPosition.Value,
                     SquadSpawnYawDegrees.Value,
