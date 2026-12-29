@@ -767,7 +767,7 @@ namespace ZSE.Tests.PlayMode
             ThirdPersonCapsuleController player = Object.FindAnyObjectByType<ThirdPersonCapsuleController>();
             PlayerCombatBridge combat = Object.FindAnyObjectByType<PlayerCombatBridge>();
             ZombieEnemyController zombieTemplate = Object.FindAnyObjectByType<ZombieEnemyController>(FindObjectsInactive.Include);
-            RaiderEnemyController[] allRaiders = Object.FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            RaiderEnemyController[] allRaiders = Object.FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
             RaiderEnemyController raiderTemplate = null;
             for (int ri = 0; ri < allRaiders.Length; ri++)
             {
@@ -892,7 +892,7 @@ namespace ZSE.Tests.PlayMode
             ThirdPersonCapsuleController player = Object.FindAnyObjectByType<ThirdPersonCapsuleController>();
             PlayerCombatBridge combat = Object.FindAnyObjectByType<PlayerCombatBridge>();
             ZombieEnemyController zombieTemplate = Object.FindAnyObjectByType<ZombieEnemyController>(FindObjectsInactive.Include);
-            RaiderEnemyController[] allRaiders = Object.FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            RaiderEnemyController[] allRaiders = Object.FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
             RaiderEnemyController raiderTemplate = null;
             for (int ri = 0; ri < allRaiders.Length; ri++)
             {
@@ -1025,7 +1025,7 @@ namespace ZSE.Tests.PlayMode
 
             RaidGameCoordinator coordinator = Object.FindAnyObjectByType<RaidGameCoordinator>();
             ZombieEnemyController zombieTemplate = Object.FindAnyObjectByType<ZombieEnemyController>(FindObjectsInactive.Include);
-            RaiderEnemyController[] allRaiders = Object.FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            RaiderEnemyController[] allRaiders = Object.FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
             RaiderEnemyController raiderTemplate = null;
             for (int ri = 0; ri < allRaiders.Length; ri++)
             {

@@ -1120,9 +1120,9 @@ namespace ZSE.Tests.PlayMode
             Assert.That(p.Loadout.BackpackGrid.GetCount("ammo_9mm"), Is.EqualTo(20));
 
             // (c) Cross-caliber drop: while Slot 2 (9mm) is active with 20 rounds loaded, dropping all ammo_762 keeps Slot 2 mag intact
-            p.Slot2AmmoInMag = 20;
-            p.SyncLegacySlotViews(wCat);
             Assert.That(p.ActiveSlotIndex, Is.EqualTo((byte)1));
+            ctx.HostCoordinator.ParticipantSystem.UpdateAmmoAndSurvival(clientId, 20, p.AmmoReserve, p.LegStamina, p.ArmStamina);
+            p.SyncLegacySlotViews(wCat);
 
             Vector3 clientPos = ctx.ClientController.transform.position;
             ctx.HostCoordinator.ParticipantSystem.UpdateValidatedPosition(clientId, clientPos.x, clientPos.y, clientPos.z);
