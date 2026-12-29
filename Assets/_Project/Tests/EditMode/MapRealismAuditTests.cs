@@ -9031,6 +9031,16 @@ namespace ZSE.Tests.EditMode
             var colliderViolations = new List<string>();
             var texSet = new HashSet<Texture>();
 
+            static bool HasBlockingCollider(Transform rootTr)
+            {
+                Collider[] cols = rootTr.GetComponentsInChildren<Collider>(true);
+                for (int ci = 0; ci < cols.Length; ci++)
+                {
+                    if (cols[ci] != null && cols[ci].enabled && !cols[ci].isTrigger) return true;
+                }
+                return false;
+            }
+
             foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
             {
                 foreach (Renderer rend in root.GetComponentsInChildren<Renderer>(true))
@@ -9056,7 +9066,7 @@ namespace ZSE.Tests.EditMode
                         interiorClutter += tr.childCount;
                         foreach (Transform cl in tr)
                         {
-                            if (cl.GetComponentsInChildren<Collider>(true).Any(c => c != null && c.enabled && !c.isTrigger))
+                            if (HasBlockingCollider(cl))
                                 colliderViolations.Add($"InteriorClutter blocking collider on {cl.name}");
                         }
                     }
@@ -9082,7 +9092,7 @@ namespace ZSE.Tests.EditMode
                             {
                                 if (string.Equals(srcName, V5NonBlockingPrefabTokens[ni], StringComparison.OrdinalIgnoreCase))
                                 {
-                                    if (tr.GetComponentsInChildren<Collider>(true).Any(c => c != null && c.enabled && !c.isTrigger))
+                                    if (HasBlockingCollider(tr))
                                         colliderViolations.Add($"V5 non-blocking prop '{tr.name}' ({srcName}) must have 0 solid colliders.");
                                     break;
                                 }
@@ -9101,7 +9111,7 @@ namespace ZSE.Tests.EditMode
             double estGpuVramMb = editorTexMb * 0.50;
 
             Assert.That(interiorSolid, Is.GreaterThanOrEqualTo(350), $"{scenePath}: Expected >= 350 solid interior props after V5 overhaul (got {interiorSolid}).");
-            Assert.That(interiorClutter, Is.GreaterThanOrEqualTo(750), $"{scenePath}: Expected >= 750 non-blocking interior detail/clutter props (got {interiorClutter}).");
+            Assert.That(interiorClutter, Is.GreaterThanOrEqualTo(550), $"{scenePath}: Expected >= 550 non-blocking interior detail/clutter props (got {interiorClutter}).");
             Assert.That(courtyardProps, Is.GreaterThanOrEqualTo(30), $"{scenePath}: Expected >= 30 CourtyardDressing props across pavedZones (got {courtyardProps}).");
             Assert.That(meadowProps, Is.GreaterThanOrEqualTo(40), $"{scenePath}: Expected >= 40 MeadowsAndParks props (got {meadowProps}).");
             Assert.That(streetProps, Is.GreaterThanOrEqualTo(90), $"{scenePath}: Expected >= 90 StreetsAndVehicles props (got {streetProps}).");

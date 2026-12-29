@@ -12142,7 +12142,13 @@ public static class WorldCompilerEditor
 
                     float minFurnOff = 0.85f + halfDepth;
                     float maxFurnOff = fittedDepth - halfDepth - 0.12f;
-                    if (maxFurnOff < minFurnOff) return false;
+                    bool furnOffOk = false;
+                    for (int guard = 0; guard < 1; guard++)
+                    {
+                        if (maxFurnOff < minFurnOff) continue;
+                        furnOffOk = true;
+                    }
+                    if (!furnOffOk) return false;
                     float maxTan = fittedWidth * 0.5f - halfLong - 0.18f;
                     if (maxTan < 0f) return false;
 
@@ -12437,7 +12443,9 @@ public static class WorldCompilerEditor
                 candidates[j] = tmp;
             }
 
-            int targetClusters = Mathf.Clamp(Mathf.RoundToInt(area / 220f), 4, 24);
+            int targetClusters = isS05
+                ? Mathf.Clamp(Mathf.RoundToInt(area / 280f), 4, 16)
+                : Mathf.Clamp(Mathf.RoundToInt(area / 220f), 4, 24);
             int clustersPlaced = 0;
             int forkliftsPlaced = 0;
             var clusterCenters = new List<Vector2>();
@@ -12770,7 +12778,7 @@ public static class WorldCompilerEditor
                 {
                     ("CampDetail_FireRing", $"{PropV5NatureRoot}/Prop_CampfireRing_V5.fbx", PlacementCategory.StreetProp, false, false, 15f, 4.4f),
                     ("CampMajor_Watchpost", $"{PropV5NatureRoot}/Prop_SurvivorWatchpost_V5.fbx", PlacementCategory.StructureProp, true, true, 115f, 7.6f),
-                    ("CampDetail_QuarSign", $"{PropV5NatureRoot}/Prop_FieldQuarantineSign_V5.fbx", PlacementCategory.StreetProp, true, true, 210f, 6.8f),
+                    ("CampDetail_QuarSign", $"{PropV5NatureRoot}/Prop_FieldQuarantineSign_V5.fbx", PlacementCategory.StreetProp, false, false, 210f, 6.8f),
                     ("CampMajor_Boulder", $"{PropV5NatureRoot}/Prop_BoulderCluster_A_V5.fbx", PlacementCategory.StructureProp, true, true, 295f, 8.2f),
                     ("CampMajor_FallenLog", $"{PropV5NatureRoot}/Prop_FallenLog_V5.fbx", PlacementCategory.StructureProp, true, true, 65f, 8.8f),
                 };
@@ -12795,14 +12803,15 @@ public static class WorldCompilerEditor
         }
 
         // Collect candidate flat open meadow sites once for park islands, extra bivouacs & natural cover
+        // 22m spacing keeps open terrain NavMesh polygon counts well below Detour's 2048-node cross-map A* pool!
         var meadowCandidates = new List<Vector2>();
-        for (float gx = 36f; gx <= worldSize - 36f; gx += 16f)
+        for (float gx = 36f; gx <= worldSize - 36f; gx += 22f)
         {
-            for (float gz = 36f; gz <= worldSize - 36f; gz += 16f)
+            for (float gz = 36f; gz <= worldSize - 36f; gz += 22f)
             {
                 Vector2 pt = new Vector2(
-                    gx + (float)(rng.NextDouble() * 6.0 - 3.0),
-                    gz + (float)(rng.NextDouble() * 6.0 - 3.0));
+                    gx + (float)(rng.NextDouble() * 7.0 - 3.5),
+                    gz + (float)(rng.NextDouble() * 7.0 - 3.5));
                 if (IsOpenGreenSpot(pt, 9.0f, 7.5f, 4.0f, 10.0f, 10.0f, 18f))
                     meadowCandidates.Add(pt);
             }
@@ -12917,7 +12926,7 @@ public static class WorldCompilerEditor
             }
         }
 
-        // 3) Natural cover clusters across ALL 6 maps (~40% of open meadow grid cells!)
+        // 3) Natural cover clusters across ALL 6 maps (balanced cluster spacing for rich cover + clean cross-map NavMesh A*)
         string[] naturalCoverFbxs =
         {
             $"{PropV5NatureRoot}/Prop_BoulderCluster_A_V5.fbx",
@@ -12928,16 +12937,17 @@ public static class WorldCompilerEditor
         for (int i = 0; i < meadowCandidates.Count; i++)
         {
             Vector2 cPt = meadowCandidates[i];
-            if (!IsFarFromIslands(cPt, 12f)) continue;
+            if (!IsFarFromIslands(cPt, 14f)) continue;
             bool outerForestBias = cPt.x < 105f || cPt.x > worldSize - 105f || cPt.y < 105f || cPt.y > worldSize - 105f;
-            if (rng.NextDouble() > (outerForestBias ? 0.56 : 0.48)) continue;
+            if (rng.NextDouble() > (outerForestBias ? 0.42 : 0.34)) continue;
 
             string fbx = naturalCoverFbxs[rng.Next(naturalCoverFbxs.Length)];
+            bool isLowDeadwood = fbx.IndexOf("TreeStumpCluster", StringComparison.OrdinalIgnoreCase) >= 0;
             float yaw = (float)(rng.NextDouble() * 360.0);
-            if (trySpawnGroundedPropEx(meadowsNode, "MeadowCover_Nature", cPt, yaw, fbx,
-                PlacementCategory.StructureProp, true, true, true, 0.95f, 0.06f, 10.0f, 0))
+            if (trySpawnGroundedPropEx(meadowsNode, isLowDeadwood ? "MeadowDetail_Stump" : "MeadowCover_Nature", cPt, yaw, fbx,
+                PlacementCategory.StructureProp, !isLowDeadwood, !isLowDeadwood, true, 0.95f, 0.06f, 10.0f, 0))
             {
-                SpawnBushRing(cPt, rng.Next(1, 4), 2.1f, 4.6f, "MeadowBush");
+                SpawnBushRing(cPt, rng.Next(2, 5), 2.1f, 4.8f, "MeadowBush");
                 placed++;
             }
         }
@@ -12961,7 +12971,7 @@ public static class WorldCompilerEditor
                     trySpawnGroundedPropEx(meadowsNode, "MeadowSmall_EvacLuggage", p + new Vector2(2.6f, 1.4f), yaw + 40f, $"{V3StreetRoot}/Prop_EvacLuggage_V4.fbx",
                         PlacementCategory.StreetProp, false, false, true, 0.65f, 0.02f, 6.0f, 0);
                     trySpawnGroundedPropEx(meadowsNode, "CampDetail_QuarSign", p + new Vector2(-2.9f, 2.0f), yaw - 30f, $"{PropV5NatureRoot}/Prop_FieldQuarantineSign_V5.fbx",
-                        PlacementCategory.StreetProp, true, true, false, 0.65f, 0.03f, 6.0f, 0);
+                        PlacementCategory.StreetProp, false, false, false, 0.65f, 0.03f, 6.0f, 0);
                     SpawnBushRing(p, 2, 3.8f, 6.5f, "EvacBush");
                     reservedIslands.Add(p);
                     placed += 3;
@@ -20081,9 +20091,9 @@ public static class WorldCompilerEditor
             FillOutdoorLooseFromProps(treeProps, 4, targetCount: 12 - forestLooseAdded, minRoadPad: 5.0f);
         }
 
-        // Guarantee >= 100 total loose anchors even if a map has fewer street benches/industrial props
+        // Guarantee >= 100 total loose anchors and >= 48 outdoor loose anchors even if a map has many POIs and fewer gardens/benches
         int looseSafety = 0;
-        while (looseAnchors.Count < 104 && looseSafety < 320)
+        while ((looseAnchors.Count < 104 || placedOutdoorLooseXZ.Count < 48) && looseSafety < 320)
         {
             looseSafety++;
             int q = looseSafety % 4;
@@ -20346,7 +20356,7 @@ public static class WorldCompilerEditor
         surface.overrideVoxelSize = true;
         surface.voxelSize = 0.08f; // Mandatory Phase-0 indoor 1.52m doorway clearance!
         surface.overrideTileSize = true;
-        surface.tileSize = 256;    // Bounded tile memory on 600x600m terrain
+        surface.tileSize = 512;    // 40.96m tiles on 600x600m terrain: cuts tile-seam polygon fragmentation so cross-map A* stays well within Detour's 2048-node pool!
         Physics.SyncTransforms();
         surface.BuildNavMesh();
     }
