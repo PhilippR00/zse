@@ -482,7 +482,7 @@ namespace ZSE.Game.Runtime
                     {
                         infected = clientInfected;
                         float criticalThreshold = _coordinator.Infection != null && _coordinator.Infection.Config != null
-                            ? _coordinator.Infection.Config.CriticalStageThresholdSeconds
+                            ? (float)_coordinator.Infection.Config.CriticalStageThresholdSeconds
                             : 120f;
                         critical = infected && clientInfectionSec <= criticalThreshold;
                     }

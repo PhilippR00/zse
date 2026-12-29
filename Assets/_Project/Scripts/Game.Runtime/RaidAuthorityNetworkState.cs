@@ -3905,8 +3905,10 @@ namespace ZSE.Game.Runtime
             ushort slot1Mods = loadout.TakeSlot1 ? (ushort)loadout.Slot1Attachments : (ushort)0;
             string slot2WeaponId = loadout.TakeSlot2 ? (loadout.Slot2WeaponId ?? string.Empty).Trim() : string.Empty;
             ushort slot2Mods = loadout.TakeSlot2 ? (ushort)loadout.Slot2Attachments : (ushort)0;
-            bool s1IsFirearm = !string.IsNullOrEmpty(slot1WeaponId) && wCat.TryGetWeapon(slot1WeaponId, out WeaponDefinition s1Def) && s1Def.Slot == ActiveWeaponSlot.Firearm;
-            bool s2IsFirearm = !string.IsNullOrEmpty(slot2WeaponId) && wCat.TryGetWeapon(slot2WeaponId, out WeaponDefinition s2Def) && s2Def.Slot == ActiveWeaponSlot.Firearm;
+            WeaponDefinition s1Def = null;
+            WeaponDefinition s2Def = null;
+            bool s1IsFirearm = !string.IsNullOrEmpty(slot1WeaponId) && wCat.TryGetWeapon(slot1WeaponId, out s1Def) && s1Def.Slot == ActiveWeaponSlot.Firearm;
+            bool s2IsFirearm = !string.IsNullOrEmpty(slot2WeaponId) && wCat.TryGetWeapon(slot2WeaponId, out s2Def) && s2Def.Slot == ActiveWeaponSlot.Firearm;
             string slot1AmmoId = s1IsFirearm
                 ? (!string.IsNullOrWhiteSpace(loadout.Slot1AmmoItemId) ? loadout.Slot1AmmoItemId : (s1Def != null ? s1Def.AmmoItemId : iCfg.AmmoItemId))
                 : string.Empty;

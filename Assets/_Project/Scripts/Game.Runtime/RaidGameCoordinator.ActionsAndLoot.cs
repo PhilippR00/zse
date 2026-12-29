@@ -1107,7 +1107,7 @@ namespace ZSE.Game.Runtime
                 {
                     _cachedNetAuth.RequestClientModifyWeaponAttachmentServerRpc(
                         (byte)res.Target,
-                        res.TargetWeaponInstanceId ?? string.Empty,
+                        res.TargetInstanceId ?? string.Empty,
                         modItemId,
                         isAttach,
                         modInSecure);
