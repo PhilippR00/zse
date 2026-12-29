@@ -1221,8 +1221,11 @@ namespace ZSE.Tests.EditMode
 
                     bool isChainDeco = combined.IndexOf("Chain", StringComparison.OrdinalIgnoreCase) >= 0
                         && combined.IndexOf("Chainlink", StringComparison.OrdinalIgnoreCase) < 0;
-                    bool matchesDecoName = isChainDeco
-                        || HasAncestorToken(col.transform, AlphaCutoutDecoTokens);
+                    bool isSolidV5FalsePositive =
+                        combined.IndexOf("Composter", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        combined.IndexOf("CableSpool", StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool matchesDecoName = !isSolidV5FalsePositive && (isChainDeco
+                        || HasAncestorToken(col.transform, AlphaCutoutDecoTokens));
 
                     if (hasFoliageShader || matchesDecoName)
                     {
