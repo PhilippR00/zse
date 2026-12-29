@@ -3635,16 +3635,17 @@ namespace ZSE.Game.Runtime
             int medkitCount = 0,
             int foodCount = 0,
             int waterCount = 0,
-            bool hasAntidoteInSecure = false)
+            bool hasAntidoteInSecure = false,
+            bool enforceAntiResupply = false)
         {
             if (!IsAuthority || _participantSystem == null)
             {
                 return;
             }
 
-            // A10-05: Guard legacy join RPC against mid-raid resupply exploits as well.
+            // A10-05: Guard legacy join ServerRpc against mid-raid resupply exploits while allowing direct Host test re-registration.
             CoopRaidParticipantState existing = _participantSystem.GetParticipant(clientId);
-            if (existing != null && (existing.HasEnteredCombatOrLoot || _participantsEnteredCombatOrLoot.Contains(clientId)))
+            if (enforceAntiResupply && existing != null && (existing.HasEnteredCombatOrLoot || _participantsEnteredCombatOrLoot.Contains(clientId)))
             {
                 return;
             }

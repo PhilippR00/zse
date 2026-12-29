@@ -2195,7 +2195,8 @@ namespace ZSE.Game.Runtime
                 medkitCount,
                 foodCount,
                 waterCount,
-                hasAntidoteInSecure);
+                hasAntidoteInSecure,
+                enforceAntiResupply: true);
 
             PushAuthoritativeState();
 
