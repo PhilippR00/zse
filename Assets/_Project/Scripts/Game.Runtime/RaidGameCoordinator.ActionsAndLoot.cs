@@ -2142,12 +2142,10 @@ namespace ZSE.Game.Runtime
                 _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, activeAmmoId);
             }
 
-            // BUG-046 + Issue #110: Spawn grounded, pickable World-Drop preserving weapon-bound attachments!
+            // BUG-046 + Issue #110 + BUG-057: Spawn grounded, pickable World-Drop preserving weapon-bound attachments
+            // (Host spawns directly; Clients dispatch RequestClientDropWorldItemServerRpc inside DispatchWorldDropForPlayer).
             WeaponAttachmentFlags droppedAttachments = SanitizeDropAttachments(dropped.ItemId, dropped.Attachments);
-            if (IsAuthority)
-            {
-                DispatchWorldDropForPlayer(dropped.ItemId, dropped.Quantity, droppedAttachments);
-            }
+            DispatchWorldDropForPlayer(dropped.ItemId, dropped.Quantity, droppedAttachments);
 
             if (IsAuthority && _survival != null)
             {
@@ -3931,7 +3929,7 @@ namespace ZSE.Game.Runtime
                                     ? rpSnap.AmmoItemId
                                     : rp.Loadout.AmmoItemId;
                             }
-                            if (!string.IsNullOrWhiteSpace(rpAmmoId))
+                            if (!string.IsNullOrWhiteSpace(rpAmmoId) && !rp.UsesLoadoutBackedAmmo)
                             {
                                 rp.Loadout.SyncAmmoCount(rpAmmoId, rp.GetActiveSlotAmmoInMag() + rp.GetActiveSlotAmmoReserve());
                             }
@@ -5093,11 +5091,24 @@ namespace ZSE.Game.Runtime
                     _participantSystem.ConsumeArmStamina(clientId, snap.ArmStaminaCost, baseRegenDelay);
                 }
 
-                _participantSystem.UpdateAmmoAndSurvival(clientId, Math.Max(0, slotMag - 1), slotReserve, p.LegStamina, p.ArmStamina);
                 string activeAmmoId = p.GetActiveSlotAmmoItemId();
                 if (p.Loadout != null && !string.IsNullOrWhiteSpace(activeAmmoId))
                 {
-                    p.Loadout.SyncAmmoCount(activeAmmoId, p.GetActiveSlotAmmoInMag() + p.GetActiveSlotAmmoReserve());
+                    int currentBackpackAmmo = p.Loadout.BackpackGrid.GetCount(activeAmmoId);
+                    if (currentBackpackAmmo > 0)
+                    {
+                        p.Loadout.SyncAmmoCount(activeAmmoId, currentBackpackAmmo - 1);
+                    }
+                }
+
+                int nextMag = Math.Max(0, slotMag - 1);
+                int nextReserve = p.UsesLoadoutBackedAmmo
+                    ? Math.Max(0, p.GetSlotAmmoReserve(p.ActiveSlotIndex, wCfg) + (slotMag - nextMag) - 1)
+                    : slotReserve;
+                _participantSystem.UpdateAmmoAndSurvival(clientId, nextMag, nextReserve, p.LegStamina, p.ArmStamina);
+                if (p.UsesLoadoutBackedAmmo)
+                {
+                    p.SyncLegacySlotViews(wCfg);
                 }
             }
             else if (p.ArmStamina < snap.ArmStaminaCost)
@@ -5804,15 +5815,22 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        public CoopReviveStepResult ApplyReviveHoldOnHost(ulong rescuerClientId, ulong targetClientId, float deltaSeconds)
+        public CoopReviveStepResult ApplyReviveHoldOnHost(
+            ulong rescuerClientId,
+            ulong targetClientId,
+            float deltaSeconds,
+            bool useServerClockRateLimit = false)
         {
             if (!IsAuthority || _participantSystem == null)
             {
                 return new CoopReviveStepResult(CoopReviveStepStatus.Failed, 0f, "NO_PARTICIPANT_SYSTEM");
             }
 
-            // BUG-7.2 / BUG-7.3 / A10-06: Derive hold duration strictly from Host clock (ignore untrusted client deltaSeconds).
-            CoopReviveStepResult result = _participantSystem.TickReviveHoldServerAuthoritative(rescuerClientId, targetClientId, Time.unscaledTime);
+            // BUG-7.2 / BUG-7.3 / A10-06: Remote client RPCs are strictly rate-limited by Host wall clock
+            // (ignoring untrusted client deltaSeconds); Host-local E-hold uses authoritative Host deltaSeconds.
+            CoopReviveStepResult result = useServerClockRateLimit
+                ? _participantSystem.TickReviveHoldServerAuthoritative(rescuerClientId, targetClientId, Time.unscaledTime)
+                : _participantSystem.TryStartOrHoldRevive(rescuerClientId, targetClientId, deltaSeconds);
             if (result.Completed)
             {
                 if (targetClientId == LocalClientId && _combatBridge != null && _combatBridge.CombatState != null)

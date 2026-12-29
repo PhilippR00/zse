@@ -2843,7 +2843,7 @@ namespace ZSE.Game.Runtime
         public void RequestClientReviveHoldServerRpc(ulong targetClientId, float deltaSeconds, RpcParams rpcParams = default)
         {
             ulong senderId = rpcParams.Receive.SenderClientId;
-            _coordinator?.ApplyReviveHoldOnHost(senderId, targetClientId, deltaSeconds);
+            _coordinator?.ApplyReviveHoldOnHost(senderId, targetClientId, deltaSeconds, useServerClockRateLimit: true);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]

@@ -951,7 +951,28 @@ namespace ZSE.Core.Simulation
                     weaponCatalog);
                 if (created != null && equippedWeaponIndex.HasValue)
                 {
-                    created.EquippedWeaponIndex = equippedWeaponIndex.Value == 1 ? (byte)1 : (byte)0;
+                    WeaponCatalogConfig effectiveCatalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+                    bool s1Firearm = CoopRaidParticipantState.IsSlotWeaponFirearm(created.Slot1WeaponId, created.Loadout, 0, effectiveCatalog);
+                    bool s2Firearm = CoopRaidParticipantState.IsSlotWeaponFirearm(created.Slot2WeaponId, created.Loadout, 1, effectiveCatalog);
+                    byte req = equippedWeaponIndex.Value;
+                    if (req == 2)
+                    {
+                        created.ActiveSlotIndex = 2;
+                    }
+                    else if (req == 1)
+                    {
+                        created.ActiveSlotIndex = s2Firearm ? (byte)1 : (s1Firearm ? (byte)0 : (byte)2);
+                    }
+                    else
+                    {
+                        created.ActiveSlotIndex = (!string.IsNullOrEmpty(created.Slot1WeaponId) && !s1Firearm)
+                            ? (byte)0
+                            : ((!string.IsNullOrEmpty(created.Slot2WeaponId) && !s2Firearm)
+                                ? (byte)1
+                                : (!string.IsNullOrEmpty(created.Slot1WeaponId) ? (byte)0 : (!string.IsNullOrEmpty(created.Slot2WeaponId) ? (byte)1 : (byte)2)));
+                    }
+
+                    created.SyncLegacySlotViews(effectiveCatalog);
                 }
 
                 return created;

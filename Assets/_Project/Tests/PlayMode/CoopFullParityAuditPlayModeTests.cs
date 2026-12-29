@@ -697,19 +697,19 @@ namespace ZSE.Tests.PlayMode
             CoopRaidParticipantState p = ctx.HostCoordinator.ParticipantSystem.GetParticipant(clientId);
             Assert.That(p, Is.Not.Null);
 
-            // 1. Server revive rate-limit: spamming ApplyReviveHoldOnHost in same frame must NOT insta-revive
+            // 1. Server revive rate-limit: spamming remote revive RPC in same frame must NOT insta-revive
             ctx.HostCoordinator.ParticipantSystem.ApplyDamage(clientId, p.MaxHealth + 25f);
             Assert.That(p.LifeState, Is.EqualTo(PlayerLifeState.Downed));
             for (int i = 0; i < 10; i++)
             {
-                ctx.HostCoordinator.ApplyReviveHoldOnHost(hostId, clientId, 5.0f);
+                ctx.HostCoordinator.ApplyReviveHoldOnHost(hostId, clientId, 5.0f, useServerClockRateLimit: true);
             }
             Assert.That(p.LifeState, Is.EqualTo(PlayerLifeState.Downed),
                 "Same-frame revive RPC spam must be rate-limited by server clock.");
             Assert.That(p.ReviveProgress01, Is.LessThan(0.5f));
 
             // 2. Host-Extracts-First: revive Client so Client is Alive, mark Host Extracted, verify Timer advances & MIA preserves Host Exfil!
-            ctx.HostCoordinator.ParticipantSystem.TryStartOrHoldRevive(hostId, clientId, 10.0);
+            ctx.HostCoordinator.ParticipantSystem.TryStartOrHoldRevive(hostId, clientId, 10.0, distanceMeters: 1.0f);
             Assert.That(p.LifeState, Is.EqualTo(PlayerLifeState.Alive));
             ctx.HostCoordinator.ParticipantSystem.MarkExtracted(hostId, isInfected: false);
 
@@ -758,6 +758,7 @@ namespace ZSE.Tests.PlayMode
             WeaponAttachmentFlags smgMods = WeaponAttachmentFlags.Suppressor | WeaponAttachmentFlags.Optic;
 
             var exfilSession = new HubRaidSession(iCfg, weaponCatalog: wCat);
+            int exfilAntidotesBefore = exfilSession.Profile.Stash.GetCount("med_antidote");
             exfilSession.Profile.AddToStash("gun_dmr_sks", 1);
             exfilSession.Profile.AddToStash("gun_smg_9mm", 1, smgMods);
             var sel = new LoadoutSelection(true, "gun_dmr_sks", WeaponAttachmentFlags.None, true, "gun_smg_9mm", smgMods, 0, false, 0, 0, 0, 0);
@@ -767,10 +768,12 @@ namespace ZSE.Tests.PlayMode
             Assert.That(exfilSession.CompleteExtraction(false, 120.0, 4, 3, 1, 2), Is.True);
             Assert.That(exfilSession.Profile.Stash.GetCount("gun_dmr_sks"), Is.EqualTo(1));
             Assert.That(exfilSession.Profile.Stash.GetCount("gun_smg_9mm"), Is.EqualTo(1));
-            Assert.That(exfilSession.Profile.Stash.GetCount("med_antidote"), Is.EqualTo(1));
+            Assert.That(exfilSession.Profile.Stash.GetCount("med_antidote"), Is.EqualTo(exfilAntidotesBefore + 1));
             Assert.That(exfilSession.Profile.Stash.GetCount("key_raider_outpost"), Is.EqualTo(0), "Raid-only key_raider_outpost must clear on Exfil.");
 
             var deathSession = new HubRaidSession(iCfg, weaponCatalog: wCat);
+            int deathBandagesBefore = deathSession.Profile.Stash.GetCount("med_bandage");
+            int deathAntidotesBefore = deathSession.Profile.Stash.GetCount("med_antidote");
             deathSession.Profile.AddToStash("gun_dmr_sks", 1);
             deathSession.Profile.AddToStash("gun_smg_9mm", 1, smgMods);
             Assert.That(deathSession.TryStartRaid(sel), Is.True);
@@ -779,8 +782,8 @@ namespace ZSE.Tests.PlayMode
             Assert.That(deathSession.CompleteDeath(RaidOutcome.Died, 60.0, 1), Is.True);
             Assert.That(deathSession.Profile.Stash.GetCount("gun_dmr_sks"), Is.EqualTo(0));
             Assert.That(deathSession.Profile.Stash.GetCount("gun_smg_9mm"), Is.EqualTo(0));
-            Assert.That(deathSession.Profile.Stash.GetCount("med_bandage"), Is.EqualTo(0));
-            Assert.That(deathSession.Profile.Stash.GetCount("med_antidote"), Is.EqualTo(1), "Secure container must survive Death.");
+            Assert.That(deathSession.Profile.Stash.GetCount("med_bandage"), Is.EqualTo(deathBandagesBefore));
+            Assert.That(deathSession.Profile.Stash.GetCount("med_antidote"), Is.EqualTo(deathAntidotesBefore + 1), "Secure container must survive Death.");
 
             ctx.ClientNm.Shutdown();
             ctx.HostNm.Shutdown();
@@ -789,7 +792,9 @@ namespace ZSE.Tests.PlayMode
             // 5. Host-Bleedout-Spectator: while Client is alive, Host enters bleedout spectator and finishes cleanly when Client extracts
             var ctxBleed = new TwoPeerContext();
             yield return SetupTwoPeerCoopSession(testPort: 7852, ctxBleed, withHud: false);
+            ulong bleedHostId = ctxBleed.HostCoordinator.LocalClientId;
             ulong bleedClientId = ctxBleed.ClientNm.LocalClientId;
+            ctxBleed.HostCoordinator.ParticipantSystem.MarkDead(bleedHostId);
             MethodInfo enterHostSpec2 = typeof(RaidGameCoordinator).GetMethod(
                 "EnterHostSpectatorPendingFinish",
                 BindingFlags.Instance | BindingFlags.NonPublic);
