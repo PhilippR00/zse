@@ -430,6 +430,10 @@ namespace ZSE.Game.Runtime
                 _inventoryOverlay.CloseRequested += HandleInventoryCloseRequested;
                 _inventoryOverlay.UseItemRequested += HandleInventoryUseItemRequested;
                 _inventoryOverlay.EquipWeaponRequested += HandleInventoryEquipWeaponRequested;
+                _inventoryOverlay.EquipWeaponToSlotRequested += HandleInventoryEquipWeaponToSlotRequested;
+                _inventoryOverlay.UnequipWeaponSlotRequested += HandleInventoryUnequipWeaponSlotRequested;
+                _inventoryOverlay.SwapWeaponSlotsRequested += HandleInventorySwapWeaponSlotsRequested;
+                _inventoryOverlay.DropEquippedWeaponSlotRequested += HandleInventoryDropEquippedWeaponSlotRequested;
                 _inventoryOverlay.TransferItemRequested += HandleInventoryTransferItemRequested;
                 _inventoryOverlay.SplitItemRequested += HandleInventorySplitItemRequested;
                 _inventoryOverlay.DropItemRequested += HandleInventoryDropItemRequested;
@@ -625,6 +629,10 @@ namespace ZSE.Game.Runtime
                 _inventoryOverlay.CloseRequested -= HandleInventoryCloseRequested;
                 _inventoryOverlay.UseItemRequested -= HandleInventoryUseItemRequested;
                 _inventoryOverlay.EquipWeaponRequested -= HandleInventoryEquipWeaponRequested;
+                _inventoryOverlay.EquipWeaponToSlotRequested -= HandleInventoryEquipWeaponToSlotRequested;
+                _inventoryOverlay.UnequipWeaponSlotRequested -= HandleInventoryUnequipWeaponSlotRequested;
+                _inventoryOverlay.SwapWeaponSlotsRequested -= HandleInventorySwapWeaponSlotsRequested;
+                _inventoryOverlay.DropEquippedWeaponSlotRequested -= HandleInventoryDropEquippedWeaponSlotRequested;
                 _inventoryOverlay.TransferItemRequested -= HandleInventoryTransferItemRequested;
                 _inventoryOverlay.SplitItemRequested -= HandleInventorySplitItemRequested;
                 _inventoryOverlay.DropItemRequested -= HandleInventoryDropItemRequested;

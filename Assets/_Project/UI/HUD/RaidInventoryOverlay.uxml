@@ -24,6 +24,7 @@
                     <ui:VisualElement class="inv-equip-text" picking-mode="Ignore">
                         <ui:Label name="inv-equip-slot1-eyebrow" text="[1] WAFFEN-SLOT 1" class="inv-equip-eyebrow" picking-mode="Ignore" />
                         <ui:Label name="inv-equip-melee-name" text="Leer" class="inv-equip-name" picking-mode="Ignore" />
+                        <ui:VisualElement name="inv-equip-slot1-mods" class="inv-equip-mods-row" picking-mode="Ignore" />
                     </ui:VisualElement>
                     <ui:Label name="inv-equip-melee-hint" text="Klick / Ziehen" class="inv-equip-hint" picking-mode="Ignore" />
                 </ui:VisualElement>
@@ -80,7 +81,7 @@
                         <ui:VisualElement name="inv-backpack-list" class="inv-item-list" />
                     </ui:ScrollView>
 
-                    <ui:Label name="inv-grid-hint" text="Klick: Auswählen / Modden · Halten &amp; Ziehen: Ausrüsten oder zwischen Rucksack &amp; Secure verschieben" class="inv-grid-hint" />
+                    <ui:Label name="inv-grid-hint" text="Klick: Auswählen / Modden · Ziehen: Ausrüsten, Waffen-Slots tauschen oder in Rucksack/Secure legen" class="inv-grid-hint" />
                 </ui:VisualElement>
 
                 <!-- COLUMN 2: SECURE CONTAINER (3 ITEMS) + SURVIVAL VITALS -->

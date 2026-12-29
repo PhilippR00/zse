@@ -800,25 +800,21 @@ namespace ZSE.Game.Runtime
             {
                 _agent.enabled = false;
                 _agent.baseOffset = 0f;
-                int agentAreaMask = _agent.areaMask != 0 ? _agent.areaMask : NavMesh.AllAreas;
-                // Issue #129 / #207: Validate NavMesh with agent's areaMask BEFORE enabling NavMeshAgent to prevent
-                // "Failed to create agent because there is no valid NavMesh" warnings.
-                if (NavMesh.SamplePosition(_spawnPosition, out NavMeshHit spawnHit, NavMeshRebindRadiusMeters, agentAreaMask))
+                // Issue #129 / #207 / #211: Validate NavMesh with exact agentTypeID + areaMask filter BEFORE enabling NavMeshAgent.
+                if (EnemySpawnClearance.TryBindNavAgentToNavMesh(
+                        _agent,
+                        _spawnPosition,
+                        NavMeshRebindRadiusMeters,
+                        maxVerticalDeltaMeters: -1f,
+                        transform,
+                        _clearanceRayBuffer,
+                        checkExcludedStructure: false,
+                        out Vector3 targetSpawnPos))
                 {
-                    Vector3 targetSpawnPos = spawnHit.position;
-                    transform.SetPositionAndRotation(targetSpawnPos, _spawnRotation);
-                    _agent.enabled = true;
-                    if (_agent.isOnNavMesh)
-                    {
-                        _agent.Warp(targetSpawnPos);
-                        transform.rotation = _spawnRotation;
-                        _agent.ResetPath();
-                        _agent.isStopped = false;
-                    }
-                    else
-                    {
-                        _agent.enabled = false;
-                    }
+                    _agent.Warp(targetSpawnPos);
+                    transform.rotation = _spawnRotation;
+                    _agent.ResetPath();
+                    _agent.isStopped = false;
                 }
                 else
                 {
@@ -1007,19 +1003,17 @@ namespace ZSE.Game.Runtime
                 {
                     _agent.ResetPath();
                 }
-                else
+                else if (!EnemySpawnClearance.TryBindNavAgentToNavMesh(
+                             _agent,
+                             worldPos,
+                             1.5f,
+                             1.25f,
+                             transform,
+                             _clearanceRayBuffer,
+                             checkExcludedStructure: true,
+                             out _))
                 {
-                    _agent.enabled = false;
-                    if (NavMesh.SamplePosition(worldPos, out NavMeshHit hit, 1.5f, NavMesh.AllAreas) &&
-                        Mathf.Abs(hit.position.y - worldPos.y) <= 1.25f)
-                    {
-                        transform.position = hit.position;
-                        _agent.enabled = true;
-                    }
-                    else
-                    {
-                        transform.position = worldPos;
-                    }
+                    transform.position = worldPos;
                 }
             }
             else
@@ -1648,27 +1642,16 @@ namespace ZSE.Game.Runtime
                 return true;
             }
 
-            int agentAreaMask = _agent.areaMask != 0 ? _agent.areaMask : NavMesh.AllAreas;
-            // Issue #129 / #207: Sample NavMesh with agent areaMask BEFORE enabling NavMeshAgent to avoid invalid-NavMesh warnings.
-            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, agentAreaMask) &&
-                Mathf.Abs(hit.position.y - transform.position.y) <= 1.8f &&
-                !EnemySpawnClearance.IsStandingOnExcludedStructure(hit.position, transform, _clearanceRayBuffer))
-            {
-                _agent.enabled = false;
-                transform.position = hit.position;
-                _agent.enabled = true;
-                if (_agent.isOnNavMesh)
-                {
-                    return true;
-                }
-            }
-
-            if (_agent.enabled)
-            {
-                _agent.enabled = false;
-            }
-
-            return false;
+            // Issue #129 / #207 / #211: Sample NavMesh with exact agentTypeID + areaMask BEFORE enabling NavMeshAgent.
+            return EnemySpawnClearance.TryBindNavAgentToNavMesh(
+                _agent,
+                transform.position,
+                NavMeshRebindRadiusMeters,
+                1.8f,
+                transform,
+                _clearanceRayBuffer,
+                checkExcludedStructure: true,
+                out _);
         }
 
         private void ApplyNavigationDecision(RaiderTickDecision decision)

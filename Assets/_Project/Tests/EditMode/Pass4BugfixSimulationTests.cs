@@ -177,11 +177,13 @@ namespace ZSE.Tests.EditMode
             ItemsAndLoadoutsConfig cfg = ItemsAndLoadoutsConfig.Default();
             WeaponCatalogConfig wCat = WeaponCatalogConfig.Default();
             var session = new HubRaidSession(cfg, weaponCatalog: wCat);
-            // With unlimited list BackpackGrid (Issue #112), equipping Combat Knife while holding Fire Axe and 28 bandages
-            // ALWAYS keeps the Fire Axe safely in the backpack list (zero forced drop).
+            // With dual general weapon slots (Issue #199/#210) and unlimited list BackpackGrid (Issue #112):
+            // 1) When Slot 2 is empty, equipping Combat Knife fills empty Slot 2 (never displacing Fire Axe in Slot 1).
+            // 2) When both slots are occupied (Fire Axe + Pistol), equipping Combat Knife replaces Slot 1 and keeps Fire Axe in backpack.
             session.Profile.AddToStash("melee_fire_axe", 1);
             Assert.That(session.TryStartRaid(new LoadoutSelection(true, false, 0, false, 0, 0, 0, 0, "melee_fire_axe", "gun_pistol_9mm")), Is.True);
-            Assert.That(session.CurrentRaid.MeleeWeaponId, Is.EqualTo("melee_fire_axe"));
+            Assert.That(session.CurrentRaid.Slot1WeaponId, Is.EqualTo("melee_fire_axe"));
+            Assert.That(session.CurrentRaid.Slot2WeaponId, Is.Empty);
             Assert.That(session.CurrentRaid.BackpackGrid.TryPlaceNew("melee_combat_knife", 1, 0, 0, false, cfg, out GridItemPlacement knifeTile), Is.True);
             for (int i = 0; i < 28; i++)
             {
@@ -190,8 +192,19 @@ namespace ZSE.Tests.EditMode
             Assert.That(session.CurrentRaid.BackpackGrid.IsUnlimitedList, Is.True);
             Assert.That(session.CurrentRaid.BackpackGrid.EntryCount, Is.EqualTo(29));
 
-            WeaponEquipSwapResult swapRes = session.TryEquipRaidWeapon(knifeTile.InstanceId, false, out GridItemPlacement overflowAxe, allowOverflowPreviousWeaponDrop: false);
+            WeaponEquipSwapResult fillSlot2Res = session.TryEquipRaidWeapon(knifeTile.InstanceId, false, out GridItemPlacement overflowSlot2, allowOverflowPreviousWeaponDrop: false);
+            Assert.That(fillSlot2Res.Succeeded, Is.True);
+            Assert.That(fillSlot2Res.SwappedSlotIndex, Is.EqualTo(1));
+            Assert.That(overflowSlot2, Is.Null);
+            Assert.That(session.CurrentRaid.Slot1WeaponId, Is.EqualTo("melee_fire_axe"));
+            Assert.That(session.CurrentRaid.Slot2WeaponId, Is.EqualTo("melee_combat_knife"));
+            Assert.That(session.CurrentRaid.BackpackGrid.GetCount("loot_bandage"), Is.EqualTo(28));
+
+            // Now both slots are occupied (Slot 1 Fire Axe, Slot 2 Combat Knife): equip another knife -> displaces Fire Axe into backpack safely!
+            Assert.That(session.CurrentRaid.BackpackGrid.TryPlaceNew("melee_combat_knife", 1, 0, 0, false, cfg, out GridItemPlacement knifeTile2), Is.True);
+            WeaponEquipSwapResult swapRes = session.TryEquipRaidWeapon(knifeTile2.InstanceId, false, out GridItemPlacement overflowAxe, allowOverflowPreviousWeaponDrop: false);
             Assert.That(swapRes.Succeeded, Is.True);
+            Assert.That(swapRes.SwappedSlotIndex, Is.EqualTo(0));
             Assert.That(swapRes.PreviousWeaponPlacedInGrid, Is.True);
             Assert.That(overflowAxe, Is.Null);
             Assert.That(session.CurrentRaid.MeleeWeaponId, Is.EqualTo("melee_combat_knife"));

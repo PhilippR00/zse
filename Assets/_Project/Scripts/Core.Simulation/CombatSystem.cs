@@ -940,6 +940,13 @@ namespace ZSE.Core.Simulation
                 _meleeFromCatalog = _slot1.FromCatalog;
                 _meleeDisplayName = _slot1.DisplayName;
             }
+            else
+            {
+                _baseMeleeStats = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Melee);
+                _meleeStats = _baseMeleeStats;
+                _meleeFromCatalog = false;
+                _meleeDisplayName = Config.MeleeDisplayName;
+            }
 
             // Sync firearm view snapshot
             int firearmViewIdx = -1;
@@ -966,6 +973,12 @@ namespace ZSE.Core.Simulation
             }
             else
             {
+                // Issue #210: Clear stale firearm stats/attachments so ghost mods never linger on Unarmed or Melee.
+                _baseFirearmStats = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Firearm);
+                _firearmStats = _baseFirearmStats;
+                _firearmFromCatalog = false;
+                _firearmDisplayName = Config.FirearmDisplayName;
+                _activeFireMode = _firearmStats.DefaultFireMode;
                 AmmoInMagazine = 0;
                 AmmoInReserve = 0;
             }
@@ -1093,10 +1106,70 @@ namespace ZSE.Core.Simulation
 
             if (switchToSwappedSlot)
             {
-                ActiveSlotIndex = updated.HasWeapon ? slotIndex : 2;
+                if (updated.HasWeapon)
+                {
+                    ActiveSlotIndex = slotIndex;
+                }
+                else
+                {
+                    int otherSlotIdx = slotIndex == 0 ? 1 : 0;
+                    bool otherHasWeapon = otherSlotIdx == 0 ? _slot0.HasWeapon : _slot1.HasWeapon;
+                    ActiveSlotIndex = otherHasWeapon ? otherSlotIdx : 2;
+                }
+            }
+            else if (ActiveSlotIndex == slotIndex && !updated.HasWeapon)
+            {
+                int otherSlotIdx = slotIndex == 0 ? 1 : 0;
+                bool otherHasWeapon = otherSlotIdx == 0 ? _slot0.HasWeapon : _slot1.HasWeapon;
+                ActiveSlotIndex = otherHasWeapon ? otherSlotIdx : 2;
             }
 
             LoadActiveSlotIntoView(recomputeReserveFromLoadout: true);
+        }
+
+        /// <summary>
+        /// Issue #212: Swaps or moves Slot 1 and Slot 2 runtime weapons while preserving exact magazine counts,
+        /// fire modes, and attachments.
+        /// </summary>
+        public void SwapWeaponSlots(
+            ActiveRaidLoadout loadout,
+            WeaponCatalogConfig weaponCatalog = null,
+            bool followActiveWeapon = true)
+        {
+            if (loadout == null)
+            {
+                return;
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalog ?? _weaponCatalog ?? WeaponCatalogConfig.Default();
+            SaveActiveSlotState();
+            CancelReload();
+            AttackCooldownRemaining = 0f;
+            _burstShotsRemaining = 0;
+            _currentSpreadBloomDegrees = 0f;
+            _boundLoadout = loadout;
+            _weaponCatalog = catalog;
+
+            EquippedWeaponSlotRuntime tmp = _slot0;
+            _slot0 = _slot1;
+            _slot1 = tmp;
+
+            if (followActiveWeapon && (ActiveSlotIndex == 0 || ActiveSlotIndex == 1))
+            {
+                ActiveSlotIndex = ActiveSlotIndex == 0 ? 1 : 0;
+            }
+
+            if (ActiveSlotIndex == 0 && !_slot0.HasWeapon)
+            {
+                ActiveSlotIndex = _slot1.HasWeapon ? 1 : 2;
+            }
+            else if (ActiveSlotIndex == 1 && !_slot1.HasWeapon)
+            {
+                ActiveSlotIndex = _slot0.HasWeapon ? 0 : 2;
+            }
+
+            RebuildEffectiveWeaponStats();
+            LoadActiveSlotIntoView(recomputeReserveFromLoadout: false);
         }
 
         /// <summary>

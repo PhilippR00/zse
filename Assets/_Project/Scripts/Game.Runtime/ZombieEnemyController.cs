@@ -127,6 +127,8 @@ namespace ZSE.Game.Runtime
         private bool _isPooledOutdoorRoamer;
         private int _wanderingPackIndex = -1;
         private int _wanderingMemberSlot = -1;
+        private float _lastAlertedAtTime = -1f;
+        private const float AlertedDespawnGraceSeconds = 10.0f;
         private EnemyAiLodTier _currentAiLodTier = EnemyAiLodTier.Near;
         private float _lodTickAccumulator;
         private bool _hasSnappedRoamWaypoint;
@@ -198,6 +200,12 @@ namespace ZSE.Game.Runtime
         public byte LastAnimEventKind => _lastAnimEventKind;
         public float CurrentMoveSpeed => _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
         public bool IsChasingOrAttacking => _state != null && (_state.State == EnemyAiState.Chase || _state.State == EnemyAiState.Attack);
+        public bool IsAlertedOrEngaged =>
+            _state != null &&
+            (_state.State == EnemyAiState.Chase ||
+             _state.State == EnemyAiState.Attack ||
+             _state.State == EnemyAiState.InvestigateNoise ||
+             (_lastAlertedAtTime >= 0f && (Time.time - _lastAlertedAtTime) < AlertedDespawnGraceSeconds));
         public float CycleOffset => _cycleOffset;
         public bool MirrorGait => _mirrorGait;
         public float CadenceScale => _cadenceScale;
@@ -318,6 +326,7 @@ namespace ZSE.Game.Runtime
                 graceSecondsMultiplier);
             if (pulled)
             {
+                _lastAlertedAtTime = Time.time;
                 _lodTickAccumulator = 0f;
             }
 
@@ -392,6 +401,7 @@ namespace ZSE.Game.Runtime
             _hasLookAtTarget = false;
             _lookAtWeight = 0f;
             _lodTickAccumulator = 0f;
+            _lastAlertedAtTime = -1f;
             _hasSnappedRoamWaypoint = false;
             _hasResolvedNavDest = false;
             _staggerRemaining = 0f;
@@ -684,6 +694,13 @@ namespace ZSE.Game.Runtime
                 _hostileTargetsBuffer,
                 _coordinator.NoiseBus);
 
+            if (decision.State == EnemyAiState.Chase ||
+                decision.State == EnemyAiState.Attack ||
+                decision.State == EnemyAiState.InvestigateNoise)
+            {
+                _lastAlertedAtTime = Time.time;
+            }
+
             if (decision.EnteredChaseThisTick && _coordinator != null)
             {
                 float herdingRadius = _livingWorldConfig != null ? _livingWorldConfig.HerdingRadiusMeters : DefaultHerdingRadiusMeters;
@@ -965,6 +982,7 @@ namespace ZSE.Game.Runtime
             }
             else
             {
+                _lastAlertedAtTime = Time.time;
                 float baseStagger = _archetype == EnemyArchetype.Runner
                     ? RunnerStaggerDuration
                     : WalkerStaggerDuration;
@@ -1076,30 +1094,27 @@ namespace ZSE.Game.Runtime
             _facialController?.ResetExpressions();
 
             _nextNavMeshRebindTime = 0f;
+            _lastAlertedAtTime = -1f;
             _nextSurfaceWatchdogTime = Time.time + ((Mathf.Abs(_enemyId) % 5) * 0.1f);
             if (_agent != null)
             {
                 _agent.enabled = false;
                 _agent.baseOffset = 0f;
-                int agentAreaMask = _agent.areaMask != 0 ? _agent.areaMask : NavMesh.AllAreas;
-                // Issue #129 / #207: Validate NavMesh with agent areaMask BEFORE enabling NavMeshAgent to prevent
-                // "Failed to create agent because there is no valid NavMesh" warnings.
-                if (NavMesh.SamplePosition(_spawnPosition, out NavMeshHit spawnHit, NavMeshRebindRadiusMeters, agentAreaMask))
+                // Issue #129 / #207 / #211: Validate NavMesh with exact agentTypeID + areaMask filter BEFORE enabling NavMeshAgent.
+                if (EnemySpawnClearance.TryBindNavAgentToNavMesh(
+                        _agent,
+                        _spawnPosition,
+                        NavMeshRebindRadiusMeters,
+                        maxVerticalDeltaMeters: -1f,
+                        transform,
+                        _clearanceRayBuffer,
+                        checkExcludedStructure: false,
+                        out Vector3 targetSpawnPos))
                 {
-                    Vector3 targetSpawnPos = spawnHit.position;
-                    transform.SetPositionAndRotation(targetSpawnPos, _spawnRotation);
-                    _agent.enabled = true;
-                    if (_agent.isOnNavMesh)
-                    {
-                        _agent.Warp(targetSpawnPos);
-                        transform.rotation = _spawnRotation;
-                        _agent.ResetPath();
-                        _agent.isStopped = false;
-                    }
-                    else
-                    {
-                        _agent.enabled = false;
-                    }
+                    _agent.Warp(targetSpawnPos);
+                    transform.rotation = _spawnRotation;
+                    _agent.ResetPath();
+                    _agent.isStopped = false;
                 }
                 else
                 {
@@ -1249,20 +1264,21 @@ namespace ZSE.Game.Runtime
                 {
                     _agent.ResetPath();
                 }
+                else if (EnemySpawnClearance.TryBindNavAgentToNavMesh(
+                             _agent,
+                             clearPos,
+                             1.5f,
+                             1.25f,
+                             transform,
+                             _clearanceRayBuffer,
+                             checkExcludedStructure: true,
+                             out Vector3 boundPos))
+                {
+                    clearPos = boundPos;
+                }
                 else
                 {
-                    _agent.enabled = false;
-                    if (NavMesh.SamplePosition(clearPos, out NavMeshHit clearHit, 1.5f, NavMesh.AllAreas) &&
-                        Mathf.Abs(clearHit.position.y - clearPos.y) <= 1.25f)
-                    {
-                        transform.position = clearHit.position;
-                        clearPos = clearHit.position;
-                        _agent.enabled = true;
-                    }
-                    else
-                    {
-                        transform.position = clearPos;
-                    }
+                    transform.position = clearPos;
                 }
             }
             else
@@ -1283,6 +1299,26 @@ namespace ZSE.Game.Runtime
             return true;
         }
 
+        /// <summary>
+        /// Issue #211: Safely disables the NavMeshAgent before a streaming zone container is deactivated so
+        /// subsequent reactivation never triggers NavMeshAgent.OnEnable() warnings before re-validation.
+        /// </summary>
+        public void PrepareForStreamingDeactivate()
+        {
+            if (_agent != null)
+            {
+                if (_agent.enabled && _agent.isOnNavMesh)
+                {
+                    _agent.isStopped = true;
+                    _agent.ResetPath();
+                }
+
+                _agent.enabled = false;
+            }
+
+            _nextNavMeshRebindTime = 0f;
+        }
+
         public bool EnsureAgentBoundToNavMesh()
         {
             if (_agent == null || !IsAuthority || _isClientReplicaOnly || (_state != null && _state.IsDead))
@@ -1295,25 +1331,19 @@ namespace ZSE.Game.Runtime
                 return true;
             }
 
-            int agentAreaMask = _agent.areaMask != 0 ? _agent.areaMask : NavMesh.AllAreas;
-            // Issue #129 / #207: Sample NavMesh with agent areaMask BEFORE enabling NavMeshAgent to avoid invalid-NavMesh warnings.
-            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, agentAreaMask) &&
-                Mathf.Abs(hit.position.y - transform.position.y) <= 1.8f &&
-                !EnemySpawnClearance.IsStandingOnExcludedStructure(hit.position, transform, _clearanceRayBuffer))
+            // Issue #129 / #207 / #211: Sample NavMesh with exact agentTypeID + areaMask BEFORE enabling NavMeshAgent.
+            if (EnemySpawnClearance.TryBindNavAgentToNavMesh(
+                    _agent,
+                    transform.position,
+                    NavMeshRebindRadiusMeters,
+                    1.8f,
+                    transform,
+                    _clearanceRayBuffer,
+                    checkExcludedStructure: true,
+                    out _))
             {
-                _agent.enabled = false;
-                transform.position = hit.position;
-                _agent.enabled = true;
-                if (_agent.isOnNavMesh)
-                {
-                    TryCorrectSunkenSurface();
-                    return true;
-                }
-            }
-
-            if (_agent.enabled)
-            {
-                _agent.enabled = false;
+                TryCorrectSunkenSurface();
+                return true;
             }
 
             return false;

@@ -136,6 +136,7 @@ namespace ZSE.Game.Runtime
             public Vector3 Center;
             public bool IsLoud;
             public bool IsMaterialized;
+            public bool IsDematerializing;
             public int EnemyIdBase;
             public List<LivingWorldSpawnSpec> PlannedSpecs;
             public bool[] AliveFlags;
@@ -174,6 +175,9 @@ namespace ZSE.Game.Runtime
         private readonly List<ZombieEnemyController> _activeSurgeZombies = new List<ZombieEnemyController>(32);
         private readonly List<OutdoorRoamerSnapshot> _outdoorSnapshotBuffer = new List<OutdoorRoamerSnapshot>(48);
         private readonly List<ZombieEnemyController> _recycleTempBuffer = new List<ZombieEnemyController>(32);
+        private readonly List<int> _recycleIdsBuffer = new List<int>(32);
+        private readonly HashSet<int> _deferredPoiDeactivations = new HashSet<int>();
+        private readonly List<int> _deferredPoiScratch = new List<int>(24);
         private readonly List<ExfilGuardGroupState> _exfilGroups = new List<ExfilGuardGroupState>(8);
         private readonly List<BuildingEnemySpawnZone> _zoneDiscoveryBuffer = new List<BuildingEnemySpawnZone>(80);
         private readonly HashSet<BuildingEnemySpawnZone> _runtimeResidentialZones = new HashSet<BuildingEnemySpawnZone>();
@@ -183,6 +187,8 @@ namespace ZSE.Game.Runtime
         private readonly List<Vector3> _residentialPtBuffer = new List<Vector3>(16);
         private readonly List<Vector3> _cachedRaiderPosBuffer = new List<Vector3>(16);
         private readonly List<SimVector3> _playerPosBuffer = new List<SimVector3>(4);
+        private readonly List<SimVector3> _playerForwardBuffer = new List<SimVector3>(4);
+        private Camera _cachedMainCamera;
         private readonly List<ZombieEnemyController> _hordeZombies = new List<ZombieEnemyController>();
         private readonly RaycastHit[] _lootGroundHits = new RaycastHit[12];
         private readonly RaycastHit[] _lootCeilingHits = new RaycastHit[16];
@@ -499,6 +505,7 @@ namespace ZSE.Game.Runtime
             _livingWorldConfig = LoadLivingWorldConfig();
 
             ClearHordeZombies();
+            _deferredPoiDeactivations.Clear();
             RaidGameCoordinator coord = ResolveCoordinator();
             bool isNight = coord != null && coord.Atmosphere != null && coord.Atmosphere.IsNight;
             IsCurrentRaidNight = isNight;
@@ -552,7 +559,7 @@ namespace ZSE.Game.Runtime
                     _raidSeed ^ 0x57485244,
                     baseElevationY: 0f,
                     isNight: isNight);
-                FillPlayerPosBuffer(initialPlayerPos, null);
+                FillPlayerPosBuffer(initialPlayerPos, null, coord);
 
                 outpost.MaterializeHostOutpostAndRoamingSquads(
                     coord,
@@ -597,7 +604,7 @@ namespace ZSE.Game.Runtime
                 _cachedCoordinator = coordinator;
             }
 
-            FillPlayerPosBuffer(playerPosition, allSquadPositions);
+            FillPlayerPosBuffer(playerPosition, allSquadPositions, coordinator);
 
             bool liveIsNight = coordinator != null && coordinator.Atmosphere != null && coordinator.Atmosphere.IsNight;
             if (liveIsNight != _lastAppliedIsNight)
@@ -773,13 +780,25 @@ namespace ZSE.Game.Runtime
                 return 0;
             }
 
-            // Free room under hardActiveZombieCap by recycling the farthest calm outdoor roamers first.
+            // Free room under hardActiveZombieCap by recycling only calm, out-of-view, distant outdoor roamers.
             RefreshRaiderPositionsBuffer(coordinator);
+            if (_playerPosBuffer.Count == 0)
+            {
+                Vector3 fallbackPos = coordinator != null && coordinator.PlayerController != null
+                    ? coordinator.PlayerController.transform.position
+                    : exfilWorldPos;
+                FillPlayerPosBuffer(fallbackPos, null, coordinator);
+            }
+            else
+            {
+                FillPlayerForwardBuffer(coordinator);
+            }
+
             int activeTotal = CountTotalLivingActiveZombies(coordinator);
             int neededRoom = (activeTotal + specs.Count) - cfg.HardActiveZombieCap;
             if (neededRoom > 0)
             {
-                RecycleFarthestCalmOutdoorRoamers(neededRoom, exfilWorldPos, coordinator);
+                RecycleFarthestCalmOutdoorRoamers(neededRoom, coordinator);
             }
 
             RoamBehaviorConfig roamCfg = BuildOutdoorRoamConfig(cfg);
@@ -834,19 +853,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            _playerPosBuffer.Clear();
-            if (allSquadPositions != null && allSquadPositions.Count > 0)
-            {
-                for (int i = 0; i < allSquadPositions.Count; i++)
-                {
-                    Vector3 p = allSquadPositions[i];
-                    _playerPosBuffer.Add(new SimVector3(p.x, p.y, p.z));
-                }
-            }
-            else
-            {
-                _playerPosBuffer.Add(new SimVector3(playerPosition.x, playerPosition.y, playerPosition.z));
-            }
+            FillPlayerPosBuffer(playerPosition, allSquadPositions, ResolveCoordinator());
 
             PoiStreamingUpdate update = _streamingPlanner.Evaluate(_playerPosBuffer);
             ActivePoiZoneCount = update.ActiveCount;
@@ -854,6 +861,7 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < update.ActivatedZoneIndices.Count; i++)
             {
                 int idx = update.ActivatedZoneIndices[i];
+                _deferredPoiDeactivations.Remove(idx);
                 if (idx >= 0 && idx < _poiZones.Length && _poiZones[idx] != null)
                 {
                     _poiZones[idx].SetStreamingActive(true, _raidSeed ^ (idx * 7919 + 17));
@@ -865,8 +873,38 @@ namespace ZSE.Game.Runtime
                 int idx = update.DeactivatedZoneIndices[i];
                 if (idx >= 0 && idx < _poiZones.Length && _poiZones[idx] != null)
                 {
-                    _poiZones[idx].SetStreamingActive(false);
+                    _deferredPoiDeactivations.Add(idx);
                 }
+            }
+
+            if (_deferredPoiDeactivations.Count > 0)
+            {
+                LivingWorldConfig cfg = EnsureLivingWorldConfig();
+                float safeDist = cfg.OutdoorRecycleDistanceMeters;
+                _deferredPoiScratch.Clear();
+                foreach (int idx in _deferredPoiDeactivations)
+                {
+                    _deferredPoiScratch.Add(idx);
+                }
+
+                for (int i = 0; i < _deferredPoiScratch.Count; i++)
+                {
+                    int idx = _deferredPoiScratch[i];
+                    if (idx < 0 || idx >= _poiZones.Length || _poiZones[idx] == null)
+                    {
+                        _deferredPoiDeactivations.Remove(idx);
+                        continue;
+                    }
+
+                    // Issue #211: Never hide a building zone while any living zombie from it is alerted, nearby, or in view.
+                    if (_poiZones[idx].CanSafelyDeactivateForStreaming(_playerPosBuffer, _playerForwardBuffer, safeDist))
+                    {
+                        _poiZones[idx].SetStreamingActive(false);
+                        _deferredPoiDeactivations.Remove(idx);
+                    }
+                }
+
+                _deferredPoiScratch.Clear();
             }
         }
 
@@ -2114,6 +2152,7 @@ namespace ZSE.Game.Runtime
             }
 
             _exfilGroups.Clear();
+            _deferredPoiDeactivations.Clear();
             for (int p = 0; p < _variantPools.Length; p++)
             {
                 DestroyPoolStack(_variantPools[p], coord);
@@ -2800,12 +2839,13 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            // Pass 2: materialize nearby exfil guard belts.
+            // Pass 2: materialize nearby exfil guard belts (or restore missing slots if a partial dematerialization was reversed).
             for (int i = 0; i < _exfilGroups.Count; i++)
             {
                 ExfilGuardGroupState group = _exfilGroups[i];
-                if (!group.IsMaterialized && ComputeNearestSquadDistanceSqXZ(group.Center) <= actSq)
+                if ((!group.IsMaterialized || group.IsDematerializing) && ComputeNearestSquadDistanceSqXZ(group.Center) <= actSq)
                 {
+                    group.IsDematerializing = false;
                     MaterializeExfilGroup(group, coordinator);
                 }
             }
@@ -2836,7 +2876,7 @@ namespace ZSE.Game.Runtime
             int alivePlannedCount = 0;
             for (int slot = 0; slot < group.AliveFlags.Length; slot++)
             {
-                if (group.AliveFlags[slot])
+                if (group.AliveFlags[slot] && !HasActiveExfilZombieForSlot(group, slot))
                 {
                     alivePlannedCount++;
                 }
@@ -2846,21 +2886,13 @@ namespace ZSE.Game.Runtime
             int neededRoom = (activeCount + alivePlannedCount) - _livingWorldConfig.HardActiveZombieCap;
             if (neededRoom > 0)
             {
-                RecycleFarthestCalmOutdoorRoamers(neededRoom, group.Center, coordinator);
-                activeCount = CountTotalLivingActiveZombies(coordinator);
-            }
-
-            int minGuaranteed = Math.Min(alivePlannedCount, 12);
-            int minShortfall = (activeCount + minGuaranteed) - _livingWorldConfig.HardActiveZombieCap;
-            if (minShortfall > 0)
-            {
-                RecycleFarthestCalmOutdoorRoamers(minShortfall, group.Center, coordinator, allowAlertedFallback: true);
+                RecycleFarthestCalmOutdoorRoamers(neededRoom, coordinator);
                 activeCount = CountTotalLivingActiveZombies(coordinator);
             }
 
             for (int slot = 0; slot < group.PlannedSpecs.Count; slot++)
             {
-                if (!group.AliveFlags[slot] || activeCount >= _livingWorldConfig.HardActiveZombieCap)
+                if (!group.AliveFlags[slot] || HasActiveExfilZombieForSlot(group, slot) || activeCount >= _livingWorldConfig.HardActiveZombieCap)
                 {
                     continue;
                 }
@@ -2902,25 +2934,54 @@ namespace ZSE.Game.Runtime
 
         private void DematerializeExfilGroup(ExfilGuardGroupState group, RaidGameCoordinator coordinator)
         {
-            for (int i = 0; i < group.ActiveZombies.Count; i++)
+            for (int i = group.ActiveZombies.Count - 1; i >= 0; i--)
             {
                 ZombieEnemyController ctrl = group.ActiveZombies[i];
                 int slot = group.ActiveSlots[i];
-                if (ctrl != null)
+                if (ctrl == null)
                 {
-                    if (!ctrl.IsAlive && slot >= 0 && slot < group.AliveFlags.Length)
+                    group.ActiveZombies.RemoveAt(i);
+                    group.ActiveSlots.RemoveAt(i);
+                    continue;
+                }
+
+                if (ctrl.IsAlive)
+                {
+                    // Issue #211: Keep chasing/investigating, nearby, or player-visible exfil guards alive until safely out of view/range.
+                    if (ShouldProtectZombieFromDespawn(ctrl))
+                    {
+                        continue;
+                    }
+                }
+                else
+                {
+                    if (slot >= 0 && slot < group.AliveFlags.Length)
                     {
                         group.AliveFlags[slot] = false;
                     }
 
-                    _activeExfilGuardZombies.Remove(ctrl);
-                    ReturnPooledZombie(ctrl, coordinator);
+                    if (!CanRecycleDeadZombie(ctrl))
+                    {
+                        continue;
+                    }
                 }
+
+                _activeExfilGuardZombies.Remove(ctrl);
+                ReturnPooledZombie(ctrl, coordinator);
+                group.ActiveZombies.RemoveAt(i);
+                group.ActiveSlots.RemoveAt(i);
             }
 
-            group.ActiveZombies.Clear();
-            group.ActiveSlots.Clear();
-            group.IsMaterialized = false;
+            if (group.ActiveZombies.Count == 0)
+            {
+                group.IsMaterialized = false;
+                group.IsDematerializing = false;
+            }
+            else
+            {
+                group.IsMaterialized = true;
+                group.IsDematerializing = true;
+            }
         }
 
         private void TickWanderingHordes(float deltaSeconds, RaidGameCoordinator coordinator)
@@ -2935,6 +2996,8 @@ namespace ZSE.Game.Runtime
             {
                 DematerializeWanderingPack(update.DeactivatedPackIndices[i], coordinator);
             }
+
+            SweepDetachedWanderingPackZombies(coordinator);
 
             for (int i = 0; i < update.ActivatedPackIndices.Count; i++)
             {
@@ -2952,26 +3015,26 @@ namespace ZSE.Game.Runtime
             RefreshRaiderPositionsBuffer(coordinator);
             RoamBehaviorConfig packRoam = BuildOutdoorRoamConfig(_livingWorldConfig);
             Vector3 rallyWorld = ResolveOutdoorGroundPoint(pack.RallyPoint.X, pack.RallyPoint.Z, pack.RallyPoint.Y);
-            int aliveMemberCount = pack.AliveMemberCount;
-            int activeCount = CountTotalLivingActiveZombies(coordinator);
-            int neededRoom = (activeCount + aliveMemberCount) - _livingWorldConfig.HardActiveZombieCap;
-            if (neededRoom > 0)
+            int missingAliveCount = 0;
+            for (int slot = 0; slot < pack.TotalMemberCount; slot++)
             {
-                RecycleFarthestCalmOutdoorRoamers(neededRoom, rallyWorld, coordinator);
-                activeCount = CountTotalLivingActiveZombies(coordinator);
+                if (pack.IsMemberAlive(slot) && !HasActiveWanderingZombieForSlot(pack.PackIndex, slot))
+                {
+                    missingAliveCount++;
+                }
             }
 
-            int minGuaranteed = Math.Min(aliveMemberCount, 10);
-            int minShortfall = (activeCount + minGuaranteed) - _livingWorldConfig.HardActiveZombieCap;
-            if (minShortfall > 0)
+            int activeCount = CountTotalLivingActiveZombies(coordinator);
+            int neededRoom = (activeCount + missingAliveCount) - _livingWorldConfig.HardActiveZombieCap;
+            if (neededRoom > 0)
             {
-                RecycleFarthestCalmOutdoorRoamers(minShortfall, rallyWorld, coordinator, allowAlertedFallback: true);
+                RecycleFarthestCalmOutdoorRoamers(neededRoom, coordinator);
                 activeCount = CountTotalLivingActiveZombies(coordinator);
             }
 
             for (int slot = 0; slot < pack.TotalMemberCount; slot++)
             {
-                if (!pack.IsMemberAlive(slot) || activeCount >= _livingWorldConfig.HardActiveZombieCap)
+                if (!pack.IsMemberAlive(slot) || HasActiveWanderingZombieForSlot(pack.PackIndex, slot) || activeCount >= _livingWorldConfig.HardActiveZombieCap)
                 {
                     continue;
                 }
@@ -3023,10 +3086,90 @@ namespace ZSE.Game.Runtime
 
                 if (ctrl.WanderingPackIndex == packIndex)
                 {
+                    if (ctrl.IsAlive)
+                    {
+                        // Issue #211: Never despawn an alerted/investigating, nearby, or visible pack member.
+                        if (ShouldProtectZombieFromDespawn(ctrl))
+                        {
+                            ctrl.ClearHordeMarchTarget();
+                            continue;
+                        }
+                    }
+                    else if (!CanRecycleDeadZombie(ctrl))
+                    {
+                        continue;
+                    }
+
                     _activeWanderingHordeZombies.RemoveAt(i);
                     ReturnPooledZombie(ctrl, coordinator);
                 }
             }
+        }
+
+        private void SweepDetachedWanderingPackZombies(RaidGameCoordinator coordinator)
+        {
+            if (_wanderingHordeDirector == null)
+            {
+                return;
+            }
+
+            for (int i = _activeWanderingHordeZombies.Count - 1; i >= 0; i--)
+            {
+                ZombieEnemyController ctrl = _activeWanderingHordeZombies[i];
+                if (ctrl == null)
+                {
+                    _activeWanderingHordeZombies.RemoveAt(i);
+                    continue;
+                }
+
+                int packIdx = ctrl.WanderingPackIndex;
+                if (packIdx < 0 || packIdx >= _wanderingHordeDirector.PackCount || _wanderingHordeDirector.GetPack(packIdx).IsActive)
+                {
+                    continue;
+                }
+
+                if (ctrl.IsAlive)
+                {
+                    if (ShouldProtectZombieFromDespawn(ctrl))
+                    {
+                        continue;
+                    }
+                }
+                else if (!CanRecycleDeadZombie(ctrl))
+                {
+                    continue;
+                }
+
+                _activeWanderingHordeZombies.RemoveAt(i);
+                ReturnPooledZombie(ctrl, coordinator);
+            }
+        }
+
+        private static bool HasActiveExfilZombieForSlot(ExfilGuardGroupState group, int slot)
+        {
+            for (int i = 0; i < group.ActiveSlots.Count; i++)
+            {
+                if (group.ActiveSlots[i] == slot && group.ActiveZombies[i] != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool HasActiveWanderingZombieForSlot(int packIndex, int slot)
+        {
+            for (int i = 0; i < _activeWanderingHordeZombies.Count; i++)
+            {
+                ZombieEnemyController z = _activeWanderingHordeZombies[i];
+                if (z != null && z.WanderingPackIndex == packIndex && z.WanderingMemberSlot == slot)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void SyncActiveHordeMarchTargets()
@@ -3057,6 +3200,12 @@ namespace ZSE.Game.Runtime
                 }
 
                 WanderingHordePackState pack = _wanderingHordeDirector.GetPack(packIdx);
+                if (!pack.IsActive)
+                {
+                    ctrl.ClearHordeMarchTarget();
+                    continue;
+                }
+
                 Vector3 rallyWorld = ResolveOutdoorGroundPoint(pack.RallyPoint.X, pack.RallyPoint.Z, pack.RallyPoint.Y);
                 ctrl.SetHordeMarchTarget(rallyWorld);
             }
@@ -3080,6 +3229,8 @@ namespace ZSE.Game.Runtime
             }
 
             RefreshRaiderPositionsBuffer(coordinator);
+            FillPlayerForwardBuffer(coordinator);
+            float viewGuardDist = Math.Max(OutdoorRoamerRingPlanner.DefaultVisibleRecycleGuardMeters, _livingWorldConfig.OutdoorRecycleDistanceMeters + 77.0f);
             _outdoorSnapshotBuffer.Clear();
             for (int i = _activeOutdoorRoamers.Count - 1; i >= 0; i--)
             {
@@ -3096,10 +3247,17 @@ namespace ZSE.Game.Runtime
                 }
 
                 Vector3 p = ctrl.transform.position;
+                var simPos = new SimVector3(p.x, p.y, p.z);
+                bool isAlerted = ctrl.IsAlertedOrEngaged;
+                float checkViewDist = isAlerted
+                    ? Math.Max(OutdoorRoamerRingPlanner.DefaultAlertedVisibleRecycleMeters, _livingWorldConfig.OutdoorRecycleDistanceMeters + 142.0f)
+                    : viewGuardDist;
+                bool isInView = OutdoorRoamerRingPlanner.IsPointInAnyPlayerView(simPos, _playerPosBuffer, _playerForwardBuffer, checkViewDist);
                 _outdoorSnapshotBuffer.Add(new OutdoorRoamerSnapshot(
                     ctrl.EnemyId,
-                    new SimVector3(p.x, p.y, p.z),
-                    ctrl.IsChasingOrAttacking));
+                    simPos,
+                    isAlerted,
+                    isInView));
             }
 
             bool isNight = coordinator != null && coordinator.Atmosphere != null && coordinator.Atmosphere.IsNight;
@@ -3194,53 +3352,86 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void RecycleFarthestCalmOutdoorRoamers(
-            int count,
-            Vector3 anchorPos,
-            RaidGameCoordinator coordinator,
-            bool allowAlertedFallback = false)
+        private bool ShouldProtectZombieFromDespawn(ZombieEnemyController ctrl)
         {
-            _recycleTempBuffer.Clear();
-            for (int i = 0; i < count; i++)
+            if (ctrl == null || !ctrl.IsAlive || _livingWorldConfig == null)
             {
-                ZombieEnemyController farthest = null;
-                float farthestDistSq = -1f;
-                for (int j = 0; j < _activeOutdoorRoamers.Count; j++)
-                {
-                    ZombieEnemyController cand = _activeOutdoorRoamers[j];
-                    if (cand == null ||
-                        !cand.gameObject.activeInHierarchy ||
-                        (!allowAlertedFallback && cand.IsChasingOrAttacking) ||
-                        _recycleTempBuffer.Contains(cand))
-                    {
-                        continue;
-                    }
+                return false;
+            }
 
-                    Vector3 d = cand.transform.position - anchorPos;
-                    float dSq = d.x * d.x + d.z * d.z;
-                    if (dSq > farthestDistSq)
-                    {
-                        farthestDistSq = dSq;
-                        farthest = cand;
-                    }
+            Vector3 p = ctrl.transform.position;
+            return OutdoorRoamerRingPlanner.ShouldProtectActiveZombieFromDespawn(
+                new SimVector3(p.x, p.y, p.z),
+                ctrl.IsAlertedOrEngaged,
+                _playerPosBuffer,
+                _playerForwardBuffer,
+                _livingWorldConfig.OutdoorRecycleDistanceMeters);
+        }
+
+        private bool CanRecycleDeadZombie(ZombieEnemyController ctrl)
+        {
+            float farSq = DeadCorpseFarRecycleDistanceMeters * DeadCorpseFarRecycleDistanceMeters;
+            return ctrl.DeadCorpseElapsed >= DeadCorpseRecycleSeconds ||
+                   ComputeNearestSquadDistanceSqXZ(ctrl.transform.position) > farSq;
+        }
+
+        private void RecycleFarthestCalmOutdoorRoamers(int count, RaidGameCoordinator coordinator)
+        {
+            if (count <= 0 || _activeOutdoorRoamers.Count == 0 || _playerPosBuffer.Count == 0)
+            {
+                return;
+            }
+
+            FillPlayerForwardBuffer(coordinator);
+            _outdoorSnapshotBuffer.Clear();
+            for (int i = 0; i < _activeOutdoorRoamers.Count; i++)
+            {
+                ZombieEnemyController cand = _activeOutdoorRoamers[i];
+                if (cand == null || !cand.IsAlive || !cand.gameObject.activeInHierarchy)
+                {
+                    continue;
                 }
 
-                if (farthest == null)
-                {
-                    break;
-                }
+                Vector3 p = cand.transform.position;
+                _outdoorSnapshotBuffer.Add(new OutdoorRoamerSnapshot(
+                    cand.EnemyId,
+                    new SimVector3(p.x, p.y, p.z),
+                    cand.IsAlertedOrEngaged));
+            }
 
-                _recycleTempBuffer.Add(farthest);
+            // Issue #211: Strictly never recycle alerted, investigating, nearby (< 110m), or player-visible zombies
+            // to make room under HardActiveZombieCap; incoming spawns shrink instead.
+            OutdoorRoamerRingPlanner.PlanSafeEmergencyRecycles(
+                count,
+                _playerPosBuffer,
+                _playerForwardBuffer,
+                _outdoorSnapshotBuffer,
+                _recycleIdsBuffer,
+                _livingWorldConfig);
+
+            _recycleTempBuffer.Clear();
+            for (int r = 0; r < _recycleIdsBuffer.Count; r++)
+            {
+                int id = _recycleIdsBuffer[r];
+                for (int i = _activeOutdoorRoamers.Count - 1; i >= 0; i--)
+                {
+                    ZombieEnemyController ctrl = _activeOutdoorRoamers[i];
+                    if (ctrl != null && ctrl.EnemyId == id)
+                    {
+                        _activeOutdoorRoamers.RemoveAt(i);
+                        _recycleTempBuffer.Add(ctrl);
+                        break;
+                    }
+                }
             }
 
             for (int i = 0; i < _recycleTempBuffer.Count; i++)
             {
-                ZombieEnemyController ctrl = _recycleTempBuffer[i];
-                _activeOutdoorRoamers.Remove(ctrl);
-                ReturnPooledZombie(ctrl, coordinator);
+                ReturnPooledZombie(_recycleTempBuffer[i], coordinator);
             }
 
             _recycleTempBuffer.Clear();
+            _recycleIdsBuffer.Clear();
         }
 
         private ZombieEnemyController RentPooledZombie(
@@ -3801,7 +3992,7 @@ namespace ZSE.Game.Runtime
             return nearestSq;
         }
 
-        private void FillPlayerPosBuffer(Vector3 playerPosition, IReadOnlyList<Vector3> allSquadPositions)
+        private void FillPlayerPosBuffer(Vector3 playerPosition, IReadOnlyList<Vector3> allSquadPositions, RaidGameCoordinator coordinator = null)
         {
             _playerPosBuffer.Clear();
             if (allSquadPositions != null && allSquadPositions.Count > 0)
@@ -3815,6 +4006,54 @@ namespace ZSE.Game.Runtime
             else
             {
                 _playerPosBuffer.Add(new SimVector3(playerPosition.x, playerPosition.y, playerPosition.z));
+            }
+
+            FillPlayerForwardBuffer(coordinator);
+        }
+
+        private void FillPlayerForwardBuffer(RaidGameCoordinator coordinator)
+        {
+            _playerForwardBuffer.Clear();
+            RaidGameCoordinator coord = coordinator != null ? coordinator : _cachedCoordinator;
+            Transform localPlayerTf = coord != null && coord.PlayerController != null
+                ? coord.PlayerController.transform
+                : null;
+            Vector3 localPlayerPos = localPlayerTf != null ? localPlayerTf.position : Vector3.zero;
+            SimVector3 localForward = SimVector3.Zero;
+
+            if (localPlayerTf != null)
+            {
+                if (_cachedMainCamera == null || !_cachedMainCamera.isActiveAndEnabled)
+                {
+                    _cachedMainCamera = Camera.main;
+                }
+
+                Vector3 rawFwd = _cachedMainCamera != null && _cachedMainCamera.isActiveAndEnabled
+                    ? _cachedMainCamera.transform.forward
+                    : localPlayerTf.forward;
+                float lenSq = (rawFwd.x * rawFwd.x) + (rawFwd.z * rawFwd.z);
+                if (lenSq > 1e-4f)
+                {
+                    float inv = 1.0f / Mathf.Sqrt(lenSq);
+                    localForward = new SimVector3(rawFwd.x * inv, 0f, rawFwd.z * inv);
+                }
+            }
+
+            for (int i = 0; i < _playerPosBuffer.Count; i++)
+            {
+                if (localPlayerTf != null)
+                {
+                    SimVector3 sp = _playerPosBuffer[i];
+                    float dx = sp.X - localPlayerPos.x;
+                    float dz = sp.Z - localPlayerPos.z;
+                    if ((dx * dx) + (dz * dz) <= 1.0f)
+                    {
+                        _playerForwardBuffer.Add(localForward);
+                        continue;
+                    }
+                }
+
+                _playerForwardBuffer.Add(SimVector3.Zero);
             }
         }
 

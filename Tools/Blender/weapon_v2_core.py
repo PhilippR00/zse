@@ -3159,59 +3159,126 @@ def build_sledgehammer(weapon_entry):
     return obj, anchor_objs, [], {"preserve_existing_uv": False}
 
 
+def _make_under_picatinny_rail_strip(prefix, y_rear, y_front, z_top_embed, tooth_depth=0.0046, width_x=0.0212, tooth_count=6, mat="Zone_AnodizedAlu"):
+    """Builds an inverted downward-facing (-Z) Picatinny rail strip embedded solidly into the chassis above."""
+    parts = []
+    length_y = abs(y_rear - y_front)
+    y_mid = 0.5 * (y_rear + y_front)
+    spine_h = 0.0062
+    parts.append(make_hs_box(
+        f"{prefix}_RailBase",
+        (width_x * 0.83, length_y, spine_h),
+        (0.0, y_mid, z_top_embed - spine_h * 0.5),
+        bevel=0.0005, segments=1, mat=mat,
+    ))
+    z_teeth_top = z_top_embed - spine_h + 0.0012
+    step = length_y / max(1, tooth_count)
+    tooth_len = step * 0.54
+    for i in range(tooth_count):
+        ty = y_rear - (i + 0.5) * step
+        parts.append(make_hs_box(
+            f"{prefix}_Tooth_{i}",
+            (width_x, tooth_len, tooth_depth),
+            (0.0, ty, z_teeth_top - tooth_depth * 0.5),
+            bevel=0.0005, segments=1, mat=mat,
+        ))
+    return parts
+
+
+def _make_tilted_oct_mag_body(name, stations, mat="Zone_TacticalPolymer", bevel=0.0010):
+    """Lofts a chamfered rectangular magazine tube where each station tilts by pitch (rad around +X):
+    stations = [(z_center, cy, hx, hy, cham, pitch), ...].
+    Guarantees 100% parallel flush seams with tilted ribs/bands/basepads!"""
+    rings = []
+    for zc, cy, hx, hy, c, pitch in stations:
+        tp = math.tan(pitch)
+        pts_2d = [
+            (hx - c, cy - hy), (hx, cy - hy + c),
+            (hx, cy + hy - c), (hx - c, cy + hy),
+            (-hx + c, cy + hy), (-hx, cy + hy - c),
+            (-hx, cy - hy + c), (-hx + c, cy - hy),
+        ]
+        rings.append([Vector((px, py, zc + (py - cy) * tp)) for (px, py) in pts_2d])
+    return make_lofted_profile(name, rings, closed_ends=True, mat=mat, end_bevel=bevel)
+
+
 def build_dmr_sks(weapon_entry):
-    """Classic 7.62x39 SKS Semi-Auto Walnut DMR (WP_DmrSks, 1.02m, Blender -Y Forward, +Z Up)."""
+    """Modern Black Tactical 7.62x39 SKS DMR (WP_DmrSks, 1.02m, 0 wood, integrated rails, Blender -Y Forward, +Z Up)."""
     clear_scene()
     parts = []
     rx = math.pi * 0.5
-    # Frame: Origin (0,0,0) = Anchor_Grip_R (semi-pistol wrist); buttplate rear = +0.295; muzzle = -0.725 (1.020m!)
+    # Frame: Origin (0,0,0) = Anchor_Grip_R (semi-pistol wrist); buttpad rear = +0.296; muzzle = -0.725 (1.021m!)
     bore_z = 0.088
     rec_top_z = 0.112
+    chassis_bot_z = 0.044  # Flat horizontal lower deck across receiver & forend so rails integrate with 0 air gap!
 
-    # 1. Sculpted One-Piece Oiled Walnut Stock (grain along Y via Zone_WalnutWood!)
+    # 1. Modern Black Tactical Polymer Chassis Stock (0 wood! Smooth curved wrist + full FAB/Archangel buttstock)
     stock_profile = [
-        # (y, half_x, half_z, z_center)
-        ( 0.285, 0.0195, 0.056, -0.008),  # Butt junction
-        ( 0.220, 0.0185, 0.046,  0.004),  # Comb anchor zone (top ~+0.050, width 0.037)
-        ( 0.130, 0.0170, 0.036,  0.016),  # Mid buttstock taper
-        ( 0.045, 0.0155, 0.026,  0.014),  # Rear comb drop into wrist
-        ( 0.000, 0.0150, 0.022,  0.002),  # Semi-pistol wrist (Anchor_Grip_R!)
-        (-0.045, 0.0162, 0.024,  0.034),  # Behind trigger guard
-        (-0.095, 0.0185, 0.026,  0.056),  # Under receiver rear
-        (-0.240, 0.0192, 0.028,  0.062),  # Receiver mid / mag skirt
-        (-0.340, 0.0188, 0.027,  0.068),  # Forend wood body
-        (-0.445, 0.0168, 0.023,  0.072),  # Forend front taper
-        (-0.478, 0.0150, 0.019,  0.076),  # Stock ferrule nose cap
+        # (y, half_x, z_bot, z_top, cham)
+        ( 0.282, 0.0190, -0.062, 0.048, 0.0042),  # Buttpad junction
+        ( 0.226, 0.0186, -0.048, 0.050, 0.0042),  # Comb anchor zone (top=+0.050, width=37.2mm -> fits TacticalStock!)
+        ( 0.155, 0.0178, -0.034, 0.049, 0.0040),  # Fuller mid buttstock profile
+        ( 0.095, 0.0168, -0.024, 0.042, 0.0040),  # Rear wrist blend
+        ( 0.045, 0.0158, -0.021, 0.030, 0.0040),  # Smooth comb drop into wrist
+        ( 0.000, 0.0152, -0.021, 0.023, 0.0040),  # Semi-pistol wrist (Anchor_Grip_R!)
+        (-0.032, 0.0158, -0.004, 0.038, 0.0038),  # Smooth upward curve behind trigger guard
+        (-0.065, 0.0176,  0.022, 0.062, 0.0036),  # Trigger housing transition
+        (-0.098, 0.0198,  0.044, 0.080, 0.0034),  # Flush join into flat chassis body (z=0.044!)
     ]
     stock_rings = []
-    for yp, hx, hz, zc in stock_profile:
-        ring = []
-        for i in range(14):
-            a = 2.0 * math.pi * i / 14
-            ring.append((math.cos(a) * hx, yp, zc + math.sin(a) * hz))
-        stock_rings.append(ring)
-    parts.append(make_lofted_profile("SKS_WalnutStock", stock_rings, closed_ends=True, mat="Zone_WalnutWood", end_bevel=0.0020))
+    for yp, hx, zb, zt, ch in stock_profile:
+        stock_rings.append([
+            (-hx + ch, yp, zb), (hx - ch, yp, zb),
+            (hx, yp, zb + ch), (hx, yp, zt - ch),
+            (hx - ch, yp, zt), (-hx + ch, yp, zt),
+            (-hx, yp, zt - ch), (-hx, yp, zb + ch),
+        ])
+    parts.append(make_lofted_profile("SKS_TacticalStock", stock_rings, closed_ends=True, mat="Zone_TacticalPolymer", end_bevel=0.0016))
 
-    # Stamped steel buttplate + trapdoor plate + screws + rear sling swivel
-    parts.append(make_hs_box("SKS_Buttplate", (0.040, 0.014, 0.114), (0.0, 0.289, -0.008), (0.05, 0.0, 0.0), bevel=0.0032, segments=2, mat="Zone_DarkSteel"))
-    parts.append(make_hs_cylinder("SKS_ButtTrap", 0.009, 0.009, 0.004, 10, (0.0, 0.296, -0.008), (rx, 0, 0), bevel=0.0006, mat="Zone_GunmetalSteel"))
-    for sz in (-0.048, 0.032):
-        parts.append(make_hs_cylinder(f"SKS_ButtScrew_{sz:+.3f}", 0.0032, 0.0032, 0.005, 8, (0, 0.296, sz), (rx, 0, 0), bevel=0.0004, mat="Zone_HonedSteel"))
-    parts.append(make_hs_box("SKS_SlingSwivel", (0.006, 0.016, 0.012), (0.0, 0.180, -0.044), bevel=0.0012, segments=1, mat="Zone_GunmetalSteel"))
-    # Side receiver optic mount bracket + twin clamping levers + crossbolts
-    parts.append(make_hs_box("SKS_SideRailMount", (0.008, 0.130, 0.022), (0.021, -0.155, 0.088), bevel=0.0012, segments=1, mat="Zone_AnodizedAlu"))
+    # Flat-sided tactical polymer chassis body under receiver (-0.094 -> -0.268, flat bottom z=0.044!)
+    parts.append(make_hs_box("SKS_ChassisBody", (0.0410, 0.176, 0.038), (0.0, -0.181, chassis_bot_z + 0.019), bevel=0.0020, segments=1, mat="Zone_TacticalPolymer"))
+    # Flared modern tactical magwell skirt (hides mag neck seam cleanly for Std/Ext/Quick mags!)
+    parts.append(make_hs_box("SKS_Magwell", (0.0380, 0.138, 0.024), (0.0, -0.172, chassis_bot_z + 0.004), bevel=0.0018, segments=1, mat="Zone_TacticalPolymer"))
+    parts.append(make_hs_box("SKS_MagwellLip", (0.0402, 0.134, 0.006), (0.0, -0.172, chassis_bot_z - 0.005), bevel=0.0010, segments=1, mat="Zone_DarkSteel"))
+
+    # Buttstock subtle dark cheek-riser panels, TRUE framed recessed skeleton pockets, QD sling cups & ribbed rubber pad
+    for sx in (-1.0, 1.0):
+        # Flush matte-rubber cheek panels (outer ±0.0203, stays well inside WP_Mod_TacticalStock ±0.0241!)
+        parts.append(make_hs_box(f"SKS_CheekPanel_{sx:+.0f}", (0.0032, 0.102, 0.024), (sx * 0.0185, 0.214, 0.031), bevel=0.0008, segments=1, mat="Zone_GripRubber"))
+        for cy in (0.176, 0.252):
+            parts.append(make_hs_cylinder(f"SKS_CheekBolt_{sx:+.0f}_{cy:.3f}", 0.0034, 0.0034, 0.0035, 8, (sx * 0.0204, cy, 0.031), (0, math.pi * 0.5, 0), bevel=0.0004, mat="Zone_GunmetalSteel"))
+        # Framed recessed weight-relief pocket (raised top/bot/front/rear dark polymer ribs around flush dark interior!)
+        parts.append(make_hs_box(f"SKS_PocketBack_{sx:+.0f}", (0.0018, 0.088, 0.020), (sx * 0.0182, 0.214, -0.012), (0.14, 0.0, 0.0), bevel=0.0, segments=1, mat="Zone_BoreDark"))
+        parts.append(make_hs_box(f"SKS_PocketRimTop_{sx:+.0f}", (0.0032, 0.098, 0.006), (sx * 0.0187, 0.213, 0.001), (0.14, 0.0, 0.0), bevel=0.0008, segments=1, mat="Zone_DarkSteel"))
+        parts.append(make_hs_box(f"SKS_PocketRimBot_{sx:+.0f}", (0.0032, 0.098, 0.006), (sx * 0.0187, 0.215, -0.025), (0.14, 0.0, 0.0), bevel=0.0008, segments=1, mat="Zone_DarkSteel"))
+        parts.append(make_hs_box(f"SKS_PocketRimF_{sx:+.0f}", (0.0032, 0.008, 0.030), (sx * 0.0187, 0.168, -0.018), (0.14, 0.0, 0.0), bevel=0.0008, segments=1, mat="Zone_DarkSteel"))
+        parts.append(make_hs_box(f"SKS_PocketRimR_{sx:+.0f}", (0.0032, 0.008, 0.030), (sx * 0.0187, 0.260, -0.006), (0.14, 0.0, 0.0), bevel=0.0008, segments=1, mat="Zone_DarkSteel"))
+        # Recessed QD sling cup collar
+        parts.append(make_hs_cylinder(f"SKS_QDCup_{sx:+.0f}", 0.0058, 0.0058, 0.0035, 10, (sx * 0.0190, 0.264, 0.014), (0, math.pi * 0.5, 0), bevel=0.0005, mat="Zone_GunmetalSteel"))
+        # Subtle low-profile rubberized wrist grip wrap around Anchor_Grip_R
+        parts.append(make_hs_box(f"SKS_WristGrip_{sx:+.0f}", (0.0022, 0.046, 0.028), (sx * 0.0154, 0.002, 0.002), (0.14, 0.0, 0.0), bevel=0.0008, segments=1, mat="Zone_GripRubber"))
+        # Dark steel chassis reinforcement rail + non-overlapping hex bolts (clears SKS_CrossBolt at -0.115/-0.195!)
+        parts.append(make_hs_box(f"SKS_ChassisPlate_{sx:+.0f}", (0.0028, 0.150, 0.019), (sx * 0.0205, -0.174, 0.068), bevel=0.0008, segments=1, mat="Zone_DarkSteel"))
+        for by in (-0.142, -0.174, -0.228):
+            parts.append(make_hs_cylinder(f"SKS_ChassisBolt_{sx:+.0f}_{by:.3f}", 0.0030, 0.0030, 0.0032, 8, (sx * 0.0220, by, 0.068), (0, math.pi * 0.5, 0), bevel=0.0004, mat="Zone_GunmetalSteel"))
+
+    # Tactical spacer plate + thick ribbed rubber recoil pad (rear face at EXACT +0.296!)
+    parts.append(make_hs_box("SKS_ButtSpacer", (0.0395, 0.006, 0.112), (0.0, 0.281, -0.007), (0.04, 0.0, 0.0), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("SKS_RecoilPad", (0.0410, 0.014, 0.115), (0.0, 0.289, -0.007), (0.04, 0.0, 0.0), bevel=0.0026, segments=2, mat="Zone_GripRubber"))
+    for i in range(5):
+        rz = -0.046 + i * 0.020
+        parts.append(make_hs_box(f"SKS_PadRib_{i}", (0.037, 0.0040, 0.0075), (0.0, 0.295, rz), (0.04, 0.0, 0.0), bevel=0.0006, segments=1, mat="Zone_TacticalPolymer"))
+    parts.append(make_hs_box("SKS_SlingSwivel", (0.006, 0.016, 0.011), (0.0, 0.195, -0.048), bevel=0.0010, segments=1, mat="Zone_GunmetalSteel"))
+
+    # Side receiver optic mount bracket + crossbolts
+    parts.append(make_hs_box("SKS_SideRailMount", (0.0075, 0.132, 0.021), (0.021, -0.155, 0.088), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
     for sy_b in (-0.115, -0.195):
-        parts.append(make_hs_cylinder(f"SKS_CrossBolt_{sy_b:.3f}", 0.0045, 0.0045, 0.046, 10, (0, sy_b, 0.072), (0, math.pi * 0.5, 0), bevel=0.0006, mat="Zone_GunmetalSteel"))
-    # Upper wooden handguard ventilation recess accents (both sides!) + front bayonet lug
-    for sx in (-0.0155, 0.0155):
-        for vi in range(3):
-            parts.append(make_hs_box(f"SKS_HGVent_{sx:+.3f}_{vi}", (0.0022, 0.026, 0.007), (sx, -0.325 - vi * 0.046, 0.112), bevel=0.0004, segments=1, mat="Zone_BoreDark"))
-    parts.append(make_hs_box("SKS_BayonetLug", (0.012, 0.032, 0.014), (0, -0.635, 0.068), bevel=0.0010, segments=1, mat="Zone_DarkSteel"))
+        parts.append(make_hs_cylinder(f"SKS_CrossBolt_{sy_b:.3f}", 0.0042, 0.0042, 0.046, 10, (0, sy_b, 0.072), (0, math.pi * 0.5, 0), bevel=0.0005, mat="Zone_GunmetalSteel"))
 
-    # 2. Steel Receiver Housing + Sleek Rounded Sloped Dust Cover + Chromed Bolt Carrier
+    # 2. Dark Steel Receiver Housing + Sloped Dust Cover + Subdued Tactical Bolt Carrier
     rec_rings = []
     for yr, z_bot, z_top, s in (
-        (-0.018, 0.050, 0.068, 0.84),  # Sleek tapered rear tang blending into walnut wrist!
+        (-0.018, 0.050, 0.068, 0.84),
         (-0.036, 0.054, 0.096, 0.94),
         (-0.058, 0.056, rec_top_z, 1.00),
         (-0.254, 0.056, rec_top_z, 1.00),
@@ -3225,48 +3292,98 @@ def build_dmr_sks(weapon_entry):
             (0.0, yr, z_top),
             (-0.0140 * s, yr, z_up), (-0.0188 * s, yr, z_sh),
         ])
-    parts.append(make_lofted_profile("SKS_Receiver", rec_rings, closed_ends=True, mat="Zone_DarkSteel", end_bevel=0.0016))
-    # Gleaming chromed bolt carrier inside right-side ejection cutout (-X Blender) + charging knob
-    parts.append(make_hs_box("SKS_BoltCarrier", (0.0065, 0.088, 0.022), (-0.0172, -0.172, 0.091), bevel=0.0014, segments=1, mat="Zone_HonedSteel"))
-    parts.append(make_hs_cylinder("SKS_ChargeStem", 0.0046, 0.0046, 0.024, 10, (-0.028, -0.158, 0.092), (0, math.pi * 0.5, 0), bevel=0.0006, mat="Zone_HonedSteel"))
-    parts.append(make_hs_cylinder("SKS_ChargeKnob", 0.0074, 0.0060, 0.012, 12, (-0.040, -0.158, 0.092), (0, math.pi * 0.5, 0), bevel=0.0010, mat="Zone_HonedSteel"))
+    parts.append(make_lofted_profile("SKS_Receiver", rec_rings, closed_ends=True, mat="Zone_DarkSteel", end_bevel=0.0014))
+    # Subtle contrasting gunmetal bolt carrier + honed edge strip + knurled black tactical charging handle (-X right)
+    parts.append(make_hs_box("SKS_BoltCarrier", (0.0068, 0.088, 0.022), (-0.0172, -0.172, 0.091), bevel=0.0012, segments=1, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_box("SKS_BoltStrip", (0.0020, 0.072, 0.0055), (-0.0202, -0.172, 0.091), bevel=0.0004, segments=1, mat="Zone_HonedSteel"))
+    parts.append(make_hs_cylinder("SKS_ChargeStem", 0.0044, 0.0044, 0.024, 10, (-0.028, -0.158, 0.092), (0, math.pi * 0.5, 0), bevel=0.0005, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("SKS_ChargeKnob", 0.0076, 0.0062, 0.013, 12, (-0.040, -0.158, 0.092), (0, math.pi * 0.5, 0), bevel=0.0010, mat="Zone_DarkSteel"))
 
-    # 3. Sharp Iconic Fixed Angled 10-Round Steel Box Magazine + Trigger Guard + Curved Trigger
+    # 3. Compact Modern Black 10-Round Standard Magazine (Mag_Standard!) + Trigger Guard
     mag_rings = [
-        [(-0.0135, -0.104, 0.052), (0.0135, -0.104, 0.052), (0.0135, -0.236, 0.052), (-0.0135, -0.236, 0.052)],
-        [(-0.0125, -0.114, 0.006), (0.0125, -0.114, 0.006), (0.0125, -0.214, 0.028), (-0.0125, -0.214, 0.028)],
-        [(-0.0108, -0.124, -0.018), (0.0108, -0.124, -0.018), (0.0108, -0.176, -0.004), (-0.0108, -0.176, -0.004)],
+        [(-0.0132, -0.108, 0.052), (0.0132, -0.108, 0.052), (0.0132, -0.232, 0.052), (-0.0132, -0.232, 0.052)],
+        [(-0.0124, -0.116, 0.008), (0.0124, -0.116, 0.008), (0.0124, -0.214, 0.024), (-0.0124, -0.214, 0.024)],
+        [(-0.0112, -0.124, -0.016), (0.0112, -0.124, -0.016), (0.0112, -0.184, -0.004), (-0.0112, -0.184, -0.004)],
     ]
-    sks_std_mag = make_lofted_profile("SKS_FixedMag", mag_rings, closed_ends=True, mat="Zone_GunmetalSteel", end_bevel=0.0014)
-    tag_standard_mag([sks_std_mag])
-    parts.append(sks_std_mag)
+    sks_std_mag = make_lofted_profile("SKS_FixedMag", mag_rings, closed_ends=True, mat="Zone_TacticalPolymer", end_bevel=0.0012)
+    sks_std_bp = make_hs_box("SKS_FixedMagBP", (0.0252, 0.064, 0.006), (0.0, -0.154, -0.012), (-0.20, 0.0, 0.0), bevel=0.0010, segments=1, mat="Zone_DarkSteel")
+    tag_standard_mag([sks_std_mag, sks_std_bp])
+    parts.extend([sks_std_mag, sks_std_bp])
     parts.append(make_hs_box("SKS_TrigGuard", (0.013, 0.058, 0.022), (0.0, -0.072, 0.022), bevel=0.0018, segments=1, mat="Zone_DarkSteel"))
     parts.append(make_hs_box("SKS_Trigger", (0.0045, 0.006, 0.018), (0.0, -0.068, 0.024), (0.30, 0.0, 0.0), bevel=0.0008, segments=1, mat="Zone_GunmetalSteel"))
 
-    # 4. Raised Top Optic Picatinny Rail (+4mm riser so Scope6x objective bell clears rear tangent sight!) + Rear Leaf Sight
+    # 4. Raised Top Optic Picatinny Rail (clears Scope6x objective bell!) + Rear Leaf Sight
     parts.append(make_hs_box("SKS_TopRailRiser", (0.016, 0.156, 0.006), (0.0, -0.152, rec_top_z + 0.004), bevel=0.0008, segments=1, mat="Zone_DarkSteel"))
-    parts.extend(_make_picatinny_rail_strip("SKS_TopRail", -0.072, -0.232, rec_top_z + 0.012, width_x=0.021, tooth_count=10, mat="Zone_AnodizedAlu"))
+    parts.extend(_make_picatinny_rail_strip("SKS_TopRail", -0.072, -0.232, rec_top_z + 0.012, width_x=0.021, tooth_count=10, mat="Zone_DarkSteel"))
     parts.append(make_hs_box("SKS_RearSightBase", (0.018, 0.044, 0.020), (0.0, -0.268, rec_top_z + 0.009), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
     parts.append(make_hs_box("SKS_RearSightLeaf", (0.014, 0.036, 0.005), (0.0, -0.270, rec_top_z + 0.022), (0.06, 0.0, 0.0), bevel=0.0008, segments=1, mat="Zone_GunmetalSteel"))
 
-    # 5. Upper Wooden Handguard + Steel Retaining Ferrules + Gas Tube
-    parts.append(make_hs_cylinder("SKS_GasTube", 0.0096, 0.0096, 0.280, 14, (0.0, -0.405, 0.114), (rx, 0, 0), bevel=0.0008, mat="Zone_DarkSteel"))
-    hg_rings = []
-    for yh in (-0.288, -0.320, -0.435, -0.466):
-        hg_rings.append([
-            (-0.0145, yh, 0.098), (0.0145, yh, 0.098),
-            (0.0155, yh, 0.118), (0.010, yh, 0.128), (0.0, yh, 0.130),
-            (-0.010, yh, 0.128), (-0.0155, yh, 0.118),
+    # 5. Integrated Modern Black Tactical Handguard (Lower + Upper + TRUE 3D Recessed M-LOK Slots + Embedded Rail Bosses!)
+    # Lower tactical forend shroud: straight flat bottom at z=0.044 across -0.240..-0.478!
+    lhg_rings = []
+    for yh, hx, zb, zt, ch in (
+        (-0.240, 0.0196, chassis_bot_z, 0.094, 0.0030),
+        (-0.340, 0.0200, chassis_bot_z, 0.095, 0.0030),
+        (-0.476, 0.0200, chassis_bot_z, 0.095, 0.0030),
+        (-0.494, 0.0184, chassis_bot_z + 0.004, 0.092, 0.0028),
+    ):
+        lhg_rings.append([
+            (-hx + ch, yh, zb), (hx - ch, yh, zb),
+            (hx, yh, zb + ch), (hx, yh, zt - ch),
+            (hx - ch, yh, zt), (-hx + ch, yh, zt),
+            (-hx, yh, zt - ch), (-hx, yh, zb + ch),
         ])
-    parts.append(make_lofted_profile("SKS_UpperWoodHG", hg_rings, closed_ends=True, mat="Zone_WalnutWood", end_bevel=0.0016))
-    for yf in (-0.284, -0.472):
-        parts.append(make_hs_cylinder(f"SKS_Ferrule_{yf:.3f}", 0.0175, 0.0175, 0.014, 14, (0.0, yf, 0.104), (rx, 0, 0), bevel=0.0010, mat="Zone_DarkSteel"))
+    parts.append(make_lofted_profile("SKS_LowerHG", lhg_rings, closed_ends=True, mat="Zone_TacticalPolymer", end_bevel=0.0014))
 
-    # 6. Long Slender 7.62 Barrel + Gas Block + Cleaning Rod + Ringed Front Sight Hood
-    parts.append(make_hs_cylinder("SKS_Barrel", 0.0092, 0.0106, 0.465, 18, (0.0, -0.492, bore_z), (rx, 0, 0), bevel=0.0008, mat="Zone_GunmetalSteel"))
+    # TRUE 3D recessed M-LOK slot rails: dark core recessed behind raised top bar, bottom bar & pillar bridges!
+    for sx in (-1.0, 1.0):
+        # Outer dark slot backing flush against core wall (seen inside true recessed windows!)
+        parts.append(make_hs_box(f"SKS_LHGSlotBack_{sx:+.0f}", (0.0016, 0.146, 0.016), (sx * 0.0194, -0.336, 0.074), bevel=0.0, segments=1, mat="Zone_BoreDark"))
+        # Raised top & bottom DarkSteel armor rails framing the 3 M-LOK openings
+        parts.append(make_hs_box(f"SKS_LHGRailTop_{sx:+.0f}", (0.0038, 0.232, 0.0085), (sx * 0.0208, -0.368, 0.0855), bevel=0.0008, segments=1, mat="Zone_DarkSteel"))
+        parts.append(make_hs_box(f"SKS_LHGRailBot_{sx:+.0f}", (0.0038, 0.232, 0.0095), (sx * 0.0208, -0.368, 0.0620), bevel=0.0008, segments=1, mat="Zone_DarkSteel"))
+        # Vertical bridge pillars creating 3 crisp recessed slots (-0.278..-0.312, -0.324..-0.358, -0.370..-0.404)!
+        for py, plen in ((-0.264, 0.024), (-0.318, 0.012), (-0.364, 0.012), (-0.446, 0.080)):
+            parts.append(make_hs_box(f"SKS_LHGPillar_{sx:+.0f}_{py:.3f}", (0.0038, plen, 0.018), (sx * 0.0208, py, 0.074), bevel=0.0006, segments=1, mat="Zone_DarkSteel"))
+        # Subtle lower rubberized foregrip traction strip behind the underrail (bare-hand Anchor_Grip_L!)
+        parts.append(make_hs_box(f"SKS_ForeGripPad_{sx:+.0f}", (0.0022, 0.084, 0.011), (sx * 0.0198, -0.304, 0.052), bevel=0.0006, segments=1, mat="Zone_GripRubber"))
+
+    # Gas tube + Modern Black Angular Ventilated Upper Handguard (TRUE recessed side slots, stays <= 0.128!)
+    parts.append(make_hs_cylinder("SKS_GasTube", 0.0096, 0.0096, 0.280, 14, (0.0, -0.405, 0.114), (rx, 0, 0), bevel=0.0008, mat="Zone_DarkSteel"))
+    uhg_rings = []
+    for yh in (-0.278, -0.312, -0.456, -0.482):
+        uhg_rings.append([
+            (-0.0156, yh, 0.092), (0.0156, yh, 0.092),
+            (0.0164, yh, 0.115), (0.0108, yh, 0.126), (-0.0108, yh, 0.126),
+            (-0.0164, yh, 0.115),
+        ])
+    parts.append(make_lofted_profile("SKS_UpperTacticalHG", uhg_rings, closed_ends=True, mat="Zone_DarkSteel", end_bevel=0.0012))
+    for sx in (-1.0, 1.0):
+        # Dark recessed vent core behind upper frame rails & pillars -> 3 true recessed cooling vents per flank!
+        parts.append(make_hs_box(f"SKS_UHGSlotBack_{sx:+.0f}", (0.0016, 0.148, 0.012), (sx * 0.0158, -0.380, 0.109), bevel=0.0, segments=1, mat="Zone_BoreDark"))
+        parts.append(make_hs_box(f"SKS_UHGRailTop_{sx:+.0f}", (0.0032, 0.194, 0.0065), (sx * 0.0168, -0.380, 0.1175), bevel=0.0006, segments=1, mat="Zone_TacticalPolymer"))
+        parts.append(make_hs_box(f"SKS_UHGRailBot_{sx:+.0f}", (0.0032, 0.194, 0.0065), (sx * 0.0168, -0.380, 0.1005), bevel=0.0006, segments=1, mat="Zone_TacticalPolymer"))
+        for py, plen in ((-0.296, 0.026), (-0.348, 0.012), (-0.398, 0.012), (-0.456, 0.036)):
+            parts.append(make_hs_box(f"SKS_UHGPillar_{sx:+.0f}_{py:.3f}", (0.0032, plen, 0.013), (sx * 0.0168, py, 0.109), bevel=0.0005, segments=1, mat="Zone_TacticalPolymer"))
+    # Low-profile matte cooling ribs across flat top of upper handguard
+    for ri in range(5):
+        parts.append(make_hs_box(f"SKS_UHGTopRib_{ri}", (0.017, 0.015, 0.0024), (0.0, -0.312 - ri * 0.034, 0.1268), bevel=0.0004, segments=1, mat="Zone_TacticalPolymer"))
+    # Retaining steel ferrules / tactical handguard collar caps
+    parts.append(make_hs_box("SKS_FerruleRear", (0.038, 0.016, 0.056), (0.0, -0.274, 0.100), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("SKS_FerruleFront", (0.039, 0.018, 0.072), (0.0, -0.490, 0.088), bevel=0.0018, segments=1, mat="Zone_DarkSteel"))
+
+    # 6. Integrated Underbarrel Rail Boss + Inverted Picatinny Rail (ZERO air gap!) + Integrated Right Rail Boss + Side Rail
+    parts.append(make_hs_box("SKS_UnderRailBoss", (0.028, 0.112, 0.014), (0.0, -0.405, chassis_bot_z + 0.003), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
+    parts.extend(_make_under_picatinny_rail_strip("SKS_UnderRail", -0.360, -0.450, z_top_embed=0.0435, tooth_depth=0.0048, width_x=0.0212, tooth_count=6, mat="Zone_DarkSteel"))
+    # Side mounting boss embedded deep inside flat right wall (-0.0227) of SKS_LHGPillar!
+    parts.append(make_hs_box("SKS_RightRailBoss", (0.009, 0.078, 0.022), (-0.0190, -0.454, 0.074), bevel=0.0010, segments=1, mat="Zone_DarkSteel"))
+    parts.extend(_make_side_picatinny_rail_strip("SKS_RightRail", -0.0262, -0.422, -0.486, 0.074, height_z=0.018, tooth_count=4, mat="Zone_DarkSteel"))
+
+    # 7. Long Slender Blackened 7.62 Barrel + Gas Block + Cleaning Rod + Ringed Front Sight Hood
+    parts.append(make_hs_cylinder("SKS_Barrel", 0.0092, 0.0106, 0.465, 18, (0.0, -0.492, bore_z), (rx, 0, 0), bevel=0.0008, mat="Zone_DarkSteel"))
     parts.append(make_hs_cylinder("SKS_Bore", 0.0046, 0.0046, 0.012, 12, (0.0, -0.722, bore_z), (rx, 0, 0), bevel=0.0, mat="Zone_BoreDark"))
     parts.append(make_hs_box("SKS_GasBlock", (0.018, 0.036, 0.044), (0.0, -0.542, 0.102), bevel=0.0018, segments=1, mat="Zone_DarkSteel"))
-    # Iconic under-barrel cleaning rod!
+    parts.append(make_hs_box("SKS_BayonetLug", (0.012, 0.026, 0.012), (0.0, -0.635, 0.070), bevel=0.0010, segments=1, mat="Zone_DarkSteel"))
     parts.append(make_hs_cylinder("SKS_CleaningRod", 0.0032, 0.0032, 0.235, 10, (0.0, -0.588, 0.072), (rx, 0, 0), bevel=0.0005, mat="Zone_GunmetalSteel"))
     parts.append(make_hs_cylinder("SKS_RodTip", 0.0048, 0.0048, 0.010, 10, (0.0, -0.706, 0.072), (rx, 0, 0), bevel=0.0006, mat="Zone_GunmetalSteel"))
 
@@ -3276,16 +3393,12 @@ def build_dmr_sks(weapon_entry):
     parts.append(_make_hollow_tube_section("SKS_FrontHood", [(fs_y + 0.007, 0.0078, 0.0102, fs_z), (fs_y - 0.007, 0.0078, 0.0102, fs_z)], mat="Zone_DarkSteel", n_seg=14, bevel=0.0005))
     parts.append(make_hs_box("SKS_FrontPost", (0.0018, 0.0022, 0.009), (0.0, fs_y, fs_z - 0.0035), bevel=0.0, segments=1, mat="Zone_DarkSteel"))
 
-    # 7. Compact Underbarrel Picatinny Rail (VerticalGrip/Bipod) + Right-Side Mini Rail (TacLight/Laser)
-    parts.extend(_make_picatinny_rail_strip("SKS_UnderRail", -0.365, -0.445, 0.042, width_x=0.020, tooth_count=5, mat="Zone_AnodizedAlu"))
-    parts.extend(_make_side_picatinny_rail_strip("SKS_RightRail", -0.025, -0.425, -0.485, 0.074, height_z=0.018, tooth_count=4, mat="Zone_AnodizedAlu"))
-
     weapon_obj = join_mesh_objects(parts, weapon_entry["fbxName"])
     bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
     bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
     smart_unwrap_uv(weapon_obj, angle_deg=56.0, margin=0.014)
 
-    # All 10 anchors (buttplate rear at +0.296 -> Anchor_Stock at +0.226 = exact 0.070m!)
+    # All 10 anchors (buttpad rear at +0.296 -> Anchor_Stock at +0.226 = exact 0.070m!)
     anchors = {
         "Anchor_Grip_R": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
         "Anchor_Grip_L": ((0.004, -0.350, 0.038), (0.0, 0.0, 0.0)),
@@ -3293,13 +3406,13 @@ def build_dmr_sks(weapon_entry):
         "Anchor_Optic": ((0.0, -0.146, rec_top_z + 0.012), (0.0, 0.0, 0.0)),
         "Anchor_IronSight": ((0.0, -0.268, fs_z), (0.0, 0.0, 0.0)),
         "Anchor_Mag": ((0.0, -0.170, 0.044), (0.0, 0.0, 0.0)),
-        "Anchor_Rail": ((-0.025, -0.455, 0.074), (0.0, math.pi * 0.5, 0.0)),
-        "Anchor_Underbarrel": ((0.0, -0.405, 0.0386), (0.0, 0.0, 0.0)),
+        "Anchor_Rail": ((-0.0252, -0.454, 0.074), (0.0, math.pi * 0.5, 0.0)),
+        "Anchor_Underbarrel": ((0.0, -0.405, 0.0390), (0.0, 0.0, 0.0)),
         "Anchor_Stock": ((0.0, 0.226, 0.0495), (0.0, 0.0, 0.0)),
         "Anchor_Eject": ((-0.022, -0.172, 0.092), (0.0, 0.0, 0.0)),
     }
     anchor_objs = create_anchor_empties(weapon_obj, anchors)
-    print(f"[WEAPON V2 CORE] Built {weapon_obj.name} (7.62 SKS): {count_tris(weapon_obj)} tris, len=1.02m")
+    print(f"[WEAPON V2 CORE] Built {weapon_obj.name} (7.62 SKS Black Tactical): {count_tris(weapon_obj)} tris, len=1.02m")
     return weapon_obj, anchor_objs, [], {"preserve_existing_uv": False}
 
 
@@ -3983,53 +4096,55 @@ def build_mod_quick_mag_carbine_556(att_entry):
 
 
 def build_mod_ext_mag_dmr_sks(att_entry):
-    """20-rd 7.62x39mm Curved Duckbill Tapco-Style SKS Extended Magazine."""
+    """Compact 15-rd Modern Black 7.62x39mm SKS Extended Box Magazine (short ~2.5cm extension, 0 gap!)."""
     clear_scene()
     parts = []
-    # Front duckbill locking tab seating inside SKS receiver lip (+Y/+Z!)
-    parts.append(make_hs_box("SKSE_Duckbill", (0.020, 0.042, 0.016), (0.0, -0.036, 0.004), (-0.30, 0, 0), bevel=0.0014, segments=1, mat="Zone_GunmetalSteel"))
-    parts.append(make_hs_box("SKSE_Neck", (0.0245, 0.088, 0.026), (0.0, 0.002, 0.004), bevel=0.0016, segments=1, mat="Zone_DarkSteel"))
-    # Deeply curved 7.62x39 AK/SKS banana silhouette!
-    parts.append(_make_oct_mag_body("SKSE_Banana", [
-        (-0.006,  0.000, 0.0132, 0.0345, 0.0028),
-        (-0.038, -0.008, 0.0132, 0.0340, 0.0028),
-        (-0.072, -0.022, 0.0130, 0.0335, 0.0028),
-        (-0.106, -0.042, 0.0128, 0.0330, 0.0028),
-        (-0.138, -0.068, 0.0128, 0.0325, 0.0028),
-        (-0.164, -0.095, 0.0130, 0.0320, 0.0028),
+    pitch = -0.14
+    # Flush seating collar inside SKS_Magwell (z=+0.014 -> -0.008; weapon z=+0.058 -> +0.036)
+    parts.append(make_hs_box("SKSE_Neck", (0.0260, 0.104, 0.024), (0.0, -0.002, 0.004), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("SKSE_Duckbill", (0.020, 0.028, 0.014), (0.0, -0.042, 0.004), (-0.22, 0, 0), bevel=0.0012, segments=1, mat="Zone_GunmetalSteel"))
+    # Tilted parallel stations so bottom face, red band & basepad are 100% flush (0 wedge gap!)
+    parts.append(_make_tilted_oct_mag_body("SKSE_Body", [
+        (-0.002, -0.001, 0.0138, 0.0455, 0.0026, 0.0),
+        (-0.026, -0.005, 0.0138, 0.0420, 0.0026, pitch * 0.5),
+        (-0.050, -0.010, 0.0138, 0.0390, 0.0026, pitch * 0.85),
+        (-0.072, -0.015, 0.0140, 0.0365, 0.0026, pitch),
     ], mat="Zone_TacticalPolymer"))
-    # Signature 7.62 curved stamped horizontal ribs along flanks + spine ridge
-    for idx in range(5):
-        t = 0.16 + idx * 0.17
-        rz = -0.010 - t * 0.150
-        cy = -0.092 * (t ** 1.65)
-        pitch = -0.58 * t
-        parts.append(make_hs_box(f"SKSE_Rib_{idx}", (0.0282, 0.060, 0.0052), (0.0, cy, rz), (pitch, 0, 0), bevel=0.0008, segments=1, mat="Zone_DarkSteel"))
-    parts.append(make_hs_box("SKSE_RedBand", (0.0288, 0.066, 0.0046), (0.0, -0.090, -0.158), (-0.64, 0, 0), bevel=0.0007, segments=1, mat="Zone_AccentRed"))
-    parts.append(make_hs_box("SKSE_Basepad", (0.0298, 0.070, 0.014), (0.0, -0.098, -0.168), (-0.64, 0, 0), bevel=0.0022, segments=2, mat="Zone_GripRubber"))
+    # 3 crisp dark steel reinforcement ribs parallel to tilt
+    for idx, (rz, cy, hy, rp) in enumerate((
+        (-0.022, -0.004, 0.0405, pitch * 0.45),
+        (-0.040, -0.008, 0.0382, pitch * 0.72),
+        (-0.057, -0.012, 0.0362, pitch * 0.92),
+    )):
+        parts.append(make_hs_box(f"SKSE_Rib_{idx}", (0.0294, hy * 1.92, 0.0044), (0.0, cy, rz), (rp, 0, 0), bevel=0.0007, segments=1, mat="Zone_DarkSteel"))
+    # Subtle red capacity band + rubberized bumper seated flush with 3mm overlap into tilted body bottom!
+    parts.append(make_hs_box("SKSE_RedBand", (0.0298, 0.072, 0.0038), (0.0, -0.015, -0.0685), (pitch, 0, 0), bevel=0.0005, segments=1, mat="Zone_AccentRed"))
+    parts.append(make_hs_box("SKSE_Basepad", (0.0310, 0.076, 0.0120), (0.0, -0.015, -0.0748), (pitch, 0, 0), bevel=0.0018, segments=2, mat="Zone_GripRubber"))
     return _finalize_mag_obj(parts, att_entry["fbxName"])
 
 
 def build_mod_quick_mag_dmr_sks(att_entry):
-    """10-rd Detachable 7.62x39 SKS Tactical Fast-Reload Mag w/ Speed Sleeve & Pull Loop."""
+    """Ultra-Compact 10-rd Modern Black 7.62x39 SKS Low-Profile Quick-Swap Mag (0 gap, NO dangling loop!)."""
     clear_scene()
     parts = []
-    parts.append(make_hs_box("SKSQ_Duckbill", (0.020, 0.038, 0.015), (0.0, -0.034, 0.004), (-0.28, 0, 0), bevel=0.0014, segments=1, mat="Zone_GunmetalSteel"))
-    parts.append(make_hs_box("SKSQ_Neck", (0.0245, 0.086, 0.024), (0.0, 0.002, 0.004), bevel=0.0016, segments=1, mat="Zone_DarkSteel"))
-    parts.append(_make_oct_mag_body("SKSQ_Body", [
-        (-0.006,  0.000, 0.0132, 0.0335, 0.0028),
-        (-0.040, -0.006, 0.0132, 0.0330, 0.0028),
-        (-0.078, -0.018, 0.0132, 0.0320, 0.0028),
+    pitch = -0.10
+    # Flush seating collar inside SKS_Magwell (z=+0.014 -> -0.008)
+    parts.append(make_hs_box("SKSQ_Neck", (0.0260, 0.102, 0.022), (0.0, -0.001, 0.004), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("SKSQ_Duckbill", (0.020, 0.026, 0.013), (0.0, -0.040, 0.004), (-0.20, 0, 0), bevel=0.0012, segments=1, mat="Zone_GunmetalSteel"))
+    # Ultra-compact body almost flush with standard 10-rd mag; tilted parallel bottom guarantees 0 wedge gap!
+    parts.append(_make_tilted_oct_mag_body("SKSQ_Body", [
+        (-0.002, -0.001, 0.0138, 0.0445, 0.0026, 0.0),
+        (-0.028, -0.004, 0.0138, 0.0400, 0.0026, pitch * 0.6),
+        (-0.052, -0.009, 0.0140, 0.0360, 0.0026, pitch),
     ], mat="Zone_TacticalPolymer"))
-    # Rubberized ribbed speed-grip sleeve + pull tab baseplate loop
-    for idx in range(3):
-        rz = -0.024 - idx * 0.019
-        cy = -0.003 - idx * 0.0055
-        parts.append(make_hs_box(f"SKSQ_Grip_{idx}", (0.0286, 0.062, 0.0068), (0.0, cy, rz), (-0.24, 0, 0), bevel=0.0010, segments=1, mat="Zone_GripRubber"))
-    parts.append(make_hs_box("SKSQ_Basepad", (0.030, 0.068, 0.014), (0.0, -0.020, -0.082), (-0.30, 0, 0), bevel=0.0020, segments=2, mat="Zone_GripRubber"))
-    parts.append(make_hs_box("SKSQ_LoopF", (0.022, 0.007, 0.022), (0.0, -0.046, -0.097), (-0.30, 0, 0), bevel=0.0012, segments=1, mat="Zone_GripRubber"))
-    parts.append(make_hs_box("SKSQ_LoopR", (0.022, 0.007, 0.022), (0.0,  0.002, -0.104), (-0.30, 0, 0), bevel=0.0012, segments=1, mat="Zone_GripRubber"))
-    parts.append(make_hs_box("SKSQ_LoopBar", (0.023, 0.056, 0.0085), (0.0, -0.024, -0.112), (-0.30, 0, 0), bevel=0.0020, segments=2, mat="Zone_GripRubber"))
+    # Tactile rubberized speed-grip sleeve + crisp dark steel vertical grab bars (visually distinct from ExtMag!)
+    parts.append(make_hs_box("SKSQ_GripSleeve", (0.0306, 0.068, 0.024), (0.0, -0.006, -0.034), (pitch * 0.8, 0, 0), bevel=0.0016, segments=1, mat="Zone_GripRubber"))
+    for sx in (-1.0, 1.0):
+        for gi in range(3):
+            parts.append(make_hs_box(f"SKSQ_SlotRib_{sx:+.0f}_{gi}", (0.0024, 0.009, 0.019), (sx * 0.0158, -0.022 + gi * 0.016, -0.034), (pitch * 0.8, 0, 0), bevel=0.0005, segments=1, mat="Zone_GunmetalSteel"))
+    # Flush low-profile speed basepad overlapping 4mm up into body bottom + subtle molded front finger lip!
+    parts.append(make_hs_box("SKSQ_Basepad", (0.0322, 0.075, 0.0110), (0.0, -0.009, -0.0545), (pitch, 0, 0), bevel=0.0018, segments=2, mat="Zone_GripRubber"))
+    parts.append(make_hs_box("SKSQ_FingerLip", (0.0260, 0.010, 0.0085), (0.0, -0.0445, -0.0510), (pitch, 0, 0), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
     return _finalize_mag_obj(parts, att_entry["fbxName"])
 
 

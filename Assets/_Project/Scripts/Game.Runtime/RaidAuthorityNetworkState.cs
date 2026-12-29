@@ -2866,6 +2866,42 @@ namespace ZSE.Game.Runtime
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientUpdateDualWeaponSlotsServerRpc(
+            string slot1WeaponId,
+            ushort slot1Attachments,
+            string slot2WeaponId,
+            ushort slot2Attachments,
+            string activeAmmoItemId,
+            int totalAmmo,
+            byte activeSlotIndex,
+            byte actionKind,
+            int targetSlotIndex,
+            bool toOrFromSecure,
+            bool previousWeaponPlacedInGrid,
+            RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (_coordinator == null || (NetworkManager != null && senderId == NetworkManager.LocalClientId))
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientDualSlotLoadoutUpdateOnHost(
+                senderId,
+                slot1WeaponId,
+                (WeaponAttachmentFlags)slot1Attachments,
+                slot2WeaponId,
+                (WeaponAttachmentFlags)slot2Attachments,
+                activeAmmoItemId,
+                Math.Max(0, totalAmmo),
+                activeSlotIndex,
+                actionKind,
+                targetSlotIndex,
+                toOrFromSecure,
+                previousWeaponPlacedInGrid);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestClientUpdateFirearmAttachmentsServerRpc(
             ushort attachmentFlags,
             int totalBackpackAmmo,

@@ -366,6 +366,10 @@ namespace ZSE.Game.Runtime
         private void HandleInventoryCloseRequested() => SetInventoryOverlayOpen(false);
         private void HandleInventoryUseItemRequested(string itemId, string instanceId, bool fromSecure) => RequestUseRaidItem(itemId, instanceId, fromSecure);
         private void HandleInventoryEquipWeaponRequested(string instanceId, bool fromSecure) => RequestEquipRaidWeapon(instanceId, fromSecure);
+        private void HandleInventoryEquipWeaponToSlotRequested(int slotIndex, string instanceId, bool fromSecure) => RequestEquipRaidWeaponToSlot(slotIndex, instanceId, fromSecure, allowOverflowDrop: true);
+        private void HandleInventoryUnequipWeaponSlotRequested(int slotIndex, bool toSecure) => RequestUnequipRaidWeaponSlot(slotIndex, toSecure);
+        private void HandleInventorySwapWeaponSlotsRequested() => RequestSwapRaidWeaponSlots();
+        private void HandleInventoryDropEquippedWeaponSlotRequested(int slotIndex) => RequestDropEquippedRaidWeaponSlot(slotIndex);
         private void HandleInventoryTransferItemRequested(string instanceId, bool fromSecure, int? x, int? y, bool? rot) => RequestTransferRaidItem(instanceId, fromSecure, x, y, rot);
         private void HandleInventorySplitItemRequested(bool inSecure, string instanceId, int? x, int? y, bool? rot, bool? targetInSecure) => RequestSplitRaidItem(inSecure, instanceId, x, y, rot, targetInSecure);
         private void HandleInventoryDropItemRequested(string instanceId, bool fromSecure) => RequestDropRaidItem(instanceId, fromSecure);

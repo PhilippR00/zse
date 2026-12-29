@@ -768,6 +768,44 @@ namespace ZSE.Game.Runtime
             return true;
         }
 
+        /// <summary>
+        /// Issue #211: Prevents streaming-deactivating a building zone while any living zombie spawned by it is
+        /// alerted/investigating, inside the safe recycle distance, or inside a player's forward view cone.
+        /// </summary>
+        public bool CanSafelyDeactivateForStreaming(
+            IReadOnlyList<SimVector3> squadPositions,
+            IReadOnlyList<SimVector3> squadLookForwardsXZ,
+            float safeRecycleDistanceMeters,
+            float visibleRecycleDistanceMeters = OutdoorRoamerRingPlanner.DefaultVisibleRecycleGuardMeters,
+            float alertedRecycleDistanceMeters = OutdoorRoamerRingPlanner.DefaultAlertedHardRecycleMeters,
+            float alertedVisibleRecycleDistanceMeters = OutdoorRoamerRingPlanner.DefaultAlertedVisibleRecycleMeters)
+        {
+            for (int i = 0; i < _spawned.Count; i++)
+            {
+                ZombieEnemyController z = _spawned[i];
+                if (z == null || !z.IsAlive || !z.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                Vector3 p = z.transform.position;
+                if (OutdoorRoamerRingPlanner.ShouldProtectActiveZombieFromDespawn(
+                        new SimVector3(p.x, p.y, p.z),
+                        z.IsAlertedOrEngaged,
+                        squadPositions,
+                        squadLookForwardsXZ,
+                        safeRecycleDistanceMeters,
+                        visibleRecycleDistanceMeters,
+                        alertedRecycleDistanceMeters,
+                        alertedVisibleRecycleDistanceMeters))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         public void SetStreamingActive(bool active, int? explicitSeed = null)
         {
             if (!IsAuthority)
@@ -779,6 +817,17 @@ namespace ZSE.Game.Runtime
             {
                 RespawnForNewRaid(explicitSeed, applyLivingWorldPoiBoost: true);
                 return;
+            }
+
+            if (!active)
+            {
+                for (int i = 0; i < _spawned.Count; i++)
+                {
+                    if (_spawned[i] != null)
+                    {
+                        _spawned[i].PrepareForStreamingDeactivate();
+                    }
+                }
             }
 
             _isStreamingActive = active;
