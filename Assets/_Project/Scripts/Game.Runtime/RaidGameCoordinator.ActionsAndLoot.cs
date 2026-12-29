@@ -698,7 +698,31 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            byte clampedSlot = updated.ClampActiveWeaponSlotIndex(normalizedSlot);
+            byte clampedSlot;
+            if (normalizedSlot == 0 && updated.HasSlot1Weapon)
+            {
+                clampedSlot = 0;
+            }
+            else if (normalizedSlot == 1 && updated.HasSlot2Weapon)
+            {
+                clampedSlot = 1;
+            }
+            else if (normalizedSlot == 2)
+            {
+                clampedSlot = 2;
+            }
+            else if (updated.HasSlot1Weapon)
+            {
+                clampedSlot = 0;
+            }
+            else if (updated.HasSlot2Weapon)
+            {
+                clampedSlot = 1;
+            }
+            else
+            {
+                clampedSlot = 2;
+            }
 
             // Finding #3: Preserve Dual-Slot state, UsesLoadoutBackedAmmo, and both slots' ammo/fire modes.
             _participantSystem.RegisterOrUpdateParticipantDualSlots(
@@ -1093,7 +1117,11 @@ namespace ZSE.Game.Runtime
             }
 
             WeaponCatalogConfig wCfg = _weaponCatalog ?? _session.WeaponCatalog ?? WeaponCatalogConfig.Default();
-            if (res.AffectedActiveFirearm)
+            bool affectedEquippedSlot = res.AffectedActiveFirearm ||
+                                        res.Target == RaidModWeaponTarget.EquippedSlot1 ||
+                                        res.Target == RaidModWeaponTarget.EquippedSlot2 ||
+                                        res.Target == RaidModWeaponTarget.EquippedFirearm;
+            if (affectedEquippedSlot)
             {
                 if (_combatBridge != null && _combatBridge.CombatState != null)
                 {

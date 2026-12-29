@@ -77,31 +77,27 @@ namespace ZSE.Tests.PlayMode
             WeaponCatalogConfig wCat = ctx.HostCoordinator.WeaponCatalog ?? WeaponCatalogConfig.Default();
 
             // Register dual-firearm loadout: Slot 1 = 7.62 SKS (Optic), Slot 2 = 9mm SMG (Suppressor)
-            ctx.ClientNetAuth.RequestClientJoinRaidParticipantDualSlotServerRpc(
-                displayName: "Bravo",
-                slot1WeaponId: "gun_dmr_sks",
-                slot1AttachmentFlags: (ushort)WeaponAttachmentFlags.Optic,
-                slot2WeaponId: "gun_smg_9mm",
-                slot2AttachmentFlags: (ushort)WeaponAttachmentFlags.Suppressor,
-                activeSlotIndex: 0,
+            ItemsAndLoadoutsConfig s1ICfg = ctx.HostCoordinator.Session.Config;
+            ActiveRaidLoadout dualFirearmLoadout = ActiveRaidLoadout.CreateWithDualSlots(
+                "gun_dmr_sks", WeaponAttachmentFlags.Optic,
+                "gun_smg_9mm", WeaponAttachmentFlags.Suppressor,
+                s1ICfg.SecureContainerCapacity, s1ICfg,
                 slot1AmmoItemId: "ammo_762",
-                slot1AmmoCount: 40,
-                slot2AmmoItemId: "ammo_9mm",
-                slot2AmmoCount: 60,
-                bandageCount: 1,
-                medkitCount: 0,
-                foodCount: 0,
-                waterCount: 0,
-                antidoteCountInSecure: 0,
-                isInitialSync: false);
+                slot2AmmoItemId: "ammo_9mm");
+            Assert.That(dualFirearmLoadout.TryAddInitialBackpackItem("ammo_762", 40), Is.True);
+            Assert.That(dualFirearmLoadout.TryAddInitialBackpackItem("ammo_9mm", 60), Is.True);
+            Assert.That(dualFirearmLoadout.TryAddInitialBackpackItem("med_bandage", 1), Is.True);
 
-            yield return PumpUntil(ctx, () =>
-            {
-                CoopRaidParticipantState ps = ctx.HostCoordinator.ParticipantSystem.GetParticipant(clientId);
-                return ps != null &&
-                       ps.Slot1WeaponId == "gun_dmr_sks" &&
-                       ps.Slot2WeaponId == "gun_smg_9mm";
-            }, 3.0f);
+            ctx.HostCoordinator.ParticipantSystem.RegisterOrUpdateParticipantDualSlots(
+                clientId,
+                "Bravo",
+                dualFirearmLoadout,
+                activeSlotIndex: 0,
+                baseMaxHealth: 100f,
+                weaponCatalog: wCat,
+                isInitialRegistration: false);
+            ctx.HostNetAuth.PushAuthoritativeState();
+            yield return null;
 
             CoopRaidParticipantState p = ctx.HostCoordinator.ParticipantSystem.GetParticipant(clientId);
             Assert.That(p, Is.Not.Null);
@@ -1322,10 +1318,13 @@ namespace ZSE.Tests.PlayMode
             Assert.That(p, Is.Not.Null);
             Assert.That(p.HasCompletedInitialRegistration, Is.True);
             Assert.That(p.HasEnteredCombatOrLoot, Is.False);
-            Assert.That(p.HasCompletedActiveRaidResync, Is.False,
-                "Freshly spawned client must still have its single pre-combat resync slot unused.");
+            // SetupTwoPeerCoopSession already ran initial sync (OnNetworkSpawn) + 1 active-raid resync (OnClientSquadSpawnApplied).
+            Assert.That(p.HasCompletedActiveRaidResync, Is.True,
+                "Startup active-raid resync must latch HasCompletedActiveRaidResync.");
 
-            // 1st pre-combat resync succeeds and latches HasCompletedActiveRaidResync
+            int bandagesAfterStartup = p.Loadout.BackpackGrid.GetCount("med_bandage");
+
+            // Any subsequent resync replay MUST be rejected regardless of isInitialSync=false
             ctx.ClientNetAuth.RequestClientJoinRaidParticipantDualSlotServerRpc(
                 displayName: "Bravo",
                 slot1WeaponId: "melee_crowbar",
@@ -1337,31 +1336,7 @@ namespace ZSE.Tests.PlayMode
                 slot1AmmoCount: 0,
                 slot2AmmoItemId: string.Empty,
                 slot2AmmoCount: 0,
-                bandageCount: 2,
-                medkitCount: 0,
-                foodCount: 0,
-                waterCount: 0,
-                antidoteCountInSecure: 0,
-                isInitialSync: false);
-
-            yield return PumpUntil(ctx, () => p.HasCompletedActiveRaidResync, 3.0f);
-            Assert.That(p.HasCompletedActiveRaidResync, Is.True);
-            int bandagesAfterFirstResync = p.Loadout.BackpackGrid.GetCount("med_bandage");
-            Assert.That(bandagesAfterFirstResync, Is.EqualTo(2));
-
-            // 2nd resync replay MUST be rejected regardless of isInitialSync=false
-            ctx.ClientNetAuth.RequestClientJoinRaidParticipantDualSlotServerRpc(
-                displayName: "Bravo",
-                slot1WeaponId: "melee_crowbar",
-                slot1AttachmentFlags: 0,
-                slot2WeaponId: string.Empty,
-                slot2AttachmentFlags: 0,
-                activeSlotIndex: 0,
-                slot1AmmoItemId: string.Empty,
-                slot1AmmoCount: 0,
-                slot2AmmoItemId: string.Empty,
-                slot2AmmoCount: 0,
-                bandageCount: 4,
+                bandageCount: bandagesAfterStartup + 4,
                 medkitCount: 0,
                 foodCount: 0,
                 waterCount: 0,
@@ -1373,8 +1348,31 @@ namespace ZSE.Tests.PlayMode
                 ctx.HostNetAuth.PushAuthoritativeState();
                 yield return null;
             }
-            Assert.That(p.Loadout.BackpackGrid.GetCount("med_bandage"), Is.EqualTo(bandagesAfterFirstResync),
+            Assert.That(p.Loadout.BackpackGrid.GetCount("med_bandage"), Is.EqualTo(bandagesAfterStartup),
                 "Verifier #5: More than 1 pre-combat resync must be rejected via HasCompletedActiveRaidResync.");
+
+            // Fresh participant lifecycle check: initial registration leaves resync slot open -> 1st resync succeeds -> 2nd resync blocked
+            const ulong freshId = 9991UL;
+            ctx.HostCoordinator.RegisterOrUpdateClientParticipantDualSlotOnHost(
+                freshId, "Delta", "melee_crowbar", 0, string.Empty, 0, 0,
+                string.Empty, 0, string.Empty, 0, bandageCount: 1, 0, 0, 0, 0, isInitialSync: true);
+            CoopRaidParticipantState pf = ctx.HostCoordinator.ParticipantSystem.GetParticipant(freshId);
+            Assert.That(pf, Is.Not.Null);
+            Assert.That(pf.HasCompletedInitialRegistration, Is.True);
+            Assert.That(pf.HasCompletedActiveRaidResync, Is.False);
+            Assert.That(pf.Loadout.BackpackGrid.GetCount("med_bandage"), Is.EqualTo(1));
+
+            ctx.HostCoordinator.RegisterOrUpdateClientParticipantDualSlotOnHost(
+                freshId, "Delta", "melee_crowbar", 0, string.Empty, 0, 0,
+                string.Empty, 0, string.Empty, 0, bandageCount: 2, 0, 0, 0, 0, isInitialSync: false);
+            Assert.That(pf.HasCompletedActiveRaidResync, Is.True);
+            Assert.That(pf.Loadout.BackpackGrid.GetCount("med_bandage"), Is.EqualTo(2));
+
+            ctx.HostCoordinator.RegisterOrUpdateClientParticipantDualSlotOnHost(
+                freshId, "Delta", "melee_crowbar", 0, string.Empty, 0, 0,
+                string.Empty, 0, string.Empty, 0, bandageCount: 5, 0, 0, 0, 0, isInitialSync: false);
+            Assert.That(pf.Loadout.BackpackGrid.GetCount("med_bandage"), Is.EqualTo(2),
+                "Verifier #5: 2nd pre-combat resync must be blocked server-side.");
 
             ctx.ClientNm.Shutdown();
             ctx.HostNm.Shutdown();
