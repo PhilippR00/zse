@@ -359,6 +359,127 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coord.CombatBridge.ActiveFirearmAttachments, Is.EqualTo(WeaponAttachmentFlags.None));
         }
 
+        [UnityTest]
+        public IEnumerator Issue210_Map01_HostDualSlotValidation_RejectsCheats_KeepsAmmoOnUnequip_AndClampsFirearmInSlot1()
+        {
+            yield return LoadSceneAsync(Map01ScenePath);
+
+            RaidGameCoordinator coord = Object.FindAnyObjectByType<RaidGameCoordinator>();
+            Assert.That(coord, Is.Not.Null);
+            Assert.That(coord.ParticipantSystem, Is.Not.Null);
+
+            const ulong clientId = 77UL;
+            ItemsAndLoadoutsConfig iCfg = coord.Session.Config;
+            WeaponCatalogConfig wCat = coord.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            ActiveRaidLoadout clientLoadout = ActiveRaidLoadout.CreateWithDualSlots(
+                "gun_smg_9mm",
+                SmgMods,
+                string.Empty,
+                WeaponAttachmentFlags.None,
+                iCfg.SecureContainerCapacity,
+                iCfg);
+            Assert.That(clientLoadout.TryAddInitialBackpackItem("ammo_9mm", 60), Is.True);
+
+            coord.ParticipantSystem.RegisterOrUpdateParticipant(
+                clientId,
+                "ClientTest",
+                clientLoadout,
+                100f,
+                100f,
+                100f,
+                ammoInMag: 28,
+                ammoReserve: 32,
+                equippedWeaponIndex: 1,
+                weaponCatalog: wCat);
+
+            // 1. Invalid (actionKind=0, targetSlotIndex=-1) must be rejected — never spawns spoofed weapons/mods!
+            coord.ApplyClientDualSlotLoadoutUpdateOnHost(
+                clientId,
+                "gun_sniper_308",
+                WeaponAttachmentFlags.Suppressor | WeaponAttachmentFlags.Scope6x,
+                "gun_dmr_sks",
+                WeaponAttachmentFlags.Scope3x,
+                "ammo_308",
+                9999,
+                activeSlotIndex: 1,
+                actionKind: 0,
+                targetSlotIndex: -1,
+                toOrFromSecure: false);
+            yield return null;
+
+            CoopRaidParticipantState p = coord.ParticipantSystem.GetParticipant(clientId);
+            Assert.That(p.Loadout.Slot1WeaponId, Is.EqualTo("gun_smg_9mm"));
+            Assert.That(p.Loadout.Slot1Attachments, Is.EqualTo(SmgMods));
+            Assert.That(p.Loadout.Slot2WeaponId, Is.Empty);
+            Assert.That(p.Loadout.BackpackGrid.GetCount("ammo_9mm"), Is.EqualTo(60));
+            Assert.That(p.Loadout.BackpackGrid.GetCount("ammo_308"), Is.EqualTo(0));
+
+            // 2. ActiveWeaponSlot.Firearm (1) with firearm in Slot 1 & Slot 2 empty MUST remain 1 (never clamped to 0!)
+            coord.ApplyClientDualSlotLoadoutUpdateOnHost(
+                clientId,
+                "gun_smg_9mm",
+                SmgMods,
+                string.Empty,
+                WeaponAttachmentFlags.None,
+                "ammo_9mm",
+                60,
+                activeSlotIndex: 1,
+                actionKind: 2, // Swap Slot 1 -> Slot 2
+                targetSlotIndex: -1,
+                toOrFromSecure: false);
+            coord.ApplyClientDualSlotLoadoutUpdateOnHost(
+                clientId,
+                string.Empty,
+                WeaponAttachmentFlags.None,
+                "gun_smg_9mm",
+                SmgMods,
+                "ammo_9mm",
+                60,
+                activeSlotIndex: 1,
+                actionKind: 2, // Swap Slot 2 -> back to Slot 1
+                targetSlotIndex: -1,
+                toOrFromSecure: false);
+            Assert.That(p.Loadout.Slot1WeaponId, Is.EqualTo("gun_smg_9mm"));
+            Assert.That(p.Loadout.Slot2WeaponId, Is.Empty);
+            Assert.That(p.EquippedWeaponIndex, Is.EqualTo((byte)1));
+
+            // 3. Unequipping sole firearm with client-sent totalAmmo=0 MUST NOT wipe backpack ammo_9mm (stays 60)!
+            coord.ApplyClientDualSlotLoadoutUpdateOnHost(
+                clientId,
+                string.Empty,
+                WeaponAttachmentFlags.None,
+                string.Empty,
+                WeaponAttachmentFlags.None,
+                "ammo_9mm",
+                totalAmmo: 0,
+                activeSlotIndex: 2,
+                actionKind: 1, // Unequip Slot 1 to Backpack
+                targetSlotIndex: 0,
+                toOrFromSecure: false);
+            Assert.That(p.Loadout.Slot1WeaponId, Is.Empty);
+            Assert.That(p.Loadout.BackpackGrid.GetCount("ammo_9mm"), Is.EqualTo(60), "Client totalAmmo=0 must NEVER wipe Host backpack ammo!");
+            Assert.That(FindPlacement(p.Loadout.BackpackGrid, "gun_smg_9mm", SmgMods), Is.Not.Null);
+            Assert.That(p.EquippedWeaponIndex, Is.EqualTo((byte)2));
+
+            // 4. Equipping from Backpack with spoofed totalAmmo=9999 must NOT mint ammo on Host!
+            coord.ApplyClientDualSlotLoadoutUpdateOnHost(
+                clientId,
+                "gun_smg_9mm",
+                SmgMods,
+                string.Empty,
+                WeaponAttachmentFlags.None,
+                "ammo_9mm",
+                totalAmmo: 9999,
+                activeSlotIndex: 1,
+                actionKind: 0,
+                targetSlotIndex: 0,
+                toOrFromSecure: false);
+            Assert.That(p.Loadout.Slot1WeaponId, Is.EqualTo("gun_smg_9mm"));
+            Assert.That(p.Loadout.BackpackGrid.GetCount("ammo_9mm"), Is.EqualTo(60), "Spoofed totalAmmo must NEVER mint ammo on Host!");
+            Assert.That(p.EquippedWeaponIndex, Is.EqualTo((byte)1));
+            Assert.That(p.AmmoInMag + p.AmmoReserve, Is.EqualTo(60));
+        }
+
         private static GridItemPlacement FindPlacement(InventoryGrid grid, string itemId, WeaponAttachmentFlags mods)
         {
             for (int i = 0; i < grid.Placements.Count; i++)

@@ -551,111 +551,126 @@ namespace ZSE.Game.Runtime
             WeaponAttachmentFlags sanS2 = SanitizeDropAttachments(cleanS2, slot2Attachments);
             byte normalizedSlot = activeSlotIndex <= 2 ? activeSlotIndex : (byte)0;
 
-            if (p.Loadout != null)
+            if (p.Loadout == null)
             {
-                var updated = ActiveRaidLoadout.CreateWithDualSlots(
-                    p.Loadout.Slot1WeaponId,
-                    p.Loadout.Slot1Attachments,
-                    p.Loadout.Slot2WeaponId,
-                    p.Loadout.Slot2Attachments,
-                    p.Loadout.SecureContainer.MaxDistinctItems,
-                    iCfg,
-                    p.Loadout.Slot1AmmoItemId,
-                    p.Loadout.Slot2AmmoItemId);
-                updated.BackpackGrid.ImportPlacements(p.Loadout.BackpackGrid.ExportPlacements(), null, iCfg);
-                updated.SecureGrid.ImportPlacements(p.Loadout.SecureGrid.ExportPlacements(), null, iCfg);
+                return;
+            }
 
-                if (actionKind == 2)
-                {
-                    // Swap Slot 1 <-> Slot 2
-                    updated.TrySwapWeaponSlots(out _, wCfg);
-                }
-                else if (actionKind == 1 && (targetSlotIndex == 0 || targetSlotIndex == 1))
-                {
-                    // Unequip target slot to Backpack or Secure Container
-                    updated.TryUnequipWeaponSlotToGrid(targetSlotIndex, toOrFromSecure, totalAmmo, wCfg);
-                }
-                else if (actionKind == 3 && (targetSlotIndex == 0 || targetSlotIndex == 1))
-                {
-                    // Drop target slot directly (World drop spawned via RequestClientDropWorldItemServerRpc)
-                    updated.TryDropWeaponFromSlot(targetSlotIndex, out _, totalAmmo, wCfg);
-                }
-                else if (targetSlotIndex == 0 || targetSlotIndex == 1)
-                {
-                    // Equip target weapon from Backpack/Secure into targetSlotIndex
-                    string desiredId = targetSlotIndex == 0 ? cleanS1 : cleanS2;
-                    WeaponAttachmentFlags desiredAtt = targetSlotIndex == 0 ? sanS1 : sanS2;
-                    if (!string.IsNullOrWhiteSpace(desiredId))
-                    {
-                        InventoryGrid srcGrid = toOrFromSecure ? updated.SecureGrid : updated.BackpackGrid;
-                        GridItemPlacement match = FindPlacementByItemAndMods(srcGrid, desiredId, desiredAtt);
-                        if (match != null)
-                        {
-                            updated.TryEquipWeaponFromGridToSlot(
-                                targetSlotIndex,
-                                match.InstanceId,
-                                toOrFromSecure,
-                                wCfg,
-                                out _,
-                                currentTotalAmmoForPreviousFirearm: totalAmmo,
-                                allowOverflowPreviousWeaponDrop: !previousWeaponPlacedInGrid);
-                        }
-                    }
-                }
-                else
-                {
-                    updated = ActiveRaidLoadout.CreateWithDualSlots(
-                        cleanS1,
-                        sanS1,
-                        cleanS2,
-                        sanS2,
-                        p.Loadout.SecureContainer.MaxDistinctItems,
-                        iCfg);
-                    updated.BackpackGrid.ImportPlacements(p.Loadout.BackpackGrid.ExportPlacements(), null, iCfg);
-                    updated.SecureGrid.ImportPlacements(p.Loadout.SecureGrid.ExportPlacements(), null, iCfg);
-                }
+            bool validRequest = actionKind switch
+            {
+                0 => targetSlotIndex == 0 || targetSlotIndex == 1,
+                1 => targetSlotIndex == 0 || targetSlotIndex == 1,
+                2 => true,
+                3 => targetSlotIndex == 0 || targetSlotIndex == 1,
+                _ => false
+            };
+            if (!validRequest)
+            {
+                return;
+            }
 
-                string effectiveAmmoId = !string.IsNullOrWhiteSpace(activeAmmoItemId)
-                    ? activeAmmoItemId.Trim()
-                    : updated.AmmoItemId;
-                int hostTotalAmmo = !string.IsNullOrWhiteSpace(effectiveAmmoId)
-                    ? updated.BackpackGrid.GetCount(effectiveAmmoId)
-                    : 0;
-                if (hostTotalAmmo <= 0 && totalAmmo > 0 && actionKind == 0 && p.Loadout.BackpackGrid.GetCount(effectiveAmmoId) == 0 &&
-                    p.AmmoInMag + p.AmmoReserve > 0)
+            var updated = ActiveRaidLoadout.CreateWithDualSlots(
+                p.Loadout.Slot1WeaponId,
+                p.Loadout.Slot1Attachments,
+                p.Loadout.Slot2WeaponId,
+                p.Loadout.Slot2Attachments,
+                p.Loadout.SecureContainer.MaxDistinctItems,
+                iCfg,
+                p.Loadout.Slot1AmmoItemId,
+                p.Loadout.Slot2AmmoItemId);
+            updated.BackpackGrid.ImportPlacements(p.Loadout.BackpackGrid.ExportPlacements(), null, iCfg);
+            updated.SecureGrid.ImportPlacements(p.Loadout.SecureGrid.ExportPlacements(), null, iCfg);
+
+            if (actionKind == 2)
+            {
+                // Swap Slot 1 <-> Slot 2
+                if (!updated.TrySwapWeaponSlots(out _, wCfg))
                 {
-                    hostTotalAmmo = p.AmmoInMag + p.AmmoReserve;
+                    return;
+                }
+            }
+            else if (actionKind == 1)
+            {
+                // Unequip target slot to Backpack or Secure Container (Host BackpackGrid is authoritative: never pass client totalAmmo).
+                WeaponEquipSwapResult unequipRes = updated.TryUnequipWeaponSlotToGrid(targetSlotIndex, toOrFromSecure, currentTotalAmmoForFirearm: null, wCfg);
+                if (!unequipRes.Succeeded)
+                {
+                    return;
+                }
+            }
+            else if (actionKind == 3)
+            {
+                // Drop target slot directly (Host BackpackGrid is authoritative: never pass client totalAmmo).
+                if (!updated.TryDropWeaponFromSlot(targetSlotIndex, out _, currentTotalAmmoForFirearm: null, wCfg))
+                {
+                    return;
+                }
+            }
+            else
+            {
+                // Equip target weapon from Host-owned Backpack/Secure into targetSlotIndex (reject unowned weapons/spoofed mods).
+                string desiredId = targetSlotIndex == 0 ? cleanS1 : cleanS2;
+                WeaponAttachmentFlags desiredAtt = targetSlotIndex == 0 ? sanS1 : sanS2;
+                if (string.IsNullOrWhiteSpace(desiredId))
+                {
+                    return;
                 }
 
-                WeaponStatsSnapshot gunStats = updated.HasFirearm
-                    ? wCfg.BuildWeaponStatsSnapshot(updated.FirearmWeaponId, updated.FirearmAttachments, p.ProgressionModifiers)
-                    : default;
-                int magCap = updated.HasFirearm ? Math.Max(1, gunStats.MagazineCapacity) : 0;
-                int inMag = updated.HasFirearm ? Math.Min(Math.Max(0, hostTotalAmmo), magCap) : 0;
-                int reserve = updated.HasFirearm ? Math.Max(0, hostTotalAmmo - inMag) : 0;
+                InventoryGrid srcGrid = toOrFromSecure ? updated.SecureGrid : updated.BackpackGrid;
+                GridItemPlacement match = FindPlacementByItemAndMods(srcGrid, desiredId, desiredAtt);
+                if (match == null)
+                {
+                    return;
+                }
 
-                byte clampedSlot = normalizedSlot;
-                if (clampedSlot == 0 && !updated.HasSlot1Weapon) clampedSlot = updated.HasSlot2Weapon ? (byte)1 : (byte)2;
-                if (clampedSlot == 1 && !updated.HasSlot2Weapon) clampedSlot = updated.HasSlot1Weapon ? (byte)0 : (byte)2;
+                WeaponEquipSwapResult equipRes = updated.TryEquipWeaponFromGridToSlot(
+                    targetSlotIndex,
+                    match.InstanceId,
+                    toOrFromSecure,
+                    wCfg,
+                    out _,
+                    currentTotalAmmoForPreviousFirearm: null,
+                    allowOverflowPreviousWeaponDrop: !previousWeaponPlacedInGrid);
+                if (!equipRes.Succeeded)
+                {
+                    return;
+                }
+            }
 
-                _participantSystem.ApplyParticipantLoadoutAndAmmo(
+            // Strictly derive ammo count from authoritative Host BackpackGrid (ignore client-reported activeAmmoItemId/totalAmmo).
+            string effectiveAmmoId = updated.HasFirearm && !string.IsNullOrWhiteSpace(updated.AmmoItemId)
+                ? updated.AmmoItemId.Trim()
+                : string.Empty;
+            int hostTotalAmmo = !string.IsNullOrWhiteSpace(effectiveAmmoId)
+                ? updated.BackpackGrid.GetCount(effectiveAmmoId)
+                : 0;
+
+            WeaponStatsSnapshot gunStats = updated.HasFirearm
+                ? wCfg.BuildWeaponStatsSnapshot(updated.FirearmWeaponId, updated.FirearmAttachments, p.ProgressionModifiers)
+                : default;
+            int magCap = updated.HasFirearm ? Math.Max(1, gunStats.MagazineCapacity) : 0;
+            int inMag = updated.HasFirearm ? Math.Min(Math.Max(0, hostTotalAmmo), magCap) : 0;
+            int reserve = updated.HasFirearm ? Math.Max(0, hostTotalAmmo - inMag) : 0;
+
+            byte clampedSlot = updated.ClampActiveWeaponSlotIndex(normalizedSlot);
+
+            _participantSystem.ApplyParticipantLoadoutAndAmmo(
+                clientId,
+                p.DisplayName,
+                updated,
+                inMag,
+                reserve,
+                clampedSlot == 1 ? (byte)1 : (byte)0,
+                weaponCatalog: wCfg);
+            if (clampedSlot == 2)
+            {
+                _participantSystem.UpdateWeaponState(
                     clientId,
-                    p.DisplayName,
-                    updated,
-                    inMag,
-                    reserve,
-                    clampedSlot == 1 ? (byte)1 : (byte)0,
-                    weaponCatalog: wCfg);
-                if (clampedSlot == 2)
-                {
-                    _participantSystem.UpdateWeaponState(
-                        clientId,
-                        2,
-                        updated.MeleeWeaponId,
-                        updated.FirearmWeaponId,
-                        updated.FirearmAttachments,
-                        wCfg);
-                }
+                    2,
+                    updated.MeleeWeaponId,
+                    updated.FirearmWeaponId,
+                    updated.FirearmAttachments,
+                    wCfg);
             }
 
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
@@ -1544,9 +1559,17 @@ namespace ZSE.Game.Runtime
                 ? (int?)_combatBridge.CombatState.ActiveSlotIndex
                 : null;
             int? prevTotalAmmo = null;
-            if (_combatBridge != null && _combatBridge.CombatState != null && _session.CurrentRaid.HasFirearm)
+            if (_combatBridge != null && _combatBridge.CombatState != null)
             {
-                prevTotalAmmo = _combatBridge.CombatState.GetTotalAmmoForCaliber(_session.CurrentRaid.AmmoItemId);
+                string prevSlotAmmoId = _session.CurrentRaid.ResolveAutoEquipPreviousAmmoItemId(
+                    instanceId,
+                    fromSecureContainer,
+                    activeSlotHint,
+                    out _);
+                if (!string.IsNullOrWhiteSpace(prevSlotAmmoId))
+                {
+                    prevTotalAmmo = _combatBridge.CombatState.GetTotalAmmoForCaliber(prevSlotAmmoId);
+                }
             }
 
             WeaponEquipSwapResult swapRes = _session.TryEquipRaidWeapon(

@@ -750,6 +750,56 @@ namespace ZSE.Core.Simulation
         }
 
         /// <summary>
+        /// Issue #210/#212: Clamps an <see cref="ActiveWeaponSlot"/> network index (0=Melee, 1=Firearm, 2=Unarmed)
+        /// against equipped weapon categories (<see cref="HasMeleeWeapon"/> / <see cref="HasFirearm"/>) rather than
+        /// physical Slot 1/Slot 2 indices, so a Firearm in Slot 1 with empty Slot 2 keeps slot 1 valid.
+        /// </summary>
+        public byte ClampActiveWeaponSlotIndex(byte requestedActiveWeaponSlot)
+        {
+            byte normalized = requestedActiveWeaponSlot <= 2 ? requestedActiveWeaponSlot : (byte)0;
+            if (normalized == 1 && !HasFirearm)
+            {
+                return HasMeleeWeapon ? (byte)0 : (byte)2;
+            }
+
+            if (normalized == 0 && !HasMeleeWeapon)
+            {
+                return HasFirearm ? (byte)1 : (byte)2;
+            }
+
+            return normalized;
+        }
+
+        /// <summary>
+        /// Resolves the target slot and displaced firearm's ammo item id for an auto-equip operation
+        /// before mutating slots (prevents dual-firearm caliber cross-contamination).
+        /// </summary>
+        public string ResolveAutoEquipPreviousAmmoItemId(
+            string instanceId,
+            bool fromSecureContainer,
+            int? preferredActiveSlotIndex,
+            out int resolvedSlotIndex)
+        {
+            resolvedSlotIndex = -1;
+            if (string.IsNullOrWhiteSpace(instanceId))
+            {
+                return string.Empty;
+            }
+
+            InventoryGrid sourceGrid = fromSecureContainer ? SecureGrid : BackpackGrid;
+            GridItemPlacement target = sourceGrid.FindByInstanceId(instanceId);
+            if (target == null || !_config.TryGetItem(target.ItemId, out ItemDefinition targetDef) ||
+                (targetDef.Category != ItemCategory.MeleeWeapon && targetDef.Category != ItemCategory.Firearm))
+            {
+                return string.Empty;
+            }
+
+            bool isFirearm = targetDef.Category == ItemCategory.Firearm;
+            resolvedSlotIndex = ResolveAutoEquipSlotIndex(isFirearm, preferredActiveSlotIndex);
+            return IsSlotFirearm(resolvedSlotIndex) ? GetAmmoItemIdInSlot(resolvedSlotIndex) : string.Empty;
+        }
+
+        /// <summary>
         /// Issue #210: Resolves the target weapon slot index for auto-equip ("AUSRÜSTEN").
         /// Always fills an empty slot first (Slot 1, then Slot 2) before replacing an occupied slot.
         /// When both slots are occupied, prefers the active slot if it matches the weapon category,

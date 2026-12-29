@@ -300,5 +300,70 @@ namespace ZSE.Core.Simulation.Tests
             Assert.That(combat.ActiveFirearmAttachments, Is.EqualTo(WeaponAttachmentFlags.None));
             Assert.That(session.CurrentRaid.BackpackGrid.GetCount("ammo_9mm"), Is.EqualTo(40));
         }
+
+        [Test]
+        public void Issue210_AutoEquip_DualFirearmsDifferentCalibers_PreservesBothCaliberCounts()
+        {
+            WeaponCatalogConfig wCat = WeaponCatalogConfig.Default();
+            HubRaidSession session = StartRaidWithSlots("gun_smg_9mm", SmgIssue210Mods, "gun_dmr_sks", WeaponAttachmentFlags.None, ammo9mm: 60, ammo762: 20);
+            var combat = new PlayerCombatState(CombatAndNoiseConfig.Default());
+            combat.ResetFromRaidLoadout(session.CurrentRaid, "ammo_9mm", wCat);
+
+            Assert.That(combat.ActiveSlotIndex, Is.EqualTo(0));
+            Assert.That(session.CurrentRaid.AmmoItemId, Is.EqualTo("ammo_762"), "Legacy mirror points to Slot 2 firearm caliber.");
+
+            Assert.That(session.TryAddRaidLoot("melee_crowbar", 1), Is.True);
+            GridItemPlacement cb = FindPlacement(session.CurrentRaid.BackpackGrid, "melee_crowbar");
+            Assert.That(cb, Is.Not.Null);
+
+            // Exact production resolution used by RequestEquipRaidWeapon: MUST resolve Slot 1's ammo_9mm (60), never Slot 2's ammo_762 (20)!
+            string prevAmmoId = session.CurrentRaid.ResolveAutoEquipPreviousAmmoItemId(
+                cb.InstanceId,
+                fromSecureContainer: false,
+                preferredActiveSlotIndex: combat.ActiveSlotIndex,
+                out int resolvedSlot);
+            Assert.That(resolvedSlot, Is.EqualTo(0));
+            Assert.That(prevAmmoId, Is.EqualTo("ammo_9mm"));
+
+            int prevTotal = combat.GetTotalAmmoForCaliber(prevAmmoId);
+            Assert.That(prevTotal, Is.EqualTo(60));
+
+            WeaponEquipSwapResult res = session.TryEquipRaidWeapon(
+                cb.InstanceId,
+                fromSecureContainer: false,
+                out _,
+                currentTotalAmmoForPreviousFirearm: prevTotal,
+                allowOverflowPreviousWeaponDrop: true,
+                preferredActiveSlotIndex: combat.ActiveSlotIndex);
+            Assert.That(res.Succeeded, Is.True, res.FeedbackDe);
+            Assert.That(res.SwappedSlotIndex, Is.EqualTo(0));
+            Assert.That(session.CurrentRaid.BackpackGrid.GetCount("ammo_9mm"), Is.EqualTo(60), "9mm ammo MUST remain 60 (not overwritten with 20 from 7.62mm).");
+            Assert.That(session.CurrentRaid.BackpackGrid.GetCount("ammo_762"), Is.EqualTo(20), "7.62mm ammo MUST remain 20.");
+            Assert.That(FindPlacement(session.CurrentRaid.BackpackGrid, "gun_smg_9mm", SmgIssue210Mods), Is.Not.Null);
+        }
+
+        [Test]
+        public void Issue210_ClampActiveWeaponSlotIndex_UsesCategoriesNotPhysicalSlots()
+        {
+            ItemsAndLoadoutsConfig iCfg = ItemsAndLoadoutsConfig.Default();
+
+            // Firearm in Slot 1, Slot 2 empty -> ActiveWeaponSlot.Firearm (1) MUST stay 1!
+            var gunInSlot1Only = ActiveRaidLoadout.CreateWithDualSlots("gun_smg_9mm", SmgIssue210Mods, string.Empty, WeaponAttachmentFlags.None, 3, iCfg);
+            Assert.That(gunInSlot1Only.ClampActiveWeaponSlotIndex(1), Is.EqualTo((byte)1));
+            Assert.That(gunInSlot1Only.ClampActiveWeaponSlotIndex(0), Is.EqualTo((byte)1));
+            Assert.That(gunInSlot1Only.ClampActiveWeaponSlotIndex(2), Is.EqualTo((byte)2));
+
+            // Melee in Slot 2, Slot 1 empty -> ActiveWeaponSlot.Melee (0) MUST stay 0!
+            var meleeInSlot2Only = ActiveRaidLoadout.CreateWithDualSlots(string.Empty, WeaponAttachmentFlags.None, "melee_crowbar", WeaponAttachmentFlags.None, 3, iCfg);
+            Assert.That(meleeInSlot2Only.ClampActiveWeaponSlotIndex(0), Is.EqualTo((byte)0));
+            Assert.That(meleeInSlot2Only.ClampActiveWeaponSlotIndex(1), Is.EqualTo((byte)0));
+            Assert.That(meleeInSlot2Only.ClampActiveWeaponSlotIndex(2), Is.EqualTo((byte)2));
+
+            // Both slots empty -> always Unarmed (2)
+            var emptyLoadout = ActiveRaidLoadout.CreateWithDualSlots(string.Empty, WeaponAttachmentFlags.None, string.Empty, WeaponAttachmentFlags.None, 3, iCfg);
+            Assert.That(emptyLoadout.ClampActiveWeaponSlotIndex(0), Is.EqualTo((byte)2));
+            Assert.That(emptyLoadout.ClampActiveWeaponSlotIndex(1), Is.EqualTo((byte)2));
+            Assert.That(emptyLoadout.ClampActiveWeaponSlotIndex(2), Is.EqualTo((byte)2));
+        }
     }
 }
