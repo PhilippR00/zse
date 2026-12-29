@@ -87,9 +87,10 @@ namespace ZSE.Tests.EditMode
             Assert.That(p.IsActiveSlotFirearm(wCat), Is.False);
 
             // 3. Timed magazine reload on Slot 1 does NOT finish instantly and does NOT touch Slot 2
+            Assert.That(coop.SwitchParticipantSlot(10, 1, wCat), Is.True);
+            coop.UpdateAmmoAndSurvival(10, Math.Max(0, smgCap - 3), p.AmmoReserve, p.LegStamina, p.ArmStamina);
             Assert.That(coop.SwitchParticipantSlot(10, 0, wCat), Is.True);
-            p.Slot1AmmoInMag = Math.Max(0, sksCap - 4);
-            p.Slot2AmmoInMag = Math.Max(0, smgCap - 3);
+            coop.UpdateAmmoAndSurvival(10, Math.Max(0, sksCap - 4), p.AmmoReserve, p.LegStamina, p.ArmStamina);
             p.SyncLegacySlotViews(wCat);
 
             Assert.That(coop.TryStartParticipantReload(10, wCat), Is.True);
@@ -123,7 +124,7 @@ namespace ZSE.Tests.EditMode
                 isInitialRegistration: true);
 
             int sgCap = wCat.BuildWeaponStatsSnapshot("gun_shotgun_12g", WeaponAttachmentFlags.None).MagazineCapacity;
-            psg.Slot1AmmoInMag = Math.Max(0, sgCap - 3);
+            coop.UpdateAmmoAndSurvival(11, Math.Max(0, sgCap - 3), psg.AmmoReserve, psg.LegStamina, psg.ArmStamina);
             psg.SyncLegacySlotViews(wCat);
 
             Assert.That(coop.TryStartParticipantReload(11, wCat), Is.True);
@@ -210,7 +211,7 @@ namespace ZSE.Tests.EditMode
 
             // Start reload on Slot 1, then attach owned mod_suppressor -> consumes mod, cancels reload, keeps Slot 2 untouched
             int smgExtCap = wCat.BuildWeaponStatsSnapshot("gun_smg_9mm", WeaponAttachmentFlags.ExtendedMagazine).MagazineCapacity;
-            p.Slot1AmmoInMag = Math.Max(0, smgExtCap - 5);
+            coop.UpdateAmmoAndSurvival(30, Math.Max(0, smgExtCap - 5), p.AmmoReserve, p.LegStamina, p.ArmStamina);
             p.SyncLegacySlotViews(wCat);
             Assert.That(coop.TryStartParticipantReload(30, wCat), Is.True);
             Assert.That(p.IsReloading, Is.True);
@@ -226,7 +227,7 @@ namespace ZSE.Tests.EditMode
             Assert.That(p.Slot2Attachments, Is.EqualTo(WeaponAttachmentFlags.None));
 
             // Detach ExtendedMagazine at full mag -> returns mod + overflows extra rounds to backpack authoritatively
-            p.Slot1AmmoInMag = smgExtCap;
+            coop.UpdateAmmoAndSurvival(30, smgExtCap, p.AmmoReserve, p.LegStamina, p.ArmStamina);
             int smgBaseCap = wCat.BuildWeaponStatsSnapshot("gun_smg_9mm", WeaponAttachmentFlags.Suppressor).MagazineCapacity;
             Assert.That(coop.TryApplyClientModChangeAuthoritative(
                 30, RaidModWeaponTarget.EquippedSlot1, string.Empty, "mod_extended_mag",
