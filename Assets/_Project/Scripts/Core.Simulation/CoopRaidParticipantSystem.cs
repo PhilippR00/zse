@@ -434,7 +434,7 @@ namespace ZSE.Core.Simulation
         public string Slot2AmmoItemId { get; internal set; } = string.Empty;
         public WeaponFireMode Slot1FireMode { get; internal set; }
         public WeaponFireMode Slot2FireMode { get; internal set; }
-        internal bool UsesLoadoutBackedAmmo { get; set; }
+        public bool UsesLoadoutBackedAmmo { get; internal set; }
 
         public string ActiveMeleeWeaponId { get; internal set; }
         public string ActiveFirearmWeaponId { get; internal set; }
