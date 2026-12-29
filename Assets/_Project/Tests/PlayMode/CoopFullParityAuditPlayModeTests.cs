@@ -287,7 +287,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(loadout.TryAddInitialSecureItem("ammo_9mm", 24), Is.True);
             ctx.HostCoordinator.ParticipantSystem.RegisterOrUpdateParticipantDualSlots(
                 clientId, "Bravo", loadout, 0, 100f, wCat, isInitialRegistration: false);
-            p.Slot1AmmoInMag = 4;
+            ctx.HostCoordinator.ParticipantSystem.UpdateAmmoAndSurvival(clientId, 4, p.AmmoReserve, p.LegStamina, p.ArmStamina);
             p.SyncLegacySlotViews(wCat);
 
             Assert.That(ctx.HostCoordinator.ParticipantSystem.TryStartParticipantReload(clientId, wCat), Is.False,
@@ -594,7 +594,7 @@ namespace ZSE.Tests.PlayMode
             ctx.HostCoordinator.ParticipantSystem.RegisterOrUpdateParticipantDualSlots(
                 clientId, "Bravo", loadout, 0, 100f, wCat, isInitialRegistration: false);
 
-            p.Slot1AmmoInMag = 4;
+            ctx.HostCoordinator.ParticipantSystem.UpdateAmmoAndSurvival(clientId, 4, p.AmmoReserve, p.LegStamina, p.ArmStamina);
             p.SyncLegacySlotViews(wCat);
             ctx.HostCoordinator.ApplyClientReloadOnHost(clientId);
             Assert.That(p.IsReloading, Is.True, "Reload must start timed reload state (not 0.0 s instant).");
@@ -608,7 +608,7 @@ namespace ZSE.Tests.PlayMode
             // 2. 12G Shotgun reload aborts cleanly on [1] <-> [2] switch preserving loaded shells
             ctx.HostCoordinator.ApplyClientWeaponSwitchOnHost(clientId, 1);
             int sgCap = wCat.BuildWeaponStatsSnapshot("gun_shotgun_12g", WeaponAttachmentFlags.None).MagazineCapacity;
-            p.Slot2AmmoInMag = Math.Max(0, sgCap - 3);
+            ctx.HostCoordinator.ParticipantSystem.UpdateAmmoAndSurvival(clientId, Math.Max(0, sgCap - 3), p.AmmoReserve, p.LegStamina, p.ArmStamina);
             p.SyncLegacySlotViews(wCat);
             ctx.HostCoordinator.ApplyClientReloadOnHost(clientId);
             Assert.That(p.IsReloading, Is.True);
@@ -1185,6 +1185,218 @@ namespace ZSE.Tests.PlayMode
                 }
             }
             return count;
+        }
+    }
+
+    [TestFixture]
+    public sealed class CoopFullParityAuditNetcodeReflectionTests
+    {
+        [Test]
+        public void CoopLobbyNetworkState_AllNetworkVariables_UseServerWritePermission()
+        {
+            AssertAllNetworkVariablesServerOwned<CoopLobbyNetworkState>(minExpectedCount: 5);
+        }
+
+        [Test]
+        public void RaidAuthorityNetworkState_AllNetworkVariables_UseServerWritePermission()
+        {
+            AssertAllNetworkVariablesServerOwned<RaidAuthorityNetworkState>(minExpectedCount: 20);
+        }
+
+        [Test]
+        public void CoopPlayerPoseNetData_Equals_DetectsEveryNewFieldMutation()
+        {
+            var baseline = new CoopPlayerPoseNetData
+            {
+                Occupied = true,
+                ClientId = 2UL,
+                DisplayName = "Bravo",
+                Position = new Vector3(1f, 0f, 2f),
+                YawDegrees = 359.9f,
+                Hp = 100,
+                MaxHp = 100,
+                WeaponIndex = 1,
+                Slot1WeaponId = "gun_dmr_sks",
+                Slot2WeaponId = "gun_smg_9mm",
+                Slot1AttachmentFlags = (ushort)WeaponAttachmentFlags.Optic,
+                Slot2AttachmentFlags = (ushort)WeaponAttachmentFlags.Suppressor,
+                ActiveSlotIndex = 0,
+                IsFlashlightOn = false,
+                IsExtracting = false
+            };
+
+            CoopPlayerPoseNetData wrapped = baseline;
+            wrapped.YawDegrees = 0.05f;
+            Assert.That(baseline.Equals(wrapped), Is.True, "Yaw wrap-around within 0.25 deg must remain equal.");
+
+            CoopPlayerPoseNetData mutated = baseline;
+            mutated.Slot1WeaponId = "gun_carbine_556";
+            Assert.That(baseline.Equals(mutated), Is.False, "Slot1WeaponId");
+
+            mutated = baseline;
+            mutated.Slot2WeaponId = "gun_pistol_9mm";
+            Assert.That(baseline.Equals(mutated), Is.False, "Slot2WeaponId");
+
+            mutated = baseline;
+            mutated.Slot1AttachmentFlags = (ushort)WeaponAttachmentFlags.Suppressor;
+            Assert.That(baseline.Equals(mutated), Is.False, "Slot1AttachmentFlags");
+
+            mutated = baseline;
+            mutated.Slot2AttachmentFlags = (ushort)WeaponAttachmentFlags.ExtendedMagazine;
+            Assert.That(baseline.Equals(mutated), Is.False, "Slot2AttachmentFlags");
+
+            mutated = baseline;
+            mutated.ActiveSlotIndex = 2;
+            Assert.That(baseline.Equals(mutated), Is.False, "ActiveSlotIndex");
+
+            mutated = baseline;
+            mutated.IsFlashlightOn = true;
+            Assert.That(baseline.Equals(mutated), Is.False, "IsFlashlightOn");
+
+            mutated = baseline;
+            mutated.IsExtracting = true;
+            Assert.That(baseline.Equals(mutated), Is.False, "IsExtracting");
+        }
+
+        [Test]
+        public void CoopParticipantSnapshotNetData_Equals_DetectsEveryNewFieldMutation()
+        {
+            var baseline = new CoopParticipantSnapshotNetData
+            {
+                Occupied = true,
+                ClientId = 2UL,
+                Health = 85f,
+                MaxHealth = 100f,
+                ActiveSlotIndex = 0,
+                Slot1AmmoInMag = 10,
+                Slot2AmmoInMag = 24,
+                Slot1FireMode = 0,
+                Slot2FireMode = 2,
+                IsReloading = false,
+                ReloadProgress01 = 0f,
+                ShotgunReloadPhase = 0,
+                IsUsingItem = false,
+                ItemUseProgress01 = 0f,
+                ItemUseRemainingSeconds = 0f,
+                UsingItemId = string.Empty
+            };
+
+            Assert.That(baseline.Equals(baseline), Is.True);
+
+            CoopParticipantSnapshotNetData mutated = baseline;
+            mutated.ActiveSlotIndex = 1;
+            Assert.That(baseline.Equals(mutated), Is.False, "ActiveSlotIndex");
+
+            mutated = baseline;
+            mutated.Slot1AmmoInMag = 9;
+            Assert.That(baseline.Equals(mutated), Is.False, "Slot1AmmoInMag");
+
+            mutated = baseline;
+            mutated.Slot2AmmoInMag = 23;
+            Assert.That(baseline.Equals(mutated), Is.False, "Slot2AmmoInMag");
+
+            mutated = baseline;
+            mutated.Slot1FireMode = 1;
+            Assert.That(baseline.Equals(mutated), Is.False, "Slot1FireMode");
+
+            mutated = baseline;
+            mutated.Slot2FireMode = 0;
+            Assert.That(baseline.Equals(mutated), Is.False, "Slot2FireMode");
+
+            mutated = baseline;
+            mutated.IsReloading = true;
+            Assert.That(baseline.Equals(mutated), Is.False, "IsReloading");
+
+            mutated = baseline;
+            mutated.ReloadProgress01 = 0.5f;
+            Assert.That(baseline.Equals(mutated), Is.False, "ReloadProgress01");
+
+            mutated = baseline;
+            mutated.ShotgunReloadPhase = 1;
+            Assert.That(baseline.Equals(mutated), Is.False, "ShotgunReloadPhase");
+
+            mutated = baseline;
+            mutated.IsUsingItem = true;
+            Assert.That(baseline.Equals(mutated), Is.False, "IsUsingItem");
+
+            mutated = baseline;
+            mutated.ItemUseProgress01 = 0.4f;
+            Assert.That(baseline.Equals(mutated), Is.False, "ItemUseProgress01");
+
+            mutated = baseline;
+            mutated.ItemUseRemainingSeconds = 1.5f;
+            Assert.That(baseline.Equals(mutated), Is.False, "ItemUseRemainingSeconds");
+
+            mutated = baseline;
+            mutated.UsingItemId = "med_bandage";
+            Assert.That(baseline.Equals(mutated), Is.False, "UsingItemId");
+        }
+
+        [Test]
+        public void CoopWorldDropNetEntry_Equals_DetectsIsRaiderLootBagMutation()
+        {
+            var baseline = new CoopWorldDropNetEntry
+            {
+                DropId = 7,
+                ItemId = "ammo_9mm",
+                Quantity = 24,
+                Position = new Vector3(3f, 0f, 4f),
+                YawDegrees = 45f,
+                AttachmentFlags = 0,
+                IsRaiderLootBag = false
+            };
+
+            Assert.That(baseline.Equals(baseline), Is.True);
+
+            CoopWorldDropNetEntry mutated = baseline;
+            mutated.IsRaiderLootBag = true;
+            Assert.That(baseline.Equals(mutated), Is.False, "IsRaiderLootBag");
+        }
+
+        private static void AssertAllNetworkVariablesServerOwned<TBehaviour>(int minExpectedCount)
+            where TBehaviour : NetworkBehaviour
+        {
+            var go = new GameObject($"Audit_{typeof(TBehaviour).Name}");
+            try
+            {
+                TBehaviour behaviour = go.AddComponent<TBehaviour>();
+                FieldInfo[] fields = typeof(TBehaviour).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                int checkedCount = 0;
+
+                for (int i = 0; i < fields.Length; i++)
+                {
+                    FieldInfo fi = fields[i];
+                    if (!fi.FieldType.IsGenericType || fi.FieldType.GetGenericTypeDefinition() != typeof(NetworkVariable<>))
+                    {
+                        continue;
+                    }
+
+                    object netVar = fi.GetValue(behaviour);
+                    Assert.That(netVar, Is.Not.Null, $"{typeof(TBehaviour).Name}.{fi.Name} must be initialized.");
+
+                    PropertyInfo writePermProp = fi.FieldType.BaseType?.GetProperty(
+                        "WritePerm",
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                        ?? fi.FieldType.GetProperty(
+                            "WritePerm",
+                            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    Assert.That(writePermProp, Is.Not.Null, $"Could not find WritePerm property on {fi.FieldType.Name}.");
+
+                    var writePerm = (NetworkVariableWritePermission)writePermProp.GetValue(netVar);
+                    Assert.That(
+                        writePerm,
+                        Is.EqualTo(NetworkVariableWritePermission.Server),
+                        $"{typeof(TBehaviour).Name}.{fi.Name} must use Server write permission (One-Writer-Per-Value).");
+                    checkedCount++;
+                }
+
+                Assert.That(checkedCount, Is.GreaterThanOrEqualTo(minExpectedCount),
+                    $"Expected at least {minExpectedCount} NetworkVariable<> fields on {typeof(TBehaviour).Name}.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
         }
     }
 }
