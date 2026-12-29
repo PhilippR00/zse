@@ -59,6 +59,7 @@ namespace ZSE.Game.Runtime
         private VisualElement _equipMeleeSlot;
         private VisualElement _equipMeleeIcon;
         private Label _equipMeleeName;
+        private VisualElement _equipSlot1ModsRow;
         private Label _equipMeleeHint;
         private VisualElement _equipFirearmSlot;
         private VisualElement _equipFirearmIcon;
@@ -127,6 +128,15 @@ namespace ZSE.Game.Runtime
             EquippedFirearm = 4
         }
 
+        private enum DragSourceKind
+        {
+            None = 0,
+            BackpackItem = 1,
+            SecureItem = 2,
+            EquipSlot1 = 3,
+            EquipSlot2 = 4
+        }
+
         private enum DragTargetKind
         {
             None = 0,
@@ -151,16 +161,19 @@ namespace ZSE.Game.Runtime
         private int _dragPointerId = -1;
         private Vector2 _dragStartPanelPos;
         private Vector2 _dragLastPanelPos;
+        private DragSourceKind _dragSourceKind = DragSourceKind.None;
         private string _dragInstanceId = string.Empty;
         private string _dragItemId = string.Empty;
         private int _dragQuantity;
         private bool _dragSourceInSecure;
         private WeaponAttachmentFlags _dragAttachments;
-        private VisualElement _dragSourceRow;
+        private VisualElement _dragSourceElement;
         private DragTargetKind _dragHoverTarget = DragTargetKind.None;
         private bool _dragHoverValid;
         private string _suppressClickInstanceId = string.Empty;
         private int _suppressClickFrame = -1;
+        private int _suppressEquipClickSlot = -1;
+        private int _suppressEquipClickFrame = -1;
 
         public VisualElement Root { get; private set; }
         public bool IsOpen => _isOpen;
@@ -176,6 +189,10 @@ namespace ZSE.Game.Runtime
         public event Action CloseRequested;
         public event Action<string, string, bool> UseItemRequested;
         public event Action<string, bool> EquipWeaponRequested;
+        public event Action<int, string, bool> EquipWeaponToSlotRequested;
+        public event Action<int, bool> UnequipWeaponSlotRequested;
+        public event Action SwapWeaponSlotsRequested;
+        public event Action<int> DropEquippedWeaponSlotRequested;
         public event Action<string, bool, int?, int?, bool?> TransferItemRequested;
         public event Action<bool, string, int?, int?, bool?, bool?> SplitItemRequested;
         public event Action<string, bool> DropItemRequested;
@@ -263,11 +280,14 @@ namespace ZSE.Game.Runtime
         {
             _suppressClickInstanceId = string.Empty;
             _suppressClickFrame = -1;
+            _suppressEquipClickSlot = -1;
+            _suppressEquipClickFrame = -1;
             if (!_dragActive)
             {
                 _dragPending = false;
                 _dragPointerId = -1;
-                _dragSourceRow = null;
+                _dragSourceKind = DragSourceKind.None;
+                _dragSourceElement = null;
             }
             if (string.IsNullOrEmpty(instanceId))
             {
@@ -384,6 +404,7 @@ namespace ZSE.Game.Runtime
             _equipMeleeSlot = Root.Q("inv-equip-slot-melee");
             _equipMeleeIcon = Root.Q("inv-equip-melee-icon");
             _equipMeleeName = Root.Q<Label>("inv-equip-melee-name");
+            _equipSlot1ModsRow = Root.Q("inv-equip-slot1-mods");
             _equipMeleeHint = Root.Q<Label>("inv-equip-melee-hint");
             _equipFirearmSlot = Root.Q("inv-equip-slot-firearm");
             _equipFirearmIcon = Root.Q("inv-equip-firearm-icon");
@@ -457,12 +478,14 @@ namespace ZSE.Game.Runtime
 
             if (_equipMeleeSlot != null)
             {
+                _equipMeleeSlot.RegisterCallback<PointerDownEvent>(OnEquipSlot1PointerDown, TrickleDown.TrickleDown);
                 _equipMeleeSlot.RegisterCallback<ClickEvent>(OnEquipMeleeSlotClicked);
                 _equipMeleeSlot.RegisterCallback<NavigationSubmitEvent>(OnEquipMeleeSlotSubmit);
             }
 
             if (_equipFirearmSlot != null)
             {
+                _equipFirearmSlot.RegisterCallback<PointerDownEvent>(OnEquipSlot2PointerDown, TrickleDown.TrickleDown);
                 _equipFirearmSlot.RegisterCallback<ClickEvent>(OnEquipFirearmSlotClicked);
                 _equipFirearmSlot.RegisterCallback<NavigationSubmitEvent>(OnEquipFirearmSlotSubmit);
             }
@@ -488,12 +511,14 @@ namespace ZSE.Game.Runtime
 
             if (_equipMeleeSlot != null)
             {
+                _equipMeleeSlot.UnregisterCallback<PointerDownEvent>(OnEquipSlot1PointerDown, TrickleDown.TrickleDown);
                 _equipMeleeSlot.UnregisterCallback<ClickEvent>(OnEquipMeleeSlotClicked);
                 _equipMeleeSlot.UnregisterCallback<NavigationSubmitEvent>(OnEquipMeleeSlotSubmit);
             }
 
             if (_equipFirearmSlot != null)
             {
+                _equipFirearmSlot.UnregisterCallback<PointerDownEvent>(OnEquipSlot2PointerDown, TrickleDown.TrickleDown);
                 _equipFirearmSlot.UnregisterCallback<ClickEvent>(OnEquipFirearmSlotClicked);
                 _equipFirearmSlot.UnregisterCallback<NavigationSubmitEvent>(OnEquipFirearmSlotSubmit);
             }
@@ -508,13 +533,44 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private void OnEquipSlot1PointerDown(PointerDownEvent evt)
+        {
+            if (evt.button != 0)
+            {
+                return;
+            }
+
+            BeginEquipSlotPendingDrag(evt.pointerId, evt.position, slotIndex: 0, _equipMeleeSlot);
+        }
+
+        private void OnEquipSlot2PointerDown(PointerDownEvent evt)
+        {
+            if (evt.button != 0)
+            {
+                return;
+            }
+
+            BeginEquipSlotPendingDrag(evt.pointerId, evt.position, slotIndex: 1, _equipFirearmSlot);
+        }
+
         private void OnEquipMeleeSlotClicked(ClickEvent evt)
         {
-            if (!_dragActive)
+            if (_dragActive)
             {
-                UiClickFeedbackRequested?.Invoke();
-                SelectEquippedMelee();
+                return;
             }
+
+            if (_suppressEquipClickSlot == 0 && _suppressEquipClickFrame == Time.frameCount)
+            {
+                _suppressEquipClickSlot = -1;
+                _suppressEquipClickFrame = -1;
+                return;
+            }
+
+            _suppressEquipClickSlot = -1;
+            _suppressEquipClickFrame = -1;
+            UiClickFeedbackRequested?.Invoke();
+            SelectEquippedMelee();
         }
 
         private void OnEquipMeleeSlotSubmit(NavigationSubmitEvent evt)
@@ -525,11 +581,22 @@ namespace ZSE.Game.Runtime
 
         private void OnEquipFirearmSlotClicked(ClickEvent evt)
         {
-            if (!_dragActive)
+            if (_dragActive)
             {
-                UiClickFeedbackRequested?.Invoke();
-                SelectEquippedFirearm();
+                return;
             }
+
+            if (_suppressEquipClickSlot == 1 && _suppressEquipClickFrame == Time.frameCount)
+            {
+                _suppressEquipClickSlot = -1;
+                _suppressEquipClickFrame = -1;
+                return;
+            }
+
+            _suppressEquipClickSlot = -1;
+            _suppressEquipClickFrame = -1;
+            UiClickFeedbackRequested?.Invoke();
+            SelectEquippedFirearm();
         }
 
         private void OnEquipFirearmSlotSubmit(NavigationSubmitEvent evt)
@@ -565,6 +632,18 @@ namespace ZSE.Game.Runtime
 
         private void HandleTransferClicked()
         {
+            if (_selectionKind == SelectionKind.EquippedMelee)
+            {
+                UnequipWeaponSlotRequested?.Invoke(0, false);
+                return;
+            }
+
+            if (_selectionKind == SelectionKind.EquippedFirearm)
+            {
+                UnequipWeaponSlotRequested?.Invoke(1, false);
+                return;
+            }
+
             if (!string.IsNullOrEmpty(SelectedInstanceId))
             {
                 TransferItemRequested?.Invoke(SelectedInstanceId, SelectedInSecureContainer, null, null, null);
@@ -581,6 +660,18 @@ namespace ZSE.Game.Runtime
 
         private void HandleDropClicked()
         {
+            if (_selectionKind == SelectionKind.EquippedMelee)
+            {
+                DropEquippedWeaponSlotRequested?.Invoke(0);
+                return;
+            }
+
+            if (_selectionKind == SelectionKind.EquippedFirearm)
+            {
+                DropEquippedWeaponSlotRequested?.Invoke(1);
+                return;
+            }
+
             if (!string.IsNullOrEmpty(SelectedInstanceId))
             {
                 DropItemRequested?.Invoke(SelectedInstanceId, SelectedInSecureContainer);
@@ -653,6 +744,15 @@ namespace ZSE.Game.Runtime
             string slot1Id = raid != null ? raid.GetWeaponIdInSlot(0) : string.Empty;
             bool hasSlot1 = !string.IsNullOrWhiteSpace(slot1Id);
             bool slot1IsGun = hasSlot1 && raid.IsSlotFirearm(0);
+            WeaponAttachmentFlags slot1Mods = slot1IsGun ? raid.GetAttachmentsInSlot(0) : WeaponAttachmentFlags.None;
+            if (_equipSlot1ModsRow != null)
+            {
+                _equipSlot1ModsRow.Clear();
+                if (slot1IsGun && slot1Mods != WeaponAttachmentFlags.None)
+                {
+                    AddModBadgesToRow(_equipSlot1ModsRow, slot1Mods, "inv-equip-slot1-mod-");
+                }
+            }
             if (_equipMeleeName != null)
             {
                 _equipMeleeName.text = hasSlot1 ? cfg.GetDisplayName(slot1Id) : "Leer";
@@ -677,7 +777,7 @@ namespace ZSE.Game.Runtime
                     }
                     else
                     {
-                        _equipMeleeHint.text = "Klick / Ziehen";
+                        _equipMeleeHint.text = "Ziehen / Klick";
                     }
                 }
             }
@@ -781,7 +881,8 @@ namespace ZSE.Game.Runtime
                     {
                         _dragPending = false;
                         _dragPointerId = -1;
-                        _dragSourceRow = null;
+                        _dragSourceKind = DragSourceKind.None;
+                        _dragSourceElement = null;
                     }
 
                     if (!string.IsNullOrEmpty(_suppressClickInstanceId) &&
@@ -1390,11 +1491,19 @@ namespace ZSE.Game.Runtime
                 bool isWeapon = selectedDef.Category == ItemCategory.MeleeWeapon || selectedDef.Category == ItemCategory.Firearm;
                 if (isWeapon)
                 {
-                    bool hasSlotWeapon = selectedDef.Category == ItemCategory.Firearm
-                        ? (raid != null && raid.HasFirearm)
-                        : (raid != null && raid.HasMeleeWeapon);
                     _btnUse.SetEnabled(true);
-                    _btnUse.text = hasSlotWeapon ? "AUSRÜSTEN / TAUSCHEN" : "AUSRÜSTEN";
+                    if (raid != null && !raid.HasSlot1Weapon)
+                    {
+                        _btnUse.text = "AUSRÜSTEN (SLOT 1)";
+                    }
+                    else if (raid != null && !raid.HasSlot2Weapon)
+                    {
+                        _btnUse.text = "AUSRÜSTEN (SLOT 2)";
+                    }
+                    else
+                    {
+                        _btnUse.text = "AUSRÜSTEN / TAUSCHEN";
+                    }
                     _btnUse.AddToClassList("inv-action-equip");
                 }
                 else
@@ -1516,9 +1625,9 @@ namespace ZSE.Game.Runtime
             RenderFirearmModdingPanel(raid, cfg, wCat, RaidModWeaponTarget.EquippedFirearm, string.Empty, weaponId, atts);
 
             if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "AKTIV AUSGERÜSTET"; _btnUse.RemoveFromClassList("inv-action-equip"); }
-            if (_btnTransfer != null) { _btnTransfer.SetEnabled(false); _btnTransfer.text = "IM WAFFEN-SLOT"; }
+            if (_btnTransfer != null) { _btnTransfer.SetEnabled(true); _btnTransfer.text = "IN RUCKSACK LEGEN"; }
             if (_btnSplit != null) { _btnSplit.SetEnabled(false); _btnSplit.text = "HALBIEREN"; }
-            if (_btnDrop != null) _btnDrop.SetEnabled(false);
+            if (_btnDrop != null) { _btnDrop.SetEnabled(true); _btnDrop.text = "ABLEGEN / DROPPEN"; }
         }
 
         private void RenderEquippedMeleeInspector(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat, int slotIndex = 0)
@@ -1563,7 +1672,7 @@ namespace ZSE.Game.Runtime
             {
                 _inspectDescription.text = def != null && !string.IsNullOrWhiteSpace(def.Description)
                     ? def.Description
-                    : string.Format(CultureInfo.InvariantCulture, "Aktive Nahkampfwaffe im Feld-Slot [{0}]. Zum Tauschen eine andere Waffe auswählen oder hierher ziehen.", slotNum);
+                    : string.Format(CultureInfo.InvariantCulture, "Aktive Nahkampfwaffe im Feld-Slot [{0}]. Ziehe sie in den Rucksack, in den anderen Slot oder klicke auf \"IN RUCKSACK LEGEN\".", slotNum);
             }
 
             WeaponStatsSnapshot meleeStats = wCat.BuildWeaponStatsSnapshot(weaponId, WeaponAttachmentFlags.None);
@@ -1576,9 +1685,9 @@ namespace ZSE.Game.Runtime
             SetVisible(_inspectEffect, !string.IsNullOrEmpty(summary));
 
             if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "AKTIV AUSGERÜSTET"; _btnUse.RemoveFromClassList("inv-action-equip"); }
-            if (_btnTransfer != null) { _btnTransfer.SetEnabled(false); _btnTransfer.text = "IM WAFFEN-SLOT"; }
+            if (_btnTransfer != null) { _btnTransfer.SetEnabled(true); _btnTransfer.text = "IN RUCKSACK LEGEN"; }
             if (_btnSplit != null) { _btnSplit.SetEnabled(false); _btnSplit.text = "HALBIEREN"; }
-            if (_btnDrop != null) _btnDrop.SetEnabled(false);
+            if (_btnDrop != null) { _btnDrop.SetEnabled(true); _btnDrop.text = "ABLEGEN / DROPPEN"; }
         }
 
         private void HideModdingSection()
@@ -2087,6 +2196,43 @@ namespace ZSE.Game.Runtime
             return WeaponCatalogConfig.Default();
         }
 
+        private void BeginEquipSlotPendingDrag(
+            int pointerId,
+            Vector2 panelPos,
+            int slotIndex,
+            VisualElement sourceSlotElement)
+        {
+            ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
+            if (raid == null)
+            {
+                return;
+            }
+
+            string weaponId = raid.GetWeaponIdInSlot(slotIndex);
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                return;
+            }
+
+            CancelActiveDrag();
+            _suppressClickInstanceId = string.Empty;
+            _suppressClickFrame = -1;
+            _suppressEquipClickSlot = -1;
+            _suppressEquipClickFrame = -1;
+            _dragPending = true;
+            _dragActive = false;
+            _dragPointerId = pointerId;
+            _dragStartPanelPos = panelPos;
+            _dragLastPanelPos = panelPos;
+            _dragSourceKind = slotIndex == 0 ? DragSourceKind.EquipSlot1 : DragSourceKind.EquipSlot2;
+            _dragSourceElement = sourceSlotElement;
+            _dragInstanceId = string.Empty;
+            _dragItemId = weaponId;
+            _dragQuantity = 1;
+            _dragSourceInSecure = false;
+            _dragAttachments = raid.IsSlotFirearm(slotIndex) ? raid.GetAttachmentsInSlot(slotIndex) : WeaponAttachmentFlags.None;
+        }
+
         private void BeginPendingDrag(
             int pointerId,
             Vector2 panelPos,
@@ -2100,12 +2246,15 @@ namespace ZSE.Game.Runtime
             CancelActiveDrag();
             _suppressClickInstanceId = string.Empty;
             _suppressClickFrame = -1;
+            _suppressEquipClickSlot = -1;
+            _suppressEquipClickFrame = -1;
             _dragPending = true;
             _dragActive = false;
             _dragPointerId = pointerId;
             _dragStartPanelPos = panelPos;
             _dragLastPanelPos = panelPos;
-            _dragSourceRow = sourceRow;
+            _dragSourceKind = sourceInSecure ? DragSourceKind.SecureItem : DragSourceKind.BackpackItem;
+            _dragSourceElement = sourceRow;
             _dragInstanceId = instanceId ?? string.Empty;
             _dragItemId = itemId ?? string.Empty;
             _dragQuantity = quantity;
@@ -2157,13 +2306,15 @@ namespace ZSE.Game.Runtime
             {
                 _dragPending = false;
                 _dragPointerId = -1;
-                _dragSourceRow = null;
+                _dragSourceKind = DragSourceKind.None;
+                _dragSourceElement = null;
                 return;
             }
 
             _dragLastPanelPos = evt.position;
             UpdateDragGhostAndDropPreview(evt.position);
-            bool splitHalf = (evt.ctrlKey || evt.shiftKey) && _dragQuantity >= 2;
+            bool splitHalf = (evt.ctrlKey || evt.shiftKey) && _dragQuantity >= 2 &&
+                             (_dragSourceKind == DragSourceKind.BackpackItem || _dragSourceKind == DragSourceKind.SecureItem);
             CommitActiveDragDrop(splitHalf);
             evt.StopPropagation();
         }
@@ -2197,24 +2348,42 @@ namespace ZSE.Game.Runtime
         {
             _dragPending = false;
             _dragActive = true;
-            _suppressClickInstanceId = _dragInstanceId;
-            _suppressClickFrame = Time.frameCount;
+
+            if (_dragSourceKind == DragSourceKind.EquipSlot1)
+            {
+                _suppressEquipClickSlot = 0;
+                _suppressEquipClickFrame = Time.frameCount;
+                _selectionKind = SelectionKind.EquippedMelee;
+                _selectedInstanceId = string.Empty;
+            }
+            else if (_dragSourceKind == DragSourceKind.EquipSlot2)
+            {
+                _suppressEquipClickSlot = 1;
+                _suppressEquipClickFrame = Time.frameCount;
+                _selectionKind = SelectionKind.EquippedFirearm;
+                _selectedInstanceId = string.Empty;
+            }
+            else
+            {
+                _suppressClickInstanceId = _dragInstanceId;
+                _suppressClickFrame = Time.frameCount;
+                _selectionKind = _dragSourceInSecure ? SelectionKind.SecureItem : SelectionKind.BackpackItem;
+                _selectedInstanceId = _dragInstanceId;
+            }
 
             if (_backdrop != null && pointerId >= 0)
             {
                 _backdrop.CapturePointer(pointerId);
             }
 
-            _selectionKind = _dragSourceInSecure ? SelectionKind.SecureItem : SelectionKind.BackpackItem;
-            _selectedInstanceId = _dragInstanceId;
             ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
             WeaponCatalogConfig wCat = ResolveWeaponCatalog();
             RenderInspector(raid, cfg, wCat);
 
-            if (_dragSourceRow != null)
+            if (_dragSourceElement != null)
             {
-                _dragSourceRow.AddToClassList("inv-list-row-dragging");
+                _dragSourceElement.AddToClassList("inv-list-row-dragging");
             }
 
             if (_dragGhost != null)
@@ -2286,19 +2455,34 @@ namespace ZSE.Game.Runtime
             }
 
             cfg.TryGetItem(_dragItemId, out ItemDefinition draggedDef);
+            bool draggingFromSlot = _dragSourceKind == DragSourceKind.EquipSlot1 || _dragSourceKind == DragSourceKind.EquipSlot2;
 
-            bool isDraggedWeapon = draggedDef != null &&
-                                   (draggedDef.Category == ItemCategory.MeleeWeapon || draggedDef.Category == ItemCategory.Firearm);
             if (_equipMeleeSlot != null && _equipMeleeSlot.worldBound.Contains(panelPos))
             {
+                if (_dragSourceKind == DragSourceKind.EquipSlot1)
+                {
+                    return;
+                }
+
                 _dragHoverTarget = DragTargetKind.EquipMeleeSlot;
+                bool isDraggedWeapon = draggingFromSlot ||
+                                       (draggedDef != null &&
+                                        (draggedDef.Category == ItemCategory.MeleeWeapon || draggedDef.Category == ItemCategory.Firearm));
                 _dragHoverValid = isDraggedWeapon;
                 return;
             }
 
             if (_equipFirearmSlot != null && _equipFirearmSlot.worldBound.Contains(panelPos))
             {
+                if (_dragSourceKind == DragSourceKind.EquipSlot2)
+                {
+                    return;
+                }
+
                 _dragHoverTarget = DragTargetKind.EquipFirearmSlot;
+                bool isDraggedWeapon = draggingFromSlot ||
+                                       (draggedDef != null &&
+                                        (draggedDef.Category == ItemCategory.MeleeWeapon || draggedDef.Category == ItemCategory.Firearm));
                 _dragHoverValid = isDraggedWeapon;
                 return;
             }
@@ -2316,7 +2500,7 @@ namespace ZSE.Game.Runtime
             if (_backpackPanel != null && _backpackPanel.worldBound.Contains(panelPos))
             {
                 _dragHoverTarget = DragTargetKind.BackpackList;
-                _dragHoverValid = _dragSourceInSecure;
+                _dragHoverValid = _dragSourceInSecure || draggingFromSlot;
             }
         }
 
@@ -2346,7 +2530,10 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (_dragHoverTarget == DragTargetKind.BackpackList && _backpackScroll != null && _dragSourceInSecure)
+            bool canHighlightBackpack = _dragSourceInSecure ||
+                                        _dragSourceKind == DragSourceKind.EquipSlot1 ||
+                                        _dragSourceKind == DragSourceKind.EquipSlot2;
+            if (_dragHoverTarget == DragTargetKind.BackpackList && _backpackScroll != null && canHighlightBackpack)
             {
                 _backpackScroll.AddToClassList(_dragHoverValid ? "inv-list-drop-valid" : "inv-list-drop-invalid");
             }
@@ -2354,6 +2541,7 @@ namespace ZSE.Game.Runtime
 
         private void CommitActiveDragDrop(bool splitHalfRequested = false)
         {
+            DragSourceKind sourceKind = _dragSourceKind;
             DragTargetKind target = _dragHoverTarget;
             bool valid = _dragHoverValid;
             string instId = _dragInstanceId;
@@ -2363,7 +2551,7 @@ namespace ZSE.Game.Runtime
 
             CancelActiveDrag();
 
-            if (!valid || string.IsNullOrEmpty(instId))
+            if (!valid || (sourceKind == DragSourceKind.BackpackItem || sourceKind == DragSourceKind.SecureItem) && string.IsNullOrEmpty(instId))
             {
                 if (!valid && target == DragTargetKind.SecureList && !srcSecure && !string.IsNullOrEmpty(draggedItemId))
                 {
@@ -2386,23 +2574,36 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            // Issue #212: Equipped Slot 1 / Slot 2 drag sources
+            if (sourceKind == DragSourceKind.EquipSlot1 || sourceKind == DragSourceKind.EquipSlot2)
+            {
+                int sourceSlotIndex = sourceKind == DragSourceKind.EquipSlot1 ? 0 : 1;
+                if ((sourceSlotIndex == 0 && target == DragTargetKind.EquipFirearmSlot) ||
+                    (sourceSlotIndex == 1 && target == DragTargetKind.EquipMeleeSlot))
+                {
+                    UiConfirmFeedbackRequested?.Invoke();
+                    SwapWeaponSlotsRequested?.Invoke();
+                    return;
+                }
+
+                if (target == DragTargetKind.BackpackList || target == DragTargetKind.SecureList)
+                {
+                    bool destSecure = target == DragTargetKind.SecureList;
+                    UiConfirmFeedbackRequested?.Invoke();
+                    UnequipWeaponSlotRequested?.Invoke(sourceSlotIndex, destSecure);
+                }
+
+                return;
+            }
+
+            // Backpack / Secure -> Weapon Slot 1 or Slot 2
             if (target == DragTargetKind.EquipMeleeSlot || target == DragTargetKind.EquipFirearmSlot)
             {
                 int targetSlotIndex = target == DragTargetKind.EquipMeleeSlot ? 0 : 1;
                 UiConfirmFeedbackRequested?.Invoke();
-                RaidGameCoordinator coord = FindAnyObjectByType<RaidGameCoordinator>();
-                if (coord != null)
+                if (EquipWeaponToSlotRequested != null)
                 {
-                    WeaponEquipSwapResult swapRes = coord.RequestEquipRaidWeaponToSlot(
-                        targetSlotIndex,
-                        instId,
-                        srcSecure,
-                        allowOverflowDrop: true);
-                    if (!string.IsNullOrEmpty(swapRes.FeedbackDe))
-                    {
-                        SetFeedback(swapRes.FeedbackDe);
-                    }
-                    Render();
+                    EquipWeaponToSlotRequested.Invoke(targetSlotIndex, instId, srcSecure);
                 }
                 else
                 {
@@ -2437,6 +2638,7 @@ namespace ZSE.Game.Runtime
             _dragPending = false;
             _dragActive = false;
             _dragPointerId = -1;
+            _dragSourceKind = DragSourceKind.None;
             _dragHoverTarget = DragTargetKind.None;
             _dragHoverValid = false;
 
@@ -2445,10 +2647,10 @@ namespace ZSE.Game.Runtime
                 _backdrop.ReleasePointer(pointerIdToRelease);
             }
 
-            if (_dragSourceRow != null)
+            if (_dragSourceElement != null)
             {
-                _dragSourceRow.RemoveFromClassList("inv-list-row-dragging");
-                _dragSourceRow = null;
+                _dragSourceElement.RemoveFromClassList("inv-list-row-dragging");
+                _dragSourceElement = null;
             }
 
             SetVisible(_dragGhost, false);

@@ -860,6 +860,29 @@ namespace ZSE.Game.Runtime
             _hasPendingClientFireMode = false;
             _adsBlend01 = 0f;
             _isAdsActive = false;
+            _adsToggleActive = false;
+            SyncWeaponVisuals();
+        }
+
+        /// <summary>
+        /// Issue #212: Swaps or moves Slot 1 and Slot 2 weapons on the live combat state and syncs visuals cleanly.
+        /// </summary>
+        public void SwapWeaponSlots(ActiveRaidLoadout loadout, bool followActiveWeapon = true)
+        {
+            EnsureInitialized();
+            if (loadout == null)
+            {
+                return;
+            }
+
+            _combatState.SwapWeaponSlots(loadout, _weaponCatalog, followActiveWeapon);
+            _weaponMotionState.Reset();
+            _clientBurstShotsRemaining = 0;
+            _clientAutoFireCooldown = 0f;
+            _hasPendingClientFireMode = false;
+            _adsBlend01 = 0f;
+            _isAdsActive = false;
+            _adsToggleActive = false;
             SyncWeaponVisuals();
         }
 
