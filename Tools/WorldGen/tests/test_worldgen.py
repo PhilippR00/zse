@@ -385,6 +385,7 @@ class TestWorldGenPipeline(unittest.TestCase):
                 "export_prop",
                 "_export_prop",
                 "_ground_and_export",
+                "_ground_center_and_export",
                 "_build_bed_common",
                 "export_furniture",
                 "build_traffic_sign",
@@ -790,6 +791,18 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Prop_CampfireRing_V5.fbx",
         }
         self.assertEqual(script_exports.get("build_nature_and_parks_v5.py"), expected_v5_nature_parks)
+
+        expected_v5_poi_specials = {
+            "Prop_ChurchPew_V5.fbx",
+            "Prop_ChurchAltarLectern_V5.fbx",
+            "Prop_ControlConsole_V5.fbx",
+            "Prop_ServerSwitchgearRack_V5.fbx",
+            "Prop_TavernBarCounter_V5.fbx",
+            "Prop_DeliBakeryDisplay_V5.fbx",
+            "Prop_GreenhousePlantTable_V5.fbx",
+            "Prop_IndustrialValveManifold_V5.fbx",
+        }
+        self.assertEqual(script_exports.get("build_poi_specials_v5.py"), expected_v5_poi_specials)
 
     def test_weapon_pipeline_v2_manifest_and_visuals_parity(self):
         """Verifies weapon_pipeline_manifest.json <-> weapons.json <-> weapon_visuals.json parity."""
