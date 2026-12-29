@@ -530,6 +530,10 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void PlayableMap_InteriorWalls_CleanSeamlessTexturesAndNormalizedUVs_Issue203() =>
                 RunInteriorWalls_CleanSeamlessTexturesAndNormalizedUVs_Issue203(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_V5WorldDressing_DensityColliderHygieneAndVramAudit() =>
+                RunV5WorldDressing_DensityColliderHygieneAndVramAudit(Spec.ScenePath);
         private static readonly string[] KnownV4VehicleNames =
         {
             "Prop_Veh_Hatchback_V3_Ajar",
@@ -8984,6 +8988,132 @@ namespace ZSE.Tests.EditMode
             }
             Assert.That(checkedWalls, Is.GreaterThan(0), $"{scenePath} Issue #203: Expected >0 interior wall submeshes checked.");
             Assert.That(violations, Is.Empty, $"{scenePath} Issue #203 interior wall quality violations:\n" + string.Join("\n", violations));
+        }
+
+        private static readonly string[] V5NonBlockingPrefabTokens =
+        {
+            "Prop_Rug_V5",
+            "Prop_Radiator_V5",
+            "Prop_WallFramesMirror_V5",
+            "Prop_WindowCurtain_V5",
+            "Prop_TippedChair_V5",
+            "Prop_KiddiePoolToys_V5",
+            "Prop_GardenPlanterCluster_V5",
+            "Prop_TrafficConesCluster_V5",
+            "Prop_TrashBagPile_V5",
+            "Prop_CampfireRing_V5",
+        };
+
+        private void RunV5WorldDressing_DensityColliderHygieneAndVramAudit(string scenePath)
+        {
+            EnsureSceneOpen(scenePath);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            int interiorSolid = 0;
+            int interiorClutter = 0;
+            int courtyardProps = 0;
+            int meadowProps = 0;
+            int streetProps = 0;
+            int parcelProps = 0;
+            int v5Total = 0;
+            int sectorAccentCount = 0;
+
+            string mapFile = Path.GetFileNameWithoutExtension(scenePath);
+            string expectedSectorPrefix =
+                mapFile.StartsWith("Map02", StringComparison.OrdinalIgnoreCase) ? "Prop_S02_" :
+                mapFile.StartsWith("Map03", StringComparison.OrdinalIgnoreCase) ? "Prop_S03_" :
+                mapFile.StartsWith("Map04", StringComparison.OrdinalIgnoreCase) ? "Prop_S04_" :
+                mapFile.StartsWith("Map05", StringComparison.OrdinalIgnoreCase) ? "Prop_S05_" :
+                mapFile.StartsWith("Map06", StringComparison.OrdinalIgnoreCase) ? "Prop_S06_" :
+                string.Empty;
+
+            var colliderViolations = new List<string>();
+            var texSet = new HashSet<Texture>();
+
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                foreach (Renderer rend in root.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (rend == null || rend.sharedMaterials == null) continue;
+                    foreach (Material m in rend.sharedMaterials)
+                    {
+                        if (m == null) continue;
+                        foreach (int propId in m.GetTexturePropertyNameIDs())
+                        {
+                            Texture t = m.GetTexture(propId);
+                            if (t != null) texSet.Add(t);
+                        }
+                    }
+                }
+
+                foreach (Transform tr in root.GetComponentsInChildren<Transform>(true))
+                {
+                    string n = tr.name;
+                    if (n == "InteriorProps") interiorSolid += tr.childCount;
+                    else if (n == "InteriorClutter")
+                    {
+                        interiorClutter += tr.childCount;
+                        foreach (Transform cl in tr)
+                        {
+                            if (cl.GetComponentsInChildren<Collider>(true).Any(c => c != null && c.enabled && !c.isTrigger))
+                                colliderViolations.Add($"InteriorClutter blocking collider on {cl.name}");
+                        }
+                    }
+                    else if (n == "CourtyardDressing") courtyardProps += tr.childCount;
+                    else if (n == "MeadowsAndParks") meadowProps += tr.childCount;
+                    else if (n == "StreetsAndVehicles") streetProps += tr.childCount;
+                    else if (n == "ParcelsAndGardens") parcelProps += tr.childCount;
+
+                    UnityEngine.Object src = PrefabUtility.GetCorrespondingObjectFromSource(tr.gameObject);
+                    if (src != null && tr.parent != null && PrefabUtility.GetCorrespondingObjectFromSource(tr.parent.gameObject) == null)
+                    {
+                        string srcName = src.name ?? string.Empty;
+                        if (srcName.EndsWith("_V5", StringComparison.OrdinalIgnoreCase))
+                        {
+                            v5Total++;
+                            if (!string.IsNullOrEmpty(expectedSectorPrefix) &&
+                                srcName.StartsWith(expectedSectorPrefix, StringComparison.OrdinalIgnoreCase))
+                            {
+                                sectorAccentCount++;
+                            }
+
+                            for (int ni = 0; ni < V5NonBlockingPrefabTokens.Length; ni++)
+                            {
+                                if (string.Equals(srcName, V5NonBlockingPrefabTokens[ni], StringComparison.OrdinalIgnoreCase))
+                                {
+                                    if (tr.GetComponentsInChildren<Collider>(true).Any(c => c != null && c.enabled && !c.isTrigger))
+                                        colliderViolations.Add($"V5 non-blocking prop '{tr.name}' ({srcName}) must have 0 solid colliders.");
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            long totalTexBytes = 0;
+            foreach (Texture t in texSet)
+            {
+                totalTexBytes += UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(t);
+            }
+            double editorTexMb = totalTexBytes / (1024.0 * 1024.0);
+            double estGpuVramMb = editorTexMb * 0.50;
+
+            Assert.That(interiorSolid, Is.GreaterThanOrEqualTo(350), $"{scenePath}: Expected >= 350 solid interior props after V5 overhaul (got {interiorSolid}).");
+            Assert.That(interiorClutter, Is.GreaterThanOrEqualTo(750), $"{scenePath}: Expected >= 750 non-blocking interior detail/clutter props (got {interiorClutter}).");
+            Assert.That(courtyardProps, Is.GreaterThanOrEqualTo(30), $"{scenePath}: Expected >= 30 CourtyardDressing props across pavedZones (got {courtyardProps}).");
+            Assert.That(meadowProps, Is.GreaterThanOrEqualTo(40), $"{scenePath}: Expected >= 40 MeadowsAndParks props (got {meadowProps}).");
+            Assert.That(streetProps, Is.GreaterThanOrEqualTo(90), $"{scenePath}: Expected >= 90 StreetsAndVehicles props (got {streetProps}).");
+            Assert.That(parcelProps, Is.GreaterThanOrEqualTo(150), $"{scenePath}: Expected >= 150 ParcelsAndGardens props (got {parcelProps}).");
+            Assert.That(v5Total, Is.GreaterThanOrEqualTo(600), $"{scenePath}: Expected >= 600 V5 world-dressing props placed (got {v5Total}).");
+            if (!string.IsNullOrEmpty(expectedSectorPrefix))
+            {
+                Assert.That(sectorAccentCount, Is.GreaterThanOrEqualTo(6), $"{scenePath}: Expected >= 6 sector accent props '{expectedSectorPrefix}*' (got {sectorAccentCount}).");
+            }
+            Assert.That(colliderViolations, Is.Empty, $"{scenePath}: V5 non-blocking collider violations:\n" + string.Join("\n", colliderViolations));
+            Assert.That(editorTexMb, Is.LessThanOrEqualTo(1100.0), $"{scenePath}: Editor texture memory {editorTexMb:F1} MB exceeds 1100 MB V5 guardrail.");
+            Assert.That(estGpuVramMb, Is.LessThanOrEqualTo(550.0), $"{scenePath}: Estimated GPU VRAM {estGpuVramMb:F1} MB exceeds 550 MB V5 guardrail.");
         }
         }
     }

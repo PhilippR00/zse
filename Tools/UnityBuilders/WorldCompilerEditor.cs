@@ -8373,18 +8373,48 @@ public static class WorldCompilerEditor
                     return new[] { $"{PropRoot}/Prop_BathroomVanity_V4.fbx", $"{PropV5IntRoot}/Prop_Toilet_V5.fbx", $"{PropV5IntRoot}/Prop_BathtubShower_V5.fbx", $"{PropV5IntRoot}/Prop_WashingMachine_V5.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
                 return new[] { $"{PropRoot}/Prop_BathroomVanity_V4.fbx", $"{PropV5IntRoot}/Prop_Toilet_V5.fbx", $"{PropV5IntRoot}/Prop_WashingMachine_V5.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
             }
+            if (rt.Contains("church_nave") || rt.Contains("church_gallery"))
+                return new[] { $"{PropV5IntRoot}/Prop_ChurchPew_V5.fbx", $"{PropV5IntRoot}/Prop_ChurchAltarLectern_V5.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropV5IntRoot}/Prop_FloorLamp_V5.fbx" };
+            if (rt.Contains("sacristy"))
+                return new[] { $"{PropV5IntRoot}/Prop_ChurchAltarLectern_V5.fbx", $"{PropRoot}/Prop_Wardrobe_V4.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropRoot}/Prop_OfficeDesk.fbx" };
+            if (rt.Contains("tavern"))
+                return new[] { $"{PropV5IntRoot}/Prop_TavernBarCounter_V5.fbx", $"{PropRoot}/Prop_DiningTableSet_V4.fbx", $"{PropV5IntRoot}/Prop_Fridge_V5.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx" };
+            if (rt.Contains("bakery") || rt.Contains("cold_meat"))
+                return new[] { $"{PropV5IntRoot}/Prop_DeliBakeryDisplay_V5.fbx", $"{PropRoot}/Prop_KitchenCounter_V3.fbx", $"{PropV5IntRoot}/Prop_Fridge_V5.fbx", $"{PropV5IntRoot}/Prop_ShopCheckout_V5.fbx" };
+            if (rt.Contains("greenhouse"))
+                return new[] { $"{PropV5IntRoot}/Prop_GreenhousePlantTable_V5.fbx", $"{V2ModelRoot}/Prop_RaisedGardenBed.fbx", $"{PropRoot}/Prop_StorageRack.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
+            if (rt.Contains("control_room") || rt.Contains("safety_control") || rt.Contains("sluice_control") || rt.Contains("signal_deck") || rt.Contains("radio_room") || rt.Contains("observation_deck") || rt.Contains("crane_gallery"))
+                return new[] { $"{PropV5IntRoot}/Prop_ControlConsole_V5.fbx", $"{PropV5IntRoot}/Prop_ServerSwitchgearRack_V5.fbx", $"{PropV5IntRoot}/Prop_OfficeChairMonitor_V5.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
+            if (rt.Contains("switchgear") || rt.Contains("hv_transformer") || rt.Contains("server_room") || rt.Contains("relay_room") || rt.Contains("generator_hall") || rt.Contains("electrical"))
+                return new[] { $"{PropV5IntRoot}/Prop_ServerSwitchgearRack_V5.fbx", $"{PropV5IntRoot}/Prop_ControlConsole_V5.fbx", $"{PropV5IntRoot}/Prop_ToolCartCompressor_V5.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_StorageRack.fbx" };
+            if (rt.Contains("pump_hall") || rt.Contains("tank_pump") || rt.Contains("boiler_hall") || rt.Contains("reactor_hall") || rt.Contains("cooling_plant") || rt.Contains("pipe_gallery") || rt.Contains("sludge_bay") || rt.Contains("catwalk_gallery"))
+                return new[] { $"{PropV5IntRoot}/Prop_IndustrialValveManifold_V5.fbx", $"{PropV5IntRoot}/Prop_ServerSwitchgearRack_V5.fbx", $"{PropV5IntRoot}/Prop_ToolCartCompressor_V5.fbx", $"{PropRoot}/Prop_Workbench_V3.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx" };
+            if (rt.Contains("biohazard_airlock") || rt.Contains("cleanroom_airlock") || rt.Contains("decon_airlock") || rt.Contains("serum_vault") || rt.Contains("apothecary_vault"))
+                return new[] { $"{PropV5SectorRoot}/Prop_S04_MedCartIvCluster_V5.fbx", $"{PropV5SectorRoot}/Prop_S04_OxygenRack_V5.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
+            if (rt.Contains("security_airlock") || rt.Contains("gatehouse_security") || rt.Contains("ammo_bunker") || rt.Contains("bunker_hall"))
+                return new[] { $"{PropV5IntRoot}/Prop_ControlConsole_V5.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_OfficeDesk.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
+            if (rt.Contains("freight_bay") || rt.Contains("loading_dock") || rt.Contains("logistics_hall") || rt.Contains("rail_loading_hall") || rt.Contains("hazmat_hall") || rt.Contains("mail_sorting"))
+                return new[] { $"{PropV5StreetRoot}/Prop_MeshCageBox_V5.fbx", $"{PropV5StreetRoot}/Prop_PalletJack_V5.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_StorageRack.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
+            if (rt.Contains("fire_truck_bay") || rt.Contains("ambulance_bay") || rt.Contains("loco_pit_bay") || rt.Contains("boathouse_bay") || rt.Contains("tool_cage") || rt.Contains("battery_tools"))
+                return new[] { $"{PropV5IntRoot}/Prop_ToolCartCompressor_V5.fbx", $"{PropRoot}/Prop_Workbench_V3.fbx", $"{PropV5IntRoot}/Prop_IndustrialValveManifold_V5.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_StorageRack.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx" };
+            if (rt.Contains("break_room"))
+            {
+                if (roomCellCount < 6)
+                    return new[] { $"{PropV5IntRoot}/Prop_Fridge_V5.fbx", $"{PropRoot}/Prop_KitchenCounter_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx" };
+                return new[] { $"{PropRoot}/Prop_DiningTableSet_V4.fbx", $"{PropV5IntRoot}/Prop_Fridge_V5.fbx", $"{PropRoot}/Prop_KitchenCounter_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx" };
+            }
             if (rt.Contains("gym_locker"))
                 return new[] { $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{V2ModelRoot}/Prop_ParkBench.fbx" };
-            if (rt.Contains("gym_foyer"))
-                return new[] { $"{PropRoot}/Prop_OfficeDesk.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
-            if (rt.Contains("operating") || rt.Contains("surgery") || rt.Contains("op_") || rt.Contains("shock") || rt.Contains("autopsy"))
-                return new[] { $"{PropRoot}/Prop_OperatingTable_V4.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
+            if (rt.Contains("gym_foyer") || rt.Contains("arcade_porch"))
+                return new[] { $"{PropRoot}/Prop_OfficeDesk.fbx", $"{V2ModelRoot}/Prop_ParkBench.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
+            if (rt.Contains("operating") || rt.Contains("surgery") || rt.Contains("op_") || rt.Contains("emergency_op") || rt.Contains("shock") || rt.Contains("autopsy"))
+                return new[] { $"{PropRoot}/Prop_OperatingTable_V4.fbx", $"{PropV5SectorRoot}/Prop_S04_MedCartIvCluster_V5.fbx", $"{PropV5SectorRoot}/Prop_S04_OxygenRack_V5.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx" };
             if (rt.Contains("lab") || rt.Contains("pathology") || rt.Contains("steril") || rt.Contains("morgue"))
-                return new[] { $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
-            if (rt.Contains("ward") || rt.Contains("patient") || rt.Contains("icu"))
-                return new[] { $"{PropRoot}/Prop_HospitalBed_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx" };
+                return new[] { $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropV5SectorRoot}/Prop_S04_MedCartIvCluster_V5.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
+            if (rt.Contains("ward") || rt.Contains("patient") || rt.Contains("icu") || rt.Contains("field_hospital"))
+                return new[] { $"{PropRoot}/Prop_HospitalBed_V4.fbx", $"{PropV5SectorRoot}/Prop_S04_MedCartIvCluster_V5.fbx", $"{PropV5SectorRoot}/Prop_S04_OxygenRack_V5.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
             if (rt.Contains("er_") || rt.Contains("triage") || rt.Contains("exam") || rt.Contains("clinic") || rt.Contains("isolation") || rt.Contains("xray"))
-                return new[] { $"{PropRoot}/Prop_ExamTable_V4.fbx", $"{PropRoot}/Prop_HospitalBed_V4.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
+                return new[] { $"{PropRoot}/Prop_ExamTable_V4.fbx", $"{PropV5SectorRoot}/Prop_S04_MedCartIvCluster_V5.fbx", $"{PropRoot}/Prop_HospitalBed_V4.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx" };
             if (rt.Contains("pharmacy") || rt.Contains("med"))
                 return new[] { $"{PropRoot}/Prop_PharmacyCounter_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx" };
             if (rt.Contains("bedroom") || rt.Contains("child_bedroom") || rt.Contains("apartment_bed"))
@@ -8402,13 +8432,13 @@ public static class WorldCompilerEditor
                     return new[] { $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx", $"{PropV5IntRoot}/Prop_TvSideboard_V5.fbx", $"{PropV5IntRoot}/Prop_FloorLamp_V5.fbx", $"{PropRoot}/Prop_Wardrobe_V4.fbx" };
                 return new[] { $"{PropRoot}/Prop_SofaTable_V3.fbx", $"{PropV5IntRoot}/Prop_TvSideboard_V5.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx", $"{PropV5IntRoot}/Prop_FloorLamp_V5.fbx", $"{PropRoot}/Prop_DiningTableSet_V4.fbx", $"{PropRoot}/Prop_Wardrobe_V4.fbx" };
             }
-            if (rt.Contains("workshop") || rt.Contains("garage") || rt.Contains("hardware") || rt.Contains("garden_shed"))
+            if (rt.Contains("workshop") || rt.Contains("garage") || rt.Contains("hardware") || rt.Contains("garden_shed") || rt.Contains("woodshop"))
                 return new[] { $"{PropRoot}/Prop_Workbench_V3.fbx", $"{PropV5IntRoot}/Prop_ToolCartCompressor_V5.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_StorageRack.fbx" };
-            if (rt.Contains("storage") || rt.Contains("stock") || rt.Contains("parts") || rt.Contains("armory") || rt.Contains("electrical") || rt.Contains("pantry") || rt.Contains("alcove"))
+            if (rt.Contains("storage") || rt.Contains("stock") || rt.Contains("parts") || rt.Contains("armory") || rt.Contains("pantry") || rt.Contains("alcove"))
                 return new[] { $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
-            if (rt.Contains("market") || rt.Contains("bakery") || rt.Contains("shop") || rt.Contains("counter") || rt.Contains("post"))
+            if (rt.Contains("market") || rt.Contains("shop") || rt.Contains("counter") || rt.Contains("post"))
                 return new[] { $"{PropV5IntRoot}/Prop_ShopCheckout_V5.fbx", $"{PropRoot}/Prop_PharmacyCounter_V4.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx" };
-            if (rt.Contains("office") || rt.Contains("study") || rt.Contains("guard") || rt.Contains("reception") || rt.Contains("civic") || rt.Contains("council"))
+            if (rt.Contains("office") || rt.Contains("study") || rt.Contains("guard") || rt.Contains("reception") || rt.Contains("civic") || rt.Contains("council") || rt.Contains("secretariat"))
                 return new[] { $"{PropRoot}/Prop_OfficeDesk.fbx", $"{PropV5IntRoot}/Prop_OfficeChairMonitor_V5.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropV5IntRoot}/Prop_FloorLamp_V5.fbx" };
         }
         if (rt.Contains("clinic") || rt.Contains("triage"))
@@ -9273,10 +9303,16 @@ public static class WorldCompilerEditor
             }
             if (forbidOtherPolys != null && forbidOtherPolys.Count > 0)
             {
+                bool SamePoly(Vector2[] a, Vector2[] b)
+                {
+                    if (ReferenceEquals(a, b)) return true;
+                    if (a == null || b == null || a.Length != b.Length || a.Length == 0) return false;
+                    return (a[0] - b[0]).sqrMagnitude < 1e-4f && (a[a.Length - 1] - b[b.Length - 1]).sqrMagnitude < 1e-4f;
+                }
                 for (int pi = 0; pi < forbidOtherPolys.Count; pi++)
                 {
                     Vector2[] other = forbidOtherPolys[pi];
-                    if (other == null || ReferenceEquals(other, forbidSelfRef)) continue;
+                    if (other == null || SamePoly(other, forbidSelfRef)) continue;
                     if (IsPointInPolygon2D(pos2, other)) return false;
                     for (int ci = 0; ci < 4; ci++)
                     {
@@ -9622,45 +9658,52 @@ public static class WorldCompilerEditor
                         }
                     }
 
-                    // Outer-band Sidewalk Micro-Detail (skip on highway without sidewalks!)
-                    Vector2 detailPt = a + dir * (d + 11f) - perp * (side * outerBandOffset);
-                    if (!isHighway && IsClearOfDriveways(detailPt.x, detailPt.y, 1.6f) && IsClearOfWalkways(detailPt.x, detailPt.y, 1.2f)
-                        && !IsNearOtherRoadIntersection(detailPt, ri, 6.5f)
-                        && IsClearOfPoisOnly(detailPt.x, detailPt.y, poiRects, 2.5f) && IsClearOfSpecialZones(detailPt.x, detailPt.y, 2f))
+                    // Outer-band Sidewalk Micro-Detail on BOTH sides (skip on highway without sidewalks!)
+                    float[] detailOffsets = isMain ? new[] { 11f, 23f } : new[] { 11f };
+                    for (int dio = 0; dio < detailOffsets.Length; dio++)
                     {
-                        double dRoll = rng.NextDouble();
-                        string propPrefix = "StreetProp";
-                        string propPath;
-                        bool addCol = false;
-                        bool markNW = false;
-                        if (dRoll < 0.16) { propPath = $"{V2ModelRoot}/Prop_ParkBench.fbx"; }
-                        else if (dRoll < 0.30) { propPath = $"{V3StreetRoot}/Prop_Mailbox_V3.fbx"; propPrefix = "Mailbox"; }
-                        else if (dRoll < 0.42) { propPath = $"{V2ModelRoot}/Prop_UtilityBox_DE.fbx"; }
-                        else if (dRoll < 0.52) { propPath = $"{V2ModelRoot}/Prop_PlanterBox.fbx"; }
-                        else if (dRoll < 0.68) { propPath = $"{PropV5StreetRoot}/Prop_StreetTrashCan_V5.fbx"; propPrefix = "StreetDetail_TrashCan"; addCol = true; markNW = true; }
-                        else if (dRoll < 0.78) { propPath = $"{PropV5StreetRoot}/Prop_FireHydrant_DE_V5.fbx"; propPrefix = "StreetDetail_Hydrant"; addCol = true; markNW = true; }
-                        else if (dRoll < 0.87) { propPath = $"{PropV5StreetRoot}/Prop_GritBin_V5.fbx"; propPrefix = "StreetDetail_GritBin"; addCol = true; markNW = true; }
-                        else if (dRoll < 0.94) { propPath = $"{V3StreetRoot}/Prop_BikeRack_V3.fbx"; propPrefix = "BikeRack"; }
-                        else { propPath = $"{PropV5StreetRoot}/Prop_TrashBagPile_V5.fbx"; propPrefix = "StreetDetail_TrashBags"; }
-
-                        float detailYaw = angleDeg + (side > 0 ? -90f : 90f);
-                        bool spawnedDetail = TrySpawnGroundedPropEx(
-                            streetNode, propPrefix, detailPt, detailYaw, propPath,
-                            PlacementCategory.StreetProp,
-                            addCol, markNW, false,
-                            0.45f, 0.02f, isMain ? 2.95f : 2.35f);
-
-                        if (spawnedDetail && propPrefix == "BikeRack" && rng.NextDouble() < 0.65)
+                        float dSide = (dio == 0) ? side : -side;
+                        float dAlong = d + detailOffsets[dio];
+                        if (dAlong >= len - 8f) continue;
+                        Vector2 detailPt = a + dir * dAlong - perp * (dSide * outerBandOffset);
+                        if (!isHighway && IsClearOfDriveways(detailPt.x, detailPt.y, 1.5f) && IsClearOfWalkways(detailPt.x, detailPt.y, 1.1f)
+                            && !IsNearOtherRoadIntersection(detailPt, ri, 5.8f)
+                            && IsClearOfPoisOnly(detailPt.x, detailPt.y, poiRects, 2.2f) && IsClearOfSpecialZones(detailPt.x, detailPt.y, 1.8f))
                         {
-                            Vector2 bikePt = detailPt + dir * 1.35f;
-                            if (IsClearOfDriveways(bikePt.x, bikePt.y, 1.4f) && IsClearOfWalkways(bikePt.x, bikePt.y, 1.1f))
+                            double dRoll = rng.NextDouble();
+                            string propPrefix = "StreetProp";
+                            string propPath;
+                            bool addCol = false;
+                            bool markNW = false;
+                            if (dRoll < 0.14) { propPath = $"{V2ModelRoot}/Prop_ParkBench.fbx"; }
+                            else if (dRoll < 0.25) { propPath = $"{V3StreetRoot}/Prop_Mailbox_V3.fbx"; propPrefix = "Mailbox"; }
+                            else if (dRoll < 0.35) { propPath = $"{V2ModelRoot}/Prop_UtilityBox_DE.fbx"; }
+                            else if (dRoll < 0.44) { propPath = $"{V2ModelRoot}/Prop_PlanterBox.fbx"; }
+                            else if (dRoll < 0.62) { propPath = $"{PropV5StreetRoot}/Prop_StreetTrashCan_V5.fbx"; propPrefix = "StreetDetail_TrashCan"; addCol = true; markNW = true; }
+                            else if (dRoll < 0.74) { propPath = $"{PropV5StreetRoot}/Prop_FireHydrant_DE_V5.fbx"; propPrefix = "StreetDetail_Hydrant"; addCol = true; markNW = true; }
+                            else if (dRoll < 0.84) { propPath = $"{PropV5StreetRoot}/Prop_GritBin_V5.fbx"; propPrefix = "StreetDetail_GritBin"; addCol = true; markNW = true; }
+                            else if (dRoll < 0.92) { propPath = $"{V3StreetRoot}/Prop_BikeRack_V3.fbx"; propPrefix = "BikeRack"; }
+                            else { propPath = $"{PropV5StreetRoot}/Prop_TrashBagPile_V5.fbx"; propPrefix = "StreetDetail_TrashBags"; }
+
+                            float detailYaw = angleDeg + (dSide > 0 ? -90f : 90f);
+                            bool spawnedDetail = TrySpawnGroundedPropEx(
+                                streetNode, propPrefix, detailPt, detailYaw, propPath,
+                                PlacementCategory.StreetProp,
+                                addCol, markNW, false,
+                                0.45f, 0.02f, isMain ? 2.85f : 2.25f);
+
+                            if (spawnedDetail && propPrefix == "BikeRack" && rng.NextDouble() < 0.72)
                             {
-                                TrySpawnGroundedPropEx(
-                                    streetNode, "StreetDetail_Bike", bikePt, detailYaw + (float)(rng.NextDouble() * 26.0 - 13.0),
-                                    $"{PropV5GardenRoot}/Prop_BicycleAbandoned_V5.fbx",
-                                    PlacementCategory.StreetProp,
-                                    true, true, false,
-                                    0.45f, 0.01f, isMain ? 2.95f : 2.35f);
+                                Vector2 bikePt = detailPt + dir * 1.35f;
+                                if (IsClearOfDriveways(bikePt.x, bikePt.y, 1.4f) && IsClearOfWalkways(bikePt.x, bikePt.y, 1.1f))
+                                {
+                                    TrySpawnGroundedPropEx(
+                                        streetNode, "StreetDetail_Bike", bikePt, detailYaw + (float)(rng.NextDouble() * 26.0 - 13.0),
+                                        $"{PropV5GardenRoot}/Prop_BicycleAbandoned_V5.fbx",
+                                        PlacementCategory.StreetProp,
+                                        true, true, false,
+                                        0.45f, 0.01f, isMain ? 2.85f : 2.25f);
+                                }
                             }
                         }
                     }
@@ -9789,9 +9832,9 @@ public static class WorldCompilerEditor
             {
                 if (litfassPlaced >= 4 && parcelPlaced >= 3 && glassPlaced >= 4 && workZonesPlaced >= 4) break;
                 var sc = streetAnchorCands[ci];
-                if (!IsFarFromUsedMajor(sc.pt, 28f)) continue;
+                if (!IsFarFromUsedMajor(sc.pt, 20f)) continue;
 
-                if (litfassPlaced < 4 && sc.isMainRoad)
+                if (litfassPlaced < 5 && sc.isMainRoad)
                 {
                     if (TrySpawnGroundedPropEx(streetNode, "StreetMajor_Litfass", sc.pt, sc.yaw, $"{PropV5StreetRoot}/Prop_LitfassColumn_V5.fbx",
                         PlacementCategory.StructureProp, true, true, false, 0.50f, 0.02f, sc.minPad))
@@ -9831,7 +9874,7 @@ public static class WorldCompilerEditor
                             PlacementCategory.StreetProp, false, false, false, 0.50f, 0.01f, sc.minPad);
                         string workAux = (workZonesPlaced % 2 == 0) ? $"{PropV5StreetRoot}/Prop_CableSpool_V5.fbx" : $"{V3StreetRoot}/Prop_WarningBarrier_V3.fbx";
                         bool auxSolid = workZonesPlaced % 2 == 0;
-                        TrySpawnGroundedPropEx(streetNode, auxSolid ? "StreetMajor_CableSpool" : "StreetDetail_WarnBarrier", sc.pt - sideTan * 2.15f, sc.yaw - 18f, workAux,
+                        TrySpawnGroundedPropEx(streetNode, auxSolid ? "StreetMajor_WireSpool" : "StreetDetail_WarnBarrier", sc.pt - sideTan * 2.15f, sc.yaw - 18f, workAux,
                             auxSolid ? PlacementCategory.StructureProp : PlacementCategory.StreetProp, auxSolid, auxSolid, false, 0.55f, 0.01f, sc.minPad);
                         usedMajorStreetPts.Add(sc.pt);
                         workZonesPlaced++;
@@ -11108,10 +11151,14 @@ public static class WorldCompilerEditor
                     for (int di = 0; di < exteriorDoors.Count; di++)
                         if (Vector2.Distance(p, exteriorDoors[di]) < doorMinDist) return false;
                 }
+                for (int gi = 0; gi < allParcelGates.Count; gi++)
+                {
+                    if (Vector2.Distance(p, allParcelGates[gi].pos) < 3.4f) return false;
+                }
                 if (gatePt.HasValue)
                 {
-                    if (Vector2.Distance(p, gatePt.Value) < 2.4f) return false;
-                    if (gatePathTarget.HasValue && DistToSegment2D(p, gatePt.Value, gatePathTarget.Value) < 1.55f) return false;
+                    if (Vector2.Distance(p, gatePt.Value) < 3.4f) return false;
+                    if (gatePathTarget.HasValue && DistToSegment2D(p, gatePt.Value, gatePathTarget.Value) < 1.75f) return false;
                 }
                 return true;
             }
@@ -11144,10 +11191,11 @@ public static class WorldCompilerEditor
                 ? Mathf.Atan2((ownDw.Value.b - ownDw.Value.a).x, (ownDw.Value.b - ownDw.Value.a).y) * Mathf.Rad2Deg
                 : (bi % 4) * 90f;
 
+            var placedGardenPts = new List<Vector2>();
             bool TryPlaceGardenItem(string namePrefix, string fbx, PlacementCategory cat, bool isMajor, bool addCol, bool markNW, bool preferFront = false, float extraDoorDist = 0f, float yawOverride = float.NaN)
             {
-                float edgeM = isMajor ? 0.85f : 0.55f;
-                float doorMin = Mathf.Max(isMajor ? 3.2f : 2.25f, extraDoorDist);
+                float edgeM = isMajor ? 0.55f : 0.35f;
+                float doorMin = Mathf.Max(isMajor ? 2.5f : 2.0f, extraDoorDist);
                 int start = preferFront ? gardenSlots.Count - 1 : 0;
                 int end = preferFront ? -1 : gardenSlots.Count;
                 int stepDir = preferFront ? -1 : 1;
@@ -11155,10 +11203,16 @@ public static class WorldCompilerEditor
                 {
                     Vector2 sp = gardenSlots[si];
                     if (!IsGardenSpotSafe(sp, edgeM, doorMin)) continue;
+                    bool tooClose = false;
+                    float minSpSq = isMajor ? (2.1f * 2.1f) : (1.5f * 1.5f);
+                    for (int pi = 0; pi < placedGardenPts.Count; pi++)
+                        if ((sp - placedGardenPts[pi]).sqrMagnitude < minSpSq) { tooClose = true; break; }
+                    if (tooClose) continue;
                     float yaw = float.IsNaN(yawOverride) ? (baseYaw + (gRng.Next(4) * 90f) + (float)(gRng.NextDouble() * 14.0 - 7.0)) : yawOverride;
-                    if (trySpawnGroundedPropEx(parcelsNode, namePrefix, sp, yaw, fbx, cat, addCol, markNW, false, 0.72f, 0.02f, 2.5f, parcelGroup, poly, edgeM, allLotPolys, poly))
+                    if (trySpawnGroundedPropEx(parcelsNode, namePrefix, sp, yaw, fbx, cat, addCol, markNW, false, 0.78f, 0.02f, 2.2f, parcelGroup, poly, edgeM, allLotPolys, poly))
                     {
                         placed++;
+                        placedGardenPts.Add(sp);
                         gardenSlots.RemoveAt(si);
                         return true;
                     }
@@ -11192,7 +11246,7 @@ public static class WorldCompilerEditor
                 TryPlaceGardenItem("GardenMajor_RaisedBed", $"{V2ModelRoot}/Prop_RaisedGardenBed.fbx", PlacementCategory.StructureProp, true, true, true);
                 TryPlaceGardenItem("GardenMajor_Woodpile", $"{V2ModelRoot}/Prop_Woodpile.fbx", PlacementCategory.StructureProp, true, true, true);
                 TryPlaceGardenItem("GardenDetail_RainBarrel", $"{PropV5GardenRoot}/Prop_RainBarrel_V5.fbx", PlacementCategory.StreetProp, false, true, true, preferFront: true);
-                TryPlaceGardenItem("GardenDetail_Composter", $"{PropV5GardenRoot}/Prop_ComposterBin_V5.fbx", PlacementCategory.StreetProp, false, true, true);
+                TryPlaceGardenItem("GardenDetail_CompostBin", $"{PropV5GardenRoot}/Prop_ComposterBin_V5.fbx", PlacementCategory.StreetProp, false, true, true);
                 TryPlaceGardenItem("GardenDetail_Wheelbarrow", $"{PropV5GardenRoot}/Prop_WheelbarrowMower_V5.fbx", PlacementCategory.StreetProp, false, true, true);
             }
             else if (template == 2)
@@ -12235,7 +12289,7 @@ public static class WorldCompilerEditor
     {
         if (pavedZonesJson == null || pavedZonesJson.Count == 0) return 0;
         int placed = 0;
-        var rng = new System.Random(seed ^ 0xC097DA7D);
+        var rng = new System.Random(seed ^ 0x4097DA7D);
 
         var exfils = new List<(Vector2 pos, float r)>();
         if (world.TryGetValue("exfils", out object exO) && exO is List<object> exL)
@@ -12363,15 +12417,15 @@ public static class WorldCompilerEditor
                 return true;
             }
 
-            float gridStep = area > 4000f ? 9.0f : 7.2f;
+            float gridStep = area > 4000f ? 6.6f : 5.4f;
             var candidates = new List<Vector2>();
             for (float gx = minX + 2.2f; gx <= maxX - 2.2f; gx += gridStep)
             {
                 for (float gz = minZ + 2.2f; gz <= maxZ - 2.2f; gz += gridStep)
                 {
                     Vector2 pt = new Vector2(
-                        gx + (float)(rng.NextDouble() * 2.2 - 1.1),
-                        gz + (float)(rng.NextDouble() * 2.2 - 1.1));
+                        gx + (float)(rng.NextDouble() * 2.0 - 1.0),
+                        gz + (float)(rng.NextDouble() * 2.0 - 1.0));
                     if (IsSpotClear(pt)) candidates.Add(pt);
                 }
             }
@@ -12383,7 +12437,7 @@ public static class WorldCompilerEditor
                 candidates[j] = tmp;
             }
 
-            int targetClusters = Mathf.Clamp(Mathf.RoundToInt(area / 420f), 2, 14);
+            int targetClusters = Mathf.Clamp(Mathf.RoundToInt(area / 220f), 4, 24);
             int clustersPlaced = 0;
             int forkliftsPlaced = 0;
             var clusterCenters = new List<Vector2>();
@@ -12410,7 +12464,7 @@ public static class WorldCompilerEditor
             for (int ci = 0; ci < candidates.Count && clustersPlaced < targetClusters; ci++)
             {
                 Vector2 cPt = candidates[ci];
-                if (!IsFarFromOtherClusters(cPt, 6.2f)) continue;
+                if (!IsFarFromOtherClusters(cPt, 5.2f)) continue;
                 float yaw = (rng.Next(4) * 90f) + (float)(rng.NextDouble() * 24.0 - 12.0);
                 Vector2 fwd = new Vector2(Mathf.Sin(yaw * Mathf.Deg2Rad), Mathf.Cos(yaw * Mathf.Deg2Rad));
                 Vector2 rgt = new Vector2(fwd.y, -fwd.x);
@@ -12445,7 +12499,7 @@ public static class WorldCompilerEditor
                     else if (sub == 1)
                     {
                         any |= SpawnYardProp("SectorAccent_PumpSkid", $"{PropV5SectorRoot}/Prop_S03_PumpSkid_V5.fbx", cPt, yaw, PlacementCategory.StructureProp, true, true);
-                        any |= SpawnYardProp("CourtyardMajor_CableSpool", $"{PropV5StreetRoot}/Prop_CableSpool_V5.fbx", cPt - rgt * 2.1f, yaw, PlacementCategory.StructureProp, true, true);
+                        any |= SpawnYardProp("CourtyardMajor_WireSpool", $"{PropV5StreetRoot}/Prop_CableSpool_V5.fbx", cPt - rgt * 2.1f, yaw, PlacementCategory.StructureProp, true, true);
                     }
                     else
                     {
@@ -12532,7 +12586,7 @@ public static class WorldCompilerEditor
                     {
                         any |= SpawnYardProp("CourtyardMajor_Barrier", $"{PropV5StreetRoot}/Prop_ConstructionBarrierSet_V5.fbx", cPt, yaw, PlacementCategory.StructureProp, true, true);
                         any |= SpawnYardProp("CourtyardSmall_Cones", $"{PropV5StreetRoot}/Prop_TrafficConesCluster_V5.fbx", cPt + rgt * 2.1f, yaw + 18f, PlacementCategory.StreetProp, false, false);
-                        any |= SpawnYardProp("CourtyardMajor_CableSpool", $"{PropV5StreetRoot}/Prop_CableSpool_V5.fbx", cPt - rgt * 2.2f, yaw, PlacementCategory.StructureProp, true, true);
+                        any |= SpawnYardProp("CourtyardMajor_WireSpool", $"{PropV5StreetRoot}/Prop_CableSpool_V5.fbx", cPt - rgt * 2.2f, yaw, PlacementCategory.StructureProp, true, true);
                     }
                 }
                 else
@@ -12742,14 +12796,14 @@ public static class WorldCompilerEditor
 
         // Collect candidate flat open meadow sites once for park islands, extra bivouacs & natural cover
         var meadowCandidates = new List<Vector2>();
-        for (float gx = 36f; gx <= worldSize - 36f; gx += 20f)
+        for (float gx = 36f; gx <= worldSize - 36f; gx += 16f)
         {
-            for (float gz = 36f; gz <= worldSize - 36f; gz += 20f)
+            for (float gz = 36f; gz <= worldSize - 36f; gz += 16f)
             {
                 Vector2 pt = new Vector2(
-                    gx + (float)(rng.NextDouble() * 8.0 - 4.0),
-                    gz + (float)(rng.NextDouble() * 8.0 - 4.0));
-                if (IsOpenGreenSpot(pt, 12.0f, 9.0f, 6.0f, 10.0f, 10.0f, 18f))
+                    gx + (float)(rng.NextDouble() * 6.0 - 3.0),
+                    gz + (float)(rng.NextDouble() * 6.0 - 3.0));
+                if (IsOpenGreenSpot(pt, 9.0f, 7.5f, 4.0f, 10.0f, 10.0f, 18f))
                     meadowCandidates.Add(pt);
             }
         }
@@ -12874,9 +12928,9 @@ public static class WorldCompilerEditor
         for (int i = 0; i < meadowCandidates.Count; i++)
         {
             Vector2 cPt = meadowCandidates[i];
-            if (!IsFarFromIslands(cPt, 14f)) continue;
+            if (!IsFarFromIslands(cPt, 12f)) continue;
             bool outerForestBias = cPt.x < 105f || cPt.x > worldSize - 105f || cPt.y < 105f || cPt.y > worldSize - 105f;
-            if (rng.NextDouble() > (outerForestBias ? 0.50 : 0.36)) continue;
+            if (rng.NextDouble() > (outerForestBias ? 0.56 : 0.48)) continue;
 
             string fbx = naturalCoverFbxs[rng.Next(naturalCoverFbxs.Length)];
             float yaw = (float)(rng.NextDouble() * 360.0);
