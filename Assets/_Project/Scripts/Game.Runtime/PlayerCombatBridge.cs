@@ -899,7 +899,7 @@ namespace ZSE.Game.Runtime
                 RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
                 if (netAuth != null && netAuth.IsSpawned && _combatState.SwitchToLoadoutSlot(slotIndex))
                 {
-                    byte rpcSlot = (byte)(slotIndex == 2 ? 2 : (_combatState.ActiveSlot == ActiveWeaponSlot.Firearm ? 1 : 0));
+                    byte rpcSlot = (byte)Mathf.Clamp(_combatState.ActiveSlotIndex, 0, 2);
                     netAuth.RequestClientWeaponSwitchServerRpc(rpcSlot);
                     _hasPendingClientWeaponSwitch = true;
                     _pendingClientWeaponSlot = _combatState.ActiveSlot;
@@ -1303,12 +1303,10 @@ namespace ZSE.Game.Runtime
                 RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
                 if (netAuth != null && netAuth.IsSpawned)
                 {
-                    byte slotIdx = slot == ActiveWeaponSlot.Firearm
-                        ? (byte)1
-                        : (slot == ActiveWeaponSlot.Unarmed ? (byte)2 : (byte)0);
-                    netAuth.RequestClientWeaponSwitchServerRpc(slotIdx);
                     if (_combatState.SwitchWeapon(slot))
                     {
+                        byte slotIdx = (byte)Mathf.Clamp(_combatState.ActiveSlotIndex, 0, 2);
+                        netAuth.RequestClientWeaponSwitchServerRpc(slotIdx);
                         // BUG-062: Protect optimistic client switch against stale 1-frame snapshot snap-back
                         _hasPendingClientWeaponSwitch = true;
                         _pendingClientWeaponSlot = slot;
@@ -1625,9 +1623,7 @@ namespace ZSE.Game.Runtime
                     }
 
                     Vector3 clientOrigin = ResolveAttackOriginWorldPosition();
-                    byte slotIdx = _combatState.ActiveSlot == ActiveWeaponSlot.Firearm
-                        ? (byte)1
-                        : (_combatState.ActiveSlot == ActiveWeaponSlot.Unarmed ? (byte)2 : (byte)0);
+                    byte slotIdx = (byte)Mathf.Clamp(_combatState.ActiveSlotIndex, 0, 2);
                     netAuth.RequestClientAttackServerRpc(clientOrigin, clientDir, slotIdx);
                     return new AttackAttemptResult(true, _combatState.ActiveSlot, 0, ActiveWeaponStats.RangeMeters, default, AttackFailureReason.None);
                 }
@@ -1859,12 +1855,15 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                WeaponStatsSnapshot meleeStats = ActiveMeleeStats;
+                bool isUnarmed = weaponSlot == 2 || (_combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Unarmed);
+                WeaponStatsSnapshot meleeStats = isUnarmed
+                    ? PlayerCombatState.BuildUnarmedStatsSnapshot(_combatState != null ? _combatState.ProgressionModifiers : PlayerProgressionModifiers.Identity)
+                    : ActiveMeleeStats;
                 CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(meleeStats.WeaponId);
-                bool isBlade = profile.MeleeCategory == MeleeWeaponCategory.Blade;
-                _activeMeleeSwingDuration = ResolveMeleeSwingDuration(meleeStats.WeaponId);
+                bool isBlade = !isUnarmed && profile.MeleeCategory == MeleeWeaponCategory.Blade;
+                _activeMeleeSwingDuration = isUnarmed ? 0.28f : ResolveMeleeSwingDuration(meleeStats.WeaponId);
                 _meleeSwingTimer = _activeMeleeSwingDuration;
-                if (_combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Unarmed)
+                if (isUnarmed)
                 {
                     _unarmedPunchActiveLeft = _unarmedPunchNextLeft;
                     _unarmedPunchNextLeft = !_unarmedPunchNextLeft;
@@ -1883,7 +1882,7 @@ namespace ZSE.Game.Runtime
                     LastImpactSurface = CombatSurfaceType.Flesh;
                     LastHitZone = hitZone;
 
-                    if (!isBlade && profile.MeleeHitStopSeconds > 0f)
+                    if (!isBlade && !isUnarmed && profile.MeleeHitStopSeconds > 0f)
                     {
                         TriggerLocalMeleeHitStop(profile.MeleeHitStopSeconds, meleeStats.WeaponId);
                     }
@@ -1943,7 +1942,7 @@ namespace ZSE.Game.Runtime
 
                 var confirmed = new AttackAttemptResult(
                     true,
-                    ActiveWeaponSlot.Melee,
+                    isUnarmed ? ActiveWeaponSlot.Unarmed : ActiveWeaponSlot.Melee,
                     meleeStats.Damage,
                     meleeStats.RangeMeters,
                     default,

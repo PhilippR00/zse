@@ -303,6 +303,56 @@ namespace ZSE.Game.Runtime
             return $"{meleeLine}\n{firearmLine}";
         }
 
+        /// <summary>
+        /// Formats Co-op lobby active loadout for dual weapon slots (Slot 1 + Slot 2 + mounted attachment tags),
+        /// appending a third "Fäuste [3]" line when both slots hold firearms.
+        /// </summary>
+        public static string FormatCoopDualSlotWeaponsLoadoutSummary(
+            bool takeSlot1,
+            string slot1WeaponId,
+            WeaponAttachmentFlags slot1Attachments,
+            bool takeSlot2,
+            string slot2WeaponId,
+            WeaponAttachmentFlags slot2Attachments,
+            ItemsAndLoadoutsConfig itemsConfig = null,
+            WeaponCatalogConfig weaponCatalog = null)
+        {
+            WeaponCatalogConfig wCat = weaponCatalog ?? WeaponCatalogConfig.Default();
+            bool hasSlot1 = takeSlot1 && !string.IsNullOrWhiteSpace(slot1WeaponId);
+            bool hasSlot2 = takeSlot2 && !string.IsNullOrWhiteSpace(slot2WeaponId);
+
+            bool s1IsFirearm = hasSlot1 && wCat.TryGetWeapon(slot1WeaponId, out WeaponDefinition d1) && d1.Slot == ActiveWeaponSlot.Firearm;
+            bool s2IsFirearm = hasSlot2 && wCat.TryGetWeapon(slot2WeaponId, out WeaponDefinition d2) && d2.Slot == ActiveWeaponSlot.Firearm;
+
+            string s1Line = FormatSingleCoopSlotLine(hasSlot1, slot1WeaponId, s1IsFirearm, slot1Attachments, itemsConfig);
+            string s2Line = FormatSingleCoopSlotLine(hasSlot2, slot2WeaponId, s2IsFirearm, slot2Attachments, itemsConfig);
+
+            return (s1IsFirearm && s2IsFirearm)
+                ? $"{s1Line}\n{s2Line}\nFäuste [3]"
+                : $"{s1Line}\n{s2Line}";
+        }
+
+        private static string FormatSingleCoopSlotLine(
+            bool hasWeapon,
+            string weaponId,
+            bool isFirearm,
+            WeaponAttachmentFlags attachments,
+            ItemsAndLoadoutsConfig itemsConfig)
+        {
+            if (!hasWeapon)
+            {
+                return "Leer";
+            }
+
+            string name = GetWeaponDisplayName(weaponId, itemsConfig);
+            if (isFirearm && attachments != WeaponAttachmentFlags.None)
+            {
+                return $"{name} {FormatAttachmentBadgesSummary(attachments)}";
+            }
+
+            return name;
+        }
+
         public static string FormatNoiseProfileDe(WeaponStatsSnapshot snapshot, out bool isStealth)
         {
             if (snapshot.Slot == ActiveWeaponSlot.Melee)

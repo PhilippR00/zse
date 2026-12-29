@@ -587,7 +587,8 @@ namespace ZSE.Core.Simulation
             ActiveRaidLoadout loadout,
             InfectionState infection,
             ItemsAndLoadoutsConfig itemsConfig = null,
-            WeaponCatalogConfig weaponCatalog = null)
+            WeaponCatalogConfig weaponCatalog = null,
+            bool isSprinting = false)
         {
             InfectionStage stage = infection != null ? infection.Stage : InfectionStage.Clean;
             float weightKg = loadout != null
@@ -611,8 +612,9 @@ namespace ZSE.Core.Simulation
 
             float dt = (float)deltaSeconds;
             float drainMul = ProgressionModifiers.HungerThirstDrainMultiplier;
+            float thirstMul = isSprinting ? Config.SprintThirstDrainMultiplier : 1.0f;
             Hunger = Math.Max(0f, Hunger - (Config.HungerDrainPerSecond * drainMul * dt));
-            Thirst = Math.Max(0f, Thirst - (Config.ThirstDrainPerSecond * drainMul * dt));
+            Thirst = Math.Max(0f, Thirst - (Config.ThirstDrainPerSecond * thirstMul * drainMul * dt));
 
             RecalculateDerivedStats(null, stage, weightKg);
 

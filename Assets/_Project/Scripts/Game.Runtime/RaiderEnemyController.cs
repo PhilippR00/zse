@@ -1030,11 +1030,7 @@ namespace ZSE.Game.Runtime
             _candidateZombiesBuffer.Clear();
             _squadTargetsBuffer.Clear();
 
-            float playerSightMul = _coordinator != null && _coordinator.Atmosphere != null
-                ? _coordinator.Atmosphere.EnemySightRangeMultiplier
-                : 1.0f;
-            float maxPlayerSight = (_state.Config.SightRangeMeters * Mathf.Max(0.25f, playerSightMul)) + 4f;
-            float maxPlayerSightSq = maxPlayerSight * maxPlayerSight;
+            bool isNight = _coordinator != null && _coordinator.Atmosphere != null && _coordinator.Atmosphere.IsNight;
             float maxSightSq = (_state.Config.SightRangeMeters + 4f) * (_state.Config.SightRangeMeters + 4f);
 
             // 1. Living Squad Player candidates (Host + Co-op teammates; Downed ignored)
@@ -1050,9 +1046,14 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < _squadTargetsBuffer.Count; i++)
             {
                 RaidGameCoordinator.SquadCombatTarget sq = _squadTargetsBuffer[i];
+                float targetSightMul = _coordinator != null
+                    ? _coordinator.ResolveParticipantEnemySightMultiplier(sq.ClientId, isNight)
+                    : 1.0f;
+                float targetMaxSight = (_state.Config.SightRangeMeters * Mathf.Max(0.25f, targetSightMul)) + 4f;
+                float targetMaxSightSq = targetMaxSight * targetMaxSight;
                 Vector3 d = sq.Position - selfPos;
                 d.y = 0f;
-                bool hasLos = !_isEnclosedInObstacle && d.sqrMagnitude <= maxPlayerSightSq && CheckLineOfSight(selfPos, sq.Position, sq.Transform);
+                bool hasLos = !_isEnclosedInObstacle && d.sqrMagnitude <= targetMaxSightSq && CheckLineOfSight(selfPos, sq.Position, sq.Transform, targetSightMul);
                 float targetFootY = ResolveTargetFootY(sq.Position, sq.Transform);
                 _candidatesBuffer.Add(new AiTargetCandidate(
                     i,
@@ -1061,7 +1062,7 @@ namespace ZSE.Game.Runtime
                     true,
                     hasLos,
                     1.0f,
-                    playerSightMul));
+                    targetSightMul));
             }
 
             // 2. Living Zombie candidates (true 3-faction combat!)
@@ -1891,7 +1892,12 @@ namespace ZSE.Game.Runtime
             float sightMul = _coordinator != null && _coordinator.Atmosphere != null
                 ? _coordinator.Atmosphere.EnemySightRangeMultiplier
                 : 1.0f;
-            float effectiveSight = _state != null ? _state.Config.SightRangeMeters * sightMul : 26.0f * sightMul;
+            return CheckLineOfSight(selfPos, targetPos, targetTransform, sightMul);
+        }
+
+        public bool CheckLineOfSight(Vector3 selfPos, Vector3 targetPos, Transform targetTransform, float sightMultiplier)
+        {
+            float effectiveSight = _state != null ? _state.Config.SightRangeMeters * sightMultiplier : 26.0f * sightMultiplier;
             Vector3 flatDelta = targetPos - selfPos;
             flatDelta.y = 0f;
             if (flatDelta.sqrMagnitude > effectiveSight * effectiveSight)
@@ -2013,6 +2019,7 @@ namespace ZSE.Game.Runtime
                 highlightRenderer: highlight,
                 destroyOnLoot: true,
                 dynamicDropId: dropId);
+            interactable.SetIsRaiderLootBag(true);
             _coordinator?.RegisterDynamicLootContainer(interactable);
             _coordinator?.NotifyDynamicDropSpawnedOnHost();
         }

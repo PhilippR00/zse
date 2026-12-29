@@ -747,6 +747,7 @@ namespace ZSE.Game.Runtime
                 _lastSpecialPhase != EnemySpecialPhase.HowlerWindup)
             {
                 audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.HowlerWindup, selfPos, isNight, 1f, transform);
+                RecordAnimEvent(9);
                 EnsureOptionalParamsCached();
                 if (HasActiveAnimator && _hasParamScream)
                 {
@@ -773,6 +774,7 @@ namespace ZSE.Game.Runtime
                 _lastAudioAiState != EnemyAiState.InvestigateNoise)
             {
                 audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.Investigate, selfPos, isNight, 1f, transform);
+                RecordAnimEvent(10);
             }
 
             if (decision.EnteredChaseThisTick)
@@ -1570,9 +1572,7 @@ namespace ZSE.Game.Runtime
             _candidateRaidersBuffer.Clear();
             _squadTargetsBuffer.Clear();
 
-            float playerSightMul = _coordinator != null && _coordinator.Atmosphere != null
-                ? _coordinator.Atmosphere.EnemySightRangeMultiplier
-                : 1.0f;
+            bool isNight = IsNightNow();
 
             if (_coordinator != null)
             {
@@ -1587,7 +1587,10 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < _squadTargetsBuffer.Count; i++)
             {
                 RaidGameCoordinator.SquadCombatTarget sq = _squadTargetsBuffer[i];
-                bool hasLos = CheckLineOfSight(selfPos, sq.Position, sq.Transform);
+                float targetSightMul = _coordinator != null
+                    ? _coordinator.ResolveParticipantEnemySightMultiplier(sq.ClientId, isNight)
+                    : 1.0f;
+                bool hasLos = CheckLineOfSight(selfPos, sq.Position, sq.Transform, targetSightMul);
                 float targetFootY = ResolveTargetFootY(sq.Position, sq.Transform);
                 _hostileTargetsBuffer.Add(new AiTargetCandidate(
                     i,
@@ -1596,7 +1599,7 @@ namespace ZSE.Game.Runtime
                     true,
                     hasLos,
                     1.0f,
-                    playerSightMul));
+                    targetSightMul));
             }
 
             if (_coordinator != null)
@@ -1651,7 +1654,12 @@ namespace ZSE.Game.Runtime
             float sightMul = _coordinator != null && _coordinator.Atmosphere != null
                 ? _coordinator.Atmosphere.EnemySightRangeMultiplier
                 : 1.0f;
-            float effectiveSight = _state != null ? _state.Config.SightRangeMeters * sightMul : 14.0f * sightMul;
+            return CheckLineOfSight(selfPos, targetPos, targetTransform, sightMul);
+        }
+
+        public bool CheckLineOfSight(Vector3 selfPos, Vector3 targetPos, Transform targetTransform, float sightMultiplier)
+        {
+            float effectiveSight = _state != null ? _state.Config.SightRangeMeters * sightMultiplier : 14.0f * sightMultiplier;
             float sqrRange = effectiveSight * effectiveSight;
             Vector3 flatDelta = targetPos - selfPos;
             flatDelta.y = 0f;
@@ -2659,6 +2667,21 @@ namespace ZSE.Game.Runtime
                     case 8:
                         audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.SleeperWake, transform.position, isNight, 1f, transform);
                         break;
+
+                    case 9:
+                        EnsureOptionalParamsCached();
+                        if (HasActiveAnimator && _hasParamScream)
+                        {
+                            _animator.SetTrigger(_hashScream);
+                        }
+
+                        _replicaScreamPulseTimer = Mathf.Max(_replicaScreamPulseTimer, 0.9f);
+                        audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.HowlerWindup, transform.position, isNight, 1f, transform);
+                        break;
+
+                    case 10:
+                        audio?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.Investigate, transform.position, isNight, 1f, transform);
+                        break;
                 }
             }
         }
@@ -2750,6 +2773,14 @@ namespace ZSE.Game.Runtime
             if (_replicaRoarPulseTimer > 0f)
             {
                 return EnemySpecialPhase.BruiserChargeWindup;
+            }
+
+            if (!_clientReplicatedDead &&
+                _archetype == EnemyArchetype.Crawler &&
+                !_clientReplicatedChasing &&
+                _clientReplicatedSpeed < 0.05f)
+            {
+                return EnemySpecialPhase.CrawlerAmbushCrouch;
             }
 
             return EnemySpecialPhase.None;

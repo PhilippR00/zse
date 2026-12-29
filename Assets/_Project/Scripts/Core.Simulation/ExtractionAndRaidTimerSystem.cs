@@ -303,6 +303,35 @@ namespace ZSE.Core.Simulation
         }
 
         /// <summary>
+        /// Co-op squad timer continuation: keeps advancing <see cref="RaidElapsedSeconds"/> after a single
+        /// participant (e.g. the Host) has already extracted, so remaining teammates still hit MIA expiry on time.
+        /// </summary>
+        public RaidTimerUpdateResult TickSquadRaidTimerOnly(double deltaSeconds)
+        {
+            if (IsRaidExpiredMia)
+            {
+                return RaidTimerUpdateResult.ExpiredMia;
+            }
+
+            if (double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) || deltaSeconds <= 0.0)
+            {
+                return RaidTimerUpdateResult.Running;
+            }
+
+            _tickCounter++;
+            RaidElapsedSeconds += deltaSeconds;
+            if (RaidElapsedSeconds >= Config.RaidDurationSeconds)
+            {
+                RaidElapsedSeconds = Config.RaidDurationSeconds;
+                IsRaidExpiredMia = true;
+                CancelExtraction();
+                return RaidTimerUpdateResult.ExpiredMia;
+            }
+
+            return RaidTimerUpdateResult.Running;
+        }
+
+        /// <summary>
         /// Consumes the next due loud-extraction surge wave index based on elapsed countdown time.
         /// Each index in <paramref name="waveTimesSeconds"/> fires at most once per active LoudEarly attempt
         /// and resets on zone exit/cancel or raid reset.

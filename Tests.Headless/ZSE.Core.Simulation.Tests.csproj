@@ -54,6 +54,7 @@
     <Compile Include="AlphaIssues177To199Tests.cs" />
     <Compile Include="HubWeaponModdingInstanceTests.cs" />
     <Compile Include="Issues210And212WeaponSlotsTests.cs" />
+    <Compile Include="CoopFullParityAuditTests.cs" />
   </ItemGroup>
 
 </Project>

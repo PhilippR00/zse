@@ -32,6 +32,12 @@ namespace ZSE.Game.Runtime
         public bool DestroyOnLoot { get; private set; }
         public int DynamicDropId { get; private set; }
         public int WorldLootSlotId { get; private set; }
+        public bool IsRaiderLootBag { get; private set; }
+
+        public void SetIsRaiderLootBag(bool value)
+        {
+            IsRaiderLootBag = value;
+        }
 
         private void Awake()
         {
@@ -314,6 +320,7 @@ namespace ZSE.Game.Runtime
             DestroyOnLoot = destroyOnLoot;
             DynamicDropId = dynamicDropId;
             WorldLootSlotId = 0;
+            IsRaiderLootBag = false;
 
             IsLooted = false;
             ApplyVisualState();
@@ -339,6 +346,7 @@ namespace ZSE.Game.Runtime
             DestroyOnLoot = destroyOnLoot;
             DynamicDropId = 0;
             WorldLootSlotId = worldLootSlotId;
+            IsRaiderLootBag = false;
 
             IsLooted = false;
             ApplyVisualState();

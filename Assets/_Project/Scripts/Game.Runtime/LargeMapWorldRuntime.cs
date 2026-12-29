@@ -188,6 +188,9 @@ namespace ZSE.Game.Runtime
         private readonly List<Vector3> _cachedRaiderPosBuffer = new List<Vector3>(16);
         private readonly List<SimVector3> _playerPosBuffer = new List<SimVector3>(4);
         private readonly List<SimVector3> _playerForwardBuffer = new List<SimVector3>(4);
+        private readonly List<Vector3> _playerPosUnityBuffer = new List<Vector3>(4);
+        private readonly List<Vector3> _playerForwardUnityBuffer = new List<Vector3>(4);
+        private int _hordeSpawnTargetIndex;
         private Camera _cachedMainCamera;
         private readonly List<ZombieEnemyController> _hordeZombies = new List<ZombieEnemyController>();
         private readonly RaycastHit[] _lootGroundHits = new RaycastHit[12];
@@ -271,6 +274,7 @@ namespace ZSE.Game.Runtime
         public bool SpawnOutdoorCrates => _spawnOutdoorCrates;
         public bool OutdoorLooseScatterEnabled => !_disableOutdoorLooseScatter;
         public int ActiveWorldLootSeed { get; private set; }
+        public bool? ActiveWorldLootIsNight { get; private set; }
         public IReadOnlyList<ZombieEnemyController> SpawnedHordeZombies => _hordeZombies;
         public GameObject WalkerPrefab => _walkerPrefab;
         public GameObject WalkerMaleAPrefab => _walkerMaleAPrefab;
@@ -661,14 +665,20 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (_hordeSpawner != null &&
-                _hordeSpawner.Tick(
-                    deltaTime,
-                    new SimVector3(playerPosition.x, playerPosition.y, playerPosition.z),
-                    _worldSizeMeters,
-                    out PlannedHordeWave wave))
+            if (_hordeSpawner != null)
             {
-                SpawnHordeWave(wave, coordinator);
+                SimVector3 hordeAnchor = _playerPosBuffer.Count > 0
+                    ? _playerPosBuffer[_hordeSpawnTargetIndex % _playerPosBuffer.Count]
+                    : new SimVector3(playerPosition.x, playerPosition.y, playerPosition.z);
+                if (_hordeSpawner.Tick(
+                        deltaTime,
+                        hordeAnchor,
+                        _worldSizeMeters,
+                        out PlannedHordeWave wave))
+                {
+                    _hordeSpawnTargetIndex = (_hordeSpawnTargetIndex + 1) & 0x7FFF;
+                    SpawnHordeWave(wave, coordinator);
+                }
             }
         }
 
@@ -782,17 +792,10 @@ namespace ZSE.Game.Runtime
 
             // Free room under hardActiveZombieCap by recycling only calm, out-of-view, distant outdoor roamers.
             RefreshRaiderPositionsBuffer(coordinator);
-            if (_playerPosBuffer.Count == 0)
-            {
-                Vector3 fallbackPos = coordinator != null && coordinator.PlayerController != null
-                    ? coordinator.PlayerController.transform.position
-                    : exfilWorldPos;
-                FillPlayerPosBuffer(fallbackPos, null, coordinator);
-            }
-            else
-            {
-                FillPlayerForwardBuffer(coordinator);
-            }
+            Vector3 fallbackPos = coordinator != null && coordinator.PlayerController != null
+                ? coordinator.PlayerController.transform.position
+                : exfilWorldPos;
+            FillPlayerPosBuffer(fallbackPos, null, coordinator);
 
             int activeTotal = CountTotalLivingActiveZombies(coordinator);
             int neededRoom = (activeTotal + specs.Count) - cfg.HardActiveZombieCap;
@@ -839,7 +842,9 @@ namespace ZSE.Game.Runtime
                 SpawnedExfilSurgeWaves++;
                 if (waveIndex == 0 && coordinator != null)
                 {
-                    coordinator.ShowToast("ALARMSIRENE! Infizierte stürmen aus allen Richtungen zur Extraktion!", 4.0f);
+                    const string surgeToast = "ALARMSIRENE! Infizierte stürmen aus allen Richtungen zur Extraktion!";
+                    coordinator.ShowToast(surgeToast, 4.0f);
+                    BroadcastClientToast(coordinator, surgeToast, 4.0f);
                 }
             }
 
@@ -908,7 +913,7 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        public int SpawnSeededWorldLoot(RaidGameCoordinator coordinator, int? explicitSeed = null)
+        public int SpawnSeededWorldLoot(RaidGameCoordinator coordinator, int? explicitSeed = null, bool? explicitIsNight = null)
         {
             if (coordinator == null)
             {
@@ -996,7 +1001,13 @@ namespace ZSE.Game.Runtime
                 EnableOutdoorRandomScatter = !_disableOutdoorLooseScatter
             };
 
-            bool isNightLoot = coordinator.Atmosphere != null ? coordinator.Atmosphere.IsNight : IsCurrentRaidNight;
+            bool isNightLoot = explicitIsNight ?? (coordinator.Atmosphere != null ? coordinator.Atmosphere.IsNight : IsCurrentRaidNight);
+            if (explicitIsNight.HasValue)
+            {
+                IsCurrentRaidNight = explicitIsNight.Value;
+                _lastAppliedIsNight = explicitIsNight.Value;
+            }
+            ActiveWorldLootIsNight = isNightLoot;
             WorldLootPlanResult plan = WorldLootSpawnPlanner.Plan(
                 seed,
                 _worldSizeMeters,
@@ -1798,7 +1809,9 @@ namespace ZSE.Game.Runtime
             {
                 for (int i = container.childCount - 1; i >= 0; i--)
                 {
-                    Destroy(container.GetChild(i).gameObject);
+                    GameObject child = container.GetChild(i).gameObject;
+                    child.SetActive(false);
+                    Destroy(child);
                 }
             }
 
@@ -3230,6 +3243,10 @@ namespace ZSE.Game.Runtime
 
             RefreshRaiderPositionsBuffer(coordinator);
             FillPlayerForwardBuffer(coordinator);
+            if (_playerPosBuffer.Count == 0)
+            {
+                return;
+            }
             float viewGuardDist = Math.Max(OutdoorRoamerRingPlanner.DefaultVisibleRecycleGuardMeters, _livingWorldConfig.OutdoorRecycleDistanceMeters + 77.0f);
             _outdoorSnapshotBuffer.Clear();
             for (int i = _activeOutdoorRoamers.Count - 1; i >= 0; i--)
@@ -3383,6 +3400,10 @@ namespace ZSE.Game.Runtime
             }
 
             FillPlayerForwardBuffer(coordinator);
+            if (_playerPosBuffer.Count == 0)
+            {
+                return;
+            }
             _outdoorSnapshotBuffer.Clear();
             for (int i = 0; i < _activeOutdoorRoamers.Count; i++)
             {
@@ -4011,6 +4032,54 @@ namespace ZSE.Game.Runtime
             FillPlayerForwardBuffer(coordinator);
         }
 
+        private RaidAuthorityNetworkState ResolveNetAuth(RaidGameCoordinator coordinator)
+        {
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                return _cachedNetAuth;
+            }
+
+            if (coordinator != null)
+            {
+                RaidAuthorityNetworkState onCoord = coordinator.GetComponent<RaidAuthorityNetworkState>();
+                if (onCoord != null)
+                {
+                    _cachedNetAuth = onCoord;
+                    return _cachedNetAuth;
+                }
+            }
+
+            NetworkManager nm = NetworkManager.Singleton;
+            if (nm != null && nm.IsListening)
+            {
+                _cachedNetAuth = FindAnyObjectByType<RaidAuthorityNetworkState>();
+            }
+
+            return _cachedNetAuth;
+        }
+
+        private void BroadcastClientToast(RaidGameCoordinator coordinator, string messageDe, float durationSeconds)
+        {
+            RaidAuthorityNetworkState netAuth = ResolveNetAuth(coordinator);
+            if (netAuth == null || !netAuth.IsSpawned || !netAuth.IsServer || netAuth.NetworkManager == null)
+            {
+                return;
+            }
+
+            ulong hostId = netAuth.NetworkManager.LocalClientId;
+            IReadOnlyList<ulong> clientIds = netAuth.NetworkManager.ConnectedClientsIds;
+            for (int i = 0; i < clientIds.Count; i++)
+            {
+                if (clientIds[i] != hostId)
+                {
+                    netAuth.NotifyClientToastClientRpc(
+                        messageDe,
+                        durationSeconds,
+                        netAuth.RpcTarget.Single(clientIds[i], RpcTargetUse.Temp));
+                }
+            }
+        }
+
         private void FillPlayerForwardBuffer(RaidGameCoordinator coordinator)
         {
             _playerForwardBuffer.Clear();
@@ -4019,6 +4088,7 @@ namespace ZSE.Game.Runtime
                 ? coord.PlayerController.transform
                 : null;
             Vector3 localPlayerPos = localPlayerTf != null ? localPlayerTf.position : Vector3.zero;
+            Vector3 localForwardUnity = Vector3.zero;
             SimVector3 localForward = SimVector3.Zero;
 
             if (localPlayerTf != null)
@@ -4035,8 +4105,44 @@ namespace ZSE.Game.Runtime
                 if (lenSq > 1e-4f)
                 {
                     float inv = 1.0f / Mathf.Sqrt(lenSq);
-                    localForward = new SimVector3(rawFwd.x * inv, 0f, rawFwd.z * inv);
+                    localForwardUnity = new Vector3(rawFwd.x * inv, 0f, rawFwd.z * inv);
+                    localForward = new SimVector3(localForwardUnity.x, 0f, localForwardUnity.z);
                 }
+            }
+
+            RaidAuthorityNetworkState netAuth = ResolveNetAuth(coord);
+            if (netAuth != null && netAuth.IsSpawned && netAuth.IsServer)
+            {
+                bool hostIsActive = coord != null ? coord.IsHostActiveInWorld : (localPlayerTf != null);
+                _playerPosUnityBuffer.Clear();
+                _playerForwardUnityBuffer.Clear();
+                netAuth.GatherActiveSquadPositionsAndForwards(
+                    localPlayerPos,
+                    localForwardUnity,
+                    hostIsActive,
+                    _playerPosUnityBuffer,
+                    _playerForwardUnityBuffer);
+
+                _playerPosBuffer.Clear();
+                int count = Mathf.Min(_playerPosUnityBuffer.Count, _playerForwardUnityBuffer.Count);
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 pos = _playerPosUnityBuffer[i];
+                    Vector3 fwd = _playerForwardUnityBuffer[i];
+                    _playerPosBuffer.Add(new SimVector3(pos.x, pos.y, pos.z));
+                    float lenSq = (fwd.x * fwd.x) + (fwd.z * fwd.z);
+                    if (lenSq > 1e-4f)
+                    {
+                        float inv = 1.0f / Mathf.Sqrt(lenSq);
+                        _playerForwardBuffer.Add(new SimVector3(fwd.x * inv, 0f, fwd.z * inv));
+                    }
+                    else
+                    {
+                        _playerForwardBuffer.Add(SimVector3.Zero);
+                    }
+                }
+
+                return;
             }
 
             for (int i = 0; i < _playerPosBuffer.Count; i++)
@@ -4165,6 +4271,11 @@ namespace ZSE.Game.Runtime
                     _poiZones[i].SetIsNightRaid(isNight);
                 }
             }
+
+            if (_outpostRuntime != null && _outpostRuntime.OutpostChest != null)
+            {
+                _outpostRuntime.OutpostChest.SetIsNightRaid(isNight);
+            }
         }
 
         private void Update()
@@ -4185,6 +4296,10 @@ namespace ZSE.Game.Runtime
             {
                 IsCurrentRaidNight = liveIsNight;
                 _lastAppliedIsNight = liveIsNight;
+                if (_outpostRuntime != null && _outpostRuntime.OutpostChest != null)
+                {
+                    _outpostRuntime.OutpostChest.SetIsNightRaid(liveIsNight);
+                }
                 _raiderLightBudgetCooldown = 0f;
             }
 

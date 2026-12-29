@@ -71,6 +71,7 @@ namespace ZSE.Game.Runtime
         private string _lastClientReplicatedBuildingId = string.Empty;
         private LivingWorldConfig _activeLivingWorldConfig;
         private RaidGameCoordinator _cachedCoordinator;
+        private LargeMapWorldRuntime _cachedWorldRuntime;
         private readonly GameObject[] _cachedRolePrefabs = new GameObject[4];
         private readonly bool[] _rolePrefabAttempted = new bool[4];
         private GameObject _cachedFallbackRaiderPrefab;
@@ -227,6 +228,30 @@ namespace ZSE.Game.Runtime
             byte tripwireStateMask)
         {
             string normalizedId = buildingId ?? string.Empty;
+            RaidGameCoordinator coord = ResolveCoordinator();
+            LargeMapWorldRuntime worldRuntime = ResolveLargeMapWorldRuntime();
+            bool isNight = false;
+            if (coord != null && coord.Atmosphere != null)
+            {
+                isNight = coord.Atmosphere.IsNight;
+            }
+            else if (coord != null)
+            {
+                RaidAuthorityNetworkState netAuth = coord.GetComponent<RaidAuthorityNetworkState>();
+                if (netAuth != null && netAuth.IsSpawned)
+                {
+                    isNight = netAuth.TimeOfDayPreset.Value == (int)RaidTimeOfDayPreset.QuarantineNight;
+                }
+                else if (worldRuntime != null)
+                {
+                    isNight = worldRuntime.IsCurrentRaidNight;
+                }
+            }
+            else if (worldRuntime != null)
+            {
+                isNight = worldRuntime.IsCurrentRaidNight;
+            }
+
             bool sameOutpost = _lastClientReplicatedSeed == outpostSeed &&
                                string.Equals(_lastClientReplicatedBuildingId, normalizedId, StringComparison.Ordinal) &&
                                OutpostChest != null;
@@ -258,13 +283,21 @@ namespace ZSE.Game.Runtime
                     footprintHalfWidthX: halfX,
                     footprintHalfDepthZ: halfZ);
 
-                LivingWorldConfig cfg = _activeLivingWorldConfig ?? LivingWorldConfig.Default();
+                LivingWorldConfig cfg = _activeLivingWorldConfig
+                    ?? (worldRuntime != null ? worldRuntime.ActiveLivingWorldConfig : null)
+                    ?? LivingWorldConfig.Default();
+                _activeLivingWorldConfig = cfg;
                 List<OutpostDressingPropSpec> props = RaiderOutpostPlanner.BuildDressingProps(buildingCand, outpostSeed, cfg);
-                int riskTier = RaiderOutpostPlanner.ResolveSectorRiskTier(normalizedId);
+                string sectorId = worldRuntime != null && !string.IsNullOrWhiteSpace(worldRuntime.SectorId)
+                    ? worldRuntime.SectorId
+                    : (coord != null && coord.ActiveSector != null && !string.IsNullOrWhiteSpace(coord.ActiveSector.SectorId)
+                        ? coord.ActiveSector.SectorId
+                        : normalizedId);
+                int riskTier = RaiderOutpostPlanner.ResolveSectorRiskTier(sectorId);
                 SpawnOutpostDressing(
                     normalizedId,
                     riskTier,
-                    isNight: false,
+                    isNight,
                     outpostSeed,
                     props,
                     buildingTf,
@@ -273,6 +306,7 @@ namespace ZSE.Game.Runtime
 
             if (OutpostChest != null)
             {
+                OutpostChest.SetIsNightRaid(isNight);
                 OutpostChest.ApplyClientReplicatedOpenedState(chestOpened);
             }
 
@@ -2552,6 +2586,20 @@ namespace ZSE.Game.Runtime
             }
 
             return _cachedCoordinator;
+        }
+
+        private LargeMapWorldRuntime ResolveLargeMapWorldRuntime()
+        {
+            if (_cachedWorldRuntime == null)
+            {
+                _cachedWorldRuntime = GetComponent<LargeMapWorldRuntime>();
+                if (_cachedWorldRuntime == null)
+                {
+                    _cachedWorldRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
+                }
+            }
+
+            return _cachedWorldRuntime;
         }
 
         private void OnDestroy()

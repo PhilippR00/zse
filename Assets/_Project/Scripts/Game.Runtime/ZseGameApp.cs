@@ -1615,6 +1615,18 @@ namespace ZSE.Game.Runtime
             NotifyStateChanged();
         }
 
+        /// <summary>
+        /// Reconciles the local selected loadout with the active profile and saves immediately
+        /// (e.g. after a client returns to Hub_Bunker following a host emergency abort).
+        /// </summary>
+        public void ReconcileAndSaveAfterCoopAbort()
+        {
+            InitializeIfNeeded();
+            ReconcileSelectedLoadoutWithProfile();
+            SyncActiveProfileFromSessionAndSave("BUNKER-STAND GESPEICHERT");
+            NotifyStateChanged();
+        }
+
         public void ReturnToHubBunker(bool loadScene = true)
         {
             InitializeIfNeeded();

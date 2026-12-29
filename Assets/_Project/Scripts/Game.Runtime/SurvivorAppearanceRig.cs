@@ -74,6 +74,12 @@ namespace ZSE.Game.Runtime
         private WeaponAttachmentFlags _activeSecondaryFirearmAttachments = WeaponAttachmentFlags.None;
         private bool _holdMeleeInHand;
         private bool _holdFirearmInHand;
+        private bool _usingDualSlotMode;
+        private int _dualActiveSlotIndex = 2;
+        private int _primaryFirearmSlotIndex = -1;
+        private int _secondaryFirearmSlotIndex = -1;
+        private int _primaryMeleeSlotIndex = -1;
+        private int _secondaryMeleeSlotIndex = -1;
         private Transform _cachedHeldLeftGripAnchor;
         private bool _cachedHeldIsVerticalGrip;
         private Transform _cachedHeldFirearmMuzzleAnchor;
@@ -86,8 +92,16 @@ namespace ZSE.Game.Runtime
         public bool IsFirearmVisible => (_dynamicFirearmInstance != null && _dynamicFirearmInstance.activeSelf) || (_pistolAttachment != null && _pistolAttachment.activeSelf);
         public bool IsSecondaryFirearmVisible => _dynamicSecondaryFirearmInstance != null && _dynamicSecondaryFirearmInstance.activeSelf;
         public bool IsSecondaryMeleeVisible => _dynamicSecondaryMeleeInstance != null && _dynamicSecondaryMeleeInstance.activeSelf;
-        public bool IsMeleeHeldInHand => _holdMeleeInHand && _dynamicMeleeInstance != null && _anchorHandR != null && _dynamicMeleeInstance.transform.parent == _anchorHandR;
-        public bool IsFirearmHeldInHand => _holdFirearmInHand && _dynamicFirearmInstance != null && _anchorHandR != null && _dynamicFirearmInstance.transform.parent == _anchorHandR;
+        public bool IsMeleeHeldInHand =>
+            _holdMeleeInHand &&
+            _anchorHandR != null &&
+            ((_dynamicMeleeInstance != null && _dynamicMeleeInstance.transform.parent == _anchorHandR) ||
+             (_dynamicSecondaryMeleeInstance != null && _dynamicSecondaryMeleeInstance.transform.parent == _anchorHandR));
+        public bool IsFirearmHeldInHand =>
+            _holdFirearmInHand &&
+            _anchorHandR != null &&
+            ((_dynamicFirearmInstance != null && _dynamicFirearmInstance.transform.parent == _anchorHandR) ||
+             (_dynamicSecondaryFirearmInstance != null && _dynamicSecondaryFirearmInstance.transform.parent == _anchorHandR));
         public bool IsCrowbarVisible => IsMeleeVisible;
         public bool IsPistolVisible => IsFirearmVisible;
         public string ActiveMeleeWeaponId => _activeMeleeWeaponId;
@@ -260,6 +274,84 @@ namespace ZSE.Game.Runtime
         }
 
         /// <summary>
+        /// Mounts either Slot 1 (index 0), Slot 2 (index 1), or empty hands (index 2 = Unarmed)
+        /// while stowing inactive weapons on the backpack anchors.
+        /// </summary>
+        public void SetHeldDualWeaponSlot(int activeSlotIndex)
+        {
+            AutoResolveReferencesIfNeeded();
+            int clamped = (activeSlotIndex == 0 || activeSlotIndex == 1) ? activeSlotIndex : 2;
+            _dualActiveSlotIndex = clamped;
+
+            bool holdPrimaryFirearm = clamped != 2 && clamped == _primaryFirearmSlotIndex && _dynamicFirearmInstance != null && _dynamicFirearmInstance.activeSelf && _anchorHandR != null;
+            bool holdSecondaryFirearm = clamped != 2 && clamped == _secondaryFirearmSlotIndex && _dynamicSecondaryFirearmInstance != null && _dynamicSecondaryFirearmInstance.activeSelf && _anchorHandR != null;
+            bool holdPrimaryMelee = clamped != 2 && clamped == _primaryMeleeSlotIndex && _dynamicMeleeInstance != null && _dynamicMeleeInstance.activeSelf && _anchorHandR != null;
+            bool holdSecondaryMelee = clamped != 2 && clamped == _secondaryMeleeSlotIndex && _dynamicSecondaryMeleeInstance != null && _dynamicSecondaryMeleeInstance.activeSelf && _anchorHandR != null;
+
+            _holdFirearmInHand = holdPrimaryFirearm || holdSecondaryFirearm;
+            _holdMeleeInHand = !_holdFirearmInHand && (holdPrimaryMelee || holdSecondaryMelee);
+
+            if (!string.IsNullOrEmpty(_activeFirearmWeaponId) && _dynamicFirearmInstance != null)
+            {
+                Transform target = holdPrimaryFirearm ? _anchorHandR : ResolveFirearmAnchorStowed();
+                if (target != null)
+                {
+                    if (_dynamicFirearmInstance.transform.parent != target)
+                    {
+                        _dynamicFirearmInstance.transform.SetParent(target, worldPositionStays: false);
+                    }
+
+                    ApplyFirearmAnchorPose(_activeFirearmWeaponId, _dynamicFirearmInstance.transform, holdPrimaryFirearm);
+                }
+            }
+
+            if (!string.IsNullOrEmpty(_activeSecondaryFirearmWeaponId) && _dynamicSecondaryFirearmInstance != null)
+            {
+                Transform target = holdSecondaryFirearm ? _anchorHandR : ResolveFirearmRightBackAnchor();
+                if (target != null)
+                {
+                    if (_dynamicSecondaryFirearmInstance.transform.parent != target)
+                    {
+                        _dynamicSecondaryFirearmInstance.transform.SetParent(target, worldPositionStays: false);
+                    }
+
+                    ApplyFirearmAnchorPose(_activeSecondaryFirearmWeaponId, _dynamicSecondaryFirearmInstance.transform, holdSecondaryFirearm);
+                }
+            }
+
+            if (!string.IsNullOrEmpty(_activeMeleeWeaponId) && _dynamicMeleeInstance != null)
+            {
+                Transform target = holdPrimaryMelee ? _anchorHandR : ResolveMeleeAnchorStowed();
+                if (target != null)
+                {
+                    if (_dynamicMeleeInstance.transform.parent != target)
+                    {
+                        _dynamicMeleeInstance.transform.SetParent(target, worldPositionStays: false);
+                    }
+
+                    ApplyMeleeAnchorPose(_activeMeleeWeaponId, _dynamicMeleeInstance.transform, holdPrimaryMelee);
+                }
+            }
+
+            if (!string.IsNullOrEmpty(_activeSecondaryMeleeWeaponId) && _dynamicSecondaryMeleeInstance != null)
+            {
+                Transform target = holdSecondaryMelee ? _anchorHandR : ResolveMeleeLeftBackAnchor();
+                if (target != null)
+                {
+                    if (_dynamicSecondaryMeleeInstance.transform.parent != target)
+                    {
+                        _dynamicSecondaryMeleeInstance.transform.SetParent(target, worldPositionStays: false);
+                    }
+
+                    ApplyMeleeAnchorPose(_activeSecondaryMeleeWeaponId, _dynamicSecondaryMeleeInstance.transform, holdSecondaryMelee);
+                }
+            }
+
+            RefreshHeldWeaponLeftGripCache();
+            RefreshHeldFirearmMuzzleCache();
+        }
+
+        /// <summary>
         /// Zero-GC lookup for the currently held weapon's left-hand grip anchor.
         /// Prefers a mounted WorldMod_VerticalGrip's Anchor_Grip_L over the weapon's own Anchor_Grip_L.
         /// </summary>
@@ -276,7 +368,7 @@ namespace ZSE.Game.Runtime
         }
 
         /// <summary>
-        /// Zero-GC lookup for the active firearm's muzzle tip anchor.
+        /// Zero-GC lookup for the active firearm's muzzle tip anchor (supports dual-firearm rigs).
         /// Prefers a mounted Suppressor or MuzzleBrake anchor over the firearm's own muzzle anchor.
         /// </summary>
         public bool TryGetHeldFirearmMuzzleAnchor(out Transform muzzleAnchor)
@@ -291,42 +383,70 @@ namespace ZSE.Game.Runtime
             return muzzleAnchor != null;
         }
 
+        /// <summary>
+        /// Resolves the world-space muzzle position and forward direction for whichever firearm is currently held.
+        /// </summary>
+        public bool TryGetHeldMuzzleWorldPose(out Vector3 pos, out Vector3 fwd)
+        {
+            if (TryGetHeldFirearmMuzzleAnchor(out Transform anchor) && anchor != null)
+            {
+                pos = anchor.position;
+                Vector3 anchorFwd = anchor.forward;
+                fwd = anchorFwd.sqrMagnitude > 0.0001f ? anchorFwd.normalized : transform.forward;
+                return true;
+            }
+
+            pos = transform.position + (Vector3.up * 1.42f) + (transform.forward * 0.55f);
+            fwd = transform.forward;
+            return false;
+        }
+
         private void RefreshHeldFirearmMuzzleCache()
         {
             _muzzleAnchorCacheDirty = false;
             _cachedHeldFirearmMuzzleAnchor = null;
 
+            bool secondaryHeld = _dynamicSecondaryFirearmInstance != null &&
+                                 _dynamicSecondaryFirearmInstance.activeSelf &&
+                                 _anchorHandR != null &&
+                                 _dynamicSecondaryFirearmInstance.transform.parent == _anchorHandR;
+            bool primaryHeld = _dynamicFirearmInstance != null &&
+                               _dynamicFirearmInstance.activeSelf &&
+                               _anchorHandR != null &&
+                               _dynamicFirearmInstance.transform.parent == _anchorHandR;
+
+            if (secondaryHeld)
+            {
+                _cachedHeldFirearmMuzzleAnchor = ResolveFirearmInstanceMuzzleAnchor(_dynamicSecondaryFirearmInstance.transform, _mountedSecondaryModsByFlag);
+                if (_cachedHeldFirearmMuzzleAnchor != null)
+                {
+                    return;
+                }
+            }
+
+            if (primaryHeld)
+            {
+                _cachedHeldFirearmMuzzleAnchor = ResolveFirearmInstanceMuzzleAnchor(_dynamicFirearmInstance.transform, _mountedModsByFlag);
+                if (_cachedHeldFirearmMuzzleAnchor != null)
+                {
+                    return;
+                }
+            }
+
             if (_dynamicFirearmInstance != null && _dynamicFirearmInstance.activeSelf)
             {
-                if (_mountedModsByFlag.TryGetValue(WeaponAttachmentFlags.Suppressor, out GameObject supGo) &&
-                    supGo != null && supGo.activeSelf)
+                _cachedHeldFirearmMuzzleAnchor = ResolveFirearmInstanceMuzzleAnchor(_dynamicFirearmInstance.transform, _mountedModsByFlag);
+                if (_cachedHeldFirearmMuzzleAnchor != null)
                 {
-                    Transform supMuzzle = FindDescendantTransform(supGo.transform, "Anchor_Muzzle")
-                        ?? FindDescendantTransform(supGo.transform, "MuzzleTip");
-                    if (supMuzzle != null)
-                    {
-                        _cachedHeldFirearmMuzzleAnchor = supMuzzle;
-                        return;
-                    }
+                    return;
                 }
+            }
 
-                if (_mountedModsByFlag.TryGetValue(WeaponAttachmentFlags.MuzzleBrake, out GameObject brakeGo) &&
-                    brakeGo != null && brakeGo.activeSelf)
+            if (_dynamicSecondaryFirearmInstance != null && _dynamicSecondaryFirearmInstance.activeSelf)
+            {
+                _cachedHeldFirearmMuzzleAnchor = ResolveFirearmInstanceMuzzleAnchor(_dynamicSecondaryFirearmInstance.transform, _mountedSecondaryModsByFlag);
+                if (_cachedHeldFirearmMuzzleAnchor != null)
                 {
-                    Transform brakeMuzzle = FindDescendantTransform(brakeGo.transform, "Anchor_Muzzle")
-                        ?? FindDescendantTransform(brakeGo.transform, "MuzzleTip");
-                    if (brakeMuzzle != null)
-                    {
-                        _cachedHeldFirearmMuzzleAnchor = brakeMuzzle;
-                        return;
-                    }
-                }
-
-                Transform firearmMuzzle = FindDescendantTransform(_dynamicFirearmInstance.transform, "Anchor_Muzzle")
-                    ?? FindDescendantTransform(_dynamicFirearmInstance.transform, "MuzzleTip");
-                if (firearmMuzzle != null)
-                {
-                    _cachedHeldFirearmMuzzleAnchor = firearmMuzzle;
                     return;
                 }
             }
@@ -342,41 +462,103 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private static Transform ResolveFirearmInstanceMuzzleAnchor(
+            Transform firearmRoot,
+            Dictionary<WeaponAttachmentFlags, GameObject> mountedMods)
+        {
+            if (firearmRoot == null)
+            {
+                return null;
+            }
+
+            if (mountedMods != null)
+            {
+                if (mountedMods.TryGetValue(WeaponAttachmentFlags.Suppressor, out GameObject supGo) &&
+                    supGo != null && supGo.activeSelf)
+                {
+                    Transform supMuzzle = FindDescendantTransform(supGo.transform, "Anchor_Muzzle")
+                        ?? FindDescendantTransform(supGo.transform, "MuzzleTip");
+                    if (supMuzzle != null)
+                    {
+                        return supMuzzle;
+                    }
+                }
+
+                if (mountedMods.TryGetValue(WeaponAttachmentFlags.MuzzleBrake, out GameObject brakeGo) &&
+                    brakeGo != null && brakeGo.activeSelf)
+                {
+                    Transform brakeMuzzle = FindDescendantTransform(brakeGo.transform, "Anchor_Muzzle")
+                        ?? FindDescendantTransform(brakeGo.transform, "MuzzleTip");
+                    if (brakeMuzzle != null)
+                    {
+                        return brakeMuzzle;
+                    }
+                }
+            }
+
+            return FindDescendantTransform(firearmRoot, "Anchor_Muzzle")
+                ?? FindDescendantTransform(firearmRoot, "MuzzleTip");
+        }
+
         private void RefreshHeldWeaponLeftGripCache()
         {
             _cachedHeldLeftGripAnchor = null;
             _cachedHeldIsVerticalGrip = false;
 
-            if (IsFirearmHeldInHand && _dynamicFirearmInstance != null)
+            if (IsFirearmHeldInHand)
             {
-                if (_mountedModsByFlag.TryGetValue(WeaponAttachmentFlags.VerticalGrip, out GameObject vertGripGo) &&
-                    vertGripGo != null && vertGripGo.activeSelf)
+                bool secondaryHeld = _dynamicSecondaryFirearmInstance != null &&
+                                     _dynamicSecondaryFirearmInstance.activeSelf &&
+                                     _anchorHandR != null &&
+                                     _dynamicSecondaryFirearmInstance.transform.parent == _anchorHandR;
+                Transform heldRoot = secondaryHeld
+                    ? _dynamicSecondaryFirearmInstance.transform
+                    : (_dynamicFirearmInstance != null ? _dynamicFirearmInstance.transform : null);
+                Dictionary<WeaponAttachmentFlags, GameObject> mods = secondaryHeld
+                    ? _mountedSecondaryModsByFlag
+                    : _mountedModsByFlag;
+
+                if (heldRoot != null)
                 {
-                    Transform vertGripAnchor = FindDescendantTransform(vertGripGo.transform, "Anchor_Grip_L");
-                    if (vertGripAnchor != null)
+                    if (mods.TryGetValue(WeaponAttachmentFlags.VerticalGrip, out GameObject vertGripGo) &&
+                        vertGripGo != null && vertGripGo.activeSelf)
                     {
-                        _cachedHeldLeftGripAnchor = vertGripAnchor;
-                        _cachedHeldIsVerticalGrip = true;
+                        Transform vertGripAnchor = FindDescendantTransform(vertGripGo.transform, "Anchor_Grip_L");
+                        if (vertGripAnchor != null)
+                        {
+                            _cachedHeldLeftGripAnchor = vertGripAnchor;
+                            _cachedHeldIsVerticalGrip = true;
+                            return;
+                        }
+                    }
+
+                    Transform weaponLeftGrip = FindActiveWeaponLeftGripExcludingInactiveMods(heldRoot, out bool foundVertGrip);
+                    if (weaponLeftGrip != null)
+                    {
+                        _cachedHeldLeftGripAnchor = weaponLeftGrip;
+                        _cachedHeldIsVerticalGrip = foundVertGrip;
                         return;
                     }
                 }
-
-                Transform weaponLeftGrip = FindActiveWeaponLeftGripExcludingInactiveMods(_dynamicFirearmInstance.transform, out bool foundVertGrip);
-                if (weaponLeftGrip != null)
-                {
-                    _cachedHeldLeftGripAnchor = weaponLeftGrip;
-                    _cachedHeldIsVerticalGrip = foundVertGrip;
-                    return;
-                }
             }
 
-            if (IsMeleeHeldInHand && _dynamicMeleeInstance != null)
+            if (IsMeleeHeldInHand)
             {
-                Transform meleeLeftGrip = FindDescendantTransform(_dynamicMeleeInstance.transform, "Anchor_Grip_L");
-                if (meleeLeftGrip != null)
+                bool secondaryMeleeHeld = _dynamicSecondaryMeleeInstance != null &&
+                                          _dynamicSecondaryMeleeInstance.activeSelf &&
+                                          _anchorHandR != null &&
+                                          _dynamicSecondaryMeleeInstance.transform.parent == _anchorHandR;
+                Transform heldMelee = secondaryMeleeHeld
+                    ? _dynamicSecondaryMeleeInstance.transform
+                    : (_dynamicMeleeInstance != null ? _dynamicMeleeInstance.transform : null);
+                if (heldMelee != null)
                 {
-                    _cachedHeldLeftGripAnchor = meleeLeftGrip;
-                    _cachedHeldIsVerticalGrip = false;
+                    Transform meleeLeftGrip = FindDescendantTransform(heldMelee, "Anchor_Grip_L");
+                    if (meleeLeftGrip != null)
+                    {
+                        _cachedHeldLeftGripAnchor = meleeLeftGrip;
+                        _cachedHeldIsVerticalGrip = false;
+                    }
                 }
             }
         }
@@ -473,6 +655,74 @@ namespace ZSE.Game.Runtime
                 loadout.FirearmAttachments);
         }
 
+        /// <summary>
+        /// Dual-slot world weapon mounting for Co-op avatars and Hub previews.
+        /// Supports 2 firearms, 2 melee weapons, mixed 1+1, single weapon, or completely unarmed deployments,
+        /// keeping standard magazine visibility synchronized on both firearms and placing inactive weapons on the back.
+        /// </summary>
+        public void ApplyDualSlotWeaponLoadout(
+            string slot1WeaponId,
+            WeaponAttachmentFlags slot1Attachments,
+            string slot2WeaponId,
+            WeaponAttachmentFlags slot2Attachments,
+            int activeSlotIndex)
+        {
+            AutoResolveReferencesIfNeeded();
+            _usingDualSlotMode = true;
+            _primaryFirearmSlotIndex = -1;
+            _secondaryFirearmSlotIndex = -1;
+            _primaryMeleeSlotIndex = -1;
+            _secondaryMeleeSlotIndex = -1;
+
+            WeaponCatalogConfig wCat = WeaponCatalogConfig.Default();
+            string s1Id = string.IsNullOrWhiteSpace(slot1WeaponId) ? string.Empty : slot1WeaponId.Trim();
+            string s2Id = string.IsNullOrWhiteSpace(slot2WeaponId) ? string.Empty : slot2WeaponId.Trim();
+            bool s1Has = !string.IsNullOrEmpty(s1Id);
+            bool s2Has = !string.IsNullOrEmpty(s2Id);
+            bool s1IsFirearm = s1Has && wCat.TryGetWeapon(s1Id, out WeaponDefinition d1) && d1.Slot == ActiveWeaponSlot.Firearm;
+            bool s2IsFirearm = s2Has && wCat.TryGetWeapon(s2Id, out WeaponDefinition d2) && d2.Slot == ActiveWeaponSlot.Firearm;
+
+            if (s1IsFirearm && s2IsFirearm)
+            {
+                ClearSecondaryMeleeWeapon();
+                ApplyMeleeWorldWeapon(false, string.Empty);
+                _primaryFirearmSlotIndex = 1;
+                _secondaryFirearmSlotIndex = 0;
+                ApplyFirearmWorldWeapon(true, s2Id, slot2Attachments);
+                ApplySecondaryFirearmWorldWeapon(true, s1Id, slot1Attachments);
+            }
+            else if (s1Has && !s1IsFirearm && s2Has && !s2IsFirearm)
+            {
+                ClearSecondaryFirearmWeapon();
+                ApplyFirearmWorldWeapon(false, string.Empty, WeaponAttachmentFlags.None);
+                _primaryMeleeSlotIndex = 0;
+                _secondaryMeleeSlotIndex = 1;
+                ApplyMeleeWorldWeapon(true, s1Id);
+                ApplySecondaryMeleeWorldWeapon(true, s2Id);
+            }
+            else
+            {
+                ClearSecondaryFirearmWeapon();
+                ClearSecondaryMeleeWeapon();
+
+                int meleeSlot = (s1Has && !s1IsFirearm) ? 0 : ((s2Has && !s2IsFirearm) ? 1 : -1);
+                int firearmSlot = s1IsFirearm ? 0 : (s2IsFirearm ? 1 : -1);
+
+                _primaryMeleeSlotIndex = meleeSlot;
+                _primaryFirearmSlotIndex = firearmSlot;
+
+                ApplyMeleeWorldWeapon(
+                    meleeSlot >= 0,
+                    meleeSlot == 0 ? s1Id : (meleeSlot == 1 ? s2Id : string.Empty));
+                ApplyFirearmWorldWeapon(
+                    firearmSlot >= 0,
+                    firearmSlot == 0 ? s1Id : (firearmSlot == 1 ? s2Id : string.Empty),
+                    firearmSlot == 0 ? slot1Attachments : (firearmSlot == 1 ? slot2Attachments : WeaponAttachmentFlags.None));
+            }
+
+            SetHeldDualWeaponSlot(activeSlotIndex);
+        }
+
         public void ApplyWeaponLoadout(
             bool takeMelee,
             string meleeWeaponId,
@@ -482,6 +732,11 @@ namespace ZSE.Game.Runtime
         {
             AutoResolveReferencesIfNeeded();
 
+            _usingDualSlotMode = false;
+            _primaryFirearmSlotIndex = -1;
+            _secondaryFirearmSlotIndex = -1;
+            _primaryMeleeSlotIndex = -1;
+            _secondaryMeleeSlotIndex = -1;
             ClearSecondaryFirearmWeapon();
             ClearSecondaryMeleeWeapon();
             ApplyMeleeWorldWeapon(takeMelee, meleeWeaponId);
@@ -719,6 +974,8 @@ namespace ZSE.Game.Runtime
                 {
                     MountSecondaryAttachments(_dynamicSecondaryFirearmInstance.transform, resolvedId, effectiveAttachments);
                     _activeSecondaryFirearmAttachments = effectiveAttachments;
+                    RefreshHeldWeaponLeftGripCache();
+                    RefreshHeldFirearmMuzzleCache();
                 }
                 return;
             }
@@ -741,6 +998,8 @@ namespace ZSE.Game.Runtime
             _activeSecondaryFirearmWeaponId = resolvedId;
             _activeSecondaryFirearmAttachments = effectiveAttachments;
             MountSecondaryAttachments(_dynamicSecondaryFirearmInstance.transform, resolvedId, effectiveAttachments);
+            RefreshHeldWeaponLeftGripCache();
+            RefreshHeldFirearmMuzzleCache();
         }
 
         private void ApplySecondaryMeleeWorldWeapon(bool takeMelee, string meleeWeaponId)
@@ -916,11 +1175,16 @@ namespace ZSE.Game.Runtime
 
         private Transform ResolveFirearmAnchor(string firearmWeaponId)
         {
-            if (_holdFirearmInHand && _anchorHandR != null)
+            if (_holdFirearmInHand && !_usingDualSlotMode && _anchorHandR != null)
             {
                 return _anchorHandR;
             }
 
+            return ResolveFirearmAnchorStowed();
+        }
+
+        private Transform ResolveFirearmAnchorStowed()
+        {
             // ALL firearms (9mm pistol, SMG, shotgun, carbine) mount cleanly on the opposite (left) side
             // of the Survival Backpack under mixamorig:Spine2 (no hip holster).
             if (_anchorBackFirearm == null)
@@ -956,11 +1220,16 @@ namespace ZSE.Game.Runtime
 
         private Transform ResolveMeleeAnchor()
         {
-            if (_holdMeleeInHand && _anchorHandR != null)
+            if (_holdMeleeInHand && !_usingDualSlotMode && _anchorHandR != null)
             {
                 return _anchorHandR;
             }
 
+            return ResolveMeleeAnchorStowed();
+        }
+
+        private Transform ResolveMeleeAnchorStowed()
+        {
             return _anchorBackMelee != null
                 ? _anchorBackMelee
                 : (_crowbarAttachment != null ? _crowbarAttachment.transform.parent : transform);

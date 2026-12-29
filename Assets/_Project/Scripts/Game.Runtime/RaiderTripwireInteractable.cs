@@ -140,7 +140,27 @@ namespace ZSE.Game.Runtime
             ZseProceduralAudio audio = coord != null ? coord.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
             audio?.PlayTripwireRattle(transform.position);
             _ownerRuntime?.TriggerOutpostSquadAlarm(triggerPosition, CombatFaction.Player, 0);
-            coord?.ShowToast("STOLPERDRAHT AUSGELÖST! Die Raider sind alarmiert!", 3.8f);
+            const string alarmToast = "STOLPERDRAHT AUSGELÖST! Die Raider sind alarmiert!";
+            coord?.ShowToast(alarmToast, 3.8f);
+            if (coord != null)
+            {
+                RaidAuthorityNetworkState netAuth = coord.GetComponent<RaidAuthorityNetworkState>();
+                if (netAuth != null && netAuth.IsSpawned && netAuth.IsServer && netAuth.NetworkManager != null)
+                {
+                    ulong hostId = netAuth.NetworkManager.LocalClientId;
+                    IReadOnlyList<ulong> clientIds = netAuth.NetworkManager.ConnectedClientsIds;
+                    for (int i = 0; i < clientIds.Count; i++)
+                    {
+                        if (clientIds[i] != hostId)
+                        {
+                            netAuth.NotifyClientToastClientRpc(
+                                alarmToast,
+                                3.8f,
+                                netAuth.RpcTarget.Single(clientIds[i], RpcTargetUse.Temp));
+                        }
+                    }
+                }
+            }
             coord?.NotifyTripwireStateChangedOnHost();
         }
 
