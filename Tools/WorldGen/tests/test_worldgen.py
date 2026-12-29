@@ -482,6 +482,7 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(script_exports.get("weapon_v2_preview.py"), set())
         self.assertEqual(script_exports.get("env_v4_baker.py"), set())
         self.assertEqual(script_exports.get("prop_v4_baker.py"), set())
+        self.assertEqual(script_exports.get("prop_v5_baker.py"), set())
 
         # Single character builder must own ALL 14 official Humanoid character FBXs (Viktor + 9 Zombies v3 + 4 Raiders)
         expected_characters_all = {
@@ -701,6 +702,94 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Prop_Raider_TripwireCan.fbx",
         ):
             self.assertIn(raider_fbx, script_exports.get("build_gameplay_props.py", set()))
+
+        # V5 World-Dressing & Prop Density Overhaul (67 single-owner FBXs across 5 builders)
+        expected_v5_interior = {
+            "Prop_TvSideboard_V5.fbx",
+            "Prop_Bookshelf_V5.fbx",
+            "Prop_Armchair_V5.fbx",
+            "Prop_FloorLamp_V5.fbx",
+            "Prop_Rug_V5.fbx",
+            "Prop_Fridge_V5.fbx",
+            "Prop_WashingMachine_V5.fbx",
+            "Prop_Toilet_V5.fbx",
+            "Prop_BathtubShower_V5.fbx",
+            "Prop_Nightstand_V5.fbx",
+            "Prop_CoatRack_V5.fbx",
+            "Prop_Radiator_V5.fbx",
+            "Prop_WallFramesMirror_V5.fbx",
+            "Prop_WindowCurtain_V5.fbx",
+            "Prop_TippedChair_V5.fbx",
+            "Prop_OfficeChairMonitor_V5.fbx",
+            "Prop_ShopCheckout_V5.fbx",
+            "Prop_ToolCartCompressor_V5.fbx",
+        }
+        self.assertEqual(script_exports.get("build_interior_props_v5.py"), expected_v5_interior)
+
+        expected_v5_garden = {
+            "Prop_GardenGrill_V5.fbx",
+            "Prop_RotaryClothesline_V5.fbx",
+            "Prop_RainBarrel_V5.fbx",
+            "Prop_PatioTableUmbrella_V5.fbx",
+            "Prop_WheelbarrowMower_V5.fbx",
+            "Prop_GardenPlanterCluster_V5.fbx",
+            "Prop_ComposterBin_V5.fbx",
+            "Prop_BicycleAbandoned_V5.fbx",
+            "Prop_KiddiePoolToys_V5.fbx",
+        }
+        self.assertEqual(script_exports.get("build_garden_dressing_v5.py"), expected_v5_garden)
+
+        expected_v5_street_courtyard = {
+            "Prop_StreetTrashCan_V5.fbx",
+            "Prop_FireHydrant_DE_V5.fbx",
+            "Prop_GlassRecycleBank_V5.fbx",
+            "Prop_LitfassColumn_V5.fbx",
+            "Prop_ParcelLockerTicket_V5.fbx",
+            "Prop_ConstructionBarrierSet_V5.fbx",
+            "Prop_TrafficConesCluster_V5.fbx",
+            "Prop_CableSpool_V5.fbx",
+            "Prop_MeshCageBox_V5.fbx",
+            "Prop_PalletJack_V5.fbx",
+            "Prop_Forklift_V5.fbx",
+            "Prop_GasCylinderCage_V5.fbx",
+            "Prop_TrashBagPile_V5.fbx",
+            "Prop_GritBin_V5.fbx",
+        }
+        self.assertEqual(script_exports.get("build_street_courtyard_v5.py"), expected_v5_street_courtyard)
+
+        expected_v5_sector_accents = {
+            "Prop_S02_MarketStall_V5.fbx",
+            "Prop_S02_CafeTableSet_V5.fbx",
+            "Prop_S02_HistoricBollardTrough_V5.fbx",
+            "Prop_S03_PipeRack_V5.fbx",
+            "Prop_S03_PumpSkid_V5.fbx",
+            "Prop_S03_MaintScaffold_V5.fbx",
+            "Prop_S04_TriagePrivacyScreen_V5.fbx",
+            "Prop_S04_MedCartIvCluster_V5.fbx",
+            "Prop_S04_OxygenRack_V5.fbx",
+            "Prop_S05_TicketMachine_V5.fbx",
+            "Prop_S05_PlatformBenchLuggage_V5.fbx",
+            "Prop_S05_SignalRelayBox_V5.fbx",
+            "Prop_S06_FlangePipeBundle_V5.fbx",
+            "Prop_S06_DekonBasinHose_V5.fbx",
+        }
+        self.assertEqual(script_exports.get("build_sector_accents_v5.py"), expected_v5_sector_accents)
+
+        expected_v5_nature_parks = {
+            "Prop_BoulderCluster_A_V5.fbx",
+            "Prop_BoulderCluster_B_V5.fbx",
+            "Prop_FallenLog_V5.fbx",
+            "Prop_TreeStumpCluster_V5.fbx",
+            "Prop_PlaygroundSwing_V5.fbx",
+            "Prop_PlaygroundSandboxSeesaw_V5.fbx",
+            "Prop_SoccerGoal_V5.fbx",
+            "Prop_ParkPavilion_V5.fbx",
+            "Prop_ParkGrillBin_V5.fbx",
+            "Prop_SurvivorWatchpost_V5.fbx",
+            "Prop_FieldQuarantineSign_V5.fbx",
+            "Prop_CampfireRing_V5.fbx",
+        }
+        self.assertEqual(script_exports.get("build_nature_and_parks_v5.py"), expected_v5_nature_parks)
 
     def test_weapon_pipeline_v2_manifest_and_visuals_parity(self):
         """Verifies weapon_pipeline_manifest.json <-> weapons.json <-> weapon_visuals.json parity."""
