@@ -200,9 +200,10 @@ namespace ZSE.Tests.Headless
             var roamers = new[]
             {
                 new OutdoorRoamerSnapshot(1, new SimVector3(350f, 2f, 300f), isAlerted: false), // 50m -> keep
-                new OutdoorRoamerSnapshot(2, new SimVector3(465f, 2f, 300f), isAlerted: false), // 165m -> recycle
-                new OutdoorRoamerSnapshot(3, new SimVector3(465f, 2f, 300f), isAlerted: true),  // 165m alerted -> keep (< 185m)
-                new OutdoorRoamerSnapshot(4, new SimVector3(495f, 2f, 300f), isAlerted: true),  // 195m alerted -> recycle (> 185m)
+                new OutdoorRoamerSnapshot(2, new SimVector3(465f, 2f, 300f), isAlerted: false), // 165m calm out-of-view -> recycle
+                new OutdoorRoamerSnapshot(3, new SimVector3(465f, 2f, 300f), isAlerted: true),  // 165m alerted -> keep (< 260m)
+                new OutdoorRoamerSnapshot(4, new SimVector3(495f, 2f, 300f), isAlerted: true),  // 195m alerted -> keep (< 260m, Issue #211)
+                new OutdoorRoamerSnapshot(5, new SimVector3(565f, 2f, 300f), isAlerted: true),  // 265m alerted out-of-view -> recycle (> 260m)
             };
 
             OutdoorRoamerRingUpdate u1 = OutdoorRoamerRingPlanner.PlanRingUpdate(
@@ -210,7 +211,7 @@ namespace ZSE.Tests.Headless
             OutdoorRoamerRingUpdate u2 = OutdoorRoamerRingPlanner.PlanRingUpdate(
                 squad, roamers, totalActiveZombieCount: 70, worldSizeMeters: 600f, isNight: false, seed: 1234, config: cfg);
 
-            Assert.That(u1.RecycleIds, Is.EqualTo(new[] { 2, 4 }));
+            Assert.That(u1.RecycleIds, Is.EqualTo(new[] { 2, 5 }));
             Assert.That(u1.NewSpawns.Count, Is.EqualTo(cfg.OutdoorMaxSpawnsPerTick));
             Assert.That(u1.NewSpawns.Count, Is.EqualTo(u2.NewSpawns.Count));
 
@@ -229,6 +230,70 @@ namespace ZSE.Tests.Headless
                 squad, roamers, totalActiveZombieCount: 84, worldSizeMeters: 600f, isNight: true, seed: 1234, config: cfg);
             Assert.That(capped.RecycleIds.Count, Is.EqualTo(2));
             Assert.That(capped.NewSpawns.Count, Is.EqualTo(2)); // projected active 82 -> cap 84 allows at most 2
+        }
+
+        [Test]
+        public void OutdoorRoamerRingPlanner_ProtectsVisibleAndAlertedZombies_AndBlocksUnsafeEmergencyRecycles_Issue211()
+        {
+            LivingWorldConfig cfg = LivingWorldConfig.Default();
+            var player = new SimVector3(214.67f, 15.27f, 415.38f);
+            // Yaw 208.5 deg matches Map03_Klaerwerk player telemetry.
+            var lookFwd = new SimVector3(-0.477f, 0f, -0.879f);
+            var squad = new[] { player };
+            var forwards = new[] { lookFwd };
+
+            // In-view protection inside PlanRingUpdate
+            var viewRoamers = new[]
+            {
+                new OutdoorRoamerSnapshot(10, new SimVector3(380f, 15f, 415f), isAlerted: false, isInPlayerView: true),  // 165m calm in-view -> keep (< 235m)
+                new OutdoorRoamerSnapshot(11, new SimVector3(455f, 15f, 415f), isAlerted: false, isInPlayerView: true),  // 240m calm in-view -> recycle (> 235m)
+                new OutdoorRoamerSnapshot(12, new SimVector3(485f, 15f, 415f), isAlerted: true, isInPlayerView: true),   // 270m alerted in-view -> keep (< 300m)
+                new OutdoorRoamerSnapshot(13, new SimVector3(520f, 15f, 415f), isAlerted: true, isInPlayerView: true),   // 305m alerted in-view -> recycle (> 300m)
+            };
+
+            OutdoorRoamerRingUpdate viewUpdate = OutdoorRoamerRingPlanner.PlanRingUpdate(
+                squad, viewRoamers, totalActiveZombieCount: 84, worldSizeMeters: 600f, isNight: false, seed: 42, config: cfg);
+            Assert.That(viewUpdate.RecycleIds, Is.EqualTo(new[] { 11, 13 }));
+
+            // IsPointInAnyPlayerView checks view cone, distance, and ignores zero forward vectors.
+            var inFront = new SimVector3(player.X + lookFwd.X * 120f, 15f, player.Z + lookFwd.Z * 120f);
+            var behind = new SimVector3(player.X - lookFwd.X * 120f, 15f, player.Z - lookFwd.Z * 120f);
+            var tooFarFront = new SimVector3(player.X + lookFwd.X * 260f, 15f, player.Z + lookFwd.Z * 260f);
+            Assert.That(OutdoorRoamerRingPlanner.IsPointInAnyPlayerView(inFront, squad, forwards, 235f), Is.True);
+            Assert.That(OutdoorRoamerRingPlanner.IsPointInAnyPlayerView(behind, squad, forwards, 235f), Is.False);
+            Assert.That(OutdoorRoamerRingPlanner.IsPointInAnyPlayerView(tooFarFront, squad, forwards, 235f), Is.False);
+            Assert.That(OutdoorRoamerRingPlanner.IsPointInAnyPlayerView(inFront, squad, new[] { SimVector3.Zero }, 235f), Is.False);
+
+            // Emergency recycling for horde/exfil cap pressure must NEVER touch alerted, visible, or <110m zombies,
+            // and must order surviving calm out-of-view candidates farthest from the squad first.
+            var emergencyCandidates = new[]
+            {
+                new OutdoorRoamerSnapshot(101, new SimVector3(player.X + lookFwd.X * 145f, 15f, player.Z + lookFwd.Z * 145f), isAlerted: false), // 145m IN VIEW -> protected
+                new OutdoorRoamerSnapshot(102, new SimVector3(player.X - lookFwd.X * 150f, 15f, player.Z - lookFwd.Z * 150f), isAlerted: true),  // 150m behind, ALERTED -> protected
+                new OutdoorRoamerSnapshot(103, new SimVector3(player.X - lookFwd.X * 95f, 15f, player.Z - lookFwd.Z * 95f), isAlerted: false),   // 95m behind, TOO CLOSE -> protected
+                new OutdoorRoamerSnapshot(104, new SimVector3(player.X - lookFwd.X * 130f, 15f, player.Z - lookFwd.Z * 130f), isAlerted: false), // 130m behind, calm -> eligible (#2)
+                new OutdoorRoamerSnapshot(105, new SimVector3(player.X - lookFwd.X * 165f, 15f, player.Z - lookFwd.Z * 165f), isAlerted: false), // 165m behind, calm -> eligible (#1)
+            };
+
+            var recycled = new List<int>();
+            OutdoorRoamerRingPlanner.PlanSafeEmergencyRecycles(
+                requestedCount: 5,
+                squad,
+                forwards,
+                emergencyCandidates,
+                recycled,
+                cfg);
+
+            Assert.That(recycled, Is.EqualTo(new[] { 105, 104 }));
+
+            // Shared ShouldProtectActiveZombieFromDespawn checks used by Exfil/Horde/POI dematerialization.
+            Assert.That(OutdoorRoamerRingPlanner.ShouldProtectActiveZombieFromDespawn(inFront, isAlerted: false, squad, forwards, 158f), Is.True);
+            Assert.That(OutdoorRoamerRingPlanner.ShouldProtectActiveZombieFromDespawn(
+                new SimVector3(player.X + lookFwd.X * 200f, 15f, player.Z + lookFwd.Z * 200f), isAlerted: false, squad, forwards, 158f), Is.True);
+            Assert.That(OutdoorRoamerRingPlanner.ShouldProtectActiveZombieFromDespawn(
+                new SimVector3(player.X - lookFwd.X * 200f, 15f, player.Z - lookFwd.Z * 200f), isAlerted: true, squad, forwards, 158f), Is.True);
+            Assert.That(OutdoorRoamerRingPlanner.ShouldProtectActiveZombieFromDespawn(
+                new SimVector3(player.X - lookFwd.X * 200f, 15f, player.Z - lookFwd.Z * 200f), isAlerted: false, squad, forwards, 158f), Is.False);
         }
 
         [Test]

@@ -917,6 +917,60 @@ namespace ZSE.Game.Runtime
         }
 
         /// <summary>
+        /// Issue #207 / #211: Validates NavMesh with a NavMeshQueryFilter matching the agent's exact
+        /// agentTypeID and areaMask BEFORE enabling the NavMeshAgent, and disables it again if !isOnNavMesh.
+        /// </summary>
+        public static bool TryBindNavAgentToNavMesh(
+            NavMeshAgent agent,
+            Vector3 targetPosition,
+            float maxSampleDistance,
+            float maxVerticalDeltaMeters,
+            Transform ignoreRoot,
+            RaycastHit[] rayBuffer,
+            bool checkExcludedStructure,
+            out Vector3 boundPosition)
+        {
+            boundPosition = targetPosition;
+            if (agent == null || !IsFinite(targetPosition) || maxSampleDistance <= 0f)
+            {
+                return false;
+            }
+
+            agent.enabled = false;
+            var filter = new NavMeshQueryFilter
+            {
+                agentTypeID = agent.agentTypeID,
+                areaMask = agent.areaMask != 0 ? agent.areaMask : NavMesh.AllAreas
+            };
+
+            if (!NavMesh.SamplePosition(targetPosition, out NavMeshHit hit, maxSampleDistance, filter))
+            {
+                return false;
+            }
+
+            if (maxVerticalDeltaMeters > 0f && Mathf.Abs(hit.position.y - targetPosition.y) > maxVerticalDeltaMeters)
+            {
+                return false;
+            }
+
+            if (checkExcludedStructure && IsStandingOnExcludedStructure(hit.position, ignoreRoot, rayBuffer))
+            {
+                return false;
+            }
+
+            agent.transform.position = hit.position;
+            agent.enabled = true;
+            if (!agent.isOnNavMesh)
+            {
+                agent.enabled = false;
+                return false;
+            }
+
+            boundPosition = hit.position;
+            return true;
+        }
+
+        /// <summary>
         /// Issue #207: Computes a collider's tight bounds in <paramref name="root"/> local space by transforming
         /// the collider's local box/capsule corners rather than copying its inflated world-space AABB.
         /// </summary>

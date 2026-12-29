@@ -1170,12 +1170,19 @@ namespace ZSE.Core.Simulation
         public int EnemyId { get; }
         public SimVector3 Position { get; }
         public bool IsAlerted { get; }
+        public bool IsInPlayerView { get; }
 
         public OutdoorRoamerSnapshot(int enemyId, SimVector3 position, bool isAlerted)
+            : this(enemyId, position, isAlerted, isInPlayerView: false)
+        {
+        }
+
+        public OutdoorRoamerSnapshot(int enemyId, SimVector3 position, bool isAlerted, bool isInPlayerView)
         {
             EnemyId = enemyId;
             Position = position;
             IsAlerted = isAlerted;
+            IsInPlayerView = isInPlayerView;
         }
     }
 
@@ -1195,12 +1202,193 @@ namespace ZSE.Core.Simulation
 
     /// <summary>
     /// Stateless deterministic planner maintaining an outdoor roamer ring (36-138 m spawn, &gt; 158 m recycle)
-    /// around Co-op players while strictly honoring hardActiveZombieCap and map bounds.
+    /// around Co-op players while strictly honoring hardActiveZombieCap, map bounds, alert state, and player view cones.
+    /// Zero static reference fields (Unity 6.7 Roslyn UAL0010/UAL0013 safe).
     /// </summary>
     public static class OutdoorRoamerRingPlanner
     {
-        private const float MinAlertedHardRecycleMeters = 185.0f;
+        public const float DefaultVisibleRecycleGuardMeters = 235.0f;
+        public const float DefaultAlertedHardRecycleMeters = 260.0f;
+        public const float DefaultAlertedVisibleRecycleMeters = 300.0f;
+        public const float DefaultEmergencyMinRecycleDistanceMeters = 110.0f;
+        public const float DefaultViewConeMinCos = 0.30f;
+
         private const int MaxCandidateAttemptsPerSpawn = 12;
+
+        public static bool IsPointInAnyPlayerView(
+            SimVector3 point,
+            IReadOnlyList<SimVector3> squadPositions,
+            IReadOnlyList<SimVector3> squadLookForwardsXZ,
+            float maxViewDistanceMeters,
+            float minForwardDot = DefaultViewConeMinCos)
+        {
+            if (squadPositions == null || squadLookForwardsXZ == null || maxViewDistanceMeters <= 0f)
+            {
+                return false;
+            }
+
+            int count = Math.Min(squadPositions.Count, squadLookForwardsXZ.Count);
+            if (count <= 0)
+            {
+                return false;
+            }
+
+            float maxDistSq = maxViewDistanceMeters * maxViewDistanceMeters;
+            float clampedMinDot = SimMath.ClampFinite(minForwardDot, -1f, 1f, DefaultViewConeMinCos);
+
+            for (int i = 0; i < count; i++)
+            {
+                SimVector3 fwd = squadLookForwardsXZ[i];
+                float fwdLenSq = (fwd.X * fwd.X) + (fwd.Z * fwd.Z);
+                if (fwdLenSq <= 1e-6f)
+                {
+                    continue;
+                }
+
+                SimVector3 origin = squadPositions[i];
+                float dx = point.X - origin.X;
+                float dz = point.Z - origin.Z;
+                float distSq = (dx * dx) + (dz * dz);
+                if (distSq > maxDistSq)
+                {
+                    continue;
+                }
+
+                if (distSq <= 1e-4f)
+                {
+                    return true;
+                }
+
+                float invDist = 1.0f / (float)Math.Sqrt(distSq);
+                float invFwd = 1.0f / (float)Math.Sqrt(fwdLenSq);
+                float dot = ((dx * invDist) * (fwd.X * invFwd)) + ((dz * invDist) * (fwd.Z * invFwd));
+                if (dot >= clampedMinDot)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static bool ShouldProtectActiveZombieFromDespawn(
+            SimVector3 zombiePosition,
+            bool isAlerted,
+            IReadOnlyList<SimVector3> squadPositions,
+            IReadOnlyList<SimVector3> squadLookForwardsXZ,
+            float safeRecycleDistanceMeters,
+            float visibleRecycleDistanceMeters = DefaultVisibleRecycleGuardMeters,
+            float alertedRecycleDistanceMeters = DefaultAlertedHardRecycleMeters,
+            float alertedVisibleRecycleDistanceMeters = DefaultAlertedVisibleRecycleMeters,
+            float minForwardDot = DefaultViewConeMinCos)
+        {
+            if (squadPositions == null || squadPositions.Count == 0)
+            {
+                return false;
+            }
+
+            float nearestSq = LivingWorldInternalMath.ComputeNearestDistanceSqXZ(zombiePosition, squadPositions);
+            float baseDist = Math.Max(0f, safeRecycleDistanceMeters);
+            float visDist = Math.Max(visibleRecycleDistanceMeters, baseDist + 77.0f);
+            float alertDist = Math.Max(alertedRecycleDistanceMeters, baseDist + 102.0f);
+            float alertVisDist = Math.Max(alertedVisibleRecycleDistanceMeters, alertDist + 40.0f);
+
+            bool inView = IsPointInAnyPlayerView(zombiePosition, squadPositions, squadLookForwardsXZ, alertVisDist, minForwardDot);
+            float limit = isAlerted
+                ? (inView ? alertVisDist : alertDist)
+                : (inView ? visDist : baseDist);
+
+            return nearestSq <= (limit * limit);
+        }
+
+        /// <summary>
+        /// Issue #211: Selects at most <paramref name="requestedCount"/> calm, out-of-view outdoor roamers
+        /// strictly farther than <paramref name="minRecycleDistanceMeters"/> from ALL squad members,
+        /// sorted farthest-from-squad first. Alerted, investigating, or visible zombies are never returned.
+        /// </summary>
+        public static void PlanSafeEmergencyRecycles(
+            int requestedCount,
+            IReadOnlyList<SimVector3> squadPositions,
+            IReadOnlyList<SimVector3> squadLookForwardsXZ,
+            IReadOnlyList<OutdoorRoamerSnapshot> activeOutdoorRoamers,
+            List<int> outRecycleIds,
+            LivingWorldConfig config = null,
+            float minRecycleDistanceMeters = -1f,
+            float viewGuardDistanceMeters = DefaultVisibleRecycleGuardMeters,
+            float minForwardDot = DefaultViewConeMinCos)
+        {
+            if (outRecycleIds == null)
+            {
+                return;
+            }
+
+            outRecycleIds.Clear();
+            if (requestedCount <= 0 ||
+                squadPositions == null ||
+                squadPositions.Count == 0 ||
+                activeOutdoorRoamers == null ||
+                activeOutdoorRoamers.Count == 0)
+            {
+                return;
+            }
+
+            LivingWorldConfig cfg = config ?? LivingWorldConfig.Default();
+            float effectiveMinDist = minRecycleDistanceMeters >= 0f
+                ? minRecycleDistanceMeters
+                : Math.Max(DefaultEmergencyMinRecycleDistanceMeters, cfg.OutdoorSpawnMaxDistanceMeters * 0.80f);
+            float minDistSq = effectiveMinDist * effectiveMinDist;
+            float effectiveViewDist = Math.Max(viewGuardDistanceMeters, cfg.OutdoorRecycleDistanceMeters + 77.0f);
+
+            // Track top candidates in parallel caller-local arrays to avoid heap allocations per roamer and avoid LINQ.
+            int cap = Math.Min(requestedCount, activeOutdoorRoamers.Count);
+            int[] bestIds = new int[cap];
+            float[] bestDistSq = new float[cap];
+            int bestCount = 0;
+
+            for (int i = 0; i < activeOutdoorRoamers.Count; i++)
+            {
+                OutdoorRoamerSnapshot roamer = activeOutdoorRoamers[i];
+                if (roamer.IsAlerted || roamer.IsInPlayerView)
+                {
+                    continue;
+                }
+
+                float nearestSq = LivingWorldInternalMath.ComputeNearestDistanceSqXZ(roamer.Position, squadPositions);
+                if (nearestSq < minDistSq)
+                {
+                    continue;
+                }
+
+                if (IsPointInAnyPlayerView(roamer.Position, squadPositions, squadLookForwardsXZ, effectiveViewDist, minForwardDot))
+                {
+                    continue;
+                }
+
+                if (bestCount < cap || nearestSq > bestDistSq[bestCount - 1])
+                {
+                    int insertAt = bestCount < cap ? bestCount : bestCount - 1;
+                    if (bestCount < cap)
+                    {
+                        bestCount++;
+                    }
+
+                    while (insertAt > 0 && nearestSq > bestDistSq[insertAt - 1])
+                    {
+                        bestIds[insertAt] = bestIds[insertAt - 1];
+                        bestDistSq[insertAt] = bestDistSq[insertAt - 1];
+                        insertAt--;
+                    }
+
+                    bestIds[insertAt] = roamer.EnemyId;
+                    bestDistSq[insertAt] = nearestSq;
+                }
+            }
+
+            for (int i = 0; i < bestCount; i++)
+            {
+                outRecycleIds.Add(bestIds[i]);
+            }
+        }
 
         public static OutdoorRoamerRingUpdate PlanRingUpdate(
             IReadOnlyList<SimVector3> squadPositions,
@@ -1221,9 +1409,13 @@ namespace ZSE.Core.Simulation
             }
 
             float recycleDist = cfg.OutdoorRecycleDistanceMeters;
-            float alertedRecycleDist = Math.Max(MinAlertedHardRecycleMeters, recycleDist + 27.0f);
+            float visibleRecycleDist = Math.Max(DefaultVisibleRecycleGuardMeters, recycleDist + 77.0f);
+            float alertedRecycleDist = Math.Max(DefaultAlertedHardRecycleMeters, recycleDist + 102.0f);
+            float alertedVisibleRecycleDist = Math.Max(DefaultAlertedVisibleRecycleMeters, alertedRecycleDist + 40.0f);
             float recycleSq = recycleDist * recycleDist;
+            float visibleRecycleSq = visibleRecycleDist * visibleRecycleDist;
             float alertedRecycleSq = alertedRecycleDist * alertedRecycleDist;
+            float alertedVisibleRecycleSq = alertedVisibleRecycleDist * alertedVisibleRecycleDist;
 
             int currentOutdoorCount = activeOutdoorRoamers != null ? activeOutdoorRoamers.Count : 0;
             if (activeOutdoorRoamers != null)
@@ -1232,7 +1424,9 @@ namespace ZSE.Core.Simulation
                 {
                     OutdoorRoamerSnapshot roamer = activeOutdoorRoamers[i];
                     float nearestSq = LivingWorldInternalMath.ComputeNearestDistanceSqXZ(roamer.Position, squadPositions);
-                    float limitSq = roamer.IsAlerted ? alertedRecycleSq : recycleSq;
+                    float limitSq = roamer.IsAlerted
+                        ? (roamer.IsInPlayerView ? alertedVisibleRecycleSq : alertedRecycleSq)
+                        : (roamer.IsInPlayerView ? visibleRecycleSq : recycleSq);
                     if (nearestSq > limitSq)
                     {
                         recycleIds.Add(roamer.EnemyId);

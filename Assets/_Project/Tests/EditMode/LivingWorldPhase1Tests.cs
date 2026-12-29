@@ -180,8 +180,8 @@ namespace ZSE.Tests.EditMode
             {
                 new OutdoorRoamerSnapshot(10, new SimVector3(325f, 0f, 300f), isAlerted: false), // 25m from A, 20m from B -> keep
                 new OutdoorRoamerSnapshot(11, new SimVector3(510f, 0f, 300f), isAlerted: false), // 165m from B -> recycle
-                new OutdoorRoamerSnapshot(12, new SimVector3(510f, 0f, 300f), isAlerted: true),  // 165m alerted -> keep
-                new OutdoorRoamerSnapshot(13, new SimVector3(540f, 0f, 300f), isAlerted: true)   // 195m alerted -> recycle
+                new OutdoorRoamerSnapshot(12, new SimVector3(510f, 0f, 300f), isAlerted: true),  // 165m alerted -> keep (< 260m)
+                new OutdoorRoamerSnapshot(13, new SimVector3(610f, 0f, 300f), isAlerted: true)   // 265m alerted out-of-view -> recycle (> 260m, Issue #211)
             };
 
             OutdoorRoamerRingUpdate update = OutdoorRoamerRingPlanner.PlanRingUpdate(
