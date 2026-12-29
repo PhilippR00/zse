@@ -93,7 +93,7 @@ namespace ZSE.Tests.PlayMode
                 foodCount: 0,
                 waterCount: 0,
                 antidoteCountInSecure: 0,
-                isInitialSync: true);
+                isInitialSync: false);
 
             yield return PumpUntil(ctx, () =>
             {
@@ -216,11 +216,28 @@ namespace ZSE.Tests.PlayMode
             yield return null;
 
             bool pickedUp = ctx.HostCoordinator.TryLootNearestContainerForClientOnHost(
-                clientId, clientPos, out _, out _, out _, out _);
+                clientId, clientPos, out string lootedItemId, out _, out _, out WeaponAttachmentFlags lootedAtt);
             Assert.That(pickedUp, Is.True);
-            Assert.That(p.Slot1WeaponId, Is.EqualTo("gun_dmr_sks"), "Pickup into free Slot 2 must preserve Slot 1.");
+            Assert.That(lootedItemId, Is.EqualTo("gun_smg_9mm"));
+            Assert.That(lootedAtt, Is.EqualTo(smgMods), "Cross-player pickup must preserve exact WeaponAttachmentFlags.");
+            Assert.That(p.Loadout.BackpackGrid.GetCount("gun_smg_9mm"), Is.GreaterThanOrEqualTo(1));
+
+            // Equip picked-up modded SMG -> auto-fills free Slot 2 without overwriting Slot 1
+            ctx.HostCoordinator.ApplyClientDualSlotLoadoutUpdateOnHost(
+                clientId,
+                slot1WeaponId: "gun_dmr_sks",
+                slot1Attachments: WeaponAttachmentFlags.None,
+                slot2WeaponId: "gun_smg_9mm",
+                slot2Attachments: smgMods,
+                activeAmmoItemId: "ammo_762",
+                totalAmmo: 30,
+                activeSlotIndex: 0,
+                actionKind: 0,
+                targetSlotIndex: 1,
+                toOrFromSecure: false);
+            Assert.That(p.Slot1WeaponId, Is.EqualTo("gun_dmr_sks"), "Equip into free Slot 2 must preserve Slot 1.");
             Assert.That(p.Slot2WeaponId, Is.EqualTo("gun_smg_9mm"));
-            Assert.That(p.Slot2Attachments, Is.EqualTo(smgMods), "Cross-player pickup must preserve exact WeaponAttachmentFlags.");
+            Assert.That(p.Slot2Attachments, Is.EqualTo(smgMods), "Equipped cross-player weapon must preserve exact WeaponAttachmentFlags.");
 
             // 3. Atomic drop from Slot 2 via actionKind=3 removes weapon once and spawns exactly 1 world drop
             int activeDropsBefore = CountActiveDynamicDrops(ctx.HostCoordinator);
@@ -644,21 +661,18 @@ namespace ZSE.Tests.PlayMode
                 }
             }
 
-            // 5. Lean sync through CoopPlayerPoseNetData -> CoopRemotePlayerAvatar
+            // 5. Lean sync through real NGO SubmitClientCombatPoseServerRpc -> SquadPose -> CoopRemotePlayerAvatar
             CoopRemotePlayerAvatar avatar = FindRemoteAvatar(ctx.HostNetAuth, clientId);
             Assert.That(avatar, Is.Not.Null);
-            CoopPlayerPoseNetData leanPose = ctx.HostNetAuth.SquadPose1.Value.Occupied &&
-                                             ctx.HostNetAuth.SquadPose1.Value.ClientId == clientId
-                ? ctx.HostNetAuth.SquadPose1.Value
-                : ctx.HostNetAuth.SquadPose0.Value;
-            leanPose.Occupied = true;
-            leanPose.ClientId = clientId;
-            leanPose.LeanNormalized = 100;
-            avatar.ApplyReplicatedPose(in leanPose);
-            for (int f = 0; f < 8; f++)
+            Vector3 leanPos = ctx.ClientController.transform.position;
+            yield return PumpUntil(ctx, () =>
             {
-                yield return null;
-            }
+                ctx.ClientNetAuth.SubmitClientCombatPoseServerRpc(
+                    leanPos, 0f, false, true, 0, 0, string.Empty, "gun_pistol_9mm",
+                    isAiming: false, actionEventSeq: 0, actionEventKind: 0, sprintRequested: false,
+                    displayName: "Bravo", isGrounded: true, leanNormalized: 100);
+                return Mathf.Abs(avatar.CurrentLeanNormalized) > 0.05f;
+            }, 3.0f);
             Assert.That(Mathf.Abs(avatar.CurrentLeanNormalized), Is.GreaterThan(0.05f),
                 "CoopRemotePlayerAvatar must smoothly apply replicated LeanNormalized.");
 
@@ -694,7 +708,11 @@ namespace ZSE.Tests.PlayMode
                 "Same-frame revive RPC spam must be rate-limited by server clock.");
             Assert.That(p.ReviveProgress01, Is.LessThan(0.5f));
 
-            // 2. Host-Extracts-First: TickSquadRaidTimerOnly keeps advancing & MIA does NOT overwrite extracted Host!
+            // 2. Host-Extracts-First: revive Client so Client is Alive, mark Host Extracted, verify Timer advances & MIA preserves Host Exfil!
+            ctx.HostCoordinator.ParticipantSystem.TryStartOrHoldRevive(hostId, clientId, 10.0);
+            Assert.That(p.LifeState, Is.EqualTo(PlayerLifeState.Alive));
+            ctx.HostCoordinator.ParticipantSystem.MarkExtracted(hostId, isInfected: false);
+
             MethodInfo enterHostSpec = typeof(RaidGameCoordinator).GetMethod(
                 "EnterHostSpectatorPendingFinish",
                 BindingFlags.Instance | BindingFlags.NonPublic);
