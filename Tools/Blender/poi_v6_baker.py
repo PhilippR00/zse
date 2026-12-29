@@ -43,7 +43,7 @@ TEX_ROOT = os.path.join(REPO_ROOT, "Assets", "_Project", "Art", "Textures", "POI
 SECTOR_SPECS: Dict[str, List[Tuple[str, int, str, Tuple[float, float, float], Tuple[float, float, float], float, float, float]]] = {
     "S01": [
         ("RetailSandwich",    2048, "sandwich_panel",    (0.76, 0.77, 0.76), (0.34, 0.37, 0.39), 0.78, 0.36, 2.2),
-        ("MineralPutzFine",   2048, "stucco_plaster",    (0.80, 0.77, 0.70), (0.64, 0.60, 0.54), 0.00, 0.88, 1.5),
+        ("MineralPutzFine",   2048, "stucco_plaster",    (0.86, 0.83, 0.78), (0.76, 0.72, 0.66), 0.00, 0.88, 1.5),
         ("TownClinker",       2048, "clinker_brick",     (0.46, 0.24, 0.18), (0.64, 0.61, 0.57), 0.00, 0.80, 3.0),
         ("TerrazzoFloor",     1024, "terrazzo",          (0.68, 0.67, 0.64), (0.42, 0.40, 0.38), 0.00, 0.34, 0.8),
         ("WorkshopEpoxy",     1024, "epoxy_floor",       (0.32, 0.35, 0.36), (0.20, 0.22, 0.23), 0.05, 0.40, 1.0),
@@ -52,7 +52,7 @@ SECTOR_SPECS: Dict[str, List[Tuple[str, int, str, Tuple[float, float, float], Tu
         ("StandingSeamRoof",  1024, "standing_seam",     (0.32, 0.35, 0.38), (0.22, 0.24, 0.26), 0.86, 0.42, 2.8),
         ("TentCanvas",        1024, "woven_canvas",      (0.79, 0.77, 0.71), (0.62, 0.59, 0.52), 0.00, 0.88, 1.6),
         ("OakParquetVilla",   1024, "wood_parquet",      (0.54, 0.40, 0.25), (0.34, 0.24, 0.14), 0.00, 0.46, 1.7),
-        ("ConcreteFortified", 1024, "concrete_raw",      (0.49, 0.49, 0.47), (0.34, 0.34, 0.32), 0.00, 0.82, 2.1),
+        ("ConcreteFortified", 1024, "concrete_raw",      (0.62, 0.61, 0.58), (0.46, 0.45, 0.43), 0.00, 0.82, 2.1),
     ],
     "S02": [
         ("BaroqueSandstone",     2048, "ashlar_stone",    (0.72, 0.64, 0.51), (0.50, 0.44, 0.35), 0.00, 0.84, 3.0),

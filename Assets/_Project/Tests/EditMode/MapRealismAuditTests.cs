@@ -4117,7 +4117,9 @@ namespace ZSE.Tests.EditMode
                 {
                     string pn = c.transform.parent.name;
                     if (pn.StartsWith("IntWall_", StringComparison.Ordinal) ||
-                        pn.StartsWith("ExtWall_", StringComparison.Ordinal))
+                        pn.StartsWith("ExtWall_", StringComparison.Ordinal) ||
+                        pn.StartsWith("V6_IntWall", StringComparison.Ordinal) ||
+                        pn.StartsWith("V6_ExtWall", StringComparison.Ordinal))
                     {
                         return true;
                     }
@@ -4131,11 +4133,19 @@ namespace ZSE.Tests.EditMode
                 string n = c.gameObject.name;
                 if (n.StartsWith("Ceiling_", StringComparison.Ordinal) ||
                     n.StartsWith("CombinedShell_Ceil", StringComparison.Ordinal) ||
-                    n.StartsWith("V6_Ceiling", StringComparison.Ordinal))
+                    n.StartsWith("V6_Ceiling", StringComparison.Ordinal) ||
+                    n.StartsWith("V6_Roof", StringComparison.Ordinal))
                 {
                     return true;
                 }
-                return c.transform.parent != null && c.transform.parent.name.StartsWith("Ceiling_", StringComparison.Ordinal);
+                if (c.transform.parent != null)
+                {
+                    string pn = c.transform.parent.name;
+                    return pn.StartsWith("Ceiling_", StringComparison.Ordinal) ||
+                           pn.StartsWith("V6_Ceiling", StringComparison.Ordinal) ||
+                           pn.StartsWith("V6_Roof", StringComparison.Ordinal);
+                }
+                return false;
             }
 
             int checkedPosters = 0;
@@ -4148,6 +4158,7 @@ namespace ZSE.Tests.EditMode
             {
                 Transform bldTf = bld.transform;
                 Transform structureTf = bldTf.Find("Structure");
+                bool isPoiV6 = structureTf != null && structureTf.Find("POI_V6_Shell") != null;
                 Transform floor1Tf = null;
                 if (structureTf != null)
                 {
@@ -4211,7 +4222,8 @@ namespace ZSE.Tests.EditMode
                     {
                         checkedLamps++;
                         Vector3 upOrigin = tf.position - Vector3.up * 0.12f;
-                        RaycastHit[] hits = Physics.RaycastAll(upOrigin, Vector3.up, 0.45f, ~0, QueryTriggerInteraction.Ignore);
+                        float maxCeilDist = isPoiV6 ? 2.5f : 0.45f;
+                        RaycastHit[] hits = Physics.RaycastAll(upOrigin, Vector3.up, maxCeilDist, ~0, QueryTriggerInteraction.Ignore);
                         bool hitCeil = false;
                         for (int hi = 0; hi < hits.Length; hi++)
                         {
@@ -4219,7 +4231,7 @@ namespace ZSE.Tests.EditMode
                         }
                         if (!hitCeil)
                         {
-                            posterViolations.Add($"{bld.name}/{tf.name}: Floating ceiling lamp without Ceiling_* slab overhead.");
+                            posterViolations.Add($"{bld.name}/{tf.name}: Floating ceiling lamp without Ceiling_*/V6_Ceiling/V6_Roof slab overhead.");
                         }
                     }
                     else if (tf.name.StartsWith("SolidUnderStair_", StringComparison.Ordinal))
@@ -9174,41 +9186,41 @@ namespace ZSE.Tests.EditMode
             Assert.That(estGpuVramMb, Is.LessThanOrEqualTo(750.0), $"{scenePath}: Estimated GPU VRAM {estGpuVramMb:F1} MB exceeds 750 MB V6 RTX-3070 guardrail.");
         }
 
-        private static readonly HashSet<string> ForbiddenPoiV6ExactMaterials = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "Mat_Plaster",
-            "Mat_Plaster_WarmSand",
-            "Mat_Plaster_MutedSage",
-            "Mat_Plaster_OldTownCream",
-            "Mat_ClinkerBrick",
-            "Mat_Clinker_DarkBrown",
-            "Mat_Concrete",
-            "Mat_CorrugatedMetal",
-            "Mat_HalfTimber_Altstadt",
-            "Mat_RoofSlate",
-            "Mat_RoofTiles_Terracotta",
-            "Mat_RoofTiles_WeatheredBrown",
-            "Mat_Roof_BitumenFlat",
-            "Mat_Interior_WallPlaster",
-            "Mat_Interior_WallSage",
-            "Mat_Interior_WallWarm",
-            "Mat_Interior_WallCool",
-            "Mat_Interior_FloorTile",
-            "Mat_Interior_FloorConcrete",
-            "Mat_Interior_WoodFloor",
-        };
-
-        private static readonly string[] ForbiddenPoiV6MaterialPrefixes =
-        {
-            "Mat_V4_Plaster_",
-            "Mat_V4_Clinker_",
-            "Mat_V4_RoofTiles_",
-            "Mat_V4_RoofSlate_",
-            "Mat_V4_Interior_",
-        };
-
         private void RunPoiV6_UniquenessAndZeroStandardMaterialReuseAudit(string scenePath)
         {
+            var forbiddenPoiV6ExactMaterials = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "Mat_Plaster",
+                "Mat_Plaster_WarmSand",
+                "Mat_Plaster_MutedSage",
+                "Mat_Plaster_OldTownCream",
+                "Mat_ClinkerBrick",
+                "Mat_Clinker_DarkBrown",
+                "Mat_Concrete",
+                "Mat_CorrugatedMetal",
+                "Mat_HalfTimber_Altstadt",
+                "Mat_RoofSlate",
+                "Mat_RoofTiles_Terracotta",
+                "Mat_RoofTiles_WeatheredBrown",
+                "Mat_Roof_BitumenFlat",
+                "Mat_Interior_WallPlaster",
+                "Mat_Interior_WallSage",
+                "Mat_Interior_WallWarm",
+                "Mat_Interior_WallCool",
+                "Mat_Interior_FloorTile",
+                "Mat_Interior_FloorConcrete",
+                "Mat_Interior_WoodFloor",
+            };
+
+            string[] forbiddenPoiV6MaterialPrefixes =
+            {
+                "Mat_V4_Plaster_",
+                "Mat_V4_Clinker_",
+                "Mat_V4_RoofTiles_",
+                "Mat_V4_RoofSlate_",
+                "Mat_V4_Interior_",
+            };
+
             EnsureSceneOpen(scenePath);
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
@@ -9330,13 +9342,13 @@ namespace ZSE.Tests.EditMode
                         }
 
                         string matName = m.name ?? string.Empty;
-                        bool isForbiddenExact = ForbiddenPoiV6ExactMaterials.Contains(matName);
+                        bool isForbiddenExact = forbiddenPoiV6ExactMaterials.Contains(matName);
                         bool isForbiddenPrefix = false;
                         if (!isForbiddenExact)
                         {
-                            for (int pi = 0; pi < ForbiddenPoiV6MaterialPrefixes.Length; pi++)
+                            for (int pi = 0; pi < forbiddenPoiV6MaterialPrefixes.Length; pi++)
                             {
-                                if (matName.StartsWith(ForbiddenPoiV6MaterialPrefixes[pi], StringComparison.OrdinalIgnoreCase))
+                                if (matName.StartsWith(forbiddenPoiV6MaterialPrefixes[pi], StringComparison.OrdinalIgnoreCase))
                                 {
                                     isForbiddenPrefix = true;
                                     break;

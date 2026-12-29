@@ -7,8 +7,9 @@ six sector generators (`build_poi_v6_sector01.py` .. `06.py`).
 Design Guarantees:
   - Coordinate convention matches Blender -> Unity export
     (`axis_forward='-Z', axis_up='Y', bake_space_transform=True`):
-      u2b(ux, uy, uz) -> (-ux, uz, uy)
-      Unity +X = Blender -X, Unity +Z = Blender +Y, Unity +Y = Blender +Z
+      Blender (bx, by, bz) -> Unity (-bx, +bz, -by)
+      Inverse: u2b(ux, uy, uz) -> (-ux, -uz, uy)
+      Unity +X = Blender -X, Unity +Z = Blender -Y, Unity +Y = Blender +Z
   - Every `bmesh.ops.bevel(...)` passes explicit `profile=0.5` (Blender 5.0).
   - Outward normals enforced via `bmesh.ops.recalc_face_normals`.
   - World-space Box UVs (`texel_scale=0.5`, i.e. 1 UV tile = 2.0 m) across
@@ -79,11 +80,13 @@ WINDOW_STYLES = (
 # Unity <-> Blender Coordinate & Rotation Math
 # ---------------------------------------------------------------------------
 
-# Matrix mapping Unity local (ux, uy, uz) -> Blender (bx, by, bz) = (-ux, uz, uy)
-# Determinant = +1 (proper rotation, zero reflection, normals remain outward).
+# Matrix mapping Unity local (ux, uy, uz) -> Blender (bx, by, bz) = (-ux, -uz, uy)
+# Exact inverse of Blender FBX Export (axis_forward='-Z', axis_up='Y', bake_space_transform=True)
+# which maps Blender (bx, by, bz) -> Unity (-bx, +bz, -by).
+# Determinant = -1 in Blender, canceling Unity's RH->LH FBX import mirror (net det = +1).
 _M_U2B = Matrix((
     (-1.0, 0.0, 0.0),
-    (0.0, 0.0, 1.0),
+    (0.0, 0.0, -1.0),
     (0.0, 1.0, 0.0),
 ))
 _M_U2B_T = _M_U2B.transposed()
@@ -91,12 +94,12 @@ _M_U2B_T = _M_U2B.transposed()
 
 def u2b(ux: float, uy: float, uz: float) -> Vector:
     """Convert Unity local coordinates (X right, Y up, Z north) to Blender."""
-    return Vector((-ux, uz, uy))
+    return Vector((-ux, -uz, uy))
 
 
 def b2u(bx: float, by: float, bz: float) -> Tuple[float, float, float]:
     """Inverse of u2b: convert Blender (bx, by, bz) back to Unity (ux, uy, uz)."""
-    return (-bx, bz, by)
+    return (-bx, bz, -by)
 
 
 def _unity_rot_matrix(rx_deg: float = 0.0, ry_deg: float = 0.0, rz_deg: float = 0.0) -> Matrix:
@@ -680,7 +683,7 @@ class PoiV6Builder:
             nf.normal_update()
             n_b = nf.normal
             # Convert normal back to Unity space for world-meter triplanar box UV projection
-            nu_x, nu_y, nu_z = -n_b.x, n_b.z, n_b.y
+            nu_x, nu_y, nu_z = b2u(n_b.x, n_b.y, n_b.z)
             ax, ay, az = abs(nu_x), abs(nu_y), abs(nu_z)
             for l in nf.loops:
                 co = l.vert.co
@@ -872,7 +875,7 @@ class PoiV6Builder:
             nf.material_index = m_idx
             nf.normal_update()
             nb = nf.normal
-            nu_x, nu_y, nu_z = -nb.x, nb.z, nb.y
+            nu_x, nu_y, nu_z = b2u(nb.x, nb.y, nb.z)
             ax, ay, az = abs(nu_x), abs(nu_y), abs(nu_z)
             for idx_l, l in enumerate(nf.loops):
                 if uvl is not None:
@@ -924,7 +927,7 @@ class PoiV6Builder:
             nf.material_index = m_idx
             nf.normal_update()
             nb = nf.normal
-            nu_x, nu_y, nu_z = -nb.x, nb.z, nb.y
+            nu_x, nu_y, nu_z = b2u(nb.x, nb.y, nb.z)
             ax, ay, az = abs(nu_x), abs(nu_y), abs(nu_z)
             for idx_l, l in enumerate(nf.loops):
                 ux, uy, uz = pu[idx_l]
@@ -965,8 +968,8 @@ class PoiV6Builder:
         up_n = side.cross(d).normalized()
         mid = (v0 + v1) * 0.5
 
-        # Convert local orthonormal basis to Blender matrix directly
-        bx_u = u2b(side.x, side.y, side.z)
+        # Convert local orthonormal basis to Blender matrix directly (negate X for proper RH det=+1)
+        bx_u = -u2b(side.x, side.y, side.z)
         by_u = u2b(d.x, d.y, d.z)
         bz_u = u2b(up_n.x, up_n.y, up_n.z)
         rot4 = Matrix((
@@ -1164,22 +1167,20 @@ class PoiV6Builder:
         self,
         plinth_mat: Optional[str] = None,
         bottom_y: float = -1.65,
-        top_y: float = 0.02,
+        top_y: float = -0.06,
         outset: float = 0.05,
     ) -> None:
-        """Slope-safe foundation block under all F0 occupied cells (bottom_y .. top_y)."""
+        """Slope-safe foundation block strictly below F0 floor slab (`bottom_y .. -0.06m`) so NavMesh stays walkable."""
         pmat = plinth_mat or self.mat("Plinth")
         f0 = self.floor_by_idx.get(0)
         if f0 is None:
             return
         tiles = f0["tiles"]
         ops0 = self.openings_by_floor.get(0, {})
-        # Core foundation slab stops at -0.004 to eliminate Z-fighting with F0 floor top (y=0.0)
-        core_top = -0.004
-        core_h = core_top - bottom_y
+        # Hard cap at y = -0.06m so MarkNotWalkableNavMeshModifier on V6_Plinth_Col never overrides V6_Floor_Col (y=0.0)!
+        safe_top = min(float(top_y), -0.06)
+        core_h = safe_top - bottom_y
         core_cy = bottom_y + core_h * 0.5
-        skirt_h = top_y - bottom_y
-        skirt_cy = bottom_y + skirt_h * 0.5
 
         for z in range(self.gd):
             for x in range(self.gw):
@@ -1189,17 +1190,16 @@ class PoiV6Builder:
                 self.add_box_unity(
                     "V6_Plinth_Col", cx, core_cy, cz,
                     self.cs, core_h, self.cs,
-                    pmat, vc_mode="plinth", base_y=bottom_y, top_y=core_top,
+                    pmat, vc_mode="plinth", base_y=bottom_y, top_y=safe_top,
                 )
-                # Exposed foundation skirt protruding slightly on exterior faces (clipped at D_EXT doorway!)
+                # Exposed foundation skirt protruding slightly on exterior faces (strictly <= -0.06m!)
                 for dr, (dx, dz, _) in DIR_INFO.items():
                     nx, nz = x + dx, z + dz
                     outside = nx < 0 or nx >= self.gw or nz < 0 or nz >= self.gd or str(tiles[nz][nx]) == "0"
                     if not outside:
                         continue
                     ex, ez = self.edge_center(x, z, dr)
-                    is_door = ops0.get((x, z, dr)) == "D_EXT"
-                    local_top = 0.0 if is_door else top_y
+                    local_top = safe_top
                     lh = local_top - bottom_y
                     lcy = bottom_y + lh * 0.5
                     depth_s = 0.16 + outset
@@ -1502,6 +1502,25 @@ class PoiV6Builder:
         cmat = parapet_cap_mat or self.mat("MetalZinc")
         top_fi = max(int(fl["floorIndex"]) for fl in self.floors) if self.floors else 0
 
+        # Precompute corner vertices across ALL floors (including diagonal occ==2 & 1G/2G step transitions!)
+        # so double-height rooms and stepped roofs never leave a vertical corner seam.
+        all_floor_corners: Set[Tuple[int, int]] = set()
+        for fl_p in self.floors:
+            tp = fl_p["tiles"]
+            for z in range(self.gd):
+                for x in range(self.gw):
+                    if str(tp[z][x]) == "0":
+                        continue
+                    for vx, vz in ((x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1)):
+                        mask = [
+                            0 <= vx + dx < self.gw and 0 <= vz + dz < self.gd and str(tp[vz + dz][vx + dx]) != "0"
+                            for dx, dz in ((-1, -1), (0, -1), (0, 0), (-1, 0))
+                        ]
+                        occ = sum(mask)
+                        is_diag = (occ == 2 and mask[0] == mask[2] and mask[0] != mask[1])
+                        if occ in (1, 3) or is_diag:
+                            all_floor_corners.add((vx, vz))
+
         for fl in self.floors:
             fi = int(fl["floorIndex"])
             fy = self.floor_y(fi)
@@ -1509,7 +1528,7 @@ class PoiV6Builder:
             tiles = fl["tiles"]
             ops = self.openings_by_floor.get(fi, {})
 
-            # Track exterior corner vertices (vx, vz) in grid coordinates for airtight non-overlapping corner piers
+            # Track exterior corner vertices (vx, vz) for airtight non-overlapping corner piers on this floor
             corner_verts: Dict[Tuple[int, int], str] = {}
             for z in range(self.gd):
                 for x in range(self.gw):
@@ -1518,13 +1537,14 @@ class PoiV6Builder:
                     eff_rid = self._effective_room_id(fi, x, z)
                     em = ext_mat_fn(fi, eff_rid, self.room_type(eff_rid)) if ext_mat_fn else self.mat("TownClinker", self.mat("Plinth"))
                     for vx, vz in ((x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1)):
-                        # Count occupied neighbor cells around grid vertex (vx, vz)
-                        occ = 0
-                        for dx, dz in ((-1, -1), (0, -1), (-1, 0), (0, 0)):
-                            cx_g, cz_g = vx + dx, vz + dz
-                            if 0 <= cx_g < self.gw and 0 <= cz_g < self.gd and str(tiles[cz_g][cx_g]) != "0":
-                                occ += 1
-                        if occ in (1, 3) and (vx, vz) not in corner_verts:
+                        mask = [
+                            0 <= vx + dx < self.gw and 0 <= vz + dz < self.gd and str(tiles[vz + dz][vx + dx]) != "0"
+                            for dx, dz in ((-1, -1), (0, -1), (0, 0), (-1, 0))
+                        ]
+                        occ = sum(mask)
+                        is_diag = (occ == 2 and mask[0] == mask[2] and mask[0] != mask[1])
+                        is_step_corner = (vx, vz) in all_floor_corners and occ < 4
+                        if (occ in (1, 3) or is_diag or is_step_corner) and (vx, vz) not in corner_verts:
                             corner_verts[(vx, vz)] = em
 
             # Emit corner piers once per floor (zero Z-fighting, 100% light-tight corners!)

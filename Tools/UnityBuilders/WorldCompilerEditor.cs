@@ -6147,7 +6147,7 @@ public static class WorldCompilerEditor
                     if (pickIdx >= 0)
                     {
                         var lc = cells[pickIdx];
-                        float lampY = isPoiV6 ? (fy + Mathf.Min(fh - 0.18f, 4.1f)) : (fy + fh - 0.16f);
+                        float lampY = fy + fh - 0.16f;
                         Vector3 lPos = new Vector3(ox + (lc.x + 0.5f) * cs, lampY, oz + (lc.z + 0.5f) * cs);
                         SpawnNonBlockingClutter(lampFbx, $"CeilLamp_{floorIdx}_{rid}", lPos, Quaternion.Euler(0f, (idx % 2) * 90f, 0f));
                         if (!spawnedLampsPerFloor.TryGetValue(floorIdx, out var lampList))
@@ -22178,7 +22178,7 @@ public static class WorldCompilerEditor
                 emMat.SetFloat("_Metallic", 0.0f);
                 emMat.EnableKeyword("_EMISSION");
                 emMat.SetColor("_EmissionColor", em.emCol);
-                emMat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                emMat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
                 EditorUtility.SetDirty(emMat);
             }
 
@@ -22427,6 +22427,9 @@ public static class WorldCompilerEditor
             MarkStaticModule(tf.gameObject);
         }
 
+        var v6WallColliders = new List<Collider>();
+        var v6CeilingColliders = new List<Collider>();
+
         foreach (MeshRenderer mr in shellGo.GetComponentsInChildren<MeshRenderer>(true))
         {
             GameObject go = mr.gameObject;
@@ -22453,6 +22456,12 @@ public static class WorldCompilerEditor
             bool isNoCol = gn.EndsWith("_NoCol", StringComparison.OrdinalIgnoreCase) ||
                            pn.EndsWith("_NoCol", StringComparison.OrdinalIgnoreCase) ||
                            gn.IndexOf("_NoCol", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool isWall = gn.StartsWith("V6_ExtWall", StringComparison.OrdinalIgnoreCase) ||
+                          gn.StartsWith("V6_IntWall", StringComparison.OrdinalIgnoreCase) ||
+                          pn.StartsWith("V6_ExtWall", StringComparison.OrdinalIgnoreCase) ||
+                          pn.StartsWith("V6_IntWall", StringComparison.OrdinalIgnoreCase);
+            bool isCeiling = gn.StartsWith("V6_Ceiling", StringComparison.OrdinalIgnoreCase) ||
+                             pn.StartsWith("V6_Ceiling", StringComparison.OrdinalIgnoreCase);
             bool isRoof = gn.StartsWith("V6_Roof", StringComparison.OrdinalIgnoreCase) ||
                           pn.StartsWith("V6_Roof", StringComparison.OrdinalIgnoreCase);
             bool isPlinth = gn.StartsWith("V6_Plinth", StringComparison.OrdinalIgnoreCase) ||
@@ -22475,12 +22484,22 @@ public static class WorldCompilerEditor
 
             if (wantCollider)
             {
-                MeshFilter mf = go.GetComponent<MeshFilter>();
-                if (mf != null && mf.sharedMesh != null && go.GetComponent<Collider>() == null)
+                Collider col = go.GetComponent<Collider>();
+                if (col == null)
                 {
-                    MeshCollider mc = go.AddComponent<MeshCollider>();
-                    mc.sharedMesh = mf.sharedMesh;
-                    mc.convex = false;
+                    MeshFilter mf = go.GetComponent<MeshFilter>();
+                    if (mf != null && mf.sharedMesh != null)
+                    {
+                        MeshCollider mc = go.AddComponent<MeshCollider>();
+                        mc.sharedMesh = mf.sharedMesh;
+                        mc.convex = false;
+                        col = mc;
+                    }
+                }
+                if (col != null)
+                {
+                    if (isWall) v6WallColliders.Add(col);
+                    if (isCeiling || isRoof) v6CeilingColliders.Add(col);
                 }
             }
 
@@ -22490,6 +22509,7 @@ public static class WorldCompilerEditor
             }
             moduleCount++;
         }
+        Physics.SyncTransforms();
 
         // 2) Floor-0 outFootprintObbs for seamless PavedZone clipping
         var floors = (List<object>)data["floors"];
@@ -22601,6 +22621,7 @@ public static class WorldCompilerEditor
         var doorClearancesPerFloor = new Dictionary<int, List<DoorClearanceSpec>>();
         var fixedPropLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
         var floorTilesCache = new Dictionary<int, string[][]>();
+        var floorRoomGridsCache = new Dictionary<int, string[][]>();
         var crateMetricsCache = new Dictionary<string, LootCrateMetrics>(StringComparer.OrdinalIgnoreCase);
         var damageRng = new System.Random(buildingId.GetHashCode() ^ 0x19C5);
         int totalWalkableCells = 0;
@@ -22614,6 +22635,7 @@ public static class WorldCompilerEditor
             var tiles = ReadStringMatrix((List<object>)fl["tiles"]);
             var rgrid = ReadStringMatrix((List<object>)fl["roomGrid"]);
             floorTilesCache[floorIdx] = tiles;
+            floorRoomGridsCache[floorIdx] = rgrid;
 
             var openings = new Dictionary<(int, int, string), string>();
             if (fl.TryGetValue("openings", out object opsObj) && opsObj is List<object> opsList)
@@ -22923,22 +22945,106 @@ public static class WorldCompilerEditor
             MarkStaticModule(lm);
         }
 
-        // 7) Bespoke v6HeroProps with door (>=1.30m) & loot non-overlap safety checks
+        // 7) Bespoke v6HeroProps with door (>=1.30m), loot & V6 wall-clipping safety checks (auto-push toward room center!)
         if (data.TryGetValue("v6HeroProps", out object hpObj) && hpObj is List<object> hpList)
         {
             Matrix4x4 worldToBuildingLocal = buildingRoot.transform.worldToLocalMatrix;
-            Vector2[] shiftOffsets =
+            Matrix4x4 buildingLocalToWorld = buildingRoot.transform.localToWorldMatrix;
+            Vector2[] fallbackShiftOffsets =
             {
-                Vector2.zero,
+                new Vector2(0.4f, 0f), new Vector2(-0.4f, 0f), new Vector2(0f, 0.4f), new Vector2(0f, -0.4f),
                 new Vector2(0.6f, 0f), new Vector2(-0.6f, 0f), new Vector2(0f, 0.6f), new Vector2(0f, -0.6f),
                 new Vector2(1.0f, 0f), new Vector2(-1.0f, 0f), new Vector2(0f, 1.0f), new Vector2(0f, -1.0f),
                 new Vector2(0.8f, 0.8f), new Vector2(-0.8f, 0.8f), new Vector2(0.8f, -0.8f), new Vector2(-0.8f, -0.8f),
                 new Vector2(1.4f, 0f), new Vector2(-1.4f, 0f), new Vector2(0f, 1.4f), new Vector2(0f, -1.4f),
             };
 
+            bool RayHitsWallInsideWorldBox(Collider col, Bounds bWorld)
+            {
+                Vector3 mn = bWorld.min;
+                Vector3 mx = bWorld.max;
+                Vector3 c = bWorld.center;
+                float lenX = Mathf.Max(0.05f, bWorld.size.x);
+                float lenZ = Mathf.Max(0.05f, bWorld.size.z);
+                float[] ys = { Mathf.Lerp(mn.y, mx.y, 0.25f), c.y, Mathf.Lerp(mn.y, mx.y, 0.75f) };
+                float[] fracs = { 0.20f, 0.50f, 0.80f };
+                for (int yi = 0; yi < ys.Length; yi++)
+                {
+                    float yy = ys[yi];
+                    for (int fi2 = 0; fi2 < fracs.Length; fi2++)
+                    {
+                        float zz = Mathf.Lerp(mn.z, mx.z, fracs[fi2]);
+                        if (col.Raycast(new Ray(new Vector3(mn.x, yy, zz), Vector3.right), out _, lenX)) return true;
+                        if (col.Raycast(new Ray(new Vector3(mx.x, yy, zz), Vector3.left), out _, lenX)) return true;
+                        float xx = Mathf.Lerp(mn.x, mx.x, fracs[fi2]);
+                        if (col.Raycast(new Ray(new Vector3(xx, yy, mn.z), Vector3.forward), out _, lenZ)) return true;
+                        if (col.Raycast(new Ray(new Vector3(xx, yy, mx.z), Vector3.back), out _, lenZ)) return true;
+                    }
+                    Vector3 diag = new Vector3(mx.x - mn.x, 0f, mx.z - mn.z);
+                    float dLen = diag.magnitude;
+                    if (dLen > 0.05f)
+                    {
+                        if (col.Raycast(new Ray(new Vector3(mn.x, yy, mn.z), diag / dLen), out _, dLen)) return true;
+                        Vector3 diag2 = new Vector3(mn.x - mx.x, 0f, mx.z - mn.z);
+                        if (col.Raycast(new Ray(new Vector3(mx.x, yy, mn.z), diag2 / dLen), out _, dLen)) return true;
+                    }
+                }
+                return false;
+            }
+
+            Vector2 TryGetRoomCenterLocalXZ(int fIdx, string roomHint, Vector3 baseLocalPos)
+            {
+                if (!floorTilesCache.TryGetValue(fIdx, out var fTiles) || !floorRoomGridsCache.TryGetValue(fIdx, out var fRgrid))
+                    return new Vector2(baseLocalPos.x, baseLocalPos.z);
+
+                string targetRoom = roomHint ?? string.Empty;
+                if (string.IsNullOrEmpty(targetRoom))
+                {
+                    int gx = Mathf.Clamp(Mathf.FloorToInt((baseLocalPos.x - ox) / cs), 0, gw - 1);
+                    int gz = Mathf.Clamp(Mathf.FloorToInt((baseLocalPos.z - oz) / cs), 0, gd - 1);
+                    targetRoom = fRgrid[gz][gx] ?? string.Empty;
+                }
+                if (string.IsNullOrEmpty(targetRoom)) return new Vector2(baseLocalPos.x, baseLocalPos.z);
+
+                float sumX = 0f, sumZ = 0f;
+                int count = 0;
+                for (int rz = 0; rz < gd; rz++)
+                {
+                    for (int rx = 0; rx < gw; rx++)
+                    {
+                        if (fTiles[rz][rx] == "F" && string.Equals(fRgrid[rz][rx], targetRoom, StringComparison.OrdinalIgnoreCase))
+                        {
+                            sumX += ox + (rx + 0.5f) * cs;
+                            sumZ += oz + (rz + 0.5f) * cs;
+                            count++;
+                        }
+                    }
+                }
+                return count > 0 ? new Vector2(sumX / count, sumZ / count) : new Vector2(baseLocalPos.x, baseLocalPos.z);
+            }
+
             bool HasHeroPropConflict(Bounds bLocal, int fIdx, out string reason)
             {
                 reason = string.Empty;
+                if (v6WallColliders.Count > 0)
+                {
+                    Bounds bWorld = TransformBounds(buildingLocalToWorld, bLocal);
+                    Bounds wallCheckWorld = bWorld;
+                    wallCheckWorld.Expand(new Vector3(-0.04f, -0.10f, -0.04f));
+                    if (wallCheckWorld.size.x > 0.02f && wallCheckWorld.size.y > 0.02f && wallCheckWorld.size.z > 0.02f)
+                    {
+                        for (int wi = 0; wi < v6WallColliders.Count; wi++)
+                        {
+                            Collider wc = v6WallColliders[wi];
+                            if (wc == null || !wc.enabled || !wc.bounds.Intersects(wallCheckWorld)) continue;
+                            if (RayHitsWallInsideWorldBox(wc, wallCheckWorld))
+                            {
+                                reason = $"wall clipping ({wc.gameObject.name})";
+                                return true;
+                            }
+                        }
+                    }
+                }
                 if (doorClearancesPerFloor.TryGetValue(fIdx, out var fDoors))
                 {
                     for (int di = 0; di < fDoors.Count; di++)
@@ -23019,6 +23125,7 @@ public static class WorldCompilerEditor
                 float pRotY = hp.TryGetValue("rotY", out object ryObj) && ryObj != null ? Num(ryObj) : 0f;
                 bool wantCol = !hp.TryGetValue("collider", out object colObj) || colObj == null || Convert.ToBoolean(colObj, CultureInfo.InvariantCulture);
                 string hpLabel = hp.TryGetValue("label", out object lbObj) && lbObj != null ? Str(lbObj) : Path.GetFileNameWithoutExtension(assetPath);
+                string hpRoom = hp.TryGetValue("room", out object rmObj) && rmObj != null ? Str(rmObj) : string.Empty;
 
                 Vector3 baseLocalPos = new Vector3(ox + (px + 0.5f) * cs, pFloor * fh, oz + (pz + 0.5f) * cs);
                 GameObject hpInst = (GameObject)PrefabUtility.InstantiatePrefab(hpAsset, propsRoot.transform);
@@ -23047,9 +23154,25 @@ public static class WorldCompilerEditor
                     string lastReason = string.Empty;
                     floorTilesCache.TryGetValue(pFloor, out var fTiles);
 
-                    for (int si = 0; si < shiftOffsets.Length; si++)
+                    var candOffsets = new List<Vector2>(fallbackShiftOffsets.Length + 5) { Vector2.zero };
+                    Vector2 roomCenterXZ = TryGetRoomCenterLocalXZ(pFloor, hpRoom, baseLocalPos);
+                    Vector2 toCenter = roomCenterXZ - new Vector2(baseLocalPos.x, baseLocalPos.z);
+                    if (toCenter.sqrMagnitude > 0.0025f)
                     {
-                        Vector2 sh = shiftOffsets[si];
+                        Vector2 dirC = toCenter.normalized;
+                        float maxPush = Mathf.Min(toCenter.magnitude, 0.8f);
+                        float[] pushSteps = { 0.2f, 0.4f, 0.6f, 0.8f };
+                        for (int psi = 0; psi < pushSteps.Length; psi++)
+                        {
+                            if (pushSteps[psi] <= maxPush + 0.05f)
+                                candOffsets.Add(dirC * Mathf.Min(pushSteps[psi], maxPush));
+                        }
+                    }
+                    candOffsets.AddRange(fallbackShiftOffsets);
+
+                    for (int si = 0; si < candOffsets.Count; si++)
+                    {
+                        Vector2 sh = candOffsets[si];
                         Vector3 candPos = baseLocalPos + new Vector3(sh.x, 0f, sh.y);
                         if (si > 0 && fTiles != null)
                         {
@@ -23064,7 +23187,7 @@ public static class WorldCompilerEditor
                         {
                             if (si > 0)
                             {
-                                Debug.LogWarning($"[POI_V6] Shifted hero prop '{hpInst.name}' in '{buildingId}' by ({sh.x:F1}, {sh.y:F1})m to resolve {lastReason}.");
+                                Debug.LogWarning($"[POI_V6] Shifted hero prop '{hpInst.name}' in '{buildingId}' by ({sh.x:F2}, {sh.y:F2})m to resolve {lastReason}.");
                             }
                             finalBounds = candBounds;
                             placedClean = true;
@@ -23106,7 +23229,7 @@ public static class WorldCompilerEditor
             }
         }
 
-        // 8) Generic interior props (avoiding both loot crates & v6HeroProps!) + clutter (ceiling lamps clamped to <= 4.1m!)
+        // 8) Generic interior props (avoiding both loot crates & v6HeroProps!) + clutter (lamps snapped flush under real V6_Ceiling/V6_Roof!)
         var mergedBlockedBounds = new Dictionary<int, List<Bounds>>();
         foreach (var kv in lootLocalBoundsPerFloor)
             mergedBlockedBounds[kv.Key] = new List<Bounds>(kv.Value);
@@ -23122,11 +23245,69 @@ public static class WorldCompilerEditor
 
         PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, mergedBlockedBounds, doorClearancesPerFloor, isPipelineV4);
 
+        bool TryRaycastOverheadV6CeilingY(float localX, float localZ, int fIdx, out float localCeilY)
+        {
+            localCeilY = 0f;
+            if (v6CeilingColliders.Count == 0) return false;
+            Vector3 originW = buildingRoot.transform.TransformPoint(new Vector3(localX, fIdx * fh + 1.0f, localZ));
+            float maxDist = fh * 2.5f + 2.5f;
+            float minAcceptableDist = 1.2f;
+            float bestDist = float.MaxValue;
+            Vector3 bestPointW = Vector3.zero;
+            for (int ci = 0; ci < v6CeilingColliders.Count; ci++)
+            {
+                Collider cc = v6CeilingColliders[ci];
+                if (cc == null || !cc.enabled) continue;
+                if (cc.Raycast(new Ray(originW, Vector3.up), out RaycastHit hit, maxDist))
+                {
+                    if (hit.distance >= minAcceptableDist && hit.distance < bestDist)
+                    {
+                        bestDist = hit.distance;
+                        bestPointW = hit.point;
+                    }
+                }
+            }
+            if (bestDist == float.MaxValue) return false;
+            localCeilY = buildingRoot.transform.InverseTransformPoint(bestPointW).y;
+            return true;
+        }
+
         Dictionary<int, List<Vector3>> spawnedLampPositionsPerFloor = null;
         if (isPipelineV4 && clutterRoot != null)
         {
             var roomsMetaForClutter = data.TryGetValue("rooms", out object rmClutterObj) ? rmClutterObj as Dictionary<string, object> : null;
-            spawnedLampPositionsPerFloor = PopulateInteriorDetailClutterV4(clutterRoot.transform, data, ox, oz, cs, fh, mats, damageRng, doorClearancesPerFloor, roomsMetaForClutter, isPoiV6: true);
+            PopulateInteriorDetailClutterV4(clutterRoot.transform, data, ox, oz, cs, fh, mats, damageRng, doorClearancesPerFloor, roomsMetaForClutter, isPoiV6: true);
+
+            // Snap every CeilLamp_* flush beneath real V6_Ceiling/V6_Roof collider overhead (and drop any without overhead slab)
+            spawnedLampPositionsPerFloor = new Dictionary<int, List<Vector3>>();
+            var orphanLamps = new List<GameObject>();
+            foreach (Transform child in clutterRoot.transform)
+            {
+                if (!child.name.StartsWith("CeilLamp_", StringComparison.Ordinal)) continue;
+                string[] parts = child.name.Split('_');
+                int lFloor = (parts.Length >= 2 && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int pf)) ? pf : 0;
+                Vector3 lp = child.localPosition;
+                if (TryRaycastOverheadV6CeilingY(lp.x, lp.z, lFloor, out float hitCeilY))
+                {
+                    Vector3 snapped = new Vector3(lp.x, hitCeilY - 0.02f, lp.z);
+                    child.localPosition = snapped;
+                    if (!spawnedLampPositionsPerFloor.TryGetValue(lFloor, out var sl))
+                    {
+                        sl = new List<Vector3>();
+                        spawnedLampPositionsPerFloor[lFloor] = sl;
+                    }
+                    sl.Add(snapped);
+                }
+                else
+                {
+                    Debug.LogWarning($"[POI_V6] Removed floating lamp '{child.name}' in '{buildingId}' (no V6_Ceiling/V6_Roof overhead).");
+                    orphanLamps.Add(child.gameObject);
+                }
+            }
+            for (int oi = 0; oi < orphanLamps.Count; oi++)
+            {
+                UnityEngine.Object.DestroyImmediate(orphanLamps[oi]);
+            }
         }
 
         // 9) Dynamic InteriorLights tuned to floor height fh
@@ -23153,10 +23334,9 @@ public static class WorldCompilerEditor
                 }
                 return new Vector3(bestLamp.x, bestLamp.y - 0.24f, bestLamp.z);
             }
-            if (hasLampFbx && clutterRoot != null)
+            if (hasLampFbx && clutterRoot != null && TryRaycastOverheadV6CeilingY(preferred.x, preferred.z, fIdx, out float ceilY))
             {
-                float lampY = fIdx * fh + Mathf.Min(fh - 0.18f, 4.1f);
-                Vector3 ceilAnchor = new Vector3(preferred.x, lampY, preferred.z);
+                Vector3 ceilAnchor = new Vector3(preferred.x, ceilY - 0.02f, preferred.z);
                 GameObject lampGo = SpawnModule(lampFbxLocal, $"CeilLamp_{fIdx}_LightAnchor", clutterRoot.transform, ceilAnchor, Quaternion.identity, mats, addCollider: false);
                 foreach (Renderer rr in lampGo.GetComponentsInChildren<Renderer>(true)) rr.shadowCastingMode = ShadowCastingMode.Off;
                 MarkStaticModule(lampGo);
@@ -23176,7 +23356,8 @@ public static class WorldCompilerEditor
                 ? (isMainPoi ? new Color(1.0f, 0.86f, 0.66f) : new Color(0.96f, 0.88f, 0.72f))
                 : new Color(0.86f, 0.92f, 1.0f);
             float lInt = fIdx == 0 ? mainInt : upperInt;
-            float lRange = fIdx == 0 ? mainRange : upperRange;
+            float mountHeight = lPos.y - fIdx * fh;
+            float lRange = Mathf.Max(fIdx == 0 ? mainRange : upperRange, mountHeight > 4.2f ? mountHeight + 6.5f : 0f);
             string suffix = fIdx == 0 ? "EG" : (fIdx == 1 ? "OG" : $"F{fIdx}");
             Light created = CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_{suffix}", lPos, lCol, lInt, lRange, castShadows: false);
             if (fIdx == 0) beacon = created;
