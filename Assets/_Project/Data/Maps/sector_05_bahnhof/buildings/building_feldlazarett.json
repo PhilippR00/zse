@@ -4,9 +4,9 @@
   "displayName": "Feld-Lazarett & Evakuierungs-Triage",
   "sectorId": "sector_05_bahnhof",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 9,
-  "gridDepth": 6,
+  "floorHeightMeters": 4.0,
+  "gridWidth": 11,
+  "gridDepth": 7,
   "worldPlacement": {
     "centerX": 184.0,
     "baseY": 11.55,
@@ -16,18 +16,18 @@
     "frontStreetLabel": "Checkpoint-Achse (Norden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Plaster_MutedSage",
-    "interiorWallMaterial": "Mat_Interior_WallSage",
-    "floorMaterial": "Mat_Interior_FloorTile",
+    "groundExteriorMaterial": "Mat_POI_S05_OliveMilitaryCanvas",
+    "upperExteriorMaterial": "Mat_POI_S05_IsoContainerRibs",
+    "interiorWallMaterial": "Mat_POI_S05_OliveMilitaryCanvas_Light",
+    "floorMaterial": "Mat_POI_S05_DepotPitConcrete",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S05_OliveMilitaryCanvas",
+    "windowFrameMaterial": "Mat_POI_S05_MetalZinc",
     "facadeAccents": {
-      "downspouts": true,
+      "downspouts": false,
       "entranceCanopy": true
     },
-    "heroLandmark": "Lazarett_MilitaryTent"
+    "heroLandmark": null
   },
   "rooms": {
     "triage_airlock": {
@@ -76,15 +76,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -92,15 +83,6 @@
         [
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -120,15 +102,58 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
           "0",
           "0",
           "0",
+          "F",
           "F",
           "F",
           "F"
@@ -142,6 +167,21 @@
           "field_hospital",
           "field_hospital",
           "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
+          "field_hospital",
           "triage_supply",
           "triage_supply",
           "triage_supply"
@@ -153,11 +193,15 @@
           "field_hospital",
           "field_hospital",
           "field_hospital",
+          "field_hospital",
+          "field_hospital",
           "triage_supply",
           "triage_supply",
           "triage_supply"
         ],
         [
+          "field_hospital",
+          "field_hospital",
           "field_hospital",
           "field_hospital",
           "field_hospital",
@@ -172,9 +216,11 @@
           "triage_ward",
           "triage_ward",
           "triage_ward",
+          "triage_ward",
           "triage_airlock",
           "triage_airlock",
           "triage_airlock",
+          "triage_ward",
           "med_vault",
           "med_vault",
           "med_vault"
@@ -183,9 +229,11 @@
           "triage_ward",
           "triage_ward",
           "triage_ward",
+          "triage_ward",
           "triage_airlock",
           "triage_airlock",
           "triage_airlock",
+          "triage_ward",
           "med_vault",
           "med_vault",
           "med_vault"
@@ -194,9 +242,11 @@
           "triage_ward",
           "triage_ward",
           "triage_ward",
+          "triage_ward",
           "",
           "",
           "",
+          "triage_ward",
           "med_vault",
           "med_vault",
           "med_vault"
@@ -204,48 +254,54 @@
       ],
       "openings": [
         {
-          "x": 4,
-          "z": 4,
+          "x": 5,
+          "z": 5,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Triage-Schleuse Nord"
         },
         {
           "x": 0,
-          "z": 1,
+          "z": 2,
           "dir": "W",
           "kind": "D_EXT",
           "label": "Rettungstor West"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
           "label": "Notausgang Süd"
         },
         {
-          "x": 8,
-          "z": 1,
+          "x": 10,
+          "z": 2,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Lieferung Ost"
+          "label": "Container-Tür Ost"
         },
         {
           "x": 1,
-          "z": 5,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 0,
-          "z": 2,
+          "z": 3,
           "dir": "W",
           "kind": "WIN"
         },
@@ -256,67 +312,79 @@
           "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 0,
           "dir": "S",
           "kind": "WIN_BROKEN"
         },
         {
-          "x": 7,
+          "x": 9,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 8,
-          "z": 4,
+          "x": 10,
+          "z": 5,
           "dir": "E",
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 7,
-          "z": 5,
+          "x": 9,
+          "z": 6,
           "dir": "N",
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 3,
-          "z": 3,
+          "x": 4,
+          "z": 4,
+          "dir": "S",
+          "kind": "OPEN"
+        },
+        {
+          "x": 5,
+          "z": 4,
           "dir": "S",
           "kind": "OPEN"
         },
         {
           "x": 4,
-          "z": 3,
-          "dir": "S",
-          "kind": "OPEN"
-        },
-        {
-          "x": 3,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "D_INT"
         },
         {
-          "x": 1,
-          "z": 3,
+          "x": 2,
+          "z": 4,
           "dir": "S",
           "kind": "D_INT"
         },
         {
-          "x": 5,
-          "z": 4,
+          "x": 6,
+          "z": 5,
           "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 7,
-          "z": 3,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 4,
           "dir": "S",
           "kind": "D_INT"
         },
         {
-          "x": 5,
+          "x": 9,
+          "z": 4,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
@@ -324,25 +392,25 @@
       ],
       "anchors": [
         {
-          "x": 8,
-          "z": 5,
+          "x": 10,
+          "z": 6,
           "kind": "LOOT_MED",
           "label": "Antidot-Tresor"
         },
         {
           "x": 0,
-          "z": 5,
+          "z": 6,
           "kind": "LOOT_MED",
           "label": "Triage-Gegenmittel"
         },
         {
           "x": 2,
-          "z": 1,
+          "z": 0,
           "kind": "LOOT_MED",
           "label": "OP-Medizinkiste"
         },
         {
-          "x": 8,
+          "x": 10,
           "z": 0,
           "kind": "LOOT_SUPPLY",
           "label": "Feldverbände"
@@ -381,5 +449,31 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_S05_feldlazarett.fbx",
+  "v6SectorCode": "S05",
+  "v6RoofType": "tent",
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_FieldSurgeryUnit.fbx",
+      "room": "field_hospital",
+      "x": 2.5,
+      "z": 1.8,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "SurgeryUnit_W"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_FieldSurgeryUnit.fbx",
+      "room": "field_hospital",
+      "x": 5.5,
+      "z": 1.8,
+      "floor": 0,
+      "rotY": 90,
+      "collider": true,
+      "label": "SurgeryUnit_M"
+    }
+  ]
 }

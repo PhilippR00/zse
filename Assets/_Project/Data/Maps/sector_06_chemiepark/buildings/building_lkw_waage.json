@@ -3,46 +3,51 @@
   "buildingId": "building_lkw_waage",
   "displayName": "LKW-Waage & Versand-Büro West",
   "sectorId": "sector_06_chemiepark",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S06/POI_V6_S06_lkw_waage.fbx",
+  "v6SectorCode": "S06",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 7,
-  "gridDepth": 5,
+  "floorHeightMeters": 4.2,
+  "gridWidth": 8,
+  "gridDepth": 6,
   "worldPlacement": {
     "centerX": 94.0,
-    "baseY": 12.3,
+    "baseY": 12.1,
     "centerZ": 412.0,
     "rotationY": 0.0,
     "frontSide": "E",
-    "frontStreetLabel": "Anlieferungs-Straße West (Osten)"
+    "frontStreetLabel": "Westring-Brückenwaage (Osten)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorTile",
+    "groundExteriorMaterial": "Mat_POI_S06_ChemAluCladding_Light",
+    "upperExteriorMaterial": "Mat_POI_S06_CleanroomCurtain",
+    "interiorWallMaterial": "Mat_POI_S06_CleanroomCeiling",
+    "floorMaterial": "Mat_POI_S06_DepotFloorNonSlip",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S06_ChemRoofTech",
+    "windowFrameMaterial": "Mat_POI_S06_FrameAnodized",
     "facadeAccents": {
-      "downspouts": true
+      "downspouts": true,
+      "beltCornice": true
     },
     "heroLandmark": null
   },
   "rooms": {
     "weighbridge_office": {
-      "label": "Wiege-Büro",
+      "label": "Wiege-Leitstand",
       "roomType": "weighbridge_office",
       "lootTier": "tech",
       "antidoteEligible": false
     },
     "loading_dock": {
-      "label": "Lagerhalle",
+      "label": "Versandhalle",
       "roomType": "loading_dock",
       "lootTier": "supply",
       "antidoteEligible": false
     },
     "break_room": {
-      "label": "Pausenraum",
+      "label": "Fahrer-Pause",
       "roomType": "break_room",
       "lootTier": "supply",
       "antidoteEligible": false
@@ -52,7 +57,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Wiege-Büro, Lagerhalle & Pause)",
+      "label": "EG (Abfertigung & Brückenwaage)",
       "tiles": [
         [
           "F",
@@ -60,19 +65,22 @@
           "F",
           "F",
           "F",
-          "0",
-          "0"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "0",
           "0"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -88,9 +96,21 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -105,8 +125,9 @@
           "loading_dock",
           "loading_dock",
           "loading_dock",
-          "break_room",
-          "break_room",
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
           "",
           ""
         ],
@@ -114,12 +135,14 @@
           "loading_dock",
           "loading_dock",
           "loading_dock",
-          "break_room",
-          "break_room",
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
           "",
           ""
         ],
         [
+          "loading_dock",
           "loading_dock",
           "loading_dock",
           "loading_dock",
@@ -132,15 +155,27 @@
           "loading_dock",
           "loading_dock",
           "loading_dock",
+          "loading_dock",
           "weighbridge_office",
           "weighbridge_office",
           "weighbridge_office",
           "weighbridge_office"
         ],
         [
-          "loading_dock",
-          "loading_dock",
-          "loading_dock",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "weighbridge_office",
+          "weighbridge_office",
+          "weighbridge_office",
+          "weighbridge_office"
+        ],
+        [
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
           "weighbridge_office",
           "weighbridge_office",
           "weighbridge_office",
@@ -149,7 +184,7 @@
       ],
       "openings": [
         {
-          "x": 6,
+          "x": 7,
           "z": 3,
           "dir": "E",
           "kind": "D_EXT",
@@ -170,64 +205,129 @@
           "label": "West-Tor"
         },
         {
-          "x": 2,
+          "x": 3,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT",
+          "label": "Versand->Wiege"
+        },
+        {
+          "x": 1,
           "z": 3,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
-          "x": 2,
-          "z": 1,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
-          "x": 4,
-          "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "label": "Versand->Pause"
         },
         {
           "x": 3,
           "z": 4,
-          "dir": "N",
-          "kind": "WIN"
+          "dir": "E",
+          "kind": "D_INT",
+          "label": "Pause->Wiege"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 4,
-          "z": 4,
-          "dir": "N",
-          "kind": "WIN"
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
           "z": 2,
-          "dir": "S",
-          "kind": "WIN_SHOP"
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 6,
           "z": 2,
           "dir": "S",
-          "kind": "WIN_SHOP"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 0,
-          "z": 1,
+          "z": 4,
           "dir": "W",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
-          "x": 0,
-          "z": 2,
-          "dir": "W",
-          "kind": "WIN"
+          "x": 7,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN_SHOP",
+          "label": "Fenster"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN_SHOP",
+          "label": "Fenster"
         }
       ],
       "anchors": [
         {
-          "x": 5,
-          "z": 4,
+          "x": 6,
+          "z": 5,
           "kind": "LOOT_TECH",
           "label": "Waagen-Terminal"
         },
@@ -259,5 +359,6 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": []
 }

@@ -4,7 +4,7 @@
   "displayName": "Container-Umschlag & Kranwache",
   "sectorId": "sector_05_bahnhof",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
+  "floorHeightMeters": 4.4,
   "gridWidth": 7,
   "gridDepth": 5,
   "worldPlacement": {
@@ -16,18 +16,18 @@
     "frontStreetLabel": "Container-Terminal (Norden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_CorrugatedMetal",
-    "upperExteriorMaterial": "Mat_CorrugatedMetal",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S05_IsoContainerRibs",
+    "upperExteriorMaterial": "Mat_POI_S05_WeatheredRailSteel",
+    "interiorWallMaterial": "Mat_POI_S05_ControlRoomTile",
+    "floorMaterial": "Mat_POI_S05_DepotPitConcrete",
     "roofStyle": "industrial_flat",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S05_RailRoofSlateMetal",
+    "windowFrameMaterial": "Mat_POI_S05_MetalDark",
     "facadeAccents": {
       "gutters": true,
       "downspouts": true
     },
-    "heroLandmark": "Container_Gantry"
+    "heroLandmark": null
   },
   "rooms": {
     "control_room": {
@@ -266,5 +266,21 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_S05_container_kranwache.fbx",
+  "v6SectorCode": "S05",
+  "v6RoofType": "flat",
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_SignalLeverDesk.fbx",
+      "room": "control_room",
+      "x": 4.8,
+      "z": 2.9,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "KranPult_EG"
+    }
+  ]
 }

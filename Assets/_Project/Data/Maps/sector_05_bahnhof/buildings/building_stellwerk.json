@@ -4,7 +4,7 @@
   "displayName": "Stellwerk-Turm & Funkzentrale",
   "sectorId": "sector_05_bahnhof",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
+  "floorHeightMeters": 4.0,
   "gridWidth": 7,
   "gridDepth": 6,
   "worldPlacement": {
@@ -16,19 +16,19 @@
     "frontStreetLabel": "Rangier-Übergang Nord (Süden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_ClinkerBrick",
-    "upperExteriorMaterial": "Mat_Clinker_DarkBrown",
-    "interiorWallMaterial": "Mat_Interior_WallWarm",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S05_SootRailClinker",
+    "upperExteriorMaterial": "Mat_POI_S05_SootRailClinker_Dark",
+    "interiorWallMaterial": "Mat_POI_S05_ControlRoomTile",
+    "floorMaterial": "Mat_POI_S05_ControlRoomTile_Dark",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S05_RailRoofSlateMetal",
+    "windowFrameMaterial": "Mat_POI_S05_MetalDark",
     "facadeAccents": {
       "beltCornice": true,
       "gutters": true,
       "downspouts": true
     },
-    "heroLandmark": "Stellwerk_GlassTower"
+    "heroLandmark": null
   },
   "rooms": {
     "stairwell": {
@@ -951,6 +951,22 @@
         4
       ],
       "direction": "W"
+    }
+  ],
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_S05_stellwerk.fbx",
+  "v6SectorCode": "S05",
+  "v6RoofType": "flat",
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_SignalLeverDesk.fbx",
+      "room": "signal_deck",
+      "x": 3.5,
+      "z": 1.6,
+      "floor": 2,
+      "rotY": 180,
+      "collider": true,
+      "label": "Stelltisch_F2"
     }
   ]
 }

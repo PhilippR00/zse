@@ -4,9 +4,9 @@
   "displayName": "Militär-Munitionsdepot West",
   "sectorId": "sector_05_bahnhof",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 7,
-  "gridDepth": 5,
+  "floorHeightMeters": 4.2,
+  "gridWidth": 8,
+  "gridDepth": 6,
   "worldPlacement": {
     "centerX": 156.0,
     "baseY": 12.3,
@@ -16,16 +16,16 @@
     "frontStreetLabel": "Checkpoint-Hof (Süden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S05_MilitaryConcrete",
+    "upperExteriorMaterial": "Mat_POI_S05_MilitaryConcrete_Dark",
+    "interiorWallMaterial": "Mat_POI_S05_MilitaryConcrete_Light",
+    "floorMaterial": "Mat_POI_S05_DepotPitConcrete",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S05_MilitaryConcrete_Dark",
+    "windowFrameMaterial": "Mat_POI_S05_MetalDark",
     "facadeAccents": {
       "downspouts": true,
-      "beltCornice": true
+      "beltCornice": false
     },
     "heroLandmark": null
   },
@@ -68,14 +68,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
@@ -86,6 +78,17 @@
           "F",
           "F",
           "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -95,9 +98,21 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -115,14 +130,6 @@
           "ammo_bunker",
           "ammo_bunker",
           "ammo_bunker",
-          "ammo_bunker"
-        ],
-        [
-          "security_airlock",
-          "security_airlock",
-          "security_airlock",
-          "ammo_bunker",
-          "ammo_bunker",
           "ammo_bunker",
           "ammo_bunker"
         ],
@@ -133,6 +140,17 @@
           "ammo_bunker",
           "ammo_bunker",
           "ammo_bunker",
+          "ammo_bunker",
+          "ammo_bunker"
+        ],
+        [
+          "security_airlock",
+          "security_airlock",
+          "security_airlock",
+          "ammo_bunker",
+          "ammo_bunker",
+          "ammo_bunker",
+          "ammo_bunker",
           "ammo_bunker"
         ],
         [
@@ -140,6 +158,17 @@
           "armory",
           "armory",
           "armory",
+          "ammo_bunker",
+          "ammo_bunker",
+          "ammo_bunker",
+          "ammo_bunker"
+        ],
+        [
+          "armory",
+          "armory",
+          "armory",
+          "armory",
+          "guard_room",
           "guard_room",
           "guard_room",
           "guard_room"
@@ -149,6 +178,7 @@
           "armory",
           "armory",
           "armory",
+          "guard_room",
           "guard_room",
           "guard_room",
           "guard_room"
@@ -163,8 +193,8 @@
           "label": "Blast-Tor Süd"
         },
         {
-          "x": 6,
-          "z": 4,
+          "x": 7,
+          "z": 5,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Notausgang Ost"
@@ -176,26 +206,26 @@
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 0,
           "dir": "S",
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 6,
-          "z": 1,
+          "x": 7,
+          "z": 2,
           "dir": "E",
           "kind": "WIN_BOARDED"
         },
         {
           "x": 2,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 5,
-          "z": 4,
+          "x": 6,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
@@ -213,33 +243,33 @@
         },
         {
           "x": 3,
-          "z": 3,
+          "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 5,
-          "z": 2,
+          "z": 3,
           "dir": "N",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 6,
+          "x": 7,
           "z": 0,
           "kind": "LOOT_SUPPLY",
           "label": "Munitions-Paletten"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Waffen-Racks"
         },
         {
           "x": 4,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_TECH",
           "label": "Taktik-Koffer"
         }
@@ -276,5 +306,31 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_S05_munitionsdepot.fbx",
+  "v6SectorCode": "S05",
+  "v6RoofType": "bunker",
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_AmmoCrateRack.fbx",
+      "room": "ammo_bunker",
+      "x": 5.5,
+      "z": 2.0,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "AmmoRack_1"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_AmmoCrateRack.fbx",
+      "room": "armory",
+      "x": 2.0,
+      "z": 4.5,
+      "floor": 0,
+      "rotY": 90,
+      "collider": true,
+      "label": "AmmoRack_2"
+    }
+  ]
 }

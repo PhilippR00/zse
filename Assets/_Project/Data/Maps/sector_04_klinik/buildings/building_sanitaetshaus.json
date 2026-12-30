@@ -3,9 +3,13 @@
   "buildingId": "building_sanitaetshaus",
   "displayName": "Sanitätshaus & Praxis-Pavillon",
   "sectorId": "sector_04_klinik",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_S04_sanitaetshaus.fbx",
+  "v6SectorCode": "S04",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 7,
+  "floorHeightMeters": 3.8,
+  "gridWidth": 8,
   "gridDepth": 6,
   "worldPlacement": {
     "centerX": 196.0,
@@ -16,17 +20,15 @@
     "frontStreetLabel": "Klinik-Allee (Norden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
-    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "interiorWallMaterial": "Mat_Interior_WallWarm",
-    "floorMaterial": "Mat_Interior_FloorTile",
+    "groundExteriorMaterial": "Mat_POI_S04_WarmWoodPavilion",
+    "upperExteriorMaterial": "Mat_POI_S04_WarmWoodPavilion_Light",
+    "interiorWallMaterial": "Mat_POI_S04_SterileWallPanels_Warm",
+    "floorMaterial": "Mat_POI_S04_ClinicLinoleumFloor_Warm",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "roofMaterial": "Mat_POI_S04_HospitalRoofMembrane",
+    "windowFrameMaterial": "Mat_POI_S04_FrameWood",
     "facadeAccents": {
-      "gutters": true,
-      "downspouts": true,
-      "beltCornice": true
+      "downspouts": true
     },
     "heroLandmark": null
   },
@@ -81,9 +83,11 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
           "F",
           "F",
           "F",
@@ -99,9 +103,11 @@
           "F",
           "F",
           "F",
+          "F",
           "STAIR_RUN_2"
         ],
         [
+          "F",
           "F",
           "F",
           "F",
@@ -117,11 +123,13 @@
           "F",
           "F",
           "F",
+          "F",
           "SOLID"
         ],
         [
           "0",
           "0",
+          "F",
           "F",
           "F",
           "F",
@@ -136,14 +144,6 @@
           "clinic_exam",
           "clinic_exam",
           "clinic_exam",
-          "corridor",
-          "stairwell"
-        ],
-        [
-          "clinic_exam",
-          "clinic_exam",
-          "clinic_exam",
-          "clinic_exam",
           "clinic_exam",
           "corridor",
           "stairwell"
@@ -154,6 +154,17 @@
           "clinic_exam",
           "clinic_exam",
           "clinic_exam",
+          "clinic_exam",
+          "corridor",
+          "stairwell"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
           "corridor",
           "stairwell"
         ],
@@ -163,10 +174,12 @@
           "pharmacy_sales",
           "pharmacy_sales",
           "pharmacy_sales",
+          "pharmacy_sales",
           "corridor",
           "stairwell"
         ],
         [
+          "pharmacy_sales",
           "pharmacy_sales",
           "pharmacy_sales",
           "pharmacy_sales",
@@ -178,6 +191,7 @@
         [
           "",
           "",
+          "pharmacy_sales",
           "pharmacy_sales",
           "pharmacy_sales",
           "pharmacy_sales",
@@ -214,7 +228,7 @@
           "kind": "WIN_SHOP"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 5,
           "dir": "N",
           "kind": "WIN_SHOP"
@@ -244,25 +258,25 @@
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 0,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 5,
+          "x": 6,
           "z": 0,
           "dir": "E",
           "kind": "D_INT"
@@ -282,7 +296,7 @@
           "label": "Praxis-Antidot"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 3,
           "kind": "LOOT_SUPPLY",
           "label": "Sanitäts-Bedarf"
@@ -301,6 +315,7 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
@@ -310,14 +325,6 @@
           "F",
           "F",
           "F",
-          "STAIR_VOID"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "STAIR_VOID"
         ],
@@ -328,9 +335,21 @@
           "F",
           "F",
           "F",
+          "F",
           "STAIR_VOID"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -346,6 +365,7 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ]
       ],
@@ -356,6 +376,7 @@
           "study_room",
           "study_room",
           "study_room",
+          "study_room",
           "corridor",
           "corridor"
         ],
@@ -365,19 +386,22 @@
           "study_room",
           "study_room",
           "study_room",
-          "corridor",
-          ""
-        ],
-        [
-          "study_room",
-          "study_room",
-          "study_room",
-          "study_room",
           "study_room",
           "corridor",
           ""
         ],
         [
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "corridor",
+          ""
+        ],
+        [
+          "office_archive",
           "office_archive",
           "office_archive",
           "office_archive",
@@ -387,6 +411,7 @@
           ""
         ],
         [
+          "office_archive",
           "office_archive",
           "office_archive",
           "office_archive",
@@ -398,6 +423,7 @@
         [
           "",
           "",
+          "office_archive",
           "office_archive",
           "office_archive",
           "office_archive",
@@ -407,25 +433,25 @@
       ],
       "openings": [
         {
-          "x": 5,
+          "x": 6,
           "z": 1,
           "dir": "E",
           "kind": "RAILING"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 0,
           "dir": "N",
           "kind": "RAILING"
         },
         {
-          "x": 5,
+          "x": 6,
           "z": 2,
           "dir": "E",
           "kind": "RAILING"
         },
         {
-          "x": 5,
+          "x": 6,
           "z": 3,
           "dir": "E",
           "kind": "RAILING"
@@ -455,25 +481,25 @@
           "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 5,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
@@ -528,27 +554,39 @@
       "toFloor": 1,
       "runCells": [
         [
-          6,
+          7,
           1
         ],
         [
-          6,
+          7,
           2
         ],
         [
-          6,
+          7,
           3
         ]
       ],
       "bottomEntryCell": [
-        6,
+        7,
         0
       ],
       "topLandingCell": [
-        6,
+        7,
         4
       ],
       "direction": "N"
+    }
+  ],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_Prop_S04_NursingStationCounter.fbx",
+      "room": "pharmacy_sales",
+      "x": 3.6,
+      "z": 4.0,
+      "floor": 0,
+      "rotY": 270,
+      "collider": true,
+      "label": "Sanitaetshaus_Empfang"
     }
   ]
 }

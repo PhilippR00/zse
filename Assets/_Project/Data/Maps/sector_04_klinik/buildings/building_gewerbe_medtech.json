@@ -3,10 +3,14 @@
   "buildingId": "building_gewerbe_medtech",
   "displayName": "Medizintechnik- & Logistik-Halle Ost",
   "sectorId": "sector_04_klinik",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_S04_gewerbe_medtech.fbx",
+  "v6SectorCode": "S04",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 12,
-  "gridDepth": 8,
+  "floorHeightMeters": 4.2,
+  "gridWidth": 13,
+  "gridDepth": 9,
   "worldPlacement": {
     "centerX": 482.0,
     "baseY": 11.35,
@@ -16,18 +20,17 @@
     "frontStreetLabel": "Gewerbepark-Achse (Westen)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_CorrugatedMetal",
-    "upperExteriorMaterial": "Mat_CorrugatedMetal",
-    "interiorWallMaterial": "Mat_Concrete",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S04_MedTechTrapezoid_Dark",
+    "upperExteriorMaterial": "Mat_POI_S04_MedTechTrapezoid",
+    "interiorWallMaterial": "Mat_POI_S04_BrutalistWashConcrete_Light",
+    "floorMaterial": "Mat_POI_S04_LogisticsConcrete",
     "roofStyle": "industrial_flat",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S04_HospitalRoofMembrane",
+    "windowFrameMaterial": "Mat_POI_S04_MetalDark",
     "facadeAccents": {
-      "gutters": true,
       "downspouts": true
     },
-    "heroLandmark": "Gewerbe_LoadingDock"
+    "heroLandmark": null
   },
   "rooms": {
     "stairwell": {
@@ -109,6 +112,7 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
@@ -123,37 +127,11 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
         [
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -179,9 +157,56 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -196,6 +221,7 @@
           "0"
         ],
         [
+          "F",
           "F",
           "F",
           "F",
@@ -221,6 +247,7 @@
           "logistics_hall",
           "logistics_hall",
           "logistics_hall",
+          "logistics_hall",
           "reception",
           "reception",
           "reception"
@@ -235,19 +262,6 @@
           "logistics_hall",
           "logistics_hall",
           "logistics_hall",
-          "reception",
-          "reception",
-          "reception"
-        ],
-        [
-          "loading_dock",
-          "loading_dock",
-          "loading_dock",
-          "logistics_hall",
-          "logistics_hall",
-          "logistics_hall",
-          "logistics_hall",
-          "logistics_hall",
           "logistics_hall",
           "reception",
           "reception",
@@ -257,6 +271,22 @@
           "loading_dock",
           "loading_dock",
           "loading_dock",
+          "loading_dock",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "reception",
+          "reception",
+          "reception"
+        ],
+        [
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
           "logistics_hall",
           "logistics_hall",
           "logistics_hall",
@@ -271,6 +301,22 @@
           "loading_dock",
           "loading_dock",
           "loading_dock",
+          "loading_dock",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "workshop_office",
+          "workshop_office",
+          "workshop_office"
+        ],
+        [
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
           "logistics_hall",
           "logistics_hall",
           "logistics_hall",
@@ -285,6 +331,7 @@
           "loading_dock",
           "loading_dock",
           "loading_dock",
+          "loading_dock",
           "logistics_hall",
           "logistics_hall",
           "logistics_hall",
@@ -296,6 +343,7 @@
           "workshop_office"
         ],
         [
+          "loading_dock",
           "loading_dock",
           "loading_dock",
           "loading_dock",
@@ -310,6 +358,7 @@
           ""
         ],
         [
+          "storage_alcove",
           "storage_alcove",
           "storage_alcove",
           "storage_alcove",
@@ -327,7 +376,7 @@
       "openings": [
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "D_EXT",
           "label": "Laderampe West"
@@ -340,114 +389,120 @@
           "label": "Rolltor SW"
         },
         {
-          "x": 11,
+          "x": 12,
           "z": 1,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Ost-Zugang"
         },
         {
-          "x": 10,
-          "z": 5,
+          "x": 11,
+          "z": 6,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Rampe NO"
         },
         {
           "x": 0,
-          "z": 6,
+          "z": 7,
           "dir": "W",
           "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 7,
-          "z": 0,
-          "dir": "S",
-          "kind": "WIN"
-        },
-        {
-          "x": 10,
+          "x": 8,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
           "x": 11,
-          "z": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 12,
+          "z": 5,
           "dir": "E",
           "kind": "WIN"
         },
         {
           "x": 1,
-          "z": 7,
+          "z": 8,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 8,
-          "z": 7,
+          "x": 9,
+          "z": 8,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 2,
+          "x": 3,
           "z": 3,
           "dir": "E",
           "kind": "OPEN"
         },
         {
-          "x": 2,
+          "x": 3,
           "z": 4,
           "dir": "E",
           "kind": "OPEN"
         },
         {
+          "x": 3,
+          "z": 5,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
           "x": 1,
-          "z": 6,
+          "z": 7,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 2,
-          "z": 7,
+          "x": 3,
+          "z": 8,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 8,
+          "x": 9,
           "z": 2,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 8,
-          "z": 4,
+          "x": 9,
+          "z": 5,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 8,
-          "z": 6,
+          "x": 9,
+          "z": 7,
           "dir": "S",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 6,
+          "x": 7,
           "z": 1,
           "kind": "LOOT_SUPPLY",
           "label": "Hochregal-Palette"
         },
         {
-          "x": 10,
-          "z": 4,
+          "x": 11,
+          "z": 5,
           "kind": "LOOT_TECH",
           "label": "Medtech-Server"
         }
@@ -470,6 +525,7 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
@@ -484,37 +540,11 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
         [
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -540,9 +570,56 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -557,6 +634,7 @@
           "0"
         ],
         [
+          "F",
           "F",
           "F",
           "F",
@@ -580,6 +658,7 @@
           "mezzanine_parts",
           "mezzanine_parts",
           "mezzanine_parts",
+          "mezzanine_parts",
           "office_archive",
           "office_archive",
           "office_archive",
@@ -594,19 +673,6 @@
           "mezzanine_parts",
           "mezzanine_parts",
           "mezzanine_parts",
-          "office_archive",
-          "office_archive",
-          "office_archive",
-          "office_archive",
-          "office_archive"
-        ],
-        [
-          "storage_alcove",
-          "storage_alcove",
-          "mezzanine_parts",
-          "mezzanine_parts",
-          "mezzanine_parts",
-          "mezzanine_parts",
           "mezzanine_parts",
           "office_archive",
           "office_archive",
@@ -617,6 +683,7 @@
         [
           "storage_alcove",
           "storage_alcove",
+          "mezzanine_parts",
           "mezzanine_parts",
           "mezzanine_parts",
           "mezzanine_parts",
@@ -636,6 +703,7 @@
           "mezzanine_parts",
           "mezzanine_parts",
           "mezzanine_parts",
+          "mezzanine_parts",
           "office_archive",
           "office_archive",
           "office_archive",
@@ -650,6 +718,7 @@
           "mezzanine_parts",
           "mezzanine_parts",
           "mezzanine_parts",
+          "mezzanine_parts",
           "office_archive",
           "office_archive",
           "office_archive",
@@ -657,6 +726,37 @@
           "office_archive"
         ],
         [
+          "storage_alcove",
+          "storage_alcove",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "storage_alcove",
+          "storage_alcove",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "storage_alcove",
           "storage_alcove",
           "storage_alcove",
           "storage_alcove",
@@ -671,6 +771,7 @@
           ""
         ],
         [
+          "storage_alcove",
           "storage_alcove",
           "storage_alcove",
           "storage_alcove",
@@ -687,111 +788,111 @@
       ],
       "openings": [
         {
-          "x": 4,
-          "z": 6,
-          "dir": "N",
-          "kind": "RAILING"
-        },
-        {
           "x": 5,
-          "z": 6,
+          "z": 7,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 6,
-          "z": 6,
+          "z": 7,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 7,
+          "z": 7,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 0,
-          "z": 6,
+          "z": 7,
           "dir": "W",
           "kind": "WIN"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 9,
+          "x": 10,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 11,
+          "x": 12,
           "z": 2,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 11,
-          "z": 4,
+          "x": 12,
+          "z": 5,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 10,
-          "z": 5,
+          "x": 11,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 1,
-          "z": 7,
+          "z": 8,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 9,
-          "z": 7,
+          "x": 10,
+          "z": 8,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 3,
+          "x": 4,
+          "z": 7,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
           "z": 6,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 4,
-          "z": 5,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 8,
-          "z": 5,
+          "x": 9,
+          "z": 6,
           "dir": "N",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 4,
+          "x": 5,
           "z": 2,
           "kind": "LOOT_SUPPLY",
           "label": "Ersatzteil-Kisten"
         },
         {
-          "x": 10,
+          "x": 11,
           "z": 2,
           "kind": "LOOT_TECH",
           "label": "Archiv-Terminals"
@@ -840,25 +941,25 @@
       "toFloor": 1,
       "runCells": [
         [
-          4,
-          7
-        ],
-        [
           5,
-          7
+          8
         ],
         [
           6,
-          7
+          8
+        ],
+        [
+          7,
+          8
         ]
       ],
       "bottomEntryCell": [
-        3,
-        7
+        4,
+        8
       ],
       "topLandingCell": [
-        7,
-        7
+        8,
+        8
       ],
       "direction": "E"
     }

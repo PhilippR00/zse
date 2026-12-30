@@ -3,10 +3,14 @@
   "buildingId": "building_energiezentrale",
   "displayName": "Technikzentrale & Notstrom-Kesselhaus",
   "sectorId": "sector_04_klinik",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_S04_energiezentrale.fbx",
+  "v6SectorCode": "S04",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 8,
-  "gridDepth": 6,
+  "floorHeightMeters": 5.6,
+  "gridWidth": 10,
+  "gridDepth": 7,
   "worldPlacement": {
     "centerX": 332.0,
     "baseY": 10.2,
@@ -16,13 +20,13 @@
     "frontStreetLabel": "Klinik-Nordring (Norden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S04_BrutalistWashConcrete",
+    "upperExteriorMaterial": "Mat_POI_S04_MedTechTrapezoid_Dark",
+    "interiorWallMaterial": "Mat_POI_S04_BrutalistWashConcrete_Light",
+    "floorMaterial": "Mat_POI_S04_LogisticsConcrete_Dark",
     "roofStyle": "industrial_flat",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S04_HospitalRoofMembrane_Dark",
+    "windowFrameMaterial": "Mat_POI_S04_MetalDark",
     "facadeAccents": {
       "downspouts": true
     },
@@ -67,14 +71,6 @@
           "F",
           "F",
           "F",
-          "0",
-          "0"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "0",
@@ -88,6 +84,20 @@
           "F",
           "F",
           "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -98,6 +108,20 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -108,9 +132,13 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -127,14 +155,6 @@
           "boiler_hall",
           "boiler_hall",
           "boiler_hall",
-          "battery_tools",
-          "battery_tools",
-          "",
-          ""
-        ],
-        [
-          "boiler_hall",
-          "boiler_hall",
           "boiler_hall",
           "boiler_hall",
           "battery_tools",
@@ -143,6 +163,20 @@
           ""
         ],
         [
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "battery_tools",
+          "battery_tools",
+          "",
+          ""
+        ],
+        [
+          "boiler_hall",
+          "boiler_hall",
           "boiler_hall",
           "boiler_hall",
           "boiler_hall",
@@ -157,12 +191,28 @@
           "boiler_hall",
           "boiler_hall",
           "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
           "generator_hall",
           "generator_hall",
           "generator_hall",
           "generator_hall"
         ],
         [
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "boiler_hall",
+          "generator_hall",
+          "generator_hall",
+          "generator_hall",
+          "generator_hall"
+        ],
+        [
+          "boiler_hall",
+          "boiler_hall",
           "boiler_hall",
           "boiler_hall",
           "boiler_hall",
@@ -173,6 +223,8 @@
           "switchgear_room"
         ],
         [
+          "boiler_hall",
+          "boiler_hall",
           "boiler_hall",
           "boiler_hall",
           "boiler_hall",
@@ -186,7 +238,7 @@
       "openings": [
         {
           "x": 2,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Nord-Tor"
@@ -199,7 +251,7 @@
           "label": "West-Tür"
         },
         {
-          "x": 6,
+          "x": 8,
           "z": 2,
           "dir": "S",
           "kind": "D_EXT",
@@ -213,43 +265,43 @@
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "WIN"
         },
         {
-          "x": 6,
-          "z": 5,
+          "x": 8,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 7,
+          "x": 9,
           "z": 3,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 3,
+          "x": 5,
           "z": 2,
           "dir": "E",
           "kind": "OPEN"
         },
         {
-          "x": 3,
-          "z": 4,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
-          "x": 3,
-          "z": 0,
+          "x": 5,
+          "z": 5,
           "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 5,
-          "z": 3,
+          "z": 0,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 4,
           "dir": "N",
           "kind": "D_INT"
         }
@@ -262,14 +314,14 @@
           "label": "Kraftstoff-Kanister"
         },
         {
-          "x": 7,
+          "x": 9,
           "z": 2,
           "kind": "LOOT_SUPPLY",
           "label": "Generator-Teile"
         },
         {
-          "x": 5,
-          "z": 5,
+          "x": 7,
+          "z": 6,
           "kind": "LOOT_TECH",
           "label": "Schalt-Elektronik"
         }
@@ -296,5 +348,37 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_Prop_S04_BoilerTurbineSkid.fbx",
+      "room": "boiler_hall",
+      "x": 3.2,
+      "z": 2.2,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "Kessel_Turbine_Sued"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_Prop_S04_BoilerTurbineSkid.fbx",
+      "room": "boiler_hall",
+      "x": 3.4,
+      "z": 4.8,
+      "floor": 0,
+      "rotY": 90,
+      "collider": true,
+      "label": "Kessel_Turbine_Nord"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_Prop_S04_BoilerTurbineSkid.fbx",
+      "room": "generator_hall",
+      "x": 7.8,
+      "z": 3.1,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "Notstrom_Aggregat"
+    }
+  ]
 }

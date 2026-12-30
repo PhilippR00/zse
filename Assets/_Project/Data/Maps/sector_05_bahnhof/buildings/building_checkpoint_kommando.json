@@ -4,9 +4,9 @@
   "displayName": "Militär-Checkpoint Kommando & Waffenlager",
   "sectorId": "sector_05_bahnhof",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 10,
-  "gridDepth": 7,
+  "floorHeightMeters": 3.8,
+  "gridWidth": 11,
+  "gridDepth": 8,
   "worldPlacement": {
     "centerX": 196.0,
     "baseY": 12.3,
@@ -16,18 +16,18 @@
     "frontStreetLabel": "Checkpoint-Achse (Süden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S05_MilitaryConcrete",
+    "upperExteriorMaterial": "Mat_POI_S05_MilitaryConcrete_Dark",
+    "interiorWallMaterial": "Mat_POI_S05_StationPlasterWall",
+    "floorMaterial": "Mat_POI_S05_DepotPitConcrete",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S05_RailRoofSlateMetal",
+    "windowFrameMaterial": "Mat_POI_S05_MetalDark",
     "facadeAccents": {
       "downspouts": true,
       "beltCornice": true
     },
-    "heroLandmark": "Checkpoint_WatchtowerGate"
+    "heroLandmark": null
   },
   "rooms": {
     "stairwell": {
@@ -113,33 +113,11 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
         [
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -161,6 +139,20 @@
           "F",
           "F",
           "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -173,9 +165,37 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -199,17 +219,6 @@
           "command_post",
           "command_post",
           "command_post",
-          "command_post"
-        ],
-        [
-          "guard_room",
-          "guard_room",
-          "guard_room",
-          "security_airlock",
-          "security_airlock",
-          "security_airlock",
-          "command_post",
-          "command_post",
           "command_post",
           "command_post"
         ],
@@ -223,9 +232,24 @@
           "command_post",
           "command_post",
           "command_post",
+          "command_post",
           "command_post"
         ],
         [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "security_airlock",
+          "security_airlock",
+          "security_airlock",
+          "command_post",
+          "command_post",
+          "command_post",
+          "command_post",
+          "command_post"
+        ],
+        [
+          "corridor",
           "corridor",
           "corridor",
           "corridor",
@@ -241,6 +265,20 @@
           "armory",
           "armory",
           "armory",
+          "armory",
+          "office_archive",
+          "office_archive",
+          "break_room",
+          "break_room",
+          "break_room",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "armory",
+          "armory",
+          "armory",
+          "armory",
           "office_archive",
           "office_archive",
           "break_room",
@@ -253,15 +291,17 @@
           "armory",
           "armory",
           "armory",
+          "armory",
           "office_archive",
           "office_archive",
-          "break_room",
-          "break_room",
-          "break_room",
-          "storage_alcove",
-          "storage_alcove"
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell"
         ],
         [
+          "armory",
           "armory",
           "armory",
           "armory",
@@ -290,15 +330,15 @@
           "label": "Westtor"
         },
         {
-          "x": 9,
+          "x": 10,
           "z": 1,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Seitenausgang Ost"
         },
         {
-          "x": 3,
-          "z": 6,
+          "x": 4,
+          "z": 7,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Hinterausgang Nord"
@@ -334,7 +374,7 @@
           "kind": "WIN"
         },
         {
-          "x": 8,
+          "x": 9,
           "z": 0,
           "dir": "S",
           "kind": "WIN_BOARDED"
@@ -353,12 +393,12 @@
         },
         {
           "x": 1,
-          "z": 6,
+          "z": 7,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 9,
+          "x": 10,
           "z": 4,
           "dir": "E",
           "kind": "WIN"
@@ -394,7 +434,7 @@
           "kind": "D_INT"
         },
         {
-          "x": 7,
+          "x": 8,
           "z": 2,
           "dir": "N",
           "kind": "D_INT"
@@ -406,43 +446,43 @@
           "kind": "D_INT"
         },
         {
-          "x": 2,
+          "x": 3,
           "z": 5,
           "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 4,
-          "z": 3,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 4,
-          "z": 6,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
-          "x": 6,
           "z": 3,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 5,
-          "z": 5,
+          "z": 6,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 3,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 7,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 8,
           "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 8,
+          "x": 9,
           "z": 3,
           "dir": "N",
           "kind": "D_INT"
@@ -451,12 +491,12 @@
       "anchors": [
         {
           "x": 0,
-          "z": 6,
+          "z": 7,
           "kind": "LOOT_SUPPLY",
           "label": "Waffen- & Munitionskiste"
         },
         {
-          "x": 9,
+          "x": 10,
           "z": 0,
           "kind": "LOOT_TECH",
           "label": "Einsatz-Funkgerät"
@@ -478,33 +518,11 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
         [
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -526,6 +544,20 @@
           "F",
           "F",
           "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -538,9 +570,37 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -564,17 +624,6 @@
           "radio_room",
           "radio_room",
           "radio_room",
-          "radio_room"
-        ],
-        [
-          "observation_deck",
-          "observation_deck",
-          "observation_deck",
-          "observation_deck",
-          "observation_deck",
-          "observation_deck",
-          "radio_room",
-          "radio_room",
           "radio_room",
           "radio_room"
         ],
@@ -588,9 +637,24 @@
           "radio_room",
           "radio_room",
           "radio_room",
+          "radio_room",
           "radio_room"
         ],
         [
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "observation_deck",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "radio_room"
+        ],
+        [
+          "corridor",
           "corridor",
           "corridor",
           "corridor",
@@ -606,6 +670,20 @@
           "armory",
           "armory",
           "armory",
+          "armory",
+          "command_post",
+          "command_post",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "armory",
+          "armory",
+          "armory",
+          "armory",
           "command_post",
           "command_post",
           "corridor",
@@ -618,6 +696,7 @@
           "armory",
           "armory",
           "armory",
+          "armory",
           "command_post",
           "command_post",
           "corridor",
@@ -627,6 +706,7 @@
           "corridor"
         ],
         [
+          "armory",
           "armory",
           "armory",
           "armory",
@@ -707,38 +787,38 @@
           "kind": "WIN"
         },
         {
-          "x": 8,
+          "x": 9,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 9,
+          "x": 10,
           "z": 1,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 9,
+          "x": 10,
           "z": 2,
           "dir": "E",
           "kind": "WIN_BROKEN"
         },
         {
-          "x": 9,
+          "x": 10,
           "z": 4,
           "dir": "E",
           "kind": "WIN"
         },
         {
           "x": 1,
-          "z": 6,
+          "z": 7,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 3,
-          "z": 6,
+          "x": 4,
+          "z": 7,
           "dir": "N",
           "kind": "WIN"
         },
@@ -767,7 +847,7 @@
           "kind": "D_INT"
         },
         {
-          "x": 7,
+          "x": 8,
           "z": 2,
           "dir": "N",
           "kind": "D_INT"
@@ -779,44 +859,44 @@
           "kind": "D_INT"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 3,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 4,
-          "z": 5,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
-          "x": 2,
-          "z": 5,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
           "x": 5,
-          "z": 6,
+          "z": 5,
           "dir": "E",
-          "kind": "RAILING"
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
         },
         {
           "x": 6,
-          "z": 5,
-          "dir": "N",
+          "z": 7,
+          "dir": "E",
           "kind": "RAILING"
         },
         {
           "x": 7,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 8,
-          "z": 5,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 9,
+          "z": 6,
           "dir": "N",
           "kind": "RAILING"
         }
@@ -829,7 +909,7 @@
           "label": "Späh-Ausrüstung"
         },
         {
-          "x": 9,
+          "x": 10,
           "z": 0,
           "kind": "LOOT_TECH",
           "label": "Satelliten-Terminal"
@@ -893,27 +973,53 @@
       "toFloor": 1,
       "runCells": [
         [
-          6,
-          6
-        ],
-        [
           7,
-          6
+          7
         ],
         [
           8,
-          6
+          7
+        ],
+        [
+          9,
+          7
         ]
       ],
       "bottomEntryCell": [
-        5,
-        6
+        6,
+        7
       ],
       "topLandingCell": [
-        9,
-        6
+        10,
+        7
       ],
       "direction": "E"
+    }
+  ],
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_S05_checkpoint_kommando.fbx",
+  "v6SectorCode": "S05",
+  "v6RoofType": "flat",
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_MilitaryOpsTable.fbx",
+      "room": "command_post",
+      "x": 8.0,
+      "z": 1.6,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "OpsTable_EG"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_MilitaryOpsTable.fbx",
+      "room": "observation_deck",
+      "x": 4.5,
+      "z": 2.0,
+      "floor": 1,
+      "rotY": 180,
+      "collider": true,
+      "label": "OpsTable_OG"
     }
   ]
 }

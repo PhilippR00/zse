@@ -3,10 +3,14 @@
   "buildingId": "building_rettungswache",
   "displayName": "Rettungswache & RTW-Depot",
   "sectorId": "sector_04_klinik",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_S04_rettungswache.fbx",
+  "v6SectorCode": "S04",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 8,
-  "gridDepth": 6,
+  "floorHeightMeters": 5.2,
+  "gridWidth": 10,
+  "gridDepth": 7,
   "worldPlacement": {
     "centerX": 174.0,
     "baseY": 10.2,
@@ -16,13 +20,13 @@
     "frontStreetLabel": "Klinik-Allee (Süden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S04_EmsRedPanel",
+    "upperExteriorMaterial": "Mat_POI_S04_AlucobondFacade",
+    "interiorWallMaterial": "Mat_POI_S04_SterileWallPanels",
+    "floorMaterial": "Mat_POI_S04_LogisticsConcrete_Dark",
     "roofStyle": "industrial_flat",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S04_HospitalRoofMembrane",
+    "windowFrameMaterial": "Mat_POI_S04_FrameAnodized",
     "facadeAccents": {
       "downspouts": true
     },
@@ -68,14 +72,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -83,14 +79,6 @@
         [
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -108,9 +96,49 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -128,14 +156,6 @@
           "ambulance_bay",
           "ambulance_bay",
           "ambulance_bay",
-          "break_room",
-          "break_room",
-          "break_room"
-        ],
-        [
-          "ambulance_bay",
-          "ambulance_bay",
-          "ambulance_bay",
           "ambulance_bay",
           "ambulance_bay",
           "break_room",
@@ -148,11 +168,39 @@
           "ambulance_bay",
           "ambulance_bay",
           "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
           "break_room",
           "break_room",
           "break_room"
         ],
         [
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "break_room",
+          "break_room",
+          "break_room"
+        ],
+        [
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "ambulance_bay",
+          "break_room",
+          "break_room",
+          "break_room"
+        ],
+        [
+          "ambulance_bay",
+          "ambulance_bay",
           "ambulance_bay",
           "ambulance_bay",
           "ambulance_bay",
@@ -168,11 +216,15 @@
           "triage_supply",
           "triage_supply",
           "triage_supply",
+          "triage_supply",
+          "triage_supply",
           "office_archive",
           "office_archive",
           "office_archive"
         ],
         [
+          "triage_supply",
+          "triage_supply",
           "triage_supply",
           "triage_supply",
           "triage_supply",
@@ -192,34 +244,34 @@
           "label": "RTW-Tor 1"
         },
         {
-          "x": 2,
+          "x": 3,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
           "label": "RTW-Tor 2"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
           "label": "RTW-Tor 3"
         },
         {
-          "x": 5,
-          "z": 5,
+          "x": 7,
+          "z": 6,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Nord-Ausgang"
         },
         {
-          "x": 7,
+          "x": 9,
           "z": 1,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 8,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
@@ -231,38 +283,38 @@
           "kind": "WIN"
         },
         {
-          "x": 2,
-          "z": 5,
+          "x": 3,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 7,
-          "z": 3,
+          "x": 9,
+          "z": 4,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 2,
-          "z": 3,
+          "x": 3,
+          "z": 4,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 4,
-          "z": 3,
+          "x": 6,
+          "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 6,
-          "z": 2,
+          "x": 8,
+          "z": 3,
           "dir": "N",
           "kind": "D_INT"
         }
@@ -270,19 +322,19 @@
       "anchors": [
         {
           "x": 1,
-          "z": 5,
+          "z": 6,
           "kind": "LOOT_MED",
           "label": "Notfall-Rucksack"
         },
         {
-          "x": 6,
+          "x": 8,
           "z": 1,
           "kind": "LOOT_SUPPLY",
           "label": "Wach-Vorräte"
         },
         {
-          "x": 7,
-          "z": 4,
+          "x": 9,
+          "z": 5,
           "kind": "LOOT_TECH",
           "label": "Einsatzfunk"
         }

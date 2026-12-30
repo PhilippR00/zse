@@ -3,10 +3,14 @@
   "buildingId": "building_verwaltung_ost",
   "displayName": "Klinik-Verwaltung & Parkhaus-Wache",
   "sectorId": "sector_04_klinik",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_S04_verwaltung_ost.fbx",
+  "v6SectorCode": "S04",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 8,
-  "gridDepth": 6,
+  "floorHeightMeters": 3.8,
+  "gridWidth": 10,
+  "gridDepth": 7,
   "worldPlacement": {
     "centerX": 482.0,
     "baseY": 11.05,
@@ -16,17 +20,15 @@
     "frontStreetLabel": "Gewerbepark-Achse (Westen)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
-    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "interiorWallMaterial": "Mat_Interior_WallWarm",
-    "floorMaterial": "Mat_Interior_FloorTile",
+    "groundExteriorMaterial": "Mat_POI_S04_BrutalistWashConcrete_Dark",
+    "upperExteriorMaterial": "Mat_POI_S04_AlucobondFacade",
+    "interiorWallMaterial": "Mat_POI_S04_SterileWallPanels",
+    "floorMaterial": "Mat_POI_S04_ClinicLinoleumFloor",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "roofMaterial": "Mat_POI_S04_HospitalRoofMembrane",
+    "windowFrameMaterial": "Mat_POI_S04_FrameAnodized",
     "facadeAccents": {
-      "gutters": true,
-      "downspouts": true,
-      "beltCornice": true
+      "downspouts": true
     },
     "heroLandmark": null
   },
@@ -94,6 +96,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -104,9 +108,13 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "STAIR_RUN_1"
         ],
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -124,9 +132,13 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "STAIR_RUN_3"
         ],
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -144,6 +156,20 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ]
       ],
@@ -153,6 +179,8 @@
           "reception",
           "reception",
           "reception",
+          "reception",
+          "reception",
           "waiting_lounge",
           "waiting_lounge",
           "corridor",
@@ -163,12 +191,16 @@
           "reception",
           "reception",
           "reception",
+          "reception",
+          "reception",
           "waiting_lounge",
           "waiting_lounge",
           "corridor",
           "stairwell"
         ],
         [
+          "reception",
+          "reception",
           "reception",
           "reception",
           "reception",
@@ -185,6 +217,8 @@
           "electrical_room",
           "electrical_room",
           "electrical_room",
+          "electrical_room",
+          "electrical_room",
           "corridor",
           "stairwell"
         ],
@@ -192,6 +226,8 @@
           "guard_room",
           "guard_room",
           "guard_room",
+          "electrical_room",
+          "electrical_room",
           "electrical_room",
           "electrical_room",
           "electrical_room",
@@ -202,6 +238,20 @@
           "guard_room",
           "guard_room",
           "guard_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "electrical_room",
+          "electrical_room",
           "electrical_room",
           "electrical_room",
           "electrical_room",
@@ -219,13 +269,13 @@
         },
         {
           "x": 1,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Parkhaus-Nord"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
@@ -244,19 +294,19 @@
           "kind": "WIN"
         },
         {
-          "x": 4,
-          "z": 5,
+          "x": 6,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 7,
+          "x": 9,
           "z": 0,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 3,
+          "x": 5,
           "z": 1,
           "dir": "E",
           "kind": "OPEN"
@@ -268,19 +318,19 @@
           "kind": "D_INT"
         },
         {
-          "x": 5,
+          "x": 7,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 5,
+          "x": 7,
           "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 6,
+          "x": 8,
           "z": 0,
           "dir": "E",
           "kind": "D_INT"
@@ -294,7 +344,7 @@
           "label": "Schlüsselkarten"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 5,
           "kind": "LOOT_TECH",
           "label": "Netzwerk-Rack"
@@ -314,6 +364,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -324,14 +376,6 @@
           "F",
           "F",
           "F",
-          "STAIR_VOID"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "STAIR_VOID"
@@ -344,9 +388,25 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "STAIR_VOID"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -357,6 +417,20 @@
           "STAIR_TOP"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -375,6 +449,8 @@
           "office_archive",
           "office_archive",
           "office_archive",
+          "office_archive",
+          "office_archive",
           "corridor",
           "corridor"
         ],
@@ -385,20 +461,26 @@
           "office_archive",
           "office_archive",
           "office_archive",
-          "corridor",
-          ""
-        ],
-        [
-          "office_archive",
-          "office_archive",
-          "office_archive",
-          "office_archive",
           "office_archive",
           "office_archive",
           "corridor",
           ""
         ],
         [
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
+          ""
+        ],
+        [
+          "study_room",
+          "study_room",
           "study_room",
           "study_room",
           "study_room",
@@ -409,6 +491,8 @@
           ""
         ],
         [
+          "study_room",
+          "study_room",
           "study_room",
           "study_room",
           "study_room",
@@ -419,6 +503,20 @@
           "corridor"
         ],
         [
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "study_room",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "study_room",
+          "study_room",
           "study_room",
           "study_room",
           "study_room",
@@ -431,25 +529,25 @@
       ],
       "openings": [
         {
-          "x": 6,
+          "x": 8,
           "z": 1,
           "dir": "E",
           "kind": "RAILING"
         },
         {
-          "x": 7,
+          "x": 9,
           "z": 0,
           "dir": "N",
           "kind": "RAILING"
         },
         {
-          "x": 6,
+          "x": 8,
           "z": 2,
           "dir": "E",
           "kind": "RAILING"
         },
         {
-          "x": 6,
+          "x": 8,
           "z": 3,
           "dir": "E",
           "kind": "RAILING"
@@ -461,7 +559,7 @@
           "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
@@ -474,30 +572,30 @@
         },
         {
           "x": 2,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 4,
-          "z": 5,
+          "x": 6,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 7,
+          "x": 9,
           "z": 5,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 5,
+          "x": 7,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 5,
+          "x": 7,
           "z": 4,
           "dir": "E",
           "kind": "D_INT"
@@ -560,27 +658,39 @@
       "toFloor": 1,
       "runCells": [
         [
-          7,
+          9,
           1
         ],
         [
-          7,
+          9,
           2
         ],
         [
-          7,
+          9,
           3
         ]
       ],
       "bottomEntryCell": [
-        7,
+        9,
         0
       ],
       "topLandingCell": [
-        7,
+        9,
         4
       ],
       "direction": "N"
+    }
+  ],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_Prop_S04_NursingStationCounter.fbx",
+      "room": "reception",
+      "x": 3.9,
+      "z": 1.3,
+      "floor": 0,
+      "rotY": 270,
+      "collider": true,
+      "label": "Verwaltung_Pfoertner"
     }
   ]
 }

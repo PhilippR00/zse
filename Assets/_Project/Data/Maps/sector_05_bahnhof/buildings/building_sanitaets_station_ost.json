@@ -4,9 +4,9 @@
   "displayName": "Sanitäts-Waggon-Station Ost",
   "sectorId": "sector_05_bahnhof",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 7,
-  "gridDepth": 5,
+  "floorHeightMeters": 4.6,
+  "gridWidth": 8,
+  "gridDepth": 6,
   "worldPlacement": {
     "centerX": 468.0,
     "baseY": 10.8,
@@ -16,13 +16,13 @@
     "frontStreetLabel": "Güter-Ladestraße Ost (Westen)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Plaster_MutedSage",
-    "interiorWallMaterial": "Mat_Interior_WallSage",
-    "floorMaterial": "Mat_Interior_FloorTile",
-    "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "groundExteriorMaterial": "Mat_POI_S05_IsoContainerRibs_Green",
+    "upperExteriorMaterial": "Mat_POI_S05_RustSteelTruss",
+    "interiorWallMaterial": "Mat_POI_S05_ControlRoomTile",
+    "floorMaterial": "Mat_POI_S05_ControlRoomTile_Dark",
+    "roofStyle": "industrial_shed",
+    "roofMaterial": "Mat_POI_S05_RailRoofSlateMetal",
+    "windowFrameMaterial": "Mat_POI_S05_MetalDark",
     "facadeAccents": {
       "downspouts": true,
       "entranceCanopy": true
@@ -67,6 +67,7 @@
           "F",
           "F",
           "F",
+          "F",
           "0",
           "0"
         ],
@@ -77,14 +78,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
@@ -95,9 +88,31 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -113,6 +128,7 @@
           "triage_ward",
           "triage_ward",
           "triage_ward",
+          "triage_ward",
           "triage_supply",
           "",
           ""
@@ -122,6 +138,17 @@
           "triage_ward",
           "triage_ward",
           "triage_ward",
+          "triage_ward",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
           "triage_supply",
           "triage_supply",
           "triage_supply"
@@ -131,11 +158,13 @@
           "triage_ward",
           "triage_ward",
           "triage_ward",
+          "triage_ward",
           "triage_supply",
           "triage_supply",
           "triage_supply"
         ],
         [
+          "break_room",
           "break_room",
           "break_room",
           "break_room",
@@ -145,6 +174,7 @@
           "triage_airlock"
         ],
         [
+          "break_room",
           "break_room",
           "break_room",
           "break_room",
@@ -163,15 +193,15 @@
           "label": "Bahnsteig West"
         },
         {
-          "x": 5,
+          "x": 6,
           "z": 1,
           "dir": "S",
           "kind": "D_EXT",
           "label": "Rampen-Tür Süd"
         },
         {
-          "x": 5,
-          "z": 4,
+          "x": 6,
+          "z": 5,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Zugang Nord"
@@ -184,69 +214,69 @@
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 2,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 6,
-          "z": 3,
+          "x": 7,
+          "z": 4,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 6,
-          "z": 1,
+          "x": 7,
+          "z": 2,
           "dir": "E",
           "kind": "WIN_BROKEN"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 2,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 1,
-          "z": 2,
+          "x": 2,
+          "z": 3,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 3,
-          "z": 3,
+          "x": 4,
+          "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 5,
-          "z": 2,
+          "x": 6,
+          "z": 3,
           "dir": "N",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 2,
+          "x": 3,
           "z": 0,
           "kind": "LOOT_MED",
           "label": "Not-Antidot"
         },
         {
-          "x": 6,
-          "z": 2,
+          "x": 7,
+          "z": 3,
           "kind": "LOOT_MED",
           "label": "Med-Kühlbox"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Sanitäts-Proviant"
         }
@@ -273,5 +303,21 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_S05_sanitaets_station_ost.fbx",
+  "v6SectorCode": "S05",
+  "v6RoofType": "shed",
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_FieldSurgeryUnit.fbx",
+      "room": "triage_ward",
+      "x": 2.0,
+      "z": 2.0,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "Surgery_Ost"
+    }
+  ]
 }

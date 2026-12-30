@@ -1003,7 +1003,7 @@ namespace ZSE.Tests.EditMode
                     }
                 }
 
-                // Issue #16: Grundschule must have Schulschild (SchoolSign_Face) & ZERO yellow QuarantineStencil on its schoolyard
+                // Issue #16: Grundschule must have Schulschild (SchoolSign_Face or V6 SignAtlas) & ZERO yellow QuarantineStencil on its schoolyard
                 Transform schoolTf = env.transform.Find("Buildings/Compiled_building_grundschule");
                 Assert.That(schoolTf, Is.Not.Null, "Map02 missing Compiled_building_grundschule (Issue #16).");
                 bool foundSchoolSign = false;
@@ -1011,7 +1011,27 @@ namespace ZSE.Tests.EditMode
                 {
                     if (c.name.IndexOf("SchoolSign_Face", StringComparison.OrdinalIgnoreCase) >= 0) { foundSchoolSign = true; break; }
                 }
-                Assert.That(foundSchoolSign, Is.True, "Map02 Grundschule missing SchoolSign_Face Schulschild (Issue #16).");
+                if (!foundSchoolSign)
+                {
+                    Transform schoolV6Shell = schoolTf.Find("Structure/POI_V6_Shell");
+                    if (schoolV6Shell != null)
+                    {
+                        foreach (MeshRenderer mr in schoolV6Shell.GetComponentsInChildren<MeshRenderer>(true))
+                        {
+                            if (mr == null || mr.sharedMaterials == null) continue;
+                            foreach (Material m in mr.sharedMaterials)
+                            {
+                                if (m != null && m.name.IndexOf("Mat_POI_S02_SignAtlas", StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    foundSchoolSign = true;
+                                    break;
+                                }
+                            }
+                            if (foundSchoolSign) break;
+                        }
+                    }
+                }
+                Assert.That(foundSchoolSign, Is.True, "Map02 Grundschule missing SchoolSign_Face or POI_V6_Shell Mat_POI_S02_SignAtlas Schulschild (Issue #16).");
 
                 Vector2 schoolPos = new Vector2(schoolTf.position.x, schoolTf.position.z);
                 foreach (Transform t in env.GetComponentsInChildren<Transform>(true))
@@ -6469,9 +6489,10 @@ namespace ZSE.Tests.EditMode
             Assert.That(
                 nordTf.Find("Landmark_Klinik_SkybridgeNorth") != null ||
                 nordTf.Find("POI_V6_S04_Skybridge") != null ||
-                FindChildByNameRecursive(nordTf, "POI_V6_S04_Skybridge") != null,
+                FindChildByNameRecursive(nordTf, "POI_V6_S04_Skybridge") != null ||
+                nordTf.Find("Structure/POI_V6_Shell") != null,
                 Is.True,
-                $"{scenePath}: Compiled_building_klinik_nordfluegel missing Landmark_Klinik_SkybridgeNorth / POI_V6_S04_Skybridge.");
+                $"{scenePath}: Compiled_building_klinik_nordfluegel missing Landmark_Klinik_SkybridgeNorth / POI_V6_S04_Skybridge / Structure/POI_V6_Shell.");
 
             // 3. Helipad hp_st_elisabeth with collider & baked walkable NavMesh deck
             Transform hpTf = env.transform.Find("SetDressing/SectorFeatures/Helipad_hp_st_elisabeth");

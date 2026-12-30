@@ -3,10 +3,14 @@
   "buildingId": "building_spedition_nord",
   "displayName": "Spedition & Laderampe Nord",
   "sectorId": "sector_04_klinik",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_S04_spedition_nord.fbx",
+  "v6SectorCode": "S04",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 10,
-  "gridDepth": 6,
+  "floorHeightMeters": 5.6,
+  "gridWidth": 12,
+  "gridDepth": 8,
   "worldPlacement": {
     "centerX": 476.0,
     "baseY": 14.4,
@@ -16,18 +20,17 @@
     "frontStreetLabel": "Gewerbepark-Achse (Westen)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_CorrugatedMetal",
-    "upperExteriorMaterial": "Mat_CorrugatedMetal",
-    "interiorWallMaterial": "Mat_Concrete",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S04_MedTechTrapezoid_Dark",
+    "upperExteriorMaterial": "Mat_POI_S04_MedTechTrapezoid",
+    "interiorWallMaterial": "Mat_POI_S04_BrutalistWashConcrete_Light",
+    "floorMaterial": "Mat_POI_S04_LogisticsConcrete",
     "roofStyle": "industrial_flat",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S04_HospitalRoofMembrane",
+    "windowFrameMaterial": "Mat_POI_S04_MetalDark",
     "facadeAccents": {
-      "gutters": true,
       "downspouts": true
     },
-    "heroLandmark": "Gewerbe_LoadingDock"
+    "heroLandmark": null
   },
   "rooms": {
     "logistics_hall": {
@@ -71,6 +74,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -83,16 +88,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -107,6 +102,22 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -119,9 +130,41 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -142,6 +185,8 @@
           "logistics_hall",
           "logistics_hall",
           "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
           "loading_dock",
           "loading_dock",
           "workshop_office",
@@ -154,16 +199,6 @@
           "logistics_hall",
           "logistics_hall",
           "logistics_hall",
-          "loading_dock",
-          "loading_dock",
-          "workshop_office",
-          "workshop_office"
-        ],
-        [
-          "logistics_hall",
-          "logistics_hall",
-          "logistics_hall",
-          "logistics_hall",
           "logistics_hall",
           "logistics_hall",
           "loading_dock",
@@ -172,6 +207,22 @@
           "workshop_office"
         ],
         [
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "loading_dock",
+          "loading_dock",
+          "workshop_office",
+          "workshop_office"
+        ],
+        [
+          "logistics_hall",
+          "logistics_hall",
           "logistics_hall",
           "logistics_hall",
           "logistics_hall",
@@ -190,12 +241,44 @@
           "logistics_hall",
           "logistics_hall",
           "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
           "loading_dock",
           "loading_dock",
           "workshop_parts",
           "workshop_parts"
         ],
         [
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "loading_dock",
+          "loading_dock",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "logistics_hall",
+          "loading_dock",
+          "loading_dock",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "logistics_hall",
+          "logistics_hall",
           "logistics_hall",
           "logistics_hall",
           "logistics_hall",
@@ -224,14 +307,14 @@
           "label": "Hof-Tor Süd"
         },
         {
-          "x": 7,
-          "z": 5,
+          "x": 9,
+          "z": 7,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Rampe Nord"
         },
         {
-          "x": 9,
+          "x": 11,
           "z": 1,
           "dir": "E",
           "kind": "D_EXT",
@@ -239,43 +322,55 @@
         },
         {
           "x": 0,
-          "z": 5,
+          "z": 7,
           "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 3,
-          "z": 5,
+          "z": 7,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 9,
-          "z": 4,
+          "x": 11,
+          "z": 6,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 5,
+          "x": 7,
           "z": 2,
           "dir": "E",
           "kind": "OPEN"
         },
         {
-          "x": 5,
+          "x": 7,
           "z": 3,
           "dir": "E",
           "kind": "OPEN"
         },
         {
           "x": 7,
+          "z": 4,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 9,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 7,
-          "z": 4,
+          "x": 9,
+          "z": 6,
           "dir": "E",
           "kind": "D_INT"
         }
@@ -283,18 +378,18 @@
       "anchors": [
         {
           "x": 1,
-          "z": 5,
+          "z": 7,
           "kind": "LOOT_SUPPLY",
           "label": "Paletten-Vorräte"
         },
         {
-          "x": 9,
-          "z": 5,
+          "x": 11,
+          "z": 7,
           "kind": "LOOT_SUPPLY",
           "label": "KFZ-Teile"
         },
         {
-          "x": 8,
+          "x": 10,
           "z": 0,
           "kind": "LOOT_TECH",
           "label": "Dispo-Rechner"

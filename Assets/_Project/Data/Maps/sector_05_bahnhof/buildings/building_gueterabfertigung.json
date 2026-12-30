@@ -4,9 +4,9 @@
   "displayName": "Güterabfertigung & Zoll-Büro",
   "sectorId": "sector_05_bahnhof",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 9,
-  "gridDepth": 6,
+  "floorHeightMeters": 3.8,
+  "gridWidth": 11,
+  "gridDepth": 7,
   "worldPlacement": {
     "centerX": 474.0,
     "baseY": 8.55,
@@ -16,13 +16,13 @@
     "frontStreetLabel": "Güter-Ladestraße (Westen)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_ClinkerBrick",
-    "upperExteriorMaterial": "Mat_Clinker_DarkBrown",
-    "interiorWallMaterial": "Mat_Interior_WallWarm",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
-    "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "groundExteriorMaterial": "Mat_POI_S05_SootRailClinker_Warm",
+    "upperExteriorMaterial": "Mat_POI_S05_SootRailClinker",
+    "interiorWallMaterial": "Mat_POI_S05_StationPlasterWall",
+    "floorMaterial": "Mat_POI_S05_FreightWoodDock",
+    "roofStyle": "hip_slate",
+    "roofMaterial": "Mat_POI_S05_RailRoofSlateMetal",
+    "windowFrameMaterial": "Mat_POI_S05_FrameWood",
     "facadeAccents": {
       "beltCornice": true,
       "gutters": true,
@@ -89,15 +89,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -105,15 +96,6 @@
         [
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -133,9 +115,52 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -153,17 +178,8 @@
           "",
           "freight_bay",
           "freight_bay",
+          "freight_bay",
           "customs_office",
-          "customs_office",
-          "customs_office",
-          "storage_alcove",
-          "storage_alcove"
-        ],
-        [
-          "freight_bay",
-          "freight_bay",
-          "freight_bay",
-          "freight_bay",
           "customs_office",
           "customs_office",
           "customs_office",
@@ -175,6 +191,8 @@
           "freight_bay",
           "freight_bay",
           "freight_bay",
+          "freight_bay",
+          "customs_office",
           "customs_office",
           "customs_office",
           "customs_office",
@@ -186,6 +204,21 @@
           "freight_bay",
           "freight_bay",
           "freight_bay",
+          "freight_bay",
+          "customs_office",
+          "customs_office",
+          "customs_office",
+          "customs_office",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "freight_bay",
+          "freight_bay",
+          "freight_bay",
+          "freight_bay",
+          "freight_bay",
+          "corridor",
           "corridor",
           "corridor",
           "corridor",
@@ -197,6 +230,8 @@
           "freight_bay",
           "freight_bay",
           "freight_bay",
+          "freight_bay",
+          "corridor",
           "corridor",
           "corridor",
           "corridor",
@@ -208,6 +243,21 @@
           "freight_bay",
           "freight_bay",
           "freight_bay",
+          "freight_bay",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "freight_bay",
+          "freight_bay",
+          "freight_bay",
+          "freight_bay",
+          "freight_bay",
+          "stairwell",
           "stairwell",
           "stairwell",
           "stairwell",
@@ -231,7 +281,7 @@
           "label": "Zoll-Eingang Süd"
         },
         {
-          "x": 8,
+          "x": 10,
           "z": 3,
           "dir": "E",
           "kind": "D_EXT",
@@ -245,67 +295,67 @@
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 1,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 3,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 8,
+          "x": 10,
           "z": 1,
           "dir": "E",
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 3,
           "dir": "E",
           "kind": "OPEN"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 4,
           "dir": "E",
           "kind": "OPEN"
         },
         {
-          "x": 3,
+          "x": 4,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 8,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 5,
-          "z": 2,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 6,
-          "z": 1,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
-          "x": 4,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "D_INT"
         }
@@ -313,12 +363,12 @@
       "anchors": [
         {
           "x": 0,
-          "z": 5,
+          "z": 6,
           "kind": "LOOT_SUPPLY",
           "label": "Zoll-Pakete"
         },
         {
-          "x": 8,
+          "x": 10,
           "z": 0,
           "kind": "LOOT_TECH",
           "label": "Asservaten-Tresor"
@@ -339,15 +389,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -355,15 +396,6 @@
         [
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -383,9 +415,52 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -403,6 +478,8 @@
           "",
           "customs_office",
           "customs_office",
+          "customs_office",
+          "break_room",
           "break_room",
           "break_room",
           "break_room",
@@ -414,6 +491,8 @@
           "customs_office",
           "customs_office",
           "customs_office",
+          "customs_office",
+          "break_room",
           "break_room",
           "break_room",
           "break_room",
@@ -425,6 +504,8 @@
           "customs_office",
           "customs_office",
           "customs_office",
+          "customs_office",
+          "break_room",
           "break_room",
           "break_room",
           "break_room",
@@ -436,6 +517,8 @@
           "office_archive",
           "office_archive",
           "office_archive",
+          "office_archive",
+          "corridor",
           "corridor",
           "corridor",
           "corridor",
@@ -447,6 +530,8 @@
           "office_archive",
           "office_archive",
           "office_archive",
+          "office_archive",
+          "corridor",
           "corridor",
           "corridor",
           "corridor",
@@ -458,6 +543,21 @@
           "office_archive",
           "office_archive",
           "office_archive",
+          "office_archive",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "corridor",
           "corridor",
           "",
           "",
@@ -474,91 +574,91 @@
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 1,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 3,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 5,
+          "x": 6,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 7,
+          "x": 9,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 8,
+          "x": 10,
           "z": 2,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 8,
+          "x": 10,
           "z": 4,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 1,
+          "x": 2,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
           "z": 2,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 6,
-          "z": 2,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 4,
-          "z": 5,
+          "z": 6,
           "dir": "E",
           "kind": "RAILING"
         },
         {
-          "x": 5,
-          "z": 4,
-          "dir": "N",
-          "kind": "RAILING"
-        },
-        {
-          "x": 6,
-          "z": 4,
-          "dir": "N",
-          "kind": "RAILING"
-        },
-        {
           "x": 7,
-          "z": 4,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 9,
+          "z": 5,
           "dir": "N",
           "kind": "RAILING"
         }
@@ -566,12 +666,12 @@
       "anchors": [
         {
           "x": 0,
-          "z": 5,
+          "z": 6,
           "kind": "LOOT_TECH",
           "label": "Zoll-Akten & Schlüssel"
         },
         {
-          "x": 8,
+          "x": 10,
           "z": 0,
           "kind": "LOOT_SUPPLY",
           "label": "Pausen-Vorrat"
@@ -620,27 +720,43 @@
       "toFloor": 1,
       "runCells": [
         [
-          5,
-          5
-        ],
-        [
-          6,
-          5
-        ],
-        [
           7,
-          5
+          6
+        ],
+        [
+          8,
+          6
+        ],
+        [
+          9,
+          6
         ]
       ],
       "bottomEntryCell": [
-        4,
-        5
+        6,
+        6
       ],
       "topLandingCell": [
-        8,
-        5
+        10,
+        6
       ],
       "direction": "E"
+    }
+  ],
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_S05_gueterabfertigung.fbx",
+  "v6SectorCode": "S05",
+  "v6RoofType": "hip",
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_AmmoCrateRack.fbx",
+      "room": "freight_bay",
+      "x": 2.5,
+      "z": 2.0,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "FreightRack_EG"
     }
   ]
 }

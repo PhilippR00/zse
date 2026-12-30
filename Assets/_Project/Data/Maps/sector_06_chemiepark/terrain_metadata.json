@@ -12,15 +12,15 @@
   "pois": {
     "poi_serum_labor": {
       "center": [
-        222.0,
+        220.0,
         434.0
       ],
       "footprintMeters": [
-        24.0,
-        16.0
+        28.0,
+        20.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.65
+      "padElevationMeters": 11.7
     },
     "poi_reaktorhalle": {
       "center": [
@@ -28,20 +28,20 @@
         356.0
       ],
       "footprintMeters": [
-        26.0,
-        16.0
+        30.0,
+        20.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 11.3
     },
     "poi_leitstand": {
       "center": [
-        186.0,
+        185.0,
         356.0
       ],
       "footprintMeters": [
-        18.0,
-        14.0
+        20.0,
+        16.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 12.5
@@ -52,8 +52,8 @@
         424.0
       ],
       "footprintMeters": [
-        22.0,
-        14.0
+        26.0,
+        18.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 11.5
@@ -64,8 +64,8 @@
         232.0
       ],
       "footprintMeters": [
-        22.0,
-        12.0
+        24.0,
+        14.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 10.95
@@ -76,23 +76,23 @@
         146.0
       ],
       "footprintMeters": [
-        16.0,
-        10.0
+        18.0,
+        12.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 11.5
     },
     "poi_werkstor_sued": {
       "center": [
-        332.0,
-        168.0
+        334.0,
+        170.0
       ],
       "footprintMeters": [
-        16.0,
-        10.0
+        18.0,
+        12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.2
+      "padElevationMeters": 10.15
     },
     "poi_kuehlwerk_no": {
       "center": [
@@ -112,8 +112,8 @@
         214.0
       ],
       "footprintMeters": [
-        14.0,
-        10.0
+        16.0,
+        12.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 10.35
@@ -124,8 +124,8 @@
         412.0
       ],
       "footprintMeters": [
-        14.0,
-        10.0
+        16.0,
+        12.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 12.3
