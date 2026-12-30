@@ -3,8 +3,12 @@
   "buildingId": "building_schleusenhaus",
   "displayName": "Schleusen-Kontrollhaus & Posten",
   "sectorId": "sector_03_klaerwerk",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_S03_schleusenhaus.fbx",
+  "v6SectorCode": "S03",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
+  "floorHeightMeters": 3.8,
   "gridWidth": 8,
   "gridDepth": 6,
   "worldPlacement": {
@@ -16,19 +20,17 @@
     "frontStreetLabel": "Schleusenstraße / Brücke (Süden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S03_BunkerConcrete",
+    "upperExteriorMaterial": "Mat_POI_S03_BoardFormConcrete",
+    "interiorWallMaterial": "Mat_POI_S03_AcousticLabWall",
+    "floorMaterial": "Mat_POI_S03_BoardFormConcrete_Light",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S03_BitumenRoofMembrane",
+    "windowFrameMaterial": "Mat_POI_S03_FrameAnodized",
     "facadeAccents": {
-      "gutters": true,
-      "downspouts": true,
-      "entranceCanopy": true
+      "downspouts": true
     },
-    "heroLandmark": "Schleuse_ControlBridge"
+    "heroLandmark": null
   },
   "rooms": {
     "stairwell": {
@@ -608,6 +610,28 @@
         4
       ],
       "direction": "N"
+    }
+  ],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_Prop_S03_LockControlDesk.fbx",
+      "room": "sluice_control",
+      "x": 1.0,
+      "z": 3.0,
+      "floor": 0,
+      "rotY": 270,
+      "collider": true,
+      "label": "LockControlDesk_EG"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_Prop_S03_LockControlDesk.fbx",
+      "room": "observation_deck",
+      "x": 5.0,
+      "z": 2.0,
+      "floor": 1,
+      "rotY": 90,
+      "collider": true,
+      "label": "LockControlDesk_OG"
     }
   ]
 }

@@ -3,10 +3,14 @@
   "buildingId": "building_vereinsheim_triage",
   "displayName": "Kleingarten-Vereinsheim & Sanitätszelt",
   "sectorId": "sector_03_klaerwerk",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_S03_vereinsheim_triage.fbx",
+  "v6SectorCode": "S03",
+  "v6RoofType": "gable",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 8,
-  "gridDepth": 6,
+  "floorHeightMeters": 4.2,
+  "gridWidth": 9,
+  "gridDepth": 7,
   "worldPlacement": {
     "centerX": 204.0,
     "baseY": 10.35,
@@ -16,20 +20,17 @@
     "frontStreetLabel": "Vereinsplatz & Sanitäts-Parkplatz (Süden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
-    "upperExteriorMaterial": "Mat_WoodWeathered",
-    "interiorWallMaterial": "Mat_Interior_WallWarm",
-    "floorMaterial": "Mat_Interior_WoodFloor",
+    "groundExteriorMaterial": "Mat_POI_S03_TarredTimber_Warm",
+    "upperExteriorMaterial": "Mat_POI_S03_AcousticLabWall_Cream",
+    "interiorWallMaterial": "Mat_POI_S03_AcousticLabWall_Warm",
+    "floorMaterial": "Mat_POI_S03_ClubhousePlankFloor",
     "roofStyle": "gable_terracotta",
-    "roofMaterial": "Mat_RoofTiles_Terracotta",
-    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "roofMaterial": "Mat_POI_S03_RustPipeMetal_Red",
+    "windowFrameMaterial": "Mat_POI_S03_FrameWood",
     "facadeAccents": {
-      "chimney": true,
-      "gutters": true,
-      "downspouts": true,
-      "entranceCanopy": true
+      "downspouts": true
     },
-    "heroLandmark": "Vereinsheim_PorchSign"
+    "heroLandmark": null
   },
   "rooms": {
     "tavern_hall": {
@@ -61,7 +62,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Veranda, Schankraum, Küche, Vorrat & Sanität)",
+      "label": "EG (Veranda, Schankraum, Küche, Vorrat & Triage)",
       "tiles": [
         [
           "F",
@@ -71,29 +72,11 @@
           "0",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
         [
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -111,9 +94,44 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -133,15 +151,6 @@
           "",
           "triage_ward",
           "triage_ward",
-          "triage_ward"
-        ],
-        [
-          "tavern_hall",
-          "tavern_hall",
-          "tavern_hall",
-          "tavern_hall",
-          "tavern_hall",
-          "triage_ward",
           "triage_ward",
           "triage_ward"
         ],
@@ -153,6 +162,7 @@
           "tavern_hall",
           "triage_ward",
           "triage_ward",
+          "triage_ward",
           "triage_ward"
         ],
         [
@@ -163,9 +173,33 @@
           "tavern_hall",
           "triage_ward",
           "triage_ward",
+          "triage_ward",
           "triage_ward"
         ],
         [
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
+        ],
+        [
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "tavern_hall",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
+        ],
+        [
+          "kitchen",
           "kitchen",
           "kitchen",
           "kitchen",
@@ -176,6 +210,7 @@
           "triage_ward"
         ],
         [
+          "kitchen",
           "kitchen",
           "kitchen",
           "kitchen",
@@ -195,14 +230,14 @@
           "label": "Haupteingang Veranda"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
           "label": "Sanitäts-Zugang"
         },
         {
-          "x": 7,
+          "x": 8,
           "z": 3,
           "dir": "E",
           "kind": "D_EXT",
@@ -210,7 +245,7 @@
         },
         {
           "x": 0,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Küchen-Hintertür"
@@ -223,7 +258,7 @@
         },
         {
           "x": 0,
-          "z": 2,
+          "z": 3,
           "dir": "W",
           "kind": "WIN"
         },
@@ -240,44 +275,44 @@
           "kind": "WIN_SHOP"
         },
         {
-          "x": 1,
-          "z": 5,
+          "x": 2,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 4,
-          "z": 5,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 6,
-          "z": 5,
+          "x": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 7,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
           "z": 1,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 7,
+          "x": 8,
           "z": 5,
           "dir": "E",
           "kind": "WIN_BROKEN"
         },
         {
           "x": 1,
-          "z": 3,
+          "z": 4,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 2,
-          "z": 5,
+          "x": 3,
+          "z": 6,
           "dir": "E",
           "kind": "D_INT"
         },
@@ -288,22 +323,22 @@
           "kind": "D_INT"
         },
         {
-          "x": 4,
-          "z": 4,
+          "x": 5,
+          "z": 5,
           "dir": "E",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 7,
-          "z": 5,
+          "x": 8,
+          "z": 6,
           "kind": "LOOT_MED",
           "label": "Antidot-Depot Sanität"
         },
         {
-          "x": 3,
-          "z": 4,
+          "x": 4,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Vereins-Vorräte"
         },
@@ -346,5 +381,17 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_Prop_S03_WaterLabBench.fbx",
+      "room": "triage_ward",
+      "x": 6.0,
+      "z": 3.0,
+      "floor": 0,
+      "rotY": 90,
+      "collider": true,
+      "label": "TriageBench_S03"
+    }
+  ]
 }

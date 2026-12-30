@@ -3,10 +3,14 @@
   "buildingId": "building_baeckerei_sw",
   "displayName": "Eck-Bäckerei & Café",
   "sectorId": "sector_02_altstadt",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_S02_baeckerei_sw.fbx",
+  "v6SectorCode": "S02",
+  "v6RoofType": "gable",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 7,
-  "gridDepth": 5,
+  "floorHeightMeters": 3.7,
+  "gridWidth": 8,
+  "gridDepth": 6,
   "worldPlacement": {
     "centerX": 184.0,
     "baseY": 5.2,
@@ -16,17 +20,16 @@
     "frontStreetLabel": "Westwall / Schmiedegasse"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
-    "upperExteriorMaterial": "Mat_HalfTimber_Altstadt",
-    "interiorWallMaterial": "Mat_Interior_WallWarm",
-    "floorMaterial": "Mat_Interior_WoodFloor",
-    "roofStyle": "gable_terracotta",
-    "roofMaterial": "Mat_RoofTiles_Terracotta",
-    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "groundExteriorMaterial": "Mat_POI_S02_BaroqueSandstone_Ochre",
+    "upperExteriorMaterial": "Mat_POI_S02_PatricianHalfTimber",
+    "interiorWallMaterial": "Mat_POI_S02_HistoricPlasterVault",
+    "floorMaterial": "Mat_POI_S02_HistoricTerrazzo_Warm",
+    "roofStyle": "gable_slate",
+    "roofMaterial": "Mat_POI_S02_AltstadtSlateHang",
+    "windowFrameMaterial": "Mat_POI_S02_FrameWood",
     "facadeAccents": {
       "beltCornice": true,
-      "shutters": true,
-      "gutters": true,
+      "dormers": true,
       "downspouts": true
     },
     "heroLandmark": null
@@ -91,7 +94,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Café & Backstube)",
+      "label": "EG (Café & Steinofen-Backstube)",
       "tiles": [
         [
           "F",
@@ -99,6 +102,7 @@
           "STAIR_RUN_2",
           "STAIR_RUN_3",
           "SOLID",
+          "0",
           "0",
           "0"
         ],
@@ -109,14 +113,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
@@ -127,9 +123,31 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -147,6 +165,7 @@
           "stairwell",
           "",
           "",
+          "",
           ""
         ],
         [
@@ -156,14 +175,6 @@
           "pantry",
           "bakery_oven",
           "bakery_oven",
-          "bakery_oven"
-        ],
-        [
-          "bakery_shop",
-          "bakery_shop",
-          "bakery_shop",
-          "bakery_shop",
-          "bakery_oven",
           "bakery_oven",
           "bakery_oven"
         ],
@@ -174,6 +185,7 @@
           "bakery_shop",
           "bakery_oven",
           "bakery_oven",
+          "bakery_oven",
           "bakery_oven"
         ],
         [
@@ -181,6 +193,27 @@
           "bakery_shop",
           "bakery_shop",
           "bakery_shop",
+          "bakery_oven",
+          "bakery_oven",
+          "bakery_oven",
+          "bakery_oven"
+        ],
+        [
+          "bakery_shop",
+          "bakery_shop",
+          "bakery_shop",
+          "bakery_shop",
+          "bakery_oven",
+          "bakery_oven",
+          "bakery_oven",
+          "bakery_oven"
+        ],
+        [
+          "bakery_shop",
+          "bakery_shop",
+          "bakery_shop",
+          "bakery_shop",
+          "bakery_oven",
           "bakery_oven",
           "bakery_oven",
           "bakery_oven"
@@ -189,64 +222,64 @@
       "openings": [
         {
           "x": 1,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Café-Eingang"
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "dir": "W",
           "kind": "D_EXT",
           "label": "Eck-Eingang"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 1,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Backhof-Tür"
+          "label": "Backstuben-Tor"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 2,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 3,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "WIN_SHOP"
         },
         {
           "x": 0,
-          "z": 2,
+          "z": 3,
           "dir": "W",
           "kind": "WIN_SHOP"
         },
         {
           "x": 5,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 6,
-          "z": 3,
+          "x": 7,
+          "z": 4,
           "dir": "E",
           "kind": "WIN"
         },
@@ -258,7 +291,7 @@
         },
         {
           "x": 3,
-          "z": 3,
+          "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
@@ -277,14 +310,14 @@
       ],
       "anchors": [
         {
-          "x": 6,
-          "z": 4,
+          "x": 7,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Backofen-Vorrat"
         },
         {
-          "x": 3,
-          "z": 2,
+          "x": 2,
+          "z": 3,
           "kind": "LOOT_SUPPLY",
           "label": "Mehl-Säcke"
         }
@@ -302,6 +335,7 @@
           "STAIR_VOID",
           "STAIR_TOP",
           "0",
+          "0",
           "0"
         ],
         [
@@ -311,14 +345,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
@@ -329,9 +355,31 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -349,9 +397,11 @@
           "",
           "corridor",
           "",
+          "",
           ""
         ],
         [
+          "corridor",
           "corridor",
           "corridor",
           "corridor",
@@ -367,7 +417,8 @@
           "apartment_kitchen",
           "apartment_kitchen",
           "apartment_bed",
-          "apartment_bed"
+          "bathroom",
+          "bathroom"
         ],
         [
           "apartment_living",
@@ -375,6 +426,7 @@
           "apartment_living",
           "apartment_kitchen",
           "apartment_kitchen",
+          "apartment_bed",
           "apartment_bed",
           "apartment_bed"
         ],
@@ -384,6 +436,17 @@
           "apartment_living",
           "apartment_kitchen",
           "apartment_kitchen",
+          "apartment_bed",
+          "apartment_bed",
+          "apartment_bed"
+        ],
+        [
+          "apartment_living",
+          "apartment_living",
+          "apartment_living",
+          "apartment_kitchen",
+          "apartment_kitchen",
+          "apartment_bed",
           "apartment_bed",
           "apartment_bed"
         ]
@@ -391,25 +454,25 @@
       "openings": [
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 2,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 3,
-          "z": 4,
+          "x": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 5,
-          "z": 4,
+          "x": 6,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
@@ -420,15 +483,15 @@
           "kind": "WIN"
         },
         {
-          "x": 6,
-          "z": 3,
+          "x": 7,
+          "z": 4,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 6,
-          "z": 1,
-          "dir": "S",
+          "x": 7,
+          "z": 2,
+          "dir": "E",
           "kind": "WIN"
         },
         {
@@ -438,9 +501,15 @@
           "kind": "D_INT"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 1,
           "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
           "kind": "D_INT"
         },
         {
@@ -450,7 +519,7 @@
           "kind": "D_INT"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
@@ -483,7 +552,7 @@
       "anchors": [
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Bäcker-Kiste"
         }
@@ -551,6 +620,18 @@
         0
       ],
       "direction": "E"
+    }
+  ],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_Prop_S02_BakeryStoneOven.fbx",
+      "room": "bakery_oven",
+      "x": 5.8,
+      "z": 3.4,
+      "floor": 0,
+      "rotY": 270,
+      "collider": true,
+      "label": "BakeryStoneOven_Backstube"
     }
   ]
 }

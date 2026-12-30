@@ -3,10 +3,14 @@
   "buildingId": "building_schlammhalle",
   "displayName": "Schlamm-Trockenhalle & Werkhof",
   "sectorId": "sector_03_klaerwerk",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_S03_schlammhalle.fbx",
+  "v6SectorCode": "S03",
+  "v6RoofType": "shed",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 9,
-  "gridDepth": 5,
+  "floorHeightMeters": 5.6,
+  "gridWidth": 11,
+  "gridDepth": 6,
   "worldPlacement": {
     "centerX": 276.0,
     "baseY": 13.25,
@@ -16,15 +20,14 @@
     "frontStreetLabel": "Klärwerk-Zufahrt (Süden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_CorrugatedMetal",
-    "upperExteriorMaterial": "Mat_CorrugatedMetal",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S03_PetrolSteelCladding",
+    "upperExteriorMaterial": "Mat_POI_S03_GalvanizedBarn",
+    "interiorWallMaterial": "Mat_POI_S03_BoardFormConcrete_Light",
+    "floorMaterial": "Mat_POI_S03_SteelGratingFloor",
     "roofStyle": "industrial_shed",
-    "roofMaterial": "Mat_CorrugatedMetal",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S03_GalvanizedBarn_Dark",
+    "windowFrameMaterial": "Mat_POI_S03_MetalDark",
     "facadeAccents": {
-      "gutters": true,
       "downspouts": true
     },
     "heroLandmark": null
@@ -53,9 +56,11 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Laderampe, Trockenhalle, Chemikalien & Werkstatt)",
+      "label": "EG (Trockenhalle, Chemikalien & Werkstatt)",
       "tiles": [
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -75,15 +80,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -97,9 +93,39 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -118,6 +144,8 @@
           "sludge_bay",
           "sludge_bay",
           "sludge_bay",
+          "sludge_bay",
+          "workshop_parts",
           "workshop_parts",
           "workshop_parts",
           "",
@@ -129,6 +157,8 @@
           "sludge_bay",
           "sludge_bay",
           "sludge_bay",
+          "sludge_bay",
+          "workshop_parts",
           "workshop_parts",
           "workshop_parts",
           "workshop_parts",
@@ -140,17 +170,8 @@
           "sludge_bay",
           "sludge_bay",
           "sludge_bay",
+          "sludge_bay",
           "chemical_storage",
-          "chemical_storage",
-          "chemical_storage",
-          "chemical_storage"
-        ],
-        [
-          "sludge_bay",
-          "sludge_bay",
-          "sludge_bay",
-          "sludge_bay",
-          "sludge_bay",
           "chemical_storage",
           "chemical_storage",
           "chemical_storage",
@@ -162,6 +183,34 @@
           "sludge_bay",
           "sludge_bay",
           "sludge_bay",
+          "sludge_bay",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage"
+        ],
+        [
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage"
+        ],
+        [
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "sludge_bay",
+          "chemical_storage",
           "chemical_storage",
           "chemical_storage",
           "chemical_storage",
@@ -170,7 +219,14 @@
       ],
       "openings": [
         {
-          "x": 7,
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Südtor Trockenhalle"
+        },
+        {
+          "x": 9,
           "z": 1,
           "dir": "S",
           "kind": "D_EXT",
@@ -178,74 +234,80 @@
         },
         {
           "x": 0,
-          "z": 2,
+          "z": 3,
           "dir": "W",
           "kind": "D_EXT",
           "label": "Nebentor West"
         },
         {
-          "x": 8,
-          "z": 3,
+          "x": 10,
+          "z": 4,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Chemikalien-Tor Ost"
         },
         {
-          "x": 2,
+          "x": 4,
           "z": 0,
           "dir": "S",
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 4,
+          "x": 7,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
           "x": 1,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 3,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 6,
-          "z": 4,
+          "x": 5,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 8,
-          "z": 4,
+          "x": 7,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 5,
           "dir": "N",
           "kind": "WIN_BROKEN"
         },
         {
-          "x": 8,
+          "x": 10,
           "z": 2,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 3,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 1,
           "dir": "N",
           "kind": "D_INT"
@@ -254,18 +316,18 @@
       "anchors": [
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "IBC-Chemietank"
         },
         {
-          "x": 8,
-          "z": 4,
+          "x": 10,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Fässer & Filter"
         },
         {
-          "x": 5,
+          "x": 6,
           "z": 0,
           "kind": "LOOT_TECH",
           "label": "Werkbank-Ersatzteile"
@@ -292,5 +354,27 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_Prop_S03_PumpUnitSkid.fbx",
+      "room": "sludge_bay",
+      "x": 3.0,
+      "z": 3.0,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "SludgePumpSkid"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_Prop_S03_DieselGenerator.fbx",
+      "room": "chemical_storage",
+      "x": 8.0,
+      "z": 3.5,
+      "floor": 0,
+      "rotY": 90,
+      "collider": true,
+      "label": "PressDriveUnit"
+    }
+  ]
 }

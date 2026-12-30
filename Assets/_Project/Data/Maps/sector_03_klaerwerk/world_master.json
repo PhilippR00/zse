@@ -623,15 +623,15 @@
         412.0
       ],
       "footprintMeters": [
-        20.0,
-        14.0
+        24.0,
+        18.0
       ],
       "rotationY": 0,
       "lootFocus": "Chemikalien, Labor-Medizin, Elektronik",
       "antidoteEligible": true,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "Klaerwerk_ControlFacade",
+      "heroLandmark": null,
       "facadeStyle": "industrial_concrete",
       "enemyBudget": {
         "min": 3,
@@ -656,15 +656,15 @@
         390.0
       ],
       "footprintMeters": [
-        18.0,
-        12.0
+        20.0,
+        14.0
       ],
       "rotationY": 0,
       "lootFocus": "Ersatzteile, Werkbank-Material, Generatoren",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "Pumpwerk_PipeManifold",
+      "heroLandmark": null,
       "facadeStyle": "corrugated_industrial",
       "enemyBudget": {
         "min": 3,
@@ -697,7 +697,7 @@
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "Schleuse_ControlBridge",
+      "heroLandmark": null,
       "facadeStyle": "concrete_panel",
       "enemyBudget": {
         "min": 3,
@@ -722,15 +722,15 @@
         232.0
       ],
       "footprintMeters": [
-        16.0,
-        12.0
+        18.0,
+        14.0
       ],
       "rotationY": 0,
       "lootFocus": "Gegenmittel-Depot, Vorräte, Gartengeräte",
       "antidoteEligible": true,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "Vereinsheim_PorchSign",
+      "heroLandmark": null,
       "facadeStyle": "plaster_wood",
       "enemyBudget": {
         "min": 2,
@@ -755,8 +755,8 @@
         368.0
       ],
       "footprintMeters": [
-        18.0,
-        10.0
+        22.0,
+        12.0
       ],
       "rotationY": 0,
       "lootFocus": "Chemikalien, Ersatzteile",
@@ -788,8 +788,8 @@
         488.0
       ],
       "footprintMeters": [
-        12.0,
-        10.0
+        14.0,
+        12.0
       ],
       "rotationY": 0,
       "lootFocus": "Elektronik, Werkbank-Material",
@@ -821,15 +821,15 @@
         316.0
       ],
       "footprintMeters": [
-        14.0,
-        10.0
+        18.0,
+        12.0
       ],
       "rotationY": 0,
       "lootFocus": "Vorräte, Chemikalien, Werkzeuge",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "Gaertnerei_GlassRoof",
+      "heroLandmark": null,
       "facadeStyle": "glass_wood",
       "enemyBudget": {
         "min": 1,
@@ -862,7 +862,7 @@
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "Bootshaus_Pier",
+      "heroLandmark": null,
       "facadeStyle": "wood_weathered",
       "enemyBudget": {
         "min": 1,
@@ -920,15 +920,15 @@
         254.0
       ],
       "footprintMeters": [
-        12.0,
-        10.0
+        14.0,
+        12.0
       ],
       "rotationY": 0,
       "lootFocus": "Munition, Militär-Vorräte, Schutzwesten",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "Sperrlinie_Watchtower",
+      "heroLandmark": null,
       "facadeStyle": "concrete_bunker",
       "enemyBudget": {
         "min": 2,

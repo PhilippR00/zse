@@ -3,10 +3,14 @@
   "buildingId": "building_altstadt_rathaus",
   "displayName": "Altes Rathaus & Bürgeramt",
   "sectorId": "sector_02_altstadt",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_S02_altstadt_rathaus.fbx",
+  "v6SectorCode": "S02",
+  "v6RoofType": "mansard",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 10,
-  "gridDepth": 7,
+  "floorHeightMeters": 4.2,
+  "gridWidth": 12,
+  "gridDepth": 8,
   "worldPlacement": {
     "centerX": 306.0,
     "baseY": 10.65,
@@ -16,21 +20,19 @@
     "frontStreetLabel": "Altstadt-Marktplatz"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "interiorWallMaterial": "Mat_Interior_WallWarm",
-    "floorMaterial": "Mat_Interior_FloorTile",
-    "roofStyle": "gable_terracotta",
-    "roofMaterial": "Mat_RoofTiles_Terracotta",
-    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "groundExteriorMaterial": "Mat_POI_S02_BaroqueSandstone",
+    "upperExteriorMaterial": "Mat_POI_S02_BaroqueSandstone_Cream",
+    "interiorWallMaterial": "Mat_POI_S02_HistoricPlasterVault",
+    "floorMaterial": "Mat_POI_S02_ChurchFlagstone",
+    "roofStyle": "mansard_slate",
+    "roofMaterial": "Mat_POI_S02_AltstadtSlateHang",
+    "windowFrameMaterial": "Mat_POI_S02_FrameWhite",
     "facadeAccents": {
       "beltCornice": true,
       "dormers": true,
-      "gutters": true,
-      "downspouts": true,
-      "shutters": true
+      "downspouts": true
     },
-    "heroLandmark": "Rathaus_SteepGableClock"
+    "heroLandmark": null
   },
   "rooms": {
     "stairwell": {
@@ -109,34 +111,14 @@
           "0",
           "0",
           "0",
+          "0",
+          "0",
           "F",
           "F"
         ],
         [
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -158,6 +140,22 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -170,9 +168,40 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -180,6 +209,7 @@
           "STAIR_RUN_2",
           "STAIR_RUN_3",
           "SOLID",
+          "F",
           "F",
           "F",
           "F"
@@ -195,6 +225,8 @@
           "",
           "",
           "",
+          "",
+          "",
           "secretariat",
           "secretariat"
         ],
@@ -207,6 +239,8 @@
           "arcade_porch",
           "arcade_porch",
           "arcade_porch",
+          "arcade_porch",
+          "arcade_porch",
           "secretariat",
           "secretariat"
         ],
@@ -219,16 +253,6 @@
           "civic_foyer",
           "civic_foyer",
           "civic_foyer",
-          "secretariat",
-          "secretariat"
-        ],
-        [
-          "office_archive",
-          "office_archive",
-          "civic_foyer",
-          "civic_foyer",
-          "civic_foyer",
-          "civic_foyer",
           "civic_foyer",
           "civic_foyer",
           "secretariat",
@@ -243,6 +267,22 @@
           "civic_foyer",
           "civic_foyer",
           "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
+          "secretariat",
+          "secretariat"
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
           "secretariat",
           "secretariat"
         ],
@@ -255,17 +295,35 @@
           "civic_foyer",
           "civic_foyer",
           "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
           "secretariat",
           "secretariat"
         ],
         [
           "office_archive",
           "office_archive",
+          "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
+          "civic_foyer",
+          "secretariat",
+          "secretariat"
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "stairwell",
           "stairwell",
           "stairwell",
           "stairwell",
           "stairwell",
           "",
+          "secretariat",
           "secretariat",
           "secretariat",
           "secretariat"
@@ -287,15 +345,15 @@
           "label": "Pforte West"
         },
         {
-          "x": 9,
+          "x": 11,
           "z": 2,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Ost-Eingang"
         },
         {
-          "x": 7,
-          "z": 6,
+          "x": 9,
+          "z": 7,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Nord-Ausgang"
@@ -331,10 +389,16 @@
           "kind": "WIN_SHOP"
         },
         {
-          "x": 1,
-          "z": 0,
+          "x": 8,
+          "z": 1,
           "dir": "S",
-          "kind": "WIN"
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 9,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
         },
         {
           "x": 0,
@@ -343,13 +407,19 @@
           "kind": "WIN"
         },
         {
-          "x": 8,
+          "x": 1,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 9,
+          "x": 10,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
@@ -367,25 +437,37 @@
           "kind": "WIN"
         },
         {
+          "x": 0,
+          "z": 6,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
           "x": 1,
-          "z": 6,
+          "z": 7,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 8,
-          "z": 6,
+          "x": 10,
+          "z": 7,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 9,
-          "z": 5,
+          "x": 11,
+          "z": 4,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 9,
+          "x": 11,
+          "z": 6,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
           "z": 1,
           "dir": "E",
           "kind": "WIN"
@@ -415,8 +497,20 @@
           "kind": "OPEN"
         },
         {
+          "x": 7,
+          "z": 1,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
           "x": 2,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "OPEN"
         },
@@ -439,34 +533,34 @@
           "kind": "D_INT"
         },
         {
-          "x": 7,
+          "x": 9,
           "z": 2,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 7,
+          "x": 9,
           "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 7,
-          "z": 5,
+          "x": 8,
+          "z": 6,
           "dir": "N",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 9,
+          "x": 11,
           "z": 0,
           "kind": "LOOT_TECH",
           "label": "Amts-PC"
         },
         {
           "x": 0,
-          "z": 6,
+          "z": 7,
           "kind": "LOOT_SUPPLY",
           "label": "Archiv-Kiste"
         }
@@ -486,34 +580,14 @@
           "0",
           "0",
           "0",
+          "0",
+          "0",
           "F",
           "F"
         ],
         [
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -535,6 +609,22 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -547,9 +637,40 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -557,6 +678,7 @@
           "STAIR_VOID",
           "STAIR_VOID",
           "STAIR_TOP",
+          "F",
           "F",
           "F",
           "F"
@@ -572,6 +694,8 @@
           "",
           "",
           "",
+          "",
+          "",
           "office_archive",
           "office_archive"
         ],
@@ -584,16 +708,6 @@
           "council_hall",
           "council_hall",
           "council_hall",
-          "office_archive",
-          "office_archive"
-        ],
-        [
-          "studio_office",
-          "studio_office",
-          "council_hall",
-          "council_hall",
-          "council_hall",
-          "council_hall",
           "council_hall",
           "council_hall",
           "office_archive",
@@ -602,6 +716,22 @@
         [
           "studio_office",
           "studio_office",
+          "council_hall",
+          "council_hall",
+          "council_hall",
+          "council_hall",
+          "council_hall",
+          "council_hall",
+          "council_hall",
+          "council_hall",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "studio_office",
+          "studio_office",
+          "council_hall",
+          "council_hall",
           "council_hall",
           "council_hall",
           "council_hall",
@@ -614,6 +744,8 @@
         [
           "radio_room",
           "radio_room",
+          "council_hall",
+          "council_hall",
           "council_hall",
           "council_hall",
           "council_hall",
@@ -632,16 +764,34 @@
           "corridor",
           "corridor",
           "corridor",
+          "corridor",
+          "corridor",
           "office_archive",
           "office_archive"
         ],
         [
           "radio_room",
           "radio_room",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "radio_room",
+          "radio_room",
+          "corridor",
           "corridor",
           "",
           "",
           "",
+          "corridor",
           "corridor",
           "corridor",
           "office_archive",
@@ -674,7 +824,37 @@
           "kind": "WIN"
         },
         {
+          "x": 7,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
           "x": 0,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
@@ -693,25 +873,31 @@
         },
         {
           "x": 1,
-          "z": 6,
+          "z": 7,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 9,
+          "x": 11,
           "z": 1,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 9,
+          "x": 11,
           "z": 4,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 8,
+          "x": 11,
           "z": 6,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
+          "z": 7,
           "dir": "N",
           "kind": "WIN"
         },
@@ -734,50 +920,50 @@
           "kind": "D_INT"
         },
         {
-          "x": 3,
-          "z": 4,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 6,
+          "x": 4,
           "z": 4,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 7,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
           "z": 5,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 7,
+          "x": 9,
           "z": 2,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 2,
-          "z": 6,
+          "x": 3,
+          "z": 7,
           "dir": "E",
           "kind": "RAILING"
         },
         {
-          "x": 3,
-          "z": 5,
-          "dir": "N",
-          "kind": "RAILING"
-        },
-        {
           "x": 4,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 5,
-          "z": 5,
+          "z": 6,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 6,
           "dir": "N",
           "kind": "RAILING"
         }
@@ -785,13 +971,13 @@
       "anchors": [
         {
           "x": 0,
-          "z": 6,
+          "z": 7,
           "kind": "LOOT_TECH",
           "label": "Funkgerät"
         },
         {
-          "x": 4,
-          "z": 2,
+          "x": 2,
+          "z": 1,
           "kind": "LOOT_SUPPLY",
           "label": "Rats-Kassette"
         }
@@ -841,27 +1027,39 @@
       "toFloor": 1,
       "runCells": [
         [
-          3,
-          6
-        ],
-        [
           4,
-          6
+          7
         ],
         [
           5,
-          6
+          7
+        ],
+        [
+          6,
+          7
         ]
       ],
       "bottomEntryCell": [
-        2,
-        6
+        3,
+        7
       ],
       "topLandingCell": [
-        6,
-        6
+        7,
+        7
       ],
       "direction": "E"
+    }
+  ],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_Prop_S02_CouncilTable.fbx",
+      "room": "council_hall",
+      "x": 5.5,
+      "z": 2.5,
+      "floor": 1,
+      "rotY": 0,
+      "collider": true,
+      "label": "CouncilTable_Ratssaal"
     }
   ]
 }

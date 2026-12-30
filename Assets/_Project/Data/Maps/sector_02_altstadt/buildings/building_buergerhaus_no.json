@@ -3,10 +3,14 @@
   "buildingId": "building_buergerhaus_no",
   "displayName": "Buchhandlung & Bürgerhaus NO",
   "sectorId": "sector_02_altstadt",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_S02_buergerhaus_no.fbx",
+  "v6SectorCode": "S02",
+  "v6RoofType": "gable",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
+  "floorHeightMeters": 3.8,
   "gridWidth": 7,
-  "gridDepth": 5,
+  "gridDepth": 6,
   "worldPlacement": {
     "centerX": 428.0,
     "baseY": 13.05,
@@ -16,18 +20,16 @@
     "frontStreetLabel": "Ostwall"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_MutedSage",
-    "upperExteriorMaterial": "Mat_Plaster_MutedSage",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_WoodFloor",
-    "roofStyle": "gable_brown",
-    "roofMaterial": "Mat_RoofTiles_WeatheredBrown",
-    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "groundExteriorMaterial": "Mat_POI_S02_BaroqueSandstone_Dark",
+    "upperExteriorMaterial": "Mat_POI_S02_AltstadtSlateHang",
+    "interiorWallMaterial": "Mat_POI_S02_HistoricPlasterVault",
+    "floorMaterial": "Mat_POI_S02_GymSportsParquet_Warm",
+    "roofStyle": "gable_slate",
+    "roofMaterial": "Mat_POI_S02_AltstadtSlateHang_Slate",
+    "windowFrameMaterial": "Mat_POI_S02_FrameWhite",
     "facadeAccents": {
       "beltCornice": true,
       "dormers": true,
-      "shutters": true,
-      "gutters": true,
       "downspouts": true
     },
     "heroLandmark": null
@@ -92,7 +94,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Buchhandlung & Lager)",
+      "label": "EG (Buchhandlung)",
       "tiles": [
         [
           "F",
@@ -100,6 +102,15 @@
           "STAIR_RUN_2",
           "STAIR_RUN_3",
           "SOLID",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F",
           "F"
         ],
@@ -151,13 +162,22 @@
           "office_archive"
         ],
         [
-          "shop_storage",
-          "shop_storage",
-          "shop_storage",
-          "shop_storage",
-          "shop_storage",
+          "corner_shop",
+          "corner_shop",
+          "corner_shop",
+          "corner_shop",
+          "corner_shop",
           "office_archive",
           "office_archive"
+        ],
+        [
+          "shop_storage",
+          "shop_storage",
+          "corner_shop",
+          "corner_shop",
+          "corner_shop",
+          "corner_shop",
+          "corner_shop"
         ],
         [
           "shop_storage",
@@ -190,28 +210,34 @@
       "openings": [
         {
           "x": 6,
-          "z": 3,
+          "z": 4,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Buchladen-Tür"
+          "label": "Buchhandlung Ost"
         },
         {
           "x": 4,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Nord-Eingang"
+          "label": "Gassen-Eingang"
         },
         {
           "x": 0,
-          "z": 2,
+          "z": 3,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Lager-Tür"
+          "label": "Hof-Tür"
         },
         {
           "x": 6,
-          "z": 4,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 3,
           "dir": "E",
           "kind": "WIN_SHOP"
         },
@@ -223,31 +249,31 @@
         },
         {
           "x": 6,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 5,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 3,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 2,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "dir": "N",
           "kind": "WIN"
         },
@@ -264,14 +290,14 @@
           "kind": "OPEN"
         },
         {
-          "x": 3,
-          "z": 1,
+          "x": 2,
+          "z": 2,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 4,
-          "z": 1,
+          "z": 2,
           "dir": "E",
           "kind": "D_INT"
         },
@@ -291,7 +317,7 @@
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "kind": "LOOT_SUPPLY",
           "label": "Buch-Kisten"
         }
@@ -300,7 +326,7 @@
     {
       "floorIndex": 1,
       "code": "F1",
-      "label": "OG (Wohnung)",
+      "label": "OG (Bürgerhaus-Wohnung)",
       "tiles": [
         [
           "F",
@@ -308,6 +334,15 @@
           "STAIR_VOID",
           "STAIR_VOID",
           "STAIR_TOP",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F",
           "F"
         ],
@@ -368,29 +403,38 @@
           "bathroom"
         ],
         [
+          "apartment_living",
+          "apartment_living",
           "apartment_kitchen",
           "apartment_kitchen",
-          "apartment_living",
-          "apartment_living",
-          "apartment_living",
+          "apartment_kitchen",
           "apartment_bed",
           "apartment_bed"
         ],
         [
+          "apartment_living",
+          "apartment_living",
           "apartment_kitchen",
           "apartment_kitchen",
+          "apartment_kitchen",
+          "apartment_bed",
+          "apartment_bed"
+        ],
+        [
           "apartment_living",
           "apartment_living",
-          "apartment_living",
+          "apartment_kitchen",
+          "apartment_kitchen",
+          "apartment_kitchen",
           "apartment_bed",
           "apartment_bed"
         ],
         [
           "",
           "",
-          "apartment_living",
-          "apartment_living",
-          "apartment_living",
+          "apartment_kitchen",
+          "apartment_kitchen",
+          "apartment_kitchen",
           "apartment_bed",
           "apartment_bed"
         ]
@@ -398,37 +442,37 @@
       "openings": [
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 3,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 4,
-          "z": 4,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 6,
           "z": 4,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 6,
-          "z": 3,
           "dir": "E",
           "kind": "WIN"
         },
         {
           "x": 6,
-          "z": 1,
+          "z": 2,
           "dir": "E",
           "kind": "WIN"
         },
@@ -451,6 +495,12 @@
           "kind": "D_INT"
         },
         {
+          "x": 4,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
           "x": 1,
           "z": 3,
           "dir": "E",
@@ -459,12 +509,6 @@
         {
           "x": 4,
           "z": 3,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
-          "x": 4,
-          "z": 1,
           "dir": "E",
           "kind": "D_INT"
         },
@@ -496,7 +540,7 @@
       "anchors": [
         {
           "x": 6,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Vorrat OG"
         }
@@ -565,5 +609,6 @@
       ],
       "direction": "E"
     }
-  ]
+  ],
+  "v6HeroProps": []
 }

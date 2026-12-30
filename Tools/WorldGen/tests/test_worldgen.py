@@ -1659,7 +1659,7 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertGreaterEqual(poi["footprintMeters"][1], 36.0)
 
         bdata = json.loads((s02_dir / poi["buildingRef"]).read_text(encoding="utf-8"))
-        self.assertEqual(bdata["style"]["floorMaterial"], "Mat_Interior_WoodFloor")
+        self.assertEqual(bdata["style"]["floorMaterial"], "Mat_POI_S02_GymSportsParquet")
         self.assertEqual(vf.validate_building(s02_dir / poi["buildingRef"]), 0)
         for req_room in ("gym_court", "gym_foyer", "gym_locker", "bathroom", "storage_alcove", "emergency_op"):
             self.assertIn(req_room, bdata["rooms"], f"Turnhalle missing room '{req_room}'")
