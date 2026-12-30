@@ -1599,14 +1599,41 @@ public static class MapQaDiagnosticAndScreenshotRunner
                      n.IndexOf("Pier", StringComparison.OrdinalIgnoreCase) < 0 &&
                      tf.GetComponentInChildren<Renderer>() != null)
             {
-                if (TryComputeRendererBounds(tf, out Bounds sb) &&
-                    Physics.Raycast(new Vector3(sb.center.x, sb.min.y + 0.5f, sb.center.z), Vector3.down, out RaycastHit gHit, 12f, ~0, QueryTriggerInteraction.Ignore))
+                if (TryComputeRendererBounds(tf, out Bounds sb))
                 {
-                    float clearH = sb.min.y - gHit.point.y;
-                    if (clearH < 2.2f)
+                    RaycastHit[] hits = Physics.RaycastAll(new Vector3(sb.center.x, sb.min.y + 0.5f, sb.center.z), Vector3.down, 12f, ~0, QueryTriggerInteraction.Ignore);
+                    bool foundGround = false;
+                    RaycastHit bestHit = default;
+                    float bestY = float.NegativeInfinity;
+                    for (int hi = 0; hi < hits.Length; hi++)
                     {
-                        AddFinding(findings, mapName, "CatA6_SkybridgeLowClearance", "Hoch", GetPath(tf), gHit.point, "Skybridge",
-                            $"Lichte Höhe unter Skybridge {clearH:F2}m < 2.20m.", "Skybridge low clearance", sb);
+                        RaycastHit h = hits[hi];
+                        if (h.collider == null || h.point.y > sb.min.y + 0.05f) continue;
+                        bool isSkybridgeSelf = false;
+                        for (Transform p = h.collider.transform; p != null; p = p.parent)
+                        {
+                            if (p.name.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                isSkybridgeSelf = true;
+                                break;
+                            }
+                        }
+                        if (isSkybridgeSelf) continue;
+                        if (h.point.y > bestY)
+                        {
+                            bestY = h.point.y;
+                            bestHit = h;
+                            foundGround = true;
+                        }
+                    }
+                    if (foundGround)
+                    {
+                        float clearH = sb.min.y - bestHit.point.y;
+                        if (clearH < 2.2f)
+                        {
+                            AddFinding(findings, mapName, "CatA6_SkybridgeLowClearance", "Hoch", GetPath(tf), bestHit.point, "Skybridge",
+                                $"Lichte Höhe unter Skybridge {clearH:F2}m < 2.20m.", "Skybridge low clearance", sb);
+                        }
                     }
                 }
             }
