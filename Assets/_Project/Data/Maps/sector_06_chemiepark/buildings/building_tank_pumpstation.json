@@ -3,34 +3,39 @@
   "buildingId": "building_tank_pumpstation",
   "displayName": "Pump- & Mischstation Tanklager",
   "sectorId": "sector_06_chemiepark",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S06/POI_V6_S06_tank_pumpstation.fbx",
+  "v6SectorCode": "S06",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 8,
-  "gridDepth": 5,
+  "floorHeightMeters": 5.2,
+  "gridWidth": 9,
+  "gridDepth": 6,
   "worldPlacement": {
     "centerX": 184.0,
-    "baseY": 11.8,
+    "baseY": 12.1,
     "centerZ": 146.0,
     "rotationY": 0.0,
     "frontSide": "S",
-    "frontStreetLabel": "Tanklager-Umfahrung (Süden)"
+    "frontStreetLabel": "Tanklager-Zufahrt (Süden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
-    "roofStyle": "industrial_flat",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "groundExteriorMaterial": "Mat_POI_S06_ChemAluCladding",
+    "upperExteriorMaterial": "Mat_POI_S06_ChemAluCladding",
+    "interiorWallMaterial": "Mat_POI_S06_BlastConcrete_Light",
+    "floorMaterial": "Mat_POI_S06_AcidEpoxyFloor",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_POI_S06_ChemRoofTech",
+    "windowFrameMaterial": "Mat_POI_S06_MetalDark",
     "facadeAccents": {
-      "downspouts": true
+      "downspouts": true,
+      "beltCornice": true
     },
-    "heroLandmark": "Tank_ManifoldBay"
+    "heroLandmark": null
   },
   "rooms": {
     "tank_pump_bay": {
-      "label": "Tank-Pumpenhalle",
+      "label": "Pumpenhalle",
       "roomType": "tank_pump_bay",
       "lootTier": "supply",
       "antidoteEligible": false
@@ -42,7 +47,7 @@
       "antidoteEligible": false
     },
     "workshop_parts": {
-      "label": "Werkstatt-Nische",
+      "label": "Ventillager",
       "roomType": "workshop_parts",
       "lootTier": "supply",
       "antidoteEligible": false
@@ -52,7 +57,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Pumpenhalle, Schaltanlage & Werkstatt)",
+      "label": "EG (Pumpenhalle & Rohrverteiler)",
       "tiles": [
         [
           "F",
@@ -62,15 +67,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
@@ -82,6 +78,18 @@
           "F",
           "F",
           "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -92,9 +100,22 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -112,6 +133,18 @@
           "tank_pump_bay",
           "tank_pump_bay",
           "tank_pump_bay",
+          "tank_pump_bay",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
+          "tank_pump_bay",
           "workshop_parts",
           "workshop_parts",
           "workshop_parts"
@@ -122,11 +155,13 @@
           "tank_pump_bay",
           "tank_pump_bay",
           "tank_pump_bay",
+          "tank_pump_bay",
           "workshop_parts",
           "workshop_parts",
           "workshop_parts"
         ],
         [
+          "tank_pump_bay",
           "tank_pump_bay",
           "tank_pump_bay",
           "tank_pump_bay",
@@ -142,6 +177,7 @@
           "tank_pump_bay",
           "tank_pump_bay",
           "tank_pump_bay",
+          "tank_pump_bay",
           "switchgear_room",
           "switchgear_room",
           "switchgear_room"
@@ -152,7 +188,8 @@
           "tank_pump_bay",
           "tank_pump_bay",
           "tank_pump_bay",
-          "switchgear_room",
+          "tank_pump_bay",
+          "tank_pump_bay",
           "",
           ""
         ]
@@ -173,65 +210,135 @@
           "label": "Tankfeld-Zugang"
         },
         {
-          "x": 7,
-          "z": 3,
+          "x": 8,
+          "z": 2,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Service Ost"
         },
         {
-          "x": 4,
-          "z": 2,
+          "x": 5,
+          "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "label": "Pumpen->Lager"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT",
+          "label": "Pumpen->Schaltanlage"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT",
+          "label": "Lager->Schaltanlage"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 4,
           "z": 0,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
-          "x": 6,
-          "z": 1,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 1,
-          "z": 4,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 3,
-          "z": 4,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 0,
-          "z": 1,
-          "dir": "W",
-          "kind": "WIN"
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 6,
           "z": 0,
           "dir": "S",
-          "kind": "WIN_BOARDED"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
         }
       ],
       "anchors": [
         {
           "x": 1,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Pumpen-Teile"
         },
         {
-          "x": 6,
-          "z": 3,
+          "x": 7,
+          "z": 4,
           "kind": "LOOT_TECH",
           "label": "Steuer-Modul"
         }
@@ -257,5 +364,17 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S06/POI_V6_Prop_S06_ChemPumpManifold.fbx",
+      "room": "tank_pump_bay",
+      "x": 2.5,
+      "z": 3.0,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "ChemPumpManifold_Main"
+    }
+  ]
 }

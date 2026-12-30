@@ -4,7 +4,7 @@
   "displayName": "Turnhalle (Not-Lazarett)",
   "sectorId": "sector_02_altstadt",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
+  "floorHeightMeters": 6.8,
   "gridWidth": 12,
   "gridDepth": 18,
   "worldPlacement": {
@@ -16,19 +16,17 @@
     "frontStreetLabel": "Schulhof-Zufahrt"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_ClinkerBrick",
-    "upperExteriorMaterial": "Mat_ClinkerBrick",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_WoodFloor",
+    "groundExteriorMaterial": "Mat_POI_S02_WilhelminianClinker_Dark",
+    "upperExteriorMaterial": "Mat_POI_S02_AltstadtSlateHang",
+    "interiorWallMaterial": "Mat_POI_S02_GymAcousticWood",
+    "floorMaterial": "Mat_POI_S02_GymSportsParquet",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S02_AltstadtSlateHang_Dark",
+    "windowFrameMaterial": "Mat_POI_S02_MetalDark",
     "facadeAccents": {
-      "gutters": true,
-      "downspouts": true,
-      "entranceCanopy": false
+      "downspouts": true
     },
-    "heroLandmark": "Turnhalle_RedCrossTriage"
+    "heroLandmark": null
   },
   "rooms": {
     "gym_court": {
@@ -888,5 +886,31 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_S02_turnhalle_lazarett.fbx",
+  "v6SectorCode": "S02",
+  "v6RoofType": "flat",
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_Prop_S02_GymHoopWallBars.fbx",
+      "room": "gym_court",
+      "x": 1.0,
+      "z": 4.5,
+      "floor": 0,
+      "rotY": 90,
+      "collider": true,
+      "label": "GymHoopWallBars_Sued"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_Prop_S02_GymHoopWallBars.fbx",
+      "room": "gym_court",
+      "x": 1.0,
+      "z": 12.5,
+      "floor": 0,
+      "rotY": 90,
+      "collider": true,
+      "label": "GymHoopWallBars_Nord"
+    }
+  ]
 }

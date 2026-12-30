@@ -3,7 +3,7 @@
   "worldSizeMeters": 600.0,
   "heightmapResolution": 1025,
   "maxElevationMeters": 40.0,
-  "minHeightMeters": 4.6541,
+  "minHeightMeters": 4.6659,
   "maxHeightMeters": 29.5815,
   "maxTerrainSlopeDegrees": 70.65,
   "meanTerrainSlopeDegrees": 6.04,
@@ -16,8 +16,8 @@
         360.0
       ],
       "footprintMeters": [
-        20.0,
-        14.0
+        24.0,
+        16.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 10.65
@@ -28,8 +28,8 @@
         424.0
       ],
       "footprintMeters": [
-        24.0,
-        14.0
+        28.0,
+        16.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 11.35
@@ -53,7 +53,7 @@
       ],
       "footprintMeters": [
         16.0,
-        12.0
+        14.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 10.65
@@ -64,8 +64,8 @@
         344.0
       ],
       "footprintMeters": [
-        20.0,
-        14.0
+        24.0,
+        16.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 13.9
@@ -76,8 +76,8 @@
         260.0
       ],
       "footprintMeters": [
-        14.0,
-        10.0
+        18.0,
+        14.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 12.0
@@ -88,8 +88,8 @@
         192.0
       ],
       "footprintMeters": [
-        14.0,
-        10.0
+        16.0,
+        12.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 10.4
@@ -100,8 +100,8 @@
         192.0
       ],
       "footprintMeters": [
-        14.0,
-        10.0
+        16.0,
+        12.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 5.2
@@ -112,8 +112,8 @@
         502.0
       ],
       "footprintMeters": [
-        12.0,
-        8.0
+        14.0,
+        10.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 14.8
@@ -125,7 +125,7 @@
       ],
       "footprintMeters": [
         14.0,
-        10.0
+        12.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 13.05

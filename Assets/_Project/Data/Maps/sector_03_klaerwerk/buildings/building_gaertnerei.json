@@ -3,10 +3,14 @@
   "buildingId": "building_gaertnerei",
   "displayName": "Gärtnerei & Gewächshaus-Lager",
   "sectorId": "sector_03_klaerwerk",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_S03_gaertnerei.fbx",
+  "v6SectorCode": "S03",
+  "v6RoofType": "greenhouse",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 7,
-  "gridDepth": 5,
+  "floorHeightMeters": 4.2,
+  "gridWidth": 9,
+  "gridDepth": 6,
   "worldPlacement": {
     "centerX": 112.0,
     "baseY": 11.85,
@@ -16,18 +20,17 @@
     "frontStreetLabel": "Klärwerks-Zufahrt (Norden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_WoodWeathered",
-    "upperExteriorMaterial": "Mat_WoodWeathered",
-    "interiorWallMaterial": "Mat_Interior_WallWarm",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S03_TarredTimber_Warm",
+    "upperExteriorMaterial": "Mat_POI_S03_TarredTimber",
+    "interiorWallMaterial": "Mat_POI_S03_AcousticLabWall_Cream",
+    "floorMaterial": "Mat_POI_S03_BoardFormConcrete_Light",
     "roofStyle": "gable_slate",
-    "roofMaterial": "Mat_RoofSlate",
-    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "roofMaterial": "Mat_POI_S03_GalvanizedBarn_Dark",
+    "windowFrameMaterial": "Mat_POI_S03_MetalZinc",
     "facadeAccents": {
-      "gutters": true,
       "downspouts": true
     },
-    "heroLandmark": "Gaertnerei_GlassRoof"
+    "heroLandmark": null
   },
   "rooms": {
     "greenhouse_hall": {
@@ -47,19 +50,12 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Gewächshaus, Verkaufsraum & Lager-Nische)",
+      "label": "EG (Holz-Verkaufsbau & Stahl-Glas-Gewächshaus)",
       "tiles": [
         [
           "0",
           "0",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
+          "0",
           "F",
           "F",
           "F",
@@ -74,6 +70,19 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -83,9 +92,24 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -99,15 +123,8 @@
         [
           "",
           "",
+          "",
           "greenhouse_hall",
-          "greenhouse_hall",
-          "greenhouse_hall",
-          "greenhouse_hall",
-          "greenhouse_hall"
-        ],
-        [
-          "corner_shop",
-          "corner_shop",
           "greenhouse_hall",
           "greenhouse_hall",
           "greenhouse_hall",
@@ -117,6 +134,8 @@
         [
           "corner_shop",
           "corner_shop",
+          "corner_shop",
+          "greenhouse_hall",
           "greenhouse_hall",
           "greenhouse_hall",
           "greenhouse_hall",
@@ -126,6 +145,8 @@
         [
           "corner_shop",
           "corner_shop",
+          "corner_shop",
+          "greenhouse_hall",
           "greenhouse_hall",
           "greenhouse_hall",
           "greenhouse_hall",
@@ -135,6 +156,30 @@
         [
           "corner_shop",
           "corner_shop",
+          "corner_shop",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall"
+        ],
+        [
+          "corner_shop",
+          "corner_shop",
+          "corner_shop",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall",
+          "greenhouse_hall"
+        ],
+        [
+          "corner_shop",
+          "corner_shop",
+          "corner_shop",
+          "greenhouse_hall",
           "greenhouse_hall",
           "greenhouse_hall",
           "greenhouse_hall",
@@ -148,21 +193,21 @@
           "z": 3,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Laden-Eingang"
+          "label": "Laden-Eingang West"
         },
         {
-          "x": 4,
-          "z": 4,
+          "x": 5,
+          "z": 5,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Gewächshaus-Nordtür"
         },
         {
-          "x": 2,
+          "x": 3,
           "z": 0,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Lager-Nische"
+          "label": "Lager-Nische Süd"
         },
         {
           "x": 0,
@@ -173,77 +218,107 @@
         {
           "x": 0,
           "z": 4,
-          "dir": "N",
+          "dir": "W",
           "kind": "WIN_SHOP"
         },
         {
-          "x": 2,
-          "z": 4,
+          "x": 1,
+          "z": 5,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 3,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
-          "x": 5,
-          "z": 4,
-          "dir": "N",
-          "kind": "WIN_SHOP"
-        },
-        {
-          "x": 6,
-          "z": 4,
+          "x": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 6,
-          "z": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
+          "z": 4,
           "dir": "E",
           "kind": "WIN_SHOP"
         },
         {
-          "x": 6,
-          "z": 2,
+          "x": 8,
+          "z": 3,
           "dir": "E",
           "kind": "WIN_BROKEN"
         },
         {
-          "x": 6,
+          "x": 8,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
           "z": 1,
           "dir": "E",
           "kind": "WIN_SHOP"
         },
         {
-          "x": 6,
+          "x": 8,
           "z": 0,
           "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
           "kind": "WIN_SHOP"
         },
         {
           "x": 5,
           "z": 0,
           "dir": "S",
-          "kind": "WIN"
+          "kind": "WIN_SHOP"
         },
         {
-          "x": 3,
+          "x": 6,
           "z": 0,
           "dir": "S",
-          "kind": "WIN"
+          "kind": "WIN_SHOP"
         },
         {
-          "x": 1,
+          "x": 7,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 2,
           "z": 2,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 1,
+          "x": 2,
           "z": 4,
           "dir": "E",
           "kind": "D_INT"
@@ -251,7 +326,7 @@
       ],
       "anchors": [
         {
-          "x": 6,
+          "x": 8,
           "z": 0,
           "kind": "LOOT_SUPPLY",
           "label": "Dünger- & Saatgut-Regal"
@@ -283,5 +358,27 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_Prop_S03_GreenhousePottingTable.fbx",
+      "room": "greenhouse_hall",
+      "x": 5.0,
+      "z": 2.0,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "PottingTable_Sued"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_Prop_S03_GreenhousePottingTable.fbx",
+      "room": "greenhouse_hall",
+      "x": 6.5,
+      "z": 3.5,
+      "floor": 0,
+      "rotY": 90,
+      "collider": true,
+      "label": "PottingTable_Ost"
+    }
+  ]
 }

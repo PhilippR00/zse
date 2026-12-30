@@ -815,15 +815,15 @@
         344.0
       ],
       "footprintMeters": [
-        20.0,
-        14.0
+        22.0,
+        16.0
       ],
       "rotationY": 0,
       "lootFocus": "Schusswaffen, 9mm-/7.62-Munition, Schutzwesten",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "Checkpoint_WatchtowerGate",
+      "heroLandmark": null,
       "facadeStyle": "concrete_bunker",
       "enemyBudget": {
         "min": 4,
@@ -848,15 +848,15 @@
         376.0
       ],
       "footprintMeters": [
-        26.0,
-        16.0
+        30.0,
+        18.0
       ],
       "rotationY": 0,
       "lootFocus": "Schusswaffen, Werkzeuge, Elektronik",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "Bahnhof_CranesAndBay",
+      "heroLandmark": null,
       "facadeStyle": "corrugated_industrial",
       "enemyBudget": {
         "min": 4,
@@ -889,7 +889,7 @@
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 3,
-      "heroLandmark": "Stellwerk_GlassTower",
+      "heroLandmark": null,
       "facadeStyle": "clinker_industrial",
       "enemyBudget": {
         "min": 3,
@@ -914,15 +914,15 @@
         232.0
       ],
       "footprintMeters": [
-        18.0,
-        12.0
+        22.0,
+        14.0
       ],
       "rotationY": 0,
       "lootFocus": "Gegenmittel, Medizin, Feldverbände",
       "antidoteEligible": true,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "Lazarett_MilitaryTent",
+      "heroLandmark": null,
       "facadeStyle": "military_modular",
       "enemyBudget": {
         "min": 3,
@@ -947,15 +947,15 @@
         134.0
       ],
       "footprintMeters": [
-        20.0,
-        12.0
+        24.0,
+        14.0
       ],
       "rotationY": 0,
       "lootFocus": "Werkzeug, Fahrzeugteile, Munition",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "Lokschuppen_ArchDoors",
+      "heroLandmark": null,
       "facadeStyle": "clinker_industrial",
       "enemyBudget": {
         "min": 2,
@@ -980,8 +980,8 @@
         246.0
       ],
       "footprintMeters": [
-        18.0,
-        12.0
+        22.0,
+        14.0
       ],
       "rotationY": 0,
       "lootFocus": "Vorräte, Waffen-Teile, Schlüssel",
@@ -1013,8 +1013,8 @@
         412.0
       ],
       "footprintMeters": [
-        14.0,
-        10.0
+        16.0,
+        12.0
       ],
       "rotationY": 0,
       "lootFocus": "Munition, Schutzwesten, Taktik",
@@ -1046,8 +1046,8 @@
         466.0
       ],
       "footprintMeters": [
-        14.0,
-        10.0
+        16.0,
+        12.0
       ],
       "rotationY": 0,
       "lootFocus": "Not-Medizin, Gegenmittel-Chance",
@@ -1087,7 +1087,7 @@
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "Container_Gantry",
+      "heroLandmark": null,
       "facadeStyle": "corrugated_industrial",
       "enemyBudget": {
         "min": 2,
@@ -1112,8 +1112,8 @@
         134.0
       ],
       "footprintMeters": [
-        12.0,
-        8.0
+        14.0,
+        10.0
       ],
       "rotationY": 0,
       "lootFocus": "Munition, Proviant",

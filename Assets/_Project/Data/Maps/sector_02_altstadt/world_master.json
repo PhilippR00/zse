@@ -474,16 +474,16 @@
         360.0
       ],
       "footprintMeters": [
-        20.0,
-        14.0
+        24.0,
+        16.0
       ],
       "rotationY": 0,
       "lootFocus": "Elektronik, Funk, Schlüssel",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "Rathaus_SteepGableClock",
-      "facadeStyle": "historic_plaster",
+      "heroLandmark": null,
+      "facadeStyle": "poi_v6",
       "enemyBudget": {
         "min": 3,
         "max": 6,
@@ -507,16 +507,16 @@
         424.0
       ],
       "footprintMeters": [
-        24.0,
-        14.0
+        28.0,
+        16.0
       ],
       "rotationY": 0,
       "lootFocus": "Elektronik, Vorräte, Werkzeuge",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "Grundschule_PortalClock",
-      "facadeStyle": "clinker_civic",
+      "heroLandmark": null,
+      "facadeStyle": "poi_v6",
       "enemyBudget": {
         "min": 3,
         "max": 6,
@@ -548,8 +548,8 @@
       "antidoteEligible": true,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "Turnhalle_RedCrossTriage",
-      "facadeStyle": "purpose_concrete",
+      "heroLandmark": null,
+      "facadeStyle": "poi_v6",
       "enemyBudget": {
         "min": 3,
         "max": 6,
@@ -574,15 +574,15 @@
       ],
       "footprintMeters": [
         16.0,
-        12.0
+        14.0
       ],
       "rotationY": 0,
       "lootFocus": "Gegenmittel, Medizin, Konserven",
       "antidoteEligible": true,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "MarktApotheke_HistoricSign",
-      "facadeStyle": "half_timber",
+      "heroLandmark": null,
+      "facadeStyle": "poi_v6",
       "enemyBudget": {
         "min": 2,
         "max": 5,
@@ -606,16 +606,16 @@
         344.0
       ],
       "footprintMeters": [
-        20.0,
-        14.0
+        24.0,
+        16.0
       ],
       "rotationY": 0,
       "lootFocus": "Hilfsstation, Gegenmittel-Chance, Konserven",
       "antidoteEligible": true,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "Kirche_BellTower",
-      "facadeStyle": "historic_stone",
+      "heroLandmark": null,
+      "facadeStyle": "poi_v6",
       "enemyBudget": {
         "min": 2,
         "max": 5,
@@ -639,8 +639,8 @@
         260.0
       ],
       "footprintMeters": [
-        14.0,
-        10.0
+        18.0,
+        14.0
       ],
       "rotationY": 0,
       "lootFocus": "Elektronik, Pakete, Kleinteile",
@@ -648,7 +648,7 @@
       "walkableInterior": true,
       "floorsPlanned": 2,
       "heroLandmark": null,
-      "facadeStyle": "plaster_civic",
+      "facadeStyle": "poi_v6",
       "enemyBudget": {
         "min": 1,
         "max": 4,
@@ -672,8 +672,8 @@
         192.0
       ],
       "footprintMeters": [
-        14.0,
-        10.0
+        16.0,
+        12.0
       ],
       "rotationY": 0,
       "lootFocus": "Werkzeuge, Bunker-Material, Schrott",
@@ -681,7 +681,7 @@
       "walkableInterior": true,
       "floorsPlanned": 1,
       "heroLandmark": null,
-      "facadeStyle": "clinker_shop",
+      "facadeStyle": "poi_v6",
       "enemyBudget": {
         "min": 1,
         "max": 3,
@@ -705,8 +705,8 @@
         192.0
       ],
       "footprintMeters": [
-        14.0,
-        10.0
+        16.0,
+        12.0
       ],
       "rotationY": 0,
       "lootFocus": "Konserven, Vorräte, Haushalt",
@@ -714,7 +714,7 @@
       "walkableInterior": true,
       "floorsPlanned": 2,
       "heroLandmark": null,
-      "facadeStyle": "half_timber",
+      "facadeStyle": "poi_v6",
       "enemyBudget": {
         "min": 1,
         "max": 3,
@@ -738,16 +738,16 @@
         502.0
       ],
       "footprintMeters": [
-        12.0,
-        8.0
+        14.0,
+        10.0
       ],
       "rotationY": 0,
       "lootFocus": "9mm-Munition, Taktik-Loot",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "Nordtor_StoneArch",
-      "facadeStyle": "stone_guardhouse",
+      "heroLandmark": null,
+      "facadeStyle": "poi_v6",
       "enemyBudget": {
         "min": 1,
         "max": 4,
@@ -772,7 +772,7 @@
       ],
       "footprintMeters": [
         14.0,
-        10.0
+        12.0
       ],
       "rotationY": 0,
       "lootFocus": "Vorräte, Werkzeuge, Dokumente",
@@ -780,7 +780,7 @@
       "walkableInterior": true,
       "floorsPlanned": 2,
       "heroLandmark": null,
-      "facadeStyle": "historic_plaster",
+      "facadeStyle": "poi_v6",
       "enemyBudget": {
         "min": 1,
         "max": 3,

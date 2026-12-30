@@ -3,10 +3,14 @@
   "buildingId": "building_nordtor_wache",
   "displayName": "Nordtor-Wachhaus & Sperrposten",
   "sectorId": "sector_02_altstadt",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_S02_nordtor_wache.fbx",
+  "v6SectorCode": "S02",
+  "v6RoofType": "hip",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 6,
-  "gridDepth": 4,
+  "floorHeightMeters": 4.4,
+  "gridWidth": 7,
+  "gridDepth": 5,
   "worldPlacement": {
     "centerX": 346.0,
     "baseY": 14.8,
@@ -16,18 +20,17 @@
     "frontStreetLabel": "Rathaus- & Nordtorstraße"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
-    "roofStyle": "gable_slate",
-    "roofMaterial": "Mat_RoofSlate",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "groundExteriorMaterial": "Mat_POI_S02_ChurchQuarryStone_Dark",
+    "upperExteriorMaterial": "Mat_POI_S02_ChurchQuarryStone",
+    "interiorWallMaterial": "Mat_POI_S02_ChurchQuarryStone_Light",
+    "floorMaterial": "Mat_POI_S02_ChurchFlagstone",
+    "roofStyle": "hip_slate",
+    "roofMaterial": "Mat_POI_S02_AltstadtSlateHang_Dark",
+    "windowFrameMaterial": "Mat_POI_S02_MetalDark",
     "facadeAccents": {
-      "gutters": true,
       "downspouts": true
     },
-    "heroLandmark": "Nordtor_StoneArch"
+    "heroLandmark": null
   },
   "rooms": {
     "guard_airlock": {
@@ -53,7 +56,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Schleuse, Wache & Waffen)",
+      "label": "EG (Stadttor-Wachstube & Waffenkammer)",
       "tiles": [
         [
           "0",
@@ -61,13 +64,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
@@ -77,9 +73,29 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -95,13 +111,6 @@
           "guard_airlock",
           "guard_airlock",
           "armory",
-          "armory"
-        ],
-        [
-          "guard_room",
-          "guard_airlock",
-          "guard_airlock",
-          "guard_airlock",
           "armory",
           "armory"
         ],
@@ -111,6 +120,7 @@
           "guard_room",
           "guard_room",
           "armory",
+          "armory",
           "armory"
         ],
         [
@@ -118,6 +128,25 @@
           "guard_room",
           "guard_room",
           "guard_room",
+          "armory",
+          "armory",
+          "armory"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "armory",
+          "armory",
+          "armory"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "armory",
           "armory",
           "armory"
         ]
@@ -128,21 +157,21 @@
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Südtor-Schleuse"
+          "label": "Tor-Eingang Süd"
         },
         {
           "x": 1,
-          "z": 3,
+          "z": 4,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Nordtor-Ausgang"
+          "label": "Ausfalltor Nord"
         },
         {
           "x": 0,
           "z": 2,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Seiten-Posten"
+          "label": "Wehr-Pforte West"
         },
         {
           "x": 3,
@@ -151,20 +180,38 @@
           "kind": "WIN_BOARDED"
         },
         {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
           "x": 2,
-          "z": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 4,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "dir": "W",
           "kind": "WIN"
         },
         {
+          "x": 6,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
           "x": 2,
-          "z": 1,
+          "z": 0,
           "dir": "N",
           "kind": "D_INT"
         },
@@ -183,20 +230,20 @@
       ],
       "anchors": [
         {
-          "x": 5,
-          "z": 3,
+          "x": 6,
+          "z": 4,
           "kind": "LOOT_SUPPLY",
           "label": "9mm-Munition"
         },
         {
-          "x": 5,
+          "x": 6,
           "z": 0,
           "kind": "LOOT_TECH",
           "label": "Taktik-Funk"
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "kind": "LOOT_MED",
           "label": "Sanitäts-Pack"
         }
@@ -222,5 +269,6 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": []
 }

@@ -3,10 +3,14 @@
   "buildingId": "building_garagenhof_sw",
   "displayName": "Garagenhof Südwest",
   "sectorId": "sector_01_lindenstrasse",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S01/POI_V6_S01_garagenhof_sw.fbx",
+  "v6SectorCode": "S01",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 6,
-  "gridDepth": 4,
+  "floorHeightMeters": 3.8,
+  "gridWidth": 8,
+  "gridDepth": 5,
   "worldPlacement": {
     "centerX": 182.0,
     "baseY": 4.2,
@@ -16,13 +20,13 @@
     "frontStreetLabel": "Eichenweg Süd"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S01_ConcreteFortified",
+    "upperExteriorMaterial": "Mat_POI_S01_ConcreteFortified_Dark",
+    "interiorWallMaterial": "Mat_POI_S01_ConcreteFortified_Light",
+    "floorMaterial": "Mat_POI_S01_WorkshopEpoxy_Dark",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S01_StandingSeamRoof_Dark",
+    "windowFrameMaterial": "Mat_POI_S01_MetalDark",
     "facadeAccents": {
       "downspouts": true
     },
@@ -58,7 +62,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (2 Buchten, Werkbank & Reifen-Nische)",
+      "label": "EG (5-teilige Garagenzeile, Werkbank & Reifen-Nische)",
       "tiles": [
         [
           "F",
@@ -66,12 +70,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -82,9 +80,33 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -97,14 +119,8 @@
         [
           "garage_bay_a",
           "garage_bay_a",
-          "garage_bay_b",
-          "garage_bay_b",
-          "tire_alcove",
-          "tire_alcove"
-        ],
-        [
           "garage_bay_a",
-          "garage_bay_a",
+          "garage_bay_b",
           "garage_bay_b",
           "garage_bay_b",
           "tire_alcove",
@@ -113,6 +129,18 @@
         [
           "garage_bay_a",
           "garage_bay_a",
+          "garage_bay_a",
+          "garage_bay_b",
+          "garage_bay_b",
+          "garage_bay_b",
+          "tire_alcove",
+          "tire_alcove"
+        ],
+        [
+          "garage_bay_a",
+          "garage_bay_a",
+          "garage_bay_a",
+          "garage_bay_b",
           "garage_bay_b",
           "garage_bay_b",
           "workshop_parts",
@@ -121,6 +149,18 @@
         [
           "garage_bay_a",
           "garage_bay_a",
+          "garage_bay_a",
+          "garage_bay_b",
+          "garage_bay_b",
+          "garage_bay_b",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "garage_bay_a",
+          "garage_bay_a",
+          "garage_bay_a",
+          "garage_bay_b",
           "garage_bay_b",
           "garage_bay_b",
           "workshop_parts",
@@ -136,18 +176,25 @@
           "label": "Garagentor West"
         },
         {
-          "x": 2,
-          "z": 3,
+          "x": 3,
+          "z": 4,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Tor Mitte"
         },
         {
-          "x": 5,
+          "x": 7,
           "z": 3,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Werkstatt Ost"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Garagentor Süd"
         },
         {
           "x": 1,
@@ -156,20 +203,20 @@
           "kind": "WIN"
         },
         {
-          "x": 2,
+          "x": 5,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 5,
+          "x": 7,
           "z": 1,
           "dir": "E",
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 4,
-          "z": 3,
+          "x": 5,
+          "z": 4,
           "dir": "N",
           "kind": "WIN"
         },
@@ -180,25 +227,25 @@
           "kind": "WIN"
         },
         {
-          "x": 1,
+          "x": 2,
           "z": 2,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 3,
+          "x": 5,
           "z": 2,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 1,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 3,
+          "x": 5,
           "z": 0,
           "dir": "E",
           "kind": "D_INT"
@@ -207,12 +254,12 @@
       "anchors": [
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "kind": "LOOT_SUPPLY",
           "label": "Kofferraum-Kiste"
         },
         {
-          "x": 5,
+          "x": 7,
           "z": 0,
           "kind": "LOOT_TECH",
           "label": "Reifen- & Werkzeugregal"

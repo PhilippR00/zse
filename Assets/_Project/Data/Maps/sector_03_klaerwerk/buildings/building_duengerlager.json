@@ -3,8 +3,12 @@
   "buildingId": "building_duengerlager",
   "displayName": "Geräte- & Düngerlager West",
   "sectorId": "sector_03_klaerwerk",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_S03_duengerlager.fbx",
+  "v6SectorCode": "S03",
+  "v6RoofType": "shed",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
+  "floorHeightMeters": 5.0,
   "gridWidth": 6,
   "gridDepth": 4,
   "worldPlacement": {
@@ -16,15 +20,14 @@
     "frontStreetLabel": "Kleingarten-Hauptweg (Norden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_CorrugatedMetal",
-    "upperExteriorMaterial": "Mat_CorrugatedMetal",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S03_GalvanizedBarn",
+    "upperExteriorMaterial": "Mat_POI_S03_GalvanizedBarn_Dark",
+    "interiorWallMaterial": "Mat_POI_S03_BoardFormConcrete_Light",
+    "floorMaterial": "Mat_POI_S03_BoardFormConcrete_Dark",
     "roofStyle": "industrial_shed",
-    "roofMaterial": "Mat_CorrugatedMetal",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S03_GalvanizedBarn_Dark",
+    "windowFrameMaterial": "Mat_POI_S03_MetalDark",
     "facadeAccents": {
-      "gutters": true,
       "downspouts": true
     },
     "heroLandmark": null
@@ -203,5 +206,6 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": []
 }

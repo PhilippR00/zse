@@ -3,46 +3,51 @@
   "buildingId": "building_gefahrstoff_lager",
   "displayName": "Gefahrstoff-Lager & Abfüllhalle",
   "sectorId": "sector_06_chemiepark",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S06/POI_V6_S06_gefahrstoff_lager.fbx",
+  "v6SectorCode": "S06",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 11,
-  "gridDepth": 6,
+  "floorHeightMeters": 5.8,
+  "gridWidth": 12,
+  "gridDepth": 7,
   "worldPlacement": {
     "centerX": 330.0,
-    "baseY": 10.75,
+    "baseY": 12.1,
     "centerZ": 232.0,
     "rotationY": 0.0,
     "frontSide": "N",
-    "frontStreetLabel": "Prozess- & Abfahrtstraße (Norden)"
+    "frontStreetLabel": "Gefahrstoff-Hof (Norden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_CorrugatedMetal",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
-    "roofStyle": "industrial_flat",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "groundExteriorMaterial": "Mat_POI_S06_BlastConcrete",
+    "upperExteriorMaterial": "Mat_POI_S06_BlastConcrete",
+    "interiorWallMaterial": "Mat_POI_S06_BlastConcrete_Light",
+    "floorMaterial": "Mat_POI_S06_AcidEpoxyFloor",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_POI_S06_ChemRoofTech",
+    "windowFrameMaterial": "Mat_POI_S06_MetalDark",
     "facadeAccents": {
-      "downspouts": true
+      "downspouts": true,
+      "beltCornice": true
     },
     "heroLandmark": null
   },
   "rooms": {
     "hazmat_hall": {
-      "label": "Gefahrstoff-Halle",
+      "label": "Gefahrstoff-Lager",
       "roomType": "hazmat_hall",
       "lootTier": "supply",
       "antidoteEligible": false
     },
     "chemical_storage": {
-      "label": "Chemikalien-Kammer",
+      "label": "Auffangwanne IBC",
       "roomType": "chemical_storage",
-      "lootTier": "med",
+      "lootTier": "medical",
       "antidoteEligible": false
     },
     "loading_dock": {
-      "label": "Versand",
+      "label": "Abfüll-Rampe",
       "roomType": "loading_dock",
       "lootTier": "tech",
       "antidoteEligible": false
@@ -52,7 +57,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Gefahrstoff-Halle, Chemikalien & Versand)",
+      "label": "EG (Abgedichtete Gefahrstoff-Halle)",
       "tiles": [
         [
           "F",
@@ -65,18 +70,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
@@ -91,6 +84,21 @@
           "F",
           "F",
           "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -104,6 +112,21 @@
           "F",
           "F",
           "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -117,12 +140,14 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
           "0",
           "0",
           "0",
+          "F",
           "F",
           "F",
           "F",
@@ -145,6 +170,21 @@
           "loading_dock",
           "loading_dock",
           "loading_dock",
+          "loading_dock",
+          "loading_dock"
+        ],
+        [
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
+          "loading_dock",
           "loading_dock"
         ],
         [
@@ -158,6 +198,7 @@
           "loading_dock",
           "loading_dock",
           "loading_dock",
+          "loading_dock",
           "loading_dock"
         ],
         [
@@ -171,29 +212,18 @@
           "chemical_storage",
           "chemical_storage",
           "chemical_storage",
-          "chemical_storage"
-        ],
-        [
-          "hazmat_hall",
-          "hazmat_hall",
-          "hazmat_hall",
-          "hazmat_hall",
-          "hazmat_hall",
-          "hazmat_hall",
-          "hazmat_hall",
-          "chemical_storage",
-          "chemical_storage",
           "chemical_storage",
           "chemical_storage"
         ],
         [
-          "",
-          "",
-          "",
           "hazmat_hall",
           "hazmat_hall",
           "hazmat_hall",
           "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "chemical_storage",
           "chemical_storage",
           "chemical_storage",
           "chemical_storage",
@@ -207,6 +237,21 @@
           "hazmat_hall",
           "hazmat_hall",
           "hazmat_hall",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage",
+          "chemical_storage"
+        ],
+        [
+          "",
+          "",
+          "",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "hazmat_hall",
+          "chemical_storage",
           "chemical_storage",
           "chemical_storage",
           "chemical_storage",
@@ -215,97 +260,165 @@
       ],
       "openings": [
         {
-          "x": 4,
-          "z": 5,
+          "x": 5,
+          "z": 6,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Haupttor Nord"
+          "label": "Ex-Tor Nord"
         },
         {
           "x": 3,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "D_EXT",
           "label": "Laderampe NW"
         },
         {
-          "x": 10,
-          "z": 0,
+          "x": 11,
+          "z": 1,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Versand Ost"
         },
         {
           "x": 6,
-          "z": 3,
+          "z": 4,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "label": "Halle->IBC"
         },
         {
           "x": 6,
           "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "label": "Halle->Rampe"
         },
         {
           "x": 9,
-          "z": 1,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 0,
-          "z": 1,
-          "dir": "W",
-          "kind": "WIN"
-        },
-        {
-          "x": 0,
           "z": 2,
+          "dir": "N",
+          "kind": "D_INT",
+          "label": "Rampe->IBC"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 0,
           "dir": "W",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 2,
           "z": 0,
           "dir": "S",
-          "kind": "WIN_BOARDED"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 4,
           "z": 0,
           "dir": "S",
-          "kind": "WIN_BOARDED"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
-          "x": 5,
+          "x": 6,
           "z": 0,
           "dir": "S",
-          "kind": "WIN_BOARDED"
-        },
-        {
-          "x": 10,
-          "z": 3,
-          "dir": "E",
-          "kind": "WIN"
-        },
-        {
-          "x": 10,
-          "z": 4,
-          "dir": "E",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 8,
-          "z": 5,
-          "dir": "N",
-          "kind": "WIN"
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
-          "x": 9,
-          "z": 5,
+          "x": 10,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 11,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 4,
           "dir": "N",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 11,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 8,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 10,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
         }
       ],
       "anchors": [
@@ -316,13 +429,13 @@
           "label": "IBC-Paletten"
         },
         {
-          "x": 9,
-          "z": 4,
+          "x": 10,
+          "z": 5,
           "kind": "LOOT_MED",
           "label": "Reagenzien-Fass"
         },
         {
-          "x": 8,
+          "x": 9,
           "z": 0,
           "kind": "LOOT_TECH",
           "label": "Versand-Scanner"
@@ -335,7 +448,7 @@
     "buildingMaxEnemies": 5,
     "zones": [
       {
-        "zoneId": "f0_hazmat",
+        "zoneId": "f0_haz",
         "floorIndex": 0,
         "rooms": [
           "hazmat_hall",
@@ -349,5 +462,6 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": []
 }

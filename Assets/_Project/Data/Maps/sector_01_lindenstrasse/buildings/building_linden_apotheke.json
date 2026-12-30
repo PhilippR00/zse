@@ -3,12 +3,16 @@
   "buildingId": "building_linden_apotheke",
   "displayName": "Linden-Apotheke",
   "sectorId": "sector_01_lindenstrasse",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S01/POI_V6_S01_linden_apotheke.fbx",
+  "v6SectorCode": "S01",
+  "v6RoofType": "hip",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 6,
-  "gridDepth": 6,
+  "floorHeightMeters": 3.8,
+  "gridWidth": 8,
+  "gridDepth": 7,
   "worldPlacement": {
-    "centerX": 318.0,
+    "centerX": 321.0,
     "baseY": 11.4,
     "centerZ": 318.0,
     "rotationY": 0.0,
@@ -16,18 +20,20 @@
     "frontStreetLabel": "Lindenstraße (Westen)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_ClinkerBrick",
-    "upperExteriorMaterial": "Mat_Plaster_WarmSand",
-    "interiorWallMaterial": "Mat_Interior_WallSage",
-    "floorMaterial": "Mat_Interior_FloorTile",
-    "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "groundExteriorMaterial": "Mat_POI_S01_TownClinker_Warm",
+    "upperExteriorMaterial": "Mat_POI_S01_MineralPutzFine_Cream",
+    "interiorWallMaterial": "Mat_POI_S01_MineralPutzFine_Light",
+    "floorMaterial": "Mat_POI_S01_TerrazzoFloor_Warm",
+    "roofStyle": "hip_slate",
+    "roofMaterial": "Mat_POI_S01_StandingSeamRoof_Dark",
+    "windowFrameMaterial": "Mat_POI_S01_FrameWhite",
     "facadeAccents": {
       "beltCornice": true,
-      "downspouts": true
+      "downspouts": true,
+      "chimney": true,
+      "dormers": true
     },
-    "heroLandmark": "LindenApotheke_FasciaAndRedCross"
+    "heroLandmark": null
   },
   "rooms": {
     "pharmacy_sales": {
@@ -83,7 +89,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "Erdgeschoss (Apotheke & Lager)",
+      "label": "EG (Offizin, Labor & Lager)",
       "tiles": [
         [
           "F",
@@ -91,9 +97,13 @@
           "STAIR_RUN_1",
           "STAIR_RUN_2",
           "STAIR_RUN_3",
-          "SOLID"
+          "SOLID",
+          "F",
+          "F"
         ],
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -107,12 +117,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -123,6 +127,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -131,7 +137,29 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
         ]
       ],
       "roomGrid": [
@@ -141,47 +169,69 @@
           "stairwell",
           "stairwell",
           "stairwell",
+          "",
+          "pharmacy_backroom",
+          "pharmacy_backroom"
+        ],
+        [
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_backroom",
+          "pharmacy_backroom",
+          "pharmacy_backroom",
+          "pharmacy_backroom"
+        ],
+        [
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_backroom",
+          "pharmacy_backroom",
+          "pharmacy_backroom",
+          "pharmacy_backroom"
+        ],
+        [
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_backroom",
+          "pharmacy_backroom",
+          "pharmacy_backroom",
+          "pharmacy_backroom"
+        ],
+        [
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage"
+        ],
+        [
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "",
           ""
         ],
         [
           "pharmacy_sales",
           "pharmacy_sales",
           "pharmacy_sales",
-          "pharmacy_backroom",
-          "pharmacy_backroom",
-          "pharmacy_backroom"
-        ],
-        [
-          "pharmacy_sales",
-          "pharmacy_sales",
-          "pharmacy_sales",
-          "pharmacy_backroom",
-          "pharmacy_backroom",
-          "pharmacy_backroom"
-        ],
-        [
-          "pharmacy_sales",
-          "pharmacy_sales",
-          "pharmacy_sales",
-          "pharmacy_backroom",
-          "pharmacy_backroom",
-          "pharmacy_backroom"
-        ],
-        [
-          "pharmacy_sales",
-          "pharmacy_sales",
           "pharmacy_sales",
           "pharmacy_storage",
           "pharmacy_storage",
-          "pharmacy_storage"
-        ],
-        [
-          "pharmacy_sales",
-          "pharmacy_sales",
-          "pharmacy_sales",
-          "pharmacy_storage",
-          "pharmacy_storage",
-          "pharmacy_storage"
+          "",
+          ""
         ]
       ],
       "openings": [
@@ -194,10 +244,17 @@
         },
         {
           "x": 4,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Liefer-Eingang (Nordgasse)"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Notausgang Süd"
         },
         {
           "x": 0,
@@ -224,25 +281,49 @@
           "kind": "WIN_SHOP"
         },
         {
+          "x": 0,
+          "z": 6,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
           "x": 1,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 5,
+          "x": 2,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
           "z": 2,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 5,
-          "z": 4,
+          "x": 7,
+          "z": 3,
           "dir": "E",
           "kind": "WIN_BOARDED"
         },
         {
+          "x": 5,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
           "x": 0,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
@@ -255,21 +336,21 @@
           "label": "Zum Treppenhaus"
         },
         {
-          "x": 2,
+          "x": 3,
           "z": 2,
           "dir": "E",
           "kind": "D_INT",
           "label": "Zur Rezeptur"
         },
         {
-          "x": 2,
-          "z": 4,
+          "x": 3,
+          "z": 5,
           "dir": "E",
           "kind": "D_INT",
           "label": "Zum Lager"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 3,
           "dir": "N",
           "kind": "D_INT",
@@ -278,14 +359,14 @@
       ],
       "anchors": [
         {
-          "x": 4,
+          "x": 7,
           "z": 2,
           "kind": "LOOT_MED",
           "label": "Rezeptur-Gegenmittel"
         },
         {
           "x": 5,
-          "z": 5,
+          "z": 6,
           "kind": "LOOT_SUPPLY",
           "label": "Lager-Vorräte"
         }
@@ -294,7 +375,7 @@
     {
       "floorIndex": 1,
       "code": "F1",
-      "label": "1. Obergeschoss (Praxis, Büro & Pausenraum)",
+      "label": "1. OG (Praxis, Büro & Pausenraum)",
       "tiles": [
         [
           "F",
@@ -302,9 +383,13 @@
           "STAIR_VOID",
           "STAIR_VOID",
           "STAIR_VOID",
-          "STAIR_TOP"
+          "STAIR_TOP",
+          "F",
+          "F"
         ],
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -318,12 +403,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -334,6 +413,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -342,7 +423,29 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
         ]
       ],
       "roomGrid": [
@@ -352,12 +455,6 @@
           "",
           "",
           "",
-          "corridor"
-        ],
-        [
-          "living_quarter",
-          "living_quarter",
-          "corridor",
           "corridor",
           "corridor",
           "corridor"
@@ -368,20 +465,26 @@
           "corridor",
           "corridor",
           "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "living_quarter",
+          "living_quarter",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
           "corridor"
         ],
         [
           "clinic_exam",
           "clinic_exam",
           "clinic_exam",
+          "clinic_exam",
           "office_archive",
-          "office_archive",
-          "office_archive"
-        ],
-        [
-          "clinic_exam",
-          "clinic_exam",
-          "clinic_exam",
           "office_archive",
           "office_archive",
           "office_archive"
@@ -390,9 +493,31 @@
           "clinic_exam",
           "clinic_exam",
           "clinic_exam",
+          "clinic_exam",
+          "office_archive",
           "office_archive",
           "office_archive",
           "office_archive"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "office_archive",
+          "office_archive",
+          "",
+          ""
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "office_archive",
+          "office_archive",
+          "",
+          ""
         ]
       ],
       "openings": [
@@ -416,36 +541,48 @@
         },
         {
           "x": 0,
-          "z": 5,
+          "z": 6,
           "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 1,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 4,
-          "z": 5,
+          "x": 3,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 5,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
           "z": 4,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 5,
+          "x": 7,
           "z": 1,
           "dir": "E",
           "kind": "WIN"
         },
         {
           "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
@@ -490,8 +627,8 @@
           "label": "Zum Büro"
         },
         {
-          "x": 2,
-          "z": 4,
+          "x": 3,
+          "z": 5,
           "dir": "E",
           "kind": "D_INT",
           "label": "Praxis <-> Büro"
@@ -500,12 +637,12 @@
       "anchors": [
         {
           "x": 1,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_MED",
           "label": "Praxis-Medizinschrank"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 4,
           "kind": "LOOT_TECH",
           "label": "Büro-Elektronik"
@@ -574,6 +711,18 @@
         0
       ],
       "direction": "E"
+    }
+  ],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S01/POI_V6_Prop_S01_ApothecaryWall.fbx",
+      "room": "pharmacy_sales",
+      "x": 1.8,
+      "z": 6.0,
+      "floor": 0,
+      "rotY": 180,
+      "collider": true,
+      "label": "ApothecaryWall_Offizin"
     }
   ]
 }

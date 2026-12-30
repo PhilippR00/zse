@@ -3,10 +3,14 @@
   "buildingId": "building_kirche_pfarrheim",
   "displayName": "St.-Jakobus-Kirche & Pfarrheim",
   "sectorId": "sector_02_altstadt",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_S02_kirche_pfarrheim.fbx",
+  "v6SectorCode": "S02",
+  "v6RoofType": "gable",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 10,
-  "gridDepth": 7,
+  "floorHeightMeters": 4.4,
+  "gridWidth": 12,
+  "gridDepth": 8,
   "worldPlacement": {
     "centerX": 496.0,
     "baseY": 13.9,
@@ -16,19 +20,17 @@
     "frontStreetLabel": "Kirchplatz"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
-    "upperExteriorMaterial": "Mat_Plaster_WarmSand",
-    "interiorWallMaterial": "Mat_Interior_WallWarm",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S02_ChurchQuarryStone",
+    "upperExteriorMaterial": "Mat_POI_S02_ChurchQuarryStone_Light",
+    "interiorWallMaterial": "Mat_POI_S02_HistoricPlasterVault",
+    "floorMaterial": "Mat_POI_S02_ChurchFlagstone",
     "roofStyle": "gable_slate",
-    "roofMaterial": "Mat_RoofSlate",
-    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "roofMaterial": "Mat_POI_S02_AltstadtSlateHang",
+    "windowFrameMaterial": "Mat_POI_S02_BaroqueSandstone",
     "facadeAccents": {
-      "beltCornice": true,
-      "gutters": true,
       "downspouts": true
     },
-    "heroLandmark": "Kirche_BellTower"
+    "heroLandmark": null
   },
   "rooms": {
     "stairwell": {
@@ -90,7 +92,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Schiff, Sakristei & Hilfsstation)",
+      "label": "EG (Kirchenschiff, Chor & Pfarrheim)",
       "tiles": [
         [
           "F",
@@ -101,16 +103,6 @@
           "F",
           "F",
           "F",
-          "0",
-          "0"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "0",
@@ -126,6 +118,22 @@
           "F",
           "F",
           "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -138,6 +146,22 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -150,9 +174,13 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -173,6 +201,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "0",
           "0"
         ]
@@ -184,6 +214,8 @@
           "parish_hall",
           "parish_hall",
           "parish_hall",
+          "parish_hall",
+          "triage_supply",
           "triage_supply",
           "triage_supply",
           "triage_supply",
@@ -196,6 +228,8 @@
           "parish_hall",
           "parish_hall",
           "parish_hall",
+          "parish_hall",
+          "triage_supply",
           "triage_supply",
           "triage_supply",
           "triage_supply",
@@ -203,6 +237,8 @@
           ""
         ],
         [
+          "church_nave",
+          "church_nave",
           "church_nave",
           "church_nave",
           "church_nave",
@@ -224,6 +260,22 @@
           "church_nave",
           "church_nave",
           "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave"
+        ],
+        [
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
+          "church_nave",
           "church_nave"
         ],
         [
@@ -236,6 +288,8 @@
           "church_nave",
           "church_nave",
           "church_nave",
+          "church_nave",
+          "church_nave",
           "church_nave"
         ],
         [
@@ -244,6 +298,8 @@
           "church_nave",
           "church_nave",
           "church_nave",
+          "sacristy",
+          "sacristy",
           "sacristy",
           "sacristy",
           "sacristy",
@@ -256,6 +312,8 @@
           "stairwell",
           "stairwell",
           "",
+          "sacristy",
+          "sacristy",
           "sacristy",
           "sacristy",
           "sacristy",
@@ -269,21 +327,21 @@
           "z": 3,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Hauptportal"
+          "label": "West-Portal (Turm)"
         },
         {
           "x": 2,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Pfarrsaal-Tür"
+          "label": "Pfarrheim Süd"
         },
         {
-          "x": 7,
-          "z": 6,
+          "x": 8,
+          "z": 7,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Sakristei-Tür"
+          "label": "Sakristei Nord"
         },
         {
           "x": 0,
@@ -295,6 +353,36 @@
           "x": 0,
           "z": 4,
           "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 11,
+          "z": 5,
+          "dir": "E",
           "kind": "WIN"
         },
         {
@@ -310,44 +398,32 @@
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
           "x": 9,
-          "z": 2,
-          "dir": "E",
+          "z": 0,
+          "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 9,
-          "z": 3,
-          "dir": "E",
-          "kind": "WIN"
-        },
-        {
-          "x": 9,
-          "z": 4,
-          "dir": "E",
-          "kind": "WIN"
-        },
-        {
-          "x": 5,
-          "z": 6,
+          "x": 6,
+          "z": 7,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 8,
-          "z": 4,
+          "x": 9,
+          "z": 7,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 0,
-          "z": 6,
+          "z": 7,
           "dir": "S",
           "kind": "OPEN"
         },
@@ -358,26 +434,26 @@
           "kind": "D_INT"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 0,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 1,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 4,
-          "z": 5,
+          "z": 6,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 5,
-          "z": 4,
+          "x": 6,
+          "z": 5,
           "dir": "N",
           "kind": "D_INT"
         }
@@ -390,13 +466,13 @@
           "label": "Hilfs-Antidot"
         },
         {
-          "x": 7,
+          "x": 9,
           "z": 0,
           "kind": "LOOT_SUPPLY",
           "label": "Konserven"
         },
         {
-          "x": 9,
+          "x": 11,
           "z": 3,
           "kind": "LOOT_MED",
           "label": "Altar-Koffer"
@@ -406,7 +482,7 @@
     {
       "floorIndex": 1,
       "code": "F1",
-      "label": "OG (Empore & Pfarrbüro)",
+      "label": "OG (Orgelempore & Schutzraum)",
       "tiles": [
         [
           "F",
@@ -417,16 +493,6 @@
           "F",
           "F",
           "F",
-          "0",
-          "0"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "0",
@@ -442,16 +508,48 @@
           "F",
           "F",
           "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "F",
+          "F",
           "F"
         ],
         [
           "F",
           "F",
           "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "F",
+          "F",
+          "F"
+        ],
+        [
           "F",
           "F",
           "F",
-          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
           "F",
           "F",
           "F"
@@ -460,15 +558,19 @@
           "F",
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
           "F",
           "F",
           "F"
         ],
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -489,6 +591,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "0",
           "0"
         ]
@@ -500,6 +604,8 @@
           "living_quarter",
           "living_quarter",
           "living_quarter",
+          "living_quarter",
+          "triage_supply",
           "triage_supply",
           "triage_supply",
           "triage_supply",
@@ -512,6 +618,8 @@
           "living_quarter",
           "living_quarter",
           "living_quarter",
+          "living_quarter",
+          "triage_supply",
           "triage_supply",
           "triage_supply",
           "triage_supply",
@@ -522,11 +630,13 @@
           "church_gallery",
           "church_gallery",
           "church_gallery",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
           "church_gallery",
-          "church_gallery",
-          "church_gallery",
-          "sacristy_og",
-          "sacristy_og",
           "sacristy_og",
           "sacristy_og"
         ],
@@ -534,11 +644,13 @@
           "church_gallery",
           "church_gallery",
           "church_gallery",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
           "church_gallery",
-          "church_gallery",
-          "church_gallery",
-          "sacristy_og",
-          "sacristy_og",
           "sacristy_og",
           "sacristy_og"
         ],
@@ -546,15 +658,32 @@
           "church_gallery",
           "church_gallery",
           "church_gallery",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
           "church_gallery",
-          "church_gallery",
-          "church_gallery",
-          "sacristy_og",
-          "sacristy_og",
           "sacristy_og",
           "sacristy_og"
         ],
         [
+          "church_gallery",
+          "church_gallery",
+          "church_gallery",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "church_gallery",
+          "sacristy_og",
+          "sacristy_og"
+        ],
+        [
+          "church_gallery",
           "church_gallery",
           "church_gallery",
           "church_gallery",
@@ -563,6 +692,7 @@
           "church_gallery",
           "studio_office",
           "studio_office",
+          "studio_office",
           "",
           ""
         ],
@@ -573,6 +703,8 @@
           "",
           "church_gallery",
           "church_gallery",
+          "church_gallery",
+          "studio_office",
           "studio_office",
           "studio_office",
           "",
@@ -588,7 +720,7 @@
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "WIN"
         },
@@ -605,27 +737,33 @@
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 9,
+          "x": 11,
           "z": 3,
           "dir": "E",
           "kind": "WIN"
         },
         {
+          "x": 11,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
           "x": 6,
-          "z": 6,
+          "z": 7,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 7,
-          "z": 5,
-          "dir": "E",
+          "x": 8,
+          "z": 7,
+          "dir": "N",
           "kind": "WIN"
         },
         {
@@ -635,58 +773,142 @@
           "kind": "D_INT"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 0,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 5,
+          "x": 6,
+          "z": 7,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 9,
           "z": 1,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 5,
+          "x": 9,
           "z": 5,
-          "dir": "E",
+          "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 5,
+          "x": 9,
           "z": 3,
           "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 0,
-          "z": 6,
+          "z": 7,
           "dir": "E",
           "kind": "RAILING"
         },
         {
           "x": 1,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 2,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 3,
-          "z": 5,
+          "z": 6,
           "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 9,
+          "z": 2,
+          "dir": "W",
+          "kind": "RAILING"
+        },
+        {
+          "x": 9,
+          "z": 3,
+          "dir": "W",
+          "kind": "RAILING"
+        },
+        {
+          "x": 9,
+          "z": 4,
+          "dir": "W",
+          "kind": "RAILING"
+        },
+        {
+          "x": 9,
+          "z": 5,
+          "dir": "W",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 6,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 5,
+          "z": 6,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 7,
+          "z": 6,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 8,
+          "z": 6,
+          "dir": "S",
           "kind": "RAILING"
         }
       ],
       "anchors": [
         {
-          "x": 7,
-          "z": 6,
+          "x": 8,
+          "z": 7,
           "kind": "LOOT_TECH",
           "label": "Pfarr-Funk"
         }
@@ -736,26 +958,38 @@
       "runCells": [
         [
           1,
-          6
+          7
         ],
         [
           2,
-          6
+          7
         ],
         [
           3,
-          6
+          7
         ]
       ],
       "bottomEntryCell": [
         0,
-        6
+        7
       ],
       "topLandingCell": [
         4,
-        6
+        7
       ],
       "direction": "E"
+    }
+  ],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_Prop_S02_ChurchAltarPulpit.fbx",
+      "room": "church_nave",
+      "x": 8.6,
+      "z": 3.5,
+      "floor": 0,
+      "rotY": 270,
+      "collider": true,
+      "label": "ChurchAltarPulpit_Chor"
     }
   ]
 }

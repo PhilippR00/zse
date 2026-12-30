@@ -3,46 +3,51 @@
   "buildingId": "building_kuehlwerk_no",
   "displayName": "Kühlwerk & Umspannstation NO",
   "sectorId": "sector_06_chemiepark",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S06/POI_V6_S06_kuehlwerk_no.fbx",
+  "v6SectorCode": "S06",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
+  "floorHeightMeters": 6.0,
   "gridWidth": 8,
   "gridDepth": 6,
   "worldPlacement": {
     "centerX": 446.0,
-    "baseY": 11.3,
+    "baseY": 12.1,
     "centerZ": 514.0,
     "rotationY": 0.0,
     "frontSide": "S",
-    "frontStreetLabel": "Feuerwehr-Ring Nord (Süden)"
+    "frontStreetLabel": "Nordring-Werk (Süden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_CorrugatedMetal",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
-    "roofStyle": "industrial_flat",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "groundExteriorMaterial": "Mat_POI_S06_ChemAluCladding",
+    "upperExteriorMaterial": "Mat_POI_S06_ChemAluCladding_Slate",
+    "interiorWallMaterial": "Mat_POI_S06_BlastConcrete_Light",
+    "floorMaterial": "Mat_POI_S06_CatwalkGrating",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_POI_S06_ChemRoofTech",
+    "windowFrameMaterial": "Mat_POI_S06_MetalDark",
     "facadeAccents": {
-      "downspouts": true
+      "downspouts": true,
+      "beltCornice": true
     },
-    "heroLandmark": "Kuehlwerk_CoolingFans"
+    "heroLandmark": null
   },
   "rooms": {
     "cooling_plant": {
-      "label": "Kühl-Anlagenhalle",
+      "label": "Kühlhalle",
       "roomType": "cooling_plant",
       "lootTier": "supply",
       "antidoteEligible": false
     },
     "hv_transformer": {
-      "label": "Hochspannungs-Trafo",
+      "label": "Umspannstation",
       "roomType": "hv_transformer",
       "lootTier": "tech",
       "antidoteEligible": false
     },
     "switchgear_room": {
-      "label": "Schaltwarte",
+      "label": "Schaltfeld",
       "roomType": "switchgear_room",
       "lootTier": "tech",
       "antidoteEligible": false
@@ -52,7 +57,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Kühlhalle, Trafo & Schaltwarte)",
+      "label": "EG (Kühlhalle & Umspannstation)",
       "tiles": [
         [
           "F",
@@ -143,8 +148,8 @@
           "cooling_plant",
           "switchgear_room",
           "switchgear_room",
-          "switchgear_room",
-          "switchgear_room"
+          "hv_transformer",
+          "hv_transformer"
         ],
         [
           "cooling_plant",
@@ -201,57 +206,122 @@
         },
         {
           "x": 3,
-          "z": 1,
+          "z": 3,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "label": "Kühlung->Trafo"
         },
         {
           "x": 3,
-          "z": 4,
+          "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "label": "Kühlung->Schaltfeld"
         },
         {
-          "x": 5,
+          "x": 4,
           "z": 2,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "label": "Schaltfeld->Trafo"
         },
         {
           "x": 0,
-          "z": 2,
-          "dir": "W",
-          "kind": "WIN"
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 0,
           "dir": "W",
-          "kind": "WIN"
-        },
-        {
-          "x": 5,
-          "z": 5,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 6,
-          "z": 5,
-          "dir": "N",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 2,
           "z": 0,
           "dir": "S",
-          "kind": "WIN_BOARDED"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 5,
-          "z": 0,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 6,
+          "z": 2,
           "dir": "S",
-          "kind": "WIN_BOARDED"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
         }
       ],
       "anchors": [
@@ -289,5 +359,6 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": []
 }

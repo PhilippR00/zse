@@ -3,36 +3,41 @@
   "buildingId": "building_b54_rastposten",
   "displayName": "B54-Sperrposten & Abfahrt-Wache",
   "sectorId": "sector_06_chemiepark",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S06/POI_V6_S06_b54_rastposten.fbx",
+  "v6SectorCode": "S06",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 7,
-  "gridDepth": 5,
+  "floorHeightMeters": 4.2,
+  "gridWidth": 8,
+  "gridDepth": 6,
   "worldPlacement": {
     "centerX": 446.0,
-    "baseY": 10.1,
+    "baseY": 12.1,
     "centerZ": 214.0,
     "rotationY": 0.0,
     "frontSide": "W",
-    "frontStreetLabel": "B54-Sperrposten-Hof (Westen)"
+    "frontStreetLabel": "B54-Abfahrtshof (Westen)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S06_BlastConcrete",
+    "upperExteriorMaterial": "Mat_POI_S06_BlastConcrete_Dark",
+    "interiorWallMaterial": "Mat_POI_S06_BlastConcrete_Light",
+    "floorMaterial": "Mat_POI_S06_DepotFloorNonSlip",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S06_ChemRoofTech",
+    "windowFrameMaterial": "Mat_POI_S06_MetalDark",
     "facadeAccents": {
-      "downspouts": true
+      "downspouts": true,
+      "beltCornice": true
     },
     "heroLandmark": null
   },
   "rooms": {
     "roadside_post": {
-      "label": "Militär-Posten",
+      "label": "Kontrollraum",
       "roomType": "roadside_post",
-      "lootTier": "med",
+      "lootTier": "supply",
       "antidoteEligible": false
     },
     "armory": {
@@ -42,7 +47,7 @@
       "antidoteEligible": false
     },
     "radio_room": {
-      "label": "Funkraum",
+      "label": "Funk-Zentrale",
       "roomType": "radio_room",
       "lootTier": "tech",
       "antidoteEligible": false
@@ -52,7 +57,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Militär-Posten, Waffenkammer & Funk)",
+      "label": "EG (Kontrollbau & Waffenkammer)",
       "tiles": [
         [
           "0",
@@ -61,6 +66,7 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
@@ -70,14 +76,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
@@ -88,9 +86,31 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -108,6 +128,7 @@
           "roadside_post",
           "armory",
           "armory",
+          "armory",
           "armory"
         ],
         [
@@ -117,6 +138,7 @@
           "roadside_post",
           "armory",
           "armory",
+          "armory",
           "armory"
         ],
         [
@@ -126,6 +148,7 @@
           "roadside_post",
           "armory",
           "armory",
+          "armory",
           "armory"
         ],
         [
@@ -133,6 +156,7 @@
           "roadside_post",
           "roadside_post",
           "roadside_post",
+          "radio_room",
           "radio_room",
           "radio_room",
           "radio_room"
@@ -142,6 +166,17 @@
           "roadside_post",
           "roadside_post",
           "roadside_post",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "radio_room"
+        ],
+        [
+          "roadside_post",
+          "roadside_post",
+          "roadside_post",
+          "roadside_post",
+          "radio_room",
           "radio_room",
           "radio_room",
           "radio_room"
@@ -163,7 +198,7 @@
           "label": "Hof-Zugang"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 4,
           "dir": "E",
           "kind": "D_EXT",
@@ -173,61 +208,131 @@
           "x": 3,
           "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "label": "Posten->Waffen"
         },
         {
           "x": 3,
-          "z": 3,
+          "z": 4,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "label": "Posten->Funk"
         },
         {
           "x": 5,
           "z": 2,
           "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 1,
-          "z": 4,
-          "dir": "N",
-          "kind": "WIN"
+          "kind": "D_INT",
+          "label": "Waffen->Funk"
         },
         {
           "x": 2,
-          "z": 4,
-          "dir": "N",
-          "kind": "WIN"
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 7,
           "z": 1,
           "dir": "E",
-          "kind": "WIN_BOARDED"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 5,
-          "z": 0,
-          "dir": "S",
-          "kind": "WIN_BROKEN"
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
         }
       ],
       "anchors": [
         {
-          "x": 6,
+          "x": 7,
           "z": 0,
           "kind": "LOOT_SUPPLY",
           "label": "Militär-Munition"
         },
         {
           "x": 5,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_TECH",
           "label": "B54-Funkgerät"
         },
         {
           "x": 1,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_MED",
           "label": "Feldsanitäts-Set"
         }
@@ -239,7 +344,7 @@
     "buildingMaxEnemies": 5,
     "zones": [
       {
-        "zoneId": "f0_post",
+        "zoneId": "f0_b54",
         "floorIndex": 0,
         "rooms": [
           "roadside_post",
@@ -253,5 +358,6 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": []
 }

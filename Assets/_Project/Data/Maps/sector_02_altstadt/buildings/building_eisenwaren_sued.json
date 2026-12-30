@@ -3,10 +3,14 @@
   "buildingId": "building_eisenwaren_sued",
   "displayName": "Eisenwaren & Schlosser-Hof",
   "sectorId": "sector_02_altstadt",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_S02_eisenwaren_sued.fbx",
+  "v6SectorCode": "S02",
+  "v6RoofType": "gable",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 7,
-  "gridDepth": 5,
+  "floorHeightMeters": 4.4,
+  "gridWidth": 8,
+  "gridDepth": 6,
   "worldPlacement": {
     "centerX": 352.0,
     "baseY": 10.4,
@@ -16,15 +20,14 @@
     "frontStreetLabel": "Südwall / Schmiedegasse"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Clinker_DarkBrown",
-    "upperExteriorMaterial": "Mat_Clinker_DarkBrown",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
-    "roofStyle": "gable_brown",
-    "roofMaterial": "Mat_RoofTiles_WeatheredBrown",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "groundExteriorMaterial": "Mat_POI_S02_WilhelminianClinker_Dark",
+    "upperExteriorMaterial": "Mat_POI_S02_PatricianHalfTimber_Warm",
+    "interiorWallMaterial": "Mat_POI_S02_HistoricPlasterVault",
+    "floorMaterial": "Mat_POI_S02_ChurchFlagstone_Dark",
+    "roofStyle": "gable_slate",
+    "roofMaterial": "Mat_POI_S02_AltstadtSlateHang_Dark",
+    "windowFrameMaterial": "Mat_POI_S02_MetalDark",
     "facadeAccents": {
-      "gutters": true,
       "downspouts": true
     },
     "heroLandmark": null
@@ -53,9 +56,10 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Laden & Schlosserei)",
+      "label": "EG (Eisenwaren & Schlosser-Halle)",
       "tiles": [
         [
+          "F",
           "F",
           "F",
           "F",
@@ -71,14 +75,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
@@ -89,9 +85,31 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -108,6 +126,7 @@
           "storage_alcove",
           "storage_alcove",
           "craft_workshop",
+          "craft_workshop",
           "",
           ""
         ],
@@ -118,14 +137,6 @@
           "storage_alcove",
           "craft_workshop",
           "craft_workshop",
-          "craft_workshop"
-        ],
-        [
-          "hardware_shop",
-          "hardware_shop",
-          "hardware_shop",
-          "hardware_shop",
-          "craft_workshop",
           "craft_workshop",
           "craft_workshop"
         ],
@@ -136,6 +147,7 @@
           "hardware_shop",
           "craft_workshop",
           "craft_workshop",
+          "craft_workshop",
           "craft_workshop"
         ],
         [
@@ -143,6 +155,27 @@
           "hardware_shop",
           "hardware_shop",
           "hardware_shop",
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop"
+        ],
+        [
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop",
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop",
+          "craft_workshop"
+        ],
+        [
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop",
+          "craft_workshop",
           "craft_workshop",
           "craft_workshop",
           "craft_workshop"
@@ -151,76 +184,82 @@
       "openings": [
         {
           "x": 2,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Ladeneingang"
+          "label": "Laden-Eingang"
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Seiten-Tür"
+          "label": "Seiten-Eingang"
         },
         {
           "x": 5,
-          "z": 1,
+          "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Laderampe"
+          "label": "Werkstatttor Süd"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 1,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 3,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "WIN_SHOP"
         },
         {
           "x": 0,
-          "z": 1,
+          "z": 2,
           "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 5,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
           "z": 3,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 2,
           "dir": "E",
           "kind": "WIN"
         },
         {
           "x": 3,
-          "z": 3,
+          "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
@@ -240,13 +279,13 @@
       "anchors": [
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Werkzeug-Regal"
         },
         {
-          "x": 6,
-          "z": 4,
+          "x": 7,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Schlosser-Stahl"
         },
@@ -278,5 +317,6 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": []
 }

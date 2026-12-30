@@ -3,46 +3,51 @@
   "buildingId": "building_werkstor_sued",
   "displayName": "Werkstor Süd & Sicherheits-Schleuse",
   "sectorId": "sector_06_chemiepark",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S06/POI_V6_S06_werkstor_sued.fbx",
+  "v6SectorCode": "S06",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 8,
-  "gridDepth": 5,
+  "floorHeightMeters": 4.4,
+  "gridWidth": 9,
+  "gridDepth": 6,
   "worldPlacement": {
-    "centerX": 332.0,
-    "baseY": 10.2,
-    "centerZ": 168.0,
+    "centerX": 334.0,
+    "baseY": 12.1,
+    "centerZ": 170.0,
     "rotationY": 0.0,
     "frontSide": "S",
-    "frontStreetLabel": "Werkstor Süd & B54-Zufahrt"
+    "frontStreetLabel": "Haupt-Zufahrt (Süden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S06_CleanroomCurtain",
+    "upperExteriorMaterial": "Mat_POI_S06_CleanroomCurtain_Light",
+    "interiorWallMaterial": "Mat_POI_S06_CleanroomCeiling",
+    "floorMaterial": "Mat_POI_S06_ControlRoomFloor",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S06_ChemRoofTech",
+    "windowFrameMaterial": "Mat_POI_S06_FrameAnodized",
     "facadeAccents": {
-      "downspouts": true
+      "downspouts": true,
+      "beltCornice": true
     },
-    "heroLandmark": "Werkstor_SecurityCanopy"
+    "heroLandmark": null
   },
   "rooms": {
     "gatehouse_security": {
-      "label": "Werkschutz-Schleuse",
+      "label": "Werkschutz-Halle",
       "roomType": "gatehouse_security",
-      "lootTier": "med",
+      "lootTier": "supply",
       "antidoteEligible": false
     },
     "guard_room": {
-      "label": "Wachstube",
+      "label": "Pförtnerloge",
       "roomType": "guard_room",
       "lootTier": "tech",
       "antidoteEligible": false
     },
     "armory": {
-      "label": "Waffenkammer",
+      "label": "Sicherheits-Kammer",
       "roomType": "armory",
       "lootTier": "supply",
       "antidoteEligible": false
@@ -52,7 +57,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Tor-Schleuse, Wachstube & Waffenkammer)",
+      "label": "EG (Torhaus & Sicherheits-Schleuse)",
       "tiles": [
         [
           "F",
@@ -61,20 +66,23 @@
           "F",
           "F",
           "F",
-          "0",
-          "0"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "0",
           "0"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -92,9 +100,22 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -110,7 +131,8 @@
           "gatehouse_security",
           "gatehouse_security",
           "gatehouse_security",
-          "armory",
+          "gatehouse_security",
+          "gatehouse_security",
           "armory",
           "armory",
           "",
@@ -120,7 +142,8 @@
           "gatehouse_security",
           "gatehouse_security",
           "gatehouse_security",
-          "armory",
+          "gatehouse_security",
+          "gatehouse_security",
           "armory",
           "armory",
           "",
@@ -130,7 +153,8 @@
           "gatehouse_security",
           "gatehouse_security",
           "gatehouse_security",
-          "guard_room",
+          "gatehouse_security",
+          "gatehouse_security",
           "guard_room",
           "guard_room",
           "guard_room",
@@ -140,7 +164,8 @@
           "gatehouse_security",
           "gatehouse_security",
           "gatehouse_security",
-          "guard_room",
+          "gatehouse_security",
+          "gatehouse_security",
           "guard_room",
           "guard_room",
           "guard_room",
@@ -150,7 +175,19 @@
           "gatehouse_security",
           "gatehouse_security",
           "gatehouse_security",
+          "gatehouse_security",
+          "gatehouse_security",
           "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_room"
+        ],
+        [
+          "gatehouse_security",
+          "gatehouse_security",
+          "gatehouse_security",
+          "gatehouse_security",
+          "gatehouse_security",
           "guard_room",
           "guard_room",
           "guard_room",
@@ -159,7 +196,7 @@
       ],
       "openings": [
         {
-          "x": 1,
+          "x": 2,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
@@ -173,65 +210,158 @@
           "label": "Kontrolle West"
         },
         {
-          "x": 7,
+          "x": 8,
           "z": 3,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Wach-Ausgang"
         },
         {
-          "x": 2,
+          "x": 4,
           "z": 3,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "label": "Halle->Loge"
         },
         {
           "x": 4,
-          "z": 2,
-          "dir": "S",
-          "kind": "D_INT"
-        },
-        {
-          "x": 0,
           "z": 1,
-          "dir": "W",
-          "kind": "WIN"
+          "dir": "E",
+          "kind": "D_INT",
+          "label": "Halle->Kammer"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT",
+          "label": "Kammer->Loge"
         },
         {
           "x": 0,
-          "z": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 0,
           "dir": "W",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP",
+          "label": "Fenster"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP",
+          "label": "Fenster"
         },
         {
           "x": 4,
-          "z": 4,
-          "dir": "N",
-          "kind": "WIN"
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP",
+          "label": "Fenster"
         },
         {
           "x": 5,
-          "z": 4,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 6,
-          "z": 4,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 6,
-          "z": 2,
+          "z": 0,
           "dir": "S",
-          "kind": "WIN_SHOP"
+          "kind": "WIN_SHOP",
+          "label": "Fenster"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP",
+          "label": "Fenster"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 7,
           "z": 2,
           "dir": "S",
-          "kind": "WIN_SHOP"
+          "kind": "WIN_SHOP",
+          "label": "Fenster"
+        },
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "S",
+          "kind": "WIN_SHOP",
+          "label": "Fenster"
+        },
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
         }
       ],
       "anchors": [
@@ -242,8 +372,8 @@
           "label": "Munitions-Kiste"
         },
         {
-          "x": 6,
-          "z": 4,
+          "x": 7,
+          "z": 5,
           "kind": "LOOT_TECH",
           "label": "Schlüsselkarten"
         },
@@ -275,5 +405,6 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": []
 }

@@ -3,10 +3,14 @@
   "buildingId": "building_ostufer_bunker",
   "displayName": "Ostufer-Wachbunker (Sperrlinie)",
   "sectorId": "sector_03_klaerwerk",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_S03_ostufer_bunker.fbx",
+  "v6SectorCode": "S03",
+  "v6RoofType": "bunker",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 6,
-  "gridDepth": 5,
+  "floorHeightMeters": 4.0,
+  "gridWidth": 7,
+  "gridDepth": 6,
   "worldPlacement": {
     "centerX": 530.0,
     "baseY": 11.55,
@@ -16,17 +20,17 @@
     "frontStreetLabel": "Quarantäne-Brückenkopf (Westen)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Concrete",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S03_BunkerConcrete",
+    "upperExteriorMaterial": "Mat_POI_S03_BunkerConcrete_Dark",
+    "interiorWallMaterial": "Mat_POI_S03_BunkerConcrete_Light",
+    "floorMaterial": "Mat_POI_S03_BunkerConcrete_Dark",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Concrete",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S03_BunkerConcrete_Dark",
+    "windowFrameMaterial": "Mat_POI_S03_MetalDark",
     "facadeAccents": {
       "downspouts": true
     },
-    "heroLandmark": "Sperrlinie_Watchtower"
+    "heroLandmark": null
   },
   "rooms": {
     "bunker_hall": {
@@ -60,13 +64,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
@@ -76,6 +73,16 @@
           "F",
           "F",
           "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -84,9 +91,20 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -102,13 +120,6 @@
           "bunker_hall",
           "bunker_hall",
           "bunker_armory",
-          "bunker_armory"
-        ],
-        [
-          "bunker_hall",
-          "bunker_hall",
-          "bunker_hall",
-          "bunker_hall",
           "bunker_armory",
           "bunker_armory"
         ],
@@ -118,13 +129,15 @@
           "bunker_hall",
           "bunker_hall",
           "bunker_armory",
+          "bunker_armory",
           "bunker_armory"
         ],
         [
-          "radio_room",
-          "radio_room",
-          "radio_room",
-          "radio_room",
+          "bunker_hall",
+          "bunker_hall",
+          "bunker_hall",
+          "bunker_hall",
+          "bunker_armory",
           "bunker_armory",
           "bunker_armory"
         ],
@@ -133,6 +146,25 @@
           "radio_room",
           "radio_room",
           "radio_room",
+          "bunker_armory",
+          "bunker_armory",
+          "bunker_armory"
+        ],
+        [
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "bunker_armory",
+          "bunker_armory",
+          "bunker_armory"
+        ],
+        [
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "bunker_armory",
           "bunker_armory",
           "bunker_armory"
         ]
@@ -143,18 +175,18 @@
           "z": 0,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Bunkerschleuse"
+          "label": "Bunkerschleuse West"
         },
         {
           "x": 3,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Brücken-Ausgang"
+          "label": "Brücken-Ausgang Süd"
         },
         {
           "x": 1,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Flucht-Ausgang Nord"
@@ -167,20 +199,32 @@
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "dir": "W",
           "kind": "WIN"
         },
         {
-          "x": 5,
+          "x": 6,
           "z": 2,
           "dir": "E",
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 3,
+          "x": 6,
           "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 5,
           "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
           "kind": "WIN"
         },
         {
@@ -197,27 +241,27 @@
         },
         {
           "x": 3,
-          "z": 3,
+          "z": 4,
           "dir": "E",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 5,
+          "x": 6,
           "z": 0,
           "kind": "LOOT_SUPPLY",
           "label": "Munitions-Depot"
         },
         {
-          "x": 5,
-          "z": 4,
+          "x": 6,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Militär-Vorräte"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_TECH",
           "label": "Sperrlinien-Funk"
         }
@@ -243,5 +287,17 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_Prop_S03_LockControlDesk.fbx",
+      "room": "radio_room",
+      "x": 1.5,
+      "z": 4.0,
+      "floor": 0,
+      "rotY": 270,
+      "collider": true,
+      "label": "BunkerRadioDesk"
+    }
+  ]
 }

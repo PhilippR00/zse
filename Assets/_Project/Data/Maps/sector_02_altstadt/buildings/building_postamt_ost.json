@@ -3,10 +3,14 @@
   "buildingId": "building_postamt_ost",
   "displayName": "Altes Postamt & Paketlager",
   "sectorId": "sector_02_altstadt",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_S02_postamt_ost.fbx",
+  "v6SectorCode": "S02",
+  "v6RoofType": "hip",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 7,
-  "gridDepth": 5,
+  "floorHeightMeters": 4.0,
+  "gridWidth": 9,
+  "gridDepth": 7,
   "worldPlacement": {
     "centerX": 428.0,
     "baseY": 12.0,
@@ -16,16 +20,16 @@
     "frontStreetLabel": "Pfarrgasse"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "upperExteriorMaterial": "Mat_Plaster_WarmSand",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorTile",
-    "roofStyle": "hip_terracotta",
-    "roofMaterial": "Mat_RoofTiles_Terracotta",
-    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "groundExteriorMaterial": "Mat_POI_S02_WilhelminianClinker_Warm",
+    "upperExteriorMaterial": "Mat_POI_S02_BaroqueSandstone",
+    "interiorWallMaterial": "Mat_POI_S02_HistoricPlasterVault",
+    "floorMaterial": "Mat_POI_S02_HistoricTerrazzo",
+    "roofStyle": "hip_slate",
+    "roofMaterial": "Mat_POI_S02_AltstadtSlateHang",
+    "windowFrameMaterial": "Mat_POI_S02_FrameWhite",
     "facadeAccents": {
       "beltCornice": true,
-      "gutters": true,
+      "dormers": true,
       "downspouts": true
     },
     "heroLandmark": null
@@ -78,9 +82,11 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Schalter & Paketlager)",
+      "label": "EG (Schalterhalle & Paketlager)",
       "tiles": [
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -96,6 +102,19 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -105,9 +124,24 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -123,6 +157,8 @@
           "STAIR_RUN_3",
           "SOLID",
           "F",
+          "F",
+          "F",
           "F"
         ]
       ],
@@ -131,6 +167,8 @@
           "post_counter",
           "post_counter",
           "post_counter",
+          "post_counter",
+          "mail_sorting",
           "mail_sorting",
           "mail_sorting",
           "",
@@ -140,15 +178,8 @@
           "post_counter",
           "post_counter",
           "post_counter",
-          "mail_sorting",
-          "mail_sorting",
-          "mail_sorting",
-          "mail_sorting"
-        ],
-        [
           "post_counter",
-          "post_counter",
-          "post_counter",
+          "mail_sorting",
           "mail_sorting",
           "mail_sorting",
           "mail_sorting",
@@ -158,6 +189,41 @@
           "post_counter",
           "post_counter",
           "post_counter",
+          "post_counter",
+          "mail_sorting",
+          "mail_sorting",
+          "mail_sorting",
+          "mail_sorting",
+          "mail_sorting"
+        ],
+        [
+          "post_counter",
+          "post_counter",
+          "post_counter",
+          "post_counter",
+          "mail_sorting",
+          "mail_sorting",
+          "mail_sorting",
+          "mail_sorting",
+          "mail_sorting"
+        ],
+        [
+          "post_counter",
+          "post_counter",
+          "post_counter",
+          "post_counter",
+          "mail_sorting",
+          "mail_sorting",
+          "mail_sorting",
+          "mail_sorting",
+          "mail_sorting"
+        ],
+        [
+          "post_counter",
+          "post_counter",
+          "post_counter",
+          "post_counter",
+          "mail_sorting",
           "mail_sorting",
           "mail_sorting",
           "mail_sorting",
@@ -170,34 +236,42 @@
           "stairwell",
           "",
           "mail_sorting",
+          "mail_sorting",
+          "mail_sorting",
           "mail_sorting"
         ]
       ],
       "openings": [
         {
           "x": 0,
-          "z": 1,
+          "z": 2,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Kundeneingang"
+          "label": "Schalterhalle West"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
           "label": "Paketrampe Süd"
         },
         {
-          "x": 6,
-          "z": 3,
+          "x": 8,
+          "z": 4,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Ladehof Ost"
+          "label": "Anlieferung Ost"
         },
         {
           "x": 0,
-          "z": 2,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 4,
           "dir": "W",
           "kind": "WIN_SHOP"
         },
@@ -220,40 +294,58 @@
           "kind": "WIN"
         },
         {
-          "x": 5,
-          "z": 4,
-          "dir": "N",
+          "x": 3,
+          "z": 0,
+          "dir": "S",
           "kind": "WIN"
         },
         {
           "x": 6,
-          "z": 4,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 7,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
           "z": 2,
           "dir": "E",
           "kind": "WIN"
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 5,
           "dir": "N",
           "kind": "OPEN"
         },
         {
-          "x": 2,
-          "z": 2,
+          "x": 3,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 5,
           "dir": "E",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 6,
-          "z": 4,
+          "x": 8,
+          "z": 6,
           "kind": "LOOT_SUPPLY",
           "label": "Paketlager"
         },
@@ -268,9 +360,11 @@
     {
       "floorIndex": 1,
       "code": "F1",
-      "label": "OG (Archiv & Büro)",
+      "label": "OG (Post-Verwaltung)",
       "tiles": [
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -286,6 +380,19 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -295,9 +402,24 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -313,6 +435,8 @@
           "STAIR_VOID",
           "STAIR_TOP",
           "F",
+          "F",
+          "F",
           "F"
         ]
       ],
@@ -322,6 +446,8 @@
           "office_archive",
           "office_archive",
           "office_archive",
+          "office_archive",
+          "studio_office",
           "studio_office",
           "",
           ""
@@ -331,6 +457,19 @@
           "office_archive",
           "office_archive",
           "office_archive",
+          "office_archive",
+          "studio_office",
+          "studio_office",
+          "studio_office",
+          "studio_office"
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "studio_office",
           "studio_office",
           "studio_office",
           "studio_office"
@@ -340,6 +479,8 @@
           "office_archive",
           "office_archive",
           "office_archive",
+          "office_archive",
+          "studio_office",
           "studio_office",
           "studio_office",
           "studio_office"
@@ -350,6 +491,19 @@
           "corridor",
           "corridor",
           "corridor",
+          "corridor",
+          "break_room",
+          "break_room",
+          "break_room"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "break_room",
           "break_room",
           "break_room"
         ],
@@ -359,6 +513,8 @@
           "",
           "",
           "corridor",
+          "corridor",
+          "break_room",
           "break_room",
           "break_room"
         ]
@@ -377,86 +533,92 @@
           "kind": "WIN"
         },
         {
-          "x": 0,
-          "z": 1,
-          "dir": "W",
-          "kind": "WIN"
-        },
-        {
-          "x": 0,
-          "z": 3,
-          "dir": "W",
-          "kind": "WIN"
-        },
-        {
           "x": 4,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
           "z": 2,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 5,
-          "z": 4,
-          "dir": "N",
+          "x": 8,
+          "z": 5,
+          "dir": "E",
           "kind": "WIN"
         },
         {
           "x": 6,
-          "z": 4,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 1,
-          "z": 3,
+          "x": 8,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 4,
           "dir": "S",
           "kind": "D_INT"
         },
         {
-          "x": 4,
-          "z": 3,
+          "x": 5,
+          "z": 4,
           "dir": "S",
           "kind": "D_INT"
         },
         {
-          "x": 4,
-          "z": 3,
+          "x": 5,
+          "z": 5,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 3,
-          "z": 1,
+          "x": 4,
+          "z": 2,
           "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 6,
           "dir": "E",
           "kind": "RAILING"
         },
         {
           "x": 1,
-          "z": 3,
+          "z": 5,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 2,
-          "z": 3,
+          "z": 5,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 3,
-          "z": 3,
+          "z": 5,
           "dir": "N",
           "kind": "RAILING"
         }
@@ -511,26 +673,27 @@
       "runCells": [
         [
           1,
-          4
+          6
         ],
         [
           2,
-          4
+          6
         ],
         [
           3,
-          4
+          6
         ]
       ],
       "bottomEntryCell": [
         0,
-        4
+        6
       ],
       "topLandingCell": [
         4,
-        4
+        6
       ],
       "direction": "E"
     }
-  ]
+  ],
+  "v6HeroProps": []
 }

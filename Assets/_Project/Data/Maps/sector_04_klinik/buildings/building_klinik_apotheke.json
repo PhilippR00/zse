@@ -3,8 +3,12 @@
   "buildingId": "building_klinik_apotheke",
   "displayName": "Klinik-Apotheke & Zentrallager",
   "sectorId": "sector_04_klinik",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_S04_klinik_apotheke.fbx",
+  "v6SectorCode": "S04",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
+  "floorHeightMeters": 3.8,
   "gridWidth": 8,
   "gridDepth": 6,
   "worldPlacement": {
@@ -16,17 +20,15 @@
     "frontStreetLabel": "Feuerwehrring (Süden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_MutedSage",
-    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "interiorWallMaterial": "Mat_Interior_WallSage",
-    "floorMaterial": "Mat_Interior_FloorTile",
+    "groundExteriorMaterial": "Mat_POI_S04_AlucobondFacade",
+    "upperExteriorMaterial": "Mat_POI_S04_AlucobondFacade_Light",
+    "interiorWallMaterial": "Mat_POI_S04_SterileWallPanels",
+    "floorMaterial": "Mat_POI_S04_ClinicLinoleumFloor_Light",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "roofMaterial": "Mat_POI_S04_HospitalRoofMembrane",
+    "windowFrameMaterial": "Mat_POI_S04_FrameAnodized",
     "facadeAccents": {
-      "gutters": true,
-      "downspouts": true,
-      "entranceCanopy": true
+      "downspouts": true
     },
     "heroLandmark": null
   },
@@ -586,6 +588,18 @@
         4
       ],
       "direction": "N"
+    }
+  ],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_Prop_S04_NursingStationCounter.fbx",
+      "room": "pharmacy_sales",
+      "x": 4.1,
+      "z": 1.4,
+      "floor": 0,
+      "rotY": 180,
+      "collider": true,
+      "label": "Apotheken_Ausgabe"
     }
   ]
 }

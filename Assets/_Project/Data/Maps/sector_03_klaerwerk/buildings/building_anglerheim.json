@@ -3,8 +3,12 @@
   "buildingId": "building_anglerheim",
   "displayName": "Anglerheim & Bootshaus Süd",
   "sectorId": "sector_03_klaerwerk",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S03/POI_V6_S03_anglerheim.fbx",
+  "v6SectorCode": "S03",
+  "v6RoofType": "gable",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
+  "floorHeightMeters": 4.0,
   "gridWidth": 7,
   "gridDepth": 5,
   "worldPlacement": {
@@ -16,19 +20,17 @@
     "frontStreetLabel": "Uferpfad Süd / Fluss (Osten)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_WoodWeathered",
-    "upperExteriorMaterial": "Mat_WoodWeathered",
-    "interiorWallMaterial": "Mat_Interior_WallWarm",
-    "floorMaterial": "Mat_Interior_WoodFloor",
+    "groundExteriorMaterial": "Mat_POI_S03_TarredTimber",
+    "upperExteriorMaterial": "Mat_POI_S03_TarredTimber_Dark",
+    "interiorWallMaterial": "Mat_POI_S03_AcousticLabWall_Warm",
+    "floorMaterial": "Mat_POI_S03_ClubhousePlankFloor",
     "roofStyle": "gable_brown",
-    "roofMaterial": "Mat_RoofTiles_WeatheredBrown",
-    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "roofMaterial": "Mat_POI_S03_BitumenRoofMembrane_Dark",
+    "windowFrameMaterial": "Mat_POI_S03_FrameWood",
     "facadeAccents": {
-      "chimney": true,
-      "gutters": true,
       "downspouts": true
     },
-    "heroLandmark": "Bootshaus_Pier"
+    "heroLandmark": null
   },
   "rooms": {
     "tavern_hall": {
@@ -273,5 +275,6 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": []
 }

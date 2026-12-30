@@ -3,10 +3,14 @@
   "buildingId": "building_sanitaetsstation_sued",
   "displayName": "Sanitätsstation Checkpoint",
   "sectorId": "sector_01_lindenstrasse",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S01/POI_V6_S01_sanitaetszelt_sued.fbx",
+  "v6SectorCode": "S01",
+  "v6RoofType": "tent",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 6,
-  "gridDepth": 5,
+  "floorHeightMeters": 4.0,
+  "gridWidth": 8,
+  "gridDepth": 6,
   "worldPlacement": {
     "centerX": 270.0,
     "baseY": 9.45,
@@ -16,17 +20,17 @@
     "frontStreetLabel": "Checkpoint Süd (Lindenstraße)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "interiorWallMaterial": "Mat_Interior_WallSage",
-    "floorMaterial": "Mat_Interior_FloorTile",
+    "groundExteriorMaterial": "Mat_POI_S01_TentCanvas",
+    "upperExteriorMaterial": "Mat_POI_S01_TentCanvas_Light",
+    "interiorWallMaterial": "Mat_POI_S01_TentCanvas_Cream",
+    "floorMaterial": "Mat_POI_S01_WorkshopEpoxy_Slate",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "roofMaterial": "Mat_POI_S01_TentCanvas",
+    "windowFrameMaterial": "Mat_POI_S01_MetalZinc",
     "facadeAccents": {
-      "downspouts": true
+      "downspouts": false
     },
-    "heroLandmark": "Checkpoint_QuarantineArch"
+    "heroLandmark": null
   },
   "rooms": {
     "triage_airlock": {
@@ -58,7 +62,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Schleuse NO, Triage-Saal, Isolierraum & Antidot)",
+      "label": "EG (Gekoppeltes DRK/THW-Großzelt mit Schleuse)",
       "tiles": [
         [
           "F",
@@ -66,12 +70,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -79,12 +77,6 @@
         [
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -98,6 +90,38 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "0",
           "0"
         ]
       ],
@@ -108,6 +132,8 @@
           "triage_ward",
           "triage_ward",
           "triage_ward",
+          "triage_ward",
+          "triage_ward",
           "triage_ward"
         ],
         [
@@ -116,11 +142,15 @@
           "triage_ward",
           "triage_ward",
           "triage_ward",
+          "triage_ward",
+          "triage_ward",
           "triage_ward"
         ],
         [
           "isolation_room",
           "isolation_room",
+          "triage_ward",
+          "triage_ward",
           "triage_ward",
           "triage_ward",
           "triage_airlock",
@@ -131,6 +161,8 @@
           "isolation_room",
           "triage_ward",
           "triage_ward",
+          "triage_ward",
+          "triage_ward",
           "triage_airlock",
           "triage_airlock"
         ],
@@ -139,47 +171,59 @@
           "isolation_room",
           "triage_ward",
           "triage_ward",
+          "triage_ward",
+          "triage_ward",
           "triage_airlock",
+          "triage_airlock"
+        ],
+        [
+          "",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_airlock",
+          "triage_airlock",
+          "",
           ""
         ]
       ],
       "openings": [
         {
-          "x": 5,
+          "x": 7,
           "z": 3,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Schleuse Ost"
         },
         {
-          "x": 4,
-          "z": 4,
+          "x": 5,
+          "z": 5,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Vorbau-Tür NO"
         },
         {
           "x": 2,
-          "z": 4,
+          "z": 5,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Nord-Zugang"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
           "label": "Süd-Notausgang"
         },
         {
-          "x": 5,
+          "x": 7,
           "z": 0,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 5,
+          "x": 7,
           "z": 1,
           "dir": "E",
           "kind": "WIN"
@@ -197,14 +241,14 @@
           "kind": "WIN"
         },
         {
-          "x": 0,
-          "z": 4,
+          "x": 1,
+          "z": 5,
           "dir": "N",
-          "kind": "WIN_BROKEN"
+          "kind": "WIN"
         },
         {
-          "x": 4,
-          "z": 3,
+          "x": 6,
+          "z": 4,
           "dir": "N",
           "kind": "WIN"
         },
@@ -215,8 +259,14 @@
           "kind": "WIN"
         },
         {
-          "x": 3,
-          "z": 2,
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 3,
           "dir": "E",
           "kind": "D_INT"
         },
@@ -239,15 +289,21 @@
           "kind": "D_INT"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 1,
           "dir": "N",
           "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "E",
+          "kind": "OPEN"
         }
       ],
       "anchors": [
         {
-          "x": 5,
+          "x": 7,
           "z": 0,
           "kind": "LOOT_SUPPLY",
           "label": "Notrationen"

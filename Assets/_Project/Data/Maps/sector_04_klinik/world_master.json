@@ -442,15 +442,15 @@
         314.0
       ],
       "footprintMeters": [
-        30.0,
-        16.0
+        34.0,
+        20.0
       ],
       "rotationY": 0,
       "lootFocus": "Gegenmittel, Chirurgie-Medkits, Notaufnahme",
       "antidoteEligible": true,
       "walkableInterior": true,
       "floorsPlanned": 3,
-      "heroLandmark": "Klinik_MainEmergencyCanopy",
+      "heroLandmark": null,
       "facadeStyle": "hospital_modern",
       "enemyBudget": {
         "min": 4,
@@ -475,15 +475,15 @@
         376.0
       ],
       "footprintMeters": [
-        28.0,
-        16.0
+        30.0,
+        18.0
       ],
       "rotationY": 0,
       "lootFocus": "Chirurgie-Medkits, Stations-Loot",
       "antidoteEligible": true,
       "walkableInterior": true,
       "floorsPlanned": 3,
-      "heroLandmark": "Klinik_SkybridgeNorth",
+      "heroLandmark": null,
       "facadeStyle": "hospital_modern",
       "enemyBudget": {
         "min": 4,
@@ -516,7 +516,7 @@
       "antidoteEligible": true,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "Klinik_BiohazardWing",
+      "heroLandmark": null,
       "facadeStyle": "hospital_modern",
       "enemyBudget": {
         "min": 3,
@@ -541,15 +541,15 @@
         344.0
       ],
       "footprintMeters": [
-        24.0,
-        16.0
+        26.0,
+        18.0
       ],
       "rotationY": 0,
       "lootFocus": "High-End-Technik, Elektronik, Vorräte",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 2,
-      "heroLandmark": "Gewerbe_LoadingDock",
+      "heroLandmark": null,
       "facadeStyle": "corrugated_industrial",
       "enemyBudget": {
         "min": 3,
@@ -607,15 +607,15 @@
         274.0
       ],
       "footprintMeters": [
-        16.0,
-        12.0
+        20.0,
+        14.0
       ],
       "rotationY": 0,
       "lootFocus": "Feldverbände, Fahrzeugteile, Medizin",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "RTW_GarageDoors",
+      "heroLandmark": null,
       "facadeStyle": "purpose_concrete",
       "enemyBudget": {
         "min": 2,
@@ -640,7 +640,7 @@
         198.0
       ],
       "footprintMeters": [
-        14.0,
+        16.0,
         12.0
       ],
       "rotationY": 0,
@@ -673,15 +673,15 @@
         422.0
       ],
       "footprintMeters": [
-        16.0,
-        12.0
+        20.0,
+        14.0
       ],
       "rotationY": 0,
       "lootFocus": "Werkbank-Material, Kraftstoff, Ersatzteile",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "Klinik_ChimneyStack",
+      "heroLandmark": null,
       "facadeStyle": "industrial_concrete",
       "enemyBudget": {
         "min": 2,
@@ -706,15 +706,15 @@
         474.0
       ],
       "footprintMeters": [
-        20.0,
-        12.0
+        24.0,
+        16.0
       ],
       "rotationY": 0,
       "lootFocus": "Groß-Vorräte, Werkzeug, Fahrzeug-Teile",
       "antidoteEligible": false,
       "walkableInterior": true,
       "floorsPlanned": 1,
-      "heroLandmark": "Spedition_TruckBay",
+      "heroLandmark": null,
       "facadeStyle": "corrugated_industrial",
       "enemyBudget": {
         "min": 2,
@@ -739,8 +739,8 @@
         214.0
       ],
       "footprintMeters": [
-        16.0,
-        12.0
+        20.0,
+        14.0
       ],
       "rotationY": 0,
       "lootFocus": "Schlüsselkarten, Elektronik, Taktik-Loot",

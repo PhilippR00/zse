@@ -318,6 +318,50 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Landmark_Grundschule_Portal.fbx",
             "Landmark_Turnhalle_Banner.fbx",
             "Landmark_Rathaus_Gable.fbx",
+            # Phase 6: 37 superseded legacy POI overlay FBXs replaced by 60 bespoke POI_V6_S0X_*.fbx assets
+            # build_hero_landmarks_sectors.py (4)
+            "Landmark_Nahkauf_Canopy.fbx",
+            "Landmark_Arztpraxis_Canopy.fbx",
+            "Landmark_Werkstatt_Gantry.fbx",
+            "Landmark_Checkpoint_Arch.fbx",
+            # build_sector02_altstadt_kit.py (6)
+            "Landmark_Rathaus_SteepGableClock.fbx",
+            "Landmark_Grundschule_PortalClock.fbx",
+            "Landmark_Turnhalle_RedCrossTriage.fbx",
+            "Landmark_MarktApotheke_HistoricSign.fbx",
+            "Landmark_Kirche_BellTower.fbx",
+            "Landmark_Nordtor_StoneArch.fbx",
+            # build_sector03_klaerwerk_kit.py (7)
+            "Landmark_Klaerwerk_ControlFacade.fbx",
+            "Landmark_Pumpwerk_PipeManifold.fbx",
+            "Landmark_Schleuse_ControlBridge.fbx",
+            "Landmark_Vereinsheim_PorchSign.fbx",
+            "Landmark_Gaertnerei_GlassRoof.fbx",
+            "Landmark_Bootshaus_Pier.fbx",
+            "Landmark_Sperrlinie_Watchtower.fbx",
+            # build_sector04_klinik_kit.py (7)
+            "Landmark_Klinik_MainEmergencyCanopy.fbx",
+            "Landmark_Klinik_SkybridgeNorth.fbx",
+            "Landmark_Klinik_BiohazardWing.fbx",
+            "Landmark_Gewerbe_LoadingDock.fbx",
+            "Landmark_RTW_GarageDoors.fbx",
+            "Landmark_Klinik_ChimneyStack.fbx",
+            "Landmark_Spedition_TruckBay.fbx",
+            # build_sector05_bahnhof_kit.py (6)
+            "Landmark_Checkpoint_WatchtowerGate.fbx",
+            "Landmark_Bahnhof_CranesAndBay.fbx",
+            "Landmark_Stellwerk_GlassTower.fbx",
+            "Landmark_Lazarett_MilitaryTent.fbx",
+            "Landmark_Lokschuppen_ArchDoors.fbx",
+            "Landmark_Container_Gantry.fbx",
+            # build_sector06_chemiepark_kit.py (7)
+            "Landmark_Labor_BiohazardRoofVents.fbx",
+            "Landmark_Reaktor_PipeStacks.fbx",
+            "Landmark_Leitstand_ControlGlass.fbx",
+            "Landmark_Feuerwehr_RedTruckBays.fbx",
+            "Landmark_Tank_ManifoldBay.fbx",
+            "Landmark_Werkstor_SecurityCanopy.fbx",
+            "Landmark_Kuehlwerk_CoolingFans.fbx",
             "Char_Zombie_Walker.fbx",
             "Char_Zombie_Runner.fbx",
         }
@@ -391,8 +435,9 @@ class TestWorldGenPipeline(unittest.TestCase):
                 "build_traffic_sign",
                 "build_groundcover_clump",
                 "build_autumn_tree",
+                "export_poi_v6_fbx",
             }
-            asset_prefixes = ("Env_", "Prop_", "Mod_", "Landmark_", "Char_", "WP_", "Item_")
+            asset_prefixes = ("Env_", "Prop_", "Mod_", "Landmark_", "Char_", "WP_", "Item_", "POI_V6_")
 
             def _record_asset_str(val: str) -> None:
                 if val.startswith(asset_prefixes):
@@ -484,6 +529,9 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(script_exports.get("env_v4_baker.py"), set())
         self.assertEqual(script_exports.get("prop_v4_baker.py"), set())
         self.assertEqual(script_exports.get("prop_v5_baker.py"), set())
+        for helper_name in ("poi_v6_common.py", "poi_v6_baker.py"):
+            if helper_name in script_exports:
+                self.assertEqual(script_exports[helper_name], set())
 
         # Single character builder must own ALL 14 official Humanoid character FBXs (Viktor + 9 Zombies v3 + 4 Raiders)
         expected_characters_all = {
@@ -592,12 +640,6 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Landmark_MarketStall.fbx",
             "Landmark_MarketStall_Goods.fbx",
             "Landmark_TownWall_Segment.fbx",
-            "Landmark_Rathaus_SteepGableClock.fbx",
-            "Landmark_Grundschule_PortalClock.fbx",
-            "Landmark_Turnhalle_RedCrossTriage.fbx",
-            "Landmark_MarktApotheke_HistoricSign.fbx",
-            "Landmark_Kirche_BellTower.fbx",
-            "Landmark_Nordtor_StoneArch.fbx",
         }
         self.assertEqual(script_exports.get("build_sector02_altstadt_kit.py"), expected_sector02_altstadt_kit)
         expected_sector03_klaerwerk_kit = {
@@ -606,24 +648,10 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Landmark_S03_Bridge_Schleuse.fbx",
             "Landmark_S03_Bridge_NordSteg.fbx",
             "Landmark_S03_PipeRack_8m.fbx",
-            "Landmark_Klaerwerk_ControlFacade.fbx",
-            "Landmark_Pumpwerk_PipeManifold.fbx",
-            "Landmark_Schleuse_ControlBridge.fbx",
-            "Landmark_Vereinsheim_PorchSign.fbx",
-            "Landmark_Gaertnerei_GlassRoof.fbx",
-            "Landmark_Bootshaus_Pier.fbx",
-            "Landmark_Sperrlinie_Watchtower.fbx",
         }
         self.assertEqual(script_exports.get("build_sector03_klaerwerk_kit.py"), expected_sector03_klaerwerk_kit)
         expected_sector04_klinik_kit = {
             "Landmark_S04_Helipad_31m.fbx",
-            "Landmark_Klinik_MainEmergencyCanopy.fbx",
-            "Landmark_Klinik_SkybridgeNorth.fbx",
-            "Landmark_Klinik_BiohazardWing.fbx",
-            "Landmark_Gewerbe_LoadingDock.fbx",
-            "Landmark_RTW_GarageDoors.fbx",
-            "Landmark_Klinik_ChimneyStack.fbx",
-            "Landmark_Spedition_TruckBay.fbx",
             "Prop_HospitalBed_V4.fbx",
             "Prop_OperatingTable_V4.fbx",
             "Prop_LabBench_V4.fbx",
@@ -638,12 +666,6 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Landmark_S05_HescoWall_6m.fbx",
             "Landmark_S05_MilitaryWatchtower.fbx",
             "Landmark_S05_CheckpointGate_Arch.fbx",
-            "Landmark_Checkpoint_WatchtowerGate.fbx",
-            "Landmark_Bahnhof_CranesAndBay.fbx",
-            "Landmark_Stellwerk_GlassTower.fbx",
-            "Landmark_Lazarett_MilitaryTent.fbx",
-            "Landmark_Lokschuppen_ArchDoors.fbx",
-            "Landmark_Container_Gantry.fbx",
         }
         self.assertEqual(script_exports.get("build_sector05_bahnhof_kit.py"), expected_sector05_bahnhof_kit)
         expected_sector06_chemiepark_kit = {
@@ -654,15 +676,37 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Landmark_S06_IbcPalletCluster.fbx",
             "Landmark_S06_B54GantrySign.fbx",
             "Landmark_S06_TankerWreck.fbx",
-            "Landmark_Labor_BiohazardRoofVents.fbx",
-            "Landmark_Reaktor_PipeStacks.fbx",
-            "Landmark_Leitstand_ControlGlass.fbx",
-            "Landmark_Feuerwehr_RedTruckBays.fbx",
-            "Landmark_Tank_ManifoldBay.fbx",
-            "Landmark_Werkstor_SecurityCanopy.fbx",
-            "Landmark_Kuehlwerk_CoolingFans.fbx",
         }
         self.assertEqual(script_exports.get("build_sector06_chemiepark_kit.py"), expected_sector06_chemiepark_kit)
+
+        # Phase 6: 60 unique POI V6 building FBXs + 30 unique Hero-Prop FBXs across 6 single-owner sector builders
+        all_v6_pois: set[str] = set()
+        all_v6_props: set[str] = set()
+        for s_idx in range(1, 7):
+            s_code = f"S0{s_idx}"
+            bname = f"build_poi_v6_sector0{s_idx}.py"
+            exports = script_exports.get(bname, set())
+            self.assertEqual(
+                len(exports),
+                15,
+                f"{bname}: expected 15 FBXs (10 POIs + 5 hero props), got {len(exports)}: {sorted(exports)}",
+            )
+            poi_fbxs = {f for f in exports if f.startswith(f"POI_V6_{s_code}_") and f.lower().endswith(".fbx")}
+            prop_fbxs = {f for f in exports if f.startswith(f"POI_V6_Prop_{s_code}_") and f.lower().endswith(".fbx")}
+            self.assertEqual(
+                len(poi_fbxs),
+                10,
+                f"{bname}: expected 10 POI_V6_{s_code}_*.fbx, got {len(poi_fbxs)}: {sorted(poi_fbxs)}",
+            )
+            self.assertEqual(
+                len(prop_fbxs),
+                5,
+                f"{bname}: expected 5 POI_V6_Prop_{s_code}_*.fbx, got {len(prop_fbxs)}: {sorted(prop_fbxs)}",
+            )
+            all_v6_pois |= poi_fbxs
+            all_v6_props |= prop_fbxs
+        self.assertEqual(len(all_v6_pois), 60, f"Expected 60 unique POI_V6_S0X_*.fbx, got {len(all_v6_pois)}")
+        self.assertEqual(len(all_v6_props), 30, f"Expected 30 unique POI_V6_Prop_S0X_*.fbx, got {len(all_v6_props)}")
         self.assertEqual(len(script_exports.get("build_vehicles_v4.py", set())), 10)
         self.assertIn("Prop_Veh_PoliceTransporter_V4.fbx", script_exports.get("build_vehicles_v4.py", set()))
         self.assertIn("Prop_Veh_AmbulanceRTW_V3.fbx", script_exports.get("build_vehicles_v4.py", set()))
@@ -1655,17 +1699,26 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertGreaterEqual(poi["footprintMeters"][1], 36.0)
 
         bdata = json.loads((s02_dir / poi["buildingRef"]).read_text(encoding="utf-8"))
-        self.assertEqual(bdata["style"]["floorMaterial"], "Mat_Interior_WoodFloor")
+        self.assertEqual(bdata["style"]["floorMaterial"], "Mat_POI_S02_GymSportsParquet")
         self.assertEqual(vf.validate_building(s02_dir / poi["buildingRef"]), 0)
         for req_room in ("gym_court", "gym_foyer", "gym_locker", "bathroom", "storage_alcove", "emergency_op"):
             self.assertIn(req_room, bdata["rooms"], f"Turnhalle missing room '{req_room}'")
         self.assertTrue(bdata["rooms"]["emergency_op"].get("antidoteEligible"))
 
-        s02_kit_src = (REPO_ROOT / "Tools" / "Blender" / "build_sector02_altstadt_kit.py").read_text(encoding="utf-8")
-        self.assertIn("Turnhalle_Letter_", s02_kit_src)
-        self.assertIn("TriageNote_Cross", s02_kit_src)
-        self.assertNotIn("Triage_BannerBack", s02_kit_src)
-        self.assertNotIn("Triage_CrossH_", s02_kit_src)
+        import re
+
+        s02_v6_src = (REPO_ROOT / "Tools" / "Blender" / "build_poi_v6_sector02.py").read_text(encoding="utf-8")
+        turnhalle_start = s02_v6_src.find("def build_turnhalle_lazarett()")
+        self.assertGreater(turnhalle_start, 0, "Missing build_turnhalle_lazarett() in build_poi_v6_sector02.py")
+        turnhalle_end = s02_v6_src.find("\ndef build_", turnhalle_start + 1)
+        turnhalle_body = s02_v6_src[turnhalle_start:turnhalle_end if turnhalle_end > turnhalle_start else len(s02_v6_src)]
+        self.assertIn("POI_V6_S02_turnhalle_lazarett.fbx", turnhalle_body)
+        self.assertIn("slot_idx=2", turnhalle_body)
+        cross_dirs = re.findall(r'add_red_cross_3d\([^)]*face_dir="([A-Z]+)"', turnhalle_body)
+        self.assertGreaterEqual(len(cross_dirs), 1, "Turnhalle V6 must mount facade 3D red cross markers")
+        self.assertTrue(set(cross_dirs).issubset({"N", "S", "E", "W"}), f"Turnhalle red crosses must be facade-mounted (no roof cross), got {cross_dirs}")
+        self.assertNotIn("Triage_BannerBack", s02_v6_src)
+        self.assertNotIn("Triage_CrossH_", s02_v6_src)
 
         # #168: Quiet tunnel portal closed steel garage door
         hero_src = (REPO_ROOT / "Tools" / "Blender" / "build_hero_landmarks_sectors.py").read_text(encoding="utf-8")
@@ -1685,6 +1738,98 @@ class TestWorldGenPipeline(unittest.TestCase):
             "childLight.color = new Color(0.18f, 0.92f, 0.34f);",
         ):
             self.assertIn(token, wc_src, f"Missing expected fix token '{token}' in WorldCompilerEditor.cs")
+
+    def test_all_60_pois_use_pipeline_v6_and_unique_fbx_assets(self):
+        """Phase 6 gate: all 60 POIs across S01..S06 use poi_v6, unique existing FBXs, and only Mat_POI_S0X_* materials."""
+        forbidden_exact = {
+            "Mat_Plaster",
+            "Mat_Plaster_WarmSand",
+            "Mat_Plaster_MutedSage",
+            "Mat_Plaster_OldTownCream",
+            "Mat_ClinkerBrick",
+            "Mat_Clinker_DarkBrown",
+            "Mat_Concrete",
+            "Mat_CorrugatedMetal",
+            "Mat_HalfTimber_Altstadt",
+            "Mat_RoofSlate",
+            "Mat_RoofTiles_Terracotta",
+            "Mat_RoofTiles_WeatheredBrown",
+            "Mat_Roof_BitumenFlat",
+            "Mat_Interior_WallPlaster",
+            "Mat_Interior_WallSage",
+            "Mat_Interior_WallWarm",
+            "Mat_Interior_WallCool",
+            "Mat_Interior_FloorTile",
+            "Mat_Interior_FloorConcrete",
+            "Mat_Interior_WoodFloor",
+        }
+        forbidden_prefixes = (
+            "Mat_V4_Plaster_",
+            "Mat_V4_Clinker_",
+            "Mat_V4_RoofTiles_",
+            "Mat_V4_RoofSlate_",
+            "Mat_V4_Interior_",
+        )
+        sector_specs = (
+            ("S01", "sector_01_lindenstrasse"),
+            ("S02", "sector_02_altstadt"),
+            ("S03", "sector_03_klaerwerk"),
+            ("S04", "sector_04_klinik"),
+            ("S05", "sector_05_bahnhof"),
+            ("S06", "sector_06_chemiepark"),
+        )
+        maps_root = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps"
+        unique_assets: set[str] = set()
+        total_pois = 0
+
+        for s_code, sector_id in sector_specs:
+            expected_prefix = f"Mat_POI_{s_code}_"
+            sdir = maps_root / sector_id
+            world = json.loads((sdir / "world_master.json").read_text(encoding="utf-8"))
+            pois = world.get("pois") or []
+            self.assertEqual(len(pois), 10, f"{sector_id}: expected 10 POIs, got {len(pois)}")
+
+            for poi in pois:
+                bpath = sdir / poi["buildingRef"]
+                self.assertTrue(bpath.exists(), f"{sector_id}/{poi['id']}: missing buildingRef {bpath}")
+                bdata = json.loads(bpath.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    bdata.get("architecturePipeline"),
+                    "poi_v6",
+                    f"{bpath.name}: expected architecturePipeline == 'poi_v6'",
+                )
+                self.assertEqual(
+                    bdata.get("v6SectorCode"),
+                    s_code,
+                    f"{bpath.name}: expected v6SectorCode == '{s_code}'",
+                )
+                mesh_rel = bdata.get("v6MeshAsset") or ""
+                self.assertTrue(mesh_rel, f"{bpath.name}: missing v6MeshAsset")
+                mesh_path = REPO_ROOT / mesh_rel
+                self.assertTrue(mesh_path.exists(), f"{bpath.name}: v6MeshAsset does not exist on disk: {mesh_rel}")
+                self.assertNotIn(mesh_rel.lower(), unique_assets, f"{bpath.name}: duplicate v6MeshAsset '{mesh_rel}'")
+                unique_assets.add(mesh_rel.lower())
+
+                style = bdata.get("style") or {}
+                checked_mats = 0
+                for key, val in style.items():
+                    if not key.endswith("Material") or not isinstance(val, str):
+                        continue
+                    checked_mats += 1
+                    self.assertNotIn(val, forbidden_exact, f"{bpath.name} style.{key}: forbidden standard material '{val}'")
+                    self.assertFalse(
+                        val.startswith(forbidden_prefixes),
+                        f"{bpath.name} style.{key}: forbidden residential V4 material '{val}'",
+                    )
+                    self.assertTrue(
+                        val.startswith(expected_prefix),
+                        f"{bpath.name} style.{key}: expected '{expected_prefix}*', got '{val}'",
+                    )
+                self.assertGreaterEqual(checked_mats, 4, f"{bpath.name}: expected >= 4 *Material fields in style")
+                total_pois += 1
+
+        self.assertEqual(total_pois, 60)
+        self.assertEqual(len(unique_assets), 60)
 
 
 if __name__ == "__main__":

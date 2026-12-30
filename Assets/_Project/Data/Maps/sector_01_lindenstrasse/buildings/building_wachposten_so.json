@@ -3,10 +3,14 @@
   "buildingId": "building_wachposten_so",
   "displayName": "Sperr-Wachposten Südost",
   "sectorId": "sector_01_lindenstrasse",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S01/POI_V6_S01_wachposten_so.fbx",
+  "v6SectorCode": "S01",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 5,
-  "gridDepth": 4,
+  "floorHeightMeters": 3.8,
+  "gridWidth": 7,
+  "gridDepth": 5,
   "worldPlacement": {
     "centerX": 424.0,
     "baseY": 9.5,
@@ -16,18 +20,15 @@
     "frontStreetLabel": "Sperrlinie Süd"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
-    "upperExteriorMaterial": "Mat_Plaster_WarmSand",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
-    "roofStyle": "hip_brown",
-    "roofMaterial": "Mat_RoofTiles_WeatheredBrown",
-    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "groundExteriorMaterial": "Mat_POI_S01_ConcreteFortified",
+    "upperExteriorMaterial": "Mat_POI_S01_ConcreteFortified",
+    "interiorWallMaterial": "Mat_POI_S01_ConcreteFortified_Light",
+    "floorMaterial": "Mat_POI_S01_WorkshopEpoxy",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_POI_S01_StandingSeamRoof_Dark",
+    "windowFrameMaterial": "Mat_POI_S01_MetalDark",
     "facadeAccents": {
-      "chimney": true,
-      "gutters": true,
-      "downspouts": true,
-      "entranceCanopy": true
+      "downspouts": true
     },
     "heroLandmark": null
   },
@@ -55,13 +56,24 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Unterstand NW, Schleuse, Wachstube & Waffenkammer)",
+      "label": "EG (Kontrollposten, Beobachtungskanzel & Waffenkammer)",
       "tiles": [
         [
           "F",
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -69,9 +81,13 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -83,6 +99,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ]
       ],
@@ -91,6 +109,8 @@
           "guard_airlock",
           "guard_room",
           "guard_room",
+          "guard_room",
+          "armory",
           "armory",
           "armory"
         ],
@@ -98,6 +118,8 @@
           "guard_airlock",
           "guard_room",
           "guard_room",
+          "guard_room",
+          "armory",
           "armory",
           "armory"
         ],
@@ -105,6 +127,17 @@
           "guard_airlock",
           "guard_room",
           "guard_room",
+          "guard_room",
+          "armory",
+          "armory",
+          "armory"
+        ],
+        [
+          "guard_airlock",
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "armory",
           "armory",
           "armory"
         ],
@@ -112,6 +145,8 @@
           "",
           "guard_room",
           "guard_room",
+          "guard_room",
+          "armory",
           "armory",
           "armory"
         ]
@@ -119,7 +154,7 @@
       "openings": [
         {
           "x": 0,
-          "z": 2,
+          "z": 3,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Posten-NW"
@@ -132,7 +167,7 @@
           "label": "Tür Süd"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 2,
           "dir": "E",
           "kind": "D_EXT",
@@ -146,31 +181,43 @@
         },
         {
           "x": 1,
-          "z": 3,
+          "z": 4,
           "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 1,
-          "z": 3,
+          "z": 4,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 2,
-          "z": 3,
+          "x": 3,
+          "z": 4,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 4,
-          "z": 3,
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 4,
           "dir": "E",
           "kind": "WIN"
         },
@@ -181,8 +228,8 @@
           "kind": "D_INT"
         },
         {
-          "x": 2,
-          "z": 1,
+          "x": 3,
+          "z": 2,
           "dir": "E",
           "kind": "D_INT"
         }
@@ -190,12 +237,12 @@
       "anchors": [
         {
           "x": 2,
-          "z": 3,
+          "z": 4,
           "kind": "LOOT_SUPPLY",
           "label": "Wach-Spind"
         },
         {
-          "x": 4,
+          "x": 6,
           "z": 0,
           "kind": "LOOT_TECH",
           "label": "Munitions- & Funkkiste"

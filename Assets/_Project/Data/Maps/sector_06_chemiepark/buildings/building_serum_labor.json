@@ -3,35 +3,39 @@
   "buildingId": "building_serum_labor",
   "displayName": "Synthese- & Serum-Labor",
   "sectorId": "sector_06_chemiepark",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S06/POI_V6_S06_serum_labor.fbx",
+  "v6SectorCode": "S06",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 12,
-  "gridDepth": 8,
+  "floorHeightMeters": 4.2,
+  "gridWidth": 14,
+  "gridDepth": 10,
   "worldPlacement": {
-    "centerX": 222.0,
-    "baseY": 11.65,
+    "centerX": 220.0,
+    "baseY": 12.1,
     "centerZ": 434.0,
     "rotationY": 0.0,
     "frontSide": "E",
-    "frontStreetLabel": "Chemiepark Haupt-Werksstraße (Osten)"
+    "frontStreetLabel": "Labor-Vorplatz (Osten)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "interiorWallMaterial": "Mat_Interior_WallSage",
-    "floorMaterial": "Mat_Interior_FloorTile",
-    "roofStyle": "industrial_flat",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "groundExteriorMaterial": "Mat_POI_S06_CleanroomCurtain",
+    "upperExteriorMaterial": "Mat_POI_S06_CleanroomCurtain_Light",
+    "interiorWallMaterial": "Mat_POI_S06_CleanroomCeiling",
+    "floorMaterial": "Mat_POI_S06_AcidEpoxyFloor_Cyan",
+    "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_POI_S06_ChemRoofTech",
+    "windowFrameMaterial": "Mat_POI_S06_FrameAnodized",
     "facadeAccents": {
       "downspouts": true,
       "beltCornice": true
     },
-    "heroLandmark": "Labor_BiohazardRoofVents"
+    "heroLandmark": null
   },
   "rooms": {
     "corridor": {
-      "label": "Flur",
+      "label": "Reinraum-Flur",
       "roomType": "corridor",
       "lootTier": "none",
       "antidoteEligible": false
@@ -43,21 +47,21 @@
       "antidoteEligible": false
     },
     "cleanroom_airlock": {
-      "label": "Reinraum-Schleuse",
+      "label": "DEKON-Schleuse",
       "roomType": "cleanroom_airlock",
       "lootTier": "supply",
       "antidoteEligible": false
     },
     "serum_lab": {
-      "label": "Biologielabor",
+      "label": "BSL-3 Serum-Labor",
       "roomType": "serum_lab",
-      "lootTier": "med",
+      "lootTier": "medical",
       "antidoteEligible": true
     },
     "serum_vault": {
-      "label": "Kühl-Tresor",
+      "label": "Serum-Kühltresor",
       "roomType": "serum_vault",
-      "lootTier": "med",
+      "lootTier": "medical",
       "antidoteEligible": true
     },
     "analytics_lab": {
@@ -67,25 +71,25 @@
       "antidoteEligible": false
     },
     "locker_washroom": {
-      "label": "Umkleide & Dusche",
+      "label": "Umkleide & Duschen",
       "roomType": "locker_washroom",
       "lootTier": "supply",
       "antidoteEligible": false
     },
     "office_archive": {
-      "label": "Büro & Archiv",
+      "label": "Forschungsleitung",
       "roomType": "office_archive",
       "lootTier": "supply",
       "antidoteEligible": false
     },
     "electrical_room": {
-      "label": "Technik",
+      "label": "HEPA-Technik",
       "roomType": "electrical_room",
       "lootTier": "tech",
       "antidoteEligible": false
     },
     "server_room": {
-      "label": "Messdaten-Server",
+      "label": "Bio-Serverraum",
       "roomType": "server_room",
       "lootTier": "tech",
       "antidoteEligible": false
@@ -95,7 +99,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Reinraum-Schleuse, Biologielabor & Kühl-Tresor)",
+      "label": "EG (DEKON-Schleuse, BSL-3 Labor & Tresor)",
       "tiles": [
         [
           "F",
@@ -108,6 +112,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "0",
           "0",
           "0"
         ],
@@ -122,6 +128,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "0",
           "0",
           "0"
         ],
@@ -137,18 +145,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -156,18 +152,6 @@
         [
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -193,9 +177,76 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
           "0",
           "0",
           "F",
@@ -207,7 +258,8 @@
           "STAIR_RUN_1",
           "STAIR_RUN_2",
           "STAIR_RUN_3",
-          "SOLID"
+          "SOLID",
+          "F"
         ]
       ],
       "roomGrid": [
@@ -216,12 +268,14 @@
           "serum_vault",
           "serum_vault",
           "serum_vault",
-          "corridor",
-          "corridor",
+          "analytics_lab",
+          "analytics_lab",
+          "analytics_lab",
+          "analytics_lab",
           "locker_washroom",
           "locker_washroom",
           "locker_washroom",
-          "locker_washroom",
+          "",
           "",
           ""
         ],
@@ -230,12 +284,14 @@
           "serum_vault",
           "serum_vault",
           "serum_vault",
-          "corridor",
-          "corridor",
+          "analytics_lab",
+          "analytics_lab",
+          "analytics_lab",
+          "analytics_lab",
           "locker_washroom",
           "locker_washroom",
           "locker_washroom",
-          "locker_washroom",
+          "",
           "",
           ""
         ],
@@ -244,10 +300,28 @@
           "serum_vault",
           "serum_vault",
           "serum_vault",
-          "corridor",
-          "corridor",
-          "corridor",
-          "corridor",
+          "analytics_lab",
+          "analytics_lab",
+          "analytics_lab",
+          "analytics_lab",
+          "locker_washroom",
+          "cleanroom_airlock",
+          "cleanroom_airlock",
+          "cleanroom_airlock",
+          "cleanroom_airlock",
+          "cleanroom_airlock"
+        ],
+        [
+          "serum_vault",
+          "serum_vault",
+          "serum_vault",
+          "serum_vault",
+          "analytics_lab",
+          "analytics_lab",
+          "analytics_lab",
+          "analytics_lab",
+          "locker_washroom",
+          "cleanroom_airlock",
           "cleanroom_airlock",
           "cleanroom_airlock",
           "cleanroom_airlock",
@@ -258,14 +332,16 @@
           "serum_lab",
           "serum_lab",
           "serum_lab",
+          "serum_lab",
           "corridor",
           "corridor",
           "corridor",
           "corridor",
-          "cleanroom_airlock",
-          "cleanroom_airlock",
-          "cleanroom_airlock",
-          "cleanroom_airlock"
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
         ],
         [
           "serum_lab",
@@ -273,223 +349,326 @@
           "serum_lab",
           "serum_lab",
           "serum_lab",
-          "serum_lab",
           "corridor",
           "corridor",
-          "office_archive",
-          "office_archive",
-          "office_archive",
-          "office_archive"
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
         ],
         [
           "serum_lab",
           "serum_lab",
           "serum_lab",
-          "serum_lab",
-          "serum_lab",
-          "serum_lab",
-          "corridor",
-          "corridor",
           "office_archive",
           "office_archive",
           "office_archive",
-          "office_archive"
+          "office_archive",
+          "office_archive",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
         ],
         [
           "serum_lab",
           "serum_lab",
           "serum_lab",
-          "serum_lab",
-          "serum_lab",
-          "serum_lab",
-          "corridor",
-          "corridor",
           "office_archive",
           "office_archive",
           "office_archive",
-          "office_archive"
+          "office_archive",
+          "office_archive",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
         ],
         [
           "",
           "",
-          "serum_lab",
-          "serum_lab",
-          "serum_lab",
-          "serum_lab",
-          "corridor",
+          "",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
           "stairwell",
           "stairwell",
           "stairwell",
           "stairwell",
-          ""
+          "stairwell",
+          "stairwell"
+        ],
+        [
+          "",
+          "",
+          "",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "",
+          "stairwell"
         ]
       ],
       "openings": [
         {
-          "x": 11,
-          "z": 2,
+          "x": 13,
+          "z": 3,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Haupteingang Ost"
         },
         {
           "x": 10,
-          "z": 2,
+          "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Schleuse SO"
+          "label": "Schleuse Süd"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "D_EXT",
           "label": "Liefer-Tor West"
         },
         {
-          "x": 3,
-          "z": 7,
+          "x": 5,
+          "z": 9,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Nord-Ausgang"
         },
         {
-          "x": 3,
-          "z": 1,
-          "dir": "E",
-          "kind": "D_INT"
+          "x": 10,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT",
+          "label": "Airlock->Flur"
         },
         {
-          "x": 3,
+          "x": 9,
+          "z": 2,
+          "dir": "W",
+          "kind": "D_INT",
+          "label": "Airlock->Umkleide"
+        },
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "W",
+          "kind": "D_INT",
+          "label": "Umkleide->Analytik"
+        },
+        {
+          "x": 5,
           "z": 3,
-          "dir": "E",
-          "kind": "D_INT"
+          "dir": "N",
+          "kind": "D_INT",
+          "label": "Analytik->Flur"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "S",
+          "kind": "D_INT",
+          "label": "Labor->Tresor"
         },
         {
           "x": 4,
-          "z": 4,
-          "dir": "S",
-          "kind": "D_INT"
+          "z": 2,
+          "dir": "W",
+          "kind": "D_INT",
+          "label": "Analytik->Tresor"
         },
         {
           "x": 5,
           "z": 5,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
-          "x": 6,
-          "z": 0,
-          "dir": "W",
-          "kind": "D_INT"
-        },
-        {
-          "x": 8,
-          "z": 1,
           "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 8,
-          "z": 3,
-          "dir": "W",
-          "kind": "D_INT"
-        },
-        {
-          "x": 8,
-          "z": 5,
-          "dir": "W",
-          "kind": "D_INT"
-        },
-        {
-          "x": 6,
-          "z": 7,
-          "dir": "E",
-          "kind": "OPEN"
+          "kind": "D_INT",
+          "label": "Flur->Büro"
         },
         {
           "x": 7,
-          "z": 6,
-          "dir": "N",
-          "kind": "OPEN"
-        },
-        {
-          "x": 11,
-          "z": 3,
+          "z": 8,
           "dir": "E",
-          "kind": "WIN"
+          "kind": "D_INT",
+          "label": "Büro->Treppenhaus"
         },
         {
-          "x": 11,
+          "x": 9,
           "z": 5,
-          "dir": "E",
-          "kind": "WIN"
+          "dir": "N",
+          "kind": "D_INT",
+          "label": "Flur->HEPA"
         },
         {
-          "x": 11,
-          "z": 6,
-          "dir": "E",
-          "kind": "WIN"
+          "x": 8,
+          "z": 7,
+          "dir": "N",
+          "kind": "D_INT",
+          "label": "HEPA->Treppenhaus"
         },
         {
-          "x": 1,
+          "x": 0,
           "z": 0,
           "dir": "S",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 2,
           "z": 0,
           "dir": "S",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
-          "x": 7,
+          "x": 4,
           "z": 0,
           "dir": "S",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 8,
           "z": 0,
           "dir": "S",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 10,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 0,
-          "z": 1,
+          "z": 2,
           "dir": "W",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 12,
+          "z": 2,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 13,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN_SHOP",
+          "label": "Fenster"
         },
         {
           "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 13,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN_SHOP",
+          "label": "Fenster"
+        },
+        {
+          "x": 13,
           "z": 5,
-          "dir": "W",
-          "kind": "WIN"
+          "dir": "E",
+          "kind": "WIN_SHOP",
+          "label": "Fenster"
         },
         {
           "x": 0,
           "z": 6,
           "dir": "W",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
-          "x": 4,
+          "x": 1,
           "z": 7,
           "dir": "N",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
-          "x": 5,
+          "x": 13,
           "z": 7,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 9,
-          "z": 0,
           "dir": "E",
-          "kind": "WIN_BOARDED"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 3,
+          "z": 9,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 3,
+          "z": 9,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 7,
+          "z": 9,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 13,
+          "z": 9,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 13,
+          "z": 9,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
         }
       ],
       "anchors": [
@@ -501,16 +680,16 @@
         },
         {
           "x": 1,
-          "z": 5,
+          "z": 6,
           "kind": "LOOT_MED",
-          "label": "Reagenzien-Bank"
+          "label": "BSL-Reagenzienbank"
         }
       ]
     },
     {
       "floorIndex": 1,
       "code": "F1",
-      "label": "1.OG (Analytik-Labor, Server & Archiv)",
+      "label": "OG (Analytik, Bio-Server & HEPA-Technik)",
       "tiles": [
         [
           "F",
@@ -523,6 +702,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "0",
           "0",
           "0"
         ],
@@ -537,6 +718,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "0",
           "0",
           "0"
         ],
@@ -552,18 +735,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -580,6 +751,24 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -594,9 +783,29 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -613,6 +822,23 @@
         [
           "0",
           "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "0",
           "F",
           "F",
           "F",
@@ -622,86 +848,83 @@
           "STAIR_VOID",
           "STAIR_VOID",
           "STAIR_VOID",
-          "STAIR_TOP"
+          "STAIR_TOP",
+          "F"
         ]
       ],
       "roomGrid": [
         [
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "office_archive",
-          "office_archive",
-          "office_archive",
-          "office_archive",
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "",
           "",
           ""
         ],
         [
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "office_archive",
-          "office_archive",
-          "office_archive",
-          "office_archive",
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "",
           "",
           ""
         ],
         [
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "office_archive",
-          "office_archive",
-          "office_archive",
-          "office_archive",
-          "electrical_room",
-          "electrical_room"
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "corridor",
+          "corridor",
+          "corridor"
         ],
         [
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "office_archive",
-          "office_archive",
-          "office_archive",
-          "office_archive",
-          "electrical_room",
-          "electrical_room"
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "server_room",
+          "corridor",
+          "corridor",
+          "corridor"
         ],
         [
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
-          "analytics_lab",
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
+          "serum_lab",
           "corridor",
           "corridor",
-          "corridor",
-          "corridor",
-          "electrical_room",
-          "electrical_room"
-        ],
-        [
-          "server_room",
-          "server_room",
-          "server_room",
-          "server_room",
-          "server_room",
           "corridor",
           "corridor",
           "corridor",
@@ -711,11 +934,13 @@
           "corridor"
         ],
         [
-          "server_room",
-          "server_room",
-          "server_room",
-          "server_room",
-          "server_room",
+          "analytics_lab",
+          "analytics_lab",
+          "analytics_lab",
+          "analytics_lab",
+          "analytics_lab",
+          "corridor",
+          "corridor",
           "corridor",
           "corridor",
           "corridor",
@@ -725,164 +950,315 @@
           "corridor"
         ],
         [
+          "analytics_lab",
+          "analytics_lab",
+          "analytics_lab",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
+        ],
+        [
+          "analytics_lab",
+          "analytics_lab",
+          "analytics_lab",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "electrical_room"
+        ],
+        [
           "",
           "",
-          "server_room",
-          "server_room",
-          "server_room",
-          "corridor",
-          "corridor",
-          "corridor",
+          "",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell"
+        ],
+        [
           "",
           "",
           "",
-          "corridor"
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "stairwell",
+          "",
+          "",
+          "",
+          "stairwell",
+          "stairwell"
         ]
       ],
       "openings": [
         {
-          "x": 7,
-          "z": 7,
-          "dir": "E",
-          "kind": "RAILING"
-        },
-        {
-          "x": 8,
-          "z": 6,
-          "dir": "N",
-          "kind": "RAILING"
+          "x": 12,
+          "z": 8,
+          "dir": "S",
+          "kind": "D_INT",
+          "label": "Treppe->HEPA"
         },
         {
           "x": 9,
           "z": 6,
-          "dir": "N",
-          "kind": "RAILING"
+          "dir": "S",
+          "kind": "D_INT",
+          "label": "HEPA->Flur"
         },
         {
-          "x": 10,
-          "z": 6,
-          "dir": "N",
-          "kind": "RAILING"
+          "x": 8,
+          "z": 8,
+          "dir": "W",
+          "kind": "D_INT",
+          "label": "Treppe->Büro"
         },
         {
           "x": 5,
-          "z": 4,
+          "z": 5,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "label": "Flur->Büro"
         },
         {
           "x": 7,
-          "z": 3,
-          "dir": "N",
-          "kind": "D_INT"
+          "z": 4,
+          "dir": "S",
+          "kind": "D_INT",
+          "label": "Flur->Server"
         },
         {
-          "x": 10,
+          "x": 5,
+          "z": 2,
+          "dir": "W",
+          "kind": "D_INT",
+          "label": "Server->Labor"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT",
+          "label": "Labor->Flur"
+        },
+        {
+          "x": 2,
           "z": 4,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "label": "Labor->Analytik"
         },
         {
           "x": 4,
           "z": 5,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "label": "Analytik->Flur"
         },
         {
-          "x": 1,
+          "x": 9,
+          "z": 8,
+          "dir": "N",
+          "kind": "RAILING",
+          "label": "Galerie-Geländer"
+        },
+        {
+          "x": 10,
+          "z": 8,
+          "dir": "N",
+          "kind": "RAILING",
+          "label": "Galerie-Geländer"
+        },
+        {
+          "x": 11,
+          "z": 8,
+          "dir": "N",
+          "kind": "RAILING",
+          "label": "Galerie-Geländer"
+        },
+        {
+          "x": 8,
+          "z": 9,
+          "dir": "E",
+          "kind": "RAILING",
+          "label": "Galerie-Geländer"
+        },
+        {
+          "x": 0,
           "z": 0,
           "dir": "S",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 2,
           "z": 0,
           "dir": "S",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 4,
           "z": 0,
           "dir": "S",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
-          "x": 7,
+          "x": 6,
           "z": 0,
           "dir": "S",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 8,
           "z": 0,
           "dir": "S",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
-          "x": 0,
-          "z": 1,
-          "dir": "W",
-          "kind": "WIN"
+          "x": 10,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 10,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 0,
           "z": 2,
           "dir": "W",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 12,
+          "z": 2,
+          "dir": "S",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 13,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "dir": "W",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 13,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 0,
-          "z": 5,
-          "dir": "W",
-          "kind": "WIN"
-        },
-        {
-          "x": 11,
-          "z": 3,
-          "dir": "E",
-          "kind": "WIN"
-        },
-        {
-          "x": 11,
-          "z": 5,
-          "dir": "E",
-          "kind": "WIN"
-        },
-        {
-          "x": 11,
           "z": 6,
-          "dir": "E",
-          "kind": "WIN"
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
-          "x": 2,
+          "x": 1,
           "z": 7,
           "dir": "N",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 13,
+          "z": 7,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 3,
-          "z": 7,
+          "z": 9,
           "dir": "N",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 3,
+          "z": 9,
+          "dir": "W",
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
           "x": 5,
-          "z": 7,
+          "z": 9,
           "dir": "N",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
         },
         {
-          "x": 6,
-          "z": 7,
+          "x": 7,
+          "z": 9,
           "dir": "N",
-          "kind": "WIN"
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 13,
+          "z": 9,
+          "dir": "N",
+          "kind": "WIN",
+          "label": "Fenster"
+        },
+        {
+          "x": 13,
+          "z": 9,
+          "dir": "E",
+          "kind": "WIN",
+          "label": "Fenster"
         }
       ],
       "anchors": [
@@ -896,7 +1272,7 @@
           "x": 8,
           "z": 1,
           "kind": "LOOT_SUPPLY",
-          "label": "Labor-Archiv"
+          "label": "Bio-Server-Archiv"
         }
       ]
     }
@@ -910,38 +1286,26 @@
         "floorIndex": 0,
         "rooms": [
           "serum_lab",
-          "serum_vault"
+          "serum_vault",
+          "analytics_lab",
+          "corridor"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.45,
+        "runnerWeight": 0.55
+      },
+      {
+        "zoneId": "f1_lab",
+        "floorIndex": 1,
+        "rooms": [
+          "serum_lab",
+          "server_room",
+          "office_archive",
+          "corridor"
         ],
         "minCount": 2,
         "maxCount": 3,
-        "walkerWeight": 0.45,
-        "runnerWeight": 0.55
-      },
-      {
-        "zoneId": "f0_entry",
-        "floorIndex": 0,
-        "rooms": [
-          "cleanroom_airlock",
-          "corridor",
-          "locker_washroom",
-          "office_archive"
-        ],
-        "minCount": 1,
-        "maxCount": 2,
-        "walkerWeight": 0.45,
-        "runnerWeight": 0.55
-      },
-      {
-        "zoneId": "f1_upper",
-        "floorIndex": 1,
-        "rooms": [
-          "analytics_lab",
-          "office_archive",
-          "server_room",
-          "corridor"
-        ],
-        "minCount": 1,
-        "maxCount": 2,
         "walkerWeight": 0.45,
         "runnerWeight": 0.55
       }
@@ -954,27 +1318,39 @@
       "toFloor": 1,
       "runCells": [
         [
-          8,
-          7
-        ],
-        [
           9,
-          7
+          9
         ],
         [
           10,
-          7
+          9
+        ],
+        [
+          11,
+          9
         ]
       ],
       "bottomEntryCell": [
-        7,
-        7
+        8,
+        9
       ],
       "topLandingCell": [
-        11,
-        7
+        12,
+        9
       ],
       "direction": "E"
+    }
+  ],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S06/POI_V6_Prop_S06_DekonShowerArch.fbx",
+      "room": "cleanroom_airlock",
+      "x": 11.5,
+      "z": 2.5,
+      "floor": 0,
+      "rotY": 90,
+      "collider": true,
+      "label": "DekonShowerArch_Ost"
     }
   ]
 }

@@ -4,9 +4,9 @@
   "displayName": "Große Rangier- & Verladehalle",
   "sectorId": "sector_05_bahnhof",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 13,
-  "gridDepth": 8,
+  "floorHeightMeters": 4.4,
+  "gridWidth": 15,
+  "gridDepth": 9,
   "worldPlacement": {
     "centerX": 474.0,
     "baseY": 10.1,
@@ -16,18 +16,18 @@
     "frontStreetLabel": "Güter-Ladestraße (Westen)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_CorrugatedMetal",
-    "upperExteriorMaterial": "Mat_CorrugatedMetal",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S05_WeatheredRailSteel",
+    "upperExteriorMaterial": "Mat_POI_S05_WeatheredRailSteel_Dark",
+    "interiorWallMaterial": "Mat_POI_S05_WeatheredRailSteel_Light",
+    "floorMaterial": "Mat_POI_S05_DepotPitConcrete",
     "roofStyle": "industrial_flat",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "roofMaterial": "Mat_POI_S05_RailRoofSlateMetal",
+    "windowFrameMaterial": "Mat_POI_S05_MetalDark",
     "facadeAccents": {
       "gutters": true,
       "downspouts": true
     },
-    "heroLandmark": "Bahnhof_CranesAndBay"
+    "heroLandmark": null
   },
   "rooms": {
     "stairwell": {
@@ -110,6 +110,25 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -125,9 +144,13 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -155,9 +178,13 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "STAIR_RUN_2"
         ],
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -185,6 +212,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "SOLID"
         ],
         [
@@ -200,6 +229,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -211,9 +242,11 @@
           "F",
           "F",
           "F",
+          "F",
           "0",
           "0",
           "0",
+          "F",
           "F",
           "F"
         ]
@@ -229,6 +262,8 @@
           "tool_cage",
           "tool_cage",
           "rail_loading_hall",
+          "rail_loading_hall",
+          "workshop_bay",
           "workshop_bay",
           "workshop_bay",
           "workshop_bay",
@@ -244,6 +279,25 @@
           "tool_cage",
           "tool_cage",
           "rail_loading_hall",
+          "rail_loading_hall",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay"
+        ],
+        [
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "workshop_bay",
           "workshop_bay",
           "workshop_bay",
           "workshop_bay",
@@ -259,27 +313,16 @@
           "rail_loading_hall",
           "rail_loading_hall",
           "rail_loading_hall",
+          "rail_loading_hall",
           "workshop_bay",
-          "workshop_bay",
-          "workshop_bay",
-          "stairwell"
-        ],
-        [
-          "rail_loading_hall",
-          "rail_loading_hall",
-          "rail_loading_hall",
-          "rail_loading_hall",
-          "rail_loading_hall",
-          "rail_loading_hall",
-          "rail_loading_hall",
-          "rail_loading_hall",
-          "rail_loading_hall",
           "workshop_bay",
           "workshop_bay",
           "workshop_bay",
           "stairwell"
         ],
         [
+          "rail_loading_hall",
+          "rail_loading_hall",
           "rail_loading_hall",
           "rail_loading_hall",
           "rail_loading_hall",
@@ -302,6 +345,25 @@
           "rail_loading_hall",
           "rail_loading_hall",
           "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "rail_loading_hall",
+          "stairwell"
+        ],
+        [
+          "freight_bay",
+          "freight_bay",
+          "freight_bay",
+          "freight_bay",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
           "rail_loading_hall",
           "rail_loading_hall",
           "rail_loading_hall",
@@ -318,6 +380,8 @@
           "storage_alcove",
           "storage_alcove",
           "storage_alcove",
+          "storage_alcove",
+          "rail_loading_hall",
           "rail_loading_hall",
           "rail_loading_hall",
           "rail_loading_hall",
@@ -333,9 +397,11 @@
           "storage_alcove",
           "storage_alcove",
           "storage_alcove",
+          "storage_alcove",
           "",
           "",
           "",
+          "rail_loading_hall",
           "rail_loading_hall",
           "rail_loading_hall"
         ]
@@ -356,15 +422,15 @@
           "label": "Laderampe Süd"
         },
         {
-          "x": 9,
-          "z": 6,
+          "x": 10,
+          "z": 7,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Laderampe Nord"
         },
         {
-          "x": 12,
-          "z": 6,
+          "x": 14,
+          "z": 7,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Tor Ost"
@@ -389,42 +455,42 @@
         },
         {
           "x": 1,
-          "z": 7,
+          "z": 8,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 3,
-          "z": 7,
+          "z": 8,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 6,
-          "z": 7,
+          "z": 8,
           "dir": "N",
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 11,
-          "z": 7,
+          "x": 13,
+          "z": 8,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 12,
-          "z": 7,
+          "x": 14,
+          "z": 8,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 12,
+          "x": 14,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 10,
+          "x": 11,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
@@ -460,7 +526,7 @@
           "kind": "D_INT"
         },
         {
-          "x": 5,
+          "x": 6,
           "z": 5,
           "dir": "N",
           "kind": "D_INT"
@@ -472,39 +538,39 @@
           "kind": "D_INT"
         },
         {
-          "x": 8,
+          "x": 9,
           "z": 2,
           "dir": "E",
           "kind": "OPEN"
         },
         {
-          "x": 8,
+          "x": 9,
           "z": 3,
           "dir": "E",
           "kind": "OPEN"
         },
         {
-          "x": 10,
+          "x": 11,
           "z": 3,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 11,
+          "x": 14,
           "z": 1,
-          "dir": "E",
+          "dir": "N",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
           "x": 1,
-          "z": 7,
+          "z": 8,
           "kind": "LOOT_SUPPLY",
           "label": "Fracht-Palette"
         },
         {
-          "x": 9,
+          "x": 10,
           "z": 0,
           "kind": "LOOT_TECH",
           "label": "Werkbank-Kiste"
@@ -529,19 +595,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -559,6 +612,59 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "F",
+          "F",
+          "F",
+          "F",
           "STAIR_VOID"
         ],
         [
@@ -574,24 +680,13 @@
           "F",
           "F",
           "F",
-          "STAIR_VOID"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "STAIR_VOID"
         ],
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -619,6 +714,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -630,9 +727,11 @@
           "F",
           "F",
           "F",
+          "F",
           "0",
           "0",
           "0",
+          "F",
           "F",
           "F"
         ]
@@ -648,21 +747,8 @@
           "crane_gallery",
           "crane_gallery",
           "crane_gallery",
+          "crane_gallery",
           "break_room",
-          "break_room",
-          "break_room",
-          "break_room"
-        ],
-        [
-          "crane_gallery",
-          "crane_gallery",
-          "crane_gallery",
-          "crane_gallery",
-          "crane_gallery",
-          "crane_gallery",
-          "crane_gallery",
-          "crane_gallery",
-          "crane_gallery",
           "break_room",
           "break_room",
           "break_room",
@@ -678,10 +764,12 @@
           "crane_gallery",
           "crane_gallery",
           "crane_gallery",
+          "crane_gallery",
           "break_room",
           "break_room",
           "break_room",
-          ""
+          "break_room",
+          "break_room"
         ],
         [
           "crane_gallery",
@@ -694,6 +782,25 @@
           "crane_gallery",
           "crane_gallery",
           "crane_gallery",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room"
+        ],
+        [
+          "crane_gallery",
+          "crane_gallery",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "crane_gallery",
+          "crane_gallery",
           "crane_gallery",
           "crane_gallery",
           ""
@@ -701,12 +808,14 @@
         [
           "crane_gallery",
           "crane_gallery",
-          "crane_gallery",
-          "crane_gallery",
-          "crane_gallery",
-          "crane_gallery",
-          "crane_gallery",
-          "crane_gallery",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
           "crane_gallery",
           "crane_gallery",
           "crane_gallery",
@@ -722,9 +831,28 @@
           "radio_room",
           "radio_room",
           "radio_room",
+          "radio_room",
           "storage_alcove",
           "storage_alcove",
           "storage_alcove",
+          "crane_gallery",
+          "crane_gallery",
+          ""
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "radio_room",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove",
+          "crane_gallery",
           "crane_gallery",
           "crane_gallery"
         ],
@@ -737,9 +865,11 @@
           "radio_room",
           "radio_room",
           "radio_room",
+          "radio_room",
           "storage_alcove",
           "storage_alcove",
           "storage_alcove",
+          "crane_gallery",
           "crane_gallery",
           "crane_gallery"
         ],
@@ -752,9 +882,11 @@
           "radio_room",
           "radio_room",
           "radio_room",
+          "radio_room",
           "",
           "",
           "",
+          "crane_gallery",
           "crane_gallery",
           "crane_gallery"
         ]
@@ -797,79 +929,67 @@
           "kind": "WIN_SHOP"
         },
         {
-          "x": 6,
-          "z": 0,
-          "dir": "S",
-          "kind": "WIN"
-        },
-        {
           "x": 7,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 10,
+          "x": 11,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 12,
-          "z": 0,
+          "x": 14,
+          "z": 1,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 12,
-          "z": 6,
+          "x": 14,
+          "z": 7,
           "dir": "E",
           "kind": "WIN_SHOP"
         },
         {
-          "x": 12,
-          "z": 7,
+          "x": 13,
+          "z": 8,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 9,
-          "z": 6,
+          "x": 7,
+          "z": 8,
           "dir": "N",
-          "kind": "WIN_BOARDED"
+          "kind": "WIN_SHOP"
         },
         {
           "x": 6,
-          "z": 7,
-          "dir": "N",
-          "kind": "WIN_SHOP"
-        },
-        {
-          "x": 5,
-          "z": 7,
+          "z": 8,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 2,
-          "z": 7,
+          "z": 8,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 0,
-          "z": 6,
+          "z": 7,
           "dir": "W",
           "kind": "WIN"
         },
         {
-          "x": 10,
+          "x": 12,
           "z": 2,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 2,
+          "x": 1,
           "z": 4,
           "dir": "N",
           "kind": "D_INT"
@@ -881,52 +1001,172 @@
           "kind": "D_INT"
         },
         {
-          "x": 6,
-          "z": 4,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 7,
-          "z": 5,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
-          "x": 9,
-          "z": 4,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
           "x": 10,
-          "z": 5,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 8,
+          "z": 6,
           "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 11,
+          "z": 6,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 13,
           "z": 3,
           "dir": "E",
           "kind": "RAILING"
         },
         {
-          "x": 11,
+          "x": 13,
           "z": 4,
           "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 13,
+          "z": 5,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 10,
+          "z": 3,
+          "dir": "W",
+          "kind": "RAILING"
+        },
+        {
+          "x": 10,
+          "z": 4,
+          "dir": "W",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 7,
+          "z": 2,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 9,
+          "z": 2,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 9,
+          "z": 5,
+          "dir": "S",
           "kind": "RAILING"
         }
       ],
       "anchors": [
         {
           "x": 1,
-          "z": 7,
+          "z": 8,
           "kind": "LOOT_TECH",
           "label": "Aufsichts-Akte"
         },
         {
           "x": 6,
-          "z": 7,
+          "z": 8,
           "kind": "LOOT_TECH",
           "label": "Kran-Elektronik"
         }
@@ -986,27 +1226,53 @@
       "toFloor": 1,
       "runCells": [
         [
-          12,
-          2
-        ],
-        [
-          12,
+          14,
           3
         ],
         [
-          12,
+          14,
           4
+        ],
+        [
+          14,
+          5
         ]
       ],
       "bottomEntryCell": [
-        12,
-        1
+        14,
+        2
       ],
       "topLandingCell": [
-        12,
-        5
+        14,
+        6
       ],
       "direction": "N"
+    }
+  ],
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_S05_rangierhalle.fbx",
+  "v6SectorCode": "S05",
+  "v6RoofType": "flat",
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_LocoPitJack.fbx",
+      "room": "rail_loading_hall",
+      "x": 5.5,
+      "z": 3.5,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "PitJack_Halle"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_AmmoCrateRack.fbx",
+      "room": "workshop_bay",
+      "x": 12.0,
+      "z": 1.5,
+      "floor": 0,
+      "rotY": 90,
+      "collider": true,
+      "label": "CrateRack_Werkstatt"
     }
   ]
 }

@@ -38,7 +38,7 @@
     },
     "archetypeId": { "type": ["string", "null"] },
     "gridCellSizeMeters": { "type": "number", "minimum": 1.8, "maximum": 3.0 },
-    "floorHeightMeters": { "type": "number", "minimum": 2.8, "maximum": 5.0 },
+    "floorHeightMeters": { "type": "number", "minimum": 2.8, "maximum": 8.0 },
     "gridWidth": { "type": "integer", "minimum": 2, "maximum": 30 },
     "gridDepth": { "type": "integer", "minimum": 2, "maximum": 30 },
     "worldPlacement": {
@@ -143,6 +143,30 @@
         "buildingMaxEnemies": { "type": "integer", "minimum": 0 },
         "spawnChance": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
         "zones": { "type": "array" }
+      }
+    },
+    "architecturePipeline": {
+      "type": "string",
+      "enum": ["modular_v4", "poi_v6"]
+    },
+    "v6MeshAsset": { "type": ["string", "null"] },
+    "v6SectorCode": { "type": ["string", "null"] },
+    "v6RoofType": { "type": ["string", "null"] },
+    "v6HeroProps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["asset", "x", "z", "floor"],
+        "properties": {
+          "asset": { "type": "string" },
+          "room": { "type": "string" },
+          "x": { "type": "number" },
+          "z": { "type": "number" },
+          "floor": { "type": "integer", "minimum": 0 },
+          "rotY": { "type": "number" },
+          "collider": { "type": "boolean" },
+          "label": { "type": "string" }
+        }
       }
     }
   }

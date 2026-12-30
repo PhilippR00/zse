@@ -3,10 +3,14 @@
   "buildingId": "building_trafo_nordost",
   "displayName": "Trafo- & Lagerhaus Nordost",
   "sectorId": "sector_01_lindenstrasse",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S01/POI_V6_S01_trafo_nordost.fbx",
+  "v6SectorCode": "S01",
+  "v6RoofType": "shed",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 5,
-  "gridDepth": 4,
+  "floorHeightMeters": 5.2,
+  "gridWidth": 6,
+  "gridDepth": 5,
   "worldPlacement": {
     "centerX": 408.0,
     "baseY": 11.45,
@@ -16,13 +20,13 @@
     "frontStreetLabel": "Industriering Nordost"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Clinker_DarkBrown",
-    "upperExteriorMaterial": "Mat_Clinker_DarkBrown",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "groundExteriorMaterial": "Mat_POI_S01_TownClinker_Dark",
+    "upperExteriorMaterial": "Mat_POI_S01_TownClinker_Dark",
+    "interiorWallMaterial": "Mat_POI_S01_ConcreteFortified",
+    "floorMaterial": "Mat_POI_S01_WorkshopEpoxy_Slate",
     "roofStyle": "industrial_shed",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "roofMaterial": "Mat_POI_S01_StandingSeamRoof",
+    "windowFrameMaterial": "Mat_POI_S01_MetalDark",
     "facadeAccents": {
       "gutters": true,
       "downspouts": true
@@ -53,19 +57,13 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Traforaum, Schaltwarte & Batterie-Raum)",
+      "label": "EG (Stadtwerke-Umspannhalle, Schaltwarte & Batterien)",
       "tiles": [
         [
           "F",
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
           "F",
           "F"
         ],
@@ -74,9 +72,27 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
           "F",
           "F",
           "F",
@@ -88,6 +104,7 @@
         [
           "hv_transformer",
           "hv_transformer",
+          "hv_transformer",
           "battery_tools",
           "battery_tools",
           "battery_tools"
@@ -95,11 +112,13 @@
         [
           "hv_transformer",
           "hv_transformer",
+          "hv_transformer",
           "battery_tools",
           "battery_tools",
           "battery_tools"
         ],
         [
+          "hv_transformer",
           "hv_transformer",
           "hv_transformer",
           "switchgear_room",
@@ -107,6 +126,15 @@
           "switchgear_room"
         ],
         [
+          "hv_transformer",
+          "hv_transformer",
+          "hv_transformer",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room"
+        ],
+        [
+          "hv_transformer",
           "hv_transformer",
           "hv_transformer",
           "switchgear_room",
@@ -116,14 +144,14 @@
       ],
       "openings": [
         {
-          "x": 4,
-          "z": 3,
+          "x": 5,
+          "z": 4,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Warten-Tür Ost"
         },
         {
-          "x": 2,
+          "x": 3,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
@@ -131,7 +159,7 @@
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Tor Trafo Nord"
@@ -143,14 +171,14 @@
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 3,
-          "z": 3,
+          "x": 4,
+          "z": 4,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 4,
-          "z": 0,
+          "x": 5,
+          "z": 1,
           "dir": "E",
           "kind": "WIN"
         },
@@ -161,19 +189,19 @@
           "kind": "WIN"
         },
         {
-          "x": 1,
-          "z": 2,
+          "x": 2,
+          "z": 3,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 3,
+          "x": 4,
           "z": 1,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 1,
+          "x": 2,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
@@ -187,7 +215,7 @@
           "label": "Schaltschrank-Teile"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 0,
           "kind": "LOOT_TECH",
           "label": "Akku-Regal"
@@ -214,5 +242,17 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S01/POI_V6_Prop_S01_TransformerUnit.fbx",
+      "room": "hv_transformer",
+      "x": 1.0,
+      "z": 2.0,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "TransformerUnit_HV1"
+    }
+  ]
 }

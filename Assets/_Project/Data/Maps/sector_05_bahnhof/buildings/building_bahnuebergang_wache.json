@@ -4,9 +4,9 @@
   "displayName": "Bahnübergang-Wachposten Süd",
   "sectorId": "sector_05_bahnhof",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 6,
-  "gridDepth": 4,
+  "floorHeightMeters": 4.0,
+  "gridWidth": 7,
+  "gridDepth": 5,
   "worldPlacement": {
     "centerX": 184.0,
     "baseY": 11.55,
@@ -16,16 +16,17 @@
     "frontStreetLabel": "Bahnübergang Süd (Norden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
-    "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "groundExteriorMaterial": "Mat_POI_S05_SootRailClinker",
+    "upperExteriorMaterial": "Mat_POI_S05_RailRoofSlateMetal",
+    "interiorWallMaterial": "Mat_POI_S05_StationPlasterWall",
+    "floorMaterial": "Mat_POI_S05_DepotPitConcrete",
+    "roofStyle": "gable_slate",
+    "roofMaterial": "Mat_POI_S05_RailRoofSlateMetal",
+    "windowFrameMaterial": "Mat_POI_S05_FrameWood",
     "facadeAccents": {
       "downspouts": true,
-      "beltCornice": true
+      "beltCornice": true,
+      "chimney": true
     },
     "heroLandmark": null
   },
@@ -61,6 +62,16 @@
           "F",
           "F",
           "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -69,9 +80,11 @@
           "F",
           "F",
           "F",
+          "F",
           "F"
         ],
         [
+          "F",
           "F",
           "F",
           "F",
@@ -81,6 +94,7 @@
         ],
         [
           "0",
+          "F",
           "F",
           "F",
           "F",
@@ -95,12 +109,14 @@
           "guard_room",
           "storage_alcove",
           "storage_alcove",
+          "storage_alcove",
           "storage_alcove"
         ],
         [
           "guard_room",
           "guard_room",
           "guard_room",
+          "storage_alcove",
           "storage_alcove",
           "storage_alcove",
           "storage_alcove"
@@ -110,6 +126,16 @@
           "guard_room",
           "guard_room",
           "guard_airlock",
+          "storage_alcove",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "guard_airlock",
+          "storage_alcove",
           "storage_alcove",
           "storage_alcove"
         ],
@@ -119,19 +145,20 @@
           "guard_airlock",
           "guard_airlock",
           "storage_alcove",
+          "storage_alcove",
           "storage_alcove"
         ]
       ],
       "openings": [
         {
           "x": 2,
-          "z": 3,
+          "z": 4,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Schranken-Tür Nord"
         },
         {
-          "x": 5,
+          "x": 6,
           "z": 2,
           "dir": "E",
           "kind": "D_EXT",
@@ -150,20 +177,20 @@
           "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 5,
           "z": 0,
           "dir": "S",
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 4,
-          "z": 3,
+          "x": 5,
+          "z": 4,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 1,
-          "z": 2,
+          "z": 3,
           "dir": "N",
           "kind": "D_INT"
         },
@@ -188,7 +215,7 @@
           "label": "Schranken-Pult"
         },
         {
-          "x": 5,
+          "x": 6,
           "z": 0,
           "kind": "LOOT_SUPPLY",
           "label": "Munition & Proviant"
@@ -215,5 +242,21 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_S05_bahnuebergang_wache.fbx",
+  "v6SectorCode": "S05",
+  "v6RoofType": "gable",
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_SignalLeverDesk.fbx",
+      "room": "guard_room",
+      "x": 1.6,
+      "z": 2.2,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "SchrankenPult"
+    }
+  ]
 }

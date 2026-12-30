@@ -3,10 +3,14 @@
   "buildingId": "building_markt_apotheke",
   "displayName": "Markt-Apotheke & Drogerie",
   "sectorId": "sector_02_altstadt",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S02/POI_V6_S02_markt_apotheke.fbx",
+  "v6SectorCode": "S02",
+  "v6RoofType": "gable",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
+  "floorHeightMeters": 3.8,
   "gridWidth": 8,
-  "gridDepth": 6,
+  "gridDepth": 7,
   "worldPlacement": {
     "centerX": 262.0,
     "baseY": 10.65,
@@ -16,21 +20,19 @@
     "frontStreetLabel": "Marktstraße"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "upperExteriorMaterial": "Mat_HalfTimber_Altstadt",
-    "interiorWallMaterial": "Mat_Interior_WallWarm",
-    "floorMaterial": "Mat_Interior_WoodFloor",
-    "roofStyle": "gable_terracotta",
-    "roofMaterial": "Mat_RoofTiles_Terracotta",
-    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "groundExteriorMaterial": "Mat_POI_S02_BaroqueSandstone_Warm",
+    "upperExteriorMaterial": "Mat_POI_S02_PatricianHalfTimber",
+    "interiorWallMaterial": "Mat_POI_S02_HistoricPlasterVault",
+    "floorMaterial": "Mat_POI_S02_HistoricTerrazzo_Cream",
+    "roofStyle": "gable_slate",
+    "roofMaterial": "Mat_POI_S02_AltstadtSlateHang",
+    "windowFrameMaterial": "Mat_POI_S02_FrameWood",
     "facadeAccents": {
       "beltCornice": true,
       "dormers": true,
-      "gutters": true,
-      "downspouts": true,
-      "shutters": true
+      "downspouts": true
     },
-    "heroLandmark": "MarktApotheke_HistoricSign"
+    "heroLandmark": null
   },
   "rooms": {
     "stairwell": {
@@ -98,7 +100,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Apotheke, Rezeptur & Tresor)",
+      "label": "EG (Offizin & Apotheker-Labor)",
       "tiles": [
         [
           "F",
@@ -106,9 +108,19 @@
           "STAIR_RUN_2",
           "STAIR_RUN_3",
           "SOLID",
-          "F",
+          "0",
           "0",
           "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
         ],
         [
           "F",
@@ -168,7 +180,7 @@
           "stairwell",
           "stairwell",
           "",
-          "apothecary_vault",
+          "",
           "",
           ""
         ],
@@ -221,64 +233,80 @@
           "apothecary_lab",
           "apothecary_lab",
           "apothecary_lab"
+        ],
+        [
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "apothecary_lab",
+          "apothecary_lab",
+          "apothecary_lab"
         ]
       ],
       "openings": [
         {
           "x": 2,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Haupteingang"
+          "label": "Markt-Portal"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Eck-Eingang"
+          "label": "West-Eingang"
         },
         {
           "x": 7,
-          "z": 4,
+          "z": 5,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Liefer-Tür"
+          "label": "Labor-Ausgang"
         },
         {
           "x": 0,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Hintertür"
+          "label": "Hinterhof"
         },
         {
           "x": 0,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 1,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 3,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 4,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN_SHOP"
         },
         {
           "x": 0,
-          "z": 5,
+          "z": 6,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 4,
           "dir": "W",
           "kind": "WIN_SHOP"
         },
@@ -290,13 +318,19 @@
         },
         {
           "x": 6,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 7,
           "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 2,
           "dir": "E",
           "kind": "WIN"
         },
@@ -320,7 +354,13 @@
         },
         {
           "x": 4,
-          "z": 4,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
           "dir": "E",
           "kind": "D_INT"
         },
@@ -328,12 +368,6 @@
           "x": 6,
           "z": 2,
           "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 4,
-          "z": 1,
-          "dir": "E",
           "kind": "D_INT"
         }
       ],
@@ -346,13 +380,13 @@
         },
         {
           "x": 1,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_MED",
           "label": "Offizin-Medizin"
         },
         {
           "x": 7,
-          "z": 5,
+          "z": 6,
           "kind": "LOOT_TECH",
           "label": "Labor-Analyse"
         }
@@ -361,7 +395,7 @@
     {
       "floorIndex": 1,
       "code": "F1",
-      "label": "OG (Apotheker-Wohnung)",
+      "label": "OG (Patrizier-Wohnung)",
       "tiles": [
         [
           "F",
@@ -369,9 +403,19 @@
           "STAIR_VOID",
           "STAIR_VOID",
           "STAIR_TOP",
-          "F",
+          "0",
           "0",
           "0"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
         ],
         [
           "F",
@@ -431,7 +475,7 @@
           "",
           "",
           "corridor",
-          "corridor",
+          "",
           "",
           ""
         ],
@@ -441,6 +485,16 @@
           "corridor",
           "corridor",
           "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "apartment_living",
+          "apartment_living",
+          "apartment_living",
+          "apartment_kitchen",
+          "apartment_kitchen",
           "bathroom",
           "bathroom",
           "bathroom"
@@ -489,44 +543,50 @@
       "openings": [
         {
           "x": 0,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 1,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 3,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 6,
-          "z": 5,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 2,
           "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 7,
-          "z": 4,
+          "z": 5,
           "dir": "E",
           "kind": "WIN"
         },
         {
           "x": 7,
-          "z": 1,
-          "dir": "S",
+          "z": 2,
+          "dir": "E",
           "kind": "WIN"
         },
         {
@@ -537,6 +597,12 @@
         },
         {
           "x": 3,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
           "z": 1,
           "dir": "N",
           "kind": "D_INT"
@@ -554,9 +620,9 @@
           "kind": "D_INT"
         },
         {
-          "x": 4,
-          "z": 1,
-          "dir": "E",
+          "x": 6,
+          "z": 3,
+          "dir": "N",
           "kind": "D_INT"
         },
         {
@@ -587,7 +653,7 @@
       "anchors": [
         {
           "x": 0,
-          "z": 5,
+          "z": 6,
           "kind": "LOOT_SUPPLY",
           "label": "Haus-Vorrat"
         }
@@ -657,5 +723,6 @@
       ],
       "direction": "E"
     }
-  ]
+  ],
+  "v6HeroProps": []
 }

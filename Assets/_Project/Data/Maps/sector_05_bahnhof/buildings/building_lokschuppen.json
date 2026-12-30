@@ -4,9 +4,9 @@
   "displayName": "Lokschuppen & Wartungsgrube Süd",
   "sectorId": "sector_05_bahnhof",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 10,
-  "gridDepth": 6,
+  "floorHeightMeters": 6.4,
+  "gridWidth": 12,
+  "gridDepth": 7,
   "worldPlacement": {
     "centerX": 268.0,
     "baseY": 11.55,
@@ -16,19 +16,19 @@
     "frontStreetLabel": "Bahnübergang Süd (Norden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_ClinkerBrick",
-    "upperExteriorMaterial": "Mat_Clinker_DarkBrown",
-    "interiorWallMaterial": "Mat_Interior_WallWarm",
-    "floorMaterial": "Mat_Interior_FloorConcrete",
-    "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "groundExteriorMaterial": "Mat_POI_S05_SootRailClinker",
+    "upperExteriorMaterial": "Mat_POI_S05_SootRailClinker_Dark",
+    "interiorWallMaterial": "Mat_POI_S05_SootRailClinker_Light",
+    "floorMaterial": "Mat_POI_S05_DepotPitConcrete",
+    "roofStyle": "industrial_shed",
+    "roofMaterial": "Mat_POI_S05_RailRoofSlateMetal",
+    "windowFrameMaterial": "Mat_POI_S05_MetalDark",
     "facadeAccents": {
       "beltCornice": true,
       "gutters": true,
       "downspouts": true
     },
-    "heroLandmark": "Lokschuppen_ArchDoors"
+    "heroLandmark": null
   },
   "rooms": {
     "loco_pit_bay": {
@@ -66,16 +66,6 @@
           "F",
           "F",
           "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F"
@@ -83,16 +73,6 @@
         [
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -114,14 +94,60 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
           "F",
           "F",
-          "0",
-          "0",
-          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -138,16 +164,6 @@
           "loco_pit_bay",
           "loco_pit_bay",
           "loco_pit_bay",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts"
-        ],
-        [
-          "loco_pit_bay",
-          "loco_pit_bay",
-          "loco_pit_bay",
-          "loco_pit_bay",
-          "loco_pit_bay",
           "loco_pit_bay",
           "loco_pit_bay",
           "workshop_parts",
@@ -162,11 +178,43 @@
           "loco_pit_bay",
           "loco_pit_bay",
           "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
           "workshop_parts",
           "workshop_parts",
           "workshop_parts"
         ],
         [
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "loco_pit_bay",
+          "loco_pit_bay",
           "loco_pit_bay",
           "loco_pit_bay",
           "loco_pit_bay",
@@ -186,6 +234,8 @@
           "loco_pit_bay",
           "loco_pit_bay",
           "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
           "tool_cage",
           "tool_cage",
           "tool_cage"
@@ -193,9 +243,11 @@
         [
           "loco_pit_bay",
           "loco_pit_bay",
-          "",
-          "",
-          "",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
+          "loco_pit_bay",
           "loco_pit_bay",
           "loco_pit_bay",
           "tool_cage",
@@ -205,29 +257,36 @@
       ],
       "openings": [
         {
-          "x": 2,
-          "z": 4,
+          "x": 1,
+          "z": 6,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Lok-Tor 1"
         },
         {
           "x": 4,
-          "z": 4,
+          "z": 6,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Lok-Tor 2"
         },
         {
-          "x": 2,
+          "x": 7,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Lok-Tor 3"
+        },
+        {
+          "x": 3,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
           "label": "Rangiertor Süd"
         },
         {
-          "x": 9,
-          "z": 1,
+          "x": 11,
+          "z": 2,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Werkstatttor Ost"
@@ -245,69 +304,63 @@
           "kind": "WIN"
         },
         {
-          "x": 0,
-          "z": 5,
+          "x": 10,
+          "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 11,
           "z": 5,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 8,
-          "z": 5,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 9,
-          "z": 4,
           "dir": "E",
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 4,
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 10,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
           "x": 8,
-          "z": 0,
-          "dir": "S",
-          "kind": "WIN"
-        },
-        {
-          "x": 6,
-          "z": 4,
+          "z": 5,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 6,
+          "x": 8,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 8,
-          "z": 3,
+          "x": 10,
+          "z": 4,
           "dir": "S",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 9,
-          "z": 5,
+          "x": 11,
+          "z": 6,
           "kind": "LOOT_TECH",
           "label": "Spezialwerkzeug"
         },
         {
-          "x": 9,
+          "x": 11,
           "z": 0,
           "kind": "LOOT_SUPPLY",
           "label": "Lok-Ersatzteile"
@@ -350,5 +403,31 @@
       }
     ]
   },
-  "stairs": []
+  "stairs": [],
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_S05_lokschuppen.fbx",
+  "v6SectorCode": "S05",
+  "v6RoofType": "sawtooth",
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_LocoPitJack.fbx",
+      "room": "loco_pit_bay",
+      "x": 2.5,
+      "z": 3.0,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "PitJack_1"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_LocoPitJack.fbx",
+      "room": "loco_pit_bay",
+      "x": 5.5,
+      "z": 3.0,
+      "floor": 0,
+      "rotY": 180,
+      "collider": true,
+      "label": "PitJack_2"
+    }
+  ]
 }

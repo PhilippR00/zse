@@ -16,8 +16,8 @@
         314.0
       ],
       "footprintMeters": [
-        30.0,
-        16.0
+        34.0,
+        20.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 11.25
@@ -28,8 +28,8 @@
         376.0
       ],
       "footprintMeters": [
-        28.0,
-        16.0
+        30.0,
+        18.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 11.25
@@ -52,8 +52,8 @@
         344.0
       ],
       "footprintMeters": [
-        24.0,
-        16.0
+        26.0,
+        18.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 11.65
@@ -76,8 +76,8 @@
         274.0
       ],
       "footprintMeters": [
-        16.0,
-        12.0
+        20.0,
+        14.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 11.25
@@ -88,7 +88,7 @@
         198.0
       ],
       "footprintMeters": [
-        14.0,
+        16.0,
         12.0
       ],
       "rotationY": 0.0,
@@ -100,8 +100,8 @@
         422.0
       ],
       "footprintMeters": [
-        16.0,
-        12.0
+        20.0,
+        14.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 11.25
@@ -112,8 +112,8 @@
         474.0
       ],
       "footprintMeters": [
-        20.0,
-        12.0
+        24.0,
+        16.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 12.85
@@ -124,8 +124,8 @@
         214.0
       ],
       "footprintMeters": [
-        16.0,
-        12.0
+        20.0,
+        14.0
       ],
       "rotationY": 0.0,
       "padElevationMeters": 10.5

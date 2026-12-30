@@ -3,10 +3,14 @@
   "buildingId": "building_klinik_hauptbau",
   "displayName": "St. Elisabeth Hauptbau & Notaufnahme",
   "sectorId": "sector_04_klinik",
+  "architecturePipeline": "poi_v6",
+  "v6MeshAsset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_S04_klinik_hauptbau.fbx",
+  "v6SectorCode": "S04",
+  "v6RoofType": "flat",
   "gridCellSizeMeters": 2.0,
-  "floorHeightMeters": 3.5,
-  "gridWidth": 15,
-  "gridDepth": 8,
+  "floorHeightMeters": 4.0,
+  "gridWidth": 17,
+  "gridDepth": 10,
   "worldPlacement": {
     "centerX": 254.0,
     "baseY": 10.2,
@@ -16,20 +20,17 @@
     "frontStreetLabel": "Notaufnahme-Vorplatz (Süden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
-    "interiorWallMaterial": "Mat_Interior_WallPlaster",
-    "floorMaterial": "Mat_Interior_FloorTile",
+    "groundExteriorMaterial": "Mat_POI_S04_AlucobondFacade",
+    "upperExteriorMaterial": "Mat_POI_S04_AlucobondFacade_Light",
+    "interiorWallMaterial": "Mat_POI_S04_SterileWallPanels",
+    "floorMaterial": "Mat_POI_S04_ClinicLinoleumFloor",
     "roofStyle": "flat_parapet",
-    "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "roofMaterial": "Mat_POI_S04_HospitalRoofMembrane",
+    "windowFrameMaterial": "Mat_POI_S04_FrameAnodized",
     "facadeAccents": {
-      "gutters": true,
-      "downspouts": true,
-      "beltCornice": true,
-      "entranceCanopy": true
+      "downspouts": true
     },
-    "heroLandmark": "Klinik_MainEmergencyCanopy"
+    "heroLandmark": null
   },
   "rooms": {
     "stairwell": {
@@ -152,6 +153,8 @@
           "0",
           "0",
           "0",
+          "0",
+          "0",
           "F",
           "F",
           "F",
@@ -161,38 +164,6 @@
         [
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -224,9 +195,89 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -254,6 +305,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "SOLID",
           "STAIR_RUN_3",
           "STAIR_RUN_2",
@@ -261,6 +314,8 @@
           "F"
         ],
         [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -290,6 +345,8 @@
           "",
           "",
           "",
+          "",
+          "",
           "reception",
           "reception",
           "xray_room",
@@ -307,21 +364,6 @@
           "er_foyer",
           "er_foyer",
           "er_foyer",
-          "reception",
-          "reception",
-          "xray_room",
-          "xray_room",
-          "xray_room"
-        ],
-        [
-          "shock_room",
-          "shock_room",
-          "shock_room",
-          "triage_airlock",
-          "triage_airlock",
-          "er_foyer",
-          "er_foyer",
-          "er_foyer",
           "er_foyer",
           "er_foyer",
           "reception",
@@ -341,6 +383,8 @@
           "er_foyer",
           "er_foyer",
           "er_foyer",
+          "er_foyer",
+          "er_foyer",
           "reception",
           "reception",
           "xray_room",
@@ -348,6 +392,46 @@
           "xray_room"
         ],
         [
+          "shock_room",
+          "shock_room",
+          "shock_room",
+          "triage_airlock",
+          "triage_airlock",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "reception",
+          "reception",
+          "xray_room",
+          "xray_room",
+          "xray_room"
+        ],
+        [
+          "shock_room",
+          "shock_room",
+          "shock_room",
+          "triage_airlock",
+          "triage_airlock",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "er_foyer",
+          "reception",
+          "reception",
+          "xray_room",
+          "xray_room",
+          "xray_room"
+        ],
+        [
+          "corridor",
+          "corridor",
           "corridor",
           "corridor",
           "corridor",
@@ -365,6 +449,27 @@
           "corridor"
         ],
         [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "corridor",
+          "corridor",
           "corridor",
           "corridor",
           "corridor",
@@ -387,6 +492,8 @@
           "stairwell",
           "stairwell",
           "",
+          "clinic_waiting",
+          "clinic_waiting",
           "clinic_waiting",
           "clinic_waiting",
           "clinic_waiting",
@@ -409,6 +516,8 @@
           "clinic_waiting",
           "clinic_waiting",
           "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
           "pharmacy_storage",
           "pharmacy_storage",
           "pharmacy_storage",
@@ -426,21 +535,21 @@
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "D_EXT",
           "label": "West-Ausgang"
         },
         {
-          "x": 14,
-          "z": 4,
+          "x": 16,
+          "z": 5,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Ost-Ausgang"
         },
         {
           "x": 7,
-          "z": 7,
+          "z": 9,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Nord-Zugang"
@@ -458,13 +567,13 @@
           "kind": "WIN_SHOP"
         },
         {
-          "x": 8,
+          "x": 10,
           "z": 1,
           "dir": "S",
           "kind": "WIN_SHOP"
         },
         {
-          "x": 9,
+          "x": 11,
           "z": 1,
           "dir": "S",
           "kind": "WIN_SHOP"
@@ -482,18 +591,18 @@
           "kind": "WIN"
         },
         {
-          "x": 11,
-          "z": 0,
-          "dir": "S",
-          "kind": "WIN"
-        },
-        {
           "x": 13,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
+          "x": 15,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
           "x": 0,
           "z": 1,
           "dir": "W",
@@ -507,55 +616,61 @@
         },
         {
           "x": 0,
-          "z": 6,
+          "z": 8,
           "dir": "W",
           "kind": "WIN"
         },
         {
-          "x": 14,
+          "x": 16,
           "z": 1,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 14,
+          "x": 16,
           "z": 2,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 14,
-          "z": 6,
+          "x": 16,
+          "z": 8,
           "dir": "E",
           "kind": "WIN"
         },
         {
           "x": 2,
-          "z": 7,
+          "z": 9,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 5,
-          "z": 7,
+          "z": 9,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 9,
-          "z": 7,
+          "x": 11,
+          "z": 9,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 12,
-          "z": 7,
+          "x": 14,
+          "z": 9,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 4,
           "z": 2,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 4,
+          "z": 3,
           "dir": "E",
           "kind": "OPEN"
         },
@@ -567,91 +682,109 @@
         },
         {
           "x": 1,
-          "z": 3,
+          "z": 4,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 4,
-          "z": 3,
+          "z": 4,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 6,
-          "z": 3,
+          "z": 4,
           "dir": "N",
           "kind": "OPEN"
         },
         {
           "x": 7,
-          "z": 3,
+          "z": 4,
           "dir": "N",
           "kind": "OPEN"
         },
         {
           "x": 8,
-          "z": 3,
+          "z": 4,
           "dir": "N",
           "kind": "OPEN"
         },
         {
           "x": 9,
-          "z": 2,
-          "dir": "E",
+          "z": 4,
+          "dir": "N",
           "kind": "OPEN"
         },
         {
           "x": 10,
-          "z": 3,
+          "z": 4,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "OPEN"
         },
         {
           "x": 11,
           "z": 2,
           "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 11,
+          "z": 3,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 12,
+          "z": 4,
+          "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 13,
-          "z": 3,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 15,
+          "z": 4,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 6,
-          "z": 5,
+          "z": 7,
           "dir": "N",
           "kind": "OPEN"
         },
         {
-          "x": 8,
-          "z": 5,
+          "x": 10,
+          "z": 7,
           "dir": "N",
           "kind": "OPEN"
         },
         {
           "x": 4,
-          "z": 7,
+          "z": 9,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 10,
-          "z": 7,
+          "x": 12,
+          "z": 9,
           "dir": "W",
           "kind": "D_INT"
         },
         {
           "x": 0,
-          "z": 5,
+          "z": 7,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 14,
-          "z": 5,
+          "x": 16,
+          "z": 7,
           "dir": "N",
           "kind": "D_INT"
         }
@@ -664,7 +797,7 @@
           "label": "Schockraum-Medkit"
         },
         {
-          "x": 13,
+          "x": 15,
           "z": 1,
           "kind": "LOOT_TECH",
           "label": "Röntgen-Konsole"
@@ -687,6 +820,8 @@
           "0",
           "0",
           "0",
+          "0",
+          "0",
           "F",
           "F",
           "F",
@@ -696,38 +831,6 @@
         [
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -759,9 +862,89 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -784,6 +967,8 @@
           "STAIR_VOID",
           "STAIR_VOID",
           "STAIR_TOP",
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -800,6 +985,8 @@
           "STAIR_RUN_3",
           "STAIR_RUN_2",
           "STAIR_RUN_1",
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -825,6 +1012,8 @@
           "",
           "",
           "",
+          "",
+          "",
           "clinic_exam",
           "clinic_exam",
           "clinic_exam",
@@ -839,38 +1028,6 @@
           "hospital_ward",
           "waiting_lounge",
           "waiting_lounge",
-          "waiting_lounge",
-          "waiting_lounge",
-          "waiting_lounge",
-          "clinic_exam",
-          "clinic_exam",
-          "clinic_exam",
-          "pharmacy_storage",
-          "pharmacy_storage"
-        ],
-        [
-          "hospital_ward",
-          "hospital_ward",
-          "hospital_ward",
-          "hospital_ward",
-          "hospital_ward",
-          "waiting_lounge",
-          "waiting_lounge",
-          "waiting_lounge",
-          "waiting_lounge",
-          "waiting_lounge",
-          "clinic_exam",
-          "clinic_exam",
-          "clinic_exam",
-          "pharmacy_storage",
-          "pharmacy_storage"
-        ],
-        [
-          "hospital_ward",
-          "hospital_ward",
-          "hospital_ward",
-          "hospital_ward",
-          "hospital_ward",
           "waiting_lounge",
           "waiting_lounge",
           "waiting_lounge",
@@ -893,6 +1050,8 @@
           "waiting_lounge",
           "waiting_lounge",
           "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
           "clinic_exam",
           "clinic_exam",
           "clinic_exam",
@@ -900,6 +1059,84 @@
           "pharmacy_storage"
         ],
         [
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "pharmacy_storage",
+          "pharmacy_storage"
+        ],
+        [
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "pharmacy_storage",
+          "pharmacy_storage"
+        ],
+        [
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "pharmacy_storage",
+          "pharmacy_storage"
+        ],
+        [
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "hospital_ward",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "waiting_lounge",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "pharmacy_storage",
+          "pharmacy_storage"
+        ],
+        [
+          "corridor",
+          "corridor",
           "corridor",
           "corridor",
           "corridor",
@@ -927,6 +1164,8 @@
           "reception",
           "reception",
           "reception",
+          "reception",
+          "reception",
           "corridor",
           "",
           "",
@@ -939,6 +1178,8 @@
           "stairwell",
           "stairwell",
           "stairwell",
+          "reception",
+          "reception",
           "reception",
           "reception",
           "reception",
@@ -954,49 +1195,49 @@
       "openings": [
         {
           "x": 0,
-          "z": 6,
+          "z": 8,
           "dir": "E",
           "kind": "RAILING"
         },
         {
           "x": 1,
-          "z": 5,
+          "z": 7,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 2,
-          "z": 5,
+          "z": 7,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 3,
-          "z": 5,
+          "z": 7,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 16,
+          "z": 8,
+          "dir": "W",
+          "kind": "RAILING"
+        },
+        {
+          "x": 15,
+          "z": 7,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 14,
-          "z": 6,
-          "dir": "W",
+          "z": 7,
+          "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 13,
-          "z": 5,
-          "dir": "N",
-          "kind": "RAILING"
-        },
-        {
-          "x": 12,
-          "z": 5,
-          "dir": "N",
-          "kind": "RAILING"
-        },
-        {
-          "x": 11,
-          "z": 5,
+          "z": 7,
           "dir": "N",
           "kind": "RAILING"
         },
@@ -1019,14 +1260,8 @@
           "kind": "WIN"
         },
         {
-          "x": 8,
+          "x": 10,
           "z": 1,
-          "dir": "S",
-          "kind": "WIN"
-        },
-        {
-          "x": 11,
-          "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
@@ -1037,6 +1272,12 @@
           "kind": "WIN"
         },
         {
+          "x": 15,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
           "x": 0,
           "z": 1,
           "dir": "W",
@@ -1044,91 +1285,91 @@
         },
         {
           "x": 0,
-          "z": 3,
+          "z": 4,
           "dir": "W",
           "kind": "WIN"
         },
         {
-          "x": 14,
+          "x": 16,
           "z": 1,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 14,
-          "z": 3,
+          "x": 16,
+          "z": 4,
           "dir": "E",
           "kind": "WIN"
         },
         {
           "x": 5,
-          "z": 7,
+          "z": 9,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 7,
-          "z": 7,
+          "z": 9,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 9,
-          "z": 7,
+          "x": 11,
+          "z": 9,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 4,
-          "z": 6,
+          "z": 8,
           "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 10,
-          "z": 6,
+          "x": 12,
+          "z": 8,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 2,
-          "z": 4,
+          "z": 6,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 6,
-          "z": 4,
+          "z": 6,
           "dir": "N",
           "kind": "OPEN"
         },
         {
-          "x": 8,
-          "z": 4,
+          "x": 10,
+          "z": 6,
           "dir": "N",
           "kind": "OPEN"
-        },
-        {
-          "x": 11,
-          "z": 4,
-          "dir": "N",
-          "kind": "D_INT"
         },
         {
           "x": 13,
-          "z": 4,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 15,
+          "z": 6,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 6,
-          "z": 5,
+          "z": 7,
           "dir": "N",
           "kind": "OPEN"
         },
         {
-          "x": 8,
-          "z": 5,
+          "x": 10,
+          "z": 7,
           "dir": "N",
           "kind": "OPEN"
         }
@@ -1158,6 +1399,8 @@
           "0",
           "0",
           "0",
+          "0",
+          "0",
           "F",
           "F",
           "F",
@@ -1167,38 +1410,6 @@
         [
           "F",
           "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
           "F",
           "F",
           "F",
@@ -1230,6 +1441,27 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
           "F"
         ],
         [
@@ -1247,9 +1479,70 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "F"
         ],
         [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
           "F",
           "F",
           "F",
@@ -1278,6 +1571,8 @@
           "F",
           "F",
           "F",
+          "F",
+          "F",
           "STAIR_VOID",
           "STAIR_VOID",
           "STAIR_VOID",
@@ -1296,6 +1591,8 @@
           "",
           "",
           "",
+          "",
+          "",
           "pharmacy_storage",
           "pharmacy_storage",
           "pharmacy_storage",
@@ -1310,38 +1607,6 @@
           "icu_ward",
           "isolation_room",
           "isolation_room",
-          "isolation_room",
-          "isolation_room",
-          "isolation_room",
-          "pharmacy_storage",
-          "pharmacy_storage",
-          "pharmacy_storage",
-          "office_archive",
-          "office_archive"
-        ],
-        [
-          "icu_ward",
-          "icu_ward",
-          "icu_ward",
-          "icu_ward",
-          "icu_ward",
-          "isolation_room",
-          "isolation_room",
-          "isolation_room",
-          "isolation_room",
-          "isolation_room",
-          "pharmacy_storage",
-          "pharmacy_storage",
-          "pharmacy_storage",
-          "office_archive",
-          "office_archive"
-        ],
-        [
-          "icu_ward",
-          "icu_ward",
-          "icu_ward",
-          "icu_ward",
-          "icu_ward",
           "isolation_room",
           "isolation_room",
           "isolation_room",
@@ -1364,6 +1629,27 @@
           "isolation_room",
           "isolation_room",
           "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
           "pharmacy_storage",
           "pharmacy_storage",
           "pharmacy_storage",
@@ -1381,6 +1667,8 @@
           "isolation_room",
           "isolation_room",
           "isolation_room",
+          "isolation_room",
+          "isolation_room",
           "pharmacy_storage",
           "pharmacy_storage",
           "pharmacy_storage",
@@ -1388,6 +1676,65 @@
           "office_archive"
         ],
         [
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "icu_ward",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "isolation_room",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "corridor",
+          "corridor",
           "corridor",
           "corridor",
           "corridor",
@@ -1410,6 +1757,8 @@
           "",
           "",
           "corridor",
+          "clinic_lab",
+          "clinic_lab",
           "clinic_lab",
           "clinic_lab",
           "clinic_lab",
@@ -1425,49 +1774,49 @@
       "openings": [
         {
           "x": 4,
-          "z": 7,
+          "z": 9,
           "dir": "W",
           "kind": "RAILING"
         },
         {
           "x": 3,
-          "z": 6,
+          "z": 8,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 2,
-          "z": 6,
+          "z": 8,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 1,
-          "z": 6,
-          "dir": "N",
-          "kind": "RAILING"
-        },
-        {
-          "x": 10,
-          "z": 7,
-          "dir": "E",
-          "kind": "RAILING"
-        },
-        {
-          "x": 11,
-          "z": 6,
+          "z": 8,
           "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 12,
-          "z": 6,
-          "dir": "N",
+          "z": 9,
+          "dir": "E",
           "kind": "RAILING"
         },
         {
           "x": 13,
-          "z": 6,
+          "z": 8,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 14,
+          "z": 8,
+          "dir": "N",
+          "kind": "RAILING"
+        },
+        {
+          "x": 15,
+          "z": 8,
           "dir": "N",
           "kind": "RAILING"
         },
@@ -1490,24 +1839,24 @@
           "kind": "WIN"
         },
         {
-          "x": 8,
+          "x": 10,
           "z": 1,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 11,
-          "z": 0,
-          "dir": "S",
-          "kind": "WIN"
-        },
-        {
           "x": 13,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
+          "x": 15,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
           "x": 0,
           "z": 2,
           "dir": "W",
@@ -1515,61 +1864,61 @@
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 5,
           "dir": "W",
           "kind": "WIN"
         },
         {
-          "x": 14,
+          "x": 16,
           "z": 2,
           "dir": "E",
           "kind": "WIN"
         },
         {
-          "x": 14,
-          "z": 4,
+          "x": 16,
+          "z": 5,
           "dir": "E",
           "kind": "WIN"
         },
         {
           "x": 6,
-          "z": 7,
+          "z": 9,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 8,
-          "z": 7,
+          "x": 10,
+          "z": 9,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 2,
-          "z": 5,
+          "z": 7,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 6,
-          "z": 5,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 11,
-          "z": 5,
+          "z": 7,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 13,
-          "z": 5,
+          "z": 7,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 15,
+          "z": 7,
           "dir": "N",
           "kind": "D_INT"
         },
         {
           "x": 7,
-          "z": 6,
+          "z": 8,
           "dir": "N",
           "kind": "D_INT"
         }
@@ -1644,24 +1993,24 @@
       "runCells": [
         [
           1,
-          6
+          8
         ],
         [
           2,
-          6
+          8
         ],
         [
           3,
-          6
+          8
         ]
       ],
       "bottomEntryCell": [
         0,
-        6
+        8
       ],
       "topLandingCell": [
         4,
-        6
+        8
       ],
       "direction": "E"
     },
@@ -1672,24 +2021,24 @@
       "runCells": [
         [
           3,
-          7
+          9
         ],
         [
           2,
-          7
+          9
         ],
         [
           1,
-          7
+          9
         ]
       ],
       "bottomEntryCell": [
         4,
-        7
+        9
       ],
       "topLandingCell": [
         0,
-        7
+        9
       ],
       "direction": "W"
     },
@@ -1699,25 +2048,25 @@
       "toFloor": 1,
       "runCells": [
         [
+          15,
+          8
+        ],
+        [
+          14,
+          8
+        ],
+        [
           13,
-          6
-        ],
-        [
-          12,
-          6
-        ],
-        [
-          11,
-          6
+          8
         ]
       ],
       "bottomEntryCell": [
-        14,
-        6
+        16,
+        8
       ],
       "topLandingCell": [
-        10,
-        6
+        12,
+        8
       ],
       "direction": "W"
     },
@@ -1727,27 +2076,79 @@
       "toFloor": 2,
       "runCells": [
         [
-          11,
-          7
-        ],
-        [
-          12,
-          7
-        ],
-        [
           13,
-          7
+          9
+        ],
+        [
+          14,
+          9
+        ],
+        [
+          15,
+          9
         ]
       ],
       "bottomEntryCell": [
-        10,
-        7
+        12,
+        9
       ],
       "topLandingCell": [
-        14,
-        7
+        16,
+        9
       ],
       "direction": "E"
+    }
+  ],
+  "v6HeroProps": [
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_Prop_S04_CtScannerGantry.fbx",
+      "room": "xray_room",
+      "x": 15.0,
+      "z": 2.5,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "CT_Scanner_Roentgen"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_Prop_S04_CtScannerGantry.fbx",
+      "room": "shock_room",
+      "x": 1.0,
+      "z": 2.5,
+      "floor": 0,
+      "rotY": 0,
+      "collider": true,
+      "label": "CT_Scanner_Schockraum"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_Prop_S04_NursingStationCounter.fbx",
+      "room": "er_foyer",
+      "x": 9.2,
+      "z": 2.8,
+      "floor": 0,
+      "rotY": 270,
+      "collider": true,
+      "label": "Notaufnahme_Tresen_F0"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_Prop_S04_NursingStationCounter.fbx",
+      "room": "reception",
+      "x": 8.0,
+      "z": 8.5,
+      "floor": 1,
+      "rotY": 180,
+      "collider": true,
+      "label": "Schwesternstuetzpunkt_F1"
+    },
+    {
+      "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_Prop_S04_OrLampAndTable.fbx",
+      "room": "icu_ward",
+      "x": 2.4,
+      "z": 4.2,
+      "floor": 2,
+      "rotY": 0,
+      "collider": true,
+      "label": "ICU_Behandlungstisch_F2"
     }
   ]
 }
