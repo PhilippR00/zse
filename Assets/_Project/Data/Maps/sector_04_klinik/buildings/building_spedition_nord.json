@@ -297,28 +297,33 @@
           "z": 3,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Rampe West"
+          "label": "Rampe West",
+          "doorStyle": "industrial_steel_double",
+          "portalGroup": "main_west"
         },
         {
           "x": 3,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Hof-Tor Süd"
+          "label": "Hof-Tor Süd",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 9,
           "z": 7,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Rampe Nord"
+          "label": "Rampe Nord",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 11,
           "z": 1,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Büro Ost"
+          "label": "Büro Ost",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 0,
@@ -366,13 +371,24 @@
           "x": 9,
           "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 9,
           "z": 6,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Rampe West",
+          "doorStyle": "industrial_steel_double",
+          "portalGroup": "main_west"
         }
       ],
       "anchors": [

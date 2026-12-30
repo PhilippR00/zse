@@ -188,42 +188,48 @@
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Abfahrt Süd"
+          "label": "Abfahrt Süd",
+          "doorStyle": "bunker_blast"
         },
         {
           "x": 0,
           "z": 3,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Hof-Zugang"
+          "label": "Hof-Zugang",
+          "doorStyle": "bunker_blast"
         },
         {
           "x": 7,
           "z": 4,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "B54-Posten Ost"
+          "label": "B54-Posten Ost",
+          "doorStyle": "steel_single"
         },
         {
           "x": 3,
           "z": 1,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Posten->Waffen"
+          "label": "Posten->Waffen",
+          "doorStyle": "bunker_blast"
         },
         {
           "x": 3,
           "z": 4,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Posten->Funk"
+          "label": "Posten->Funk",
+          "doorStyle": "steel_single"
         },
         {
           "x": 5,
           "z": 2,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Waffen->Funk"
+          "label": "Waffen->Funk",
+          "doorStyle": "bunker_blast"
         },
         {
           "x": 2,

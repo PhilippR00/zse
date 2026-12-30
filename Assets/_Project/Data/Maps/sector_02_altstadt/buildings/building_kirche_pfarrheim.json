@@ -327,21 +327,24 @@
           "z": 3,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "West-Portal (Turm)"
+          "label": "West-Portal (Turm)",
+          "doorStyle": "historic_portal_gothic"
         },
         {
           "x": 2,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Pfarrheim Süd"
+          "label": "Pfarrheim Süd",
+          "doorStyle": "historic_portal_double"
         },
         {
           "x": 8,
           "z": 7,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Sakristei Nord"
+          "label": "Sakristei Nord",
+          "doorStyle": "historic_portal_double"
         },
         {
           "x": 0,
@@ -431,31 +434,36 @@
           "x": 2,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_portal_gothic"
         },
         {
           "x": 5,
           "z": 0,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 7,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_portal_double"
         },
         {
           "x": 4,
           "z": 6,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_portal_gothic"
         },
         {
           "x": 6,
           "z": 5,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_portal_gothic"
         }
       ],
       "anchors": [
@@ -770,37 +778,43 @@
           "x": 2,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_portal_double"
         },
         {
           "x": 5,
           "z": 0,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 6,
           "z": 7,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 9,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_portal_double"
         },
         {
           "x": 9,
           "z": 5,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 9,
           "z": 3,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 0,

@@ -796,11 +796,18 @@ def build_sanitaetszelt_sued() -> str:
         b.add_cyl_unity("V6_Detail_NoCol", 0.0, 3.88, ez, 0.055, 16.4, M_METAL_ZINC, segs=10, rot_z_deg=90.0)
     # Coupled SG30 annex inner trusses (hip inset ~1.73m from X=-6.35..+4.35 -> keep width tucked)
     b.add_tent_structure(-1.0, 4.9, width=6.6, depth=2.1, y_base=0.0, eave_h=3.86, ridge_h=4.92, alu_mat=M_METAL_ZINC, rope_mat=M_METAL_DARK, pegs=False)
-    # Olive-green ground mud-skirt flap around tent base for instant canvas tent silhouette
-    b.add_box_unity("V6_Detail_NoCol", 0.0, 0.22, -6.08, 16.20, 0.44, 0.06, M_ACC_GREEN)
-    b.add_box_unity("V6_Detail_NoCol", 0.0, 0.22, 4.08, 16.20, 0.44, 0.06, M_ACC_GREEN)
+    # Olive-green ground mud-skirt flap around tent base, cleanly notched at every exterior vestibule opening!
+    # South wall (z=-6.08): D_EXT F0(4,0,S) spans x=[+0.18..+1.82] -> split into left [-8.10..+0.18] and right [+1.82..+8.10]
+    b.add_box_unity("V6_Detail_NoCol", -3.96, 0.22, -6.08, 8.28, 0.44, 0.06, M_ACC_GREEN)
+    b.add_box_unity("V6_Detail_NoCol", 4.96, 0.22, -6.08, 6.28, 0.44, 0.06, M_ACC_GREEN)
+    # North main-tent shoulders (z=+4.08): annex occupies x=[-6.0..+4.0], so skirt only flanks [-8.10..-6.00] and [+4.00..+8.10]
+    b.add_box_unity("V6_Detail_NoCol", -7.05, 0.22, 4.08, 2.10, 0.44, 0.06, M_ACC_GREEN)
+    b.add_box_unity("V6_Detail_NoCol", 6.05, 0.22, 4.08, 4.10, 0.44, 0.06, M_ACC_GREEN)
+    # West wall (x=-8.08): no exterior doors
     b.add_box_unity("V6_Detail_NoCol", -8.08, 0.22, -1.0, 0.06, 0.44, 10.20, M_ACC_GREEN)
-    b.add_box_unity("V6_Detail_NoCol", 8.08, 0.22, -1.0, 0.06, 0.44, 10.20, M_ACC_GREEN)
+    # East wall (x=+8.08): D_EXT F0(7,3,E) spans z=[+0.18..+1.82] -> split into south [-6.10..+0.18] and north [+1.82..+4.10]
+    b.add_box_unity("V6_Detail_NoCol", 8.08, 0.22, -2.96, 0.06, 0.44, 6.28, M_ACC_GREEN)
+    b.add_box_unity("V6_Detail_NoCol", 8.08, 0.22, 2.96, 0.06, 0.44, 2.28, M_ACC_GREEN)
 
     # Entrance airlock vestibule frame (East D_EXT at x=+8.0, z=+1.0)
     b.add_box_unity("V6_Detail_NoCol", 8.85, 2.86, 1.0, 1.75, 0.16, 2.55, M_TENT, bevel=0.01)

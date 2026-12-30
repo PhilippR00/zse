@@ -411,9 +411,9 @@ def build_grundschule() -> str:
     b.add_box_unity("V6_Detail_NoCol", 0.18, 10.65, -6.66, 0.36, 0.06, 0.04, M_METAL_DARK)
     b.add_cyl_unity("V6_Detail_NoCol", 0.0, 14.0, -6.10, 0.72, 1.35, M_COPPER, segs=8, radius_top=0.06)
 
-    # Grand sandstone entrance surround flanking main door (6,1,S -> x=-1.0, z=-6.0)
-    b.add_entrance_canopy(-1.0, -6.0, width=3.8, depth=1.6, y_mount=3.45, face_dir="S", deck_mat=M_COPPER, trim_mat=M_SANDSTONE_DARK, steel_mat=M_METAL_DARK, posts=False)
-    for sx in (-2.55, 0.55):
+    # Grand sandstone entrance surround flanking 2-cell main portal (6,1,S)+(7,1,S) -> x=0.0, z=-6.0
+    b.add_entrance_canopy(0.0, -6.0, width=4.8, depth=1.6, y_mount=3.45, face_dir="S", deck_mat=M_COPPER, trim_mat=M_SANDSTONE_DARK, steel_mat=M_METAL_DARK, posts=False)
+    for sx in (-2.15, 2.15):
         b.add_box_unity("V6_Detail_NoCol", sx, 1.85, -6.22, 0.44, 3.70, 0.34, M_SANDSTONE, bevel=0.03)
 
     # GRUNDSCHULE Sign (Slot 1) on South Mittelrisalit & North courtyard entrance
@@ -463,14 +463,16 @@ def build_turnhalle_lazarett() -> str:
     b.add_belt_cornice(6.35, M_COPPER, proj=0.10, height=0.20, floor_idx=0)
     for pz in (-16.0, -10.0, -4.0, 2.0, 8.0, 14.0):
         b.add_box_unity("V6_Detail_NoCol", -12.26, 3.40, pz, 0.34, 6.80, 0.44, M_SANDSTONE_DARK, bevel=0.02, vc_mode="trim")
+    # Omit East pilaster at pz=2.0 to keep 2-cell portal (11,8,E)+(11,9,E) and adjacent window (11,10,E) unclipped
+    for pz in (-16.0, -10.0, -4.0, 8.0, 14.0):
         b.add_box_unity("V6_Detail_NoCol", 12.26, 3.40, pz, 0.34, 6.80, 0.44, M_SANDSTONE_DARK, bevel=0.02, vc_mode="trim")
     for px in (-10.0, -2.0, 4.0, 10.0):
         b.add_box_unity("V6_Detail_NoCol", px, 3.40, -18.26, 0.44, 6.80, 0.34, M_SANDSTONE_DARK, bevel=0.02, vc_mode="trim")
         b.add_box_unity("V6_Detail_NoCol", px, 3.40, 18.26, 0.44, 6.80, 0.34, M_SANDSTONE_DARK, bevel=0.02, vc_mode="trim")
 
-    # Monumental East entrance triage canopy over main door (11,8,E -> x=12.0, z=-1.0)
-    b.add_entrance_canopy(12.0, -1.0, width=7.2, depth=2.8, y_mount=3.48, face_dir="E", deck_mat=M_METAL_DARK, trim_mat=M_ACC_RED, steel_mat=M_STEEL_TRUSS, posts=True)
-    b.add_box_unity("V6_Detail_NoCol", 13.4, 3.30, -1.0, 1.8, 0.05, 5.6, M_EMIT_COOL)
+    # Monumental East entrance triage canopy centered on 2-cell portal (11,8,E)+(11,9,E) -> x=12.0, z=0.0
+    b.add_entrance_canopy(12.0, 0.0, width=7.2, depth=2.8, y_mount=3.48, face_dir="E", deck_mat=M_METAL_DARK, trim_mat=M_ACC_RED, steel_mat=M_STEEL_TRUSS, posts=True)
+    b.add_box_unity("V6_Detail_NoCol", 13.4, 3.30, 0.0, 1.8, 0.05, 5.6, M_EMIT_COOL)
     # 3D Red Cross triage markers (facade-mounted, NO giant roof cross per Issue #157!)
     b.add_red_cross_3d(12.32, 5.15, 5.5, size=1.45, depth=0.14, face_dir="E", mat_name=M_EMIT_RED, backing_mat=M_FRAME_WHITE)
     b.add_red_cross_3d(12.32, 5.15, -7.5, size=1.45, depth=0.14, face_dir="E", mat_name=M_EMIT_RED, backing_mat=M_FRAME_WHITE)
@@ -478,7 +480,7 @@ def build_turnhalle_lazarett() -> str:
     b.add_red_cross_3d(-5.0, 5.15, 18.32, size=1.45, depth=0.14, face_dir="N", mat_name=M_EMIT_RED, backing_mat=M_FRAME_WHITE)
 
     # TURNHALLE / NOT-LAZARETT Signs (Slot 2)
-    _sign(b, 14.96, 4.10, -1.0, width=6.2, height=1.24, depth=0.14, face_dir="E", slot_idx=2, frame_mat=M_ACC_RED, back_mat=M_METAL_DARK)
+    _sign(b, 14.96, 4.10, 0.0, width=6.2, height=1.24, depth=0.14, face_dir="E", slot_idx=2, frame_mat=M_ACC_RED, back_mat=M_METAL_DARK)
     _sign(b, 0.0, 5.15, -18.38, width=5.6, height=1.12, depth=0.12, face_dir="S", slot_idx=2, frame_mat=M_ACC_RED, back_mat=M_METAL_DARK)
     _sign(b, 0.0, 5.15, 18.38, width=5.6, height=1.12, depth=0.12, face_dir="N", slot_idx=2, frame_mat=M_ACC_RED, back_mat=M_METAL_DARK)
 

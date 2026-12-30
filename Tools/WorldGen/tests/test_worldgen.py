@@ -707,6 +707,27 @@ class TestWorldGenPipeline(unittest.TestCase):
             all_v6_props |= prop_fbxs
         self.assertEqual(len(all_v6_pois), 60, f"Expected 60 unique POI_V6_S0X_*.fbx, got {len(all_v6_pois)}")
         self.assertEqual(len(all_v6_props), 30, f"Expected 30 unique POI_V6_Prop_S0X_*.fbx, got {len(all_v6_props)}")
+
+        # POI-V6 Doors & Portals Overhaul: 16 single-owner FBXs in build_poi_v6_doors.py
+        expected_poi_v6_doors = {
+            "POI_V6_Door_AutoSlideGlass_1Cell.fbx",
+            "POI_V6_Door_AutoSlideGlass_2Cell.fbx",
+            "POI_V6_Door_ClinicDoubleSwing_1Cell.fbx",
+            "POI_V6_Door_ClinicDoubleSwing_2Cell.fbx",
+            "POI_V6_Door_GlassAluDouble_1Cell.fbx",
+            "POI_V6_Door_GlassAluDouble_2Cell.fbx",
+            "POI_V6_Door_HistoricPortalDouble_1Cell.fbx",
+            "POI_V6_Door_HistoricPortalDouble_2Cell.fbx",
+            "POI_V6_Door_HistoricPortalGothic_1Cell.fbx",
+            "POI_V6_Door_IndustrialSteelDouble_1Cell.fbx",
+            "POI_V6_Door_IndustrialSteelDouble_2Cell.fbx",
+            "POI_V6_Door_BunkerBlast_1Cell.fbx",
+            "POI_V6_Door_TentVestibule_1Cell.fbx",
+            "POI_V6_Door_ClinicSingle_1Cell.fbx",
+            "POI_V6_Door_SteelSingle_1Cell.fbx",
+            "POI_V6_Door_HistoricSingleGlass_1Cell.fbx",
+        }
+        self.assertEqual(script_exports.get("build_poi_v6_doors.py"), expected_poi_v6_doors)
         self.assertEqual(len(script_exports.get("build_vehicles_v4.py", set())), 10)
         self.assertIn("Prop_Veh_PoliceTransporter_V4.fbx", script_exports.get("build_vehicles_v4.py", set()))
         self.assertIn("Prop_Veh_AmbulanceRTW_V3.fbx", script_exports.get("build_vehicles_v4.py", set()))
@@ -725,6 +746,7 @@ class TestWorldGenPipeline(unittest.TestCase):
             },
         )
         self.assertIn("Mod_EntranceSteps_2m.fbx", script_exports.get("build_modular_kit_suburb.py", set()))
+        self.assertIn("Mod_Door_Leaf.fbx", script_exports.get("build_modular_kit_suburb.py", set()))
         self.assertIn("Mod_Wall_Ext_WindowBroken_Clinker_2m.fbx", script_exports.get("build_modular_kit_suburb.py", set()))
         self.assertIn("Landmark_ExfilTunnel_Portal.fbx", script_exports.get("build_hero_landmarks_sectors.py", set()))
         self.assertEqual(len(script_exports.get("build_garden_and_fences.py", set())), 18)
@@ -1964,6 +1986,245 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertIn("poi_klinik_skybridge_span_east_day.png", qa_runner_src)
         self.assertIn("poi_klinik_skybridge_interior_day.png", qa_runner_src)
         self.assertIn("poi_klinik_skybridge_hauptbau_portal_day.png", qa_runner_src)
+
+    def test_validate_floorplan_door_style_and_portal_group_rules(self):
+        """Unit test for doorStyle, portalGroup, and styled-OPEN clearance rules in building.schema.json & validate_floorplan.py."""
+        expected_styles = {
+            "auto_slide_glass",
+            "clinic_double_swing",
+            "glass_alu_double",
+            "historic_portal_double",
+            "historic_portal_gothic",
+            "industrial_steel_double",
+            "bunker_blast",
+            "tent_vestibule",
+            "clinic_single",
+            "steel_single",
+            "historic_single_glass",
+        }
+        expected_2cell = {
+            "auto_slide_glass",
+            "clinic_double_swing",
+            "glass_alu_double",
+            "historic_portal_double",
+            "industrial_steel_double",
+        }
+        self.assertEqual(vf.VALID_DOOR_STYLES, expected_styles)
+        self.assertEqual(vf.STYLES_WITH_2CELL, expected_2cell)
+
+        schema = json.loads((WORLDGEN_DIR / "schemas" / "building.schema.json").read_text(encoding="utf-8"))
+        opening_item = schema["properties"]["floors"]["items"]["properties"]["openings"]["items"]
+        self.assertEqual(set(opening_item["properties"]["doorStyle"]["enum"]), expected_styles)
+        self.assertEqual(opening_item["properties"]["portalGroup"]["type"], "string")
+        self.assertGreaterEqual(opening_item["properties"]["portalGroup"]["minLength"], 1)
+
+        def _base_building() -> dict:
+            return {
+                "schemaVersion": "1.0",
+                "buildingId": "test_doors",
+                "displayName": "Test Doors",
+                "sectorId": "test",
+                "gridCellSizeMeters": 2.0,
+                "floorHeightMeters": 3.6,
+                "gridWidth": 4,
+                "gridDepth": 3,
+                "worldPlacement": {"centerX": 0, "baseY": 0, "centerZ": 0, "rotationY": 0},
+                "style": {
+                    "groundExteriorMaterial": "M",
+                    "upperExteriorMaterial": "M",
+                    "interiorWallMaterial": "M",
+                    "floorMaterial": "M",
+                    "roofStyle": "flat_parapet",
+                },
+                "rooms": {
+                    "r_a": {"label": "A", "roomType": "hall"},
+                    "r_b": {"label": "B", "roomType": "office"},
+                },
+                "floors": [
+                    {
+                        "floorIndex": 0,
+                        "code": "EG",
+                        "label": "EG",
+                        "tiles": [
+                            ["F", "F", "F", "F"],
+                            ["F", "F", "F", "F"],
+                            ["F", "F", "F", "F"],
+                        ],
+                        "roomGrid": [
+                            ["r_a", "r_a", "r_b", "r_b"],
+                            ["r_a", "r_a", "r_b", "r_b"],
+                            ["r_a", "r_a", "r_b", "r_b"],
+                        ],
+                        "openings": [
+                            {"x": 0, "z": 0, "dir": "S", "kind": "D_EXT", "doorStyle": "glass_alu_double", "portalGroup": "main_south"},
+                            {"x": 1, "z": 0, "dir": "S", "kind": "D_EXT", "doorStyle": "glass_alu_double", "portalGroup": "main_south"},
+                            {"x": 3, "z": 2, "dir": "N", "kind": "D_EXT", "doorStyle": "steel_single"},
+                            {"x": 1, "z": 1, "dir": "E", "kind": "D_INT", "doorStyle": "clinic_single"},
+                            {"x": 3, "z": 1, "dir": "E", "kind": "OPEN", "doorStyle": "clinic_double_swing"},
+                        ],
+                        "anchors": [],
+                    }
+                ],
+                "stairs": [],
+            }
+
+        def _validate(bdata: dict) -> int:
+            with tempfile.TemporaryDirectory() as tmp:
+                p = Path(tmp) / "test_doors.json"
+                p.write_text(json.dumps(bdata), encoding="utf-8")
+                return vf.validate_building(p)
+
+        # 1) Valid baseline passes (including 2-cell D_EXT, 1-cell D_EXT/D_INT, and styled OPEN)
+        self.assertEqual(_validate(_base_building()), 0)
+
+        # 2) Valid 2-cell OPEN portalGroup passes
+        b = _base_building()
+        b["floors"][0]["openings"].extend([
+            {"x": 0, "z": 2, "dir": "N", "kind": "OPEN", "doorStyle": "clinic_double_swing", "portalGroup": "sky_n"},
+            {"x": 1, "z": 2, "dir": "N", "kind": "OPEN", "doorStyle": "clinic_double_swing", "portalGroup": "sky_n"},
+        ])
+        self.assertEqual(_validate(b), 0)
+
+        # 3) Invalid doorStyle token fails
+        b = _base_building()
+        b["floors"][0]["openings"][2]["doorStyle"] = "wooden_fantasy_gate"
+        self.assertNotEqual(_validate(b), 0)
+
+        # 4) doorStyle on WIN fails
+        b = _base_building()
+        b["floors"][0]["openings"].append({"x": 0, "z": 1, "dir": "W", "kind": "WIN", "doorStyle": "steel_single"})
+        self.assertNotEqual(_validate(b), 0)
+
+        # 5) Single orphan portalGroup fails
+        b = _base_building()
+        b["floors"][0]["openings"][1].pop("portalGroup")
+        self.assertNotEqual(_validate(b), 0)
+
+        # 6) portalGroup with 3 members fails
+        b = _base_building()
+        b["floors"][0]["openings"].append(
+            {"x": 2, "z": 0, "dir": "S", "kind": "D_EXT", "doorStyle": "glass_alu_double", "portalGroup": "main_south"}
+        )
+        self.assertNotEqual(_validate(b), 0)
+
+        # 7) Mismatched dir fails
+        b = _base_building()
+        b["floors"][0]["openings"][1] = {"x": 0, "z": 0, "dir": "W", "kind": "D_EXT", "doorStyle": "glass_alu_double", "portalGroup": "main_south"}
+        self.assertNotEqual(_validate(b), 0)
+
+        # 8) Non-adjacent cells fail (gap of 2 along S wall)
+        b = _base_building()
+        b["floors"][0]["openings"][1]["x"] = 2
+        self.assertNotEqual(_validate(b), 0)
+
+        # 9) Adjacent perpendicular to wall tangent fails (x equal on E wall vs z equal check)
+        b = _base_building()
+        b["floors"][0]["openings"][0] = {"x": 0, "z": 0, "dir": "W", "kind": "D_EXT", "doorStyle": "glass_alu_double", "portalGroup": "side_w"}
+        b["floors"][0]["openings"][1] = {"x": 1, "z": 0, "dir": "W", "kind": "D_EXT", "doorStyle": "glass_alu_double", "portalGroup": "side_w"}
+        self.assertNotEqual(_validate(b), 0)
+
+        # 10) Non-2cell style in portalGroup fails
+        b = _base_building()
+        b["floors"][0]["openings"][0]["doorStyle"] = "bunker_blast"
+        b["floors"][0]["openings"][1]["doorStyle"] = "bunker_blast"
+        self.assertNotEqual(_validate(b), 0)
+
+        # 11) Mismatched doorStyle within portalGroup fails
+        b = _base_building()
+        b["floors"][0]["openings"][1]["doorStyle"] = "auto_slide_glass"
+        self.assertNotEqual(_validate(b), 0)
+
+        # 12) Mismatched kind within portalGroup fails
+        b = _base_building()
+        b["floors"][0]["openings"][1]["kind"] = "OPEN"
+        self.assertNotEqual(_validate(b), 0)
+
+        # 13) Loot anchor in OPEN + doorStyle clearance cell fails
+        b = _base_building()
+        b["floors"][0]["anchors"].append({"x": 3, "z": 1, "kind": "LOOT_MED", "label": "BlockedSkybridge"})
+        self.assertNotEqual(_validate(b), 0)
+
+    def test_all_60_poi_v6_floorplans_have_valid_door_styles_and_zero_tent_wood_doors(self):
+        """Integration gate: all 60 poi_v6 floorplans pass validation with valid doorStyles & flagship 2-cell portals."""
+        maps_root = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps"
+        sectors = (
+            "sector_01_lindenstrasse",
+            "sector_02_altstadt",
+            "sector_03_klaerwerk",
+            "sector_04_klinik",
+            "sector_05_bahnhof",
+            "sector_06_chemiepark",
+        )
+        total_pois = 0
+        pois_with_portal_group: set[str] = set()
+        seen_buildings: dict[str, dict] = {}
+
+        for sector_id in sectors:
+            sdir = maps_root / sector_id
+            world = json.loads((sdir / "world_master.json").read_text(encoding="utf-8"))
+            for poi in world.get("pois") or []:
+                bpath = sdir / poi["buildingRef"]
+                self.assertEqual(vf.validate_building(bpath), 0, f"Floorplan failed validation: {bpath}")
+                bdata = json.loads(bpath.read_text(encoding="utf-8"))
+                bid = bdata["buildingId"]
+                seen_buildings[bid] = bdata
+                total_pois += 1
+
+                for fl in bdata["floors"]:
+                    fi = int(fl["floorIndex"])
+                    for op in fl.get("openings", []):
+                        kind = op["kind"]
+                        if kind in ("D_EXT", "D_INT"):
+                            style = op.get("doorStyle")
+                            self.assertIn(
+                                style,
+                                vf.VALID_DOOR_STYLES,
+                                f"{bpath.name} F{fi} ({op['x']},{op['z']},{op['dir']}) {kind}: missing/invalid doorStyle={style!r}",
+                            )
+                        if op.get("portalGroup"):
+                            pois_with_portal_group.add(bid)
+
+        self.assertEqual(total_pois, 60)
+        self.assertGreaterEqual(
+            len(pois_with_portal_group),
+            12,
+            f"Expected >= 12 flagship POIs with 2-cell portalGroup, got {len(pois_with_portal_group)}: {sorted(pois_with_portal_group)}",
+        )
+
+        # Map04 Klinik Skybridge F1 OPEN portals must carry clinic_double_swing
+        hb = seen_buildings["building_klinik_hauptbau"]
+        hb_f1 = next(fl for fl in hb["floors"] if int(fl["floorIndex"]) == 1)
+        hb_portal = next(o for o in hb_f1["openings"] if o["x"] == 12 and o["z"] == 9 and o["dir"] == "N")
+        self.assertEqual(hb_portal["kind"], "OPEN")
+        self.assertEqual(hb_portal.get("doorStyle"), "clinic_double_swing")
+
+        nf = seen_buildings["building_klinik_nordfluegel"]
+        nf_f1 = next(fl for fl in nf["floors"] if int(fl["floorIndex"]) == 1)
+        for px in (5, 6):
+            nf_portal = next(o for o in nf_f1["openings"] if o["x"] == px and o["z"] == 1 and o["dir"] == "S")
+            self.assertEqual(nf_portal["kind"], "OPEN")
+            self.assertEqual(nf_portal.get("doorStyle"), "clinic_double_swing")
+
+        # Tents must strictly use tent_vestibule on 100% of their door openings (zero wood/metal doors)
+        for tent_id in ("building_sanitaetsstation_sued", "building_feldlazarett"):
+            t_data = seen_buildings[tent_id]
+            checked_tent_ops = 0
+            for fl in t_data["floors"]:
+                for op in fl.get("openings", []):
+                    if op["kind"] in ("D_EXT", "D_INT") or (op["kind"] == "OPEN" and "doorStyle" in op):
+                        checked_tent_ops += 1
+                        self.assertEqual(
+                            op.get("doorStyle"),
+                            "tent_vestibule",
+                            f"{tent_id} ({op['x']},{op['z']},{op['dir']}) {op['kind']} must use tent_vestibule, got {op.get('doorStyle')!r}",
+                        )
+            self.assertGreater(checked_tent_ops, 0, f"{tent_id}: expected door openings")
+
+        # Church main west portal must use historic_portal_gothic
+        kirche = seen_buildings["building_kirche_pfarrheim"]
+        kirche_f0 = next(fl for fl in kirche["floors"] if int(fl["floorIndex"]) == 0)
+        main_west = next(o for o in kirche_f0["openings"] if o["x"] == 0 and o["z"] == 3 and o["dir"] == "W")
+        self.assertEqual(main_west.get("doorStyle"), "historic_portal_gothic")
 
 
 if __name__ == "__main__":

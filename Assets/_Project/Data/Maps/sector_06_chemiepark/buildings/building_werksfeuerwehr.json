@@ -368,77 +368,88 @@
           "z": 1,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Löschtor 1 West"
+          "label": "Löschtor 1 West",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 0,
           "z": 5,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Löschtor 3 West"
+          "label": "Löschtor 3 West",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 8,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Dekon-Schleuse"
+          "label": "Dekon-Schleuse",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 12,
           "z": 6,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Hof-Ausgang Ost"
+          "label": "Hof-Ausgang Ost",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 4,
           "z": 8,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Nord-Tor"
+          "label": "Nord-Tor",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 7,
           "z": 1,
           "dir": "W",
           "kind": "D_INT",
-          "label": "Dekon->Halle"
+          "label": "Dekon->Halle",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 8,
           "z": 2,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Dekon->Spinde"
+          "label": "Dekon->Spinde",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 7,
           "z": 4,
           "dir": "W",
           "kind": "D_INT",
-          "label": "Spinde->Halle"
+          "label": "Spinde->Halle",
+          "doorStyle": "steel_single"
         },
         {
           "x": 9,
           "z": 4,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Spinde->Lager"
+          "label": "Spinde->Lager",
+          "doorStyle": "steel_single"
         },
         {
           "x": 8,
           "z": 5,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Spinde->Flur"
+          "label": "Spinde->Flur",
+          "doorStyle": "steel_single"
         },
         {
           "x": 7,
           "z": 6,
           "dir": "W",
           "kind": "D_INT",
-          "label": "Flur->Halle"
+          "label": "Flur->Halle",
+          "doorStyle": "steel_single"
         },
         {
           "x": 7,
@@ -866,35 +877,40 @@
           "z": 7,
           "dir": "S",
           "kind": "D_INT",
-          "label": "Treppe->Flur"
+          "label": "Treppe->Flur",
+          "doorStyle": "steel_single"
         },
         {
           "x": 5,
           "z": 5,
           "dir": "W",
           "kind": "D_INT",
-          "label": "Flur->Aufenthalt"
+          "label": "Flur->Aufenthalt",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 7,
           "z": 5,
           "dir": "S",
           "kind": "D_INT",
-          "label": "Flur->Einsatzleitung"
+          "label": "Flur->Einsatzleitung",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 10,
           "z": 5,
           "dir": "S",
           "kind": "D_INT",
-          "label": "Flur->Lager"
+          "label": "Flur->Lager",
+          "doorStyle": "steel_single"
         },
         {
           "x": 4,
           "z": 2,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Aufenthalt->Einsatzleitung"
+          "label": "Aufenthalt->Einsatzleitung",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 8,

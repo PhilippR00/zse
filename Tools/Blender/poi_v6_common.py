@@ -47,6 +47,8 @@ OPPOSITE_DIR: Dict[str, str] = {"N": "S", "S": "N", "E": "W", "W": "E"}
 
 DOOR_CLEAR_W: float = 1.50   # Exact clear doorway width (m)
 DOOR_CLEAR_H: float = 2.38   # Exact clear doorway height (m)
+PORTAL_2CELL_W: float = 3.50     # Exact clear 2-cell grand portal width (m)
+PORTAL_2CELL_H_MAX: float = 2.85 # Max clear 2-cell grand portal height (m)
 DEFAULT_TEXEL_SCALE: float = 0.5  # 1 UV tile = 2.0 m
 
 CANONICAL_ROOF_KINDS: Dict[str, str] = {
@@ -536,15 +538,66 @@ class PoiV6Builder:
         self.stairs: List[dict] = list(self.data.get("stairs", []))
         self.total_height: float = max(1, len(self.floors)) * self.fh
 
-        # Map floorIndex -> floor dict, tiles, roomGrid, openings
+        # Map floorIndex -> floor dict, tiles, roomGrid, openings, full opening meta & 2-cell portal side
         self.floor_by_idx: Dict[int, dict] = {int(fl["floorIndex"]): fl for fl in self.floors}
         self.openings_by_floor: Dict[int, Dict[Tuple[int, int, str], str]] = {}
+        self.opening_meta_by_floor: Dict[int, Dict[Tuple[int, int, str], dict]] = {}
+        self.portal_side_by_floor: Dict[int, Dict[Tuple[int, int, str], str]] = {}
         for fl in self.floors:
             fi = int(fl["floorIndex"])
             op_map: Dict[Tuple[int, int, str], str] = {}
+            meta_map: Dict[Tuple[int, int, str], dict] = {}
+            pgroups: Dict[str, List[Tuple[int, int, str, str, dict]]] = {}
             for op in fl.get("openings", []):
-                op_map[(int(op["x"]), int(op["z"]), str(op["dir"]).upper())] = str(op["kind"]).upper()
+                ox, oz = int(op["x"]), int(op["z"])
+                dr = str(op["dir"]).upper()
+                kind = str(op["kind"]).upper()
+                op_map[(ox, oz, dr)] = kind
+                meta_map[(ox, oz, dr)] = dict(op)
+                if dr in DIR_INFO and kind in ("D_INT", "OPEN"):
+                    dx, dz, _ = DIR_INFO[dr]
+                    nx, nz = ox + dx, oz + dz
+                    if 0 <= nx < self.gw and 0 <= nz < self.gd:
+                        meta_map.setdefault((nx, nz, OPPOSITE_DIR[dr]), dict(op))
+                pg = op.get("portalGroup")
+                if isinstance(pg, str) and pg.strip():
+                    pgroups.setdefault(pg.strip(), []).append((ox, oz, dr, kind, dict(op)))
+
+            portal_sides: Dict[Tuple[int, int, str], str] = {}
+            for _, members in pgroups.items():
+                if len(members) != 2:
+                    continue
+                (x1, z1, d1, k1, _), (x2, z2, d2, k2, _) = members
+                if d1 != d2 or d1 not in DIR_INFO or k1 != k2 or k1 not in ("D_EXT", "D_INT", "OPEN"):
+                    continue
+                is_adj = (abs(x1 - x2) + abs(z1 - z2) == 1) and (
+                    (d1 in ("N", "S") and z1 == z2) or (d1 in ("E", "W") and x1 == x2)
+                )
+                if not is_adj:
+                    continue
+                right_d, _, _ = _face_dir_basis(d1)
+                proj = (x2 - x1) * right_d.x + (z2 - z1) * right_d.z
+                s1, s2 = ("neg", "pos") if proj > 0.0 else ("pos", "neg")
+                portal_sides[(x1, z1, d1)] = s1
+                portal_sides[(x2, z2, d2)] = s2
+                if k1 in ("D_INT", "OPEN"):
+                    dx, dz, _ = DIR_INFO[d1]
+                    nx1, nz1 = x1 + dx, z1 + dz
+                    nx2, nz2 = x2 + dx, z2 + dz
+                    if (
+                        0 <= nx1 < self.gw and 0 <= nz1 < self.gd
+                        and 0 <= nx2 < self.gw and 0 <= nz2 < self.gd
+                    ):
+                        opp = OPPOSITE_DIR[d1]
+                        right_opp, _, _ = _face_dir_basis(opp)
+                        proj_opp = (nx2 - nx1) * right_opp.x + (nz2 - nz1) * right_opp.z
+                        ns1, ns2 = ("neg", "pos") if proj_opp > 0.0 else ("pos", "neg")
+                        portal_sides.setdefault((nx1, nz1, opp), ns1)
+                        portal_sides.setdefault((nx2, nz2, opp), ns2)
+
             self.openings_by_floor[fi] = op_map
+            self.opening_meta_by_floor[fi] = meta_map
+            self.portal_side_by_floor[fi] = portal_sides
 
         # Exact stairTopRunEdges matching WorldCompilerEditor.cs
         self.stair_top_run_edges: Dict[int, Set[Tuple[int, int, int, int]]] = {}
@@ -1578,6 +1631,8 @@ class PoiV6Builder:
             fy_top = fy + self.fh
             tiles = fl["tiles"]
             ops = self.openings_by_floor.get(fi, {})
+            ops_meta = self.opening_meta_by_floor.get(fi, {})
+            portal_sides = self.portal_side_by_floor.get(fi, {})
 
             # Track exterior corner vertices (vx, vz) for airtight non-overlapping corner piers on this floor
             corner_verts: Dict[Tuple[int, int], str] = {}
@@ -1652,19 +1707,36 @@ class PoiV6Builder:
                         u_max = self.cs * 0.5 - (wt_ext * 0.5 if v_pos in corner_verts else 0.0)
 
                         op_kind = ops.get((x, z, dr), "")
+                        op_meta = ops_meta.get((x, z, dr))
+                        door_style = op_meta.get("doorStyle") if op_meta else None
+                        portal_side = portal_sides.get((x, z, dr))
 
-                        if op_kind == "D_EXT":
-                            # EXACT 1.50m x 2.38m clear doorway aperture
+                        if op_kind in ("D_EXT", "OPEN") and portal_side in ("neg", "pos"):
+                            # Case A: Seamless pillar-free 2-cell grand portal (3.50m x min(2.85, fh - 0.55))
+                            ph = min(PORTAL_2CELL_H_MAX, self.fh - 0.55)
+                            half_opening = PORTAL_2CELL_W * 0.5
+                            seam_u = self.cs * 0.5
+                            if portal_side == "neg":
+                                u_open_start = max(u_min, seam_u - half_opening)
+                                self._emit_wall_bay_segment(ex, ez, right, out_n, u_min, u_open_start, fy, fy_top, wt_ext, em, im, yaw, fy, fy_top, uv_scale)
+                                self._emit_wall_bay_segment(ex, ez, right, out_n, u_open_start, seam_u, fy + ph, fy_top, wt_ext, em, im, yaw, fy, fy_top, uv_scale)
+                            else:
+                                u_open_end = min(u_max, -seam_u + half_opening)
+                                self._emit_wall_bay_segment(ex, ez, right, out_n, u_open_end, u_max, fy, fy_top, wt_ext, em, im, yaw, fy, fy_top, uv_scale)
+                                self._emit_wall_bay_segment(ex, ez, right, out_n, -seam_u, u_open_end, fy + ph, fy_top, wt_ext, em, im, yaw, fy, fy_top, uv_scale)
+                        elif op_kind == "D_EXT" or (op_kind == "OPEN" and door_style):
+                            # Case B: EXACT 1.50m x 2.38m clear doorway aperture (suppress legacy casing when doorStyle is set)
                             hw = DOOR_CLEAR_W * 0.5
                             self._emit_wall_bay_segment(ex, ez, right, out_n, u_min, -hw, fy, fy_top, wt_ext, em, im, yaw, fy, fy_top, uv_scale)
                             self._emit_wall_bay_segment(ex, ez, right, out_n, hw, u_max, fy, fy_top, wt_ext, em, im, yaw, fy, fy_top, uv_scale)
                             self._emit_wall_bay_segment(ex, ez, right, out_n, -hw, hw, fy + DOOR_CLEAR_H, fy_top, wt_ext, em, im, yaw, fy, fy_top, uv_scale)
-                            # Flush door casing strictly OUTSIDE clear 1.50x2.38 opening
-                            for sgn in (-1.0, 1.0):
-                                jp = Vector((ex, fy + DOOR_CLEAR_H * 0.5, ez)) + right * (sgn * (hw + 0.032)) + out_n * (wt_ext * 0.5 + 0.01)
-                                self.add_box_unity("V6_Detail_NoCol", jp.x, jp.y, jp.z, 0.064, DOOR_CLEAR_H, 0.055, fmat, rot_y_deg=yaw, vc_mode="trim")
-                            hp = Vector((ex, fy + DOOR_CLEAR_H + 0.04, ez)) + out_n * (wt_ext * 0.5 + 0.012)
-                            self.add_box_unity("V6_Detail_NoCol", hp.x, hp.y, hp.z, DOOR_CLEAR_W + 0.14, 0.08, 0.065, lmat, rot_y_deg=yaw, vc_mode="trim")
+                            if not door_style:
+                                # Flush door casing strictly OUTSIDE clear 1.50x2.38 opening (legacy fallback only)
+                                for sgn in (-1.0, 1.0):
+                                    jp = Vector((ex, fy + DOOR_CLEAR_H * 0.5, ez)) + right * (sgn * (hw + 0.032)) + out_n * (wt_ext * 0.5 + 0.01)
+                                    self.add_box_unity("V6_Detail_NoCol", jp.x, jp.y, jp.z, 0.064, DOOR_CLEAR_H, 0.055, fmat, rot_y_deg=yaw, vc_mode="trim")
+                                hp = Vector((ex, fy + DOOR_CLEAR_H + 0.04, ez)) + out_n * (wt_ext * 0.5 + 0.012)
+                                self.add_box_unity("V6_Detail_NoCol", hp.x, hp.y, hp.z, DOOR_CLEAR_W + 0.14, 0.08, 0.065, lmat, rot_y_deg=yaw, vc_mode="trim")
                         elif op_kind in ("WIN", "WIN_SHOP", "WIN_BROKEN", "WIN_BOARDED"):
                             eff_style = window_style_fn(fi, x, z, dr, op_kind) if window_style_fn else window_style
                             if op_kind == "WIN_SHOP" and eff_style not in ("tent_flap", "greenhouse_full"):
@@ -1727,6 +1799,8 @@ class PoiV6Builder:
             tiles = fl["tiles"]
             rgrid = fl["roomGrid"]
             ops = self.openings_by_floor.get(fi, {})
+            ops_meta = self.opening_meta_by_floor.get(fi, {})
+            portal_sides = self.portal_side_by_floor.get(fi, {})
             stair_edges = self.stair_top_run_edges.get(fi, set())
 
             for z in range(self.gd):
@@ -1746,8 +1820,11 @@ class PoiV6Builder:
                         nrid = str(rgrid[nz][nx])
                         opp = OPPOSITE_DIR[dr]
                         op_kind = ops.get((x, z, dr)) or ops.get((nx, nz, opp)) or ""
+                        op_meta = ops_meta.get((x, z, dr))
+                        door_style = op_meta.get("doorStyle") if op_meta else None
+                        portal_side = portal_sides.get((x, z, dr))
 
-                        if op_kind in ("RAILING", "OPEN"):
+                        if op_kind == "RAILING" or (op_kind == "OPEN" and not door_style):
                             continue
                         stair_void_boundary = (t == "STAIR_VOID") != (nt == "STAIR_VOID")
                         stair_arrival = (t == "STAIR_VOID" and nt == "STAIR_TOP") or (t == "STAIR_TOP" and nt == "STAIR_VOID")
@@ -1780,17 +1857,30 @@ class PoiV6Builder:
                             self.add_box_unity("V6_IntWall_Col", ca.x, ca.y, ca.z, w, h, half_t, mat_a, rot_y_deg=yaw, uv_scale=uv_scale, vc_mode="int_wall", base_y=fy, top_y=fy_top)
                             self.add_box_unity("V6_IntWall_Col", cb.x, cb.y, cb.z, w, h, half_t, mat_b, rot_y_deg=yaw, uv_scale=uv_scale, vc_mode="int_wall", base_y=fy, top_y=fy_top)
 
-                        if op_kind == "D_INT":
+                        if op_kind in ("D_INT", "OPEN") and portal_side in ("neg", "pos"):
+                            ph = min(PORTAL_2CELL_H_MAX, self.fh - 0.55)
+                            half_opening = PORTAL_2CELL_W * 0.5
+                            seam_u = self.cs * 0.5
+                            if portal_side == "neg":
+                                u_open_start = max(-seam_u, seam_u - half_opening)
+                                _emit_split(-seam_u, u_open_start, fy, fy_top)
+                                _emit_split(u_open_start, seam_u, fy + ph, fy_top)
+                            else:
+                                u_open_end = min(seam_u, -seam_u + half_opening)
+                                _emit_split(u_open_end, seam_u, fy, fy_top)
+                                _emit_split(-seam_u, u_open_end, fy + ph, fy_top)
+                        elif op_kind == "D_INT" or (op_kind == "OPEN" and door_style):
                             hw = DOOR_CLEAR_W * 0.5
                             _emit_split(-self.cs * 0.5, -hw, fy, fy_top)
                             _emit_split(hw, self.cs * 0.5, fy, fy_top)
                             _emit_split(-hw, hw, fy + DOOR_CLEAR_H, fy_top)
-                            # Door jamb casing strictly outside clear 1.50x2.38 aperture
-                            for sgn in (-1.0, 1.0):
-                                jp = Vector((ex, fy + DOOR_CLEAR_H * 0.5, ez)) + right * (sgn * (hw + 0.025))
-                                self.add_box_unity("V6_Detail_NoCol", jp.x, jp.y, jp.z, 0.05, DOOR_CLEAR_H, wt_int + 0.03, tmat, rot_y_deg=yaw, vc_mode="trim")
-                            hp = Vector((ex, fy + DOOR_CLEAR_H + 0.03, ez))
-                            self.add_box_unity("V6_Detail_NoCol", hp.x, hp.y, hp.z, DOOR_CLEAR_W + 0.11, 0.06, wt_int + 0.03, tmat, rot_y_deg=yaw, vc_mode="trim")
+                            if not door_style:
+                                # Door jamb casing strictly outside clear 1.50x2.38 aperture (legacy fallback only)
+                                for sgn in (-1.0, 1.0):
+                                    jp = Vector((ex, fy + DOOR_CLEAR_H * 0.5, ez)) + right * (sgn * (hw + 0.025))
+                                    self.add_box_unity("V6_Detail_NoCol", jp.x, jp.y, jp.z, 0.05, DOOR_CLEAR_H, wt_int + 0.03, tmat, rot_y_deg=yaw, vc_mode="trim")
+                                hp = Vector((ex, fy + DOOR_CLEAR_H + 0.03, ez))
+                                self.add_box_unity("V6_Detail_NoCol", hp.x, hp.y, hp.z, DOOR_CLEAR_W + 0.11, 0.06, wt_int + 0.03, tmat, rot_y_deg=yaw, vc_mode="trim")
                         else:
                             _emit_split(-self.cs * 0.5, self.cs * 0.5, fy, fy_top)
                             if skirting_mat:

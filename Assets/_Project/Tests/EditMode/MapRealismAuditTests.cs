@@ -538,6 +538,10 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void PlayableMap_PoiV6_UniquenessAndZeroStandardMaterialReuseAudit() =>
                 RunPoiV6_UniquenessAndZeroStandardMaterialReuseAudit(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_PoiV6Doors_ZeroResidentialDoorsAndValidPortalsAudit() =>
+                RunPoiV6Doors_ZeroResidentialDoorsAndValidPortalsAudit(Spec.ScenePath);
         private static readonly string[] KnownV4VehicleNames =
         {
             "Prop_Veh_Hatchback_V3_Ajar",
@@ -1396,7 +1400,7 @@ namespace ZSE.Tests.EditMode
                 bool isTree = goPath.Contains("Tree");
                 bool isBush = goPath.Contains("Bush_") || goPath.Contains("Shrub_");
                 bool isVehicle = IsVehicleObjectName(goPath);
-                bool isDoor = goPath.StartsWith("DoorLeaf_", StringComparison.Ordinal);
+                bool isDoor = goPath.StartsWith("DoorLeaf_", StringComparison.Ordinal) || goPath.StartsWith("PoiDoor_", StringComparison.Ordinal);
 
                 Transform p = mr.transform.parent;
                 while (p != null && p.gameObject != env && !isTree && !isBush && !isVehicle && !isDoor)
@@ -1409,7 +1413,7 @@ namespace ZSE.Tests.EditMode
                         rootName = p.name;
                         break;
                     }
-                    if (p.name.StartsWith("DoorLeaf_", StringComparison.Ordinal))
+                    if (p.name.StartsWith("DoorLeaf_", StringComparison.Ordinal) || p.name.StartsWith("PoiDoor_", StringComparison.Ordinal))
                     {
                         isDoor = true;
                         rootName = p.name;
@@ -2006,7 +2010,8 @@ namespace ZSE.Tests.EditMode
                     bool isIntWall = n.StartsWith("IntWall_", StringComparison.Ordinal) || pn.StartsWith("IntWall_", StringComparison.Ordinal) ||
                                      n.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal) ||
                                      n.StartsWith("V6_IntWall", StringComparison.Ordinal);
-                    bool isDoorLeaf = n.StartsWith("DoorLeaf_", StringComparison.Ordinal) || pn.StartsWith("DoorLeaf_", StringComparison.Ordinal);
+                    bool isDoorLeaf = n.StartsWith("DoorLeaf_", StringComparison.Ordinal) || pn.StartsWith("DoorLeaf_", StringComparison.Ordinal) ||
+                                      n.StartsWith("PoiDoor_", StringComparison.Ordinal) || pn.StartsWith("PoiDoor_", StringComparison.Ordinal);
                     bool isBoardedExt = pn.Contains("ExtWall_") && mr.gameObject.name.Contains("WindowBoarded");
 
                     foreach (Material m in mr.sharedMaterials)
@@ -2093,6 +2098,15 @@ namespace ZSE.Tests.EditMode
                     if (t.name.StartsWith("DoorLeaf_", StringComparison.Ordinal))
                     {
                         doorPositions.Add(t.position);
+                    }
+                    else if (t.name.StartsWith("PoiDoor_", StringComparison.Ordinal))
+                    {
+                        doorPositions.Add(t.position);
+                        if (t.name.Contains("_2Cell_"))
+                        {
+                            doorPositions.Add(t.position - t.right * 1.0f);
+                            doorPositions.Add(t.position + t.right * 1.0f);
+                        }
                     }
                 }
 
@@ -2510,6 +2524,34 @@ namespace ZSE.Tests.EditMode
                         doorHinges.Add((tf.name, tf.position, lb, tf.position.y));
                         auditedDoors++;
                     }
+                    else if (tf.name.StartsWith("PoiDoor_", StringComparison.Ordinal))
+                    {
+                        bool isTwoCell = tf.name.Contains("_2Cell_");
+                        var childLeaves = new List<Bounds>();
+                        foreach (Transform ch in tf.GetComponentsInChildren<Transform>(true))
+                        {
+                            if (ch.name.Equals("Door_Leaf_L", StringComparison.Ordinal) || ch.name.Equals("Door_Leaf_R", StringComparison.Ordinal))
+                            {
+                                Bounds clb = ComputeHierarchyBounds(ch);
+                                if (clb.size.sqrMagnitude > 0.001f) childLeaves.Add(clb);
+                            }
+                        }
+                        var probes = isTwoCell
+                            ? new[] { tf.position - tf.right * 1.0f, tf.position, tf.position + tf.right * 1.0f }
+                            : new[] { tf.position };
+                        for (int pi = 0; pi < probes.Length; pi++)
+                        {
+                            Bounds lb = (pi == 0 && childLeaves.Count > 0)
+                                ? childLeaves[0]
+                                : new Bounds(probes[pi] + Vector3.up * 1.1f, new Vector3(0.16f, 2.0f, 0.16f));
+                            doorHinges.Add((tf.name, probes[pi], lb, tf.position.y));
+                        }
+                        for (int li = 1; li < childLeaves.Count; li++)
+                        {
+                            doorHinges.Add((tf.name, tf.position, childLeaves[li], tf.position.y));
+                        }
+                        auditedDoors++;
+                    }
                     else if (tf.name.StartsWith("Stair_", StringComparison.Ordinal) || tf.name.StartsWith("StairRampCollider_", StringComparison.Ordinal))
                     {
                         Bounds sb = ComputeHierarchyBounds(tf);
@@ -2608,6 +2650,23 @@ namespace ZSE.Tests.EditMode
                             lb.Expand(-0.08f);
                             leaves.Add((tf.name, lb));
                             auditedLeaves++;
+                        }
+                    }
+                    else if (tf.name.StartsWith("PoiDoor_", StringComparison.Ordinal))
+                    {
+                        foreach (Transform ch in tf.GetComponentsInChildren<Transform>(true))
+                        {
+                            if (!ch.name.Equals("Door_Leaf_L", StringComparison.Ordinal) &&
+                                !ch.name.Equals("Door_Leaf_R", StringComparison.Ordinal))
+                                continue;
+                            Bounds lb = ComputeHierarchyBounds(ch);
+                            if (lb.size.sqrMagnitude > 0.01f)
+                            {
+                                if (Mathf.Min(lb.size.x, Mathf.Min(lb.size.y, lb.size.z)) > 0.12f)
+                                    lb.Expand(-0.08f);
+                                leaves.Add(($"{tf.name}/{ch.name}", lb));
+                                auditedLeaves++;
+                            }
                         }
                     }
                     else if (tf.name.StartsWith("Railing_", StringComparison.Ordinal) ||
@@ -4545,6 +4604,58 @@ namespace ZSE.Tests.EditMode
                 Transform bldTf = bld.transform;
                 foreach (Transform tf in bldTf.GetComponentsInChildren<Transform>(true))
                 {
+                    if (tf.name.StartsWith("PoiDoor_", StringComparison.Ordinal))
+                    {
+                        string[] pParts = tf.name.Split('_');
+                        if (pParts.Length < 8 || (pParts[pParts.Length - 2] != "1Cell" && pParts[pParts.Length - 2] != "2Cell"))
+                        {
+                            skippedUnparsed++;
+                            violations.Add($"{bld.name}/{tf.name}: Unrecognized PoiDoor naming format.");
+                            continue;
+                        }
+                        auditedDoors++;
+                        bool isTwoCell = pParts[pParts.Length - 2] == "2Cell";
+                        float laneHalfW = isTwoCell ? 0.90f : 0.55f;
+                        bool anyWide = false;
+
+                        foreach (Transform ch in tf.GetComponentsInChildren<Transform>(true))
+                        {
+                            bool isL = ch.name.Equals("Door_Leaf_L", StringComparison.Ordinal);
+                            bool isR = ch.name.Equals("Door_Leaf_R", StringComparison.Ordinal);
+                            if (!isL && !isR) continue;
+
+                            Vector3 closedDir = isR ? Vector3.left : Vector3.right;
+                            Vector3 leafDir = ch.localRotation * closedDir;
+                            float openDeg = Mathf.Atan2(leafDir.z, isR ? -leafDir.x : leafDir.x) * Mathf.Rad2Deg;
+                            if (openDeg < 0f) openDeg += 360f;
+                            if (openDeg < 92.0f)
+                            {
+                                violations.Add($"{bld.name}/{tf.name}/{ch.name}: PoiDoor leaf open angle {openDeg:F1}° < 92.0°.");
+                            }
+                            else if (openDeg >= 118.0f)
+                            {
+                                anyWide = true;
+                            }
+
+                            MeshFilter mf = ch.GetComponent<MeshFilter>();
+                            float leafLen = (mf != null && mf.sharedMesh != null)
+                                ? Mathf.Max(0.45f, isR ? -mf.sharedMesh.bounds.min.x : mf.sharedMesh.bounds.max.x)
+                                : 0.684f;
+                            for (int si = 1; si <= 4; si++)
+                            {
+                                float r = leafLen * (si / 4f);
+                                float xDoor = ch.localPosition.x + leafDir.x * r;
+                                if (Mathf.Abs(xDoor) < laneHalfW)
+                                {
+                                    violations.Add($"{bld.name}/{tf.name}/{ch.name}: PoiDoor leaf intrudes central lane (xDoor={xDoor:F2}m, |x|<{laneHalfW:F2}m, swing={openDeg:F1}°).");
+                                    break;
+                                }
+                            }
+                        }
+                        if (anyWide) wideOpenDoors++;
+                        continue;
+                    }
+
                     if (!tf.name.StartsWith("DoorLeaf_", StringComparison.Ordinal)) continue;
                     if (!TryParseDoorDirAndSwing(tf.name, out float edgeRotY, out bool swingIntoPlusZ))
                     {
@@ -4643,7 +4754,6 @@ namespace ZSE.Tests.EditMode
             const float halfOpen = 0.76f;
             const float halfDepth = 0.95f;
             const int laneSamples = 31;
-            const float laneStep = (halfOpen * 2f) / (laneSamples - 1);
             const float leafBlockHalf = 0.055f;
 
             EnsureSceneOpen(scenePath);
@@ -4709,10 +4819,70 @@ namespace ZSE.Tests.EditMode
             foreach (GameObject bld in allBuildings)
             {
                 Transform bldTf = bld.transform;
-                var doorsByFloor = new Dictionary<int, List<(string name, Vector2 center, Vector2 tan, Vector2 norm, Vector2 hinge, Vector2 tip)>>();
+                var doorsByFloor = new Dictionary<int, List<(string name, Vector2 center, Vector2 tan, Vector2 norm, Vector2 hinge, Vector2 tip, float halfOpen, bool hasLeaf)>>();
 
                 foreach (Transform tf in bldTf.GetComponentsInChildren<Transform>(true))
                 {
+                    if (tf.name.StartsWith("PoiDoor_", StringComparison.Ordinal))
+                    {
+                        string[] pParts = tf.name.Split('_');
+                        if (pParts.Length < 8 || pParts[1].Length < 2 || pParts[1][0] != 'F' ||
+                            !int.TryParse(pParts[1].Substring(1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int pFloorIdx))
+                        {
+                            violations.Add($"{bld.name}/{tf.name}: Unrecognized PoiDoor naming format.");
+                            continue;
+                        }
+                        bool isTwoCell = pParts[pParts.Length - 2] == "2Cell";
+                        float pHalfOpen = isTwoCell ? 1.72f : 0.76f;
+                        Vector3 pCenterLocal3 = bldTf.InverseTransformPoint(tf.position);
+                        Vector3 pTanLocal3 = bldTf.InverseTransformDirection(tf.right).normalized;
+                        Vector3 pNormLocal3 = bldTf.InverseTransformDirection(tf.forward).normalized;
+
+                        if (!doorsByFloor.TryGetValue(pFloorIdx, out var pFlList))
+                        {
+                            pFlList = new List<(string, Vector2, Vector2, Vector2, Vector2, Vector2, float, bool)>();
+                            doorsByFloor[pFloorIdx] = pFlList;
+                        }
+
+                        var addedLeaf = false;
+                        foreach (Transform ch in tf.GetComponentsInChildren<Transform>(true))
+                        {
+                            bool isL = ch.name.Equals("Door_Leaf_L", StringComparison.Ordinal);
+                            bool isR = ch.name.Equals("Door_Leaf_R", StringComparison.Ordinal);
+                            if (!isL && !isR) continue;
+                            addedLeaf = true;
+                            MeshFilter mf = ch.GetComponent<MeshFilter>();
+                            float leafLen = (mf != null && mf.sharedMesh != null)
+                                ? Mathf.Max(0.45f, isR ? -mf.sharedMesh.bounds.min.x : mf.sharedMesh.bounds.max.x)
+                                : 0.684f;
+                            Vector3 tipWorld = ch.TransformPoint(new Vector3(isR ? -leafLen : leafLen, 0f, 0f));
+                            Vector3 hLocal3 = bldTf.InverseTransformPoint(ch.position);
+                            Vector3 tLocal3 = bldTf.InverseTransformPoint(tipWorld);
+                            pFlList.Add((
+                                $"{tf.name}/{ch.name}",
+                                new Vector2(pCenterLocal3.x, pCenterLocal3.z),
+                                new Vector2(pTanLocal3.x, pTanLocal3.z).normalized,
+                                new Vector2(pNormLocal3.x, pNormLocal3.z).normalized,
+                                new Vector2(hLocal3.x, hLocal3.z),
+                                new Vector2(tLocal3.x, tLocal3.z),
+                                pHalfOpen,
+                                true));
+                        }
+                        if (!addedLeaf)
+                        {
+                            pFlList.Add((
+                                tf.name,
+                                new Vector2(pCenterLocal3.x, pCenterLocal3.z),
+                                new Vector2(pTanLocal3.x, pTanLocal3.z).normalized,
+                                new Vector2(pNormLocal3.x, pNormLocal3.z).normalized,
+                                new Vector2(pCenterLocal3.x, pCenterLocal3.z),
+                                new Vector2(pCenterLocal3.x, pCenterLocal3.z),
+                                pHalfOpen,
+                                false));
+                        }
+                        continue;
+                    }
+
                     if (!tf.name.StartsWith("DoorLeaf_", StringComparison.Ordinal)) continue;
                     if (!TryParseDoorInfo(tf.name, out int floorIdx, out float edgeRotY))
                     {
@@ -4737,7 +4907,7 @@ namespace ZSE.Tests.EditMode
 
                     if (!doorsByFloor.TryGetValue(floorIdx, out var flList))
                     {
-                        flList = new List<(string, Vector2, Vector2, Vector2, Vector2, Vector2)>();
+                        flList = new List<(string, Vector2, Vector2, Vector2, Vector2, Vector2, float, bool)>();
                         doorsByFloor[floorIdx] = flList;
                     }
                     flList.Add((
@@ -4746,7 +4916,9 @@ namespace ZSE.Tests.EditMode
                         new Vector2(tanLocal3.x, tanLocal3.z).normalized,
                         new Vector2(normLocal3.x, normLocal3.z).normalized,
                         new Vector2(hingeLocal3.x, hingeLocal3.z),
-                        new Vector2(tipLocal3.x, tipLocal3.z)));
+                        new Vector2(tipLocal3.x, tipLocal3.z),
+                        halfOpen,
+                        true));
                 }
 
                 foreach (var kv in doorsByFloor)
@@ -4756,12 +4928,16 @@ namespace ZSE.Tests.EditMode
                     {
                         var d = flDoors[i];
                         auditedDoors++;
-                        bool[] blocked = new bool[laneSamples];
+                        float dHalfOpen = d.halfOpen;
+                        int dLaneSamples = dHalfOpen > 1.0f ? 69 : laneSamples;
+                        float dLaneStep = (dHalfOpen * 2f) / (dLaneSamples - 1);
+                        bool[] blocked = new bool[dLaneSamples];
                         var culprits = new List<string>();
 
                         for (int j = 0; j < flDoors.Count; j++)
                         {
                             var leaf = flDoors[j];
+                            if (!leaf.hasLeaf) continue;
                             bool hitThisLeaf = false;
                             for (int k = 0; k <= 20; k++)
                             {
@@ -4770,9 +4946,9 @@ namespace ZSE.Tests.EditMode
                                 float pn = Vector2.Dot(rel, d.norm);
                                 if (pn < -halfDepth || pn > halfDepth) continue;
                                 float pt = Vector2.Dot(rel, d.tan);
-                                for (int bi = 0; bi < laneSamples; bi++)
+                                for (int bi = 0; bi < dLaneSamples; bi++)
                                 {
-                                    float bt = -halfOpen + bi * laneStep;
+                                    float bt = -dHalfOpen + bi * dLaneStep;
                                     if (Mathf.Abs(pt - bt) < leafBlockHalf)
                                     {
                                         blocked[bi] = true;
@@ -4784,12 +4960,12 @@ namespace ZSE.Tests.EditMode
                         }
 
                         int best = 0, cur = 0;
-                        for (int bi = 0; bi < laneSamples; bi++)
+                        for (int bi = 0; bi < dLaneSamples; bi++)
                         {
                             if (!blocked[bi]) { cur++; if (cur > best) best = cur; }
                             else cur = 0;
                         }
-                        float clearM = best > 1 ? (best - 1) * laneStep : 0f;
+                        float clearM = best > 1 ? (best - 1) * dLaneStep : 0f;
                         if (clearM < minClearMeters)
                         {
                             violations.Add(
@@ -4838,10 +5014,17 @@ namespace ZSE.Tests.EditMode
             {
                 foreach (Transform tf in bld.GetComponentsInChildren<Transform>(true))
                 {
-                    if (tf.name.StartsWith("DoorLeaf_F0_", StringComparison.Ordinal) &&
-                        tf.name.EndsWith("_ExtIn", StringComparison.Ordinal))
+                    if ((tf.name.StartsWith("DoorLeaf_F0_", StringComparison.Ordinal) || tf.name.StartsWith("PoiDoor_F0_", StringComparison.Ordinal)) &&
+                        (tf.name.EndsWith("_ExtIn", StringComparison.Ordinal) || tf.name.EndsWith("_ExtOut", StringComparison.Ordinal)))
                     {
                         extDoorPositions.Add(new Vector2(tf.position.x, tf.position.z));
+                        if (tf.name.StartsWith("PoiDoor_", StringComparison.Ordinal) && tf.name.Contains("_2Cell_"))
+                        {
+                            Vector3 leftPt = tf.position - tf.right * 1.0f;
+                            Vector3 rightPt = tf.position + tf.right * 1.0f;
+                            extDoorPositions.Add(new Vector2(leftPt.x, leftPt.z));
+                            extDoorPositions.Add(new Vector2(rightPt.x, rightPt.z));
+                        }
                     }
                 }
             }
@@ -5115,6 +5298,17 @@ namespace ZSE.Tests.EditMode
                 if (t.name.StartsWith("DoorLeaf_F0_", StringComparison.Ordinal))
                 {
                     allDoorPoints.Add(new Vector2(t.position.x, t.position.z));
+                }
+                else if (t.name.StartsWith("PoiDoor_F0_", StringComparison.Ordinal))
+                {
+                    allDoorPoints.Add(new Vector2(t.position.x, t.position.z));
+                    if (t.name.Contains("_2Cell_"))
+                    {
+                        Vector3 lPt = t.position - t.right * 1.0f;
+                        Vector3 rPt = t.position + t.right * 1.0f;
+                        allDoorPoints.Add(new Vector2(lPt.x, lPt.z));
+                        allDoorPoints.Add(new Vector2(rPt.x, rPt.z));
+                    }
                 }
             }
             foreach (GameObject go in UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include))
@@ -9422,6 +9616,216 @@ namespace ZSE.Tests.EditMode
             string summary = $"[POI-V6 AUDIT] {scenePath}: 10/10 unique POI_V6_Shell assets, 0 forbidden material reuse, 100% '{expectedSectorMatPrefix}*' on Structure, 0 glass/detail colliders.";
             TestContext.Out.WriteLine(summary);
             Debug.Log(summary);
+        }
+
+        private void RunPoiV6Doors_ZeroResidentialDoorsAndValidPortalsAudit(string scenePath)
+        {
+            const string expectedDoorsDir = "Assets/_Project/Art/Models/Architecture/POI_V6_Doors/POI_V6_Door_";
+            const float capsuleRadius = 0.36f;
+            const float capsuleHeight = 1.80f;
+
+            EnsureSceneOpen(scenePath);
+            Physics.SyncTransforms();
+
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            string mapFile = Path.GetFileNameWithoutExtension(scenePath);
+            string expectedSectorMatPrefix =
+                mapFile.StartsWith("Map01", StringComparison.OrdinalIgnoreCase) ? "Mat_POI_S01_" :
+                mapFile.StartsWith("Map02", StringComparison.OrdinalIgnoreCase) ? "Mat_POI_S02_" :
+                mapFile.StartsWith("Map03", StringComparison.OrdinalIgnoreCase) ? "Mat_POI_S03_" :
+                mapFile.StartsWith("Map04", StringComparison.OrdinalIgnoreCase) ? "Mat_POI_S04_" :
+                mapFile.StartsWith("Map05", StringComparison.OrdinalIgnoreCase) ? "Mat_POI_S05_" :
+                mapFile.StartsWith("Map06", StringComparison.OrdinalIgnoreCase) ? "Mat_POI_S06_" :
+                string.Empty;
+            Assert.That(expectedSectorMatPrefix, Is.Not.Empty, $"{scenePath}: Could not determine expected Mat_POI_S0X_ prefix.");
+
+            List<GameObject> poiRoots = CollectPoiRoots(env);
+            Assert.That(poiRoots.Count, Is.EqualTo(10), $"{scenePath}: Expected 10 compiled POIs, found {poiRoots.Count}.");
+
+            var violations = new List<string>();
+            int totalPoiDoors = 0;
+            int twoCellPortalCount = 0;
+            bool hasKlinikHauptbauSkybridge = false;
+            bool hasKlinikNordfluegelSkybridge = false;
+
+            static bool IsCapsuleCorridorClear(Vector3 doorPos, Vector3 worldNorm, out string hitDesc)
+            {
+                hitDesc = string.Empty;
+                Vector3 dir = worldNorm.normalized;
+                Vector3 startBase = doorPos - dir * 1.05f;
+                float dist = 2.10f;
+                Vector3 p1 = startBase + Vector3.up * (capsuleRadius + 0.14f);
+                Vector3 p2 = startBase + Vector3.up * (capsuleHeight - capsuleRadius);
+                RaycastHit[] hits = Physics.CapsuleCastAll(p1, p2, capsuleRadius, dir, dist, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    Collider c = hits[i].collider;
+                    if (c == null || c.isTrigger || c is CharacterController || c is TerrainCollider) continue;
+                    hitDesc = $"{c.gameObject.name} ({c.GetType().Name}) at d={hits[i].distance:F2}m";
+                    return false;
+                }
+                return true;
+            }
+
+            foreach (GameObject poi in poiRoots)
+            {
+                var poiDoors = new List<Transform>();
+                foreach (Transform tf in poi.GetComponentsInChildren<Transform>(true))
+                {
+                    if (tf.name.StartsWith("DoorLeaf_", StringComparison.Ordinal))
+                    {
+                        violations.Add($"{poi.name}/{tf.name}: Forbidden residential DoorLeaf_* found under POI-V6 building.");
+                    }
+
+                    UnityEngine.Object src = PrefabUtility.GetCorrespondingObjectFromSource(tf.gameObject);
+                    if (src != null)
+                    {
+                        string srcPath = AssetDatabase.GetAssetPath(src) ?? string.Empty;
+                        if (srcPath.IndexOf("Mod_Door_Leaf", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            violations.Add($"{poi.name}/{tf.name}: Forbidden residential Mod_Door_Leaf prefab asset '{srcPath}'.");
+                        }
+                    }
+
+                    if (tf.name.StartsWith("PoiDoor_", StringComparison.Ordinal))
+                    {
+                        poiDoors.Add(tf);
+                    }
+                }
+
+                foreach (MeshFilter mf in poi.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    string meshName = mf.sharedMesh.name ?? string.Empty;
+                    string meshPath = AssetDatabase.GetAssetPath(mf.sharedMesh) ?? string.Empty;
+                    if (meshName.IndexOf("Mod_Door_Leaf", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        meshPath.IndexOf("Mod_Door_Leaf", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        violations.Add($"{poi.name}/{mf.gameObject.name}: Forbidden residential Mod_Door_Leaf mesh '{meshName}' ({meshPath}).");
+                    }
+                }
+
+                if (poiDoors.Count < 2)
+                {
+                    violations.Add($"{poi.name}: Expected >= 2 PoiDoor_* portals, found {poiDoors.Count}.");
+                }
+
+                bool isTentPoi = string.Equals(poi.name, "Compiled_building_sanitaetsstation_sued", StringComparison.Ordinal) ||
+                                 string.Equals(poi.name, "Compiled_building_feldlazarett", StringComparison.Ordinal);
+
+                foreach (Transform doorTf in poiDoors)
+                {
+                    totalPoiDoors++;
+                    if (doorTf.name.Contains("_2Cell_")) twoCellPortalCount++;
+
+                    UnityEngine.Object doorSrc = PrefabUtility.GetCorrespondingObjectFromSource(doorTf.gameObject);
+                    string doorAssetPath = doorSrc != null ? (AssetDatabase.GetAssetPath(doorSrc) ?? string.Empty) : string.Empty;
+                    if (!doorAssetPath.StartsWith(expectedDoorsDir, StringComparison.OrdinalIgnoreCase) ||
+                        !doorAssetPath.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase))
+                    {
+                        violations.Add($"{poi.name}/{doorTf.name}: Unexpected portal asset path '{doorAssetPath}' (expected '{expectedDoorsDir}*.fbx').");
+                    }
+
+                    if (isTentPoi && !doorAssetPath.EndsWith("POI_V6_Door_TentVestibule_1Cell.fbx", StringComparison.OrdinalIgnoreCase))
+                    {
+                        violations.Add($"{poi.name}/{doorTf.name}: Tent POI must use POI_V6_Door_TentVestibule_1Cell.fbx, got '{doorAssetPath}'.");
+                    }
+
+                    Collider[] cols = doorTf.GetComponentsInChildren<Collider>(true);
+                    if (cols.Length > 0)
+                    {
+                        violations.Add($"{poi.name}/{doorTf.name}: Expected 0 colliders on PoiDoor_*, found {cols.Length} ({cols[0].GetType().Name} on '{cols[0].gameObject.name}').");
+                    }
+
+                    foreach (MeshRenderer mr in doorTf.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        Material[] mats = mr.sharedMaterials;
+                        if (mats == null || mats.Length == 0)
+                        {
+                            violations.Add($"{poi.name}/{doorTf.name}/{mr.gameObject.name}: Empty sharedMaterials.");
+                            continue;
+                        }
+                        for (int mi = 0; mi < mats.Length; mi++)
+                        {
+                            Material m = mats[mi];
+                            if (m == null)
+                            {
+                                violations.Add($"{poi.name}/{doorTf.name}/{mr.gameObject.name} [slot {mi}]: Null material.");
+                                continue;
+                            }
+                            string matName = m.name ?? string.Empty;
+                            if (matName.Equals("Mat_Wood_PaintedDoor", StringComparison.OrdinalIgnoreCase) ||
+                                matName.Equals("Mat_WoodWeathered", StringComparison.OrdinalIgnoreCase))
+                            {
+                                violations.Add($"{poi.name}/{doorTf.name}/{mr.gameObject.name} [slot {mi}]: Forbidden residential/fence material '{matName}'.");
+                            }
+                            else if (!matName.StartsWith(expectedSectorMatPrefix, StringComparison.OrdinalIgnoreCase))
+                            {
+                                violations.Add($"{poi.name}/{doorTf.name}/{mr.gameObject.name} [slot {mi}]: Material '{matName}' does not start with '{expectedSectorMatPrefix}'.");
+                            }
+                        }
+                    }
+
+                    foreach (Transform ch in doorTf.GetComponentsInChildren<Transform>(true))
+                    {
+                        bool isL = ch.name.Equals("Door_Leaf_L", StringComparison.Ordinal);
+                        bool isR = ch.name.Equals("Door_Leaf_R", StringComparison.Ordinal);
+                        if (!isL && !isR) continue;
+
+                        if (Mathf.Abs(ch.localPosition.z) < 0.08f)
+                        {
+                            violations.Add($"{poi.name}/{doorTf.name}/{ch.name}: Invalid hinge Z pivot offset {ch.localPosition.z:F3}m (expected |z| >= 0.08m).");
+                        }
+
+                        Vector3 closedDir = isR ? Vector3.left : Vector3.right;
+                        Vector3 leafDir = ch.localRotation * closedDir;
+                        float openDeg = Mathf.Atan2(leafDir.z, isR ? -leafDir.x : leafDir.x) * Mathf.Rad2Deg;
+                        if (openDeg < 0f) openDeg += 360f;
+                        if (openDeg < 92.0f)
+                        {
+                            violations.Add($"{poi.name}/{doorTf.name}/{ch.name}: Open angle {openDeg:F1}° < 92.0°.");
+                        }
+                    }
+
+                    if (string.Equals(poi.name, "Compiled_building_klinik_hauptbau", StringComparison.Ordinal) &&
+                        doorTf.name.StartsWith("PoiDoor_F1_12_9_N_clinic_double_swing_1Cell_", StringComparison.Ordinal))
+                    {
+                        hasKlinikHauptbauSkybridge = true;
+                        if (!IsCapsuleCorridorClear(doorTf.position, doorTf.forward, out string hitDesc))
+                        {
+                            violations.Add($"{poi.name}/{doorTf.name}: Skybridge capsule walkthrough (r=0.36m, h=1.80m) blocked by {hitDesc}.");
+                        }
+                    }
+                    else if (string.Equals(poi.name, "Compiled_building_klinik_nordfluegel", StringComparison.Ordinal) &&
+                             doorTf.name.StartsWith("PoiDoor_F1_5_1_S_clinic_double_swing_2Cell_", StringComparison.Ordinal))
+                    {
+                        hasKlinikNordfluegelSkybridge = true;
+                        if (!IsCapsuleCorridorClear(doorTf.position, doorTf.forward, out string hitDesc))
+                        {
+                            violations.Add($"{poi.name}/{doorTf.name}: Skybridge 2-cell capsule walkthrough (r=0.36m, h=1.80m) blocked by {hitDesc}.");
+                        }
+                    }
+                }
+            }
+
+            if (mapFile.StartsWith("Map04", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!hasKlinikHauptbauSkybridge)
+                    violations.Add("Map04_Klinik: Missing Compiled_building_klinik_hauptbau F1 (12,9,N) clinic_double_swing 1-Cell Skybridge PoiDoor_*.");
+                if (!hasKlinikNordfluegelSkybridge)
+                    violations.Add("Map04_Klinik: Missing Compiled_building_klinik_nordfluegel F1 (5,1,S)/(6,1,S) clinic_double_swing 2-Cell Skybridge PoiDoor_*.");
+            }
+
+            Assert.That(twoCellPortalCount, Is.GreaterThanOrEqualTo(1),
+                $"{scenePath}: Expected >= 1 flagship _2Cell_ PoiDoor_* portal on map.");
+            Assert.That(violations, Is.Empty,
+                $"{scenePath}: Found {violations.Count} POI-V6 Door audit violation(s):\n{FormatSample(violations)}");
+
+            string doorSummary = $"[POI-V6 DOORS AUDIT] {scenePath}: {totalPoiDoors} PoiDoor_* portals ({twoCellPortalCount} 2-Cell), 0 residential Mod_Door_Leaf, 0 colliders, 100% '{expectedSectorMatPrefix}*'.";
+            TestContext.Out.WriteLine(doorSummary);
+            Debug.Log(doorSummary);
         }
         }
     }

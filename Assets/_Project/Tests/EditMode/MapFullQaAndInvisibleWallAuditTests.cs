@@ -919,9 +919,15 @@ namespace ZSE.Tests.EditMode
                 for (int i = 0; i < allTransforms.Count; i++)
                 {
                     Transform tf = allTransforms[i];
-                    if (tf != null && tf.gameObject.activeInHierarchy && tf.name.StartsWith("DoorLeaf_", StringComparison.Ordinal))
+                    if (tf != null && tf.gameObject.activeInHierarchy &&
+                        (tf.name.StartsWith("DoorLeaf_", StringComparison.Ordinal) || tf.name.StartsWith("PoiDoor_", StringComparison.Ordinal)))
                     {
                         doorCenters.Add(tf.position + Vector3.up * 1.0f);
+                        if (tf.name.StartsWith("PoiDoor_", StringComparison.Ordinal) && tf.name.Contains("_2Cell_"))
+                        {
+                            doorCenters.Add(tf.position - tf.right * 1.0f + Vector3.up * 1.0f);
+                            doorCenters.Add(tf.position + tf.right * 1.0f + Vector3.up * 1.0f);
+                        }
                     }
                 }
 
@@ -1575,11 +1581,16 @@ namespace ZSE.Tests.EditMode
                     if (tf == null || !tf.gameObject.activeInHierarchy) continue;
                     string n = tf.name;
 
-                    // 1. Doorways (DoorLeaf_F*)
+                    // 1. Doorways (DoorLeaf_F* & PoiDoor_F*)
                     if (n.StartsWith("DoorLeaf_", StringComparison.Ordinal))
                     {
                         doorCount++;
                         CheckDoorWalkthrough(mapName, tf, violations);
+                    }
+                    else if (n.StartsWith("PoiDoor_", StringComparison.Ordinal))
+                    {
+                        doorCount++;
+                        CheckPoiDoorWalkthrough(mapName, tf, violations);
                     }
                     // 2. Garden / Parcel Gates: follow actual ground/terrace elevation at start & end + stepOffset
                     else if (n.StartsWith("ParcelGate_", StringComparison.Ordinal)
@@ -1821,7 +1832,7 @@ namespace ZSE.Tests.EditMode
                     }
                 }
 
-                Assert.That(doorCount, Is.GreaterThan(0), $"[{mapName}] [CatA6] Expected at least 1 DoorLeaf_* in scene.");
+                Assert.That(doorCount, Is.GreaterThan(0), $"[{mapName}] [CatA6] Expected at least 1 DoorLeaf_* or PoiDoor_* in scene.");
                 if (expectSkybridge) Assert.That(skybridgeCount, Is.GreaterThan(0), $"[{mapName}] [CatA6] Expected Skybridge in scene.");
                 if (expectBoxcars) Assert.That(boxcarCount, Is.GreaterThan(0), $"[{mapName}] [CatA6] Expected walkable boxcar in scene.");
                 if (expectPipeBridges) Assert.That(pipeBridgeCount, Is.GreaterThan(0), $"[{mapName}] [CatA6] Expected PipeBridge in scene.");
@@ -1876,6 +1887,19 @@ namespace ZSE.Tests.EditMode
                     GetPath(leaf),
                     center - worldNorm * 1.05f,
                     center + worldNorm * 1.05f,
+                    ignoreRoot: null,
+                    violations);
+            }
+
+            private static void CheckPoiDoorWalkthrough(string mapName, Transform doorRoot, List<string> violations)
+            {
+                Vector3 worldNorm = doorRoot.forward.normalized;
+                CheckCapsuleSegment(
+                    mapName,
+                    "CatA6_DoorBlocked",
+                    GetPath(doorRoot),
+                    doorRoot.position - worldNorm * 1.05f,
+                    doorRoot.position + worldNorm * 1.05f,
                     ignoreRoot: null,
                     violations);
             }
@@ -2077,7 +2101,7 @@ namespace ZSE.Tests.EditMode
                         continue;
                     }
 
-                    bool isInterior = HasAncestorToken(r.transform, new[] { "IntWall_", "V6_IntWall", "DoorLeaf_", "InteriorProps", "InteriorLoot" })
+                    bool isInterior = HasAncestorToken(r.transform, new[] { "IntWall_", "V6_IntWall", "DoorLeaf_", "PoiDoor_", "InteriorProps", "InteriorLoot" })
                         || name.StartsWith("Floor_", StringComparison.Ordinal)
                         || name.StartsWith("V6_Floor", StringComparison.Ordinal)
                         || name.StartsWith("Ceiling_", StringComparison.Ordinal)
@@ -2801,7 +2825,9 @@ namespace ZSE.Tests.EditMode
                 for (int i = 0; i < children.Length; i++)
                 {
                     Transform ch = children[i];
-                    if (ch == null || !ch.name.StartsWith("DoorLeaf_F0_", StringComparison.Ordinal) ||
+                    if (ch == null ||
+                        (!ch.name.StartsWith("DoorLeaf_F0_", StringComparison.Ordinal) &&
+                         !ch.name.StartsWith("PoiDoor_F0_", StringComparison.Ordinal)) ||
                         !ch.name.EndsWith("_ExtIn", StringComparison.Ordinal))
                         continue;
 

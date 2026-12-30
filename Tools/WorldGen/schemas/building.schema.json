@@ -117,7 +117,40 @@
           "label": { "type": "string" },
           "tiles": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } },
           "roomGrid": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } },
-          "openings": { "type": "array" },
+          "openings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["x", "z", "dir", "kind"],
+              "properties": {
+                "x": { "type": "integer", "minimum": 0 },
+                "z": { "type": "integer", "minimum": 0 },
+                "dir": { "type": "string", "enum": ["N", "S", "E", "W"] },
+                "kind": {
+                  "type": "string",
+                  "enum": ["D_EXT", "D_INT", "WIN", "WIN_SHOP", "WIN_BOARDED", "WIN_BROKEN", "OPEN", "RAILING"]
+                },
+                "label": { "type": "string" },
+                "doorStyle": {
+                  "type": "string",
+                  "enum": [
+                    "auto_slide_glass",
+                    "clinic_double_swing",
+                    "glass_alu_double",
+                    "historic_portal_double",
+                    "historic_portal_gothic",
+                    "industrial_steel_double",
+                    "bunker_blast",
+                    "tent_vestibule",
+                    "clinic_single",
+                    "steel_single",
+                    "historic_single_glass"
+                  ]
+                },
+                "portalGroup": { "type": "string", "minLength": 1 }
+              }
+            }
+          },
           "anchors": {
             "type": "array",
             "items": {

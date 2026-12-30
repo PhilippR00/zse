@@ -193,28 +193,32 @@
           "z": 3,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Schleuse Ost"
+          "label": "Schleuse Ost",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 5,
           "z": 5,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Vorbau-Tür NO"
+          "label": "Vorbau-Tür NO",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 2,
           "z": 5,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Nord-Zugang"
+          "label": "Nord-Zugang",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 4,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Süd-Notausgang"
+          "label": "Süd-Notausgang",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 7,
@@ -268,37 +272,43 @@
           "x": 5,
           "z": 3,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 1,
           "z": 3,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 1,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 1,
           "z": 0,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 6,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 3,
           "z": 5,
           "dir": "E",
-          "kind": "OPEN"
+          "kind": "OPEN",
+          "doorStyle": "tent_vestibule"
         }
       ],
       "anchors": [

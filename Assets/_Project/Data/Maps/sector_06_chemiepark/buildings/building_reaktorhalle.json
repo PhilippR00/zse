@@ -432,28 +432,33 @@
           "z": 4,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Rohrbrücken-Tor"
+          "label": "Rohrbrücken-Tor",
+          "doorStyle": "industrial_steel_double",
+          "portalGroup": "main_west"
         },
         {
           "x": 14,
           "z": 4,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Ost-Zugang"
+          "label": "Ost-Zugang",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 1,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Tankhof-Tor"
+          "label": "Tankhof-Tor",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 6,
           "z": 9,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Nord-Tor"
+          "label": "Nord-Tor",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 3,
@@ -474,21 +479,24 @@
           "z": 3,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Halle->Werkstatt"
+          "label": "Halle->Werkstatt",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 12,
           "z": 5,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Werkstatt->HV"
+          "label": "Werkstatt->HV",
+          "doorStyle": "steel_single"
         },
         {
           "x": 11,
           "z": 7,
           "dir": "W",
           "kind": "D_INT",
-          "label": "HV->Halle"
+          "label": "HV->Halle",
+          "doorStyle": "steel_single"
         },
         {
           "x": 0,
@@ -636,6 +644,15 @@
           "dir": "N",
           "kind": "WIN",
           "label": "Fenster"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Rohrbrücken-Tor",
+          "doorStyle": "industrial_steel_double",
+          "portalGroup": "main_west"
         }
       ],
       "anchors": [
@@ -1049,21 +1066,24 @@
           "z": 3,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Galerie->Schaltwarte"
+          "label": "Galerie->Schaltwarte",
+          "doorStyle": "steel_single"
         },
         {
           "x": 12,
           "z": 5,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Schaltwarte->Warte"
+          "label": "Schaltwarte->Warte",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 12,
           "z": 7,
           "dir": "W",
           "kind": "D_INT",
-          "label": "Warte->Galerie"
+          "label": "Warte->Galerie",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 3,

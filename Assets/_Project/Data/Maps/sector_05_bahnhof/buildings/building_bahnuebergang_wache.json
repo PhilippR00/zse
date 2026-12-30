@@ -155,14 +155,16 @@
           "z": 4,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Schranken-Tür Nord"
+          "label": "Schranken-Tür Nord",
+          "doorStyle": "bunker_blast"
         },
         {
           "x": 6,
           "z": 2,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Posten-Tür Ost"
+          "label": "Posten-Tür Ost",
+          "doorStyle": "steel_single"
         },
         {
           "x": 0,
@@ -192,19 +194,22 @@
           "x": 1,
           "z": 3,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 2,
           "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 3,
           "z": 2,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         }
       ],
       "anchors": [

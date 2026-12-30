@@ -20,6 +20,26 @@ from pathlib import Path
 VALID_TILES = {"0", "F", "SOLID", "STAIR_RUN_1", "STAIR_RUN_2", "STAIR_RUN_3", "STAIR_VOID", "STAIR_TOP"}
 WALKABLE_TILES = {"F", "STAIR_RUN_1", "STAIR_RUN_2", "STAIR_RUN_3", "STAIR_TOP"}
 VALID_OPENINGS = {"D_EXT", "D_INT", "WIN", "WIN_SHOP", "WIN_BOARDED", "WIN_BROKEN", "OPEN", "RAILING"}
+VALID_DOOR_STYLES = {
+    "auto_slide_glass",
+    "clinic_double_swing",
+    "glass_alu_double",
+    "historic_portal_double",
+    "historic_portal_gothic",
+    "industrial_steel_double",
+    "bunker_blast",
+    "tent_vestibule",
+    "clinic_single",
+    "steel_single",
+    "historic_single_glass",
+}
+STYLES_WITH_2CELL = {
+    "auto_slide_glass",
+    "clinic_double_swing",
+    "glass_alu_double",
+    "historic_portal_double",
+    "industrial_steel_double",
+}
 
 DIRS = {
     "N": (0, 1),
@@ -80,11 +100,13 @@ def validate_building(json_path: Path):
     # Build opening lookup per floor: (x, z, dir) -> kind
     openings_by_floor = {}
     exterior_entries = []  # list of (floorIndex, x, z, dir)
+    portal_groups_by_floor = {}  # floorIndex -> {group_name: [(x, z, dir, kind, door_style), ...]}
 
     for fl in floors:
         idx = int(fl["floorIndex"])
         tiles = fl["tiles"]
         omap = {}
+        pgroups = {}
         for op in fl.get("openings", []):
             x, z, dr, kind = int(op["x"]), int(op["z"]), op["dir"], op["kind"]
             if dr not in DIRS:
@@ -96,6 +118,25 @@ def validate_building(json_path: Path):
             if not in_bounds(x, z, w, d):
                 errors.append(f"Floor {idx}: Öffnung außerhalb Grid ({x},{z}).")
                 continue
+
+            door_style = op.get("doorStyle")
+            if "doorStyle" in op:
+                if not isinstance(door_style, str) or door_style not in VALID_DOOR_STYLES:
+                    errors.append(f"Floor {idx}: ungültiger doorStyle '{door_style}' bei ({x},{z},{dr}).")
+                if kind not in {"D_EXT", "D_INT", "OPEN"}:
+                    errors.append(
+                        f"Floor {idx}: doorStyle '{door_style}' nicht erlaubt für kind='{kind}' bei ({x},{z},{dr}) "
+                        f"(nur D_EXT, D_INT, OPEN)."
+                    )
+
+            if "portalGroup" in op:
+                pg = op.get("portalGroup")
+                if not isinstance(pg, str) or not pg.strip():
+                    errors.append(
+                        f"Floor {idx}: ungültiger portalGroup '{pg}' bei ({x},{z},{dr}) (erwartet nicht-leerer String)."
+                    )
+                else:
+                    pgroups.setdefault(pg, []).append((x, z, dr, kind, door_style))
 
             dx, dz = DIRS[dr]
             nx, nz = x + dx, z + dz
@@ -129,6 +170,32 @@ def validate_building(json_path: Path):
                 omap[(nx, nz, OPPOSITE[dr])] = kind
 
         openings_by_floor[idx] = omap
+        portal_groups_by_floor[idx] = pgroups
+
+        for pg, members in sorted(pgroups.items()):
+            if len(members) != 2:
+                errors.append(f"Floor {idx}: portalGroup '{pg}' muss genau 2 Öffnungen haben (gefunden: {len(members)}).")
+                continue
+            (x1, z1, d1, k1, s1), (x2, z2, d2, k2, s2) = members
+            if d1 != d2:
+                errors.append(f"Floor {idx}: portalGroup '{pg}' hat unterschiedliche Richtungen ({d1} vs {d2}).")
+            if k1 != k2 or k1 not in {"D_EXT", "D_INT", "OPEN"}:
+                errors.append(
+                    f"Floor {idx}: portalGroup '{pg}' muss dasselbe kind in {{D_EXT, D_INT, OPEN}} haben ({k1} vs {k2})."
+                )
+            if s1 != s2 or not isinstance(s1, str) or s1 not in STYLES_WITH_2CELL:
+                errors.append(
+                    f"Floor {idx}: portalGroup '{pg}' benötigt denselben 2-Cell-fähigen doorStyle "
+                    f"({s1!r} vs {s2!r}; erlaubt: {sorted(STYLES_WITH_2CELL)})."
+                )
+            is_adj = (abs(x1 - x2) + abs(z1 - z2) == 1) and (
+                (d1 in {"N", "S"} and z1 == z2) or (d1 in {"E", "W"} and x1 == x2)
+            )
+            if not is_adj:
+                errors.append(
+                    f"Floor {idx}: portalGroup '{pg}' Zellen ({x1},{z1}) und ({x2},{z2}) sind nicht "
+                    f"entlang der Wandrichtung '{d1}' direkt benachbart."
+                )
 
     # Check anti-camping rule: >= 2 exterior entrances on ground floor, ideally on distinct sides
     f0_entries = [e for e in exterior_entries if e[0] == 0]
@@ -281,16 +348,17 @@ def validate_building(json_path: Path):
         if not any(c in visited for c in cells):
             errors.append(f"Raum '{rid}' auf F{idx} ist komplett unerreichbar!")
 
-    # Collect hard DoorClearanceZone cells (both sides of every D_EXT/D_INT opening) and stair landing/run cells (BUG-028)
+    # Collect hard DoorClearanceZone cells (both sides of every D_EXT/D_INT and styled OPEN opening) and stair landing/run cells (BUG-028)
     door_clearance_cells = {}
     for idx, fl in floor_map.items():
         dcells = set()
         for op in fl.get("openings", []):
             kind = op["kind"]
-            if kind in {"D_EXT", "D_INT"}:
+            has_styled_open = kind == "OPEN" and bool(op.get("doorStyle"))
+            if kind in {"D_EXT", "D_INT"} or has_styled_open:
                 ox, oz, dr = int(op["x"]), int(op["z"]), op["dir"]
                 dcells.add((ox, oz))
-                if kind == "D_INT" and dr in DIRS:
+                if (kind == "D_INT" or has_styled_open) and dr in DIRS:
                     dx, dz = DIRS[dr]
                     nx, nz = ox + dx, oz + dz
                     if in_bounds(nx, nz, w, d):

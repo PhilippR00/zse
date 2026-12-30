@@ -211,21 +211,24 @@
           "z": 0,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Apotheke SW"
+          "label": "Apotheke SW",
+          "doorStyle": "auto_slide_glass"
         },
         {
           "x": 0,
           "z": 2,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "West-Tür"
+          "label": "West-Tür",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 4,
           "z": 5,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Lieferung Nord"
+          "label": "Lieferung Nord",
+          "doorStyle": "steel_single"
         },
         {
           "x": 3,
@@ -267,31 +270,36 @@
           "x": 5,
           "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 6,
           "z": 0,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 1,
           "z": 2,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 2,
           "z": 4,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 5,
           "z": 4,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         }
       ],
       "anchors": [
@@ -508,13 +516,15 @@
           "x": 5,
           "z": 2,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 2,
           "z": 3,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         }
       ],
       "anchors": [

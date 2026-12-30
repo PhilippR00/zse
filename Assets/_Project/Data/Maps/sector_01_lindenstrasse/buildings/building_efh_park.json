@@ -222,21 +222,24 @@
           "z": 4,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Wintergarten-Tür"
+          "label": "Wintergarten-Tür",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 3,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Haustür Süd"
+          "label": "Haustür Süd",
+          "doorStyle": "historic_portal_double"
         },
         {
           "x": 7,
           "z": 3,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Gartentür Küche"
+          "label": "Gartentür Küche",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 1,
@@ -308,13 +311,15 @@
           "x": 0,
           "z": 0,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 6,
           "z": 0,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         }
       ],
       "anchors": [
@@ -549,25 +554,29 @@
           "x": 2,
           "z": 4,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 4,
           "z": 2,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 1,
           "z": 1,
           "dir": "S",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 2,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         }
       ],
       "anchors": [

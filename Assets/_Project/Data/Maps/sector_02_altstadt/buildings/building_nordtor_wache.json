@@ -157,21 +157,24 @@
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Tor-Eingang Süd"
+          "label": "Tor-Eingang Süd",
+          "doorStyle": "historic_portal_double"
         },
         {
           "x": 1,
           "z": 4,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Ausfalltor Nord"
+          "label": "Ausfalltor Nord",
+          "doorStyle": "historic_portal_double"
         },
         {
           "x": 0,
           "z": 2,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Wehr-Pforte West"
+          "label": "Wehr-Pforte West",
+          "doorStyle": "steel_single"
         },
         {
           "x": 3,
@@ -213,19 +216,22 @@
           "x": 2,
           "z": 0,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 3,
           "z": 2,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "bunker_blast"
         },
         {
           "x": 3,
           "z": 0,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "bunker_blast"
         }
       ],
       "anchors": [

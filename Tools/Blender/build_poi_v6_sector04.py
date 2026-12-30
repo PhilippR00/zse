@@ -565,8 +565,8 @@ def build_klinik_nordfluegel() -> str:
     for fx in (-12.5, -10.0, -7.5, 7.5, 10.0, 12.5):
         b.add_box_unity("V6_Detail_NoCol", fx, 9.95, -9.24, 0.08, 3.3, 0.30, M_FRAME_ANO, bevel=0.01)
 
-    # Ground-floor portal canopy below the skybridge covering D_EXT (6,1,S) -> x=-2.0, z=-7.0
-    b.add_entrance_canopy(-2.0, -7.0, width=7.2, depth=2.6, y_mount=3.45, face_dir="S", deck_mat=M_GLASS, trim_mat=M_FRAME_ANO, steel_mat=M_STEEL_TRUSS, posts=True)
+    # Ground-floor portal canopy below the skybridge centered on 2-cell portal (5,1,S)+(6,1,S) -> x=-3.0, z=-7.0
+    b.add_entrance_canopy(-3.0, -7.0, width=7.2, depth=2.6, y_mount=3.45, face_dir="S", deck_mat=M_GLASS, trim_mat=M_FRAME_ANO, steel_mat=M_STEEL_TRUSS, posts=True)
 
     # ------------------------------------------------------------------
     # WALKABLE GLAZED STEEL-ALU SKYBRIDGE (F1 level y=4.000m flush)
@@ -805,12 +805,12 @@ def build_gewerbe_medtech() -> str:
     b.add_box_unity("V6_Detail_NoCol", 2.0, 8.58, -9.24, 22.0, 0.24, 0.08, M_ACC_BLUE)
 
     # 4 Truck Loading Dock Sectional Doors (raised clear on D_EXT openings!)
-    # West dock 1 (D_EXT 0,5,W -> x=-13.0, z=2.0) raised clear!
-    b.add_sectional_door(-13.20, 0.0, 2.0, width=3.2, height=3.65, face_dir="W", panel_mat=M_TRAP_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
-    _dock_bumpers(b, -13.20, 2.0, 3.2, "W")
-    # West dock 2 (blind truck bay z=-2.2) closed with bumpers
-    b.add_sectional_door(-13.20, 0.0, -2.2, width=3.2, height=3.65, face_dir="W", panel_mat=M_METAL_ZINC, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.0, slats=7)
-    _dock_bumpers(b, -13.20, -2.2, 3.2, "W")
+    # West dock 1 centered on 2-cell portal (0,4,W)+(0,5,W) -> x=-13.0, z=1.0, raised clear!
+    b.add_sectional_door(-13.20, 0.0, 1.0, width=3.8, height=3.65, face_dir="W", panel_mat=M_TRAP_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
+    _dock_bumpers(b, -13.20, 1.0, 3.8, "W")
+    # West dock 2 (blind truck bay z=-2.8, clear of 2-cell portal frame at z=-0.82) closed with bumpers
+    b.add_sectional_door(-13.20, 0.0, -2.8, width=3.0, height=3.65, face_dir="W", panel_mat=M_METAL_ZINC, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.0, slats=7)
+    _dock_bumpers(b, -13.20, -2.8, 3.0, "W")
     # West dock 3 (blind truck bay z=6.2) partially raised
     b.add_sectional_door(-13.20, 0.0, 6.2, width=3.2, height=3.65, face_dir="W", panel_mat=M_TRAP_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.25, slats=7)
     _dock_bumpers(b, -13.20, 6.2, 3.2, "W")
@@ -822,7 +822,7 @@ def build_gewerbe_medtech() -> str:
 
     # Continuous cantilevered loading canopy over West truck dock!
     b.add_entrance_canopy(-13.0, 2.0, width=13.2, depth=2.9, y_mount=4.15, face_dir="W", deck_mat=M_TRAP_DARK, trim_mat=M_ACC_BLUE, steel_mat=M_STEEL_TRUSS, posts=False)
-    for lz in (-2.2, 2.0, 6.2):
+    for lz in (-2.8, 1.0, 6.2):
         b.add_box_unity("V6_Detail_NoCol", -14.5, 4.00, lz, 1.8, 0.05, 1.8, M_EMIT_COOL)
 
     # Interior exposed steel Warren roof trusses inside F1 warehouse span
@@ -1134,11 +1134,11 @@ def build_spedition_nord() -> str:
     b.add_box_unity("V6_Detail_NoCol", -12.22, 5.75, 2.0, 0.08, 0.24, 12.0, M_ACC_BLUE)
     b.add_box_unity("V6_Detail_NoCol", 2.0, 5.75, -8.22, 20.0, 0.24, 0.08, M_ACC_BLUE)
 
-    # 4 Roller Doors + Long Covered West Loading Canopy!
-    b.add_sectional_door(-12.20, 0.0, -1.0, width=3.2, height=3.90, face_dir="W", panel_mat=M_TRAP_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
-    _dock_bumpers(b, -12.20, -1.0, 3.2, "W")
-    b.add_sectional_door(-12.20, 0.0, 3.6, width=3.2, height=3.90, face_dir="W", panel_mat=M_METAL_ZINC, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.22, slats=7)
-    _dock_bumpers(b, -12.20, 3.6, 3.2, "W")
+    # 4 Roller Doors + Long Covered West Loading Canopy! (dock 1 centered on 2-cell portal (0,3,W)+(0,4,W) -> z=0.0)
+    b.add_sectional_door(-12.20, 0.0, 0.0, width=3.8, height=3.90, face_dir="W", panel_mat=M_TRAP_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
+    _dock_bumpers(b, -12.20, 0.0, 3.8, "W")
+    b.add_sectional_door(-12.20, 0.0, 4.0, width=3.2, height=3.90, face_dir="W", panel_mat=M_METAL_ZINC, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.22, slats=7)
+    _dock_bumpers(b, -12.20, 4.0, 3.2, "W")
     b.add_sectional_door(-5.0, 0.0, -8.20, width=3.2, height=3.90, face_dir="S", panel_mat=M_TRAP_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
     _dock_bumpers(b, -5.0, -8.20, 3.2, "S")
     b.add_sectional_door(7.0, 0.0, 8.20, width=3.2, height=3.90, face_dir="N", panel_mat=M_TRAP_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
@@ -1146,7 +1146,7 @@ def build_spedition_nord() -> str:
 
     # Long cantilevered covered truck dock canopy along West wing!
     b.add_entrance_canopy(-12.0, 2.0, width=11.6, depth=3.3, y_mount=4.35, face_dir="W", deck_mat=M_TRAP_DARK, trim_mat=M_ACC_BLUE, steel_mat=M_STEEL_TRUSS, posts=False)
-    for lz in (-1.0, 3.6):
+    for lz in (0.0, 4.0):
         b.add_box_unity("V6_Detail_NoCol", -13.6, 4.18, lz, 1.8, 0.05, 2.0, M_EMIT_COOL)
 
     # Interior visible steel Warren trusses

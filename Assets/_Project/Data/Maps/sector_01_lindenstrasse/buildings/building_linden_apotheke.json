@@ -240,21 +240,24 @@
           "z": 3,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Haupteingang (Lindenstraße)"
+          "label": "Haupteingang (Lindenstraße)",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 4,
           "z": 6,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Liefer-Eingang (Nordgasse)"
+          "label": "Liefer-Eingang (Nordgasse)",
+          "doorStyle": "steel_single"
         },
         {
           "x": 6,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Notausgang Süd"
+          "label": "Notausgang Süd",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 0,
@@ -333,28 +336,32 @@
           "z": 1,
           "dir": "S",
           "kind": "D_INT",
-          "label": "Zum Treppenhaus"
+          "label": "Zum Treppenhaus",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 3,
           "z": 2,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Zur Rezeptur"
+          "label": "Zur Rezeptur",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 3,
           "z": 5,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Zum Lager"
+          "label": "Zum Lager",
+          "doorStyle": "steel_single"
         },
         {
           "x": 5,
           "z": 3,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Rezeptur <-> Lager"
+          "label": "Rezeptur <-> Lager",
+          "doorStyle": "steel_single"
         }
       ],
       "anchors": [
@@ -610,28 +617,32 @@
           "z": 2,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Zum Pausenraum"
+          "label": "Zum Pausenraum",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 2,
           "z": 2,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Zur Praxis"
+          "label": "Zur Praxis",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 4,
           "z": 2,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Zum Büro"
+          "label": "Zum Büro",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 3,
           "z": 5,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Praxis <-> Büro"
+          "label": "Praxis <-> Büro",
+          "doorStyle": "clinic_single"
         }
       ],
       "anchors": [

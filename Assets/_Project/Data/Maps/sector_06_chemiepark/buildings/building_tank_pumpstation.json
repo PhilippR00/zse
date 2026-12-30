@@ -200,42 +200,48 @@
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Haupteingang Süd"
+          "label": "Haupteingang Süd",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 0,
           "z": 3,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Tankfeld-Zugang"
+          "label": "Tankfeld-Zugang",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 8,
           "z": 2,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Service Ost"
+          "label": "Service Ost",
+          "doorStyle": "steel_single"
         },
         {
           "x": 5,
           "z": 1,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Pumpen->Lager"
+          "label": "Pumpen->Lager",
+          "doorStyle": "steel_single"
         },
         {
           "x": 5,
           "z": 3,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Pumpen->Schaltanlage"
+          "label": "Pumpen->Schaltanlage",
+          "doorStyle": "steel_single"
         },
         {
           "x": 7,
           "z": 2,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Lager->Schaltanlage"
+          "label": "Lager->Schaltanlage",
+          "doorStyle": "steel_single"
         },
         {
           "x": 0,

@@ -188,42 +188,48 @@
           "z": 3,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Wiege-Eingang"
+          "label": "Wiege-Eingang",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 1,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Laderampe Süd"
+          "label": "Laderampe Süd",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 0,
           "z": 3,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "West-Tor"
+          "label": "West-Tor",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 3,
           "z": 2,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Versand->Wiege"
+          "label": "Versand->Wiege",
+          "doorStyle": "steel_single"
         },
         {
           "x": 1,
           "z": 3,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Versand->Pause"
+          "label": "Versand->Pause",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 3,
           "z": 4,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Pause->Wiege"
+          "label": "Pause->Wiege",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 0,

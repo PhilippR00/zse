@@ -379,28 +379,33 @@
           "z": 5,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Laderampe West"
+          "label": "Laderampe West",
+          "doorStyle": "industrial_steel_double",
+          "portalGroup": "main_west"
         },
         {
           "x": 1,
           "z": 2,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Rolltor SW"
+          "label": "Rolltor SW",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 12,
           "z": 1,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Ost-Zugang"
+          "label": "Ost-Zugang",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 11,
           "z": 6,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Rampe NO"
+          "label": "Rampe NO",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 0,
@@ -466,37 +471,51 @@
           "x": 1,
           "z": 7,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 3,
           "z": 8,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 9,
           "z": 2,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 9,
           "z": 5,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 9,
           "z": 7,
           "dir": "S",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 4,
           "z": 7,
           "dir": "N",
           "kind": "OPEN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Laderampe West",
+          "doorStyle": "industrial_steel_double",
+          "portalGroup": "main_west"
         }
       ],
       "anchors": [
@@ -875,19 +894,22 @@
           "x": 4,
           "z": 7,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 5,
           "z": 6,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 9,
           "z": 6,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         }
       ],
       "anchors": [
