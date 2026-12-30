@@ -720,13 +720,14 @@ def build_werksfeuerwehr() -> str:
     b.add_box_unity("V6_Detail_NoCol", 0.0, 8.62, -9.24, 20.0, 0.34, 0.10, M_ACC_RED)
     b.add_belt_cornice(4.20, M_METAL_DARK, proj=0.10, height=0.18, floor_idx=0)
 
-    # Iconic 16m HOSE TOWER (Schlauchturm) on NE wing (x=+10.4, z=+6.4) with V6_Roof_Spire_Col cap!
+    # Iconic 16m HOSE TOWER (Schlauchturm) rising flush from NE roof deck (y=8.40..16.0m)
+    # so F0/F1 stairwell & East door (12, 6, E) remain 100% unobstructed!
     tx, tz = 10.4, 6.4
-    b.add_box_unity("V6_HeroSolid_Col", tx, 8.0, tz, 4.2, 16.0, 4.2, M_CLINKER, bevel=0.04, vc_mode="ext_wall", base_y=0.0, top_y=16.0)
-    # Crimson steel corner pilasters + hose-drying louver slits on all 4 sides
+    b.add_box_unity("V6_HeroSolid_Col", tx, 12.20, tz, 4.2, 7.60, 4.2, M_CLINKER, bevel=0.04, vc_mode="ext_wall", base_y=8.40, top_y=16.0)
+    # Dark steel corner pilasters + hose-drying louver slits on all 4 sides
     for sx in (-2.06, 2.06):
         for sz in (-2.06, 2.06):
-            b.add_box_unity("V6_Detail_NoCol", tx + sx, 8.0, tz + sz, 0.24, 16.0, 0.24, M_METAL_DARK)
+            b.add_box_unity("V6_Detail_NoCol", tx + sx, 12.20, tz + sz, 0.24, 7.60, 0.24, M_METAL_DARK)
     for dr in ("N", "S", "E", "W"):
         _, _, out_n = _face_dir_basis(dr)
         yaw = 0.0 if dr in ("N", "S") else 90.0

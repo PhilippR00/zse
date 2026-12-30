@@ -1758,7 +1758,7 @@
       "floor": 0,
       "rotY": 270,
       "collider": true,
-      "label": "Skybridge_Empfang_F0"
+      "label": "Nordfluegel_Empfang_F0"
     },
     {
       "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S04/POI_V6_Prop_S04_OrLampAndTable.fbx",

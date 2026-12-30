@@ -546,7 +546,6 @@ public static class MapQaDiagnosticAndScreenshotRunner
                 frontDir.y = 0f;
                 if (frontDir.sqrMagnitude < 1e-4f) frontDir = Vector3.back;
                 frontDir.Normalize();
-                Vector3 rightOfFront = Vector3.Cross(Vector3.up, frontDir).normalized;
 
                 float maxHoriz = Mathf.Max(b.size.x, b.size.z);
                 float dist = Mathf.Clamp(Mathf.Max(maxHoriz * 1.15f, b.size.y * 1.95f), 11f, 52f);
@@ -554,22 +553,54 @@ public static class MapQaDiagnosticAndScreenshotRunner
                 float camHeight = Mathf.Max(groundY + 2.8f, b.min.y + Mathf.Clamp(b.size.y * 0.48f, 2.8f, 14f));
                 Vector3 lookTarget = b.center + Vector3.up * (b.size.y * 0.08f);
 
-                Vector3 dirA = (frontDir * 0.85f + rightOfFront * 0.52f).normalized;
-                Vector3 dirB = (frontDir * 0.85f - rightOfFront * 0.52f).normalized;
-                Vector3 extPosA = new Vector3(b.center.x + dirA.x * dist, camHeight, b.center.z + dirA.z * dist);
-                Vector3 extPosB = new Vector3(b.center.x + dirB.x * dist, camHeight, b.center.z + dirB.z * dist);
-                if (terrain != null)
-                {
-                    extPosA.y = Mathf.Max(extPosA.y, terrain.SampleHeight(new Vector3(extPosA.x, 0f, extPosA.z)) + 2.2f);
-                    extPosB.y = Mathf.Max(extPosB.y, terrain.SampleHeight(new Vector3(extPosB.x, 0f, extPosB.z)) + 2.2f);
-                }
-
                 bool IsClear(Vector3 from, Vector3 to)
                 {
-                    if (!Physics.Linecast(from, to, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore)) return true;
+                    if (terrain != null && from.y < terrain.SampleHeight(new Vector3(from.x, 0f, from.z)) + 1.8f)
+                        return false;
+                    if (Physics.CheckSphere(from, 0.6f, ~0, QueryTriggerInteraction.Ignore))
+                        return false;
+                    if (!Physics.Linecast(from, to, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore))
+                        return true;
                     return hit.transform != null && hit.transform.IsChildOf(root);
                 }
-                Vector3 extCamPos = IsClear(extPosA, lookTarget) ? extPosA : (IsClear(extPosB, lookTarget) ? extPosB : extPosA);
+
+                // Try front-3/4 first, then alternative azimuths (+35/-35/+90/-90/+145/-145/0/180) and elevated passes to avoid adjacent roofs/sheds
+                float[] azimuthDegs = { 30f, -30f, 35f, -35f, 90f, -90f, 145f, -145f, 0f, 180f };
+                float[] elevOffsets = { 0f, Mathf.Max(4.5f, b.size.y * 0.45f), Mathf.Max(9.5f, b.size.y * 0.85f) };
+                float[] distScales = { 1.0f, 0.92f, 0.86f };
+
+                Vector3 defaultDir = Quaternion.AngleAxis(35f, Vector3.up) * frontDir;
+                Vector3 extCamPos = new Vector3(b.center.x + defaultDir.x * dist, camHeight + elevOffsets[2], b.center.z + defaultDir.z * dist);
+                Vector3 firstSphereClear = Vector3.zero;
+                bool hasSphereClear = false;
+                bool foundClear = false;
+
+                for (int ei = 0; ei < elevOffsets.Length && !foundClear; ei++)
+                {
+                    float eDist = dist * distScales[ei];
+                    float eY = camHeight + elevOffsets[ei];
+                    for (int ai = 0; ai < azimuthDegs.Length; ai++)
+                    {
+                        Vector3 candDir = Quaternion.AngleAxis(azimuthDegs[ai], Vector3.up) * frontDir;
+                        Vector3 candPos = new Vector3(b.center.x + candDir.x * eDist, eY, b.center.z + candDir.z * eDist);
+                        if (terrain != null)
+                        {
+                            candPos.y = Mathf.Max(candPos.y, terrain.SampleHeight(new Vector3(candPos.x, 0f, candPos.z)) + 2.2f);
+                        }
+                        if (!hasSphereClear && !Physics.CheckSphere(candPos, 0.6f, ~0, QueryTriggerInteraction.Ignore))
+                        {
+                            firstSphereClear = candPos;
+                            hasSphereClear = true;
+                        }
+                        if (IsClear(candPos, lookTarget))
+                        {
+                            extCamPos = candPos;
+                            foundClear = true;
+                            break;
+                        }
+                    }
+                }
+                if (!foundClear && hasSphereClear) extCamPos = firstSphereClear;
 
                 string safePoi = SanitizeFileToken(poiId);
                 RenderShot(cam, extCamPos, lookTarget, Path.Combine(outDir, $"{safePoi}_01_ext_day.png"), width, height);

@@ -1,6 +1,6 @@
 """
 ZSE WorldGen Pipeline v4 — Blender 5.0 Sector Hero Landmarks & Architectural Silhouettes
-Single-Owner builder for Shared + Sector-01 (Map01_Lindenstrasse) Hero Landmarks (6 FBXs).
+Single-Owner builder for Shared Hero Landmarks (2 FBXs; S01 POI overlays superseded by POI V6).
 Sector-02 (Map02_Altstadt) landmarks & props are owned exclusively by build_sector02_altstadt_kit.py.
 
 All assets follow verified Phase-0 Blender->Unity FBX conventions:
@@ -206,171 +206,6 @@ def build_gable_roof_unit(out_dir):
     export_fbx(objs, os.path.join(out_dir, "Landmark_GableRoof_Unit.fbx"))
 
 
-# ---------------------------------------------------------------------------
-# Map01_Lindenstrasse Hero Landmarks — V4 UPGRADES!
-# ---------------------------------------------------------------------------
-
-def build_nahkauf_canopy(out_dir):
-    """Map01 Main POI (v4): 18x14m Nahkauf Supermarket east storefront canopy with steel H-columns,
-    ribbed soffit beams, recessed ceiling light boxes, gutter + downspout, cable trays, tie-rods & detailed HVAC."""
-    clear_scene()
-    objs = []
-    # Main canopy deck + perimeter zinc drip coping
-    objs.append(make_box("Canopy_Deck", (1.96, 10.68, 0.22), loc=(-9.92, 0.0, 2.98), mat="Mat_MetalDark", bevel=0.018))
-    objs.append(make_box("Canopy_CopingTop", (2.06, 10.82, 0.05), loc=(-9.94, 0.0, 3.40), mat="Mat_Trim_Zinc", bevel=0.010))
-    # Yellow framed fascia + recessed backlit sign box + trim dividers
-    objs.append(make_box("Canopy_Fascia_Yellow", (0.14, 10.72, 0.56), loc=(-10.84, 0.0, 3.12), mat="Mat_QuarantineYellow", bevel=0.016))
-    objs.append(make_box("Canopy_SignFrame", (0.09, 6.72, 0.42), loc=(-10.92, 0.0, 3.14), mat="Mat_MetalDark", bevel=0.010))
-    objs.append(make_box("Canopy_SignGlow", (0.05, 6.46, 0.30), loc=(-10.95, 0.0, 3.14), mat="Mat_AmberEmissive", bevel=0.006))
-    # Side steel end-flashing + rear drip apron against wall
-    objs.append(make_box("Canopy_WallFlashing", (0.12, 10.76, 0.14), loc=(-9.04, 0.0, 3.14), mat="Mat_Trim_Zinc", bevel=0.008))
-    for sy in (-5.36, 5.36):
-        objs.append(make_box(f"Canopy_EndCap_{sy}", (2.02, 0.08, 0.58), loc=(-9.94, sy, 3.12), mat="Mat_MetalDark", bevel=0.010))
-    # Underside steel I-purlin ribs + recessed LED light fixtures
-    for ry in (-3.6, -1.8, 0.0, 1.8, 3.6):
-        objs.append(make_box(f"Canopy_Rib_{ry}", (1.84, 0.09, 0.08), loc=(-9.88, ry, 2.83), mat="Mat_MetalDark", bevel=0.006))
-    for ly in (-3.2, -1.0, 1.0, 3.2):
-        objs.append(make_box(f"Canopy_LightHousing_{ly}", (0.28, 1.08, 0.055), loc=(-9.90, ly, 2.85), mat="Mat_MetalDark", bevel=0.006))
-        objs.append(make_box(f"Canopy_LightLens_{ly}", (0.20, 0.96, 0.024), loc=(-9.90, ly, 2.82), mat="Mat_AmberEmissive", bevel=0.003))
-    # H-beam steel support columns + concrete plinths + anchor bolts
-    for py in (-4.8, 0.0, 4.8):
-        make_h_column(objs, f"Canopy_HCol_{py:.0f}", (-10.62, py), 2.88, mat="Mat_MetalDark", base_mat="Mat_Concrete", w=0.22)
-    # Corner zinc rainwater downspout + clamps at north canopy end
-    objs.append(make_cyl("Canopy_Downspout", 0.048, 2.95, 10, loc=(-9.12, -5.22, 1.475), mat="Mat_Trim_Zinc"))
-    for cz in (0.6, 1.7, 2.6):
-        objs.append(make_box(f"Canopy_Clamp_{cz}", (0.12, 0.14, 0.04), loc=(-9.10, -5.22, cz), mat="Mat_MetalDark", bevel=0.004))
-    # Wall cable conduit run feeding fascia sign
-    objs.append(make_box("Canopy_Conduit", (0.06, 8.6, 0.06), loc=(-9.08, -0.4, 3.28), mat="Mat_Trim_Zinc", bevel=0.006))
-    objs.append(make_box("Canopy_JunctionBox", (0.12, 0.24, 0.22), loc=(-9.08, -4.6, 3.28), mat="Mat_MetalDark", bevel=0.008))
-    # Detailed rooftop HVAC units (condenser louvers, fan cowls, steel sled frame & duct elbow!)
-    for tag, (hx, hy, sx, sy, sh) in (("A", (2.5, -2.0, 2.4, 1.6, 1.05)), ("B", (-2.0, 3.2, 1.8, 1.4, 0.88))):
-        objs.append(make_box(f"Roof_HVAC_{tag}_Skid", (sx + 0.18, sy + 0.18, 0.10), loc=(hx, hy, FH + 0.14), mat="Mat_MetalDark", bevel=0.008))
-        objs.append(make_box(f"Roof_HVAC_{tag}_Body", (sx, sy, sh), loc=(hx, hy, FH + 0.19 + sh * 0.5), mat="Mat_Trim_Zinc" if tag == "A" else "Mat_Concrete", bevel=0.025))
-        objs.append(make_cyl(f"Roof_HVAC_{tag}_Fan", 0.44, 0.18, 14, loc=(hx - sx * 0.16, hy, FH + 0.25 + sh), mat="Mat_MetalDark"))
-        for li in range(3):
-            objs.append(make_box(f"Roof_HVAC_{tag}_Louver_{li}", (0.04, sy * 0.65, 0.10), loc=(hx + sx * 0.51, hy, FH + 0.36 + li * 0.22), mat="Mat_MetalDark", bevel=0.004))
-    objs.append(make_box("Roof_HVAC_Duct", (1.65, 0.42, 0.38), loc=(0.6, -2.0, FH + 0.44), mat="Mat_Trim_Zinc", bevel=0.012))
-    export_fbx(objs, os.path.join(out_dir, "Landmark_Nahkauf_Canopy.fbx"))
-
-
-def build_arztpraxis_canopy(out_dir):
-    """Map01 Main POI (v4): 14x12m Arztpraxis Dr. Weber west entrance canopy with steel frame,
-    skylight glass inserts, tension tie-rods, wall light boxes, conduit & double-sided framed Red Cross."""
-    clear_scene()
-    objs = []
-    # Main aluminum/steel frame canopy over West doorway (y=+1.0)
-    objs.append(make_box("Clinic_WallHeader", (0.10, 4.56, 0.24), loc=(7.05, 1.0, 3.04), mat="Mat_MetalDark", bevel=0.010))
-    objs.append(make_box("Clinic_CanopyFrameL", (1.84, 0.10, 0.18), loc=(7.88, -1.16, 2.94), mat="Mat_MetalDark", bevel=0.010))
-    objs.append(make_box("Clinic_CanopyFrameR", (1.84, 0.10, 0.18), loc=(7.88, 3.16, 2.94), mat="Mat_MetalDark", bevel=0.010))
-    objs.append(make_box("Clinic_CanopyDeck", (1.80, 4.38, 0.10), loc=(7.85, 1.0, 2.96), mat="Mat_Trim_Zinc", bevel=0.012))
-    # Glazed skylight strips inserted into canopy roof
-    for gy in (-0.30, 1.0, 2.30):
-        objs.append(make_box(f"Clinic_SkylightFrame_{gy:.1f}", (1.36, 0.96, 0.05), loc=(7.86, gy, 3.03), mat="Mat_MetalDark", bevel=0.006))
-        objs.append(make_box(f"Clinic_SkylightGlass_{gy:.1f}", (1.22, 0.82, 0.025), loc=(7.86, gy, 3.045), mat="Mat_WindowGlass_Clear"))
-    # Cream fascia + zinc drip coping + recessed soffit lights
-    objs.append(make_box("Clinic_Fascia", (0.12, 4.52, 0.42), loc=(8.76, 1.0, 3.06), mat="Mat_Plaster_OldTownCream", bevel=0.014))
-    objs.append(make_box("Clinic_FasciaCap", (0.18, 4.62, 0.06), loc=(8.76, 1.0, 3.29), mat="Mat_Trim_Zinc", bevel=0.008))
-    for ly in (0.15, 1.85):
-        objs.append(make_box(f"Clinic_Downlight_{ly:.2f}", (0.28, 0.62, 0.045), loc=(7.88, ly, 2.89), mat="Mat_MetalDark", bevel=0.005))
-        objs.append(make_box(f"Clinic_DownlightGlow_{ly:.2f}", (0.18, 0.50, 0.022), loc=(7.88, ly, 2.865), mat="Mat_AmberEmissive"))
-    # Angled diagonal steel tension tie-rods + wall mounting rosettes
-    for ry in (-0.98, 2.98):
-        objs.append(make_box(f"Clinic_Rosette_{ry:.2f}", (0.06, 0.16, 0.16), loc=(7.04, ry, 3.84), mat="Mat_MetalDark", bevel=0.006))
-        objs.append(make_cyl(f"Clinic_TieRod_{ry:.2f}", 0.022, 1.82, 8, loc=(7.82, ry, 3.46), rot=(0.0, 1.12, 0.0), mat="Mat_Trim_Zinc"))
-    # Framed backlit Red Cross beacon + mounting struts + electrical conduit
-    objs.append(make_box("MedCross_Conduit", (0.045, 0.045, 0.72), loc=(7.06, 1.0, 3.48), mat="Mat_Trim_Zinc", bevel=0.004))
-    objs.append(make_box("MedCross_Junction", (0.10, 0.18, 0.16), loc=(7.08, 1.0, 3.74), mat="Mat_MetalDark", bevel=0.006))
-    objs.append(make_box("MedCross_Back", (0.16, 1.40, 1.40), loc=(7.18, 1.0, 4.35), mat="Mat_MetalDark", bevel=0.022))
-    objs.append(make_box("MedCross_BezelCap", (0.22, 1.46, 0.06), loc=(7.18, 1.0, 5.06), mat="Mat_Trim_Zinc", bevel=0.006))
-    objs.append(make_box("MedCross_H", (0.10, 0.94, 0.28), loc=(7.28, 1.0, 4.35), mat="Mat_EmissiveRedCross", bevel=0.006))
-    objs.append(make_box("MedCross_V", (0.10, 0.28, 0.94), loc=(7.28, 1.0, 4.35), mat="Mat_EmissiveRedCross", bevel=0.006))
-    export_fbx(objs, os.path.join(out_dir, "Landmark_Arztpraxis_Canopy.fbx"))
-
-
-def build_werkstatt_gantry(out_dir):
-    """Map01 Main POI (v4): 18x14m KFZ-Werkstatt industrial hood with steel cantilever brackets,
-    3 gooseneck work lamps, open rooftop steel lattice sign gantry, flanged exhaust stacks & cyclone box."""
-    clear_scene()
-    objs = []
-    # Bay hood deck + profiled steel edge fascia + hazard strip
-    objs.append(make_box("Bay_HoodDeck", (1.68, 8.92, 0.18), loc=(9.78, 0.5, 3.04), mat="Mat_MetalDark", bevel=0.016))
-    objs.append(make_box("Bay_HoodTrim", (1.76, 9.04, 0.06), loc=(9.80, 0.5, 3.16), mat="Mat_Trim_Zinc", bevel=0.008))
-    objs.append(make_box("Bay_HazardStrip", (0.12, 8.92, 0.30), loc=(10.58, 0.5, 3.04), mat="Mat_QuarantineYellow", bevel=0.010))
-    # Angled industrial cantilever brackets underneath hood
-    for by in (-3.6, -1.0, 2.0, 4.6):
-        objs.append(make_box(f"Bay_BracketPlate_{by:.1f}", (0.06, 0.14, 0.85), loc=(9.03, by, 2.62), mat="Mat_MetalDark", bevel=0.006))
-        objs.append(make_box(f"Bay_BracketStrut_{by:.1f}", (1.35, 0.09, 0.09), loc=(9.62, by, 2.62), rot=(0.0, -0.52, 0.0), mat="Mat_MetalDark", bevel=0.006))
-    # 3 overhead gooseneck floodlight housings + cable conduit tray
-    objs.append(make_box("Bay_ConduitTray", (0.08, 8.6, 0.07), loc=(9.06, 0.5, 3.24), mat="Mat_Trim_Zinc", bevel=0.006))
-    for ly in (-2.4, 0.5, 3.4):
-        objs.append(make_box(f"Bay_LampArm_{ly:.1f}", (0.58, 0.06, 0.06), loc=(10.30, ly, 3.38), mat="Mat_MetalDark", bevel=0.005))
-        objs.append(make_box(f"Bay_LampHood_{ly:.1f}", (0.34, 0.44, 0.14), loc=(10.62, ly, 3.28), rot=(0.0, 0.35, 0.0), mat="Mat_MetalDark", bevel=0.010))
-        objs.append(make_box(f"Bay_LampLens_{ly:.1f}", (0.24, 0.34, 0.03), loc=(10.66, ly, 3.21), rot=(0.0, 0.35, 0.0), mat="Mat_AmberEmissive"))
-    # Open rooftop steel lattice gantry supporting SignBoard
-    g_z0 = 2 * FH
-    for gy in (-3.9, -1.3, 1.3, 3.9):
-        objs.append(make_box(f"Gantry_Post_{gy:.1f}", (0.14, 0.14, 1.95), loc=(8.42, gy, g_z0 + 0.975), mat="Mat_MetalDark", bevel=0.008))
-        objs.append(make_box(f"Gantry_RearBrace_{gy:.1f}", (0.09, 0.09, 1.65), loc=(7.72, gy, g_z0 + 0.72), rot=(0.0, 0.55, 0.0), mat="Mat_MetalDark", bevel=0.006))
-    objs.append(make_box("Gantry_ChordT", (0.12, 8.2, 0.12), loc=(8.42, 0.0, g_z0 + 1.82), mat="Mat_MetalDark", bevel=0.006))
-    objs.append(make_box("Gantry_ChordB", (0.12, 8.2, 0.12), loc=(8.42, 0.0, g_z0 + 0.46), mat="Mat_MetalDark", bevel=0.006))
-    objs.append(make_box("Roof_SignBoard", (0.20, 8.5, 1.38), loc=(8.62, 0.0, g_z0 + 1.15), mat="Mat_MetalDark", bevel=0.020))
-    objs.append(make_box("Roof_SignAccent", (0.06, 7.8, 0.34), loc=(8.74, 0.0, g_z0 + 1.15), mat="Mat_QuarantineYellow", bevel=0.006))
-    # Flanged twin exhaust stacks with conical rain caps & rooftop cyclone collector
-    for cy in (-3.6, 3.6):
-        objs.append(make_box(f"ExhaustBase_{cy:.1f}", (0.76, 0.76, 0.28), loc=(-4.0, cy, g_z0 + 0.14), mat="Mat_Concrete", bevel=0.015))
-        objs.append(make_cyl(f"ExhaustStack_{cy:.1f}", 0.24, 2.35, 12, loc=(-4.0, cy, g_z0 + 1.38), mat="Mat_Trim_Zinc"))
-        for fz in (0.95, 1.85):
-            objs.append(make_cyl(f"ExhaustFlange_{cy:.1f}_{fz}", 0.30, 0.06, 12, loc=(-4.0, cy, g_z0 + fz), mat="Mat_MetalDark"))
-        # Rain cap cone above exhaust outlet
-        bm = bmesh.new()
-        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=12, radius1=0.36, radius2=0.04, depth=0.20)
-        mesh = bpy.data.meshes.new(f"ExhaustCap_{cy:.1f}")
-        bm.to_mesh(mesh)
-        bm.free()
-        cap_o = bpy.data.objects.new(f"ExhaustCap_{cy:.1f}", mesh)
-        bpy.context.collection.objects.link(cap_o)
-        cap_o.location = Vector((-4.0, cy, g_z0 + 2.74))
-        assign_material(cap_o, "Mat_MetalDark")
-        apply_box_uv(cap_o, 0.5)
-        objs.append(cap_o)
-    objs.append(make_box("Roof_CycloneBox", (1.6, 1.3, 0.96), loc=(-4.0, 0.0, g_z0 + 0.52), mat="Mat_MetalDark", bevel=0.025))
-    objs.append(make_box("Roof_ExhaustHeader", (0.36, 7.2, 0.34), loc=(-4.0, 0.0, g_z0 + 0.56), mat="Mat_Trim_Zinc", bevel=0.012))
-    export_fbx(objs, os.path.join(out_dir, "Landmark_Werkstatt_Gantry.fbx"))
-
-
-def build_checkpoint_arch(out_dir):
-    """Map01 Secondary POI (v4): Unified Medical Station (Sanitätsstation) cantilevered canopy with ribbed soffit,
-    recessed lights, steel gusset brackets, conduit, framed parapet Red Cross & detailed rooftop HVAC unit."""
-    clear_scene()
-    objs = []
-    # Cantilevered canopy deck + drip flashing + cream fascia
-    objs.append(make_box("MedStation_CanopyDeck", (1.70, 4.30, 0.18), loc=(-6.84, 0.0, 2.94), mat="Mat_MetalDark", bevel=0.018))
-    objs.append(make_box("MedStation_CanopyCoping", (1.78, 4.42, 0.05), loc=(-6.86, 0.0, 3.22), mat="Mat_Trim_Zinc", bevel=0.008))
-    objs.append(make_box("MedStation_CanopyFascia", (0.12, 4.34, 0.36), loc=(-7.66, 0.0, 3.02), mat="Mat_Plaster_OldTownCream", bevel=0.014))
-    # Ribbed soffit + twin ceiling light housings
-    for ly in (-1.05, 1.05):
-        objs.append(make_box(f"MedStation_LightBox_{ly:.2f}", (0.30, 0.72, 0.05), loc=(-6.86, ly, 2.83), mat="Mat_MetalDark", bevel=0.005))
-        objs.append(make_box(f"MedStation_LightGlow_{ly:.2f}", (0.20, 0.58, 0.022), loc=(-6.86, ly, 2.805), mat="Mat_AmberEmissive"))
-    # Gusseted diagonal steel wall brackets + anchor plates
-    for py in (-1.88, 1.88):
-        objs.append(make_box(f"MedStation_WallPlate_{py:.2f}", (0.06, 0.16, 0.72), loc=(-6.03, py, 2.52), mat="Mat_MetalDark", bevel=0.005))
-        objs.append(make_box(f"MedStation_BracketTop_{py:.2f}", (1.42, 0.09, 0.09), loc=(-6.72, py, 2.78), mat="Mat_MetalDark", bevel=0.006))
-        objs.append(make_box(f"MedStation_BracketDiag_{py:.2f}", (1.38, 0.075, 0.075), loc=(-6.62, py, 2.50), rot=(0.0, 0.44, 0.0), mat="Mat_MetalDark", bevel=0.005))
-    # Parapet Red Cross signboard with coping cap, electrical conduit & junction box
-    objs.append(make_box("MedStation_Conduit", (0.05, 0.05, 0.78), loc=(-6.06, -1.65, 3.44), mat="Mat_Trim_Zinc", bevel=0.004))
-    objs.append(make_box("MedStation_ParapetBoard", (0.24, 5.26, 1.34), loc=(-6.10, 0.0, 4.18), mat="Mat_Plaster_OldTownCream", bevel=0.020))
-    objs.append(make_box("MedStation_ParapetCap", (0.32, 5.38, 0.08), loc=(-6.10, 0.0, 4.88), mat="Mat_Trim_Zinc", bevel=0.008))
-    objs.append(make_box("MedStation_CrossFrame", (0.08, 1.24, 1.24), loc=(-6.22, 0.0, 4.20), mat="Mat_MetalDark", bevel=0.012))
-    objs.append(make_box("MedStation_CrossH", (0.10, 0.96, 0.28), loc=(-6.26, 0.0, 4.20), mat="Mat_EmissiveRedCross", bevel=0.006))
-    objs.append(make_box("MedStation_CrossV", (0.10, 0.28, 0.96), loc=(-6.26, 0.0, 4.20), mat="Mat_EmissiveRedCross", bevel=0.006))
-    # Rooftop medical ventilation unit with skid, fan hood & side louvers
-    objs.append(make_box("MedStation_RoofSkid", (1.76, 1.36, 0.08), loc=(1.5, -1.6, FH + 0.10), mat="Mat_MetalDark", bevel=0.006))
-    objs.append(make_box("MedStation_RoofUnit", (1.62, 1.22, 0.74), loc=(1.5, -1.6, FH + 0.50), mat="Mat_Trim_Zinc", bevel=0.022))
-    objs.append(make_cyl("MedStation_RoofFan", 0.34, 0.16, 12, loc=(1.5, -1.6, FH + 0.92), mat="Mat_MetalDark"))
-    objs.append(make_box("MedStation_RoofDuct", (1.15, 0.34, 0.32), loc=(0.25, -1.6, FH + 0.38), mat="Mat_MetalDark", bevel=0.010))
-    export_fbx(objs, os.path.join(out_dir, "Landmark_Checkpoint_Arch.fbx"))
-
-
 def build_exfil_tunnel_portal(out_dir):
     """Shared Quiet Road-End Evacuation Tunnel Portal (v4 upgrade, Issue #29).
     Open tunnel mouth faces Blender -Y -> Unity +Z; pivot (0,0,0) on ground at threshold."""
@@ -478,12 +313,8 @@ def main():
         print(f"=== Landmark_ExfilTunnel_Portal rebuilt in {out_dir} ===")
         return
     build_gable_roof_unit(out_dir)
-    build_nahkauf_canopy(out_dir)
-    build_arztpraxis_canopy(out_dir)
-    build_werkstatt_gantry(out_dir)
-    build_checkpoint_arch(out_dir)
     build_exfil_tunnel_portal(out_dir)
-    print(f"=== All 6 Sector Hero Landmarks built in {out_dir} ===")
+    print(f"=== All 2 Shared Hero Landmarks built in {out_dir} ===")
 
 
 if __name__ == "__main__":

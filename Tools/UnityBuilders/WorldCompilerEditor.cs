@@ -75,44 +75,8 @@ public static class WorldCompilerEditor
     private static readonly Dictionary<string, string> HeroLandmarkAssetMap =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
+            // Retained only for pilot_linden_apotheke; all 60 sector POIs use bespoke POI V6 shells (Outdoor landmarks are spawned directly by path).
             { "LindenApotheke_FasciaAndRedCross", $"{LandmarkRoot}/Landmark_LindenApotheke_Fascia.fbx" },
-            { "Nahkauf_CanopySign", $"{LandmarkRoot}/Landmark_Nahkauf_Canopy.fbx" },
-            { "Arztpraxis_EntranceCanopy", $"{LandmarkRoot}/Landmark_Arztpraxis_Canopy.fbx" },
-            { "Werkstatt_GantrySign", $"{LandmarkRoot}/Landmark_Werkstatt_Gantry.fbx" },
-            { "Checkpoint_QuarantineArch", $"{LandmarkRoot}/Landmark_Checkpoint_Arch.fbx" },
-            { "Rathaus_SteepGableClock", $"{LandmarkRoot}/Landmark_Rathaus_SteepGableClock.fbx" },
-            { "Grundschule_PortalClock", $"{LandmarkRoot}/Landmark_Grundschule_PortalClock.fbx" },
-            { "Turnhalle_RedCrossTriage", $"{LandmarkRoot}/Landmark_Turnhalle_RedCrossTriage.fbx" },
-            { "MarktApotheke_HistoricSign", $"{LandmarkRoot}/Landmark_MarktApotheke_HistoricSign.fbx" },
-            { "Kirche_BellTower", $"{LandmarkRoot}/Landmark_Kirche_BellTower.fbx" },
-            { "Nordtor_StoneArch", $"{LandmarkRoot}/Landmark_Nordtor_StoneArch.fbx" },
-            { "Klaerwerk_ControlFacade", $"{LandmarkRoot}/Landmark_Klaerwerk_ControlFacade.fbx" },
-            { "Pumpwerk_PipeManifold", $"{LandmarkRoot}/Landmark_Pumpwerk_PipeManifold.fbx" },
-            { "Schleuse_ControlBridge", $"{LandmarkRoot}/Landmark_Schleuse_ControlBridge.fbx" },
-            { "Vereinsheim_PorchSign", $"{LandmarkRoot}/Landmark_Vereinsheim_PorchSign.fbx" },
-            { "Gaertnerei_GlassRoof", $"{LandmarkRoot}/Landmark_Gaertnerei_GlassRoof.fbx" },
-            { "Bootshaus_Pier", $"{LandmarkRoot}/Landmark_Bootshaus_Pier.fbx" },
-            { "Sperrlinie_Watchtower", $"{LandmarkRoot}/Landmark_Sperrlinie_Watchtower.fbx" },
-            { "Klinik_MainEmergencyCanopy", $"{LandmarkRoot}/Landmark_Klinik_MainEmergencyCanopy.fbx" },
-            { "Klinik_SkybridgeNorth", $"{LandmarkRoot}/Landmark_Klinik_SkybridgeNorth.fbx" },
-            { "Klinik_BiohazardWing", $"{LandmarkRoot}/Landmark_Klinik_BiohazardWing.fbx" },
-            { "Gewerbe_LoadingDock", $"{LandmarkRoot}/Landmark_Gewerbe_LoadingDock.fbx" },
-            { "RTW_GarageDoors", $"{LandmarkRoot}/Landmark_RTW_GarageDoors.fbx" },
-            { "Klinik_ChimneyStack", $"{LandmarkRoot}/Landmark_Klinik_ChimneyStack.fbx" },
-            { "Spedition_TruckBay", $"{LandmarkRoot}/Landmark_Spedition_TruckBay.fbx" },
-            { "Checkpoint_WatchtowerGate", $"{LandmarkRoot}/Landmark_Checkpoint_WatchtowerGate.fbx" },
-            { "Bahnhof_CranesAndBay", $"{LandmarkRoot}/Landmark_Bahnhof_CranesAndBay.fbx" },
-            { "Stellwerk_GlassTower", $"{LandmarkRoot}/Landmark_Stellwerk_GlassTower.fbx" },
-            { "Lazarett_MilitaryTent", $"{LandmarkRoot}/Landmark_Lazarett_MilitaryTent.fbx" },
-            { "Lokschuppen_ArchDoors", $"{LandmarkRoot}/Landmark_Lokschuppen_ArchDoors.fbx" },
-            { "Container_Gantry", $"{LandmarkRoot}/Landmark_Container_Gantry.fbx" },
-            { "Labor_BiohazardRoofVents", $"{LandmarkRoot}/Landmark_Labor_BiohazardRoofVents.fbx" },
-            { "Reaktor_PipeStacks", $"{LandmarkRoot}/Landmark_Reaktor_PipeStacks.fbx" },
-            { "Leitstand_ControlGlass", $"{LandmarkRoot}/Landmark_Leitstand_ControlGlass.fbx" },
-            { "Feuerwehr_RedTruckBays", $"{LandmarkRoot}/Landmark_Feuerwehr_RedTruckBays.fbx" },
-            { "Tank_ManifoldBay", $"{LandmarkRoot}/Landmark_Tank_ManifoldBay.fbx" },
-            { "Werkstor_SecurityCanopy", $"{LandmarkRoot}/Landmark_Werkstor_SecurityCanopy.fbx" },
-            { "Kuehlwerk_CoolingFans", $"{LandmarkRoot}/Landmark_Kuehlwerk_CoolingFans.fbx" },
         };
 
     private struct WaterwayDef
@@ -3986,12 +3950,6 @@ public static class WorldCompilerEditor
         string roofMatName = style.TryGetValue("roofMaterial", out object rmObj) && rmObj != null ? Str(rmObj) : string.Empty;
         string frameMatName = style.TryGetValue("windowFrameMaterial", out object fmObj) && fmObj != null ? Str(fmObj) : "Mat_MetalDark";
         string heroLandmark = style.TryGetValue("heroLandmark", out object hlObj) && hlObj != null ? Str(hlObj) : string.Empty;
-        if (string.Equals(buildingId, "building_spedition_nord", StringComparison.OrdinalIgnoreCase))
-            heroLandmark = "Spedition_TruckBay";
-        else if (string.Equals(buildingId, "building_rettungswache", StringComparison.OrdinalIgnoreCase))
-            heroLandmark = "RTW_GarageDoors";
-        else if (string.Equals(buildingId, "building_energiezentrale", StringComparison.OrdinalIgnoreCase))
-            heroLandmark = "Klinik_ChimneyStack";
 
         if (!string.IsNullOrEmpty(overridePaletteId))
         {
@@ -25314,34 +25272,13 @@ public static class WorldCompilerEditor
         if (lmRoot == null || mats == null || string.IsNullOrEmpty(landmarkKey)) return;
         Material Get(string key) => mats.TryGetValue(key, out Material m) ? m : null;
 
-        // Issue #196: Only Map01 Linden-Apotheke may display "LINDEN-APOTHEKE"! All other pharmacies show generic "APOTHEKE".
-        if (string.Equals(landmarkKey, "MarktApotheke_HistoricSign", StringComparison.OrdinalIgnoreCase))
-            ReplaceSignMaterialOnMesh(lmRoot, "MarktApo_SignFace", Get("Mat_Sign_Apotheke_Generic"));
-        else if (string.Equals(landmarkKey, "Nordtor_StoneArch", StringComparison.OrdinalIgnoreCase))
-            ReplaceSignMaterialOnMesh(lmRoot, "Nordtor_SignFace", Get("Mat_Sign_S02_Nordtor"));
-        else if (string.Equals(landmarkKey, "Klaerwerk_ControlFacade", StringComparison.OrdinalIgnoreCase))
-            ReplaceSignMaterialOnMesh(lmRoot, "Klw_SignFace", Get("Mat_Sign_S03_Klaerwerk"));
-        else if (string.Equals(landmarkKey, "Schleuse_ControlBridge", StringComparison.OrdinalIgnoreCase))
-            ReplaceSignMaterialOnMesh(lmRoot, "Schl_SignFace", Get("Mat_Sign_S03_Schleuse"));
-        else if (string.Equals(landmarkKey, "Sperrlinie_Watchtower", StringComparison.OrdinalIgnoreCase))
-            ReplaceSignMaterialOnMesh(lmRoot, "WT_SignFace", Get("Mat_Sign_S03_Sperrlinie"));
-        else if (string.Equals(landmarkKey, "S03_Bridge_Schleuse", StringComparison.OrdinalIgnoreCase))
+        // Outdoor sector landmarks only (legacy POI overlay cases removed after POI V6 overhaul)
+        if (string.Equals(landmarkKey, "S03_Bridge_Schleuse", StringComparison.OrdinalIgnoreCase))
             ReplaceSignMaterialOnMesh(lmRoot, "Portal_Sign_", Get("Mat_Sign_S03_Schleuse"));
         else if (string.Equals(landmarkKey, "S03_ClarifierRect_26x13m", StringComparison.OrdinalIgnoreCase))
             ReplaceSignMaterialOnMesh(lmRoot, "Rect_CtrlSign", Get("Mat_Sign_S03_Becken"));
-        else if (string.Equals(landmarkKey, "Klinik_BiohazardWing", StringComparison.OrdinalIgnoreCase))
-        {
-            ReplaceSignMaterialOnMesh(lmRoot, "Bio_SignFace", Get("Mat_Sign_S04_Pathologie"));
-            ReplaceSignMaterialOnMesh(lmRoot, "Bio_NWSign", Get("Mat_Sign_S04_Pathologie"));
-        }
-        else if (string.Equals(landmarkKey, "Klinik_ChimneyStack", StringComparison.OrdinalIgnoreCase))
-            ReplaceSignMaterialOnMesh(lmRoot, "CHP_NordSign", Get("Mat_Sign_S04_Energie"));
         else if (string.Equals(landmarkKey, "S04_Helipad_31m", StringComparison.OrdinalIgnoreCase))
             ReplaceSignMaterialOnMesh(lmRoot, "Heli_RadioSign", Get("Mat_Sign_S04_Helipad"));
-        else if (string.Equals(landmarkKey, "Checkpoint_WatchtowerGate", StringComparison.OrdinalIgnoreCase))
-            ReplaceSignMaterialOnMesh(lmRoot, "CK_SignFace", Get("Mat_Sign_S05_Checkpoint"));
-        else if (string.Equals(landmarkKey, "Bahnhof_CranesAndBay", StringComparison.OrdinalIgnoreCase))
-            ReplaceSignMaterialOnMesh(lmRoot, "BH_SignFace", Get("Mat_Sign_S05_Rangierhalle"));
         else if (string.Equals(landmarkKey, "S05_CheckpointGate_Arch", StringComparison.OrdinalIgnoreCase))
             ReplaceSignMaterialOnMesh(lmRoot, "CG_SignFace_", Get("Mat_Sign_S05_Checkpoint"));
         else if (string.Equals(landmarkKey, "S05_Overpass_B54", StringComparison.OrdinalIgnoreCase))
