@@ -585,35 +585,41 @@
           "z": 8,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Haupteingang Turnhalle"
+          "label": "Haupteingang Turnhalle",
+          "doorStyle": "glass_alu_double",
+          "portalGroup": "main_east"
         },
         {
           "x": 11,
           "z": 1,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Not-OP Zufahrt"
+          "label": "Not-OP Zufahrt",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 3,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Süd-Ausgang"
+          "label": "Süd-Ausgang",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 3,
           "z": 17,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Nord-Ausgang"
+          "label": "Nord-Ausgang",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 0,
           "z": 8,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Notausgang West"
+          "label": "Notausgang West",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 0,
@@ -787,25 +793,29 @@
           "x": 9,
           "z": 10,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 9,
           "z": 7,
           "dir": "S",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 9,
           "z": 14,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 8,
           "z": 12,
           "dir": "W",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 8,
@@ -817,13 +827,24 @@
           "x": 9,
           "z": 4,
           "dir": "S",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 8,
           "z": 2,
           "dir": "W",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
+        },
+        {
+          "x": 11,
+          "z": 9,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Haupteingang Turnhalle",
+          "doorStyle": "glass_alu_double",
+          "portalGroup": "main_east"
         }
       ],
       "anchors": [

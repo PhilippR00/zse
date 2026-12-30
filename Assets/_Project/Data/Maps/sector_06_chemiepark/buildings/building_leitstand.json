@@ -296,84 +296,97 @@
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Haupteingang Süd"
+          "label": "Haupteingang Süd",
+          "doorStyle": "glass_alu_double",
+          "portalGroup": "main_south"
         },
         {
           "x": 2,
           "z": 1,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Schleuse SW"
+          "label": "Schleuse SW",
+          "doorStyle": "bunker_blast"
         },
         {
           "x": 9,
           "z": 4,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Notausgang Ost"
+          "label": "Notausgang Ost",
+          "doorStyle": "steel_single"
         },
         {
           "x": 7,
           "z": 7,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Nord-Zugang"
+          "label": "Nord-Zugang",
+          "doorStyle": "steel_single"
         },
         {
           "x": 3,
           "z": 2,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Schleuse->Flur"
+          "label": "Schleuse->Flur",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 6,
           "z": 1,
           "dir": "W",
           "kind": "D_INT",
-          "label": "USV->Schleuse"
+          "label": "USV->Schleuse",
+          "doorStyle": "steel_single"
         },
         {
           "x": 1,
           "z": 3,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Wache->Flur"
+          "label": "Wache->Flur",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 6,
           "z": 3,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Flur->Archiv"
+          "label": "Flur->Archiv",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 1,
           "z": 5,
           "dir": "S",
           "kind": "D_INT",
-          "label": "Treppe->Wache"
+          "label": "Treppe->Wache",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 2,
           "z": 5,
           "dir": "S",
           "kind": "D_INT",
-          "label": "Treppe->Flur"
+          "label": "Treppe->Flur",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 5,
           "z": 5,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Treppe->Flur"
+          "label": "Treppe->Flur",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 1,
           "z": 7,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Treppe->Nordflur"
+          "label": "Treppe->Nordflur",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 2,
@@ -386,13 +399,6 @@
           "x": 2,
           "z": 0,
           "dir": "W",
-          "kind": "WIN",
-          "label": "Fenster"
-        },
-        {
-          "x": 4,
-          "z": 0,
-          "dir": "S",
           "kind": "WIN",
           "label": "Fenster"
         },
@@ -479,6 +485,15 @@
           "dir": "N",
           "kind": "WIN",
           "label": "Fenster"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Haupteingang Süd",
+          "doorStyle": "glass_alu_double",
+          "portalGroup": "main_south"
         }
       ],
       "anchors": [
@@ -703,35 +718,40 @@
           "z": 6,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Podest->Flur"
+          "label": "Podest->Flur",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 4,
           "z": 3,
           "dir": "S",
           "kind": "D_INT",
-          "label": "Flur->Server"
+          "label": "Flur->Server",
+          "doorStyle": "steel_single"
         },
         {
           "x": 6,
           "z": 1,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Server->USV"
+          "label": "Server->USV",
+          "doorStyle": "steel_single"
         },
         {
           "x": 2,
           "z": 3,
           "dir": "W",
           "kind": "D_INT",
-          "label": "Flur->ArchivW"
+          "label": "Flur->ArchivW",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 6,
           "z": 3,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Flur->ArchivO"
+          "label": "Flur->ArchivO",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 2,
@@ -1137,7 +1157,8 @@
           "z": 5,
           "dir": "W",
           "kind": "D_INT",
-          "label": "Warte->Notabschaltung"
+          "label": "Warte->Notabschaltung",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 2,

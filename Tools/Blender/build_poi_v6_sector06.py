@@ -420,9 +420,9 @@ def build_serum_labor() -> str:
     b.add_box_unity("V6_Detail_NoCol", -14.22, 4.42, -2.0, 0.06, 0.14, 16.0, M_EMIT_CYAN)
     b.add_box_unity("V6_Detail_NoCol", 3.0, 8.76, 10.22, 22.0, 0.14, 0.06, M_EMIT_CYAN)
 
-    # East DEKON main entrance canopy covering door (13,3,E) -> x=+14.0, z=-3.0
-    b.add_entrance_canopy(14.0, -3.0, width=7.2, depth=3.4, y_mount=3.45, face_dir="E", deck_mat=M_CURTAIN_DARK, trim_mat=M_EMIT_CYAN, steel_mat=M_STEEL_TRUSS, posts=True)
-    b.add_box_unity("V6_Detail_NoCol", 15.6, 3.32, -3.0, 2.2, 0.05, 5.8, M_EMIT_COOL)
+    # East DEKON main entrance canopy centered on 2-cell portal (13,2,E)+(13,3,E) -> x=+14.0, z=-4.0
+    b.add_entrance_canopy(14.0, -4.0, width=7.2, depth=3.4, y_mount=3.45, face_dir="E", deck_mat=M_CURTAIN_DARK, trim_mat=M_EMIT_CYAN, steel_mat=M_STEEL_TRUSS, posts=True)
+    b.add_box_unity("V6_Detail_NoCol", 15.6, 3.32, -4.0, 2.2, 0.05, 5.8, M_EMIT_COOL)
     # South DEKON side canopy covering door (10,0,S) -> x=+7.0, z=-10.0
     b.add_entrance_canopy(7.0, -10.0, width=3.4, depth=2.3, y_mount=3.20, face_dir="S", deck_mat=M_METAL_DARK, trim_mat=M_HAZARD, steel_mat=M_STEEL_TRUSS, posts=True)
 
@@ -444,7 +444,7 @@ def build_serum_labor() -> str:
     b.add_box_unity("V6_Glass_NoCol", -5.0, 1.65, -3.9, 0.04, 2.2, 3.4, M_GLASS_FROST)
 
     # SERUM-LABOR Sign (Slot 0) on East canopy, South, West & North facades + 3D bio/med cross
-    _sign(b, 17.64, 4.02, -3.0, width=5.6, height=1.18, depth=0.14, face_dir="E", slot_idx=0, frame_mat=M_ACC_YELLOW)
+    _sign(b, 17.64, 4.02, -4.0, width=5.6, height=1.18, depth=0.14, face_dir="E", slot_idx=0, frame_mat=M_ACC_YELLOW)
     _sign(b, -3.0, 6.20, -10.36, width=5.8, height=1.22, depth=0.14, face_dir="S", slot_idx=0, frame_mat=M_ACC_YELLOW)
     _sign(b, -14.36, 6.20, -2.0, width=5.0, height=1.06, depth=0.14, face_dir="W", slot_idx=0, frame_mat=M_ACC_YELLOW)
     _sign(b, 3.0, 6.40, 10.36, width=5.8, height=1.22, depth=0.14, face_dir="N", slot_idx=0, frame_mat=M_ACC_YELLOW)
@@ -498,8 +498,10 @@ def build_reaktorhalle() -> str:
         # Diagonal brace kicker near ground
         b.add_beam_between_unity("V6_Detail_NoCol", (px, 0.0, -10.95), (px, 3.2, -10.32), 0.18, 0.18, M_STEEL_TRUSS)
         b.add_beam_between_unity("V6_Detail_NoCol", (px, 0.0, 10.95), (px, 3.2, 10.32), 0.18, 0.18, M_STEEL_TRUSS)
-    for pz in (-6.0, -2.0, 2.0, 6.0):
+    # Omit West pilasters at pz=-2.0/+2.0 to keep 2-cell portal (0,4,W)+(0,5,W), roll-up tracks & window (0,6,W) clear
+    for pz in (-6.0, 6.0):
         b.add_box_unity("V6_Detail_NoCol", -15.32, 4.75, pz, 0.46, 9.5, 0.42, M_STEEL_TRUSS, bevel=0.02)
+    for pz in (-6.0, -2.0, 2.0, 6.0):
         b.add_box_unity("V6_Detail_NoCol", 15.32, 4.75, pz, 0.46, 9.5, 0.42, M_STEEL_TRUSS, bevel=0.02)
 
     # Horizontal hazard dado & cornice band
@@ -536,8 +538,8 @@ def build_reaktorhalle() -> str:
     b.add_chimney_stack(8.4, 6.4, ry, height=7.8, radius=0.58, mat_name=M_ALU_LIGHT, cap_mat=M_METAL_DARK, bands_mat=M_ACC_YELLOW)
     b.add_cyl_unity("V6_Detail_NoCol", 11.0, ry + 9.75, 5.6, 0.18, 0.32, M_EMIT_RED, segs=10)
 
-    # Large glazed sectional roll-up door frames around West & North portals (raised open!)
-    b.add_sectional_door(-15.22, 0.0, -1.0, width=3.2, height=3.55, face_dir="W", panel_mat=M_ALU_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
+    # Large glazed sectional roll-up door frames around West 2-cell portal (0,4,W)+(0,5,W) -> z=0.0 & North portal
+    b.add_sectional_door(-15.22, 0.0, 0.0, width=3.8, height=3.55, face_dir="W", panel_mat=M_ALU_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
     b.add_sectional_door(-2.0, 0.0, 10.22, width=3.2, height=3.55, face_dir="N", panel_mat=M_ALU_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
 
     # REAKTORHALLE Sign (Slot 2) on West front, South, East & North facades
@@ -628,9 +630,9 @@ def build_leitstand() -> str:
     _add_void_railings_3d(b, 1, post_mat=M_STEEL_TRUSS, rail_mat=M_ACC_BLUE, kick_mat=M_METAL_DARK, height=1.05)
     _add_void_railings_3d(b, 2, post_mat=M_STEEL_TRUSS, rail_mat=M_ACC_BLUE, kick_mat=M_METAL_DARK, height=1.05)
 
-    # South blast-protected entrance canopy covering door (3,0,S) -> x=-3.0, z=-8.0
-    b.add_entrance_canopy(-3.0, -8.0, width=7.4, depth=2.8, y_mount=3.35, face_dir="S", deck_mat=M_BLAST_DARK, trim_mat=M_HAZARD, steel_mat=M_STEEL_TRUSS, posts=True)
-    b.add_box_unity("V6_Detail_NoCol", -3.0, 3.22, -9.4, 5.6, 0.05, 1.8, M_EMIT_COOL)
+    # South blast-protected entrance canopy centered on 2-cell portal (3,0,S)+(4,0,S) -> x=-2.0, z=-8.0
+    b.add_entrance_canopy(-2.0, -8.0, width=7.4, depth=2.8, y_mount=3.35, face_dir="S", deck_mat=M_BLAST_DARK, trim_mat=M_HAZARD, steel_mat=M_STEEL_TRUSS, posts=True)
+    b.add_box_unity("V6_Detail_NoCol", -2.0, 3.22, -9.4, 5.6, 0.05, 1.8, M_EMIT_COOL)
     _add_hazard_band(b, -10.0, 10.0, -8.0, 8.0, 0.45, height=0.26, proj=0.22)
 
     # Rooftop lattice radar & communications tower (y=12.16..19.4m!)
@@ -653,7 +655,7 @@ def build_leitstand() -> str:
     b.add_rooftop_hvac(-4.2, -3.2, ry, size=(2.6, 1.10, 1.8), body_mat=M_ALU_SLATE, metal_mat=M_METAL_DARK)
 
     # LEITSTAND Sign (Slot 3) on South canopy fascia, West & North walls
-    _sign(b, -3.0, 3.86, -11.02, width=5.6, height=1.18, depth=0.14, face_dir="S", slot_idx=3, frame_mat=M_ACC_BLUE)
+    _sign(b, -2.0, 3.86, -11.02, width=5.6, height=1.18, depth=0.14, face_dir="S", slot_idx=3, frame_mat=M_ACC_BLUE)
     _sign(b, -10.42, 6.20, 0.5, width=5.2, height=1.08, depth=0.14, face_dir="W", slot_idx=3, frame_mat=M_ACC_BLUE)
     _sign(b, 0.0, 6.20, 8.42, width=5.2, height=1.08, depth=0.14, face_dir="N", slot_idx=3, frame_mat=M_ACC_BLUE)
 
@@ -787,8 +789,8 @@ def build_gefahrstoff_lager() -> str:
     _add_hazard_band(b, -12.0, 12.0, -7.0, 7.0, 0.55, height=0.40, proj=0.22)
     _add_hazard_band(b, -12.0, 12.0, -7.0, 7.0, 5.55, height=0.34, proj=0.22)
 
-    # Yellow-black explosion-proof sectional Ex-Schutz gates (North, NW ramp, East dispatch!)
-    b.add_sectional_door(-1.0, 0.0, 7.22, width=3.4, height=3.85, face_dir="N", panel_mat=M_HAZARD, frame_mat=M_METAL_DARK, open_fraction=0.76, slats=7)
+    # Yellow-black explosion-proof sectional Ex-Schutz gates (North centered on 2-cell portal (5,6,N)+(6,6,N) -> x=0.0, NW ramp, East dispatch!)
+    b.add_sectional_door(0.0, 0.0, 7.22, width=3.8, height=3.85, face_dir="N", panel_mat=M_HAZARD, frame_mat=M_METAL_DARK, open_fraction=0.76, slats=7)
     b.add_sectional_door(-6.22, 0.0, 4.0, width=2.8, height=3.40, face_dir="W", panel_mat=M_HAZARD, frame_mat=M_METAL_DARK, open_fraction=0.76, slats=6)
     b.add_sectional_door(12.22, 0.0, -4.0, width=3.2, height=3.60, face_dir="E", panel_mat=M_HAZARD, frame_mat=M_METAL_DARK, open_fraction=0.76, slats=7)
 

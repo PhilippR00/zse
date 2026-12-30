@@ -379,28 +379,33 @@
           "z": 1,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Hauptportal"
+          "label": "Hauptportal",
+          "doorStyle": "historic_portal_double",
+          "portalGroup": "main_south"
         },
         {
           "x": 1,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Werkraum Süd"
+          "label": "Werkraum Süd",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 0,
           "z": 2,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "West-Eingang"
+          "label": "West-Eingang",
+          "doorStyle": "historic_portal_double"
         },
         {
           "x": 11,
           "z": 7,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Schulhof Nord"
+          "label": "Schulhof Nord",
+          "doorStyle": "historic_portal_double"
         },
         {
           "x": 4,
@@ -410,12 +415,6 @@
         },
         {
           "x": 5,
-          "z": 1,
-          "dir": "S",
-          "kind": "WIN"
-        },
-        {
-          "x": 7,
           "z": 1,
           "dir": "S",
           "kind": "WIN"
@@ -538,31 +537,45 @@
           "x": 2,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 11,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 2,
           "z": 3,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 6,
           "z": 3,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 10,
           "z": 3,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Hauptportal",
+          "doorStyle": "historic_portal_double",
+          "portalGroup": "main_south"
         }
       ],
       "anchors": [
@@ -969,31 +982,36 @@
           "x": 2,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 11,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 2,
           "z": 3,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 6,
           "z": 3,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 10,
           "z": 3,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 12,

@@ -40,6 +40,7 @@ public static class WorldCompilerEditor
     private const string TexRoot = "Assets/_Project/Art/Textures";
     private const string PoiV6MatRoot = "Assets/_Project/Art/Materials/POI_V6";
     private const string PoiV6TexRoot = "Assets/_Project/Art/Textures/POI_V6";
+    private const string PoiV6DoorsRoot = "Assets/_Project/Art/Models/Architecture/POI_V6_Doors";
     private const string ModRoot = "Assets/_Project/Art/Models/Architecture/Modules";
     private const string LandmarkRoot = "Assets/_Project/Art/Models/Architecture/Landmarks";
     private const string PropRoot = "Assets/_Project/Art/Models/Architecture/InteriorProps";
@@ -19882,7 +19883,7 @@ public static class WorldCompilerEditor
             var floorSlabs = new List<Bounds>();
             foreach (Transform t in structRoot.GetComponentsInChildren<Transform>(false))
             {
-                if (t.name.StartsWith("DoorLeaf_", StringComparison.Ordinal))
+                if (t.name.StartsWith("DoorLeaf_", StringComparison.Ordinal) || t.name.StartsWith("PoiDoor_", StringComparison.Ordinal))
                 {
                     doorPts.Add(t.position);
                 }
@@ -22307,6 +22308,434 @@ public static class WorldCompilerEditor
         }
     }
 
+    private sealed class PoiV6DoorPlacementRecord
+    {
+        public GameObject Root;
+        public Transform LeafL;
+        public Transform LeafR;
+        public float LeafLenL;
+        public float LeafLenR;
+        public Vector3 DoorPosLocal;
+        public Quaternion DoorRootRot;
+        public bool SwingIntoLocalPlusZ;
+        public bool IsTwoCell;
+        public bool IsSkybridgeOut;
+        public int CellAX;
+        public int CellAZ;
+        public int CellBX;
+        public int CellBZ;
+        public string Dir;
+        public int SpecIdxL = -1;
+        public int SpecIdxR = -1;
+        public string Name;
+    }
+
+    private static string ResolvePoiV6DoorFbxPath(string doorStyle, bool twoCell)
+    {
+        string style = (doorStyle ?? string.Empty).Trim().ToLowerInvariant();
+        string file = style switch
+        {
+            "auto_slide_glass" => twoCell ? "POI_V6_Door_AutoSlideGlass_2Cell.fbx" : "POI_V6_Door_AutoSlideGlass_1Cell.fbx",
+            "clinic_double_swing" => twoCell ? "POI_V6_Door_ClinicDoubleSwing_2Cell.fbx" : "POI_V6_Door_ClinicDoubleSwing_1Cell.fbx",
+            "glass_alu_double" => twoCell ? "POI_V6_Door_GlassAluDouble_2Cell.fbx" : "POI_V6_Door_GlassAluDouble_1Cell.fbx",
+            "historic_portal_double" => twoCell ? "POI_V6_Door_HistoricPortalDouble_2Cell.fbx" : "POI_V6_Door_HistoricPortalDouble_1Cell.fbx",
+            "historic_portal_gothic" => "POI_V6_Door_HistoricPortalGothic_1Cell.fbx",
+            "industrial_steel_double" => twoCell ? "POI_V6_Door_IndustrialSteelDouble_2Cell.fbx" : "POI_V6_Door_IndustrialSteelDouble_1Cell.fbx",
+            "bunker_blast" => "POI_V6_Door_BunkerBlast_1Cell.fbx",
+            "tent_vestibule" => "POI_V6_Door_TentVestibule_1Cell.fbx",
+            "clinic_single" => "POI_V6_Door_ClinicSingle_1Cell.fbx",
+            "steel_single" => "POI_V6_Door_SteelSingle_1Cell.fbx",
+            "historic_single_glass" => "POI_V6_Door_HistoricSingleGlass_1Cell.fbx",
+            _ => null,
+        };
+        return string.IsNullOrEmpty(file) ? null : $"{PoiV6DoorsRoot}/{file}";
+    }
+
+    private static string CleanPoiV6SlotName(string rawName)
+    {
+        string clean = (rawName ?? string.Empty).Trim();
+        clean = clean.Replace(" (Instance)", string.Empty).Replace("(Instance)", string.Empty).Trim();
+        int lastDot = clean.LastIndexOf('.');
+        if (lastDot > 0 && lastDot < clean.Length - 1)
+        {
+            string afterDot = clean.Substring(lastDot + 1);
+            bool allDigits = true;
+            for (int i = 0; i < afterDot.Length; i++)
+            {
+                if (!char.IsDigit(afterDot[i])) { allDigits = false; break; }
+            }
+            if (allDigits) clean = clean.Substring(0, lastDot);
+        }
+        return clean;
+    }
+
+    private static Material ResolvePoiV6TentMaterial(string sectorCode, Dictionary<string, Material> mats)
+    {
+        string sec = NormalizePoiV6SectorCode(sectorCode);
+        if (sec == "S01") return ResolvePoiV6Material("Mat_POI_S01_TentCanvas", sec, mats);
+        if (sec == "S05") return ResolvePoiV6Material("Mat_POI_S05_OliveMilitaryCanvas", sec, mats);
+        if (sec == "S03")
+        {
+            string s03Cream = "Mat_POI_S03_AcousticLabWall_Cream";
+            if ((mats != null && mats.ContainsKey(s03Cream)) || File.Exists($"{PoiV6MatRoot}/S03/{s03Cream}.mat"))
+                return ResolvePoiV6Material(s03Cream, sec, mats);
+            return ResolvePoiV6Material("Mat_POI_S03_FrameWhite", sec, mats);
+        }
+        return ResolvePoiV6Material($"Mat_POI_{sec}_FrameWhite", sec, mats);
+    }
+
+    private static void RematerializePoiV6Door(GameObject doorGo, string doorStyle, string sectorCode, Dictionary<string, Material> mats)
+    {
+        if (doorGo == null) return;
+        string sec = NormalizePoiV6SectorCode(sectorCode);
+        string style = (doorStyle ?? string.Empty).Trim().ToLowerInvariant();
+        Material SecMat(string key) => ResolvePoiV6Material($"Mat_POI_{sec}_{key}", sec, mats);
+        Material tentMat = style == "tent_vestibule" ? ResolvePoiV6TentMaterial(sec, mats) : null;
+
+        Material frameMat, leafMat, glassMat, hwMat, accentMat;
+        switch (style)
+        {
+            case "auto_slide_glass":
+                frameMat = SecMat("FrameAnodized"); leafMat = SecMat("FrameAnodized"); glassMat = SecMat("Glass_Clear"); hwMat = SecMat("MetalZinc"); accentMat = SecMat("MetalDark");
+                break;
+            case "clinic_double_swing":
+                frameMat = SecMat("FrameAnodized"); leafMat = SecMat("FrameWhite"); glassMat = SecMat("Glass_Clear"); hwMat = SecMat("MetalZinc"); accentMat = SecMat(sec == "S04" ? "AccentBlue" : "MetalDark");
+                break;
+            case "clinic_single":
+                frameMat = SecMat("FrameAnodized"); leafMat = SecMat("FrameWhite"); glassMat = SecMat("Glass_Frosted"); hwMat = SecMat("MetalZinc"); accentMat = SecMat("MetalDark");
+                break;
+            case "glass_alu_double":
+                frameMat = SecMat("MetalDark"); leafMat = SecMat("FrameAnodized"); glassMat = SecMat("Glass_Clear"); hwMat = SecMat("MetalZinc"); accentMat = SecMat("MetalDark");
+                break;
+            case "historic_portal_double":
+                frameMat = SecMat("FrameWood"); leafMat = SecMat("Door"); glassMat = SecMat("Glass_Clear"); hwMat = SecMat("AccentYellow"); accentMat = SecMat("MetalDark");
+                break;
+            case "historic_portal_gothic":
+                frameMat = SecMat("Plinth"); leafMat = SecMat("Door"); glassMat = SecMat("Glass_Stained"); hwMat = SecMat("MetalDark"); accentMat = SecMat("MetalDark");
+                break;
+            case "historic_single_glass":
+                frameMat = SecMat("FrameWhite"); leafMat = SecMat("Door"); glassMat = SecMat("Glass_Clear"); hwMat = SecMat("AccentYellow"); accentMat = SecMat("MetalDark");
+                break;
+            case "industrial_steel_double":
+                frameMat = SecMat("MetalDark"); leafMat = SecMat("DoorMetal"); glassMat = SecMat("Glass_Frosted"); hwMat = SecMat("MetalZinc"); accentMat = SecMat("AccentRed");
+                break;
+            case "steel_single":
+                frameMat = SecMat("MetalDark"); leafMat = SecMat("DoorMetal"); glassMat = SecMat("Glass_Frosted"); hwMat = SecMat("MetalZinc"); accentMat = SecMat("MetalDark");
+                break;
+            case "bunker_blast":
+                frameMat = SecMat("MetalDark"); leafMat = SecMat("DoorMetal"); glassMat = SecMat("Glass_Tinted"); hwMat = SecMat("MetalZinc"); accentMat = SecMat("MetalDark");
+                break;
+            case "tent_vestibule":
+                frameMat = SecMat("MetalZinc"); leafMat = tentMat; glassMat = SecMat("Glass_Frosted"); hwMat = SecMat("MetalZinc"); accentMat = SecMat("MetalDark");
+                break;
+            default:
+                frameMat = SecMat("MetalDark"); leafMat = SecMat("DoorMetal"); glassMat = SecMat("Glass_Frosted"); hwMat = SecMat("MetalZinc"); accentMat = SecMat("MetalDark");
+                break;
+        }
+
+        foreach (MeshRenderer mr in doorGo.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            Material[] shared = mr.sharedMaterials;
+            int len = Mathf.Max(1, shared.Length);
+            var mapped = new Material[len];
+            bool allGlass = true;
+            for (int i = 0; i < len; i++)
+            {
+                string slot = CleanPoiV6SlotName(i < shared.Length && shared[i] != null ? shared[i].name : string.Empty);
+                Material target;
+                if (slot.Equals("Slot_Frame", StringComparison.OrdinalIgnoreCase)) target = frameMat;
+                else if (slot.Equals("Slot_Leaf", StringComparison.OrdinalIgnoreCase)) target = leafMat;
+                else if (slot.Equals("Slot_Glass", StringComparison.OrdinalIgnoreCase)) target = glassMat;
+                else if (slot.Equals("Slot_Hardware", StringComparison.OrdinalIgnoreCase)) target = hwMat;
+                else if (slot.Equals("Slot_Accent", StringComparison.OrdinalIgnoreCase)) target = accentMat;
+                else if (slot.Equals("Slot_Tent", StringComparison.OrdinalIgnoreCase)) target = tentMat ?? leafMat;
+                else target = frameMat;
+
+                mapped[i] = target;
+                if (target == null || target.name.IndexOf("Glass_", StringComparison.OrdinalIgnoreCase) < 0)
+                    allGlass = false;
+            }
+            mr.sharedMaterials = mapped;
+            bool isGlassMesh = mr.gameObject.name.Equals("Door_Glass", StringComparison.OrdinalIgnoreCase) || allGlass;
+            mr.shadowCastingMode = isGlassMesh ? ShadowCastingMode.Off : ShadowCastingMode.On;
+            mr.receiveShadows = !isGlassMesh;
+        }
+    }
+
+    private static float MeasurePoiDoorLeafLength(Transform leafTf, bool isRightLeaf)
+    {
+        if (leafTf != null)
+        {
+            MeshFilter mf = leafTf.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null)
+            {
+                Bounds b = mf.sharedMesh.bounds;
+                float len = isRightLeaf ? -b.min.x : b.max.x;
+                if (len > 0.35f) return len;
+            }
+        }
+        return 0.684f;
+    }
+
+    private static void ComputePoiDoorLeafLocalSegment(
+        Vector3 doorPosLocal,
+        Quaternion doorRootRot,
+        Transform leafTf,
+        bool isRightLeaf,
+        float leafLen,
+        float openDeg,
+        out Vector3 hingeLocal,
+        out Vector3 tipLocal,
+        out Vector3 tipInDoorSpace)
+    {
+        hingeLocal = doorPosLocal + doorRootRot * leafTf.localPosition;
+        Quaternion localRot = Quaternion.Euler(0f, isRightLeaf ? openDeg : -openDeg, 0f);
+        Vector3 closedDir = isRightLeaf ? Vector3.left : Vector3.right;
+        Vector3 tipRelDoor = leafTf.localPosition + localRot * (closedDir * leafLen);
+        tipInDoorSpace = tipRelDoor;
+        tipLocal = doorPosLocal + doorRootRot * tipRelDoor;
+    }
+
+    private static float SelectPoiDoorLeafOpenAngle(
+        PoiV6DoorPlacementRecord rec,
+        Transform leafTf,
+        bool isRightLeaf,
+        float leafLen,
+        int selfSpecIdx,
+        int gw,
+        int gd,
+        float ox,
+        float oz,
+        float cs,
+        string[][] tiles,
+        string[][] rgrid,
+        Dictionary<(int, int, string), string> openings,
+        HashSet<(int x, int z)> floorStairCells,
+        HashSet<(int x, int z)> floorLootAnchorCells,
+        List<DoorClearanceSpec> floorDoors)
+    {
+        if (rec.IsSkybridgeOut)
+            return 96.0f;
+
+        float[] candidates = { 132.0f, 115.0f, 96.0f, 94.0f };
+        var dInfo = DirInfo[rec.Dir];
+        // Pick the partner cell on the leaf's hinge side for 2-cell portals.
+        Vector3 hingeLocal = rec.DoorPosLocal + rec.DoorRootRot * leafTf.localPosition;
+        int cellX = rec.CellAX;
+        int cellZ = rec.CellAZ;
+        if (rec.IsTwoCell)
+        {
+            Vector3 cA = new Vector3(ox + (rec.CellAX + 0.5f) * cs, hingeLocal.y, oz + (rec.CellAZ + 0.5f) * cs);
+            Vector3 cB = new Vector3(ox + (rec.CellBX + 0.5f) * cs, hingeLocal.y, oz + (rec.CellBZ + 0.5f) * cs);
+            if ((hingeLocal - cB).sqrMagnitude < (hingeLocal - cA).sqrMagnitude)
+            {
+                cellX = rec.CellBX;
+                cellZ = rec.CellBZ;
+            }
+        }
+
+        int tx = rec.SwingIntoLocalPlusZ ? cellX : (cellX + dInfo.dx);
+        int tz = rec.SwingIntoLocalPlusZ ? cellZ : (cellZ + dInfo.dz);
+        Vector3 sideVec = rec.DoorRootRot * (isRightLeaf ? Vector3.right : Vector3.left);
+        string sideDir = GridDirFromDelta(Mathf.RoundToInt(sideVec.x), Mathf.RoundToInt(sideVec.z));
+        bool sideHasWall = tx >= 0 && tx < gw && tz >= 0 && tz < gd &&
+                           HasWallAlongEdge(tx, tz, sideDir, gw, gd, tiles, rgrid, openings);
+        string sideOp = tx >= 0 && tx < gw && tz >= 0 && tz < gd
+            ? GetEdgeOpeningKind(tx, tz, sideDir, gw, gd, openings)
+            : null;
+        bool sideIsRailingOrOpening = sideOp == "RAILING" || sideOp == "D_EXT" || sideOp == "D_INT" || sideOp == "OPEN";
+        int sx = tx + Mathf.RoundToInt(sideVec.x);
+        int sz = tz + Mathf.RoundToInt(sideVec.z);
+        bool sideIsOut = sx < 0 || sx >= gw || sz < 0 || sz >= gd || tiles[sz][sx] == "0";
+        float halfSpan = rec.IsTwoCell ? 2.0f : 1.0f;
+        float wallFaceLimit = halfSpan - (sideIsOut ? 0.17f : 0.11f);
+        float openingLimit = halfSpan - 0.19f;
+
+        for (int ci = 0; ci < candidates.Length; ci++)
+        {
+            float deg = candidates[ci];
+            ComputePoiDoorLeafLocalSegment(
+                rec.DoorPosLocal, rec.DoorRootRot, leafTf, isRightLeaf, leafLen, deg,
+                out Vector3 candHinge, out Vector3 candTip, out Vector3 tipInDoor);
+
+            if (DoesDoorLeafEnterBlockedCell(candHinge, candTip, gw, gd, ox, oz, cs, tiles, floorStairCells))
+                continue;
+
+            if (sideHasWall && Mathf.Abs(tipInDoor.x) > wallFaceLimit)
+                continue;
+
+            if (sideIsRailingOrOpening && deg > 96.0f && Mathf.Abs(tipInDoor.x) > openingLimit)
+                continue;
+
+            if (deg > 96.0f && floorLootAnchorCells != null && floorLootAnchorCells.Count > 0)
+            {
+                int tipCx = Mathf.FloorToInt((candTip.x - ox) / cs);
+                int tipCz = Mathf.FloorToInt((candTip.z - oz) / cs);
+                if (floorLootAnchorCells.Contains((tipCx, tipCz)))
+                    continue;
+            }
+
+            if (deg > 96.0f && floorDoors != null)
+            {
+                bool hitsOtherDoor = false;
+                Vector2 h2 = new Vector2(candHinge.x, candHinge.z);
+                Vector2 t2 = new Vector2(candTip.x, candTip.z);
+                for (int di = 0; di < floorDoors.Count; di++)
+                {
+                    if (di == selfSpecIdx) continue;
+                    var other = floorDoors[di];
+                    // Ignore specs belonging to the exact same portal.
+                    if ((other.CenterLocal - rec.DoorPosLocal).sqrMagnitude < 1.25f &&
+                        Mathf.Abs(Vector3.Dot(other.NormalLocal, rec.DoorRootRot * Vector3.forward)) > 0.9f)
+                        continue;
+                    Vector2 oc = new Vector2(other.CenterLocal.x, other.CenterLocal.z);
+                    if (DistToSegment2D(oc, h2, t2) < 0.62f)
+                    {
+                        hitsOtherDoor = true;
+                        break;
+                    }
+                }
+                if (hitsOtherDoor) continue;
+            }
+
+            return deg;
+        }
+
+        return 94.0f;
+    }
+
+    private static PoiV6DoorPlacementRecord SpawnPoiV6DoorPortal(
+        Transform parent,
+        string doorStyle,
+        string sectorCode,
+        Dictionary<string, Material> mats,
+        Vector3 doorPosLocal,
+        Quaternion edgeRot,
+        bool swingIntoLocalPlusZ,
+        bool isTwoCell,
+        bool isExterior,
+        bool isSkybridgeOut,
+        int floorIdx,
+        int cellAX,
+        int cellAZ,
+        int cellBX,
+        int cellBZ,
+        string dir,
+        string doorName,
+        int gw,
+        int gd,
+        float ox,
+        float oz,
+        float cs,
+        string[][] tiles,
+        string[][] rgrid,
+        Dictionary<(int, int, string), string> openings,
+        HashSet<(int x, int z)> floorStairCells,
+        HashSet<(int x, int z)> floorLootAnchorCells,
+        List<DoorClearanceSpec> floorDoors)
+    {
+        string fbxPath = ResolvePoiV6DoorFbxPath(doorStyle, isTwoCell);
+        if (string.IsNullOrEmpty(fbxPath))
+        {
+            Debug.LogWarning($"[WorldCompiler][POI_V6_Doors] Unknown doorStyle '{doorStyle}' on '{doorName}', falling back to steel_single.");
+            doorStyle = "steel_single";
+            fbxPath = ResolvePoiV6DoorFbxPath(doorStyle, false);
+        }
+        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+        if (asset == null)
+        {
+            throw new FileNotFoundException($"[POI_V6_Doors] Missing door portal FBX '{fbxPath}' for '{doorName}'.");
+        }
+
+        Quaternion doorRootRot = swingIntoLocalPlusZ ? edgeRot : (edgeRot * Quaternion.Euler(0f, 180f, 0f));
+        GameObject doorGo = (GameObject)PrefabUtility.InstantiatePrefab(asset, parent);
+        doorGo.name = doorName;
+        doorGo.transform.localPosition = doorPosLocal;
+        doorGo.transform.localRotation = doorRootRot;
+        doorGo.transform.localScale = Vector3.one;
+
+        // Guarantee zero colliders on PoiDoor_* hierarchies.
+        foreach (Collider strayCol in doorGo.GetComponentsInChildren<Collider>(true))
+        {
+            UnityEngine.Object.DestroyImmediate(strayCol);
+        }
+
+        RematerializePoiV6Door(doorGo, doorStyle, sectorCode, mats);
+        MarkStaticModule(doorGo);
+
+        Transform leafL = null;
+        Transform leafR = null;
+        foreach (Transform ch in doorGo.GetComponentsInChildren<Transform>(true))
+        {
+            if (ch.name.Equals("Door_Leaf_L", StringComparison.Ordinal)) leafL = ch;
+            else if (ch.name.Equals("Door_Leaf_R", StringComparison.Ordinal)) leafR = ch;
+        }
+
+        var rec = new PoiV6DoorPlacementRecord
+        {
+            Root = doorGo,
+            LeafL = leafL,
+            LeafR = leafR,
+            LeafLenL = leafL != null ? MeasurePoiDoorLeafLength(leafL, isRightLeaf: false) : 0f,
+            LeafLenR = leafR != null ? MeasurePoiDoorLeafLength(leafR, isRightLeaf: true) : 0f,
+            DoorPosLocal = doorPosLocal,
+            DoorRootRot = doorRootRot,
+            SwingIntoLocalPlusZ = swingIntoLocalPlusZ,
+            IsTwoCell = isTwoCell,
+            IsSkybridgeOut = isSkybridgeOut,
+            CellAX = cellAX,
+            CellAZ = cellAZ,
+            CellBX = cellBX,
+            CellBZ = cellBZ,
+            Dir = dir,
+            Name = doorName,
+        };
+
+        if (leafL != null)
+        {
+            float degL = SelectPoiDoorLeafOpenAngle(
+                rec, leafL, isRightLeaf: false, rec.LeafLenL, selfSpecIdx: -1,
+                gw, gd, ox, oz, cs, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells, floorDoors);
+            leafL.localRotation = Quaternion.Euler(0f, -degL, 0f);
+            ComputePoiDoorLeafLocalSegment(doorPosLocal, doorRootRot, leafL, false, rec.LeafLenL, degL,
+                out Vector3 hL, out Vector3 tL, out _);
+            rec.SpecIdxL = floorDoors.Count;
+            floorDoors.Add(new DoorClearanceSpec
+            {
+                CenterLocal = doorPosLocal,
+                NormalLocal = edgeRot * Vector3.forward,
+                TangentLocal = edgeRot * Vector3.right,
+                HingeLocal = hL,
+                LeafTipLocal = tL,
+                FloorIndex = floorIdx,
+                IsExterior = isExterior,
+            });
+        }
+
+        if (leafR != null)
+        {
+            float degR = SelectPoiDoorLeafOpenAngle(
+                rec, leafR, isRightLeaf: true, rec.LeafLenR, selfSpecIdx: -1,
+                gw, gd, ox, oz, cs, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells, floorDoors);
+            leafR.localRotation = Quaternion.Euler(0f, degR, 0f);
+            ComputePoiDoorLeafLocalSegment(doorPosLocal, doorRootRot, leafR, true, rec.LeafLenR, degR,
+                out Vector3 hR, out Vector3 tR, out _);
+            rec.SpecIdxR = floorDoors.Count;
+            floorDoors.Add(new DoorClearanceSpec
+            {
+                CenterLocal = doorPosLocal,
+                NormalLocal = edgeRot * Vector3.forward,
+                TangentLocal = edgeRot * Vector3.right,
+                HingeLocal = hR,
+                LeafTipLocal = tR,
+                FloorIndex = floorIdx,
+                IsExterior = isExterior,
+            });
+        }
+
+        return rec;
+    }
+
     private static (int modules, int lootCrates, Light primaryBeacon, GameObject buildingRoot) BuildV6BespokePoiBuilding(
         Transform parent,
         Dictionary<string, object> data,
@@ -22594,18 +23023,7 @@ public static class WorldCompilerEditor
             }
         }
 
-        // Sector materials for doors, steps, stairs & railings (0 forbidden standard materials under Structure/)
-        bool useMetalDoor =
-            sectorCode == "S04" || sectorCode == "S05" || sectorCode == "S06" ||
-            buildingId.IndexOf("werkstatt", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            buildingId.IndexOf("trafo", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            buildingId.IndexOf("wachposten", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            buildingId.IndexOf("garage", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            buildingId.IndexOf("klaerwerk", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            buildingId.IndexOf("pumpwerk", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            buildingId.IndexOf("schleuse", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            buildingId.IndexOf("sperrlinie", StringComparison.OrdinalIgnoreCase) >= 0;
-        Material doorMat = ResolvePoiV6Material(useMetalDoor ? $"Mat_POI_{sectorCode}_DoorMetal" : $"Mat_POI_{sectorCode}_Door", sectorCode, mats);
+        // Sector materials for steps, stairs & railings (0 forbidden standard materials under Structure/; PoiDoor_* maps per Slot_*)
         Material plinthMat = ResolvePoiV6Material($"Mat_POI_{sectorCode}_Plinth", sectorCode, mats);
         Material metalDarkMat = ResolvePoiV6Material($"Mat_POI_{sectorCode}_MetalDark", sectorCode, mats);
         Material stairMat = ResolvePoiV6Material($"Mat_POI_{sectorCode}_Stair", sectorCode, mats);
@@ -22634,12 +23052,31 @@ public static class WorldCompilerEditor
             floorRoomGridsCache[floorIdx] = rgrid;
 
             var openings = new Dictionary<(int, int, string), string>();
+            var openingDicts = new Dictionary<(int, int, string), Dictionary<string, object>>();
+            var portalGroupEntries = new Dictionary<string, List<(int x, int z, string dir, Dictionary<string, object> op)>>(StringComparer.OrdinalIgnoreCase);
             if (fl.TryGetValue("openings", out object opsObj) && opsObj is List<object> opsList)
             {
                 foreach (object o in opsList)
                 {
                     var op = (Dictionary<string, object>)o;
-                    openings[(Int(op["x"]), Int(op["z"]), Str(op["dir"]))] = Str(op["kind"]);
+                    int opX = Int(op["x"]);
+                    int opZ = Int(op["z"]);
+                    string opDir = Str(op["dir"]);
+                    openings[(opX, opZ, opDir)] = Str(op["kind"]);
+                    openingDicts[(opX, opZ, opDir)] = op;
+                    if (op.TryGetValue("portalGroup", out object pgObj) && pgObj != null)
+                    {
+                        string pg = Str(pgObj);
+                        if (!string.IsNullOrEmpty(pg))
+                        {
+                            if (!portalGroupEntries.TryGetValue(pg, out var pgList))
+                            {
+                                pgList = new List<(int, int, string, Dictionary<string, object>)>();
+                                portalGroupEntries[pg] = pgList;
+                            }
+                            pgList.Add((opX, opZ, opDir, op));
+                        }
+                    }
                 }
             }
 
@@ -22648,7 +23085,8 @@ public static class WorldCompilerEditor
             doorLocalPositionsPerFloor[floorIdx] = new List<Vector3>();
             doorClearancesPerFloor[floorIdx] = new List<DoorClearanceSpec>();
             fixedPropLocalBoundsPerFloor[floorIdx] = new List<Bounds>();
-            var floorDoorRecords = new List<DoorPlacementRecord>();
+            var floorPoiDoorRecords = new List<PoiV6DoorPlacementRecord>();
+            var spawnedPortalGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             var floorRoomCellCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int rz = 0; rz < gd; rz++)
@@ -22691,7 +23129,130 @@ public static class WorldCompilerEditor
                 }
             }
 
-            // 3) Functional doors (D_EXT / D_INT), EntranceSteps & RAILINGs only (shell holds walls/floors/ceilings/roof!)
+            // 3) Bespoke POI_V6_Doors portals (D_EXT / D_INT / styled OPEN), EntranceSteps & RAILINGs only (shell holds walls/floors/ceilings/roof!)
+            void TrySpawnPoiDoorEdge(
+                int ax, int az, string dr, Vector3 edgeLocal, Quaternion edgeRot,
+                bool isExterior, string opKind, Dictionary<string, object> opDict, bool swingIntoLocalPlusZ, string swingTag, bool isSkybridgeOut)
+            {
+                string doorStyle = (opDict != null && opDict.TryGetValue("doorStyle", out object dsObj) && dsObj != null)
+                    ? Str(dsObj)
+                    : string.Empty;
+                if (string.IsNullOrEmpty(doorStyle))
+                {
+                    doorStyle = isExterior ? "glass_alu_double" : "steel_single";
+                }
+
+                string portalGroup = (opDict != null && opDict.TryGetValue("portalGroup", out object pgObj) && pgObj != null)
+                    ? Str(pgObj)
+                    : string.Empty;
+                bool isTwoCell = false;
+                int canonX = ax, canonZ = az;
+                int partnerX = ax, partnerZ = az;
+                Vector3 edgeA = edgeLocal;
+                Vector3 edgeB = edgeLocal;
+                Vector3 doorPosLocal = edgeLocal;
+
+                if (!string.IsNullOrEmpty(portalGroup))
+                {
+                    if (spawnedPortalGroups.Contains(portalGroup)) return;
+                    if (portalGroupEntries.TryGetValue(portalGroup, out var pgList) && pgList.Count == 2)
+                    {
+                        var p0 = pgList[0];
+                        var p1 = pgList[1];
+                        if (Math.Abs(p0.x - p1.x) + Math.Abs(p0.z - p1.z) == 1 && p0.dir == p1.dir)
+                        {
+                            // Canonical order by (x, z) so naming & midpoint are deterministic.
+                            if (p1.x < p0.x || (p1.x == p0.x && p1.z < p0.z))
+                            {
+                                var tmp = p0; p0 = p1; p1 = tmp;
+                            }
+                            var dInf = DirInfo[dr];
+                            canonX = p0.x; canonZ = p0.z;
+                            partnerX = p1.x; partnerZ = p1.z;
+                            edgeA = new Vector3(ox + (canonX + 0.5f + dInf.dx * 0.5f) * cs, fy, oz + (canonZ + 0.5f + dInf.dz * 0.5f) * cs);
+                            edgeB = new Vector3(ox + (partnerX + 0.5f + dInf.dx * 0.5f) * cs, fy, oz + (partnerZ + 0.5f + dInf.dz * 0.5f) * cs);
+                            doorPosLocal = 0.5f * (edgeA + edgeB);
+                            isTwoCell = true;
+                            spawnedPortalGroups.Add(portalGroup);
+                        }
+                    }
+                }
+
+                string sizeTag = isTwoCell ? "2Cell" : "1Cell";
+                string doorName = $"PoiDoor_F{floorIdx}_{canonX}_{canonZ}_{dr}_{doorStyle}_{sizeTag}_{swingTag}";
+
+                // Register full cell-edge clearances so loot anchors, props, clutter, and hero props keep the full opening clear.
+                Vector3 edgeNorm = edgeRot * Vector3.forward;
+                Vector3 edgeTan = edgeRot * Vector3.right;
+                doorLocalPositionsPerFloor[floorIdx].Add(edgeA);
+                doorClearancesPerFloor[floorIdx].Add(new DoorClearanceSpec
+                {
+                    CenterLocal = edgeA, NormalLocal = edgeNorm, TangentLocal = edgeTan,
+                    HingeLocal = edgeA, LeafTipLocal = edgeA, FloorIndex = floorIdx, IsExterior = isExterior,
+                });
+                if (isTwoCell)
+                {
+                    doorLocalPositionsPerFloor[floorIdx].Add(edgeB);
+                    doorClearancesPerFloor[floorIdx].Add(new DoorClearanceSpec
+                    {
+                        CenterLocal = edgeB, NormalLocal = edgeNorm, TangentLocal = edgeTan,
+                        HingeLocal = edgeB, LeafTipLocal = edgeB, FloorIndex = floorIdx, IsExterior = isExterior,
+                    });
+                }
+
+                PoiV6DoorPlacementRecord rec = SpawnPoiV6DoorPortal(
+                    floorNode.transform, doorStyle, sectorCode, mats,
+                    doorPosLocal, edgeRot, swingIntoLocalPlusZ, isTwoCell, isExterior, isSkybridgeOut,
+                    floorIdx, canonX, canonZ, partnerX, partnerZ, dr, doorName,
+                    gw, gd, ox, oz, cs, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells,
+                    doorClearancesPerFloor[floorIdx]);
+                floorPoiDoorRecords.Add(rec);
+                moduleCount++;
+
+                if (floorIdx == 0 && opKind == "D_EXT" && outExteriorDoors != null)
+                {
+                    Vector3 doorWorldA = buildingRoot.transform.TransformPoint(edgeA);
+                    outExteriorDoors.Add(new Vector2(doorWorldA.x, doorWorldA.z));
+                    if (isTwoCell)
+                    {
+                        Vector3 doorWorldB = buildingRoot.transform.TransformPoint(edgeB);
+                        outExteriorDoors.Add(new Vector2(doorWorldB.x, doorWorldB.z));
+                    }
+                }
+
+                if (isPipelineV4 && floorIdx == 0 && opKind == "D_EXT" && terrain != null)
+                {
+                    Vector3 outDirLocal = -(edgeRot * Vector3.forward);
+                    Vector3 probeA = buildingRoot.transform.TransformPoint(edgeA + outDirLocal * 1.15f);
+                    float groundYA = terrain.SampleHeight(new Vector3(probeA.x, 0f, probeA.z));
+                    bool needSteps = (rootBaseY - groundYA > 0.10f) && !IsPointOnAnyAsphaltRoad(new Vector2(probeA.x, probeA.z), roadPolylines, 0.35f);
+                    if (!needSteps && isTwoCell)
+                    {
+                        Vector3 probeB = buildingRoot.transform.TransformPoint(edgeB + outDirLocal * 1.15f);
+                        float groundYB = terrain.SampleHeight(new Vector3(probeB.x, 0f, probeB.z));
+                        needSteps = (rootBaseY - groundYB > 0.10f) && !IsPointOnAnyAsphaltRoad(new Vector2(probeB.x, probeB.z), roadPolylines, 0.35f);
+                    }
+                    if (needSteps)
+                    {
+                        void SpawnStepAt(int sx, int sz, Vector3 eLoc)
+                        {
+                            GameObject steps = SpawnModule(
+                                $"{ModRoot}/Mod_EntranceSteps_2m.fbx",
+                                $"EntranceSteps_{sx}_{sz}_{dr}",
+                                floorNode.transform,
+                                eLoc + outDirLocal * 0.14f,
+                                edgeRot * Quaternion.Euler(0f, 180f, 0f),
+                                mats,
+                                addCollider: true);
+                            RematerializeAllRenderers(steps, plinthMat);
+                            MarkStaticModule(steps);
+                        }
+                        SpawnStepAt(canonX, canonZ, edgeA);
+                        if (isTwoCell) SpawnStepAt(partnerX, partnerZ, edgeB);
+                    }
+                }
+            }
+
             for (int z = 0; z < gd; z++)
             {
                 for (int x = 0; x < gw; x++)
@@ -22715,67 +23276,55 @@ public static class WorldCompilerEditor
                         if (outside)
                         {
                             openings.TryGetValue((x, z, dr), out string opKind);
-                            if (opKind != "D_EXT") continue;
+                            openingDicts.TryGetValue((x, z, dr), out var opDict);
+                            bool hasStyledOpen = opKind == "OPEN" && opDict != null && opDict.TryGetValue("doorStyle", out object dsCheck) && dsCheck != null && !string.IsNullOrEmpty(Str(dsCheck));
+                            if (opKind != "D_EXT" && !hasStyledOpen) continue;
 
-                            ComputeDoorSwingConfiguration(
-                                x, z, dr, swingIntoCellA: true, isExterior: true,
-                                gw, gd, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells,
-                                out bool rightJamb, out float openSwingDeg);
-                            string extLeafName = $"DoorLeaf_F{floorIdx}_{x}_{z}_{dr}_ExtIn";
-                            DoorClearanceSpec extSpec = SpawnAjarDoorLeaf(
-                                floorNode.transform, edgeLocal, edgeRot, mats,
-                                swingIntoLocalPlusZ: true, hingeOnRightJamb: rightJamb,
-                                openSwingDeg: openSwingDeg, floorIdx: floorIdx, isExterior: true,
-                                leafName: extLeafName, out GameObject extLeafGo);
-                            RematerializeAllRenderers(extLeafGo, doorMat);
-
-                            int extSpecIdx = doorClearancesPerFloor[floorIdx].Count;
-                            doorClearancesPerFloor[floorIdx].Add(extSpec);
-                            doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
-                            int extHingePosIdx = doorLocalPositionsPerFloor[floorIdx].Count;
-                            doorLocalPositionsPerFloor[floorIdx].Add(extSpec.HingeLocal);
-                            floorDoorRecords.Add(new DoorPlacementRecord
+                            bool swingIntoPlusZ = true;
+                            bool isSkybridgeOut = false;
+                            string swingTag = "ExtIn";
+                            if (floorIdx > 0 && hasStyledOpen)
                             {
-                                Leaf = extLeafGo, EdgeLocal = edgeLocal, EdgeRot = edgeRot,
-                                SwingIntoLocalPlusZ = true, HingeOnRightJamb = rightJamb, OpenSwingDeg = openSwingDeg,
-                                IsExterior = true, SpecIndex = extSpecIdx, HingePosLocalIndex = extHingePosIdx,
-                                Name = extLeafName, Ax = x, Az = z, Dir = dr,
-                            });
-
-                            if (floorIdx == 0 && outExteriorDoors != null)
-                            {
-                                Vector3 doorWorldPos = buildingRoot.transform.TransformPoint(edgeLocal);
-                                outExteriorDoors.Add(new Vector2(doorWorldPos.x, doorWorldPos.z));
-                            }
-
-                            if (isPipelineV4 && floorIdx == 0 && terrain != null)
-                            {
-                                Vector3 outDirLocal = -(edgeRot * Vector3.forward);
-                                Vector3 probeWorld = buildingRoot.transform.TransformPoint(edgeLocal + outDirLocal * 1.15f);
-                                float groundY = terrain.SampleHeight(new Vector3(probeWorld.x, 0f, probeWorld.z));
-                                if (rootBaseY - groundY > 0.10f && !IsPointOnAnyAsphaltRoad(new Vector2(probeWorld.x, probeWorld.z), roadPolylines, 0.35f))
+                                bool cellIsStair = floorStairCells != null && floorStairCells.Contains((x, z));
+                                if (!cellIsStair && opDict.TryGetValue("portalGroup", out object pgCheck) && pgCheck != null &&
+                                    portalGroupEntries.TryGetValue(Str(pgCheck), out var pgMembers))
                                 {
-                                    GameObject steps = SpawnModule(
-                                        $"{ModRoot}/Mod_EntranceSteps_2m.fbx",
-                                        $"EntranceSteps_{x}_{z}_{dr}",
-                                        floorNode.transform,
-                                        edgeLocal + outDirLocal * 0.14f,
-                                        edgeRot * Quaternion.Euler(0f, 180f, 0f),
-                                        mats,
-                                        addCollider: true);
-                                    RematerializeAllRenderers(steps, plinthMat);
-                                    MarkStaticModule(steps);
+                                    foreach (var pm in pgMembers)
+                                    {
+                                        if (floorStairCells != null && floorStairCells.Contains((pm.x, pm.z)))
+                                        {
+                                            cellIsStair = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (cellIsStair)
+                                {
+                                    swingIntoPlusZ = false;
+                                    isSkybridgeOut = true;
+                                    swingTag = "SkybridgeOut";
                                 }
                             }
+
+                            TrySpawnPoiDoorEdge(x, z, dr, edgeLocal, edgeRot, isExterior: true, opKind, opDict, swingIntoPlusZ, swingTag, isSkybridgeOut);
                         }
                         else if (dr == "E" || dr == "N")
                         {
                             string nt = tiles[nz][nx];
                             string nrid = rgrid[nz][nx];
                             string opKind = null;
-                            if (openings.TryGetValue((x, z, dr), out string opA)) opKind = opA;
+                            Dictionary<string, object> opDict = null;
+                            if (openings.TryGetValue((x, z, dr), out string opA))
+                            {
+                                opKind = opA;
+                                openingDicts.TryGetValue((x, z, dr), out opDict);
+                            }
                             string opp = dr == "E" ? "W" : "S";
-                            if (opKind == null && openings.TryGetValue((nx, nz, opp), out string opB)) opKind = opB;
+                            if (opKind == null && openings.TryGetValue((nx, nz, opp), out string opB))
+                            {
+                                opKind = opB;
+                                openingDicts.TryGetValue((nx, nz, opp), out opDict);
+                            }
 
                             bool stairVoidBoundary = (t == "STAIR_VOID") != (nt == "STAIR_VOID");
                             bool stairArrival = (t == "STAIR_VOID" && nt == "STAIR_TOP") || (t == "STAIR_TOP" && nt == "STAIR_VOID");
@@ -22793,47 +23342,50 @@ public static class WorldCompilerEditor
                                 continue;
                             }
 
-                            if ((diffRoom || stairVoidBoundary || solidBoundary) && opKind == "D_INT")
+                            bool hasStyledOpen = opKind == "OPEN" && opDict != null && opDict.TryGetValue("doorStyle", out object dsIntCheck) && dsIntCheck != null && !string.IsNullOrEmpty(Str(dsIntCheck));
+                            if (((diffRoom || stairVoidBoundary || solidBoundary) && opKind == "D_INT") || hasStyledOpen)
                             {
                                 bool swingIntoA = ShouldInteriorDoorSwingIntoCellA(
                                     x, z, nx, nz, gw, gd, tiles, rgrid, openings, floorRoomCellCounts, floorStairCells);
-                                ComputeDoorSwingConfiguration(
-                                    x, z, dr, swingIntoCellA: swingIntoA, isExterior: false,
-                                    gw, gd, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells,
-                                    out bool rightJamb, out float openSwingDeg);
                                 string swingTag = swingIntoA ? "IntoA" : "IntoB";
-                                string intLeafName = $"DoorLeaf_F{floorIdx}_{x}_{z}_{dr}_{swingTag}";
-                                DoorClearanceSpec intSpec = SpawnAjarDoorLeaf(
-                                    floorNode.transform, edgeLocal, edgeRot, mats,
-                                    swingIntoLocalPlusZ: swingIntoA, hingeOnRightJamb: rightJamb,
-                                    openSwingDeg: openSwingDeg, floorIdx: floorIdx, isExterior: false,
-                                    leafName: intLeafName, out GameObject intLeafGo);
-                                RematerializeAllRenderers(intLeafGo, doorMat);
-
-                                int intSpecIdx = doorClearancesPerFloor[floorIdx].Count;
-                                doorClearancesPerFloor[floorIdx].Add(intSpec);
-                                doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
-                                int intHingePosIdx = doorLocalPositionsPerFloor[floorIdx].Count;
-                                doorLocalPositionsPerFloor[floorIdx].Add(intSpec.HingeLocal);
-                                floorDoorRecords.Add(new DoorPlacementRecord
-                                {
-                                    Leaf = intLeafGo, EdgeLocal = edgeLocal, EdgeRot = edgeRot,
-                                    SwingIntoLocalPlusZ = swingIntoA, HingeOnRightJamb = rightJamb, OpenSwingDeg = openSwingDeg,
-                                    IsExterior = false, SpecIndex = intSpecIdx, HingePosLocalIndex = intHingePosIdx,
-                                    Name = intLeafName, Ax = x, Az = z, Dir = dr,
-                                });
+                                TrySpawnPoiDoorEdge(x, z, dr, edgeLocal, edgeRot, isExterior: false, opKind, opDict, swingIntoA, swingTag, isSkybridgeOut: false);
                             }
                         }
                     }
                 }
             }
 
-            ValidateAndResolveFloorDoorClearances(
-                buildingId, floorIdx, gw, gd, ox, oz, cs, tiles, rgrid, openings,
-                floorStairCells, floorLootAnchorCells,
-                doorClearancesPerFloor[floorIdx],
-                doorLocalPositionsPerFloor[floorIdx],
-                floorDoorRecords);
+            // Second pass: re-evaluate leaves once every doorway on the floor is registered for symmetric conflict avoidance.
+            for (int ri = 0; ri < floorPoiDoorRecords.Count; ri++)
+            {
+                var rec = floorPoiDoorRecords[ri];
+                if (rec.LeafL != null && rec.SpecIdxL >= 0)
+                {
+                    float degL = SelectPoiDoorLeafOpenAngle(
+                        rec, rec.LeafL, isRightLeaf: false, rec.LeafLenL, rec.SpecIdxL,
+                        gw, gd, ox, oz, cs, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells,
+                        doorClearancesPerFloor[floorIdx]);
+                    rec.LeafL.localRotation = Quaternion.Euler(0f, -degL, 0f);
+                    ComputePoiDoorLeafLocalSegment(rec.DoorPosLocal, rec.DoorRootRot, rec.LeafL, false, rec.LeafLenL, degL,
+                        out Vector3 hL, out Vector3 tL, out _);
+                    var spL = doorClearancesPerFloor[floorIdx][rec.SpecIdxL];
+                    spL.HingeLocal = hL; spL.LeafTipLocal = tL;
+                    doorClearancesPerFloor[floorIdx][rec.SpecIdxL] = spL;
+                }
+                if (rec.LeafR != null && rec.SpecIdxR >= 0)
+                {
+                    float degR = SelectPoiDoorLeafOpenAngle(
+                        rec, rec.LeafR, isRightLeaf: true, rec.LeafLenR, rec.SpecIdxR,
+                        gw, gd, ox, oz, cs, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells,
+                        doorClearancesPerFloor[floorIdx]);
+                    rec.LeafR.localRotation = Quaternion.Euler(0f, degR, 0f);
+                    ComputePoiDoorLeafLocalSegment(rec.DoorPosLocal, rec.DoorRootRot, rec.LeafR, true, rec.LeafLenR, degR,
+                        out Vector3 hR, out Vector3 tR, out _);
+                    var spR = doorClearancesPerFloor[floorIdx][rec.SpecIdxR];
+                    spR.HingeLocal = hR; spR.LeafTipLocal = tR;
+                    doorClearancesPerFloor[floorIdx][rec.SpecIdxR] = spR;
+                }
+            }
 
             // 4) Loot Anchors (exact standard safety solver!)
             if (fl.TryGetValue("anchors", out object ancObj) && ancObj is List<object> ancList)

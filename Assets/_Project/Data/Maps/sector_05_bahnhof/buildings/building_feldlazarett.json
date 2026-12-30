@@ -258,28 +258,32 @@
           "z": 5,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Triage-Schleuse Nord"
+          "label": "Triage-Schleuse Nord",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 0,
           "z": 2,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Rettungstor West"
+          "label": "Rettungstor West",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 4,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Notausgang Süd"
+          "label": "Notausgang Süd",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 10,
           "z": 2,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Container-Tür Ost"
+          "label": "Container-Tür Ost",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 1,
@@ -339,55 +343,64 @@
           "x": 4,
           "z": 4,
           "dir": "S",
-          "kind": "OPEN"
+          "kind": "OPEN",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 5,
           "z": 4,
           "dir": "S",
-          "kind": "OPEN"
+          "kind": "OPEN",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 4,
           "z": 5,
           "dir": "W",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 2,
           "z": 4,
           "dir": "S",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 6,
           "z": 5,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 7,
           "z": 5,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 7,
           "z": 4,
           "dir": "S",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 9,
           "z": 4,
           "dir": "S",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 7,
           "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         }
       ],
       "anchors": [

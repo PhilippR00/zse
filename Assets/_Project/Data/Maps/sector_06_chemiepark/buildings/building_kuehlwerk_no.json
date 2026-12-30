@@ -188,42 +188,48 @@
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Anlagen-Tor"
+          "label": "Anlagen-Tor",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 7,
           "z": 4,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Trafo-Tür Ost"
+          "label": "Trafo-Tür Ost",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 2,
           "z": 5,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Kühlhof Nord"
+          "label": "Kühlhof Nord",
+          "doorStyle": "steel_single"
         },
         {
           "x": 3,
           "z": 3,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Kühlung->Trafo"
+          "label": "Kühlung->Trafo",
+          "doorStyle": "steel_single"
         },
         {
           "x": 3,
           "z": 1,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Kühlung->Schaltfeld"
+          "label": "Kühlung->Schaltfeld",
+          "doorStyle": "steel_single"
         },
         {
           "x": 4,
           "z": 2,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Schaltfeld->Trafo"
+          "label": "Schaltfeld->Trafo",
+          "doorStyle": "steel_single"
         },
         {
           "x": 0,

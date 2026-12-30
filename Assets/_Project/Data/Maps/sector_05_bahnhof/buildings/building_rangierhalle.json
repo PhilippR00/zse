@@ -412,28 +412,33 @@
           "z": 3,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Gleistor West"
+          "label": "Gleistor West",
+          "doorStyle": "industrial_steel_double",
+          "portalGroup": "main_west"
         },
         {
           "x": 3,
           "z": 1,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Laderampe Süd"
+          "label": "Laderampe Süd",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 10,
           "z": 7,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Laderampe Nord"
+          "label": "Laderampe Nord",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 14,
           "z": 7,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Tor Ost"
+          "label": "Tor Ost",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 0,
@@ -523,19 +528,22 @@
           "x": 3,
           "z": 6,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 6,
           "z": 5,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 6,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 9,
@@ -553,13 +561,24 @@
           "x": 11,
           "z": 3,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 14,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Gleistor West",
+          "doorStyle": "industrial_steel_double",
+          "portalGroup": "main_west"
         }
       ],
       "anchors": [
@@ -986,37 +1005,43 @@
           "x": 12,
           "z": 2,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 1,
           "z": 4,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 4,
           "z": 6,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 10,
           "z": 4,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 8,
           "z": 6,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 11,
           "z": 6,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 13,

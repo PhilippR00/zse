@@ -430,98 +430,113 @@
           "z": 3,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Haupteingang Ost"
+          "label": "Haupteingang Ost",
+          "doorStyle": "auto_slide_glass",
+          "portalGroup": "cleanroom_main_east"
         },
         {
           "x": 10,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Schleuse Süd"
+          "label": "Schleuse Süd",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 0,
           "z": 5,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Liefer-Tor West"
+          "label": "Liefer-Tor West",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 5,
           "z": 9,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Nord-Ausgang"
+          "label": "Nord-Ausgang",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 10,
           "z": 3,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Airlock->Flur"
+          "label": "Airlock->Flur",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 9,
           "z": 2,
           "dir": "W",
           "kind": "D_INT",
-          "label": "Airlock->Umkleide"
+          "label": "Airlock->Umkleide",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 8,
           "z": 2,
           "dir": "W",
           "kind": "D_INT",
-          "label": "Umkleide->Analytik"
+          "label": "Umkleide->Analytik",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 5,
           "z": 3,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Analytik->Flur"
+          "label": "Analytik->Flur",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 2,
           "z": 4,
           "dir": "S",
           "kind": "D_INT",
-          "label": "Labor->Tresor"
+          "label": "Labor->Tresor",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 4,
           "z": 2,
           "dir": "W",
           "kind": "D_INT",
-          "label": "Analytik->Tresor"
+          "label": "Analytik->Tresor",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 5,
           "z": 5,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Flur->Büro"
+          "label": "Flur->Büro",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 7,
           "z": 8,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Büro->Treppenhaus"
+          "label": "Büro->Treppenhaus",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 9,
           "z": 5,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Flur->HEPA"
+          "label": "Flur->HEPA",
+          "doorStyle": "steel_single"
         },
         {
           "x": 8,
           "z": 7,
           "dir": "N",
           "kind": "D_INT",
-          "label": "HEPA->Treppenhaus"
+          "label": "HEPA->Treppenhaus",
+          "doorStyle": "steel_single"
         },
         {
           "x": 0,
@@ -584,13 +599,6 @@
           "z": 2,
           "dir": "S",
           "kind": "WIN",
-          "label": "Fenster"
-        },
-        {
-          "x": 13,
-          "z": 2,
-          "dir": "E",
-          "kind": "WIN_SHOP",
           "label": "Fenster"
         },
         {
@@ -669,6 +677,15 @@
           "dir": "E",
           "kind": "WIN",
           "label": "Fenster"
+        },
+        {
+          "x": 13,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Haupteingang Ost",
+          "doorStyle": "auto_slide_glass",
+          "portalGroup": "cleanroom_main_east"
         }
       ],
       "anchors": [
@@ -1020,63 +1037,72 @@
           "z": 8,
           "dir": "S",
           "kind": "D_INT",
-          "label": "Treppe->HEPA"
+          "label": "Treppe->HEPA",
+          "doorStyle": "steel_single"
         },
         {
           "x": 9,
           "z": 6,
           "dir": "S",
           "kind": "D_INT",
-          "label": "HEPA->Flur"
+          "label": "HEPA->Flur",
+          "doorStyle": "steel_single"
         },
         {
           "x": 8,
           "z": 8,
           "dir": "W",
           "kind": "D_INT",
-          "label": "Treppe->Büro"
+          "label": "Treppe->Büro",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 5,
           "z": 5,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Flur->Büro"
+          "label": "Flur->Büro",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 7,
           "z": 4,
           "dir": "S",
           "kind": "D_INT",
-          "label": "Flur->Server"
+          "label": "Flur->Server",
+          "doorStyle": "steel_single"
         },
         {
           "x": 5,
           "z": 2,
           "dir": "W",
           "kind": "D_INT",
-          "label": "Server->Labor"
+          "label": "Server->Labor",
+          "doorStyle": "steel_single"
         },
         {
           "x": 4,
           "z": 4,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Labor->Flur"
+          "label": "Labor->Flur",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 2,
           "z": 4,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Labor->Analytik"
+          "label": "Labor->Analytik",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 4,
           "z": 5,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Analytik->Flur"
+          "label": "Analytik->Flur",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 9,

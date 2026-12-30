@@ -193,21 +193,24 @@
           "z": 3,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Laden-Eingang West"
+          "label": "Laden-Eingang West",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 5,
           "z": 5,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Gewächshaus-Nordtür"
+          "label": "Gewächshaus-Nordtür",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 3,
           "z": 0,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Lager-Nische Süd"
+          "label": "Lager-Nische Süd",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 0,
@@ -315,13 +318,15 @@
           "x": 2,
           "z": 2,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 2,
           "z": 4,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "glass_alu_double"
         }
       ],
       "anchors": [

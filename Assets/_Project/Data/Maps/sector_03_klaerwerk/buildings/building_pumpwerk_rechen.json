@@ -253,28 +253,32 @@
           "z": 1,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Rohrbucht-Zugang"
+          "label": "Rohrbucht-Zugang",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 4,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Südtor Pumpenhalle"
+          "label": "Südtor Pumpenhalle",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 9,
           "z": 3,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Osttor Betriebsring"
+          "label": "Osttor Betriebsring",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 2,
           "z": 6,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Schaltanlagen-Tür"
+          "label": "Schaltanlagen-Tür",
+          "doorStyle": "steel_single"
         },
         {
           "x": 0,
@@ -328,13 +332,15 @@
           "x": 2,
           "z": 3,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 7,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 4,
@@ -617,13 +623,15 @@
           "x": 2,
           "z": 3,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 2,
           "z": 5,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         }
       ],
       "anchors": [

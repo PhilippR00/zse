@@ -205,21 +205,24 @@
           "z": 5,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Haupteingang"
+          "label": "Haupteingang",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 0,
           "z": 1,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Praxis-West"
+          "label": "Praxis-West",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 3,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Hof Süd"
+          "label": "Hof Süd",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 3,
@@ -267,25 +270,29 @@
           "x": 5,
           "z": 4,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 5,
           "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 6,
           "z": 0,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 2,
           "z": 2,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         }
       ],
       "anchors": [
@@ -496,13 +503,15 @@
           "x": 5,
           "z": 4,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 5,
           "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         }
       ],
       "anchors": [

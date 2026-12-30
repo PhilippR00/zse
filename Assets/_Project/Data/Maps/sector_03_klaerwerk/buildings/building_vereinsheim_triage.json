@@ -227,28 +227,32 @@
           "z": 1,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Haupteingang Veranda"
+          "label": "Haupteingang Veranda",
+          "doorStyle": "historic_portal_double"
         },
         {
           "x": 7,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Sanitäts-Zugang"
+          "label": "Sanitäts-Zugang",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 8,
           "z": 3,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "RTW-Zufahrt Ost"
+          "label": "RTW-Zufahrt Ost",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 0,
           "z": 6,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Küchen-Hintertür"
+          "label": "Küchen-Hintertür",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 0,
@@ -308,25 +312,29 @@
           "x": 1,
           "z": 4,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 3,
           "z": 6,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 4,
           "z": 2,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         },
         {
           "x": 5,
           "z": 5,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "tent_vestibule"
         }
       ],
       "anchors": [

@@ -148,21 +148,24 @@
           "z": 4,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Warten-Tür Ost"
+          "label": "Warten-Tür Ost",
+          "doorStyle": "steel_single"
         },
         {
           "x": 3,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Technik Süd"
+          "label": "Technik Süd",
+          "doorStyle": "steel_single"
         },
         {
           "x": 0,
           "z": 4,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Tor Trafo Nord"
+          "label": "Tor Trafo Nord",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 0,
@@ -192,19 +195,22 @@
           "x": 2,
           "z": 3,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 4,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 2,
           "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         }
       ],
       "anchors": [

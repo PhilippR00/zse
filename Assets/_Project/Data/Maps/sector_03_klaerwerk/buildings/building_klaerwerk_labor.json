@@ -355,40 +355,39 @@
           "z": 4,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Haupteingang West"
+          "label": "Haupteingang West",
+          "doorStyle": "glass_alu_double",
+          "portalGroup": "main_west"
         },
         {
           "x": 1,
           "z": 8,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Chemikalien-Tor Nord"
+          "label": "Chemikalien-Tor Nord",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 8,
           "z": 4,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Becken-Hof Zugang"
+          "label": "Becken-Hof Zugang",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 5,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Süd-Ausgang"
+          "label": "Süd-Ausgang",
+          "doorStyle": "steel_single"
         },
         {
           "x": 0,
           "z": 1,
           "dir": "W",
           "kind": "WIN"
-        },
-        {
-          "x": 0,
-          "z": 3,
-          "dir": "W",
-          "kind": "WIN_SHOP"
         },
         {
           "x": 0,
@@ -478,37 +477,43 @@
           "x": 3,
           "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 2,
           "z": 2,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 3,
           "z": 4,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 2,
           "z": 5,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 4,
           "z": 7,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 5,
           "z": 2,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 6,
@@ -521,6 +526,15 @@
           "z": 1,
           "dir": "S",
           "kind": "OPEN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Haupteingang West",
+          "doorStyle": "glass_alu_double",
+          "portalGroup": "main_west"
         }
       ],
       "anchors": [
@@ -929,37 +943,43 @@
           "x": 4,
           "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 3,
           "z": 2,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 3,
           "z": 4,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 2,
           "z": 5,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 4,
           "z": 7,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 5,
           "z": 2,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         }
       ],
       "anchors": [

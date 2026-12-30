@@ -261,35 +261,40 @@
           "z": 6,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Lok-Tor 1"
+          "label": "Lok-Tor 1",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 4,
           "z": 6,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Lok-Tor 2"
+          "label": "Lok-Tor 2",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 7,
           "z": 6,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Lok-Tor 3"
+          "label": "Lok-Tor 3",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 3,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Rangiertor Süd"
+          "label": "Rangiertor Süd",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 11,
           "z": 2,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Werkstatttor Ost"
+          "label": "Werkstatttor Ost",
+          "doorStyle": "steel_single"
         },
         {
           "x": 0,
@@ -337,19 +342,22 @@
           "x": 8,
           "z": 5,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 8,
           "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 10,
           "z": 4,
           "dir": "S",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         }
       ],
       "anchors": [

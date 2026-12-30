@@ -200,42 +200,49 @@
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Tor Süd"
+          "label": "Tor Süd",
+          "doorStyle": "glass_alu_double",
+          "portalGroup": "main_south"
         },
         {
           "x": 0,
           "z": 3,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Kontrolle West"
+          "label": "Kontrolle West",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 8,
           "z": 3,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Wach-Ausgang"
+          "label": "Wach-Ausgang",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 4,
           "z": 3,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Halle->Loge"
+          "label": "Halle->Loge",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 4,
           "z": 1,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Halle->Kammer"
+          "label": "Halle->Kammer",
+          "doorStyle": "bunker_blast"
         },
         {
           "x": 6,
           "z": 1,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Kammer->Loge"
+          "label": "Kammer->Loge",
+          "doorStyle": "bunker_blast"
         },
         {
           "x": 0,
@@ -253,13 +260,6 @@
         },
         {
           "x": 1,
-          "z": 0,
-          "dir": "S",
-          "kind": "WIN_SHOP",
-          "label": "Fenster"
-        },
-        {
-          "x": 3,
           "z": 0,
           "dir": "S",
           "kind": "WIN_SHOP",
@@ -362,6 +362,15 @@
           "dir": "N",
           "kind": "WIN",
           "label": "Fenster"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Tor Süd",
+          "doorStyle": "glass_alu_double",
+          "portalGroup": "main_south"
         }
       ],
       "anchors": [

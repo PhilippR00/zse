@@ -343,28 +343,33 @@
           "z": 2,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Haupteingang"
+          "label": "Haupteingang",
+          "doorStyle": "auto_slide_glass",
+          "portalGroup": "main_east"
         },
         {
           "x": 1,
           "z": 6,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Laderampe NW"
+          "label": "Laderampe NW",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 0,
           "z": 2,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Notausgang West"
+          "label": "Notausgang West",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 8,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Vorbäckerei Süd"
+          "label": "Vorbäckerei Süd",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 11,
@@ -375,12 +380,6 @@
         {
           "x": 11,
           "z": 1,
-          "dir": "E",
-          "kind": "WIN_SHOP"
-        },
-        {
-          "x": 11,
-          "z": 3,
           "dir": "E",
           "kind": "WIN_SHOP"
         },
@@ -526,31 +525,45 @@
           "x": 2,
           "z": 4,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 6,
           "z": 6,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 6,
           "z": 7,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         },
         {
           "x": 9,
           "z": 7,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 9,
           "z": 5,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
+        },
+        {
+          "x": 11,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Haupteingang",
+          "doorStyle": "auto_slide_glass",
+          "portalGroup": "main_east"
         }
       ],
       "anchors": [

@@ -125,21 +125,24 @@
           "z": 2,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Laderampe Nord"
+          "label": "Laderampe Nord",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 5,
           "z": 1,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Werkzeug-Tür Ost"
+          "label": "Werkzeug-Tür Ost",
+          "doorStyle": "steel_single"
         },
         {
           "x": 2,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Hoftor Süd"
+          "label": "Hoftor Süd",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 0,
@@ -169,7 +172,8 @@
           "x": 3,
           "z": 2,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "steel_single"
         }
       ],
       "anchors": [

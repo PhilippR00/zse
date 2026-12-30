@@ -467,8 +467,8 @@ def build_rangierhalle() -> str:
         b.add_box_unity("V6_Detail_NoCol", float(mx), 9.30, -2.94, 0.08, 0.78, 0.10, M_RUST)
         b.add_box_unity("V6_Detail_NoCol", float(mx), 9.30, 0.94, 0.08, 0.78, 0.10, M_RUST)
 
-    # Huge sliding weathered-steel rail freight doors (raised clear above 1.50x2.38 D_EXT!)
-    b.add_sectional_door(-15.22, 0.0, -2.0, width=4.0, height=4.10, face_dir="W", panel_mat=M_STEEL_WALL_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.72, slats=7)
+    # Huge sliding weathered-steel rail freight doors (West door centered on 2-cell portal (0,3,W)+(0,4,W) -> z=-1.0)
+    b.add_sectional_door(-15.22, 0.0, -1.0, width=4.0, height=4.10, face_dir="W", panel_mat=M_STEEL_WALL_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.72, slats=7)
     b.add_sectional_door(15.22, 0.0, 6.0, width=3.8, height=4.10, face_dir="E", panel_mat=M_STEEL_WALL_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.72, slats=7)
     b.add_sectional_door(-8.0, 0.0, -7.22, width=4.2, height=3.85, face_dir="S", panel_mat=M_RUST, frame_mat=M_ACC_YELLOW, open_fraction=0.72, slats=6)
     b.add_sectional_door(6.0, 0.0, 7.22, width=4.2, height=3.85, face_dir="N", panel_mat=M_RUST, frame_mat=M_ACC_YELLOW, open_fraction=0.72, slats=6)
@@ -500,7 +500,7 @@ def build_rangierhalle() -> str:
     b.add_chimney_stack(11.5, 4.5, 8.92, height=4.2, radius=0.34, mat_name=M_RUST, cap_mat=M_METAL_DARK, bands_mat=M_ACC_RED)
 
     # RANGIERHALLE Signs (Slot 2) on West, East, South & North
-    _sign(b, -15.40, 5.55, -2.0, width=6.4, height=1.22, depth=0.14, face_dir="W", slot_idx=2, frame_mat=M_ACC_YELLOW)
+    _sign(b, -15.40, 5.55, -1.0, width=6.4, height=1.22, depth=0.14, face_dir="W", slot_idx=2, frame_mat=M_ACC_YELLOW)
     _sign(b, 15.40, 5.55, 2.0, width=6.0, height=1.18, depth=0.14, face_dir="E", slot_idx=2, frame_mat=M_ACC_YELLOW)
     _sign(b, 2.0, 5.55, -9.40, width=6.2, height=1.20, depth=0.14, face_dir="S", slot_idx=2, frame_mat=M_ACC_YELLOW)
     _sign(b, -5.0, 5.55, 9.40, width=6.4, height=1.22, depth=0.14, face_dir="N", slot_idx=2, frame_mat=M_ACC_YELLOW)

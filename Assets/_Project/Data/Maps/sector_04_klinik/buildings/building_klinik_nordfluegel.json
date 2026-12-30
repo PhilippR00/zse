@@ -445,34 +445,33 @@
           "z": 1,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Skybridge-Portal"
+          "label": "Skybridge-Portal",
+          "doorStyle": "auto_slide_glass",
+          "portalGroup": "main_south"
         },
         {
           "x": 0,
           "z": 5,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "West-Ausgang"
+          "label": "West-Ausgang",
+          "doorStyle": "auto_slide_glass"
         },
         {
           "x": 14,
           "z": 5,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Ost-Ausgang"
+          "label": "Ost-Ausgang",
+          "doorStyle": "auto_slide_glass"
         },
         {
           "x": 7,
           "z": 8,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Nord-Ausgang"
-        },
-        {
-          "x": 5,
-          "z": 1,
-          "dir": "S",
-          "kind": "WIN_SHOP"
+          "label": "Nord-Ausgang",
+          "doorStyle": "auto_slide_glass"
         },
         {
           "x": 7,
@@ -556,7 +555,8 @@
           "x": 2,
           "z": 4,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 6,
@@ -580,7 +580,8 @@
           "x": 12,
           "z": 4,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 6,
@@ -604,25 +605,38 @@
           "x": 4,
           "z": 8,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 10,
           "z": 8,
           "dir": "W",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 0,
           "z": 6,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 14,
           "z": 6,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Skybridge-Portal",
+          "doorStyle": "auto_slide_glass",
+          "portalGroup": "main_south"
         }
       ],
       "anchors": [
@@ -1014,14 +1028,18 @@
           "z": 1,
           "dir": "S",
           "kind": "OPEN",
-          "label": "Skybridge-Übergang West"
+          "label": "Skybridge-Übergang West",
+          "doorStyle": "clinic_double_swing",
+          "portalGroup": "skybridge_north"
         },
         {
           "x": 6,
           "z": 1,
           "dir": "S",
           "kind": "OPEN",
-          "label": "Skybridge-Übergang Ost"
+          "label": "Skybridge-Übergang Ost",
+          "doorStyle": "clinic_double_swing",
+          "portalGroup": "skybridge_north"
         },
         {
           "x": 7,
@@ -1069,19 +1087,22 @@
           "x": 4,
           "z": 7,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 10,
           "z": 7,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 2,
           "z": 5,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 6,
@@ -1105,13 +1126,15 @@
           "x": 12,
           "z": 5,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         },
         {
           "x": 6,
           "z": 6,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_double_swing"
         }
       ],
       "anchors": [
@@ -1562,25 +1585,29 @@
           "x": 2,
           "z": 6,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 6,
           "z": 6,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 12,
           "z": 6,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         },
         {
           "x": 7,
           "z": 7,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "clinic_single"
         }
       ],
       "anchors": [

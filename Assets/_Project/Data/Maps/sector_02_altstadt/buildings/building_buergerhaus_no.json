@@ -213,21 +213,24 @@
           "z": 4,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Buchhandlung Ost"
+          "label": "Buchhandlung Ost",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 4,
           "z": 5,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Gassen-Eingang"
+          "label": "Gassen-Eingang",
+          "doorStyle": "glass_alu_double"
         },
         {
           "x": 0,
           "z": 3,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Hof-Tür"
+          "label": "Hof-Tür",
+          "doorStyle": "steel_single"
         },
         {
           "x": 6,
@@ -287,7 +290,8 @@
           "x": 5,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 1,
@@ -474,31 +478,36 @@
           "x": 1,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 3,
           "z": 1,
           "dir": "N",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 4,
           "z": 1,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 1,
           "z": 3,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 4,
           "z": 3,
           "dir": "E",
-          "kind": "D_INT"
+          "kind": "D_INT",
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 0,

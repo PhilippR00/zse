@@ -264,42 +264,49 @@
           "z": 6,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Ex-Tor Nord"
+          "label": "Ex-Tor Nord",
+          "doorStyle": "industrial_steel_double",
+          "portalGroup": "main_north"
         },
         {
           "x": 3,
           "z": 5,
           "dir": "W",
           "kind": "D_EXT",
-          "label": "Laderampe NW"
+          "label": "Laderampe NW",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 11,
           "z": 1,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Versand Ost"
+          "label": "Versand Ost",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 6,
           "z": 4,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Halle->IBC"
+          "label": "Halle->IBC",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 6,
           "z": 1,
           "dir": "E",
           "kind": "D_INT",
-          "label": "Halle->Rampe"
+          "label": "Halle->Rampe",
+          "doorStyle": "industrial_steel_double"
         },
         {
           "x": 9,
           "z": 2,
           "dir": "N",
           "kind": "D_INT",
-          "label": "Rampe->IBC"
+          "label": "Rampe->IBC",
+          "doorStyle": "steel_single"
         },
         {
           "x": 0,
@@ -400,13 +407,6 @@
           "label": "Fenster"
         },
         {
-          "x": 6,
-          "z": 6,
-          "dir": "N",
-          "kind": "WIN",
-          "label": "Fenster"
-        },
-        {
           "x": 8,
           "z": 6,
           "dir": "N",
@@ -419,6 +419,15 @@
           "dir": "N",
           "kind": "WIN",
           "label": "Fenster"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Ex-Tor Nord",
+          "doorStyle": "industrial_steel_double",
+          "portalGroup": "main_north"
         }
       ],
       "anchors": [
