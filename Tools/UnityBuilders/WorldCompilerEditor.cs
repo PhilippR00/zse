@@ -22501,7 +22501,7 @@ public static class WorldCompilerEditor
                 }
             }
 
-            if (isPlinth)
+            if (isPlinth || isCeiling)
             {
                 NavMeshModifier nmm = go.GetComponent<NavMeshModifier>();
                 if (nmm == null) nmm = go.AddComponent<NavMeshModifier>();
@@ -23319,9 +23319,9 @@ public static class WorldCompilerEditor
         bool hasLampFbx = File.Exists(lampFbxLocal);
         bool isHighHall = fh >= 4.5f;
         float mainInt = isHighHall ? (isMainPoi ? 3.2f : 2.6f) : (isMainPoi ? 2.4f : 1.9f);
-        float mainRange = isHighHall ? (isMainPoi ? 13.0f : 10.5f) : (isMainPoi ? 9.8f : 8.5f);
+        float mainRange = Mathf.Min(isHighHall ? (isMainPoi ? 9.2f : 9.0f) : (isMainPoi ? 9.0f : 8.5f), 9.2f);
         float upperInt = isHighHall ? 2.6f : 1.9f;
-        float upperRange = isHighHall ? 11.0f : 8.4f;
+        float upperRange = Mathf.Min(isHighHall ? 9.2f : 8.4f, 9.2f);
 
         Vector3 ResolveV6LightPos(int fIdx, Vector3 preferred)
         {
@@ -23360,8 +23360,7 @@ public static class WorldCompilerEditor
                 ? (isMainPoi ? new Color(1.0f, 0.86f, 0.66f) : new Color(0.96f, 0.88f, 0.72f))
                 : new Color(0.86f, 0.92f, 1.0f);
             float lInt = fIdx == 0 ? mainInt : upperInt;
-            float mountHeight = lPos.y - fIdx * fh;
-            float lRange = Mathf.Max(fIdx == 0 ? mainRange : upperRange, mountHeight > 4.2f ? mountHeight + 6.5f : 0f);
+            float lRange = Mathf.Min(fIdx == 0 ? mainRange : upperRange, 9.2f);
             string suffix = fIdx == 0 ? "EG" : (fIdx == 1 ? "OG" : $"F{fIdx}");
             Light created = CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_{suffix}", lPos, lCol, lInt, lRange, castShadows: false);
             if (fIdx == 0) beacon = created;
@@ -23375,7 +23374,7 @@ public static class WorldCompilerEditor
                 {
                     Vector3 cand = new Vector3(extraLamps[eli].x, extraLamps[eli].y - 0.24f, extraLamps[eli].z);
                     if ((new Vector2(cand.x, cand.z) - new Vector2(lPos.x, lPos.z)).magnitude < 5.0f) continue;
-                    CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_{suffix}_Fill{added}", cand, lCol, lInt * 0.82f, lRange * 0.90f, castShadows: false);
+                    CreateInteriorEmergencyLight(lightsRoot.transform, $"Light_{buildingId}_{suffix}_Fill{added}", cand, lCol, lInt * 0.82f, Mathf.Min(lRange * 0.90f, 9.2f), castShadows: false);
                     added++;
                 }
             }

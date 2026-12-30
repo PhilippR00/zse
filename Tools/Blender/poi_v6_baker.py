@@ -805,7 +805,7 @@ def render_lookdev_sheet(models_dir: str, out_png: str) -> None:
     ext = "." + "fbx"
     entries = sorted(
         f for f in os.listdir(models_dir)
-        if f.startswith("POI_V6_") and f.lower().endswith(ext)
+        if f.startswith("POI_V6_") and not f.startswith("POI_V6_Prop_") and f.lower().endswith(ext)
     )[:10]
 
     cols, rows = 5, 2

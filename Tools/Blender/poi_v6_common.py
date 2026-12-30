@@ -1089,25 +1089,76 @@ class PoiV6Builder:
                 vp = fc + right * (sgn * (width * 0.5 + ft * 0.35))
                 self.add_box_unity("V6_Detail_NoCol", vp.x, vp.y, vp.z, ft, height + ft * 1.4, fd, frame_mat, rot_y_deg=yaw, vc_mode="trim")
 
-        # Front UV-mapped sign graphic quad (0.006m proud of backing face to prevent Z-fighting)
-        c_front = Vector((cx, cy, cz)) + out_n * 0.006
+        # Closed manifold graphic slab (0.028m deep) sitting proud of backing plate so
+        # bmesh.ops.recalc_face_normals GUARANTEES 100% outward normals on all 4 directions!
+        slab_d = 0.028
+        c_front = Vector((cx, cy, cz)) + out_n * (slab_d + 0.004)
+        c_back = Vector((cx, cy, cz)) + out_n * 0.004
         hw, hh = width * 0.5, height * 0.5
-        p_bl = c_front - right * hw - up * hh
-        p_br = c_front + right * hw - up * hh
-        p_tr = c_front + right * hw + up * hh
-        p_tl = c_front - right * hw + up * hh
         u0, v0, u1, v1 = uv_rect
-        self.add_quad_unity(
-            "V6_Detail_NoCol",
-            (p_bl.x, p_bl.y, p_bl.z),
-            (p_br.x, p_br.y, p_br.z),
-            (p_tr.x, p_tr.y, p_tr.z),
-            (p_tl.x, p_tl.y, p_tl.z),
-            mat_name,
-            uvs=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)],
-            out_normal_hint=(out_n.x, out_n.y, out_n.z),
-            vc=(0.98, 0.98, 0.96),
+
+        bkt = self._bucket("V6_Detail_NoCol")
+        m_sign = bkt.mat_index(mat_name)
+        m_back = bkt.mat_index(b_mat)
+
+        f_pts = [
+            c_front - right * hw - up * hh,  # 0: BL
+            c_front + right * hw - up * hh,  # 1: BR
+            c_front + right * hw + up * hh,  # 2: TR
+            c_front - right * hw + up * hh,  # 3: TL
+        ]
+        b_pts = [
+            c_back - right * hw - up * hh,   # 0: BL
+            c_back + right * hw - up * hh,   # 1: BR
+            c_back + right * hw + up * hh,   # 2: TR
+            c_back - right * hw + up * hh,   # 3: TL
+        ]
+        vf = [bkt.bm.verts.new(u2b(p.x, p.y, p.z)) for p in f_pts]
+        vb = [bkt.bm.verts.new(u2b(p.x, p.y, p.z)) for p in b_pts]
+        slab_center_b = u2b(*((c_front + c_back) * 0.5))
+
+        def _make_oriented_face(verts_seq, mat_idx, uv_seq, col_rgba):
+            seq = list(verts_seq)
+            uvs_s = list(uv_seq) if uv_seq is not None else None
+            try:
+                nf = bkt.bm.faces.new(seq)
+            except ValueError:
+                return
+            nf.normal_update()
+            fc_b = nf.calc_center_median()
+            if nf.normal.dot(fc_b - slab_center_b) < 0.0:
+                bkt.bm.faces.remove(nf)
+                seq.reverse()
+                if uvs_s is not None:
+                    uvs_s.reverse()
+                try:
+                    nf = bkt.bm.faces.new(seq)
+                except ValueError:
+                    return
+                nf.normal_update()
+            nf.material_index = mat_idx
+            for idx_l, l in enumerate(nf.loops):
+                l[bkt.uv_layer].uv = uvs_s[idx_l] if uvs_s is not None else (0.0, 0.0)
+                l[bkt.col_layer] = col_rgba
+
+        sign_vc = (0.98, 0.98, 0.96, 1.0)
+        back_vc = (0.84, 0.84, 0.84, 1.0)
+        # Front UV-mapped sign graphic face
+        _make_oriented_face(
+            [vf[0], vf[1], vf[2], vf[3]],
+            m_sign,
+            [(u0, v0), (u1, v0), (u1, v1), (u0, v1)],
+            sign_vc,
         )
+        # Back face + 4 welded side rims closing the manifold slab
+        for side_verts in (
+            [vb[0], vb[3], vb[2], vb[1]],
+            [vb[0], vf[0], vf[3], vb[3]],
+            [vb[1], vb[2], vf[2], vf[1]],
+            [vb[0], vb[1], vf[1], vf[0]],
+            [vb[3], vf[3], vf[2], vb[2]],
+        ):
+            _make_oriented_face(side_verts, m_back, None, back_vc)
 
     # -----------------------------------------------------------------------
     # JSON-Driven Building Shell Builders
