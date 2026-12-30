@@ -1010,10 +1010,18 @@
           "kind": "WIN"
         },
         {
+          "x": 5,
+          "z": 1,
+          "dir": "S",
+          "kind": "OPEN",
+          "label": "Skybridge-Übergang West"
+        },
+        {
           "x": 6,
           "z": 1,
           "dir": "S",
-          "kind": "WIN"
+          "kind": "OPEN",
+          "label": "Skybridge-Übergang Ost"
         },
         {
           "x": 7,

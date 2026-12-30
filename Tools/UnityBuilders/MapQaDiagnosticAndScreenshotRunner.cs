@@ -643,6 +643,34 @@ public static class MapQaDiagnosticAndScreenshotRunner
                     width,
                     height);
                 shotCount++;
+
+                Transform nfRoot = FindBuildingRoot("building_klinik_nordfluegel", "poi_klinik_nordfluegel");
+                Transform hbRoot = FindBuildingRoot("building_klinik_hauptbau", "poi_klinik_hauptbau");
+                if (nfRoot != null)
+                {
+                    float nfY = nfRoot.position.y;
+                    RenderShot(
+                        cam,
+                        new Vector3(263.0f, nfY + 5.70f, 367.5f),
+                        new Vector3(262.0f, nfY + 5.55f, 323.0f),
+                        Path.Combine(outDir, "poi_klinik_skybridge_interior_day.png"),
+                        width,
+                        height);
+                    shotCount++;
+                }
+
+                if (hbRoot != null)
+                {
+                    float hbY = hbRoot.position.y;
+                    RenderShot(
+                        cam,
+                        new Vector3(262.0f, hbY + 5.70f, 321.8f),
+                        new Vector3(263.0f, hbY + 5.55f, 355.0f),
+                        Path.Combine(outDir, "poi_klinik_skybridge_hauptbau_portal_day.png"),
+                        width,
+                        height);
+                    shotCount++;
+                }
             }
         }
         finally

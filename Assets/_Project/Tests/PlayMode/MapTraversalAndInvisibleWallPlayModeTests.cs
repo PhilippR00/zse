@@ -693,6 +693,40 @@ namespace ZSE.Tests.PlayMode
                 {
                     failures.Add($"[{sceneName}] [Skybridge] NavMesh missing beside Skybridge underpass @ {Fmt(underCenter)}.");
                 }
+
+                // Verify unobstructed walkable F1 Skybridge passage (World X=262.2, Z=370.5 -> 322.5 at nfY+4.0)
+                Vector3 f1North = nordfluegel.transform.TransformPoint(new Vector3(-3.8f, 4.0f, -5.5f));
+                Vector3 f1South = nordfluegel.transform.TransformPoint(new Vector3(-3.8f, 4.0f, -53.5f));
+                if (IsCapsuleWalkBlocked(
+                    f1North,
+                    f1South,
+                    PlayerCapsuleRadius,
+                    PlayerCapsuleHeight,
+                    PlayerStepOffset,
+                    null,
+                    out RaycastHit f1Hit))
+                {
+                    failures.Add(
+                        $"[{sceneName}] [Skybridge] F1 walkthrough @ {Fmt(f1North)} -> {Fmt(f1South)} blocked by " +
+                        $"'{GetPath(f1Hit.collider.transform)}' at {Fmt(f1Hit.point)}.");
+                }
+
+                if (NavMesh.SamplePosition(f1North, out NavMeshHit nNav, NavSampleRadius, NavMesh.AllAreas) &&
+                    NavMesh.SamplePosition(f1South, out NavMeshHit sNav, NavSampleRadius, NavMesh.AllAreas))
+                {
+                    if (!HasCompleteNavPath(nNav.position, sNav.position, out NavMeshPathStatus f1Status))
+                    {
+                        failures.Add($"[{sceneName}] [Skybridge] F1 NavMesh path Nordflügel -> Hauptbau incomplete ({f1Status}).");
+                    }
+                    if (!HasCompleteNavPath(sNav.position, nNav.position, out NavMeshPathStatus f1RevStatus))
+                    {
+                        failures.Add($"[{sceneName}] [Skybridge] F1 NavMesh path Hauptbau -> Nordflügel incomplete ({f1RevStatus}).");
+                    }
+                }
+                else
+                {
+                    failures.Add($"[{sceneName}] [Skybridge] F1 NavMesh missing at Skybridge portal endpoints @ {Fmt(f1North)} / {Fmt(f1South)}.");
+                }
             }
 
             // Helipad 4-directional cardinal ramps

@@ -1320,6 +1320,20 @@
           "kind": "WIN"
         },
         {
+          "x": 12,
+          "z": 9,
+          "dir": "N",
+          "kind": "OPEN",
+          "label": "Skybridge-Übergang"
+        },
+        {
+          "x": 11,
+          "z": 9,
+          "dir": "E",
+          "kind": "OPEN",
+          "label": "Skybridge-Flur"
+        },
+        {
           "x": 4,
           "z": 8,
           "dir": "N",

@@ -1849,9 +1849,22 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertGreaterEqual(sb_z1, -7.5, f"Skybridge must embed into Nordfluegel south wall (>= -7.5), got {sb_z1}")
         self.assertGreaterEqual(sb_z1 - sb_z0, 44.0, f"Skybridge span must be >= 44.0 m, got {sb_z1 - sb_z0:.2f} m")
 
-        # Dedicated elevated body/glass submeshes and grounded piers submesh
-        for bucket in ("V6_Detail_Skybridge_NoCol", "V6_Glass_Skybridge_NoCol", "V6_Detail_SkybridgePiers_NoCol"):
+        # Dedicated walkable floor, solid parapet/bulkhead, ceiling, detail, glass, and grounded piers submeshes
+        for bucket in (
+            "V6_Floor_Skybridge_Col",
+            "V6_HeroSolid_Skybridge_Col",
+            "V6_Ceiling_Skybridge_Col",
+            "V6_Detail_Skybridge_NoCol",
+            "V6_Glass_Skybridge_NoCol",
+            "V6_Detail_SkybridgePiers_NoCol",
+        ):
             self.assertIn(bucket, body, f"build_klinik_nordfluegel() must emit submesh '{bucket}'")
+
+        # Bridge centered at sb_cx = -3.0, width 4.0m (framed between Hauptbau facade fins X=261..265)
+        cx_match = re.search(r"sb_cx\s*,\s*sb_w\s*=\s*(-?\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)", body)
+        self.assertIsNotNone(cx_match, "Expected explicit sb_cx, sb_w in build_klinik_nordfluegel()")
+        self.assertAlmostEqual(float(cx_match.group(1)), -3.0, places=3)
+        self.assertAlmostEqual(float(cx_match.group(2)), 4.0, places=3)
 
         # Two pier pairs straddling r_klinik_innenweg (local z = -32.0)
         piers_match = re.search(r"for\s+pz\s+in\s*\(([^)]+)\)", body)
@@ -1859,30 +1872,54 @@ class TestWorldGenPipeline(unittest.TestCase):
         pier_zs = [float(tok.strip()) for tok in piers_match.group(1).split(",") if tok.strip()]
         self.assertEqual(sorted(pier_zs), [-41.0, -21.0], f"Expected piers north/south of road at [-41.0, -21.0], got {pier_zs}")
 
-        # Elevated skybridge box/beam Y lower bounds must remain strictly >= 4.00m
-        skybridge_box_ys = [
+        # Walkable floor top strictly y=4.000m and structural deck/collars strictly >= 3.74m
+        floor_box_ys = [
             (float(cy), float(sy))
             for cy, sy in re.findall(
-                r'add_box_unity\(\s*"(?:V6_Detail_Skybridge_NoCol|V6_Glass_Skybridge_NoCol)"\s*,\s*[^,]+,\s*(-?\d+(?:\.\d+)?)\s*,\s*[^,]+,\s*[^,]+,\s*(\d+(?:\.\d+)?)',
+                r'add_box_unity\(\s*"V6_Floor_Skybridge_Col"\s*,\s*[^,]+,\s*(-?\d+(?:\.\d+)?)\s*,\s*[^,]+,\s*[^,]+,\s*(\d+(?:\.\d+)?)',
                 body,
             )
         ]
-        self.assertGreaterEqual(len(skybridge_box_ys), 6, "Expected elevated skybridge deck/roof/glass/collar boxes")
+        self.assertGreaterEqual(len(floor_box_ys), 4, "Expected deck, linoleum, and both threshold tongues in V6_Floor_Skybridge_Col")
+        self.assertAlmostEqual(max(cy + sy * 0.5 for cy, sy in floor_box_ys), 4.000, places=3)
+        self.assertGreaterEqual(min(cy - sy * 0.5 for cy, sy in floor_box_ys), 3.759)
+
+        skybridge_box_ys = [
+            (float(cy), float(sy))
+            for cy, sy in re.findall(
+                r'add_box_unity\(\s*"(?:V6_HeroSolid_Skybridge_Col|V6_Ceiling_Skybridge_Col|V6_Detail_Skybridge_NoCol|V6_Glass_Skybridge_NoCol)"\s*,\s*[^,]+,\s*(-?\d+(?:\.\d+)?)\s*,\s*[^,]+,\s*[^,]+,\s*(\d+(?:\.\d+)?)',
+                body,
+            )
+        ]
+        self.assertGreaterEqual(len(skybridge_box_ys), 10, "Expected elevated skybridge parapet/rail/ceiling/glass/collar boxes")
         for cy, sy in skybridge_box_ys:
-            self.assertGreaterEqual(cy - sy * 0.5, 3.999, f"Skybridge element bottom {cy - sy * 0.5:.3f}m < 4.00m")
+            self.assertGreaterEqual(cy - sy * 0.5, 3.739, f"Skybridge element bottom {cy - sy * 0.5:.3f}m < 3.74m")
+
+        # F1 OPEN portals in both clinic building JSONs
+        nf_path = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "sector_04_klinik" / "buildings" / "building_klinik_nordfluegel.json"
+        hb_path = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "sector_04_klinik" / "buildings" / "building_klinik_hauptbau.json"
+        nf_f1_ops = json.loads(nf_path.read_text(encoding="utf-8"))["floors"][1]["openings"]
+        hb_f1_ops = json.loads(hb_path.read_text(encoding="utf-8"))["floors"][1]["openings"]
+        self.assertTrue(any(o["x"] == 5 and o["z"] == 1 and o["dir"] == "S" and o["kind"] == "OPEN" for o in nf_f1_ops))
+        self.assertTrue(any(o["x"] == 6 and o["z"] == 1 and o["dir"] == "S" and o["kind"] == "OPEN" for o in nf_f1_ops))
+        self.assertTrue(any(o["x"] == 7 and o["z"] == 1 and o["dir"] == "S" and o["kind"] == "WIN" for o in nf_f1_ops))
+        self.assertTrue(any(o["x"] == 12 and o["z"] == 9 and o["dir"] == "N" and o["kind"] == "OPEN" for o in hb_f1_ops))
+        self.assertTrue(any(o["x"] == 11 and o["z"] == 9 and o["dir"] == "E" and o["kind"] == "OPEN" for o in hb_f1_ops))
 
         # Old stub end-sign must be removed; no forbidden standard materials in builder function
         self.assertNotIn("-20.28", body, "Legacy stub skybridge south end-sign must be removed")
         for forbidden in ("Mat_Plaster", "Mat_Concrete", "Mat_ClinkerBrick", "Mat_CorrugatedMetal", "Mat_RoofSlate", "Mat_V4_"):
             self.assertNotIn(forbidden, body, f"Forbidden standard material '{forbidden}' in build_klinik_nordfluegel()")
 
-        # Confirm pier guard exists in both CatA6 audit files
+        # Confirm pier guard exists in both CatA6 audit files and interior showcase cameras are wired
         qa_test_src = (REPO_ROOT / "Assets" / "_Project" / "Tests" / "EditMode" / "MapFullQaAndInvisibleWallAuditTests.cs").read_text(encoding="utf-8")
         qa_runner_src = (REPO_ROOT / "Tools" / "UnityBuilders" / "MapQaDiagnosticAndScreenshotRunner.cs").read_text(encoding="utf-8")
         self.assertIn('IndexOf("Pier", StringComparison.OrdinalIgnoreCase) < 0', qa_test_src)
         self.assertIn('IndexOf("Pier", StringComparison.OrdinalIgnoreCase) < 0', qa_runner_src)
         self.assertIn("poi_klinik_skybridge_span_day.png", qa_runner_src)
         self.assertIn("poi_klinik_skybridge_span_east_day.png", qa_runner_src)
+        self.assertIn("poi_klinik_skybridge_interior_day.png", qa_runner_src)
+        self.assertIn("poi_klinik_skybridge_hauptbau_portal_day.png", qa_runner_src)
 
 
 if __name__ == "__main__":
