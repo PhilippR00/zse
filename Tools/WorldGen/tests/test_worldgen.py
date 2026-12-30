@@ -1891,9 +1891,53 @@ class TestWorldGenPipeline(unittest.TestCase):
                 body,
             )
         ]
-        self.assertGreaterEqual(len(skybridge_box_ys), 10, "Expected elevated skybridge parapet/rail/ceiling/glass/collar boxes")
+        self.assertGreaterEqual(len(skybridge_box_ys), 10, "Expected elevated skybridge kick rail/DIN rails/ceiling/glass/collar boxes")
         for cy, sy in skybridge_box_ys:
             self.assertGreaterEqual(cy - sy * 0.5, 3.739, f"Skybridge element bottom {cy - sy * 0.5:.3f}m < 3.74m")
+
+        # Floor-to-ceiling panoramic glazing (y=4.10..7.22), low kick rail (4.00..4.12), DIN guardrails
+        # (4.55, 5.05, 6.05, 7.05) with all clear vertical gaps <= 0.95m, and no half-height knee wall
+        glass_boxes = [
+            (float(cy), float(sy))
+            for cy, sy in re.findall(
+                r'add_box_unity\(\s*"V6_Glass_Skybridge_NoCol"\s*,\s*[^,]+,\s*(-?\d+(?:\.\d+)?)\s*,\s*[^,]+,\s*[^,]+,\s*(\d+(?:\.\d+)?)',
+                body,
+            )
+        ]
+        self.assertEqual(len(glass_boxes), 1, "Expected continuous floor-to-ceiling glass box in sgn loop")
+        g_cy, g_sy = glass_boxes[0]
+        self.assertAlmostEqual(g_cy - g_sy * 0.5, 4.10, places=3, msg="Glass must reach down into kick rail (4.10m)")
+        self.assertAlmostEqual(g_cy + g_sy * 0.5, 7.22, places=3, msg="Glass must reach ceiling (7.22m)")
+
+        solid_rails = [
+            (float(cy), float(sy), mat)
+            for cy, sy, mat in re.findall(
+                r'add_box_unity\(\s*"V6_HeroSolid_Skybridge_Col"\s*,\s*sb_cx\s*\+\s*sgn\s*\*\s*[^,]+,\s*(-?\d+(?:\.\d+)?)\s*,\s*deck_cz\s*,\s*[^,]+,\s*(\d+(?:\.\d+)?)\s*,\s*deck_len\s*,\s*([A-Z0-9_]+)',
+                body,
+            )
+        ]
+        self.assertEqual(len(solid_rails), 5, f"Expected kick rail + 4 DIN horizontal rails, got {solid_rails}")
+        rail_ys = sorted(cy for cy, _, _ in solid_rails)
+        self.assertEqual(rail_ys, [4.06, 4.55, 5.05, 6.05, 7.05])
+        kick_cy, kick_sy, kick_mat = next(r for r in solid_rails if r[0] == 4.06)
+        self.assertAlmostEqual(kick_cy - kick_sy * 0.5, 4.00, places=3)
+        self.assertAlmostEqual(kick_cy + kick_sy * 0.5, 4.12, places=3)
+        self.assertEqual(kick_mat, "M_ALU_DARK")
+        sorted_spans = sorted((cy - sy * 0.5, cy + sy * 0.5) for cy, sy, _ in solid_rails)
+        for (_, prev_top), (next_bot, _) in zip(sorted_spans, sorted_spans[1:]):
+            self.assertLessEqual(next_bot - prev_top, 0.95, f"Clear gap {next_bot - prev_top:.3f}m > 0.95m DIN limit")
+        self.assertTrue(
+            all(sy < 0.20 for _, sy, _ in solid_rails),
+            f"Half-height knee wall must be removed from V6_HeroSolid_Skybridge_Col, got {solid_rails}",
+        )
+        self.assertIn(
+            'add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * 1.84, 4.58, bz, 0.04, 0.96, 0.04, M_FRAME_ANO)',
+            body,
+            "Expected slender vertical guardrail stanchions anchoring kick rail, guard rail & handrail",
+        )
+        self.assertIn("for bi in range(0, n_bays + 1, 2):", body, "Expected guardrail stanchions every 2 bays")
+        self.assertNotIn("4.92", body, "Legacy parapet handrail (y=4.92) must be removed")
+        self.assertNotIn("5.07", body, "Legacy parapet sill (y=5.07) must be removed")
 
         # F1 OPEN portals in both clinic building JSONs
         nf_path = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "sector_04_klinik" / "buildings" / "building_klinik_nordfluegel.json"
