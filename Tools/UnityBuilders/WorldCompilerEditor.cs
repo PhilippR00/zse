@@ -10436,6 +10436,40 @@ public static class WorldCompilerEditor
             TrySpawnTree(foliageNode, "PerimeterForestTree", tx, tz, PickTreeForTheme("forest", allowBare: true), isPipelineV4 ? 1.05f : 1.0f, 1.72f, isPipelineV4 ? 4.6f : 5.2f);
         }
 
+        // Guarantee no woodland/infill/grove tree ever blocks any ParcelGate_* walkthrough corridor (r=3.20m)
+        if (v4ParcelsNode != null && foliageNode != null)
+        {
+            var gateXZ = new List<Vector2>();
+            for (int gi = 0; gi < v4ParcelsNode.childCount; gi++)
+            {
+                Transform gc = v4ParcelsNode.GetChild(gi);
+                if (gc.name.StartsWith("ParcelGate_", StringComparison.Ordinal))
+                {
+                    Vector3 gp = gc.position;
+                    gateXZ.Add(new Vector2(gp.x, gp.z));
+                }
+            }
+            if (gateXZ.Count > 0)
+            {
+                const float minGateTreeClearSq = 3.25f * 3.25f;
+                for (int fi = foliageNode.childCount - 1; fi >= 0; fi--)
+                {
+                    Transform ft = foliageNode.GetChild(fi);
+                    if (ft.name.IndexOf("Tree", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    Vector3 fp = ft.position;
+                    Vector2 f2 = new Vector2(fp.x, fp.z);
+                    for (int gi = 0; gi < gateXZ.Count; gi++)
+                    {
+                        if ((f2 - gateXZ[gi]).sqrMagnitude < minGateTreeClearSq)
+                        {
+                            UnityEngine.Object.DestroyImmediate(ft.gameObject);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
         // Pipeline v4: Seal road termini cleanly (portals on perimeter main roads + quarantine/construction barricades on unconnected ends, strictly clear of exfils & spawns!)
         if (isPipelineV4)
         {

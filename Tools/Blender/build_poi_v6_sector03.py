@@ -487,39 +487,40 @@ def build_schleusenhaus() -> str:
     b.build_roof("flat", M_BITUMEN, trim_mat=M_METAL_DARK, gable_mat=M_BUNKER_DARK, parapet_h=0.62)
 
     # Iconic far-cantilevering glazed sluice control cabin facing East toward the lock bridge!
-    cab_cx, cab_cz, cab_base = 8.95, -0.8, 4.18
+    # East exterior wall sits at x=+8.0 (stairwell col x=7 is x=6..8), so cabin x starts strictly at x>=8.04!
+    cab_cx, cab_cz, cab_base = 10.24, -0.8, 4.18
     b.add_cantilever_control_cabin(
         cab_cx, cab_cz, cab_base,
         width=4.4, depth=5.2, height=3.15,
         wall_mat=M_PETROL_DARK, frame_mat=M_METAL_DARK, glass_mat=M_GLASS_TINT, roof_mat=M_METAL_DARK, cant_angle_deg=11.0,
     )
-    # Massive diagonal reinforced-concrete cantilever support brackets under cabin
+    # Massive diagonal reinforced-concrete cantilever support brackets under cabin (strictly outside x=8.0)
     for sz in (-2.5, 0.9):
-        b.add_beam_between_unity("V6_Detail_NoCol", (8.05, 1.85, sz), (10.5, cab_base + 0.15, sz), 0.36, 0.42, M_BUNKER_DARK, bevel=0.02)
+        b.add_beam_between_unity("V6_Detail_NoCol", (8.06, 1.85, sz), (11.6, cab_base + 0.15, sz), 0.36, 0.42, M_BUNKER_DARK, bevel=0.02)
     # Steel catwalk grating wrap + yellow safety handrail around the cantilevered cabin base
-    b.add_box_unity("V6_Detail_NoCol", 9.0, cab_base - 0.08, cab_cz, 5.2, 0.12, 6.2, M_GRATING)
+    b.add_box_unity("V6_Detail_NoCol", 10.4, cab_base - 0.08, cab_cz, 4.8, 0.12, 6.2, M_GRATING)
     for rz in (-3.85, 2.25):
-        b.add_box_unity("V6_Detail_NoCol", 9.1, cab_base + 0.98, rz, 5.1, 0.06, 0.06, M_ACC_YELLOW)
-        for px in (6.8, 8.8, 10.8):
+        b.add_box_unity("V6_Detail_NoCol", 10.45, cab_base + 0.98, rz, 4.8, 0.06, 0.06, M_ACC_YELLOW)
+        for px in (8.3, 10.3, 12.4):
             b.add_box_unity("V6_Detail_NoCol", px, cab_base + 0.48, rz, 0.06, 1.0, 0.06, M_METAL_DARK)
-    b.add_box_unity("V6_Detail_NoCol", 11.55, cab_base + 0.98, cab_cz, 0.06, 0.06, 6.1, M_ACC_YELLOW)
-    b.add_box_unity("V6_Detail_NoCol", 11.55, cab_base + 0.48, cab_cz, 0.06, 1.0, 0.06, M_METAL_DARK)
+    b.add_box_unity("V6_Detail_NoCol", 12.80, cab_base + 0.98, cab_cz, 0.06, 0.06, 6.1, M_ACC_YELLOW)
+    b.add_box_unity("V6_Detail_NoCol", 12.80, cab_base + 0.48, cab_cz, 0.06, 1.0, 0.06, M_METAL_DARK)
 
     # South entrance canopy & amber lock-warning beacon masts + radar mast
     b.add_entrance_canopy(1.0, -6.0, width=4.6, depth=2.3, y_mount=3.20, face_dir="S", deck_mat=M_PETROL_DARK, trim_mat=M_ACC_RED, steel_mat=M_STEEL_TRUSS, posts=True)
     _hazard_band(b, 1.0, 0.30, -6.24, 6.8, 0.24, 0.06, axis="X", stripes=10)
-    b.add_cyl_unity("V6_Detail_NoCol", 9.8, 7.65, -0.8, 0.09, 0.22, M_EMIT_AMBER, segs=10)
+    b.add_cyl_unity("V6_Detail_NoCol", 11.1, 7.65, -0.8, 0.09, 0.22, M_EMIT_AMBER, segs=10)
     b.add_cyl_unity("V6_Detail_NoCol", 3.5, 9.75, 2.8, 0.06, 3.8, M_METAL_ZINC, segs=8)
     b.add_box_unity("V6_Detail_NoCol", 3.5, 11.2, 2.8, 1.6, 0.06, 0.06, M_METAL_DARK)
     b.add_cyl_unity("V6_Detail_NoCol", 3.5, 11.68, 2.8, 0.11, 0.22, M_EMIT_RED, segs=10)
 
     # Interior cyan instrument glow inside cabin
-    b.add_box_unity("V6_Detail_NoCol", 9.4, cab_base + 1.05, cab_cz, 0.35, 0.14, 2.8, M_EMIT_CYAN)
+    b.add_box_unity("V6_Detail_NoCol", 10.6, cab_base + 1.05, cab_cz, 0.35, 0.14, 2.8, M_EMIT_CYAN)
 
     # SCHLEUSE Signs (Slot 3)
     _sign(b, 1.0, 3.85, -8.56, width=4.4, height=0.90, depth=0.12, face_dir="S", slot_idx=3, frame_mat=M_ACC_RED)
     _sign(b, -8.38, 4.45, 0.0, width=4.6, height=0.92, depth=0.12, face_dir="W", slot_idx=3, frame_mat=M_ACC_RED)
-    _sign(b, 11.42, cab_base + 0.38, cab_cz, width=3.8, height=0.72, depth=0.10, face_dir="E", slot_idx=3, frame_mat=M_ACC_RED)
+    _sign(b, 12.68, cab_base + 0.38, cab_cz, width=3.8, height=0.72, depth=0.10, face_dir="E", slot_idx=3, frame_mat=M_ACC_RED)
     b.add_downspouts(M_METAL_DARK)
 
     return export_poi_v6_fbx(b.finalize(), os.path.join(OUT_DIR, "POI_V6_S03_schleusenhaus.fbx"))
