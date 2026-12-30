@@ -1387,7 +1387,7 @@ def _build_historic_portal_gothic_1cell() -> List[DoorPartBucket]:
     # Solid spandrel corners outside the pointed arch (flush with stone surround)
     arch_pts = gothic_arch_pts(0.67, impost_y + 0.045, 2.30, segs_half=10)
     left_spandrel = [(-hw + 0.055, impost_y + 0.045), (-hw + 0.055, h - 0.055), (0.0, h - 0.055)] + list(reversed(arch_pts[:11]))
-    right_spandrel = [(hw - 0.055, impost_y + 0.045), (0.0, h - 0.055), (hw - 0.055, h - 0.055)] + arch_pts[10:]
+    right_spandrel = [(hw - 0.055, impost_y + 0.045), (hw - 0.055, h - 0.055), (0.0, h - 0.055)] + arch_pts[10:]
     f.prism_xy(left_spandrel, -hd, hd + 0.022, SLOT_FRAME, bevel=0.004)
     f.prism_xy(right_spandrel, -hd, hd + 0.022, SLOT_FRAME, bevel=0.004)
 
