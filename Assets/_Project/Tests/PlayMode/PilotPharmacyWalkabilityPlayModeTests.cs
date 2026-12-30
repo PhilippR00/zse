@@ -315,10 +315,18 @@ namespace ZSE.Tests.PlayMode
             Assert.That(hauptbau, Is.Not.Null, "Compiled_building_klinik_hauptbau missing.");
             Assert.That(nordfluegel, Is.Not.Null, "Compiled_building_klinik_nordfluegel missing.");
 
-            Transform skybridge = FindDescendantByToken(nordfluegel.transform, "V6_Detail_Skybridge")
+            Transform skybridge = FindDescendantByToken(nordfluegel.transform, "V6_Floor_Skybridge_Col")
+                ?? FindDescendantByToken(nordfluegel.transform, "V6_Detail_Skybridge")
                 ?? FindDescendantByToken(nordfluegel.transform, "Skybridge")
                 ?? FindDescendantByToken(GameObject.Find("Environment")?.transform, "Landmark_Klinik_SkybridgeNorth");
             Assert.That(skybridge, Is.Not.Null, "Skybridge missing on Compiled_building_klinik_nordfluegel in Map04_Klinik.");
+
+            Transform skybridgeFloor = FindDescendantByToken(nordfluegel.transform, "V6_Floor_Skybridge_Col");
+            Assert.That(skybridgeFloor, Is.Not.Null, "V6_Floor_Skybridge_Col missing on Compiled_building_klinik_nordfluegel.");
+            MeshCollider skybridgeFloorCol = skybridgeFloor.GetComponent<MeshCollider>();
+            Assert.That(skybridgeFloorCol, Is.Not.Null, "V6_Floor_Skybridge_Col must carry a MeshCollider.");
+            Assert.That(skybridgeFloorCol.enabled, Is.True, "V6_Floor_Skybridge_Col MeshCollider must be enabled.");
+            Assert.That(skybridgeFloorCol.convex, Is.False, "V6_Floor_Skybridge_Col MeshCollider must be non-convex.");
 
             Vector3 spawnNav = SampleOnNavMesh(runtime.PlayerSpawns[0].Position, "Map04 West Spawn");
 
@@ -347,6 +355,33 @@ namespace ZSE.Tests.PlayMode
             AssertCompletePath(spawnNav, nfF0, "Map04 Spawn -> poi_klinik_nordfluegel (F0)");
             AssertCompletePath(nfF0, nfF1, "Map04 poi_klinik_nordfluegel F0 -> F1");
             AssertCompletePath(nfF1, nfF2, "Map04 poi_klinik_nordfluegel F1 -> F2");
+
+            // Walkable F1 Skybridge (Nordflügel recovery_ward <-> Skybridge mid <-> Hauptbau landing <-> Hauptbau reception)
+            Vector3 nfRecoveryF1 = SampleOnNavMesh(nfPos + new Vector3(-3.0f, 4.0f, -4.0f), "Nordflügel F1 recovery_ward");
+            Vector3 sbMidNav = SampleOnNavMesh(nfPos + new Vector3(-3.0f, 4.0f, -32.0f), "Skybridge F1 mid-span");
+            Assert.That(sbMidNav.y, Is.EqualTo(nfPos.y + 4.0f).Within(0.45f), "Skybridge mid-span NavMesh must sit on F1 deck.");
+            Vector3 hbLandingF1 = SampleOnNavMesh(hbPos + new Vector3(8.0f, 4.0f, 9.0f), "Hauptbau F1 Skybridge landing");
+            Vector3 hbReceptionF1 = SampleOnNavMesh(hbPos + new Vector3(6.0f, 4.0f, 8.0f), "Hauptbau F1 reception");
+
+            AssertCompletePath(nfRecoveryF1, sbMidNav, "Nordflügel F1 recovery_ward -> Skybridge mid");
+            AssertCompletePath(sbMidNav, hbLandingF1, "Skybridge mid -> Hauptbau F1 landing");
+            AssertCompletePath(hbLandingF1, hbReceptionF1, "Hauptbau F1 landing -> Hauptbau F1 reception");
+            AssertCompletePath(hbReceptionF1, nfRecoveryF1, "Hauptbau F1 reception -> Nordflügel F1 recovery_ward (reverse)");
+
+            // CapsuleCast clearance across Nordflügel portal, full Skybridge deck, and Hauptbau portal
+            Physics.SyncTransforms();
+            AssertCapsuleSweepClear(
+                new Vector3(262.2f, nfPos.y + 4.0f, 370.5f),
+                new Vector3(262.2f, nfPos.y + 4.0f, 367.0f),
+                "Nordflügel F1 Skybridge portal");
+            AssertCapsuleSweepClear(
+                new Vector3(262.2f, nfPos.y + 4.0f, 367.0f),
+                new Vector3(262.2f, nfPos.y + 4.0f, 326.0f),
+                "Skybridge F1 corridor");
+            AssertCapsuleSweepClear(
+                new Vector3(262.0f, hbPos.y + 4.0f, 326.0f),
+                new Vector3(262.0f, hbPos.y + 4.0f, 322.5f),
+                "Hauptbau F1 Skybridge portal");
 
             // Loud Helipad Exfil at (364, 224) on raised Helipad deck
             Terrain terrain = Object.FindAnyObjectByType<Terrain>();
@@ -547,6 +582,35 @@ namespace ZSE.Tests.PlayMode
             var path = new NavMeshPath();
             bool ok = NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path);
             Assert.That(ok && path.status == NavMeshPathStatus.PathComplete, Is.True, $"NavMesh path incomplete for {label}: status={path.status}");
+        }
+
+        private static void AssertCapsuleSweepClear(Vector3 fromFloor, Vector3 toFloor, string label)
+        {
+            const float radius = 0.32f;
+            Vector3 p1 = fromFloor + Vector3.up * 0.45f;
+            Vector3 p2 = fromFloor + Vector3.up * 1.55f;
+            Vector3 delta = toFloor - fromFloor;
+            float dist = delta.magnitude;
+            if (dist < 1e-4f)
+            {
+                return;
+            }
+
+            bool blocked = Physics.CapsuleCast(
+                p1,
+                p2,
+                radius,
+                delta / dist,
+                out RaycastHit hit,
+                dist,
+                ~0,
+                QueryTriggerInteraction.Ignore);
+            Assert.That(
+                blocked,
+                Is.False,
+                blocked
+                    ? $"CapsuleCast blocked along {label} ({fromFloor} -> {toFloor}) by '{hit.collider?.name}' at {hit.point} (dist={hit.distance:F2}m)."
+                    : string.Empty);
         }
     }
 }

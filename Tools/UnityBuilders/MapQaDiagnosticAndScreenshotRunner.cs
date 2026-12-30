@@ -643,6 +643,34 @@ public static class MapQaDiagnosticAndScreenshotRunner
                     width,
                     height);
                 shotCount++;
+
+                Transform nfRoot = FindBuildingRoot("building_klinik_nordfluegel", "poi_klinik_nordfluegel");
+                Transform hbRoot = FindBuildingRoot("building_klinik_hauptbau", "poi_klinik_hauptbau");
+                if (nfRoot != null)
+                {
+                    float nfY = nfRoot.position.y;
+                    RenderShot(
+                        cam,
+                        new Vector3(263.0f, nfY + 5.70f, 367.5f),
+                        new Vector3(262.0f, nfY + 5.55f, 323.0f),
+                        Path.Combine(outDir, "poi_klinik_skybridge_interior_day.png"),
+                        width,
+                        height);
+                    shotCount++;
+                }
+
+                if (hbRoot != null)
+                {
+                    float hbY = hbRoot.position.y;
+                    RenderShot(
+                        cam,
+                        new Vector3(262.0f, hbY + 5.70f, 321.8f),
+                        new Vector3(263.0f, hbY + 5.55f, 355.0f),
+                        Path.Combine(outDir, "poi_klinik_skybridge_hauptbau_portal_day.png"),
+                        width,
+                        height);
+                    shotCount++;
+                }
             }
         }
         finally
@@ -1571,14 +1599,41 @@ public static class MapQaDiagnosticAndScreenshotRunner
                      n.IndexOf("Pier", StringComparison.OrdinalIgnoreCase) < 0 &&
                      tf.GetComponentInChildren<Renderer>() != null)
             {
-                if (TryComputeRendererBounds(tf, out Bounds sb) &&
-                    Physics.Raycast(new Vector3(sb.center.x, sb.min.y + 0.5f, sb.center.z), Vector3.down, out RaycastHit gHit, 12f, ~0, QueryTriggerInteraction.Ignore))
+                if (TryComputeRendererBounds(tf, out Bounds sb))
                 {
-                    float clearH = sb.min.y - gHit.point.y;
-                    if (clearH < 2.2f)
+                    RaycastHit[] hits = Physics.RaycastAll(new Vector3(sb.center.x, sb.min.y + 0.5f, sb.center.z), Vector3.down, 12f, ~0, QueryTriggerInteraction.Ignore);
+                    bool foundGround = false;
+                    RaycastHit bestHit = default;
+                    float bestY = float.NegativeInfinity;
+                    for (int hi = 0; hi < hits.Length; hi++)
                     {
-                        AddFinding(findings, mapName, "CatA6_SkybridgeLowClearance", "Hoch", GetPath(tf), gHit.point, "Skybridge",
-                            $"Lichte Höhe unter Skybridge {clearH:F2}m < 2.20m.", "Skybridge low clearance", sb);
+                        RaycastHit h = hits[hi];
+                        if (h.collider == null || h.point.y > sb.min.y + 0.05f) continue;
+                        bool isSkybridgeSelf = false;
+                        for (Transform p = h.collider.transform; p != null; p = p.parent)
+                        {
+                            if (p.name.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                isSkybridgeSelf = true;
+                                break;
+                            }
+                        }
+                        if (isSkybridgeSelf) continue;
+                        if (h.point.y > bestY)
+                        {
+                            bestY = h.point.y;
+                            bestHit = h;
+                            foundGround = true;
+                        }
+                    }
+                    if (foundGround)
+                    {
+                        float clearH = sb.min.y - bestHit.point.y;
+                        if (clearH < 2.2f)
+                        {
+                            AddFinding(findings, mapName, "CatA6_SkybridgeLowClearance", "Hoch", GetPath(tf), bestHit.point, "Skybridge",
+                                $"Lichte Höhe unter Skybridge {clearH:F2}m < 2.20m.", "Skybridge low clearance", sb);
+                        }
                     }
                 }
             }

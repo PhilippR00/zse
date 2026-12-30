@@ -1676,10 +1676,35 @@ namespace ZSE.Tests.EditMode
                         if (TryComputeRendererBounds(tf, out Bounds sb))
                         {
                             Vector3 groundMid = new Vector3(sb.center.x, sb.min.y - 3.6f, sb.center.z);
-                            if (Physics.Raycast(new Vector3(sb.center.x, sb.min.y + 0.5f, sb.center.z), Vector3.down, out RaycastHit gHit, 12f, ~0, QueryTriggerInteraction.Ignore))
+                            RaycastHit[] hits = Physics.RaycastAll(new Vector3(sb.center.x, sb.min.y + 0.5f, sb.center.z), Vector3.down, 12f, ~0, QueryTriggerInteraction.Ignore);
+                            bool foundGround = false;
+                            RaycastHit bestHit = default;
+                            float bestY = float.NegativeInfinity;
+                            for (int hi = 0; hi < hits.Length; hi++)
                             {
-                                groundMid = gHit.point;
-                                float clearH = sb.min.y - gHit.point.y;
+                                RaycastHit h = hits[hi];
+                                if (h.collider == null || h.point.y > sb.min.y + 0.05f) continue;
+                                bool isSkybridgeSelf = false;
+                                for (Transform p = h.collider.transform; p != null; p = p.parent)
+                                {
+                                    if (p.name.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) >= 0)
+                                    {
+                                        isSkybridgeSelf = true;
+                                        break;
+                                    }
+                                }
+                                if (isSkybridgeSelf) continue;
+                                if (h.point.y > bestY)
+                                {
+                                    bestY = h.point.y;
+                                    bestHit = h;
+                                    foundGround = true;
+                                }
+                            }
+                            if (foundGround)
+                            {
+                                groundMid = bestHit.point;
+                                float clearH = sb.min.y - bestHit.point.y;
                                 if (clearH < 2.2f)
                                 {
                                     violations.Add(FormatViolation(

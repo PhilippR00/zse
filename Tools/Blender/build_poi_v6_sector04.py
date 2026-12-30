@@ -469,7 +469,7 @@ def build_klinik_hauptbau() -> str:
     b.build_roof("flat", M_ROOF, trim_mat=M_METAL_ZINC, gable_mat=M_ALU_DARK, parapet_h=0.62, skylights=4, glass_mat=M_GLASS)
 
     # Architectural vertical brutalist fins framing main wings & horizontal clinical blue accent cornices
-    b.add_belt_cornice(3.96, M_ALU_DARK, proj=0.14, height=0.22, floor_idx=0)
+    b.add_belt_cornice(3.88, M_ALU_DARK, proj=0.14, height=0.22, floor_idx=0)
     b.add_belt_cornice(7.96, M_ACC_BLUE, proj=0.14, height=0.22, floor_idx=1)
     b.add_belt_cornice(11.96, M_ALU_DARK, proj=0.12, height=0.24, floor_idx=2)
     for fx in (-15.0, -11.0, -7.0, 7.0, 11.0, 15.0):
@@ -560,7 +560,7 @@ def build_klinik_nordfluegel() -> str:
     b.build_roof("flat", M_ROOF, trim_mat=M_METAL_ZINC, gable_mat=M_ALU_BLUE, parapet_h=0.58, skylights=3, glass_mat=M_GLASS)
 
     # Belt cornices & anodized sun-shading vertical fins on F1/F2
-    b.add_belt_cornice(3.96, M_ALU_DARK, proj=0.12, height=0.20, floor_idx=0)
+    b.add_belt_cornice(3.88, M_ALU_DARK, proj=0.12, height=0.20, floor_idx=0)
     b.add_belt_cornice(7.96, M_ACC_BLUE, proj=0.12, height=0.20, floor_idx=1)
     for fx in (-12.5, -10.0, -7.5, 7.5, 10.0, 12.5):
         b.add_box_unity("V6_Detail_NoCol", fx, 9.95, -9.24, 0.08, 3.3, 0.30, M_FRAME_ANO, bevel=0.01)
@@ -569,70 +569,108 @@ def build_klinik_nordfluegel() -> str:
     b.add_entrance_canopy(-2.0, -7.0, width=7.2, depth=2.6, y_mount=3.45, face_dir="S", deck_mat=M_GLASS, trim_mat=M_FRAME_ANO, steel_mat=M_STEEL_TRUSS, posts=True)
 
     # ------------------------------------------------------------------
-    # CONTINUOUS GLAZED STEEL-ALU SKYBRIDGE (F1 level y=4.00..7.72m)
-    # Spans 44.88m from Nordfluegel recessed south wall (outer skin -7.18,
-    # embedded to -7.06) continuously to Hauptbau north wall (outer skin
-    # -51.82, embedded to -51.94) directly across r_klinik_innenweg (z=-32.0).
-    # Elevated bridge body uses V6_Detail_Skybridge_NoCol / V6_Glass_Skybridge_NoCol
-    # (underside strictly >= 4.00m); grounded support piers use dedicated
-    # V6_Detail_SkybridgePiers_NoCol so OBB exclusion & CatA6 Pier-guard align.
+    # WALKABLE GLAZED STEEL-ALU SKYBRIDGE (F1 level y=4.000m flush)
+    # Spans 44.88m from Nordfluegel recessed south wall (OPEN (5,1,S)+(6,1,S),
+    # local z=-7.0, outer skin -7.18, embedded to -7.06) to Hauptbau north wall
+    # (OPEN (12,9,N) at local x=-5..-3, local z=-52.0, outer skin -51.82,
+    # embedded to -51.94) directly across r_klinik_innenweg (z=-32.0).
+    # Centered at sb_cx=-3.0 (World X=263.0, width 4.0m -> X=261.0..265.0)
+    # cleanly framed between Hauptbau facade fins (X=261.0 and X=265.0).
+    #   - V6_Floor_Skybridge_Col: walkable MeshCollider + NavMesh (top y=4.000)
+    #   - V6_HeroSolid_Skybridge_Col: solid parapets, guard rails & east bulkhead
+    #   - V6_Ceiling_Skybridge_Col: solid roof/ceiling (NavMesh ignoreFromBuild)
+    #   - V6_Detail_Skybridge_NoCol / V6_Glass_Skybridge_NoCol: visuals & glass
+    #   - V6_Detail_SkybridgePiers_NoCol: grounded support piers north/south of road
     # ------------------------------------------------------------------
-    sb_cx, sb_w = 0.0, 4.6
+    sb_cx, sb_w = -3.0, 4.0
     sb_z0, sb_z1 = -51.94, -7.06
     sb_len = sb_z1 - sb_z0
     sb_cz = 0.5 * (sb_z0 + sb_z1)
-    # Structural deck slab + soffit cladding (y=4.02..4.38; collars wrap down to 4.00)
-    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 4.20, sb_cz, sb_w + 0.44, 0.36, sb_len, M_ALU_DARK, bevel=0.03, vc_mode="trim")
-    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 4.39, sb_cz, sb_w - 0.16, 0.04, sb_len - 0.20, M_LINO_LIGHT)
-    # Roof cap slab (y=7.22..7.56, exact span matching embedded ends)
-    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 7.39, sb_cz, sb_w + 0.52, 0.34, sb_len, M_ALU, bevel=0.03, vc_mode="trim")
-    # Blue corporate accent fascia band running full length of Skybridge
+    deck_z0, deck_z1 = -51.82, -7.18
+    deck_len = deck_z1 - deck_z0
+    deck_cz = 0.5 * (deck_z0 + deck_z1)
+
+    # 1) Walkable floor slab (V6_Floor_Skybridge_Col): top strictly y=4.000m, bottom y=3.76m
+    b.add_box_unity("V6_Floor_Skybridge_Col", sb_cx, 3.86, deck_cz, sb_w + 0.36, 0.20, deck_len, M_ALU_DARK, bevel=0.02, vc_mode="trim")
+    b.add_box_unity("V6_Floor_Skybridge_Col", sb_cx, 3.98, deck_cz, 3.84, 0.04, deck_len, M_LINO_LIGHT)
+    # Seamless threshold tongues bridging both 0.36m exterior wall apertures into F1 slabs
+    # (top y=3.996 avoids coplanar Z-fighting with V6_Floor_Col at y=4.000 while keeping NavMesh continuous)
+    b.add_box_unity("V6_Floor_Skybridge_Col", -3.0, 3.928, -7.00, 3.70, 0.136, 0.40, M_LINO_LIGHT)
+    b.add_box_unity("V6_Floor_Skybridge_Col", -4.0, 3.928, -52.00, 1.70, 0.136, 0.40, M_LINO_LIGHT)
+
+    # 2) Solid fall-prevention parapets, horizontal safety rails & Hauptbau east bulkhead
     for sgn in (-1.0, 1.0):
-        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.26), 7.39, sb_cz, 0.08, 0.22, sb_len, M_ACC_BLUE)
-        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.24), 4.20, sb_cz, 0.08, 0.22, sb_len, M_ACC_BLUE)
-    # Continuous panoramic glazing (z=-51.45..-7.45) + Warren steel truss & vertical mullions (20 bays)
+        # 0.20m parapet wall (outer M_ALU_DARK, inner M_STERILE) + anodized sill (y=5.04..5.10)
+        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.95, 4.52, deck_cz, 0.10, 1.04, deck_len, M_ALU_DARK, vc_mode="trim")
+        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.85, 4.52, deck_cz, 0.10, 1.04, deck_len, M_STERILE, vc_mode="int_wall")
+        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.90, 5.07, deck_cz, 0.24, 0.06, deck_len, M_FRAME_ANO, vc_mode="trim")
+        # Horizontal safety transoms at y=6.06 and y=7.04 (0.91m clear gap -> blocks jump-outs, clear LOS/shots)
+        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.90, 6.06, deck_cz, 0.14, 0.10, deck_len, M_FRAME_ANO, vc_mode="trim")
+        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.90, 7.04, deck_cz, 0.14, 0.10, deck_len, M_FRAME_ANO, vc_mode="trim")
+    # Hauptbau south connection bulkhead: west half [-4.85..-3.05] (col 12) stays 100% OPEN (1.80m x 3.00m)!
+    # East half [-3.05..-1.00] closes cleanly in front of Hauptbau stairwell wall (col 13).
+    b.add_box_unity("V6_HeroSolid_Skybridge_Col", -2.025, 5.61, -51.735, 2.05, 3.22, 0.09, M_STERILE, vc_mode="int_wall")
+    b.add_box_unity("V6_HeroSolid_Skybridge_Col", -2.025, 5.61, -51.825, 2.05, 3.22, 0.09, M_ALU_DARK, vc_mode="trim")
+    # Vertical portal jamb at x=-2.98 (west face strictly at x=-3.05) + portal lintel (y=7.00..7.22)
+    b.add_box_unity("V6_HeroSolid_Skybridge_Col", -2.98, 5.50, -51.78, 0.14, 3.00, 0.22, M_FRAME_ANO, vc_mode="trim")
+    b.add_box_unity("V6_HeroSolid_Skybridge_Col", -3.88, 7.11, -51.78, 1.94, 0.22, 0.22, M_FRAME_ANO, vc_mode="trim")
+
+    # 3) Solid ceiling / roof slab (V6_Ceiling_Skybridge_Col: MeshCollider + NavMeshModifier ignoreFromBuild)
+    b.add_box_unity("V6_Ceiling_Skybridge_Col", sb_cx, 7.26, sb_cz, sb_w + 0.48, 0.08, sb_len, M_CEIL, vc_mode="detail")
+    b.add_box_unity("V6_Ceiling_Skybridge_Col", sb_cx, 7.43, sb_cz, sb_w + 0.48, 0.26, sb_len, M_ALU, bevel=0.02, vc_mode="trim")
+
+    # 4) Visual details (V6_Detail_Skybridge_NoCol)
+    # Blue corporate accent fascia bands running full length above & below
+    for sgn in (-1.0, 1.0):
+        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.24), 7.39, sb_cz, 0.08, 0.22, sb_len, M_ACC_BLUE)
+        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.22), 3.88, sb_cz, 0.08, 0.20, sb_len, M_ACC_BLUE)
+    # Continuous panoramic glazing (y=5.10..7.22, z=-51.45..-7.45) + 20-bay Warren steel truss & mullions
     glass_z0, glass_z1 = -51.45, -7.45
     glass_len = glass_z1 - glass_z0
     glass_cz = 0.5 * (glass_z0 + glass_z1)
     n_bays = 20
     bay_l = glass_len / float(n_bays)
     for sgn in (-1.0, 1.0):
-        b.add_box_unity("V6_Glass_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5), 5.80, glass_cz, 0.05, 2.84, glass_len, M_GLASS_TINT)
+        b.add_box_unity("V6_Glass_Skybridge_NoCol", sb_cx + sgn * 1.90, 6.16, glass_cz, 0.05, 2.12, glass_len, M_GLASS_TINT)
         for bi in range(n_bays + 1):
             mz = glass_z0 + bi * bay_l
-            b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.08), 5.80, mz, 0.14, 2.94, 0.14, M_FRAME_ANO)
+            b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.08), 5.61, mz, 0.14, 3.22, 0.14, M_FRAME_ANO)
             if bi < n_bays:
                 nz = mz + bay_l
-                p_lo = (sb_cx + sgn * (sb_w * 0.5 + 0.14), 4.38, mz if bi % 2 == 0 else nz)
+                p_lo = (sb_cx + sgn * (sb_w * 0.5 + 0.14), 4.00, mz if bi % 2 == 0 else nz)
                 p_hi = (sb_cx + sgn * (sb_w * 0.5 + 0.14), 7.22, nz if bi % 2 == 0 else mz)
                 b.add_beam_between_unity("V6_Detail_Skybridge_NoCol", p_lo, p_hi, 0.10, 0.10, M_STEEL_TRUSS)
+        # Subtle interior handrail along parapet (y=4.92, offset inward at +/-1.74)
+        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * 1.74, 4.92, deck_cz, 0.045, 0.045, deck_len - 0.40, M_METAL_ZINC)
+        for bi in range(0, n_bays + 1, 4):
+            bz = glass_z0 + bi * bay_l
+            b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * 1.775, 4.92, bz, 0.07, 0.04, 0.04, M_FRAME_ANO)
     # Continuous interior ceiling LED light ribbon inside Skybridge
-    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 7.16, sb_cz, 0.28, 0.05, sb_len - 1.20, M_EMIT_COOL)
-    # Anodized facade connection collars at Nordfluegel (-7.50..-7.06) & Hauptbau (-51.94..-51.42)
-    collar_w = sb_w + 0.86
-    for col_z0, col_z1 in ((-7.50, -7.06), (-51.94, -51.42)):
+    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 7.18, sb_cz, 0.28, 0.05, 43.0, M_EMIT_COOL)
+    # Open outer facade connection collars (frame ONLY: top, bottom below y=4.00, west & east cheeks)
+    collar_w = sb_w + 0.64
+    for col_z0, col_z1 in ((-7.45, -7.06), (-51.94, -51.45)):
         col_cz = 0.5 * (col_z0 + col_z1)
         col_sz = col_z1 - col_z0
-        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 4.09, col_cz, collar_w, 0.18, col_sz, M_FRAME_ANO, bevel=0.02, vc_mode="trim")
-        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 7.64, col_cz, collar_w, 0.16, col_sz, M_FRAME_ANO, bevel=0.02, vc_mode="trim")
+        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 3.83, col_cz, collar_w, 0.18, col_sz, M_FRAME_ANO, bevel=0.02, vc_mode="trim")
+        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 7.55, col_cz, collar_w, 0.18, col_sz, M_FRAME_ANO, bevel=0.02, vc_mode="trim")
         for sgn in (-1.0, 1.0):
-            b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.34), 5.87, col_cz, 0.18, 3.38, col_sz, M_FRAME_ANO, bevel=0.02, vc_mode="trim")
-    # Closed end-bulkhead (End-Schott) at Hauptbau collar masking concrete fin at x=-1.0, z=-51.92..-51.64 (0.04m clear)
-    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 5.79, -51.56, sb_w + 0.36, 3.50, 0.08, M_ALU_DARK, bevel=0.01, vc_mode="trim")
+            b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.18), 5.69, col_cz, 0.18, 3.90, col_sz, M_FRAME_ANO, bevel=0.02, vc_mode="trim")
     # Twin side ST. ELISABETH bridge signs centered above r_klinik_innenweg (z=-32.0) in Skybridge bucket
-    _sign_in_bucket(b, "V6_Detail_Skybridge_NoCol", -(sb_w * 0.5 + 0.34), 7.62, -32.0, width=5.2, height=0.92, depth=0.12, face_dir="W", slot_idx=0, frame_mat=M_ACC_BLUE)
-    _sign_in_bucket(b, "V6_Detail_Skybridge_NoCol", +(sb_w * 0.5 + 0.34), 7.62, -32.0, width=5.2, height=0.92, depth=0.12, face_dir="E", slot_idx=0, frame_mat=M_ACC_BLUE)
-    # Two grounded steel-concrete support pier pairs straddling r_klinik_innenweg (road z=-34.6..-29.4)
+    _sign_in_bucket(b, "V6_Detail_Skybridge_NoCol", sb_cx - (sb_w * 0.5 + 0.34), 7.62, -32.0, width=5.2, height=0.92, depth=0.12, face_dir="W", slot_idx=0, frame_mat=M_ACC_BLUE)
+    _sign_in_bucket(b, "V6_Detail_Skybridge_NoCol", sb_cx + (sb_w * 0.5 + 0.34), 7.62, -32.0, width=5.2, height=0.92, depth=0.12, face_dir="E", slot_idx=0, frame_mat=M_ACC_BLUE)
+
+    # 5) Two grounded steel-concrete support pier pairs straddling r_klinik_innenweg (road z=-34.6..-29.4)
     for pz in (-21.0, -41.0):
-        b.add_box_unity("V6_Detail_SkybridgePiers_NoCol", sb_cx, 3.93, pz, sb_w + 0.30, 0.18, 0.36, M_STEEL_TRUSS, bevel=0.015)
+        b.add_box_unity("V6_Detail_SkybridgePiers_NoCol", sb_cx, 3.69, pz, sb_w + 0.30, 0.18, 0.36, M_STEEL_TRUSS, bevel=0.015)
         for sgn in (-1.0, 1.0):
-            px = sb_cx + sgn * (sb_w * 0.5 - 0.15)
+            px = sb_cx + sgn * 1.80
             b.add_box_unity("V6_Detail_SkybridgePiers_NoCol", px, -0.42, pz, 0.78, 1.56, 0.78, M_PLINTH, bevel=0.02)
             b.add_cyl_unity("V6_Detail_SkybridgePiers_NoCol", px, 0.70, pz, 0.26, 0.68, M_ACC_YELLOW, segs=12)
             b.add_cyl_unity("V6_Detail_SkybridgePiers_NoCol", px, 1.01, pz, 0.275, 0.10, M_METAL_DARK, segs=12)
-            b.add_cyl_unity("V6_Detail_SkybridgePiers_NoCol", px, 2.19, pz, 0.22, 3.66, M_WASH_DARK, segs=12)
-            b.add_beam_between_unity("V6_Detail_SkybridgePiers_NoCol", (px, 2.75, pz), (px, 4.04, pz + 2.8), 0.14, 0.16, M_STEEL_TRUSS)
-            b.add_beam_between_unity("V6_Detail_SkybridgePiers_NoCol", (px, 2.75, pz), (px, 4.04, pz - 2.8), 0.14, 0.16, M_STEEL_TRUSS)
+            b.add_cyl_unity("V6_Detail_SkybridgePiers_NoCol", px, 2.03, pz, 0.22, 3.34, M_WASH_DARK, segs=12)
+            b.add_beam_between_unity("V6_Detail_SkybridgePiers_NoCol", (px, 2.55, pz), (px, 3.78, pz + 2.8), 0.14, 0.16, M_STEEL_TRUSS)
+            b.add_beam_between_unity("V6_Detail_SkybridgePiers_NoCol", (px, 2.55, pz), (px, 3.78, pz - 2.8), 0.14, 0.16, M_STEEL_TRUSS)
 
     # Rooftop OP-Technik HEPA Penthouse + stainless exhaust ducts
     b.add_box_unity("V6_HeroSolid_Col", 0.0, 13.55, 2.8, 10.6, 3.0, 6.2, M_ALU_LIGHT, bevel=0.04, vc_mode="ext_wall")
