@@ -473,41 +473,42 @@ def build_klinik_nordfluegel() -> str:
     # ------------------------------------------------------------------
     # REAL GLAZED STEEL-ALU SKYBRIDGE (F1 level y=4.0..7.5m, cantilevered
     # 13.0m Southward from recessed wing z=-7.0 -> z=-20.0 toward Hauptbau!)
-    # Strictly in V6_Detail_NoCol / V6_Glass_NoCol (underside >= 4.0m!)
+    # Dedicated V6_Detail_Skybridge_NoCol / V6_Glass_Skybridge_NoCol submeshes
+    # (underside >= 4.0m!) so CatA6 & OBB footprint audits see the real span.
     # ------------------------------------------------------------------
     sb_cx, sb_w = 0.0, 4.6
     sb_z0, sb_z1 = -20.0, -6.95
     sb_len = sb_z1 - sb_z0
     sb_cz = 0.5 * (sb_z0 + sb_z1)
     # Structural deck slab + soffit cladding (y=4.00 .. 4.38)
-    b.add_box_unity("V6_Detail_NoCol", sb_cx, 4.19, sb_cz, sb_w + 0.44, 0.38, sb_len, M_ALU_DARK, bevel=0.03, vc_mode="trim")
-    b.add_box_unity("V6_Detail_NoCol", sb_cx, 4.39, sb_cz, sb_w - 0.16, 0.04, sb_len - 0.2, M_LINO_LIGHT)
+    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 4.19, sb_cz, sb_w + 0.44, 0.38, sb_len, M_ALU_DARK, bevel=0.03, vc_mode="trim")
+    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 4.39, sb_cz, sb_w - 0.16, 0.04, sb_len - 0.2, M_LINO_LIGHT)
     # Roof cap slab (y=7.22 .. 7.56)
-    b.add_box_unity("V6_Detail_NoCol", sb_cx, 7.39, sb_cz, sb_w + 0.52, 0.34, sb_len + 0.20, M_ALU, bevel=0.03, vc_mode="trim")
+    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 7.39, sb_cz, sb_w + 0.52, 0.34, sb_len + 0.20, M_ALU, bevel=0.03, vc_mode="trim")
     # Blue corporate accent fascia band running full length of Skybridge
     for sgn in (-1.0, 1.0):
-        b.add_box_unity("V6_Detail_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.26), 7.39, sb_cz, 0.08, 0.22, sb_len + 0.24, M_ACC_BLUE)
-        b.add_box_unity("V6_Detail_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.24), 4.19, sb_cz, 0.08, 0.22, sb_len + 0.04, M_ACC_BLUE)
+        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.26), 7.39, sb_cz, 0.08, 0.22, sb_len + 0.24, M_ACC_BLUE)
+        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.24), 4.19, sb_cz, 0.08, 0.22, sb_len + 0.04, M_ACC_BLUE)
     # Full wraparound tinted panoramic glazing on East, West, and South end-curtain
     for sgn in (-1.0, 1.0):
-        b.add_box_unity("V6_Glass_NoCol", sb_cx + sgn * (sb_w * 0.5), 5.80, sb_cz, 0.05, 2.84, sb_len - 0.2, M_GLASS_TINT)
+        b.add_box_unity("V6_Glass_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5), 5.80, sb_cz, 0.05, 2.84, sb_len - 0.2, M_GLASS_TINT)
         # Exposed steel Warren diagonal trusses + vertical mullions every 2.15m
         n_bays = 6
         bay_l = sb_len / float(n_bays)
         for bi in range(n_bays + 1):
             mz = sb_z0 + bi * bay_l
-            b.add_box_unity("V6_Detail_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.08), 5.80, mz, 0.14, 2.94, 0.14, M_FRAME_ANO)
+            b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.08), 5.80, mz, 0.14, 2.94, 0.14, M_FRAME_ANO)
             if bi < n_bays:
                 nz = mz + bay_l
                 p_lo = (sb_cx + sgn * (sb_w * 0.5 + 0.14), 4.38, mz if bi % 2 == 0 else nz)
                 p_hi = (sb_cx + sgn * (sb_w * 0.5 + 0.14), 7.22, nz if bi % 2 == 0 else mz)
-                b.add_beam_between_unity("V6_Detail_NoCol", p_lo, p_hi, 0.10, 0.10, M_STEEL_TRUSS)
+                b.add_beam_between_unity("V6_Detail_Skybridge_NoCol", p_lo, p_hi, 0.10, 0.10, M_STEEL_TRUSS)
     # South glass end-wall curtain + mullions
-    b.add_box_unity("V6_Glass_NoCol", sb_cx, 5.80, sb_z0 + 0.04, sb_w - 0.12, 2.84, 0.05, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Skybridge_NoCol", sb_cx, 5.80, sb_z0 + 0.04, sb_w - 0.12, 2.84, 0.05, M_GLASS_TINT)
     for mx in (-1.5, 0.0, 1.5):
-        b.add_box_unity("V6_Detail_NoCol", mx, 5.80, sb_z0 + 0.06, 0.12, 2.94, 0.14, M_FRAME_ANO)
+        b.add_box_unity("V6_Detail_Skybridge_NoCol", mx, 5.80, sb_z0 + 0.06, 0.12, 2.94, 0.14, M_FRAME_ANO)
     # Interior ceiling LED light ribbon inside Skybridge
-    b.add_box_unity("V6_Detail_NoCol", sb_cx, 7.16, sb_cz, 0.28, 0.05, sb_len - 1.2, M_EMIT_COOL)
+    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 7.16, sb_cz, 0.28, 0.05, sb_len - 1.2, M_EMIT_COOL)
     # Twin slender steel-concrete support piers near tip (z=-18.8 -> 10m north of road!)
     for sgn in (-1.0, 1.0):
         px = sb_cx + sgn * (sb_w * 0.5 - 0.15)
