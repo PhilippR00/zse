@@ -1831,6 +1831,59 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(total_pois, 60)
         self.assertEqual(len(unique_assets), 60)
 
+    def test_s04_klinik_skybridge_spans_nordfluegel_to_hauptbau(self):
+        """Regression guard: S04 V6 skybridge spans continuously from Nordfluegel to Hauptbau across r_klinik_innenweg."""
+        import re
+
+        s04_src = (REPO_ROOT / "Tools" / "Blender" / "build_poi_v6_sector04.py").read_text(encoding="utf-8")
+        start = s04_src.find("def build_klinik_nordfluegel()")
+        self.assertGreater(start, 0, "Missing build_klinik_nordfluegel() in build_poi_v6_sector04.py")
+        end = s04_src.find("\ndef build_", start + 1)
+        body = s04_src[start:end if end > start else len(s04_src)]
+
+        span_match = re.search(r"sb_z0\s*,\s*sb_z1\s*=\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)", body)
+        self.assertIsNotNone(span_match, "Expected explicit sb_z0, sb_z1 span in build_klinik_nordfluegel()")
+        sb_z0 = float(span_match.group(1))
+        sb_z1 = float(span_match.group(2))
+        self.assertLessEqual(sb_z0, -51.5, f"Skybridge must reach Hauptbau north wall (<= -51.5), got {sb_z0}")
+        self.assertGreaterEqual(sb_z1, -7.5, f"Skybridge must embed into Nordfluegel south wall (>= -7.5), got {sb_z1}")
+        self.assertGreaterEqual(sb_z1 - sb_z0, 44.0, f"Skybridge span must be >= 44.0 m, got {sb_z1 - sb_z0:.2f} m")
+
+        # Dedicated elevated body/glass submeshes and grounded piers submesh
+        for bucket in ("V6_Detail_Skybridge_NoCol", "V6_Glass_Skybridge_NoCol", "V6_Detail_SkybridgePiers_NoCol"):
+            self.assertIn(bucket, body, f"build_klinik_nordfluegel() must emit submesh '{bucket}'")
+
+        # Two pier pairs straddling r_klinik_innenweg (local z = -32.0)
+        piers_match = re.search(r"for\s+pz\s+in\s*\(([^)]+)\)", body)
+        self.assertIsNotNone(piers_match, "Expected pier pair loop 'for pz in (-21.0, -41.0)'")
+        pier_zs = [float(tok.strip()) for tok in piers_match.group(1).split(",") if tok.strip()]
+        self.assertEqual(sorted(pier_zs), [-41.0, -21.0], f"Expected piers north/south of road at [-41.0, -21.0], got {pier_zs}")
+
+        # Elevated skybridge box/beam Y lower bounds must remain strictly >= 4.00m
+        skybridge_box_ys = [
+            (float(cy), float(sy))
+            for cy, sy in re.findall(
+                r'add_box_unity\(\s*"(?:V6_Detail_Skybridge_NoCol|V6_Glass_Skybridge_NoCol)"\s*,\s*[^,]+,\s*(-?\d+(?:\.\d+)?)\s*,\s*[^,]+,\s*[^,]+,\s*(\d+(?:\.\d+)?)',
+                body,
+            )
+        ]
+        self.assertGreaterEqual(len(skybridge_box_ys), 6, "Expected elevated skybridge deck/roof/glass/collar boxes")
+        for cy, sy in skybridge_box_ys:
+            self.assertGreaterEqual(cy - sy * 0.5, 3.999, f"Skybridge element bottom {cy - sy * 0.5:.3f}m < 4.00m")
+
+        # Old stub end-sign must be removed; no forbidden standard materials in builder function
+        self.assertNotIn("-20.28", body, "Legacy stub skybridge south end-sign must be removed")
+        for forbidden in ("Mat_Plaster", "Mat_Concrete", "Mat_ClinkerBrick", "Mat_CorrugatedMetal", "Mat_RoofSlate", "Mat_V4_"):
+            self.assertNotIn(forbidden, body, f"Forbidden standard material '{forbidden}' in build_klinik_nordfluegel()")
+
+        # Confirm pier guard exists in both CatA6 audit files
+        qa_test_src = (REPO_ROOT / "Assets" / "_Project" / "Tests" / "EditMode" / "MapFullQaAndInvisibleWallAuditTests.cs").read_text(encoding="utf-8")
+        qa_runner_src = (REPO_ROOT / "Tools" / "UnityBuilders" / "MapQaDiagnosticAndScreenshotRunner.cs").read_text(encoding="utf-8")
+        self.assertIn('IndexOf("Pier", StringComparison.OrdinalIgnoreCase) < 0', qa_test_src)
+        self.assertIn('IndexOf("Pier", StringComparison.OrdinalIgnoreCase) < 0', qa_runner_src)
+        self.assertIn("poi_klinik_skybridge_span_day.png", qa_runner_src)
+        self.assertIn("poi_klinik_skybridge_span_east_day.png", qa_runner_src)
+
 
 if __name__ == "__main__":
     unittest.main()

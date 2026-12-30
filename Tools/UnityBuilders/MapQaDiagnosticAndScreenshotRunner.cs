@@ -623,6 +623,27 @@ public static class MapQaDiagnosticAndScreenshotRunner
                     }
                 }
             }
+
+            if (mapIndex == 4)
+            {
+                RenderShot(
+                    cam,
+                    SampleTerrainOffset(new Vector3(216f, 11.5f, 344f)),
+                    SampleTerrainOffset(new Vector3(264f, 6.0f, 346f)),
+                    Path.Combine(outDir, "poi_klinik_skybridge_span_day.png"),
+                    width,
+                    height);
+                shotCount++;
+
+                RenderShot(
+                    cam,
+                    SampleTerrainOffset(new Vector3(312f, 11.5f, 344f)),
+                    SampleTerrainOffset(new Vector3(262f, 6.0f, 346f)),
+                    Path.Combine(outDir, "poi_klinik_skybridge_span_east_day.png"),
+                    width,
+                    height);
+                shotCount++;
+            }
         }
         finally
         {
@@ -1546,7 +1567,9 @@ public static class MapQaDiagnosticAndScreenshotRunner
                     }
                 }
             }
-            else if (n.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) >= 0 && tf.GetComponentInChildren<Renderer>() != null)
+            else if (n.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                     n.IndexOf("Pier", StringComparison.OrdinalIgnoreCase) < 0 &&
+                     tf.GetComponentInChildren<Renderer>() != null)
             {
                 if (TryComputeRendererBounds(tf, out Bounds sb) &&
                     Physics.Raycast(new Vector3(sb.center.x, sb.min.y + 0.5f, sb.center.z), Vector3.down, out RaycastHit gHit, 12f, ~0, QueryTriggerInteraction.Ignore))

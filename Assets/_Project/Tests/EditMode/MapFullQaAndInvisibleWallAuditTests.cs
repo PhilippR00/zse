@@ -1667,8 +1667,10 @@ namespace ZSE.Tests.EditMode
                             }
                         }
                     }
-                    // 4. Skybridge (Map04)
-                    else if (n.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) >= 0 && tf.GetComponentInChildren<Renderer>() != null)
+                    // 4. Skybridge (Map04) — exclude grounded support piers from under-clearance probe
+                    else if (n.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                             n.IndexOf("Pier", StringComparison.OrdinalIgnoreCase) < 0 &&
+                             tf.GetComponentInChildren<Renderer>() != null)
                     {
                         skybridgeCount++;
                         if (TryComputeRendererBounds(tf, out Bounds sb))
