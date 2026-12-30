@@ -577,9 +577,9 @@ def build_klinik_nordfluegel() -> str:
     # Centered at sb_cx=-3.0 (World X=263.0, width 4.0m -> X=261.0..265.0)
     # cleanly framed between Hauptbau facade fins (X=261.0 and X=265.0).
     #   - V6_Floor_Skybridge_Col: walkable MeshCollider + NavMesh (top y=4.000)
-    #   - V6_HeroSolid_Skybridge_Col: solid parapets, guard rails & east bulkhead
+    #   - V6_HeroSolid_Skybridge_Col: kick rail, DIN guardrails, transoms & east bulkhead
     #   - V6_Ceiling_Skybridge_Col: solid roof/ceiling (NavMesh ignoreFromBuild)
-    #   - V6_Detail_Skybridge_NoCol / V6_Glass_Skybridge_NoCol: visuals & glass
+    #   - V6_Detail_Skybridge_NoCol / V6_Glass_Skybridge_NoCol: visuals & floor-to-ceiling glass
     #   - V6_Detail_SkybridgePiers_NoCol: grounded support piers north/south of road
     # ------------------------------------------------------------------
     sb_cx, sb_w = -3.0, 4.0
@@ -598,15 +598,18 @@ def build_klinik_nordfluegel() -> str:
     b.add_box_unity("V6_Floor_Skybridge_Col", -3.0, 3.928, -7.00, 3.70, 0.136, 0.40, M_LINO_LIGHT)
     b.add_box_unity("V6_Floor_Skybridge_Col", -4.0, 3.928, -52.00, 1.70, 0.136, 0.40, M_LINO_LIGHT)
 
-    # 2) Solid fall-prevention parapets, horizontal safety rails & Hauptbau east bulkhead
+    # 2) Low floor kick rail, visible DIN fall-prevention guardrails & Hauptbau east bulkhead
+    #    Clear vertical gaps: 0.40m (4.12..4.52), 0.435m (4.58..5.015), 0.925m (5.085..6.01),
+    #    0.92m (6.09..7.01) -> all <= 0.95m (blocks fall-/jump-outs, full-height LOS, 0 ghost/glass colliders).
     for sgn in (-1.0, 1.0):
-        # 0.20m parapet wall (outer M_ALU_DARK, inner M_STERILE) + anodized sill (y=5.04..5.10)
-        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.95, 4.52, deck_cz, 0.10, 1.04, deck_len, M_ALU_DARK, vc_mode="trim")
-        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.85, 4.52, deck_cz, 0.10, 1.04, deck_len, M_STERILE, vc_mode="int_wall")
-        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.90, 5.07, deck_cz, 0.24, 0.06, deck_len, M_FRAME_ANO, vc_mode="trim")
-        # Horizontal safety transoms at y=6.06 and y=7.04 (0.91m clear gap -> blocks jump-outs, clear LOS/shots)
-        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.90, 6.06, deck_cz, 0.14, 0.10, deck_len, M_FRAME_ANO, vc_mode="trim")
-        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.90, 7.04, deck_cz, 0.14, 0.10, deck_len, M_FRAME_ANO, vc_mode="trim")
+        # Low floor kick rail / glazing base channel (y=4.00..4.12)
+        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.91, 4.06, deck_cz, 0.18, 0.12, deck_len, M_ALU_DARK, bevel=0.01, vc_mode="trim")
+        # Interior DIN lower guard rail (y=4.55) & handrail (y=5.05), offset cleanly inside glass pane (+/-1.92)
+        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.84, 4.55, deck_cz, 0.07, 0.06, deck_len, M_METAL_ZINC, vc_mode="trim")
+        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.83, 5.05, deck_cz, 0.08, 0.07, deck_len, M_METAL_ZINC, vc_mode="trim")
+        # Upper horizontal safety transoms at y=6.05 and y=7.05
+        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.90, 6.05, deck_cz, 0.12, 0.08, deck_len, M_FRAME_ANO, vc_mode="trim")
+        b.add_box_unity("V6_HeroSolid_Skybridge_Col", sb_cx + sgn * 1.90, 7.05, deck_cz, 0.12, 0.08, deck_len, M_FRAME_ANO, vc_mode="trim")
     # Hauptbau south connection bulkhead: west half [-4.85..-3.05] (col 12) stays 100% OPEN (1.80m x 3.00m)!
     # East half [-3.05..-1.00] closes cleanly in front of Hauptbau stairwell wall (col 13).
     b.add_box_unity("V6_HeroSolid_Skybridge_Col", -2.025, 5.61, -51.735, 2.05, 3.22, 0.09, M_STERILE, vc_mode="int_wall")
@@ -624,14 +627,14 @@ def build_klinik_nordfluegel() -> str:
     for sgn in (-1.0, 1.0):
         b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.24), 7.39, sb_cz, 0.08, 0.22, sb_len, M_ACC_BLUE)
         b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.22), 3.88, sb_cz, 0.08, 0.20, sb_len, M_ACC_BLUE)
-    # Continuous panoramic glazing (y=5.10..7.22, z=-51.45..-7.45) + 20-bay Warren steel truss & mullions
+    # Continuous floor-to-ceiling panoramic glazing (y=4.10..7.22, z=-51.45..-7.45) + 20-bay Warren steel truss & mullions
     glass_z0, glass_z1 = -51.45, -7.45
     glass_len = glass_z1 - glass_z0
     glass_cz = 0.5 * (glass_z0 + glass_z1)
     n_bays = 20
     bay_l = glass_len / float(n_bays)
     for sgn in (-1.0, 1.0):
-        b.add_box_unity("V6_Glass_Skybridge_NoCol", sb_cx + sgn * 1.90, 6.16, glass_cz, 0.05, 2.12, glass_len, M_GLASS_TINT)
+        b.add_box_unity("V6_Glass_Skybridge_NoCol", sb_cx + sgn * 1.92, 5.66, glass_cz, 0.05, 3.12, glass_len, M_GLASS_TINT)
         for bi in range(n_bays + 1):
             mz = glass_z0 + bi * bay_l
             b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.08), 5.61, mz, 0.14, 3.22, 0.14, M_FRAME_ANO)
@@ -640,11 +643,10 @@ def build_klinik_nordfluegel() -> str:
                 p_lo = (sb_cx + sgn * (sb_w * 0.5 + 0.14), 4.00, mz if bi % 2 == 0 else nz)
                 p_hi = (sb_cx + sgn * (sb_w * 0.5 + 0.14), 7.22, nz if bi % 2 == 0 else mz)
                 b.add_beam_between_unity("V6_Detail_Skybridge_NoCol", p_lo, p_hi, 0.10, 0.10, M_STEEL_TRUSS)
-        # Subtle interior handrail along parapet (y=4.92, offset inward at +/-1.74)
-        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * 1.74, 4.92, deck_cz, 0.045, 0.045, deck_len - 0.40, M_METAL_ZINC)
-        for bi in range(0, n_bays + 1, 4):
+        # Slender vertical guardrail stanchions every 2 bays anchoring kick rail (4.12), guard rail (4.55) & handrail (5.05)
+        for bi in range(0, n_bays + 1, 2):
             bz = glass_z0 + bi * bay_l
-            b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * 1.775, 4.92, bz, 0.07, 0.04, 0.04, M_FRAME_ANO)
+            b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * 1.84, 4.58, bz, 0.04, 0.96, 0.04, M_FRAME_ANO)
     # Continuous interior ceiling LED light ribbon inside Skybridge
     b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 7.18, sb_cz, 0.28, 0.05, 43.0, M_EMIT_COOL)
     # Open outer facade connection collars (frame ONLY: top, bottom below y=4.00, west & east cheeks)
