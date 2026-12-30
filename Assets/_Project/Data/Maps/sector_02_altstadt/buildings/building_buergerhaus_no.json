@@ -162,8 +162,8 @@
           "office_archive"
         ],
         [
-          "corner_shop",
-          "corner_shop",
+          "stairwell",
+          "stairwell",
           "corner_shop",
           "corner_shop",
           "corner_shop",
@@ -284,28 +284,16 @@
           "kind": "WIN"
         },
         {
-          "x": 0,
-          "z": 0,
-          "dir": "N",
-          "kind": "OPEN"
-        },
-        {
-          "x": 2,
-          "z": 2,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 4,
-          "z": 2,
-          "dir": "E",
-          "kind": "D_INT"
-        },
-        {
           "x": 5,
           "z": 1,
           "dir": "N",
           "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "E",
+          "kind": "OPEN"
         }
       ],
       "anchors": [

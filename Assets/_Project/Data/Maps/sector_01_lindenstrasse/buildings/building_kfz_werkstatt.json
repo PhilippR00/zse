@@ -719,12 +719,6 @@
           "kind": "RAILING"
         },
         {
-          "x": 6,
-          "z": 7,
-          "dir": "W",
-          "kind": "RAILING"
-        },
-        {
           "x": 7,
           "z": 6,
           "dir": "N",

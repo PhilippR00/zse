@@ -491,6 +491,12 @@
           "z": 7,
           "dir": "S",
           "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 7,
+          "dir": "N",
+          "kind": "OPEN"
         }
       ],
       "anchors": [

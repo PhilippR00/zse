@@ -376,13 +376,6 @@
           "label": "Treppe->Nordflur"
         },
         {
-          "x": 6,
-          "z": 7,
-          "dir": "E",
-          "kind": "D_INT",
-          "label": "Nordflur->Ost"
-        },
-        {
           "x": 2,
           "z": 0,
           "dir": "S",
@@ -741,13 +734,6 @@
           "label": "Flur->ArchivO"
         },
         {
-          "x": 6,
-          "z": 7,
-          "dir": "E",
-          "kind": "D_INT",
-          "label": "Flur->NordO"
-        },
-        {
           "x": 2,
           "z": 5,
           "dir": "N",
@@ -772,13 +758,6 @@
           "x": 1,
           "z": 6,
           "dir": "E",
-          "kind": "RAILING",
-          "label": "Galerie-Geländer"
-        },
-        {
-          "x": 5,
-          "z": 6,
-          "dir": "W",
           "kind": "RAILING",
           "label": "Galerie-Geländer"
         },
@@ -1178,13 +1157,6 @@
           "x": 4,
           "z": 4,
           "dir": "N",
-          "kind": "RAILING",
-          "label": "Galerie-Geländer"
-        },
-        {
-          "x": 1,
-          "z": 5,
-          "dir": "E",
           "kind": "RAILING",
           "label": "Galerie-Geländer"
         },

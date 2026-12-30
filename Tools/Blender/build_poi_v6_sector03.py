@@ -495,7 +495,7 @@ def build_schleusenhaus() -> str:
     )
     # Massive diagonal reinforced-concrete cantilever support brackets under cabin
     for sz in (-2.5, 0.9):
-        b.add_beam_between_unity("V6_HeroSolid_Col", (7.8, 1.85, sz), (10.5, cab_base + 0.15, sz), 0.36, 0.42, M_BUNKER_DARK, bevel=0.02)
+        b.add_beam_between_unity("V6_Detail_NoCol", (8.05, 1.85, sz), (10.5, cab_base + 0.15, sz), 0.36, 0.42, M_BUNKER_DARK, bevel=0.02)
     # Steel catwalk grating wrap + yellow safety handrail around the cantilevered cabin base
     b.add_box_unity("V6_Detail_NoCol", 9.0, cab_base - 0.08, cab_cz, 5.2, 0.12, 6.2, M_GRATING)
     for rz in (-3.85, 2.25):

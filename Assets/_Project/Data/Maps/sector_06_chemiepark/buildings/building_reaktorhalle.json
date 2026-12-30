@@ -1073,13 +1073,6 @@
           "label": "Galerie-Geländer"
         },
         {
-          "x": 7,
-          "z": 0,
-          "dir": "W",
-          "kind": "RAILING",
-          "label": "Galerie-Geländer"
-        },
-        {
           "x": 3,
           "z": 1,
           "dir": "N",

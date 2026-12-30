@@ -925,13 +925,6 @@
           "label": "Galerie-Geländer"
         },
         {
-          "x": 11,
-          "z": 8,
-          "dir": "W",
-          "kind": "RAILING",
-          "label": "Galerie-Geländer"
-        },
-        {
           "x": 0,
           "z": 0,
           "dir": "S",

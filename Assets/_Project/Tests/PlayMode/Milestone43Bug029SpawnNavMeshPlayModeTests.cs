@@ -200,7 +200,8 @@ namespace ZSE.Tests.PlayMode
                 {
                     foreach (Transform t in structRoot.GetComponentsInChildren<Transform>(true))
                     {
-                        if (t.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))
+                        if (t.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) ||
+                            t.name.StartsWith("V6_Floor", StringComparison.Ordinal))
                         {
                             Collider col = t.GetComponent<Collider>();
                             if (col != null) combinedFloorCols.Add(col);

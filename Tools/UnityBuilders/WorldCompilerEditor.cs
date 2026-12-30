@@ -4466,6 +4466,13 @@ public static class WorldCompilerEditor
                             string opp = dr == "E" ? "W" : "S";
                             if (opKind == null && openings.TryGetValue((nx, nz, opp), out string opB)) opKind = opB;
 
+                            bool stairVoidBoundary = (t == "STAIR_VOID") != (nt == "STAIR_VOID");
+                            bool stairArrival = (t == "STAIR_VOID" && nt == "STAIR_TOP") || (t == "STAIR_TOP" && nt == "STAIR_VOID");
+                            bool stairTopRunEdge = floorStairTopRunEdges != null && floorStairTopRunEdges.Contains((x, z, nx, nz));
+                            bool solidBoundary = (t == "SOLID") != (nt == "SOLID");
+                            bool diffRoom = !string.IsNullOrEmpty(rid) && !string.IsNullOrEmpty(nrid) && rid != nrid;
+                            if (stairArrival || stairTopRunEdge) continue;
+
                             if (opKind == "RAILING")
                             {
                                 GameObject rail = SpawnModule($"{ModRoot}/Mod_Railing_2m.fbx", $"Railing_{x}_{z}_{dr}", floorNode.transform, edgeLocal, edgeRot, mats, addCollider: true);
@@ -4473,13 +4480,6 @@ public static class WorldCompilerEditor
                                 moduleCount++;
                                 continue;
                             }
-
-                            bool stairVoidBoundary = (t == "STAIR_VOID") != (nt == "STAIR_VOID");
-                            bool stairArrival = (t == "STAIR_VOID" && nt == "STAIR_TOP") || (t == "STAIR_TOP" && nt == "STAIR_VOID");
-                            bool stairTopRunEdge = floorStairTopRunEdges != null && floorStairTopRunEdges.Contains((x, z, nx, nz));
-                            bool solidBoundary = (t == "SOLID") != (nt == "SOLID");
-                            bool diffRoom = !string.IsNullOrEmpty(rid) && !string.IsNullOrEmpty(nrid) && rid != nrid;
-                            if (stairArrival || stairTopRunEdge) continue;
 
                             if (diffRoom || stairVoidBoundary || solidBoundary)
                             {
@@ -8983,7 +8983,7 @@ public static class WorldCompilerEditor
             if (tx < 8f || tx > worldSize - 8f || tz < 8f || tz > worldSize - 8f) return false;
             if (!IsClearOfSpecialZones(tx, tz, 2.5f)) return false;
             if (!IsClearOfDriveways(tx, tz, 2.2f)) return false;
-            if (!IsClearOfWalkways(tx, tz, 1.6f)) return false;
+            if (!IsClearOfWalkways(tx, tz, 2.85f)) return false;
             if (!IsClearOfPavedZones(tx, tz, 1.5f)) return false;
             if (MinDistToAnyRoadEdge(tx, tz, out _) < 2.8f) return false;
             Vector2 treeCheckPt = new Vector2(tx, tz);
@@ -22743,6 +22743,13 @@ public static class WorldCompilerEditor
                             string opp = dr == "E" ? "W" : "S";
                             if (opKind == null && openings.TryGetValue((nx, nz, opp), out string opB)) opKind = opB;
 
+                            bool stairVoidBoundary = (t == "STAIR_VOID") != (nt == "STAIR_VOID");
+                            bool stairArrival = (t == "STAIR_VOID" && nt == "STAIR_TOP") || (t == "STAIR_TOP" && nt == "STAIR_VOID");
+                            bool stairTopRunEdge = floorStairTopRunEdges != null && floorStairTopRunEdges.Contains((x, z, nx, nz));
+                            bool solidBoundary = (t == "SOLID") != (nt == "SOLID");
+                            bool diffRoom = !string.IsNullOrEmpty(rid) && !string.IsNullOrEmpty(nrid) && rid != nrid;
+                            if (stairArrival || stairTopRunEdge) continue;
+
                             if (opKind == "RAILING")
                             {
                                 GameObject rail = SpawnModule($"{ModRoot}/Mod_Railing_2m.fbx", $"Railing_{x}_{z}_{dr}", floorNode.transform, edgeLocal, edgeRot, mats, addCollider: true);
@@ -22751,13 +22758,6 @@ public static class WorldCompilerEditor
                                 moduleCount++;
                                 continue;
                             }
-
-                            bool stairVoidBoundary = (t == "STAIR_VOID") != (nt == "STAIR_VOID");
-                            bool stairArrival = (t == "STAIR_VOID" && nt == "STAIR_TOP") || (t == "STAIR_TOP" && nt == "STAIR_VOID");
-                            bool stairTopRunEdge = floorStairTopRunEdges != null && floorStairTopRunEdges.Contains((x, z, nx, nz));
-                            bool solidBoundary = (t == "SOLID") != (nt == "SOLID");
-                            bool diffRoom = !string.IsNullOrEmpty(rid) && !string.IsNullOrEmpty(nrid) && rid != nrid;
-                            if (stairArrival || stairTopRunEdge) continue;
 
                             if ((diffRoom || stairVoidBoundary || solidBoundary) && opKind == "D_INT")
                             {

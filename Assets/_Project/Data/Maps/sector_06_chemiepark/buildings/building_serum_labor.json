@@ -482,13 +482,6 @@
           "label": "Analytik->Flur"
         },
         {
-          "x": 4,
-          "z": 5,
-          "dir": "W",
-          "kind": "D_INT",
-          "label": "Flur->Serum-Labor"
-        },
-        {
           "x": 2,
           "z": 4,
           "dir": "S",
@@ -1110,13 +1103,6 @@
           "x": 8,
           "z": 9,
           "dir": "E",
-          "kind": "RAILING",
-          "label": "Galerie-Geländer"
-        },
-        {
-          "x": 12,
-          "z": 9,
-          "dir": "W",
           "kind": "RAILING",
           "label": "Galerie-Geländer"
         },
