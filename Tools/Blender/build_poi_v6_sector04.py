@@ -148,6 +148,104 @@ def _sign(
     )
 
 
+def _sign_in_bucket(
+    b: PoiV6Builder,
+    bucket: str,
+    cx: float,
+    cy: float,
+    cz: float,
+    width: float,
+    height: float,
+    depth: float,
+    face_dir: str,
+    slot_idx: int,
+    frame_mat: Optional[str] = None,
+    back_mat: str = M_METAL_DARK,
+) -> None:
+    """Manifold S04 signage plaque routed into a dedicated submesh bucket (keeps ground OBB clean)."""
+    right, up, out_n = _face_dir_basis(face_dir)
+    yaw = _face_dir_yaw(face_dir)
+    b_mat = back_mat or frame_mat or M_METAL_DARK
+
+    back_c = Vector((cx, cy, cz)) - out_n * (depth * 0.5)
+    b.add_box_unity(
+        bucket, back_c.x, back_c.y, back_c.z,
+        width, height, depth, b_mat, rot_y_deg=yaw, bevel=0.008, vc_mode="detail",
+    )
+
+    if frame_mat:
+        ft = 0.045
+        fd = depth + 0.025
+        fc = Vector((cx, cy, cz)) - out_n * (depth * 0.45)
+        for sgn in (-1.0, 1.0):
+            hp = fc + up * (sgn * (height * 0.5 + ft * 0.35))
+            b.add_box_unity(bucket, hp.x, hp.y, hp.z, width + ft * 1.4, ft, fd, frame_mat, rot_y_deg=yaw, vc_mode="trim")
+            vp = fc + right * (sgn * (width * 0.5 + ft * 0.35))
+            b.add_box_unity(bucket, vp.x, vp.y, vp.z, ft, height + ft * 1.4, fd, frame_mat, rot_y_deg=yaw, vc_mode="trim")
+
+    slab_d = 0.028
+    c_front = Vector((cx, cy, cz)) + out_n * (slab_d + 0.004)
+    c_back = Vector((cx, cy, cz)) + out_n * 0.004
+    hw, hh = width * 0.5, height * 0.5
+    u0, v0, u1, v1 = sign_atlas_uv_rect(slot_idx)
+
+    bkt = b._bucket(bucket)
+    m_sign = bkt.mat_index(M_SIGN)
+    m_back = bkt.mat_index(b_mat)
+
+    f_pts = [
+        c_front - right * hw - up * hh,
+        c_front + right * hw - up * hh,
+        c_front + right * hw + up * hh,
+        c_front - right * hw + up * hh,
+    ]
+    b_pts = [
+        c_back - right * hw - up * hh,
+        c_back + right * hw - up * hh,
+        c_back + right * hw + up * hh,
+        c_back - right * hw + up * hh,
+    ]
+    vf = [bkt.bm.verts.new(u2b(p.x, p.y, p.z)) for p in f_pts]
+    vb = [bkt.bm.verts.new(u2b(p.x, p.y, p.z)) for p in b_pts]
+    slab_center_b = u2b(*((c_front + c_back) * 0.5))
+
+    def _make_oriented_face(verts_seq, mat_idx, uv_seq, col_rgba):
+        seq = list(verts_seq)
+        uvs_s = list(uv_seq) if uv_seq is not None else None
+        try:
+            nf = bkt.bm.faces.new(seq)
+        except ValueError:
+            return
+        nf.normal_update()
+        fc_b = nf.calc_center_median()
+        if nf.normal.dot(fc_b - slab_center_b) < 0.0:
+            bkt.bm.faces.remove(nf)
+            seq.reverse()
+            if uvs_s is not None:
+                uvs_s.reverse()
+            try:
+                nf = bkt.bm.faces.new(seq)
+            except ValueError:
+                return
+            nf.normal_update()
+        nf.material_index = mat_idx
+        for idx_l, l in enumerate(nf.loops):
+            l[bkt.uv_layer].uv = uvs_s[idx_l] if uvs_s is not None else (0.0, 0.0)
+            l[bkt.col_layer] = col_rgba
+
+    sign_vc = (0.98, 0.98, 0.96, 1.0)
+    back_vc = (0.84, 0.84, 0.84, 1.0)
+    _make_oriented_face([vf[0], vf[1], vf[2], vf[3]], m_sign, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], sign_vc)
+    for side_verts in (
+        [vb[0], vb[3], vb[2], vb[1]],
+        [vb[0], vf[0], vf[3], vb[3]],
+        [vb[1], vb[2], vf[2], vf[1]],
+        [vb[0], vb[1], vf[1], vf[0]],
+        [vb[3], vf[3], vf[2], vb[2]],
+    ):
+        _make_oriented_face(side_verts, m_back, None, back_vc)
+
+
 def _hazard_band(
     b: PoiV6Builder,
     cx: float,
@@ -471,52 +569,70 @@ def build_klinik_nordfluegel() -> str:
     b.add_entrance_canopy(-2.0, -7.0, width=7.2, depth=2.6, y_mount=3.45, face_dir="S", deck_mat=M_GLASS, trim_mat=M_FRAME_ANO, steel_mat=M_STEEL_TRUSS, posts=True)
 
     # ------------------------------------------------------------------
-    # REAL GLAZED STEEL-ALU SKYBRIDGE (F1 level y=4.0..7.5m, cantilevered
-    # 13.0m Southward from recessed wing z=-7.0 -> z=-20.0 toward Hauptbau!)
-    # Dedicated V6_Detail_Skybridge_NoCol / V6_Glass_Skybridge_NoCol submeshes
-    # (underside >= 4.0m!) so CatA6 & OBB footprint audits see the real span.
+    # CONTINUOUS GLAZED STEEL-ALU SKYBRIDGE (F1 level y=4.00..7.72m)
+    # Spans 44.88m from Nordfluegel recessed south wall (outer skin -7.18,
+    # embedded to -7.06) continuously to Hauptbau north wall (outer skin
+    # -51.82, embedded to -51.94) directly across r_klinik_innenweg (z=-32.0).
+    # Elevated bridge body uses V6_Detail_Skybridge_NoCol / V6_Glass_Skybridge_NoCol
+    # (underside strictly >= 4.00m); grounded support piers use dedicated
+    # V6_Detail_SkybridgePiers_NoCol so OBB exclusion & CatA6 Pier-guard align.
     # ------------------------------------------------------------------
     sb_cx, sb_w = 0.0, 4.6
-    sb_z0, sb_z1 = -20.0, -6.95
+    sb_z0, sb_z1 = -51.94, -7.06
     sb_len = sb_z1 - sb_z0
     sb_cz = 0.5 * (sb_z0 + sb_z1)
-    # Structural deck slab + soffit cladding (y=4.00 .. 4.38)
-    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 4.19, sb_cz, sb_w + 0.44, 0.38, sb_len, M_ALU_DARK, bevel=0.03, vc_mode="trim")
-    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 4.39, sb_cz, sb_w - 0.16, 0.04, sb_len - 0.2, M_LINO_LIGHT)
-    # Roof cap slab (y=7.22 .. 7.56)
-    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 7.39, sb_cz, sb_w + 0.52, 0.34, sb_len + 0.20, M_ALU, bevel=0.03, vc_mode="trim")
+    # Structural deck slab + soffit cladding (y=4.02..4.38; collars wrap down to 4.00)
+    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 4.20, sb_cz, sb_w + 0.44, 0.36, sb_len, M_ALU_DARK, bevel=0.03, vc_mode="trim")
+    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 4.39, sb_cz, sb_w - 0.16, 0.04, sb_len - 0.20, M_LINO_LIGHT)
+    # Roof cap slab (y=7.22..7.56, exact span matching embedded ends)
+    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 7.39, sb_cz, sb_w + 0.52, 0.34, sb_len, M_ALU, bevel=0.03, vc_mode="trim")
     # Blue corporate accent fascia band running full length of Skybridge
     for sgn in (-1.0, 1.0):
-        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.26), 7.39, sb_cz, 0.08, 0.22, sb_len + 0.24, M_ACC_BLUE)
-        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.24), 4.19, sb_cz, 0.08, 0.22, sb_len + 0.04, M_ACC_BLUE)
-    # Full wraparound tinted panoramic glazing on East, West, and South end-curtain
+        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.26), 7.39, sb_cz, 0.08, 0.22, sb_len, M_ACC_BLUE)
+        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.24), 4.20, sb_cz, 0.08, 0.22, sb_len, M_ACC_BLUE)
+    # Continuous panoramic glazing (z=-51.45..-7.45) + Warren steel truss & vertical mullions (20 bays)
+    glass_z0, glass_z1 = -51.45, -7.45
+    glass_len = glass_z1 - glass_z0
+    glass_cz = 0.5 * (glass_z0 + glass_z1)
+    n_bays = 20
+    bay_l = glass_len / float(n_bays)
     for sgn in (-1.0, 1.0):
-        b.add_box_unity("V6_Glass_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5), 5.80, sb_cz, 0.05, 2.84, sb_len - 0.2, M_GLASS_TINT)
-        # Exposed steel Warren diagonal trusses + vertical mullions every 2.15m
-        n_bays = 6
-        bay_l = sb_len / float(n_bays)
+        b.add_box_unity("V6_Glass_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5), 5.80, glass_cz, 0.05, 2.84, glass_len, M_GLASS_TINT)
         for bi in range(n_bays + 1):
-            mz = sb_z0 + bi * bay_l
+            mz = glass_z0 + bi * bay_l
             b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.08), 5.80, mz, 0.14, 2.94, 0.14, M_FRAME_ANO)
             if bi < n_bays:
                 nz = mz + bay_l
                 p_lo = (sb_cx + sgn * (sb_w * 0.5 + 0.14), 4.38, mz if bi % 2 == 0 else nz)
                 p_hi = (sb_cx + sgn * (sb_w * 0.5 + 0.14), 7.22, nz if bi % 2 == 0 else mz)
                 b.add_beam_between_unity("V6_Detail_Skybridge_NoCol", p_lo, p_hi, 0.10, 0.10, M_STEEL_TRUSS)
-    # South glass end-wall curtain + mullions
-    b.add_box_unity("V6_Glass_Skybridge_NoCol", sb_cx, 5.80, sb_z0 + 0.04, sb_w - 0.12, 2.84, 0.05, M_GLASS_TINT)
-    for mx in (-1.5, 0.0, 1.5):
-        b.add_box_unity("V6_Detail_Skybridge_NoCol", mx, 5.80, sb_z0 + 0.06, 0.12, 2.94, 0.14, M_FRAME_ANO)
-    # Interior ceiling LED light ribbon inside Skybridge
-    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 7.16, sb_cz, 0.28, 0.05, sb_len - 1.2, M_EMIT_COOL)
-    # Twin slender steel-concrete support piers near tip (z=-18.8 -> 10m north of road!)
-    for sgn in (-1.0, 1.0):
-        px = sb_cx + sgn * (sb_w * 0.5 - 0.15)
-        b.add_cyl_unity("V6_Detail_NoCol", px, 2.00, -18.8, 0.22, 4.00, M_WASH_DARK, segs=12)
-        b.add_box_unity("V6_Detail_NoCol", px, 0.18, -18.8, 0.72, 0.36, 0.72, M_PLINTH, bevel=0.02)
-        # Diagonal V-strut bracing under skybridge soffit
-        b.add_beam_between_unity("V6_Detail_NoCol", (px, 2.85, -18.8), (px, 4.04, -15.6), 0.14, 0.16, M_STEEL_TRUSS)
-        b.add_cyl_unity("V6_Detail_NoCol", px, 0.45, -18.8, 0.26, 0.90, M_ACC_YELLOW, segs=12)
+    # Continuous interior ceiling LED light ribbon inside Skybridge
+    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 7.16, sb_cz, 0.28, 0.05, sb_len - 1.20, M_EMIT_COOL)
+    # Anodized facade connection collars at Nordfluegel (-7.50..-7.06) & Hauptbau (-51.94..-51.42)
+    collar_w = sb_w + 0.86
+    for col_z0, col_z1 in ((-7.50, -7.06), (-51.94, -51.42)):
+        col_cz = 0.5 * (col_z0 + col_z1)
+        col_sz = col_z1 - col_z0
+        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 4.09, col_cz, collar_w, 0.18, col_sz, M_FRAME_ANO, bevel=0.02, vc_mode="trim")
+        b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 7.64, col_cz, collar_w, 0.16, col_sz, M_FRAME_ANO, bevel=0.02, vc_mode="trim")
+        for sgn in (-1.0, 1.0):
+            b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx + sgn * (sb_w * 0.5 + 0.34), 5.87, col_cz, 0.18, 3.38, col_sz, M_FRAME_ANO, bevel=0.02, vc_mode="trim")
+    # Closed end-bulkhead (End-Schott) at Hauptbau collar masking concrete fin at x=-1.0, z=-51.92..-51.64 (0.04m clear)
+    b.add_box_unity("V6_Detail_Skybridge_NoCol", sb_cx, 5.79, -51.56, sb_w + 0.36, 3.50, 0.08, M_ALU_DARK, bevel=0.01, vc_mode="trim")
+    # Twin side ST. ELISABETH bridge signs centered above r_klinik_innenweg (z=-32.0) in Skybridge bucket
+    _sign_in_bucket(b, "V6_Detail_Skybridge_NoCol", -(sb_w * 0.5 + 0.34), 7.62, -32.0, width=5.2, height=0.92, depth=0.12, face_dir="W", slot_idx=0, frame_mat=M_ACC_BLUE)
+    _sign_in_bucket(b, "V6_Detail_Skybridge_NoCol", +(sb_w * 0.5 + 0.34), 7.62, -32.0, width=5.2, height=0.92, depth=0.12, face_dir="E", slot_idx=0, frame_mat=M_ACC_BLUE)
+    # Two grounded steel-concrete support pier pairs straddling r_klinik_innenweg (road z=-34.6..-29.4)
+    for pz in (-21.0, -41.0):
+        b.add_box_unity("V6_Detail_SkybridgePiers_NoCol", sb_cx, 3.93, pz, sb_w + 0.30, 0.18, 0.36, M_STEEL_TRUSS, bevel=0.015)
+        for sgn in (-1.0, 1.0):
+            px = sb_cx + sgn * (sb_w * 0.5 - 0.15)
+            b.add_box_unity("V6_Detail_SkybridgePiers_NoCol", px, -0.42, pz, 0.78, 1.56, 0.78, M_PLINTH, bevel=0.02)
+            b.add_cyl_unity("V6_Detail_SkybridgePiers_NoCol", px, 0.70, pz, 0.26, 0.68, M_ACC_YELLOW, segs=12)
+            b.add_cyl_unity("V6_Detail_SkybridgePiers_NoCol", px, 1.01, pz, 0.275, 0.10, M_METAL_DARK, segs=12)
+            b.add_cyl_unity("V6_Detail_SkybridgePiers_NoCol", px, 2.19, pz, 0.22, 3.66, M_WASH_DARK, segs=12)
+            b.add_beam_between_unity("V6_Detail_SkybridgePiers_NoCol", (px, 2.75, pz), (px, 4.04, pz + 2.8), 0.14, 0.16, M_STEEL_TRUSS)
+            b.add_beam_between_unity("V6_Detail_SkybridgePiers_NoCol", (px, 2.75, pz), (px, 4.04, pz - 2.8), 0.14, 0.16, M_STEEL_TRUSS)
 
     # Rooftop OP-Technik HEPA Penthouse + stainless exhaust ducts
     b.add_box_unity("V6_HeroSolid_Col", 0.0, 13.55, 2.8, 10.6, 3.0, 6.2, M_ALU_LIGHT, bevel=0.04, vc_mode="ext_wall")
@@ -527,7 +643,6 @@ def build_klinik_nordfluegel() -> str:
         b.add_chimney_stack(sx_e, 5.2, 15.16, height=2.4, radius=0.22, mat_name=M_METAL_ZINC, cap_mat=M_METAL_DARK)
 
     # Signs & 3D Red Cross
-    _sign(b, 0.0, 7.62, -20.28, width=4.6, height=0.88, depth=0.12, face_dir="S", slot_idx=0, frame_mat=M_ACC_BLUE)
     _sign(b, 0.0, 9.65, 9.34, width=6.4, height=1.22, depth=0.14, face_dir="N", slot_idx=0, frame_mat=M_ACC_BLUE)
     _sign(b, -15.34, 9.65, 0.0, width=5.6, height=1.08, depth=0.14, face_dir="W", slot_idx=0, frame_mat=M_ACC_BLUE)
     b.add_red_cross_3d(-10.0, 10.10, -9.32, size=1.35, depth=0.18, face_dir="S", mat_name=M_EMIT_RED, backing_mat=M_FRAME_WHITE)
