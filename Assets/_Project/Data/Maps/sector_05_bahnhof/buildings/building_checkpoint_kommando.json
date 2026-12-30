@@ -1027,7 +1027,7 @@
       "asset": "Assets/_Project/Art/Models/Environment/POI_V6/S05/POI_V6_Prop_S05_MilitaryOpsTable.fbx",
       "room": "command_post",
       "x": 8.0,
-      "z": 1.6,
+      "z": 1.05,
       "floor": 0,
       "rotY": 0,
       "collider": true,

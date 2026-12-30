@@ -23305,6 +23305,12 @@ public static class WorldCompilerEditor
                                     swingTag = "SkybridgeOut";
                                 }
                             }
+                            else if (opKind == "D_EXT" && floorStairCells != null && floorStairCells.Contains((x, z)))
+                            {
+                                // DIN stairwell fire-exit door opens outward so inward leaf never clips adjacent stair ramp (BUG-022).
+                                swingIntoPlusZ = false;
+                                swingTag = "ExtOut";
+                            }
 
                             TrySpawnPoiDoorEdge(x, z, dr, edgeLocal, edgeRot, isExterior: true, opKind, opDict, swingIntoPlusZ, swingTag, isSkybridgeOut);
                         }

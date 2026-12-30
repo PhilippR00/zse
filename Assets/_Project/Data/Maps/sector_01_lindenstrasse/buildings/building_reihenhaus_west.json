@@ -223,7 +223,7 @@
           "dir": "W",
           "kind": "D_EXT",
           "label": "Laden-/Haustür",
-          "doorStyle": "historic_portal_double"
+          "doorStyle": "historic_single_glass"
         },
         {
           "x": 6,

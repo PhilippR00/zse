@@ -5015,7 +5015,7 @@ namespace ZSE.Tests.EditMode
                 foreach (Transform tf in bld.GetComponentsInChildren<Transform>(true))
                 {
                     if ((tf.name.StartsWith("DoorLeaf_F0_", StringComparison.Ordinal) || tf.name.StartsWith("PoiDoor_F0_", StringComparison.Ordinal)) &&
-                        tf.name.EndsWith("_ExtIn", StringComparison.Ordinal))
+                        (tf.name.EndsWith("_ExtIn", StringComparison.Ordinal) || tf.name.EndsWith("_ExtOut", StringComparison.Ordinal)))
                     {
                         extDoorPositions.Add(new Vector2(tf.position.x, tf.position.z));
                         if (tf.name.StartsWith("PoiDoor_", StringComparison.Ordinal) && tf.name.Contains("_2Cell_"))
