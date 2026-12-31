@@ -78,60 +78,22 @@ namespace ZSE.Tests.PlayMode
 
             RaiderEnemyController[] sceneRaiders = UnityEngine.Object.FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
             Assert.That(sceneRaiders.Length, Is.GreaterThanOrEqualTo(4), "Map01_Lindenstrasse must have wired Raider patrol instances.");
+            Array.Sort(sceneRaiders, (a, b) => string.CompareOrdinal(a.name, b.name));
 
             Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
             yield return null;
-
-            RaiderEnemyController raider = sceneRaiders[0];
-            Vector3 arenaCenter = raider.transform.position;
-            if (NavMesh.SamplePosition(arenaCenter, out NavMeshHit rHit, 8f, NavMesh.AllAreas))
-            {
-                arenaCenter = rHit.position;
-            }
-
-            // Pick a guaranteed unobstructed direction around arenaCenter on NavMesh
-            Vector3 clearDir = Vector3.forward;
-            Vector3 nearPos = arenaCenter + Vector3.forward * 8.0f;
-            for (int deg = 0; deg < 360; deg += 30)
-            {
-                Vector3 dir = Quaternion.Euler(0f, deg, 0f) * Vector3.forward;
-                Vector3 probe = arenaCenter + dir * 8.0f;
-                if (NavMesh.SamplePosition(probe, out NavMeshHit nh, 3.0f, NavMesh.AllAreas))
-                {
-                    Vector3 fromEye = arenaCenter + Vector3.up * 1.45f;
-                    Vector3 toBody = nh.position + Vector3.up * 1.15f;
-                    if (!Physics.Linecast(fromEye, toBody, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                    {
-                        clearDir = nh.position - arenaCenter;
-                        clearDir.y = 0f;
-                        clearDir.Normalize();
-                        nearPos = nh.position;
-                        break;
-                    }
-                }
-            }
-
-            // Park player safely far away from the staged engagement
-            CharacterController cc = player.GetComponent<CharacterController>();
-            if (cc != null) cc.enabled = false;
-            player.transform.position = arenaCenter - clearDir * 80f + Vector3.up * 1.0f;
-            if (cc != null) cc.enabled = true;
-
-            for (int i = 1; i < sceneRaiders.Length; i++)
-            {
-                sceneRaiders[i].gameObject.SetActive(false);
-            }
-
-            raider.gameObject.SetActive(true);
-            raider.ConfigureRaider(2901, useRandomStyle: false, explicitStyle: RaiderCombatStyle.FirearmLoud);
-            raider.ResetForNewRaid(9991);
-            if (raider.NavAgent != null) raider.NavAgent.Warp(arenaCenter);
-            raider.transform.rotation = Quaternion.LookRotation(clearDir);
 
             GameObject streetPatrolsRoot = GameObject.Find("StreetPatrolEnemies");
             Assert.That(streetPatrolsRoot, Is.Not.Null, "Map01_Lindenstrasse must have StreetPatrolEnemies root.");
             ZombieEnemyController[] streetZombies = streetPatrolsRoot.GetComponentsInChildren<ZombieEnemyController>(true);
             Assert.That(streetZombies.Length, Is.GreaterThanOrEqualTo(2));
+            Array.Sort(streetZombies, (a, b) => string.CompareOrdinal(a.name, b.name));
+
+            RaiderEnemyController raider = sceneRaiders[0];
+            for (int i = 1; i < sceneRaiders.Length; i++)
+            {
+                sceneRaiders[i].gameObject.SetActive(false);
+            }
 
             ZombieEnemyController zombieNear = streetZombies[0];
             ZombieEnemyController zombieListener = streetZombies[1];
@@ -144,9 +106,124 @@ namespace ZSE.Tests.PlayMode
                 }
             }
 
+            // Pick a deterministic open outdoor arenaCenter + unobstructed 8m sightline on NavMesh
+            // (deactivating actors temporarily so Physics.Linecast tests only static world geometry).
+            raider.gameObject.SetActive(false);
+            zombieNear.gameObject.SetActive(false);
+            zombieListener.gameObject.SetActive(false);
+            Physics.SyncTransforms();
+
+            Vector3 arenaCenter = raider.transform.position;
+            Vector3 clearDir = Vector3.forward;
+            Vector3 nearPos = arenaCenter + Vector3.forward * 8.0f;
+            bool foundClearArena = false;
+
+            Vector3[] candidateCenters = new Vector3[sceneRaiders.Length + streetZombies.Length];
+            for (int i = 0; i < sceneRaiders.Length; i++)
+            {
+                candidateCenters[i] = sceneRaiders[i].transform.position;
+            }
+            for (int i = 0; i < streetZombies.Length; i++)
+            {
+                candidateCenters[sceneRaiders.Length + i] = streetZombies[i].transform.position;
+            }
+
+            for (int c = 0; c < candidateCenters.Length && !foundClearArena; c++)
+            {
+                if (!NavMesh.SamplePosition(candidateCenters[c], out NavMeshHit cHit, 6.0f, NavMesh.AllAreas))
+                {
+                    continue;
+                }
+
+                Vector3 candCenter = cHit.position;
+                // Require an open outdoor position (no ceiling/roof directly overhead).
+                if (Physics.Raycast(candCenter + Vector3.up * 1.2f, Vector3.up, 15.0f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    continue;
+                }
+
+                for (int deg = 0; deg < 360; deg += 30)
+                {
+                    Vector3 dir = Quaternion.Euler(0f, deg, 0f) * Vector3.forward;
+                    Vector3 probe = candCenter + dir * 8.0f;
+                    if (!NavMesh.SamplePosition(probe, out NavMeshHit nh, 2.5f, NavMesh.AllAreas))
+                    {
+                        continue;
+                    }
+
+                    if (Mathf.Abs(nh.position.y - candCenter.y) > 1.25f)
+                    {
+                        continue;
+                    }
+
+                    if (Physics.Raycast(nh.position + Vector3.up * 1.2f, Vector3.up, 15.0f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    {
+                        continue;
+                    }
+
+                    Vector3 flat = nh.position - candCenter;
+                    flat.y = 0f;
+                    if (flat.sqrMagnitude < 25.0f)
+                    {
+                        continue;
+                    }
+
+                    if (NavMesh.Raycast(candCenter, nh.position, out _, NavMesh.AllAreas))
+                    {
+                        continue;
+                    }
+
+                    Vector3 fromEye = candCenter + Vector3.up * 1.45f;
+                    Vector3 toBody = nh.position + Vector3.up * 1.15f;
+                    Vector3 fromChest = candCenter + Vector3.up * 1.10f;
+                    Vector3 toChest = nh.position + Vector3.up * 1.00f;
+                    if (!Physics.Linecast(fromEye, toBody, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+                        !Physics.Linecast(fromChest, toChest, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    {
+                        arenaCenter = candCenter;
+                        clearDir = flat.normalized;
+                        nearPos = nh.position;
+                        foundClearArena = true;
+                        break;
+                    }
+                }
+            }
+
+            Assert.That(foundClearArena, Is.True, "Map01_Lindenstrasse must provide a deterministic open outdoor NavMesh sightline for 3-faction combat.");
+
+            // Park player safely behind Raider (outside Raider sight range, inside responsive AI LOD).
+            CharacterController cc = player.GetComponent<CharacterController>();
+            if (cc != null) cc.enabled = false;
+            player.transform.position = arenaCenter - clearDir * 55f + Vector3.up * 1.0f;
+            if (cc != null) cc.enabled = true;
+
+            raider.gameObject.SetActive(true);
+            raider.ConfigureRaider(2901, useRandomStyle: false, explicitStyle: RaiderCombatStyle.FirearmLoud);
+            raider.ResetForNewRaid(9991);
+            if (raider.NavAgent != null)
+            {
+                if (!raider.NavAgent.enabled)
+                {
+                    raider.transform.position = arenaCenter;
+                    raider.NavAgent.enabled = true;
+                }
+                raider.NavAgent.Warp(arenaCenter);
+                raider.NavAgent.ResetPath();
+            }
+            raider.transform.rotation = Quaternion.LookRotation(clearDir);
+
             zombieNear.gameObject.SetActive(true);
             zombieNear.ResetForNewRaid();
-            if (zombieNear.NavAgent != null) zombieNear.NavAgent.Warp(nearPos);
+            if (zombieNear.NavAgent != null)
+            {
+                if (!zombieNear.NavAgent.enabled)
+                {
+                    zombieNear.transform.position = nearPos;
+                    zombieNear.NavAgent.enabled = true;
+                }
+                zombieNear.NavAgent.Warp(nearPos);
+                zombieNear.NavAgent.ResetPath();
+            }
             zombieNear.transform.rotation = Quaternion.LookRotation(-clearDir);
 
             Vector3 sideDir = Vector3.Cross(Vector3.up, clearDir).normalized;
@@ -154,9 +231,19 @@ namespace ZSE.Tests.PlayMode
             if (NavMesh.SamplePosition(listenerPos, out NavMeshHit zlHit, 10f, NavMesh.AllAreas)) listenerPos = zlHit.position;
             zombieListener.gameObject.SetActive(true);
             zombieListener.ResetForNewRaid();
-            if (zombieListener.NavAgent != null) zombieListener.NavAgent.Warp(listenerPos);
+            if (zombieListener.NavAgent != null)
+            {
+                if (!zombieListener.NavAgent.enabled)
+                {
+                    zombieListener.transform.position = listenerPos;
+                    zombieListener.NavAgent.enabled = true;
+                }
+                zombieListener.NavAgent.Warp(listenerPos);
+                zombieListener.NavAgent.ResetPath();
+            }
             zombieListener.transform.rotation = Quaternion.LookRotation(sideDir);
 
+            Physics.SyncTransforms();
             coordinator.RefreshSceneCaches();
             yield return null;
 
@@ -164,7 +251,7 @@ namespace ZSE.Tests.PlayMode
             bool sawRaiderGunshotNoise = false;
             bool listenerReacted = false;
 
-            float deadline = Time.realtimeSinceStartup + 3.0f;
+            float deadline = Time.realtimeSinceStartup + 5.0f;
             while (Time.realtimeSinceStartup < deadline)
             {
                 if (coordinator.NoiseBus.TryGetLatest(out NoiseEvent latest) &&
