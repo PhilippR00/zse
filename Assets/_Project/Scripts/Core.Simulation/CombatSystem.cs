@@ -977,7 +977,14 @@ namespace ZSE.Core.Simulation
                 {
                     int bpTotal = _boundLoadout.BackpackGrid.GetCount(_firearmStats.AmmoItemId);
                     int otherMag = GetOtherFirearmMagAmmo(firearmViewIdx, _firearmStats.AmmoItemId);
-                    AmmoInReserve = Math.Max(0, bpTotal - AmmoInMagazine - otherMag);
+                    int maxAllowedMag = Math.Max(0, bpTotal - otherMag);
+                    if (AmmoInMagazine > maxAllowedMag)
+                    {
+                        AmmoInMagazine = maxAllowedMag;
+                        fSlot.AmmoInMagazine = maxAllowedMag;
+                    }
+
+                    AmmoInReserve = Math.Max(0, maxAllowedMag - AmmoInMagazine);
                 }
             }
             else
@@ -1178,7 +1185,7 @@ namespace ZSE.Core.Simulation
             }
 
             RebuildEffectiveWeaponStats();
-            LoadActiveSlotIntoView(recomputeReserveFromLoadout: false);
+            LoadActiveSlotIntoView(recomputeReserveFromLoadout: true);
         }
 
         /// <summary>
@@ -2237,16 +2244,107 @@ namespace ZSE.Core.Simulation
             }
         }
 
+        public void CancelActiveReload()
+        {
+            CancelReload();
+        }
+
         public void SetReserveAmmo(int reserve)
         {
             AmmoInReserve = Math.Max(0, reserve);
-            if (IsReloading && AmmoInReserve <= 0)
+            if (IsReloading && AmmoInReserve <= 0 && ActiveShotgunReloadPhase != ShotgunReloadPhase.EndPump)
             {
                 CancelReload();
             }
             else if (IsReloading && IsShotgunShellReload)
             {
                 RecomputeShotgunReloadRemaining();
+            }
+        }
+
+        /// <summary>
+        /// Reconciles BOTH firearm slots' magazines and active reserve against BackpackGrid counts
+        /// so moving/dropping/splitting ammo for an inactive firearm can never leave phantom rounds in its magazine.
+        /// </summary>
+        public void ReconcileAllSlotsAmmoWithBackpack(ActiveRaidLoadout loadout, string filterAmmoItemId = null)
+        {
+            if (loadout == null)
+            {
+                return;
+            }
+
+            SaveActiveSlotState();
+            _boundLoadout = loadout;
+
+            int viewIdx = GetFirearmViewSlotIndex();
+            bool hasFilter = !string.IsNullOrWhiteSpace(filterAmmoItemId);
+            string normalizedFilter = hasFilter ? filterAmmoItemId.Trim() : string.Empty;
+
+            void ClampCaliber(string caliberId)
+            {
+                if (string.IsNullOrWhiteSpace(caliberId))
+                {
+                    return;
+                }
+
+                if (hasFilter && !string.Equals(caliberId, normalizedFilter, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                int bpTotal = Math.Max(0, loadout.BackpackGrid.GetCount(caliberId));
+                bool s0Match = _slot0.HasWeapon && _slot0.IsFirearm && string.Equals(_slot0.EffectiveStats.AmmoItemId, caliberId, StringComparison.Ordinal);
+                bool s1Match = _slot1.HasWeapon && _slot1.IsFirearm && string.Equals(_slot1.EffectiveStats.AmmoItemId, caliberId, StringComparison.Ordinal);
+
+                // Prioritize active slot first, then the other slot, so sum of loaded mags never exceeds bpTotal.
+                int remaining = bpTotal;
+                if (viewIdx == 1)
+                {
+                    if (s1Match)
+                    {
+                        _slot1.AmmoInMagazine = Math.Clamp(_slot1.AmmoInMagazine, 0, remaining);
+                        remaining = Math.Max(0, remaining - _slot1.AmmoInMagazine);
+                    }
+
+                    if (s0Match)
+                    {
+                        _slot0.AmmoInMagazine = Math.Clamp(_slot0.AmmoInMagazine, 0, remaining);
+                    }
+                }
+                else
+                {
+                    if (s0Match)
+                    {
+                        _slot0.AmmoInMagazine = Math.Clamp(_slot0.AmmoInMagazine, 0, remaining);
+                        remaining = Math.Max(0, remaining - _slot0.AmmoInMagazine);
+                    }
+
+                    if (s1Match)
+                    {
+                        _slot1.AmmoInMagazine = Math.Clamp(_slot1.AmmoInMagazine, 0, remaining);
+                    }
+                }
+            }
+
+            if (_slot0.HasWeapon && _slot0.IsFirearm)
+            {
+                ClampCaliber(_slot0.EffectiveStats.AmmoItemId);
+            }
+
+            if (_slot1.HasWeapon && _slot1.IsFirearm &&
+                (!_slot0.HasWeapon || !_slot0.IsFirearm || !string.Equals(_slot1.EffectiveStats.AmmoItemId, _slot0.EffectiveStats.AmmoItemId, StringComparison.Ordinal)))
+            {
+                ClampCaliber(_slot1.EffectiveStats.AmmoItemId);
+            }
+
+            if (viewIdx >= 0)
+            {
+                ref EquippedWeaponSlotRuntime activeSlot = ref (viewIdx == 0 ? ref _slot0 : ref _slot1);
+                AmmoInMagazine = activeSlot.AmmoInMagazine;
+                string activeCal = activeSlot.EffectiveStats.AmmoItemId;
+                int bpTotal = !string.IsNullOrWhiteSpace(activeCal) ? Math.Max(0, loadout.BackpackGrid.GetCount(activeCal)) : 0;
+                int otherMag = GetOtherFirearmMagAmmo(viewIdx, activeCal);
+                SetReserveAmmo(Math.Max(0, bpTotal - AmmoInMagazine - otherMag));
             }
         }
 

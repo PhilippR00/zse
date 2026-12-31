@@ -616,19 +616,20 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            if (BackpackGrid.TryRemoveByItemId(itemId, quantity))
+            if (GetTotalCount(itemId) < quantity)
             {
-                SyncLegacyMirrors();
-                return true;
+                return false;
             }
 
-            if (SecureGrid.TryRemoveByItemId(itemId, quantity))
+            int fromBackpack = BackpackGrid.RemoveUpToByItemId(itemId, quantity);
+            int remaining = quantity - fromBackpack;
+            if (remaining > 0)
             {
-                SyncLegacyMirrors();
-                return true;
+                SecureGrid.RemoveUpToByItemId(itemId, remaining);
             }
 
-            return false;
+            SyncLegacyMirrors();
+            return true;
         }
 
         public bool TryConsumeInstance(string instanceId, bool fromSecureContainer, int quantity = 1)

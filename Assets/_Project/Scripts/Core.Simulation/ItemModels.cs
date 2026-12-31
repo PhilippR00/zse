@@ -500,7 +500,7 @@ namespace ZSE.Core.Simulation
             WeaponCatalogConfig weaponCatalog = null)
         {
             float weight = BaseGearWeightKg;
-            WeaponCatalogConfig catalog = null;
+            WeaponCatalogConfig catalog = weaponCatalog;
 
             if (selection.HasExplicitDualSlots)
             {

@@ -245,12 +245,65 @@ namespace ZSE.Core.Simulation
             float minBound = margin;
             float maxBound = Math.Max(minBound + 1f, worldSizeMeters - margin);
 
-            double angle = NextUnitDouble() * Math.PI * 2.0;
-            float dist = Config.SpawnMinDistanceMeters +
-                         (float)(NextUnitDouble() * (Config.SpawnMaxDistanceMeters - Config.SpawnMinDistanceMeters));
+            float minDistSq = Config.SpawnMinDistanceMeters * Config.SpawnMinDistanceMeters;
+            float centerX = minBound;
+            float centerZ = minBound;
+            bool foundValidCenter = false;
+            float bestDistSq = -1f;
+            float bestX = centerX;
+            float bestZ = centerZ;
 
-            float centerX = Math.Clamp(playerPosition.X + (float)Math.Cos(angle) * dist, minBound, maxBound);
-            float centerZ = Math.Clamp(playerPosition.Z + (float)Math.Sin(angle) * dist, minBound, maxBound);
+            for (int attempt = 0; attempt < 16; attempt++)
+            {
+                double angle = NextUnitDouble() * Math.PI * 2.0;
+                float dist = Config.SpawnMinDistanceMeters +
+                             (float)(NextUnitDouble() * (Config.SpawnMaxDistanceMeters - Config.SpawnMinDistanceMeters));
+                float candX = Math.Clamp(playerPosition.X + (float)Math.Cos(angle) * dist, minBound, maxBound);
+                float candZ = Math.Clamp(playerPosition.Z + (float)Math.Sin(angle) * dist, minBound, maxBound);
+                float dx = candX - playerPosition.X;
+                float dz = candZ - playerPosition.Z;
+                float dSq = (dx * dx) + (dz * dz);
+                if (dSq > bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    bestX = candX;
+                    bestZ = candZ;
+                }
+
+                if (dSq >= minDistSq)
+                {
+                    centerX = candX;
+                    centerZ = candZ;
+                    foundValidCenter = true;
+                    break;
+                }
+            }
+
+            if (!foundValidCenter)
+            {
+                // Fallback: push directly toward map center so corner players never get a 0m spawn.
+                float mid = (minBound + maxBound) * 0.5f;
+                float toMidX = mid - playerPosition.X;
+                float toMidZ = mid - playerPosition.Z;
+                float len = (float)Math.Sqrt((toMidX * toMidX) + (toMidZ * toMidZ));
+                if (len > 1e-3f)
+                {
+                    float pushDist = Config.SpawnMinDistanceMeters;
+                    float candX = Math.Clamp(playerPosition.X + (toMidX / len) * pushDist, minBound, maxBound);
+                    float candZ = Math.Clamp(playerPosition.Z + (toMidZ / len) * pushDist, minBound, maxBound);
+                    float dx = candX - playerPosition.X;
+                    float dz = candZ - playerPosition.Z;
+                    if ((dx * dx) + (dz * dz) >= bestDistSq)
+                    {
+                        bestX = candX;
+                        bestZ = candZ;
+                    }
+                }
+
+                centerX = bestX;
+                centerZ = bestZ;
+            }
+
             var rally = new SimVector3(centerX, playerPosition.Y, centerZ);
 
             int count = Config.MinHordeSize == Config.MaxHordeSize

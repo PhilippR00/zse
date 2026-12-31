@@ -1074,17 +1074,44 @@ namespace ZSE.Core.Simulation
                     return false;
                 }
 
-                if (!TryRemoveFromStash(def.Id, quantity))
+                var removedMods = new List<WeaponAttachmentFlags>();
+                if (!TryRemoveFromStash(def.Id, quantity, out WeaponAttachmentFlags boundAtt, removedMods))
                 {
                     return false;
                 }
 
-                if (!dest.TryAutoAdd(def.Id, quantity, _config))
+                bool added;
+                if (removedMods.Count > 0)
                 {
-                    AddToStash(def.Id, quantity);
+                    int unmoddedCount = Math.Max(0, quantity - removedMods.Count);
+                    added = unmoddedCount <= 0 || dest.TryAutoAdd(def.Id, unmoddedCount, _config);
+                    for (int i = 0; added && i < removedMods.Count; i++)
+                    {
+                        added = dest.TryAutoAdd(def.Id, 1, _config, removedMods[i]);
+                    }
+                }
+                else
+                {
+                    added = dest.TryAutoAdd(def.Id, quantity, _config, quantity == 1 ? boundAtt : WeaponAttachmentFlags.None);
+                }
+
+                if (!added)
+                {
+                    if (removedMods.Count > 0)
+                    {
+                        int unmoddedCount = Math.Max(0, quantity - removedMods.Count);
+                        if (unmoddedCount > 0) AddToStash(def.Id, unmoddedCount);
+                        for (int i = 0; i < removedMods.Count; i++) AddToStash(def.Id, 1, removedMods[i]);
+                    }
+                    else
+                    {
+                        AddToStash(def.Id, quantity, quantity == 1 ? boundAtt : WeaponAttachmentFlags.None);
+                    }
+
                     return false;
                 }
 
+                ClearDepletedEquippedSlotsWithoutRefundingMods(def.Id);
                 return true;
             }
 
@@ -1099,17 +1126,19 @@ namespace ZSE.Core.Simulation
                     return false;
                 }
 
-                if (!TryRemoveFromStash(def.Id, quantity))
+                if (!TryRemoveFromStash(def.Id, quantity, out WeaponAttachmentFlags boundAtt))
                 {
                     return false;
                 }
 
-                if (!TryPlaceOrMergeIntoGrid(dest, def.Id, quantity, targetX.Value, targetY.Value, rot))
+                WeaponAttachmentFlags placedAtt = quantity == 1 ? boundAtt : WeaponAttachmentFlags.None;
+                if (!TryPlaceOrMergeIntoGrid(dest, def.Id, quantity, targetX.Value, targetY.Value, rot, placedAtt))
                 {
-                    AddToStash(def.Id, quantity);
+                    AddToStash(def.Id, quantity, placedAtt);
                     return false;
                 }
 
+                ClearDepletedEquippedSlotsWithoutRefundingMods(def.Id);
                 return true;
             }
 
@@ -1118,18 +1147,69 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            if (!TryRemoveFromStash(def.Id, quantity))
+            if (!TryRemoveFromStash(def.Id, quantity, out WeaponAttachmentFlags autoBoundAtt))
             {
                 return false;
             }
 
-            if (!dest.TryAutoAdd(def.Id, quantity, _config))
+            WeaponAttachmentFlags autoPlacedAtt = quantity == 1 ? autoBoundAtt : WeaponAttachmentFlags.None;
+            if (!dest.TryAutoAdd(def.Id, quantity, _config, autoPlacedAtt))
             {
-                AddToStash(def.Id, quantity);
+                AddToStash(def.Id, quantity, autoPlacedAtt);
                 return false;
             }
 
+            ClearDepletedEquippedSlotsWithoutRefundingMods(def.Id);
             return true;
+        }
+
+        private void ClearDepletedEquippedSlotsWithoutRefundingMods(string itemId)
+        {
+            if (string.IsNullOrWhiteSpace(itemId))
+            {
+                return;
+            }
+
+            string normalized = itemId.Trim();
+            bool s1Match = string.Equals(SelectedSlot1WeaponId, normalized, StringComparison.Ordinal);
+            bool s2Match = string.Equals(SelectedSlot2WeaponId, normalized, StringComparison.Ordinal);
+            if (!s1Match && !s2Match)
+            {
+                return;
+            }
+
+            int remaining = Stash.GetCount(normalized);
+            if (s1Match && s2Match)
+            {
+                if (remaining <= 0)
+                {
+                    ClearSelectedWeaponInSlot(0);
+                    ClearSelectedWeaponInSlot(1);
+                }
+                else if (remaining < 2)
+                {
+                    bool s1Missing = !string.IsNullOrEmpty(_selectedSlot1InstanceId) &&
+                                     FindExactWeaponPlacement(SelectedSlot1WeaponId, _selectedSlot1InstanceId) == null;
+                    if (s1Missing)
+                    {
+                        ClearSelectedWeaponInSlot(0);
+                    }
+                    else
+                    {
+                        ClearSelectedWeaponInSlot(1);
+                    }
+                }
+            }
+            else if (s1Match && remaining <= 0)
+            {
+                ClearSelectedWeaponInSlot(0);
+            }
+            else if (s2Match && remaining <= 0)
+            {
+                ClearSelectedWeaponInSlot(1);
+            }
+
+            SyncWeaponSlotInstanceIds();
         }
 
         /// <summary>
@@ -1182,6 +1262,7 @@ namespace ZSE.Core.Simulation
             }
 
             string itemId = src.ItemId;
+            int equippedSlotBeforePack = GetEquippedSlotIndexForStashInstance(stashInstanceId);
             if (!StashGrid.TryRemoveInstance(stashInstanceId, moveQty, out _))
             {
                 return false;
@@ -1198,6 +1279,13 @@ namespace ZSE.Core.Simulation
                 AddToStash(itemId, moveQty, boundAtt);
                 return false;
             }
+
+            if (equippedSlotBeforePack == 0 || equippedSlotBeforePack == 1)
+            {
+                // Mods travel with the packed weapon instance into Loadout; clear slot without refunding copies.
+                ClearSelectedWeaponInSlot(equippedSlotBeforePack);
+            }
+            ClearDepletedEquippedSlotsWithoutRefundingMods(itemId);
 
             return true;
         }
@@ -2160,6 +2248,15 @@ namespace ZSE.Core.Simulation
 
         public bool TryRemoveFromStash(string itemId, int quantity, out WeaponAttachmentFlags removedBoundAttachments)
         {
+            return TryRemoveFromStash(itemId, quantity, out removedBoundAttachments, removedPerUnitAttachments: null);
+        }
+
+        public bool TryRemoveFromStash(
+            string itemId,
+            int quantity,
+            out WeaponAttachmentFlags removedBoundAttachments,
+            List<WeaponAttachmentFlags> removedPerUnitAttachments)
+        {
             removedBoundAttachments = WeaponAttachmentFlags.None;
             ReconcileStashGridWithLegacyContainer();
             if (!Stash.TryRemove(itemId, quantity))
@@ -2167,7 +2264,7 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            StashGrid.RemoveUpToByItemId(itemId, quantity, out removedBoundAttachments);
+            StashGrid.RemoveUpToByItemId(itemId, quantity, out removedBoundAttachments, removedPerUnitAttachments);
             return true;
         }
 
@@ -2244,7 +2341,8 @@ namespace ZSE.Core.Simulation
         {
             if (amount > 0)
             {
-                Xp += amount;
+                long sum = (long)Xp + amount;
+                Xp = sum > int.MaxValue ? int.MaxValue : (int)sum;
             }
         }
 
@@ -2252,7 +2350,8 @@ namespace ZSE.Core.Simulation
         {
             if (amount > 0)
             {
-                Credits += amount;
+                long sum = (long)Credits + amount;
+                Credits = sum > int.MaxValue ? int.MaxValue : (int)sum;
             }
         }
 
@@ -2339,17 +2438,41 @@ namespace ZSE.Core.Simulation
                 for (int i = 0; i < stash.Count; i++)
                 {
                     ItemStack stack = stash[i];
-                    if (!string.IsNullOrWhiteSpace(stack.ItemId) && stack.Quantity > 0)
+                    if (!string.IsNullOrWhiteSpace(stack.ItemId) &&
+                        stack.Quantity > 0 &&
+                        _config.TryGetItem(stack.ItemId, out ItemDefinition stashDef))
                     {
-                        Stash.TryAdd(stack.ItemId, stack.Quantity);
+                        Stash.TryAdd(stashDef.Id, stack.Quantity);
                     }
                 }
             }
 
-            StashGrid.ImportPlacements(stashGridPlacements, Stash.ToSortedList(), _config);
+            List<GridPlacementSaveData> sanitizedStashPlacements = null;
+            if (stashGridPlacements != null && stashGridPlacements.Count > 0)
+            {
+                sanitizedStashPlacements = new List<GridPlacementSaveData>(stashGridPlacements.Count);
+                for (int i = 0; i < stashGridPlacements.Count; i++)
+                {
+                    GridPlacementSaveData entry = stashGridPlacements[i];
+                    if (!string.IsNullOrWhiteSpace(entry.ItemId) &&
+                        entry.Quantity > 0 &&
+                        _config.TryGetItem(entry.ItemId, out ItemDefinition entryDef))
+                    {
+                        sanitizedStashPlacements.Add(new GridPlacementSaveData(
+                            entryDef.Id,
+                            entry.Quantity,
+                            entry.X,
+                            entry.Y,
+                            entry.IsRotated,
+                            entry.Attachments & WeaponAttachmentFlags.AllAttachmentsMask));
+                    }
+                }
+            }
+
+            StashGrid.ImportPlacements(sanitizedStashPlacements, Stash.ToSortedList(), _config);
 
             // If saved placements existed and held items, ensure legacy Stash container matches them cleanly
-            if (stashGridPlacements != null && stashGridPlacements.Count > 0 && Stash.IsEmpty && !StashGrid.IsEmpty)
+            if (sanitizedStashPlacements != null && sanitizedStashPlacements.Count > 0 && Stash.IsEmpty && !StashGrid.IsEmpty)
             {
                 List<ItemStack> fromGrid = StashGrid.ToSortedAggregatedStacks();
                 for (int i = 0; i < fromGrid.Count; i++)
@@ -2545,7 +2668,28 @@ namespace ZSE.Core.Simulation
 
             if (record.LoadoutBackpackPlacements != null && record.LoadoutBackpackPlacements.Count > 0)
             {
-                LoadoutBackpackGrid.ImportPlacements(record.LoadoutBackpackPlacements, null, _config);
+                var sanitizedBp = new List<GridPlacementSaveData>(record.LoadoutBackpackPlacements.Count);
+                for (int i = 0; i < record.LoadoutBackpackPlacements.Count; i++)
+                {
+                    GridPlacementSaveData entry = record.LoadoutBackpackPlacements[i];
+                    if (!string.IsNullOrWhiteSpace(entry.ItemId) &&
+                        entry.Quantity > 0 &&
+                        _config.TryGetItem(entry.ItemId, out ItemDefinition entryDef))
+                    {
+                        sanitizedBp.Add(new GridPlacementSaveData(
+                            entryDef.Id,
+                            entry.Quantity,
+                            entry.X,
+                            entry.Y,
+                            entry.IsRotated,
+                            entry.Attachments & WeaponAttachmentFlags.AllAttachmentsMask));
+                    }
+                }
+
+                if (sanitizedBp.Count > 0)
+                {
+                    LoadoutBackpackGrid.ImportPlacements(sanitizedBp, null, _config);
+                }
             }
 
             if (record.LoadoutSecurePlacements != null && record.LoadoutSecurePlacements.Count > 0)
@@ -2560,20 +2704,26 @@ namespace ZSE.Core.Simulation
                     }
 
                     string itemId = entry.ItemId.Trim();
-                    bool isRaidOnly = _config.TryGetItem(itemId, out ItemDefinition entryDef) && entryDef.IsRaidOnlyItem;
-                    int maxStack = entryDef != null ? Math.Max(1, entryDef.MaxStack) : 1;
+                    if (!_config.TryGetItem(itemId, out ItemDefinition entryDef))
+                    {
+                        continue;
+                    }
+
+                    WeaponAttachmentFlags safeAtt = entry.Attachments & WeaponAttachmentFlags.AllAttachmentsMask;
+                    bool isRaidOnly = entryDef.IsRaidOnlyItem;
+                    int maxStack = Math.Max(1, entryDef.MaxStack);
                     int remaining = entry.Quantity;
                     while (remaining > 0)
                     {
                         int chunk = Math.Min(maxStack, remaining);
                         if (!isRaidOnly &&
-                            LoadoutSecureGrid.TryPlaceNew(itemId, chunk, 0, 0, false, _config, out _, entry.Attachments))
+                            LoadoutSecureGrid.TryPlaceNew(entryDef.Id, chunk, 0, 0, false, _config, out _, safeAtt))
                         {
                             remaining -= chunk;
                             continue;
                         }
 
-                        LoadoutBackpackGrid.TryAutoAdd(itemId, chunk, _config, entry.Attachments);
+                        LoadoutBackpackGrid.TryAutoAdd(entryDef.Id, chunk, _config, safeAtt);
                         remaining -= chunk;
                     }
                 }
