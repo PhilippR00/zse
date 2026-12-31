@@ -19964,27 +19964,33 @@ public static class WorldCompilerEditor
                 }
                 else if (t.name.StartsWith("V6_Floor", StringComparison.Ordinal) &&
                          t.name.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) < 0 &&
-                         t.GetComponent<Collider>() != null)
+                         t.GetComponent<Collider>() is Collider v6Col)
                 {
-                    // MS2-04(Ed): V6_Floor_Col is a combined multi-floor shell mesh. Sample across a 2.5m grid
-                    // with RaycastAll so every floor level (F0/F1/F2) produces valid HouseFloor loose loot slabs.
+                    // MS2-04(Ed): V6_Floor_Col merges all floor levels (F0/F1/F2) into a single MeshCollider.
+                    // Physics.RaycastAll returns at most 1 hit per Collider, so step downward via Collider.Raycast
+                    // to collect every floor level (F2 -> F1 -> F0) for both HouseCounter heights and HouseFloor loot.
                     Bounds v6b = ComputePropWorldBounds(t);
                     float step = 2.5f;
-                    float rayTop = v6b.max.y + 0.5f;
-                    float rayLen = v6b.size.y + 1.5f;
+                    float minY = v6b.min.y - 0.5f;
                     for (float gx = v6b.min.x + 1.25f; gx <= v6b.max.x - 1.25f; gx += step)
                     {
                         for (float gz = v6b.min.z + 1.25f; gz <= v6b.max.z - 1.25f; gz += step)
                         {
-                            RaycastHit[] hits = Physics.RaycastAll(new Vector3(gx, rayTop, gz), Vector3.down, rayLen, ~0, QueryTriggerInteraction.Ignore);
-                            for (int hi = 0; hi < hits.Length; hi++)
+                            float curY = v6b.max.y + 0.5f;
+                            while (curY > minY)
                             {
-                                RaycastHit h = hits[hi];
-                                if (h.collider == null || h.collider.transform != t) continue;
-                                if (Vector3.Angle(Vector3.up, h.normal) > 15f) continue;
-                                floorSlabs.Add(new Bounds(
-                                    new Vector3(h.point.x, h.point.y - 0.05f, h.point.z),
-                                    new Vector3(2.0f, 0.10f, 2.0f)));
+                                float rem = curY - minY;
+                                if (!v6Col.Raycast(new Ray(new Vector3(gx, curY, gz), Vector3.down), out RaycastHit h, rem))
+                                {
+                                    break;
+                                }
+                                if (Vector3.Angle(Vector3.up, h.normal) <= 15f)
+                                {
+                                    floorSlabs.Add(new Bounds(
+                                        new Vector3(h.point.x, h.point.y - 0.05f, h.point.z),
+                                        new Vector3(2.0f, 0.10f, 2.0f)));
+                                }
+                                curY = h.point.y - 0.35f;
                             }
                         }
                     }
