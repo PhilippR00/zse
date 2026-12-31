@@ -344,5 +344,74 @@ namespace ZSE.Tests.PlayMode
             UnityEngine.Object.Destroy(go);
             yield return null;
         }
+
+        [Test]
+        public void MS2_04_PoiV6FloorAndWallColliderNames_AreRecognizedByClearanceHelpers()
+        {
+            Assert.That(EnemySpawnClearance.IsFloorTileOrCombinedShellName("V6_Floor_Col"), Is.True);
+            Assert.That(EnemySpawnClearance.IsFloorTileOrCombinedShellName("V6_Floor_Skybridge_Col"), Is.True);
+
+            Assert.That(EnemySpawnClearance.IsWallOrCombinedWallName("V6_ExtWall_Col", out bool isExt), Is.True);
+            Assert.That(isExt, Is.True);
+
+            Assert.That(EnemySpawnClearance.IsWallOrCombinedWallName("V6_IntWall_Col", out bool isExtInt), Is.True);
+            Assert.That(isExtInt, Is.False);
+        }
+
+        [Test]
+        public void MS3_06_ProfileSaveStore_DeleteRemovesBak_AndRecoveryScansOrphanBak()
+        {
+            var store = new ProfileSaveStore(_tempDir);
+            var catalog = new ProfileCatalogState();
+            ProfileSaveRecord p1 = catalog.CreateProfile("SurvivorOne", ItemsAndLoadoutsConfig.Default());
+            store.SaveCatalog(catalog);
+            // Save twice so .bak exists
+            store.SaveCatalog(catalog);
+
+            string p1Path = store.GetProfileFilePath(p1.ProfileId);
+            string p1Bak = p1Path + ".bak";
+            Assert.That(File.Exists(p1Bak), Is.True);
+
+            // Delete must remove BOTH .json and .json.bak
+            Assert.That(store.DeleteProfile(p1.ProfileId), Is.True);
+            Assert.That(File.Exists(p1Path), Is.False);
+            Assert.That(File.Exists(p1Bak), Is.False);
+
+            // Orphan .json.bak recovery when catalog & primary .json are lost
+            ProfileSaveRecord p2 = catalog.CreateProfile("SurvivorTwo", ItemsAndLoadoutsConfig.Default());
+            store.SaveCatalog(catalog);
+            store.SaveCatalog(catalog);
+            string p2Path = store.GetProfileFilePath(p2.ProfileId);
+            string p2Bak = p2Path + ".bak";
+            Assert.That(File.Exists(p2Bak), Is.True);
+
+            File.Delete(store.CatalogFilePath);
+            if (File.Exists(store.CatalogFilePath + ".bak")) File.Delete(store.CatalogFilePath + ".bak");
+            File.Delete(p2Path);
+
+            ProfileCatalogState recovered = store.LoadCatalog();
+            Assert.That(recovered.Profiles.Count, Is.EqualTo(1));
+            Assert.That(recovered.Profiles[0].ProfileId, Is.EqualTo(p2.ProfileId));
+        }
+
+        [UnityTest]
+        public IEnumerator MS3_04_ZseGameApp_BlocksSectorAndLoadoutEditsWhileInRaid()
+        {
+            ZseGameApp app = CreateIsolatedApp(_tempDir);
+            string originalSector = app.SelectedSectorId;
+            LoadoutSelection originalLoadout = app.SelectedLoadout;
+
+            Assert.That(app.Session.TryStartRaid(originalLoadout), Is.True);
+            Assert.That(app.Session.Phase, Is.EqualTo(GameLoopPhase.InRaid));
+
+            // Attempting to change sector or loadout while InRaid must be ignored
+            Assert.That(app.SelectSector("sector_02"), Is.False);
+            Assert.That(app.SelectedSectorId, Is.EqualTo(originalSector));
+
+            var mutated = new LoadoutSelection(false, "", WeaponAttachmentFlags.None, false, "", WeaponAttachmentFlags.None, 99, false, 9, 9, 9, 9);
+            app.UpdateSelectedLoadout(mutated);
+            Assert.That(app.SelectedLoadout.AmmoCount, Is.EqualTo(originalLoadout.AmmoCount));
+            yield return null;
+        }
     }
 }

@@ -95,6 +95,31 @@ namespace ZSE.Tests.PlayMode
             Assert.That(ReferenceEquals(firstRowBefore, contractList[0]), Is.True,
                 "ContractTracker rows must not be destroyed and recreated on every HUD Render() frame.");
 
+            // CR-07: At 115% HUD scale with 4 squad members, scaling top-left-col as one unit prevents overlap!
+            GameSettingsState scaled = GameSettingsState.CreateDefault();
+            scaled.HudScale = 1.15f;
+            controller.ApplySettings(scaled);
+            var fourPoses = new List<CoopPlayerPoseNetData>
+            {
+                new CoopPlayerPoseNetData { Occupied = true, ClientId = 0, DisplayName = "Host", Hp = 100, MaxHp = 100, LifeState = (byte)PlayerLifeState.Alive },
+                new CoopPlayerPoseNetData { Occupied = true, ClientId = 2, DisplayName = "Partner2", Hp = 85, MaxHp = 100, LifeState = (byte)PlayerLifeState.Alive },
+                new CoopPlayerPoseNetData { Occupied = true, ClientId = 3, DisplayName = "Partner3", Hp = 60, MaxHp = 100, LifeState = (byte)PlayerLifeState.Downed },
+                new CoopPlayerPoseNetData { Occupied = true, ClientId = 4, DisplayName = "Partner4", Hp = 100, MaxHp = 100, LifeState = (byte)PlayerLifeState.Alive }
+            };
+            controller.SetSquadStatusList(fourPoses, localClientId: 0);
+            for (int i = 0; i < 3; i++) simulate.FrameUpdate();
+
+            Assert.That(timerCard.worldBound.Overlaps(squadCard.worldBound), Is.False,
+                $"At 115% HUD scale timer {timerCard.worldBound} must not overlap 4-player squad card {squadCard.worldBound}.");
+            Assert.That(squadCard.worldBound.Overlaps(contractCard.worldBound), Is.False,
+                $"At 115% HUD scale 4-player squad card {squadCard.worldBound} must not overlap contract card {contractCard.worldBound}.");
+
+            // CR-01: ResetForNewRaid must clear stale contract tracker rows immediately!
+            controller.ResetForNewRaid();
+            simulate.FrameUpdate();
+            Assert.That(contractList.childCount, Is.EqualTo(0),
+                "ResetForNewRaid must immediately clear rendered contract tracker rows.");
+
             Object.Destroy(hudGo);
             Object.Destroy(camGo);
         }

@@ -518,5 +518,110 @@ namespace ZSE.Core.Simulation.Tests
             Assert.That(heard, Is.True, "Synced clock must allow NoiseBus to hear tripwire/client events emitted on raid clock.");
             Assert.That(evt.TimestampSeconds, Is.EqualTo(3.0).Within(1e-6));
         }
+
+        [Test]
+        public void MS1_10_InfectedCoopHost_HealedAtMedbay_AutoRestoresHostReadyFlag()
+        {
+            var lobby = new CoopLobbyState();
+            var hostClean = new CoopJoinRequest("Host", 2, 700, 1, "Loadout", isInfectedInHub: false, hasVehicleUnlocked: false);
+            var clientClean = new CoopJoinRequest("Client", 2, 700, 1, "Loadout", isInfectedInHub: false, hasVehicleUnlocked: false);
+            var okDeploy = new SectorDeployCheck(true, string.Empty, string.Empty);
+
+            Assert.That(lobby.StartHosting(0UL, hostClean, "sector_01", RaidTimeOfDayPreset.LateAutumnDay).Succeeded, Is.True);
+            Assert.That(lobby.TryAddClient(2UL, clientClean).Succeeded, Is.True);
+            Assert.That(lobby.TrySetReady(2UL, true).Succeeded, Is.True);
+            Assert.That(lobby.BeginCoopRaid(0UL, okDeploy).Succeeded, Is.True);
+
+            lobby.EvaluateMemberRaidOutcome(0UL, RaidOutcome.ExtractedInfected, extractedInfected: true);
+            lobby.EvaluateMemberRaidOutcome(2UL, RaidOutcome.Extracted, extractedInfected: false);
+            lobby.ReturnLobbyFromRaid();
+
+            Assert.That(lobby.FindMemberByClientId(0UL).IsInfectedInHub, Is.True);
+            Assert.That(lobby.FindMemberByClientId(0UL).IsReady, Is.False);
+
+            // Host pays for Medbay treatment in Hub and syncs clean profile -> IsReady must auto-restore!
+            Assert.That(lobby.TryUpdateMemberProfile(0UL, hostClean).Succeeded, Is.True);
+            Assert.That(lobby.FindMemberByClientId(0UL).IsInfectedInHub, Is.False);
+            Assert.That(lobby.FindMemberByClientId(0UL).IsReady, Is.True);
+
+            Assert.That(lobby.TrySetReady(2UL, true).Succeeded, Is.True);
+            CoopStartCheck raid2Check = lobby.EvaluateStartCoopRaid(0UL, okDeploy);
+            Assert.That(raid2Check.CanStart, Is.True, raid2Check.ReasonCode);
+        }
+
+        [Test]
+        public void MS2_07_ZombieAudioDirector_BruiserLowPitchVocal_ExtendsSlotExpiryByInversePitch()
+        {
+            var director = new ZombieAudioDirector(ZombieAudioConfig.Default());
+            VocalPlayDecision d = director.TryAcquireVocal(
+                entityId: 101,
+                archetype: EnemyArchetype.Bruiser,
+                kind: ZombieVocalKind.BruiserRoar,
+                distanceMeters: 6f,
+                isNight: false,
+                nowSec: 10.0,
+                variantCount: 2,
+                estimatedDurationSec: 1.0f);
+
+            Assert.That(d.Allowed, Is.True);
+            Assert.That(d.Pitch, Is.LessThan(0.9f), "Bruiser pitch should be < 1.0.");
+            Assert.That(d.EstimatedDurationSec, Is.GreaterThan(1.1f), "Effective duration must scale by 1/pitch.");
+
+            // At 10.0 + 1.05s (past unpitched 1.0s, but before 1.0 / pitch), slot must STILL be active!
+            director.Tick(11.05);
+            Assert.That(director.ActiveVocalCount, Is.EqualTo(1), "Bruiser vocal slot must not expire before pitch-stretched clip ends.");
+
+            // After 10.0 + effectiveDuration + margin, slot expires cleanly.
+            director.Tick(10.0 + d.EstimatedDurationSec + 0.05);
+            Assert.That(director.ActiveVocalCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void MS3_02_CoopParticipantSystem_StampReviveHeartbeat_EnablesStaleHostReviveRecovery()
+        {
+            var sys = new CoopRaidParticipantSystem(CoopRaidConfig.Default());
+            sys.RegisterOrUpdateParticipant(0UL, "Host");
+            sys.RegisterOrUpdateParticipant(2UL, "Client");
+            sys.UpdateValidatedPosition(0UL, 0f, 0f, 0f);
+            sys.UpdateValidatedPosition(2UL, 0.5f, 0f, 0f);
+
+            sys.ApplyDamage(2UL, 999f);
+            Assert.That(sys.GetParticipant(2UL).LifeState, Is.EqualTo(PlayerLifeState.Downed));
+
+            CoopReviveStepResult step = sys.TryStartOrHoldRevive(0UL, 2UL, 0.5);
+            Assert.That(step.Status, Is.EqualTo(CoopReviveStepStatus.InProgress));
+            sys.StampReviveHeartbeat(0UL, 2UL, serverNowSeconds: 10.0f);
+
+            int cancelled = sys.CancelStaleRevives(serverNowSeconds: 15.0f, timeoutSeconds: 0.75f);
+            Assert.That(cancelled, Is.EqualTo(1));
+            Assert.That(sys.GetParticipant(2UL).HasActiveReviver, Is.False);
+        }
+
+        [Test]
+        public void MS3_07_EmptyBunkerAndCrewConfigData_ThrowsSoLoaderFallsBackToDefaults()
+        {
+            Assert.Throws<ArgumentException>(() => BunkerAndCraftingConfig.FromData(new BunkerAndCraftingConfigData()));
+            Assert.Throws<ArgumentException>(() => CrewAndSkillsConfig.FromData(new CrewAndSkillsConfigData()));
+        }
+
+        [Test]
+        public void CR_02_And_CR_03_SellOneOfTwoIdenticalWeapons_EmitsLoadoutRemovedAndKeepsSlot1Populated()
+        {
+            ItemsAndLoadoutsConfig iCfg = ItemsAndLoadoutsConfig.Default();
+            WeaponCatalogConfig wCat = WeaponCatalogConfig.Default();
+            TraderCatalogConfig tCat = TraderCatalogConfig.Default();
+            var session = new HubRaidSession(iCfg, CrewAndSkillsConfig.Default(), wCat);
+            Assert.That(session.Profile.Stash.GetCount("gun_pistol_9mm"), Is.EqualTo(2));
+            Assert.That(session.TrySelectWeaponInSlot(0, "gun_pistol_9mm").Succeeded, Is.True);
+            Assert.That(session.TrySelectWeaponInSlot(1, "gun_pistol_9mm").Succeeded, Is.True);
+
+            TradeTransactionResult res = TraderService.TrySellFromStash(
+                session.Profile, "trader_quartermaster", "gun_pistol_9mm", 1, tCat, iCfg, weaponCatalog: wCat);
+            Assert.That(res.Succeeded, Is.True);
+            Assert.That(session.Profile.SelectedSlot1WeaponId, Is.EqualTo("gun_pistol_9mm"));
+            Assert.That(session.Profile.SelectedSlot2WeaponId, Is.Empty);
+            Assert.That(res.MessageDe, Does.Contain("Aus Einsatz-Loadout entfernt"),
+                "Selling an equipped weapon must still notify the player that it was removed from the loadout.");
+        }
     }
 }
