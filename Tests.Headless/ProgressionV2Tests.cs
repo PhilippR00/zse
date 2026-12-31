@@ -989,5 +989,77 @@ namespace ZSE.Tests.Headless
             Assert.That(tankP.ArmStamina, Is.GreaterThan(baseP.ArmStamina));
             Assert.That(tankP.ArmStamina, Is.EqualTo(100f - (40f * tankMods.BruiserStaminaDrainMultiplier)).Within(0.01f));
         }
+
+        [Test]
+        public void Issue228_FirearmsTierGating_CountsOnlyGrundlagenPlusOwnTrack_AndPreservesExistingSaves()
+        {
+            CrewAndSkillsConfig csCfg = LoadCrewConfigFromJson();
+            ItemsAndLoadoutsConfig itemsCfg = ItemsAndLoadoutsConfig.Default();
+            var profile = new PlayerProfileState(itemsCfg);
+            UnlockSkillsToLevel(profile, csCfg, 50);
+
+            // Exact Issue #228 scenario: 5 in Grundlagen (handling 4 + sightline 1) + 8 in 9mm = 13 total Firearms
+            InvestRanks(profile, "skill_firearms_handling", 4, csCfg);
+            InvestRanks(profile, "skill_firearms_sightline", 1, csCfg);
+            InvestRanks(profile, "skill_cqb_9mm_basics", 4, csCfg);
+            InvestRanks(profile, "skill_cqb_9mm_rapid", 3, csCfg);
+            InvestToMax(profile, "skill_capstone_9mm_operator", csCfg);
+
+            Assert.That(SkillTreeSystem.GetSpentPointsInDiscipline(profile, SkillDiscipline.Firearms, csCfg), Is.EqualTo(13));
+            Assert.That(SkillTreeSystem.GetSpentPointsInFirearmsTrack(profile, "cqb_9mm", csCfg), Is.EqualTo(13));
+            Assert.That(SkillTreeSystem.GetSpentPointsInFirearmsTrack(profile, "shotgun_12g", csCfg), Is.EqualTo(5));
+            Assert.That(SkillTreeSystem.GetSpentPointsInFirearmsTrack(profile, "carbine_556", csCfg), Is.EqualTo(5));
+            Assert.That(SkillTreeSystem.GetSpentPointsInFirearmsTrack(profile, "precision_762_308", csCfg), Is.EqualTo(5));
+
+            // Tier II is open on all tracks (5 Grundlagen >= 3), Tier III (7) & IV (12) MUST be locked on 12G/5.56/DMR
+            Assert.That(SkillTreeSystem.CanAllocateSkill(profile, "skill_breacher_12g_basics", csCfg, out _, out _), Is.True);
+            Assert.That(SkillTreeSystem.CanAllocateSkill(profile, "skill_breacher_12g_choke", csCfg, out SkillActionFailureReason chokeFail, out string chokeMsg), Is.False);
+            Assert.That(chokeFail, Is.EqualTo(SkillActionFailureReason.InsufficientBranchPoints));
+            Assert.That(chokeMsg, Does.Contain("Grundlagen + 12G Breacher"));
+            Assert.That(chokeMsg, Does.Contain("(aktuell 5)"));
+
+            Assert.That(SkillTreeSystem.CanAllocateSkill(profile, "skill_capstone_12g_breacher", csCfg, out SkillActionFailureReason capFail, out string capMsg), Is.False);
+            Assert.That(capFail, Is.EqualTo(SkillActionFailureReason.InsufficientBranchPoints));
+            Assert.That(capMsg, Does.Contain("(aktuell 5)"));
+
+            Assert.That(SkillTreeSystem.CanAllocateSkill(profile, "skill_carbine_556_auto", csCfg, out SkillActionFailureReason carbFail, out _), Is.False);
+            Assert.That(carbFail, Is.EqualTo(SkillActionFailureReason.InsufficientBranchPoints));
+            Assert.That(SkillTreeSystem.CanAllocateSkill(profile, "skill_marksman_ballistics", csCfg, out SkillActionFailureReason dmrFail, out _), Is.False);
+            Assert.That(dmrFail, Is.EqualTo(SkillActionFailureReason.InsufficientBranchPoints));
+
+            // Investing 2 points in 12G opens 12G Tier III (5 + 2 = 7), while 5.56 & DMR remain at 5
+            InvestRanks(profile, "skill_breacher_12g_basics", 2, csCfg);
+            Assert.That(SkillTreeSystem.GetSpentPointsInFirearmsTrack(profile, "shotgun_12g", csCfg), Is.EqualTo(7));
+            Assert.That(SkillTreeSystem.GetSpentPointsInFirearmsTrack(profile, "carbine_556", csCfg), Is.EqualTo(5));
+            Assert.That(SkillTreeSystem.GetSpentPointsInFirearmsTrack(profile, "precision_762_308", csCfg), Is.EqualTo(5));
+            Assert.That(SkillTreeSystem.CanAllocateSkill(profile, "skill_breacher_12g_choke", csCfg, out _, out _), Is.True);
+            Assert.That(SkillTreeSystem.CanAllocateSkill(profile, "skill_carbine_556_auto", csCfg, out _, out _), Is.False);
+
+            // Investing 5 more points in 12G (2 basics + 3 choke => 5 + 7 = 12) opens 12G Capstone
+            InvestRanks(profile, "skill_breacher_12g_basics", 2, csCfg);
+            InvestRanks(profile, "skill_breacher_12g_choke", 3, csCfg);
+            Assert.That(SkillTreeSystem.GetSpentPointsInFirearmsTrack(profile, "shotgun_12g", csCfg), Is.EqualTo(12));
+            Assert.That(SkillTreeSystem.GetSpentPointsInDiscipline(profile, SkillDiscipline.Firearms, csCfg), Is.EqualTo(20));
+            Assert.That(SkillTreeSystem.CanAllocateSkill(profile, "skill_capstone_12g_breacher", csCfg, out _, out _), Is.True);
+
+            // Save compatibility: legacy profile with cross-track Tier III skill keeps its rank & modifiers active
+            var legacyProfile = new PlayerProfileState(itemsCfg);
+            UnlockSkillsToLevel(legacyProfile, csCfg, 30);
+            legacyProfile.SetSkillRank("skill_firearms_handling", 4);
+            legacyProfile.SetSkillRank("skill_firearms_sightline", 1);
+            legacyProfile.SetSkillRank("skill_cqb_9mm_basics", 4);
+            legacyProfile.SetSkillRank("skill_breacher_12g_choke", 1); // Previously learned before fix
+            PlayerProgressionModifiers legacyMods = SkillTreeSystem.ComputeModifiers(legacyProfile, csCfg);
+            Assert.That(legacyProfile.GetSkillRank("skill_breacher_12g_choke"), Is.EqualTo(1));
+            Assert.That(legacyMods.GetWeaponModifiers(WeaponClass.Shotgun).ArmorPenetrationBonus, Is.EqualTo(0.05f).Within(0.001f));
+            Assert.That(SkillTreeSystem.CanAllocateSkill(legacyProfile, "skill_breacher_12g_choke", csCfg, out SkillActionFailureReason legFail, out _), Is.False);
+            Assert.That(legFail, Is.EqualTo(SkillActionFailureReason.InsufficientBranchPoints));
+
+            // Non-Firearms disciplines keep discipline-wide gating (e.g., Melee physique relies on melee_base + physique)
+            var meleeProfile = new PlayerProfileState(itemsCfg);
+            UnlockSkillsToLevel(meleeProfile, csCfg, 30);
+            InvestRanks(meleeProfile, "skill_melee_basics", 3, csCfg);
+            Assert.That(SkillTreeSystem.CanAllocateSkill(meleeProfile, "skill_physique_vitality", csCfg, out _, out _), Is.True);
+        }
     }
 }

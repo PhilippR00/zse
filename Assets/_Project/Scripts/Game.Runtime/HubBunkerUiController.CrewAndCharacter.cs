@@ -697,6 +697,10 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            int tierGateSpent = discipline == SkillDiscipline.Firearms && _activeFirearmsFilter != FirearmsSkillFilter.All
+                ? SkillTreeSystem.GetSpentPointsInFirearmsTrack(profile, GetFirearmsFilterPathId(_activeFirearmsFilter), csCfg)
+                : spentInTree;
+
             for (int tier = 1; tier <= 4; tier++)
             {
                 var tierSkills = new List<SkillDefinition>(4);
@@ -724,7 +728,7 @@ namespace ZSE.Game.Runtime
                     minRequiredBranchPoints = 0;
                 }
 
-                bool tierUnlocked = spentInTree >= minRequiredBranchPoints;
+                bool tierUnlocked = tierGateSpent >= minRequiredBranchPoints;
                 bool isCapstoneTier = tier == 4;
 
                 var section = new VisualElement();
@@ -742,7 +746,7 @@ namespace ZSE.Game.Runtime
                 if (isCapstoneTier) header.AddToClassList("skill-tier-header-capstone");
                 if (!tierUnlocked) header.AddToClassList("skill-tier-header-locked");
 
-                var headerTitle = new Label(FormatTierHeaderDe(tier, minRequiredBranchPoints, spentInTree, tierUnlocked));
+                var headerTitle = new Label(FormatTierHeaderDe(tier, minRequiredBranchPoints, tierGateSpent, tierUnlocked));
                 headerTitle.AddToClassList("skill-tier-header-title");
 
                 var headerBadge = new Label(tierUnlocked ? "OFFEN" : "GESPERRT");
@@ -765,10 +769,10 @@ namespace ZSE.Game.Runtime
                     }
 
                     bool hasSecond = (i + 1) < tierSkills.Count;
-                    row.Add(BuildSkillCard(tierSkills[i], profile, csCfg, spentInTree, isLastInRow: !hasSecond));
+                    row.Add(BuildSkillCard(tierSkills[i], profile, csCfg, tierGateSpent, isLastInRow: !hasSecond));
                     if (hasSecond)
                     {
-                        row.Add(BuildSkillCard(tierSkills[i + 1], profile, csCfg, spentInTree, isLastInRow: true));
+                        row.Add(BuildSkillCard(tierSkills[i + 1], profile, csCfg, tierGateSpent, isLastInRow: true));
                     }
 
                     section.Add(row);
@@ -786,6 +790,9 @@ namespace ZSE.Game.Runtime
             bool isLastInRow)
         {
             int rank = profile != null ? Math.Clamp(profile.GetSkillRank(skill.SkillId), 0, skill.MaxRank) : 0;
+            int cardBranchSpent = profile != null
+                ? SkillTreeSystem.GetSpentPointsForSkillBranch(profile, skill, csCfg)
+                : spentInTree;
             bool isMax = rank >= skill.MaxRank;
             bool canLearn = SkillTreeSystem.CanAllocateSkill(profile, skill.SkillId, csCfg, out SkillActionFailureReason failReason, out _);
             bool isGatedLocked = !isMax && !canLearn &&
@@ -902,7 +909,7 @@ namespace ZSE.Game.Runtime
                     CultureInfo.InvariantCulture,
                     "AB {0} PKT IM BAUM ({1}/{0})",
                     skill.RequiredBranchPoints,
-                    spentInTree);
+                    cardBranchSpent);
             }
             else if (failReason == SkillActionFailureReason.PrerequisiteNotMet)
             {
@@ -925,6 +932,18 @@ namespace ZSE.Game.Runtime
             node.Add(topBlock);
             node.Add(learnBtn);
             return node;
+        }
+
+        private static string GetFirearmsFilterPathId(FirearmsSkillFilter filter)
+        {
+            return filter switch
+            {
+                FirearmsSkillFilter.Cqb9mm => "cqb_9mm",
+                FirearmsSkillFilter.Shotgun12g => "shotgun_12g",
+                FirearmsSkillFilter.Carbine556 => "carbine_556",
+                FirearmsSkillFilter.Precision => "precision_762_308",
+                _ => SkillTreeSystem.FirearmsBasePathId
+            };
         }
 
         private static bool MatchesFirearmsFilter(SkillDiscipline discipline, FirearmsSkillFilter filter, SkillDefinition skill)

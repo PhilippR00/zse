@@ -281,13 +281,14 @@ namespace ZSE.Tests.PlayMode
             Assert.That(ctrl.ActiveVisualProfile.UseCrouchedAmbushPosture, Is.True);
 
             Vector3 scaleBeforeAwake = visual.localScale;
-            float expectedY = baseLocalPos.y - 0.08f;
+            // Issue #233: Legacy Crawler without dedicated Crawl clip clamps visual drop to -0.03m (matching knee bend) so feet never sink below ground.
+            float expectedY = baseLocalPos.y - 0.03f;
             Assert.That(visual.localPosition.y, Is.EqualTo(expectedY).Within(0.005f), "Pre-Awake configure should apply crouch offset once.");
 
             inst.SetActive(true);
 
             // Immediately after Awake (before Update's live posture offset runs): crouch offset & scale must stay single-applied.
-            Assert.That(visual.localPosition.y, Is.EqualTo(expectedY).Within(0.005f), "Awake must not double-apply crouch offset (-0.16m).");
+            Assert.That(visual.localPosition.y, Is.EqualTo(expectedY).Within(0.005f), "Awake must not double-apply crouch offset (-0.06m).");
             Assert.That(visual.localScale.x, Is.EqualTo(scaleBeforeAwake.x).Within(0.001f), "Awake must not square X scale.");
             Assert.That(visual.localScale.y, Is.EqualTo(scaleBeforeAwake.y).Within(0.001f), "Awake must not square Y scale.");
             Assert.That(visual.localScale.z, Is.EqualTo(scaleBeforeAwake.z).Within(0.001f), "Awake must not square Z scale.");

@@ -103,7 +103,7 @@ def _recalc_and_make_obj(name, bm, loc=(0, 0, 0), rot=(0, 0, 0)):
 
 
 def apply_group_transform(parts, xform: Matrix):
-    """Applies a world transform to newly created objects WITHOUT relying on lazy matrix_world."""
+    """Applies a world transform to newly created objects and flushes the depsgraph."""
     for o in parts:
         if o is None:
             continue
@@ -113,6 +113,7 @@ def apply_group_transform(parts, xform: Matrix):
             @ Matrix.Diagonal((o.scale.x, o.scale.y, o.scale.z, 1.0))
         )
         o.matrix_world = xform @ local_m
+    bpy.context.view_layer.update()
 
 
 # ---------------------------------------------------------------------------
@@ -897,15 +898,15 @@ def build_wheelbarrow_mower(out_dir: str):
         wb_parts.append(make_tube_path(f"WB_Handle_{sy}", h_pts, radius=0.014, segs=6, mat=MAT_EXT, tile="CAST_IRON_DARK"))
         wb_parts.append(make_cyl(f"WB_Grip_{sy}", 0.021, 0.14, segs=6, loc=(0.66, sy * 0.255, 0.502),
                                  rot=(0.0, math.pi * 0.5 - 0.29, sy * 0.05), mat=MAT_EXT, tile="WOOD_SPOOL_RAW"))
-        leg_pts = [(0.14, sy * 0.20, 0.33), (0.22, sy * 0.23, 0.015), (0.36, sy * 0.24, 0.38)]
+        leg_pts = [(0.14, sy * 0.20, 0.33), (0.22, sy * 0.23, 0.011), (0.36, sy * 0.24, 0.38)]
         wb_parts.append(make_tube_path(f"WB_Leg_{sy}", leg_pts, radius=0.012, segs=5, mat=MAT_EXT, tile="GALV_WEATHERED"))
-    wb_parts.append(make_rod("WB_FrontLoop", (-0.62, -0.11, 0.175), (-0.62, 0.11, 0.175), radius=0.013, segs=5, mat=MAT_EXT, tile="CAST_IRON_DARK"))
+    wb_parts.append(make_rod("WB_FrontLoop", (-0.62, -0.11, 0.171), (-0.62, 0.11, 0.171), radius=0.013, segs=5, mat=MAT_EXT, tile="CAST_IRON_DARK"))
     wb_parts.append(make_rod("WB_LegCross", (0.22, -0.23, 0.09), (0.22, 0.23, 0.09), radius=0.010, segs=5, mat=MAT_EXT, tile="GALV_WEATHERED"))
-    wb_parts.extend(make_wheel_spoked("WB_Wheel", (-0.54, 0.0, 0.175), 0.175, 0.044, 0.032, 0.075, spokes=0, axis="Y", maj_segs=14, min_segs=6))
-    wb_parts.append(make_cyl("WB_WheelDisc", 0.125, 0.034, segs=12, loc=(-0.54, 0.0, 0.175), rot=(math.pi * 0.5, 0, 0), mat=MAT_EXT, tile="GALV_WEATHERED"))
-    wb_parts.append(make_rod("WB_Axle", (-0.54, -0.14, 0.175), (-0.54, 0.14, 0.175), radius=0.011, segs=5, mat=MAT_EXT, tile="GALV_WEATHERED"))
+    wb_parts.extend(make_wheel_spoked("WB_Wheel", (-0.54, 0.0, 0.171), 0.175, 0.044, 0.032, 0.075, spokes=0, axis="Y", maj_segs=14, min_segs=6))
+    wb_parts.append(make_cyl("WB_WheelDisc", 0.125, 0.034, segs=12, loc=(-0.54, 0.0, 0.171), rot=(math.pi * 0.5, 0, 0), mat=MAT_EXT, tile="GALV_WEATHERED"))
+    wb_parts.append(make_rod("WB_Axle", (-0.54, -0.14, 0.171), (-0.54, 0.14, 0.171), radius=0.011, segs=5, mat=MAT_EXT, tile="GALV_WEATHERED"))
 
-    wb_xf = Matrix.Translation(Vector((0.0, 0.29, 0.0))) @ Euler((0.0, 0.0, 0.06), "XYZ").to_matrix().to_4x4()
+    wb_xf = Matrix.Translation(Vector((0.0, 0.45, 0.0))) @ Euler((0.0, 0.0, 0.04), "XYZ").to_matrix().to_4x4()
     apply_group_transform(wb_parts, wb_xf)
     objs.extend(wb_parts)
 
@@ -929,7 +930,7 @@ def build_wheelbarrow_mower(out_dir: str):
     lm_parts.append(make_tube_path("LM_Handle", hb_pts, radius=0.012, segs=5, mat=MAT_EXT, tile="GALV_WEATHERED"))
     lm_parts.append(make_cyl("LM_GripBar", 0.018, 0.30, segs=6, loc=(0.64, 0.0, 0.865), rot=(math.pi * 0.5, 0, 0), mat=MAT_EXT, tile="CAST_IRON_DARK"))
 
-    lm_xf = Matrix.Translation(Vector((-0.02, -0.30, 0.0))) @ Euler((0.0, 0.0, -0.20), "XYZ").to_matrix().to_4x4()
+    lm_xf = Matrix.Translation(Vector((-0.02, -0.45, 0.0))) @ Euler((0.0, 0.0, -0.08), "XYZ").to_matrix().to_4x4()
     apply_group_transform(lm_parts, lm_xf)
     objs.extend(lm_parts)
 
@@ -1154,7 +1155,7 @@ def build_bicycle_abandoned(out_dir: str):
         objs.append(make_rod(f"RackBar_{rx:.2f}", (rx, -0.074, rack_z), (rx, 0.074, rack_z), radius=0.006, segs=4, mat=MAT_EXT, tile="GALV_WEATHERED"))
     objs.append(make_box("RearReflector", (0.026, 0.052, 0.042), (-0.76, 0.0, rack_z - 0.01), mat=MAT_EXT, tile="HYDRANT_SIGNAL_RED", bevel=0.003))
 
-    objs.append(make_rod("Kickstand", bb + Vector((-0.05, -0.035, -0.02)), bb + Vector((-0.14, -0.14, -0.278)), radius=0.008, segs=5, mat=MAT_EXT, tile="CAST_IRON_DARK"))
+    objs.append(make_rod("Kickstand", bb + Vector((-0.05, -0.035, -0.02)), bb + Vector((-0.14, -0.14, -0.272)), radius=0.008, segs=5, mat=MAT_EXT, tile="CAST_IRON_DARK"))
 
     lean = Euler((0.10, 0.0, 0.0), "XYZ").to_matrix().to_4x4()
     apply_group_transform(objs, lean)

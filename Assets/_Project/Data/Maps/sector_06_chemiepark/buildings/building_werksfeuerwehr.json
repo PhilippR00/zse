@@ -466,13 +466,6 @@
           "label": "Fenster"
         },
         {
-          "x": 0,
-          "z": 0,
-          "dir": "W",
-          "kind": "WIN",
-          "label": "Fenster"
-        },
-        {
           "x": 2,
           "z": 0,
           "dir": "S",
@@ -501,23 +494,9 @@
           "label": "Fenster"
         },
         {
-          "x": 0,
-          "z": 2,
-          "dir": "W",
-          "kind": "WIN",
-          "label": "Fenster"
-        },
-        {
           "x": 11,
           "z": 3,
           "dir": "S",
-          "kind": "WIN",
-          "label": "Fenster"
-        },
-        {
-          "x": 0,
-          "z": 4,
-          "dir": "W",
           "kind": "WIN",
           "label": "Fenster"
         },
@@ -530,22 +509,8 @@
         },
         {
           "x": 0,
-          "z": 6,
-          "dir": "W",
-          "kind": "WIN",
-          "label": "Fenster"
-        },
-        {
-          "x": 0,
           "z": 8,
           "dir": "N",
-          "kind": "WIN",
-          "label": "Fenster"
-        },
-        {
-          "x": 0,
-          "z": 8,
-          "dir": "W",
           "kind": "WIN",
           "label": "Fenster"
         },

@@ -380,6 +380,10 @@ namespace ZSE.Game.Runtime
 
             RaidGameCoordinator coord = ResolveCoordinator();
             Transform container = GetOrCreateSpawnContainer();
+            if (!container.gameObject.activeSelf)
+            {
+                container.gameObject.SetActive(true);
+            }
             for (int i = 0; i < planned.Count; i++)
             {
                 PlannedEnemySpawn plan = planned[i];
@@ -440,6 +444,7 @@ namespace ZSE.Game.Runtime
                         ctrl.ConfigureLivingWorldProfile(indoorRoam, _livingWorldConfig, isPooledOutdoorRoamer: false);
                     }
 
+                    ctrl.ApplyImmediateSpawnGrounding();
                     _spawned.Add(ctrl);
                     coord?.RegisterDynamicZombie(ctrl);
                 }
@@ -498,17 +503,35 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            Vector3 candidateNavPos = navHit.position;
+            // Issue #233: If NavMesh dips beneath a thicker floor slab, prefer an upper NavMesh patch when present.
+            if (EnemySpawnClearance.TryFindSunkenSurfaceCorrection(
+                    candidateNavPos,
+                    transform,
+                    _clearanceRayBuffer,
+                    out float liftedSurfaceY,
+                    minSinkMeters: 0.08f,
+                    maxSinkMeters: 0.22f))
+            {
+                var liftedProbe = new Vector3(candidateNavPos.x, liftedSurfaceY, candidateNavPos.z);
+                if (NavMesh.SamplePosition(liftedProbe, out NavMeshHit upperHit, 0.65f, NavMesh.AllAreas) &&
+                    Mathf.Abs(upperHit.position.y - liftedSurfaceY) <= 0.15f)
+                {
+                    candidateNavPos = upperHit.position;
+                }
+            }
+
             if (requirePathToAnchor)
             {
                 _reusablePath ??= new NavMeshPath();
-                if (!NavMesh.CalculatePath(navHit.position, roomAnchorWorldPos, NavMesh.AllAreas, _reusablePath) ||
+                if (!NavMesh.CalculatePath(candidateNavPos, roomAnchorWorldPos, NavMesh.AllAreas, _reusablePath) ||
                     _reusablePath.status != NavMeshPathStatus.PathComplete)
                 {
                     return false;
                 }
             }
 
-            validatedWorldPos = navHit.position;
+            validatedWorldPos = candidateNavPos;
             return true;
         }
 
@@ -838,6 +861,17 @@ namespace ZSE.Game.Runtime
             if (container != null)
             {
                 container.gameObject.SetActive(active);
+            }
+
+            if (active)
+            {
+                for (int i = 0; i < _spawned.Count; i++)
+                {
+                    if (_spawned[i] != null && _spawned[i].IsAlive)
+                    {
+                        _spawned[i].ApplyImmediateSpawnGrounding();
+                    }
+                }
             }
         }
 

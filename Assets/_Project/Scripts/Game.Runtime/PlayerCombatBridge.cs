@@ -123,6 +123,11 @@ namespace ZSE.Game.Runtime
         private bool _viewmodelsAllowed = true;
         private bool _unarmedPunchNextLeft;
         private bool _unarmedPunchActiveLeft;
+        private float _unarmedIdlePhase;
+        private float _unarmedStridePhase;
+        private float _unarmedMoveBlend01;
+        private float _unarmedSprintBlend01;
+        private float _unarmedCrouchBlend01;
 
         private bool? _adsInputOverride;
         private bool? _crouchOverrideForTest;
@@ -3615,6 +3620,55 @@ namespace ZSE.Game.Runtime
                 _bobPhase = 0f;
             }
 
+            if (_fpArmsController != null && _fpArmsController.IsUnarmedFistsMode)
+            {
+                const float twoPi = Mathf.PI * 2f;
+                const float fourPi = Mathf.PI * 4f;
+                bool movingGrounded = _isMovingForBob && !IsAirborne;
+                float targetMove = movingGrounded ? 1f : 0f;
+                float targetSprint = movingGrounded && _isSprintingForBob ? 1f : 0f;
+                float targetCrouch = IsCrouchingForCombat ? 1f : 0f;
+
+                _unarmedMoveBlend01 = Mathf.MoveTowards(_unarmedMoveBlend01, targetMove, dt * 9.0f);
+                _unarmedSprintBlend01 = Mathf.MoveTowards(_unarmedSprintBlend01, targetSprint, dt * 7.0f);
+                _unarmedCrouchBlend01 = Mathf.MoveTowards(_unarmedCrouchBlend01, targetCrouch, dt * 8.0f);
+
+                _unarmedIdlePhase += dt * FpUnarmedMotionCurves.IdleSpeedRadPerSec;
+                if (_unarmedIdlePhase >= fourPi)
+                {
+                    _unarmedIdlePhase -= fourPi;
+                }
+
+                if (_unarmedMoveBlend01 > 0.001f)
+                {
+                    float strideSpeed = FpUnarmedMotionCurves.ComputeStrideSpeedRadPerSec(_unarmedSprintBlend01, _unarmedCrouchBlend01);
+                    _unarmedStridePhase += dt * strideSpeed;
+                    if (_unarmedStridePhase >= twoPi)
+                    {
+                        _unarmedStridePhase -= twoPi;
+                    }
+                }
+                else
+                {
+                    _unarmedStridePhase = 0f;
+                }
+
+                _fpArmsController.SetUnarmedLocomotionMotion(
+                    _unarmedIdlePhase,
+                    _unarmedStridePhase,
+                    _unarmedMoveBlend01,
+                    _unarmedSprintBlend01,
+                    _unarmedCrouchBlend01,
+                    _cameraBobIntensity);
+            }
+            else
+            {
+                _unarmedMoveBlend01 = 0f;
+                _unarmedSprintBlend01 = 0f;
+                _unarmedCrouchBlend01 = 0f;
+                _unarmedStridePhase = 0f;
+            }
+
             _meleeBounceTimer = Mathf.Max(0f, _meleeBounceTimer - dt);
 
             if (_meleeHitStopRemaining > 0f)
@@ -3693,6 +3747,11 @@ namespace ZSE.Game.Runtime
             LastKillWasHeadshot = false;
             LastImpactSurface = CombatSurfaceType.None;
             _recoilTimer = 0f;
+            _unarmedIdlePhase = 0f;
+            _unarmedStridePhase = 0f;
+            _unarmedMoveBlend01 = 0f;
+            _unarmedSprintBlend01 = 0f;
+            _unarmedCrouchBlend01 = 0f;
             _adsBlend01 = 0f;
             _isAdsActive = false;
             _adsToggleActive = false;

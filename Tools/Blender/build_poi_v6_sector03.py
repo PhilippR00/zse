@@ -29,6 +29,7 @@ CLI:
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 from typing import Optional
@@ -424,8 +425,9 @@ def build_pumpwerk_rechen() -> str:
     b.build_roof("shed", M_BARN_DARK, trim_mat=M_METAL_ZINC, gable_mat=M_PETROL_DARK, overhang=0.55, pitch_deg=10.0, ridge_axis="X")
 
     # Raised industrial sectional gates over South (4,0,S -> x=-1.0, z=-7.0) and East (9,3,E -> x=10.0, z=0.0)
+    # East gate narrowed to 2.20m so jambs clear adjacent WIN (z=-2.0) and WIN_BROKEN (z=+2.0).
     b.add_sectional_door(-1.0, 0.0, -7.22, width=3.6, height=3.55, face_dir="S", panel_mat=M_BARN_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
-    b.add_sectional_door(10.22, 0.0, 0.0, width=3.6, height=3.55, face_dir="E", panel_mat=M_BARN_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
+    b.add_sectional_door(10.22, 0.0, 0.0, width=2.20, height=3.55, face_dir="E", panel_mat=M_BARN_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
 
     # Massive exterior flanged intake/discharge pipe manifolds emerging toward the clarifiers (West/SW!)
     for pz, rad, col_f in ((-5.4, 0.28, M_ACC_BLUE), (-4.4, 0.22, M_ACC_YELLOW), (-3.5, 0.22, M_ACC_BLUE)):
@@ -440,8 +442,15 @@ def build_pumpwerk_rechen() -> str:
             radius=0.18, mat_name=M_RUST_DARK, flange_mat=M_ACC_YELLOW, add_flanges=True,
         )
 
-    # Interior soaring steel roof trusses + yellow double-girder overhead bridge crane!
-    b.add_steel_truss_roof(2.5, 0.0, span_x=13.2, span_z=12.4, y_eave=8.10, rise=0.65, count=5, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.16)
+    # Interior wall-to-wall steel Warren roof trusses (x=-4..+10) flush against sloped shed roof deck underside!
+    _pw_tan = math.tan(math.radians(10.0))
+    _pw_cos = math.cos(math.radians(10.0))
+    b.add_steel_truss_roof(
+        3.0, 0.0, span_x=14.0, span_z=12.4, y_eave=8.10, rise=0.64, count=5,
+        mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.16, flat_top=True,
+        post_positions=[-5.0, -2.5, 0.0, 2.5, 4.5],
+        y_top_fn=lambda z: 8.40 + (z + 7.0) * _pw_tan - 0.09 / _pw_cos,
+    )
     b.add_bridge_crane(2.8, 0.0, span=11.6, rail_len=12.4, y_rail=6.95, mat_yellow=M_ACC_YELLOW, mat_dark=M_METAL_DARK, axis="X", hoist_pos=0.38)
     # Interior mezzanine pipe runs
     b.add_industrial_pipes([(-3.5, 4.95, -5.8), (8.8, 4.95, -5.8)], radius=0.16, mat_name=M_RUST, flange_mat=M_ACC_BLUE)
@@ -609,8 +618,8 @@ def build_schlammhalle() -> str:
 
     # Continuous raised translucent skylight monitor along high North roof edge
     b.add_box_unity("V6_Detail_NoCol", -1.0, 6.85, 3.2, 16.5, 0.72, 2.2, M_METAL_DARK, bevel=0.02)
-    b.add_box_unity("V6_Glass_NoCol", -1.0, 6.88, 2.08, 16.0, 0.60, 0.05, M_GLASS)
-    b.add_box_unity("V6_Glass_NoCol", -1.0, 6.88, 4.32, 16.0, 0.60, 0.05, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", -1.0, 6.88, 2.08, 16.0, 0.60, 0.05, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", -1.0, 6.88, 4.32, 16.0, 0.60, 0.05, M_GLASS)
     b.add_box_unity("V6_Roof_Shed_Col", -1.0, 7.26, 3.2, 16.9, 0.14, 2.6, M_METAL_ZINC, vc_mode="roof")
 
     # 2 Giant industrial sliding/sectional gates (South (2,0,S -> x=-6.0, z=-6.0) & East (10,4,E -> x=11.0, z=3.0))
@@ -620,8 +629,15 @@ def build_schlammhalle() -> str:
     _hazard_band(b, -6.0, 4.38, -6.24, 4.8, 0.24, 0.06, axis="X", stripes=8)
     _hazard_band(b, 11.24, 4.38, 3.0, 4.4, 0.24, 0.06, axis="Z", stripes=8)
 
-    # Visible steel Warren roof trusses + overhead gantry rail inside!
-    b.add_steel_truss_roof(-0.5, 0.2, span_x=20.0, span_z=10.6, y_eave=4.95, rise=0.82, count=6, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.16)
+    # Interior wall-to-wall steel Warren roof trusses (x=-11..+11) flush against sloped shed roof deck underside!
+    _sh_tan = math.tan(math.radians(11.0))
+    _sh_cos = math.cos(math.radians(11.0))
+    b.add_steel_truss_roof(
+        0.0, 1.0, span_x=22.0, span_z=10.6, y_eave=4.95, rise=0.60, count=5,
+        mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.16, flat_top=True,
+        post_positions=[-3.0, -1.0, 1.0, 3.0, 5.0],
+        y_top_fn=lambda z: 5.60 + (z + 4.0) * _sh_tan - 0.09 / _sh_cos,
+    )
     b.add_bridge_crane(-2.5, 0.2, span=9.6, rail_len=14.0, y_rail=4.25, mat_yellow=M_ACC_YELLOW, mat_dark=M_METAL_DARK, axis="X", hoist_pos=0.62)
 
     # Exterior sludge transfer pipe header running along North wall
@@ -753,7 +769,7 @@ def build_gaertnerei() -> str:
     # Vertical glass gable end infill panels closing E (+9.0) and W (-3.0) peaks of greenhouse roof!
     rise = 6.0 * 0.34
     for gx_end, out_n in ((9.0, (1.0, 0.0, 0.0)), (-3.0, (-1.0, 0.0, 0.0))):
-        b.add_tri_unity("V6_Glass_NoCol", (gx_end, 4.2, -6.0), (gx_end, 4.2, 6.0), (gx_end, 4.2 + rise, 0.0), M_GLASS, out_normal_hint=out_n, double_sided=True)
+        b.add_tri_unity("V6_Glass_Col", (gx_end, 4.2, -6.0), (gx_end, 4.2, 6.0), (gx_end, 4.2 + rise, 0.0), M_GLASS, out_normal_hint=out_n, double_sided=True)
         for mz in (-3.0, 0.0, 3.0):
             mh = rise * (1.0 - abs(mz) / 6.0)
             b.add_box_unity("V6_Detail_NoCol", gx_end, 4.2 + mh * 0.5, mz, 0.08, mh, 0.08, M_METAL_ZINC)
@@ -845,9 +861,16 @@ def build_duengerlager() -> str:
     b.add_belt_cornice(1.25, M_TARRED_DARK, proj=0.05, height=0.22, floor_idx=0)
     b.add_sectional_door(-3.0, 0.0, 2.18, width=2.8, height=3.65, face_dir="N", panel_mat=M_TARRED_DARK, frame_mat=M_METAL_ZINC, open_fraction=0.74, slats=7)
     b.add_sectional_door(-1.0, 0.0, -4.18, width=3.0, height=3.65, face_dir="S", panel_mat=M_TARRED_DARK, frame_mat=M_METAL_ZINC, open_fraction=0.74, slats=7)
-    # Visible steel rafters & translucent ridge skylight inside barn
-    b.add_steel_truss_roof(0.0, -0.5, span_x=11.0, span_z=6.6, y_eave=4.55, rise=0.55, count=4, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.14)
-    b.add_box_unity("V6_Glass_NoCol", 1.5, 5.75, 0.5, 6.2, 0.08, 1.4, M_GLASS)
+    # Interior wall-to-wall steel Warren roof trusses (x=-6..+6) flush against sloped shed roof deck underside!
+    _dl_tan = math.tan(math.radians(12.0))
+    _dl_cos = math.cos(math.radians(12.0))
+    b.add_steel_truss_roof(
+        0.0, -0.75, span_x=12.0, span_z=5.4, y_eave=4.55, rise=0.52, count=4,
+        mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.14, flat_top=True,
+        post_positions=[-3.0, -1.5, 0.0, 1.5],
+        y_top_fn=lambda z: 5.00 + (z + 4.0) * _dl_tan - 0.09 / _dl_cos,
+    )
+    b.add_box_unity("V6_Glass_Col", 1.5, 5.75, 0.5, 6.2, 0.08, 1.4, M_GLASS)
     # Corner yellow bumper bollards
     for bx, bz in ((-2.6, -4.38), (0.6, -4.38)):
         b.add_cyl_unity("V6_Detail_NoCol", bx, 0.45, bz, 0.09, 0.90, M_ACC_YELLOW, segs=10)
@@ -902,10 +925,10 @@ def build_ostufer_bunker() -> str:
     # Watchtower turret on NW corner overlooking bridgehead!
     tx, tz = -3.8, 2.6
     b.add_box_unity("V6_HeroSolid_Col", tx, ry + 1.55, tz, 3.8, 3.1, 3.8, M_BUNKER, bevel=0.05)
-    b.add_box_unity("V6_Glass_NoCol", tx - 1.92, ry + 2.15, tz, 0.05, 0.58, 2.9, M_GLASS_TINT)
-    b.add_box_unity("V6_Glass_NoCol", tx, ry + 2.15, tz - 1.92, 2.9, 0.58, 0.05, M_GLASS_TINT)
-    b.add_box_unity("V6_Glass_NoCol", tx + 1.92, ry + 2.15, tz, 0.05, 0.58, 2.9, M_GLASS_TINT)
-    b.add_box_unity("V6_Glass_NoCol", tx, ry + 2.15, tz + 1.92, 2.9, 0.58, 0.05, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", tx - 1.92, ry + 2.15, tz, 0.05, 0.58, 2.9, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", tx, ry + 2.15, tz - 1.92, 2.9, 0.58, 0.05, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", tx + 1.92, ry + 2.15, tz, 0.05, 0.58, 2.9, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", tx, ry + 2.15, tz + 1.92, 2.9, 0.58, 0.05, M_GLASS_TINT)
     b.add_box_unity("V6_HeroSolid_Col", tx, ry + 3.28, tz, 4.4, 0.36, 4.4, M_BUNKER_DARK, bevel=0.04)
     # Radio mast & warning strobe beacon
     b.add_cyl_unity("V6_Detail_NoCol", tx + 1.2, ry + 5.2, tz + 1.2, 0.06, 3.6, M_METAL_ZINC, segs=8)
@@ -942,7 +965,7 @@ def build_prop_water_lab_bench() -> str:
     # Arched fume hood enclosure (right side x=+0.45) with clear glass sash!
     p.box(0.48, 1.56, -0.02, 1.38, 1.28, 0.72, M_PETROL, bevel=0.015)
     p.box(0.48, 1.50, 0.06, 1.20, 1.04, 0.56, M_LAB_TILE_LIGHT)
-    p.box(0.48, 1.62, 0.34, 1.18, 0.68, 0.025, M_GLASS, bucket="V6_Glass_NoCol")
+    p.box(0.48, 1.62, 0.34, 1.18, 0.68, 0.025, M_GLASS, bucket="V6_Glass_Col")
     p.box(0.48, 2.28, -0.06, 0.42, 0.24, 0.42, M_METAL_ZINC)
     p.box(0.48, 1.98, 0.02, 1.05, 0.03, 0.08, M_EMIT_CYAN)
     # Sample bottle rack on left tabletop

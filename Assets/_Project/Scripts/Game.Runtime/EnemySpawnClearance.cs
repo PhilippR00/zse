@@ -555,7 +555,8 @@ namespace ZSE.Game.Runtime
             RaycastHit[] rayBuffer,
             out float supportSurfaceY,
             float maxAboveMeters = 1.15f,
-            float maxBelowMeters = 0.50f)
+            float maxBelowMeters = 0.50f,
+            bool allowStairs = true)
         {
             supportSurfaceY = footPos.y;
             if (rayBuffer == null || !IsFinite(footPos))
@@ -591,6 +592,11 @@ namespace ZSE.Game.Runtime
                 }
 
                 if (!(c is TerrainCollider) && !IsGroundLikeCollider(c))
+                {
+                    continue;
+                }
+
+                if (!allowStairs && IsStairOrRampCollider(c))
                 {
                     continue;
                 }
@@ -635,11 +641,31 @@ namespace ZSE.Game.Runtime
             float maxSinkMeters = 1.15f)
         {
             correctedSurfaceY = footPos.y;
-            if (TryFindSupportSurfaceHeight(footPos, ignoreRoot, rayBuffer, out float supportY, maxAboveMeters: maxSinkMeters, maxBelowMeters: 0.25f) &&
+            if (TryFindSupportSurfaceHeight(footPos, ignoreRoot, rayBuffer, out float supportY, maxAboveMeters: maxSinkMeters, maxBelowMeters: 0.25f, allowStairs: false) &&
                 supportY - footPos.y >= minSinkMeters)
             {
                 correctedSurfaceY = supportY;
                 return true;
+            }
+
+            return false;
+        }
+
+        private static bool IsStairOrRampCollider(Collider c)
+        {
+            Transform cur = c != null ? c.transform : null;
+            for (int depth = 0; cur != null && depth < 4; depth++, cur = cur.parent)
+            {
+                string n = cur.name;
+                if (string.IsNullOrEmpty(n) || IsHierarchyContainerName(n))
+                {
+                    break;
+                }
+
+                if (Contains(n, "Stair") || Contains(n, "Ramp") || Contains(n, "Steps") || Contains(n, "Landing"))
+                {
+                    return true;
+                }
             }
 
             return false;
@@ -942,6 +968,7 @@ namespace ZSE.Game.Runtime
             }
 
             agent.enabled = false;
+            agent.baseOffset = 0f;
             var filter = new NavMeshQueryFilter
             {
                 agentTypeID = agent.agentTypeID,

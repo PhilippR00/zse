@@ -3593,6 +3593,14 @@ namespace ZSE.Tests.EditMode
                                         break;
                                     }
 
+                                    // Issue #236: Intact POI-V6 window panes (V6_Glass_Col, non-_NoCol) intentionally block bullets,
+                                    // movement & NavMesh baking. Accept only non-broken windows blocked solely by this building's glass pane!
+                                    if (kind != "WIN_BROKEN" && IsIntactPoiV6GlassCollider(hit.collider, root))
+                                    {
+                                        anyClear = true;
+                                        break;
+                                    }
+
                                     if (!hasBlockHit)
                                     {
                                         firstBlockHit = hit;
@@ -3764,6 +3772,19 @@ namespace ZSE.Tests.EditMode
                 }
 
                 return false;
+            }
+
+            private static bool IsIntactPoiV6GlassCollider(Collider col, Transform buildingRoot)
+            {
+                if (col == null || buildingRoot == null || !col.transform.IsChildOf(buildingRoot)) return false;
+                string n = col.gameObject.name;
+                string pn = col.transform.parent != null ? col.transform.parent.name : string.Empty;
+                bool isNoCol = n.IndexOf("_NoCol", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                               pn.IndexOf("_NoCol", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (isNoCol) return false;
+                return n.StartsWith("V6_Glass", StringComparison.OrdinalIgnoreCase) ||
+                       pn.StartsWith("V6_Glass", StringComparison.OrdinalIgnoreCase) ||
+                       n.IndexOf("V6_Glass_Col", StringComparison.OrdinalIgnoreCase) >= 0;
             }
 
             private static bool TryHitBallisticBlocker(Vector3 origin, Vector3 dir, float dist, int ballisticMask, out RaycastHit blockingHit)
