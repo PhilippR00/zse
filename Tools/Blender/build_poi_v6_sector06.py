@@ -441,7 +441,7 @@ def build_serum_labor() -> str:
     for lx in (-10.0, -5.0, 0.0, 5.0):
         b.add_box_unity("V6_Detail_NoCol", lx, 4.04, 0.0, 3.2, 0.05, 0.22, M_EMIT_COOL)
         b.add_box_unity("V6_Detail_NoCol", lx, 8.24, 0.0, 3.2, 0.05, 0.22, M_EMIT_COOL)
-    b.add_box_unity("V6_Glass_NoCol", -5.0, 1.65, -3.9, 0.04, 2.2, 3.4, M_GLASS_FROST)
+    b.add_box_unity("V6_Glass_Col", -5.0, 1.65, -3.9, 0.04, 2.2, 3.4, M_GLASS_FROST)
 
     # SERUM-LABOR Sign (Slot 0) on East canopy, South, West & North facades + 3D bio/med cross
     _sign(b, 17.64, 4.02, -4.0, width=5.6, height=1.18, depth=0.14, face_dir="E", slot_idx=0, frame_mat=M_ACC_YELLOW)
@@ -508,17 +508,18 @@ def build_reaktorhalle() -> str:
     _add_hazard_band(b, -15.0, 15.0, -10.0, 10.0, 0.55, height=0.34, proj=0.22)
     b.add_belt_cornice(4.40, M_METAL_DARK, proj=0.14, height=0.22, floor_idx=0)
 
-    # Exposed interior Warren steel roof trusses spanning the towering 8.8m cathedral + yellow bridge crane!
-    b.add_steel_truss_roof(-2.0, 0.0, span_x=18.0, span_z=14.0, y_eave=7.75, rise=0.80, count=5, mat_name=M_STEEL_TRUSS, axis="Z", chord_w=0.18)
-    b.add_bridge_crane(-2.0, 0.0, span=11.6, rail_len=16.2, y_rail=6.85, mat_yellow=M_ACC_YELLOW, mat_dark=M_STEEL_TRUSS, axis="X", hoist_pos=0.38)
+    # Exposed interior Warren steel roof trusses spanning cathedral void (x=-9..+7, z=-6..+6), flush at y=8.80 with grounded H-columns
+    # Column X coordinates [-6.0, -3.0, 0.0, 4.0] strictly clear F0 OPEN bays at x=-8.0 and x=+2.0!
+    b.add_steel_truss_roof(-1.0, 0.0, span_x=16.0, span_z=12.0, y_eave=8.04, rise=0.76, count=4, mat_name=M_STEEL_TRUSS, axis="Z", chord_w=0.18, flat_top=True, y_top=8.80, post_positions=[-6.0, -3.0, 0.0, 4.0], support_posts_neg=True, support_posts_pos=True)
+    b.add_bridge_crane(-2.0, 0.0, span=11.4, rail_len=15.6, y_rail=6.85, mat_yellow=M_ACC_YELLOW, mat_dark=M_STEEL_TRUSS, axis="X", hoist_pos=0.38)
     # Cathedral industrial high-bay light bars
     for lx in (-7.5, -2.0, 3.5):
         b.add_box_unity("V6_Detail_NoCol", lx, 8.58, 0.0, 0.28, 0.08, 10.0, M_EMIT_WARM)
 
     # Raised skylight ridge monitor over the reactor hall atrium
     b.add_box_unity("V6_Detail_NoCol", -2.0, 9.35, 0.0, 14.5, 0.85, 4.6, M_METAL_DARK, bevel=0.03)
-    b.add_box_unity("V6_Glass_NoCol", -2.0, 9.35, -2.32, 14.1, 0.68, 0.05, M_GLASS)
-    b.add_box_unity("V6_Glass_NoCol", -2.0, 9.35, 2.32, 14.1, 0.68, 0.05, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", -2.0, 9.35, -2.32, 14.1, 0.68, 0.05, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", -2.0, 9.35, 2.32, 14.1, 0.68, 0.05, M_GLASS)
     b.add_box_unity("V6_Roof_Flat_Col", -2.0, 9.86, 0.0, 15.0, 0.16, 5.1, M_ALU_SLATE, vc_mode="roof")
 
     # Monumental rooftop distillation pipe columns, condensers & twin 18.5m smokestacks!
@@ -540,7 +541,7 @@ def build_reaktorhalle() -> str:
 
     # Large glazed sectional roll-up door frames around West 2-cell portal (0,4,W)+(0,5,W) -> z=0.0 & North portal
     b.add_sectional_door(-15.22, 0.0, 0.0, width=3.8, height=3.55, face_dir="W", panel_mat=M_ALU_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
-    b.add_sectional_door(-2.0, 0.0, 10.22, width=3.2, height=3.55, face_dir="N", panel_mat=M_ALU_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
+    b.add_sectional_door(-2.0, 0.0, 10.22, width=2.20, height=3.55, face_dir="N", panel_mat=M_ALU_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
 
     # REAKTORHALLE Sign (Slot 2) on West front, South, East & North facades
     _sign(b, -15.42, 6.60, 0.0, width=6.4, height=1.32, depth=0.16, face_dir="W", slot_idx=2, frame_mat=M_METAL_DARK)
@@ -696,19 +697,21 @@ def build_werksfeuerwehr() -> str:
     )
     b.build_roof("flat", M_ROOF, trim_mat=M_METAL_DARK, gable_mat=M_CLINKER_DARK, parapet_h=0.58, skylights=3, glass_mat=M_GLASS)
 
-    # 4 HIGH SIGNAL-RED GLAZED SECTIONAL FIRE-TRUCK DOORS evenly spaced on West wall (x=-13.22)!
-    # z=1 (-6.0, D_EXT open), z=3 (-2.0, partial), z=5 (+2.0, D_EXT open), z=7 (+6.0, closed glazed!)
+    # 4 HIGH SIGNAL-RED SECTIONAL FIRE-TRUCK DOORS evenly spaced on West wall (x=-13.22)!
+    # z=-6.0 (D_EXT open), z=-2.0 (closed blind), z=+2.0 (D_EXT open), z=+6.0 (closed blind). WINs removed in JSON!
     bay_specs = [
         (-6.0, 0.78),
-        (-2.0, 0.24),
+        (-2.0, 0.0),
         (2.0, 0.78),
-        (6.0, 0.08),
+        (6.0, 0.0),
     ]
     for bz, open_f in bay_specs:
         b.add_sectional_door(
             -13.22, 0.0, bz, width=3.15, height=3.85, face_dir="W",
-            panel_mat=M_ACC_RED, frame_mat=M_METAL_DARK, glass_mat=M_GLASS,
+            panel_mat=M_ACC_RED, frame_mat=M_METAL_DARK,
+            glass_mat=M_GLASS if open_f > 0.0 else None,
             open_fraction=open_f, slats=7,
+            double_sided=(open_f == 0.0), wall_thick=0.36,
         )
         # Red flashing bay alarm beacon above each bay door!
         b.add_cyl_unity("V6_Detail_NoCol", -13.42, 4.10, bz - 1.55, 0.09, 0.20, M_EMIT_RED, segs=10)
@@ -737,7 +740,7 @@ def build_werksfeuerwehr() -> str:
             sp = Vector((tx, row_y, tz)) + out_n * 2.12
             b.add_box_unity("V6_Detail_NoCol", sp.x, sp.y, sp.z, 1.35, 1.95, 0.10, M_METAL_DARK, rot_y_deg=yaw)
             gp = Vector((tx, row_y, tz)) + out_n * 2.18
-            b.add_box_unity("V6_Glass_NoCol", gp.x, gp.y, gp.z, 1.15, 1.75, 0.04, M_GLASS_FROST, rot_y_deg=yaw)
+            b.add_box_unity("V6_Glass_Col", gp.x, gp.y, gp.z, 1.15, 1.75, 0.04, M_GLASS_FROST, rot_y_deg=yaw)
         # Red fascia ring near top
         rp = Vector((tx, 15.1, tz)) + out_n * 2.14
         b.add_box_unity("V6_Detail_NoCol", rp.x, rp.y, rp.z, 4.34, 0.56, 0.12, M_ACC_RED, rot_y_deg=yaw)
@@ -794,8 +797,9 @@ def build_gefahrstoff_lager() -> str:
     b.add_sectional_door(-6.22, 0.0, 4.0, width=2.8, height=3.40, face_dir="W", panel_mat=M_HAZARD, frame_mat=M_METAL_DARK, open_fraction=0.76, slats=6)
     b.add_sectional_door(12.22, 0.0, -4.0, width=3.2, height=3.60, face_dir="E", panel_mat=M_HAZARD, frame_mat=M_METAL_DARK, open_fraction=0.76, slats=7)
 
-    # Interior steel Warren roof trusses + yellow containment curb border inside chemical_storage
-    b.add_steel_truss_roof(0.0, 0.0, span_x=22.4, span_z=12.4, y_eave=4.85, rise=0.58, count=5, mat_name=M_STEEL_TRUSS, axis="Z", chord_w=0.14)
+    # Interior wall-to-wall Warren steel roof trusses split cleanly around NW cutout (x=-12..-6 has z=[-7..+3]; x=-6..+12 has z=[-7..+7])
+    b.add_steel_truss_roof(-9.0, -2.0, span_x=6.0, span_z=10.0, y_eave=5.04, rise=0.60, count=2, mat_name=M_STEEL_TRUSS, axis="Z", chord_w=0.14, flat_top=True, y_top=5.64, post_positions=[-10.5, -7.5])
+    b.add_steel_truss_roof(3.0, 0.0, span_x=18.0, span_z=14.0, y_eave=5.04, rise=0.60, count=4, mat_name=M_STEEL_TRUSS, axis="Z", chord_w=0.14, flat_top=True, y_top=5.64)
     # 6 rooftop chemical turbine exhaust ventilators!
     ry = 5.96
     for vx in (-6.5, -1.0, 4.5, 9.0):
@@ -1014,9 +1018,9 @@ def build_b54_rastposten() -> str:
 
     # Armored tinted-glass observation booth (Panzerglas-Kanzel) overlooking B54 East!
     b.add_box_unity("V6_HeroSolid_Col", 8.65, 0.58, -2.5, 1.35, 1.16, 3.4, M_BLAST_DARK, bevel=0.04)
-    b.add_box_unity("V6_Glass_NoCol", 9.28, 1.92, -2.5, 0.05, 1.45, 3.1, M_GLASS_TINT)
-    b.add_box_unity("V6_Glass_NoCol", 8.65, 1.92, -4.15, 1.18, 1.45, 0.05, M_GLASS_TINT)
-    b.add_box_unity("V6_Glass_NoCol", 8.65, 1.92, -0.85, 1.18, 1.45, 0.05, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", 9.28, 1.92, -2.5, 0.05, 1.45, 3.1, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", 8.65, 1.92, -4.15, 1.18, 1.45, 0.05, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", 8.65, 1.92, -0.85, 1.18, 1.45, 0.05, M_GLASS_TINT)
     b.add_box_unity("V6_Detail_NoCol", 8.65, 2.74, -2.5, 1.56, 0.18, 3.65, M_METAL_DARK, bevel=0.02)
 
     # Roof radio comms mast & aviation strobe
@@ -1055,9 +1059,9 @@ def build_lkw_waage() -> str:
 
     # Elevated protruding weighbridge operator bay window (Erkerfenster) on East front (x=+8.0, z=+3.0)
     b.add_box_unity("V6_Detail_NoCol", 8.55, 0.72, 3.6, 1.15, 0.88, 3.2, M_CURTAIN_DARK, bevel=0.03)
-    b.add_box_unity("V6_Glass_NoCol", 9.10, 1.98, 3.6, 0.04, 1.55, 2.95, M_GLASS_TINT)
-    b.add_box_unity("V6_Glass_NoCol", 8.55, 1.98, 2.05, 1.05, 1.55, 0.04, M_GLASS_TINT)
-    b.add_box_unity("V6_Glass_NoCol", 8.55, 1.98, 5.15, 1.05, 1.55, 0.04, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", 9.10, 1.98, 3.6, 0.04, 1.55, 2.95, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", 8.55, 1.98, 2.05, 1.05, 1.55, 0.04, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", 8.55, 1.98, 5.15, 1.05, 1.55, 0.04, M_GLASS_TINT)
     b.add_box_unity("V6_Detail_NoCol", 8.55, 2.86, 3.6, 1.38, 0.16, 3.5, M_METAL_DARK, bevel=0.02)
 
     # Adjacent covered drive-on truck weighbridge lane (überdachte Brückenwaage) East of building!
@@ -1107,7 +1111,7 @@ def build_prop_glass_reactor_vessel() -> str:
     # Lower flanged collar
     p.cyl(0.0, 1.88, 0.0, 1.24, 0.18, M_METAL_DARK, segs=24)
     # Transparent glass reaction cylinder + internal glowing cyan reagent core & helical agitator!
-    p.cyl(0.0, 3.05, 0.0, 1.06, 2.22, M_GLASS, bucket="V6_Glass_NoCol", segs=24)
+    p.cyl(0.0, 3.05, 0.0, 1.06, 2.22, M_GLASS, bucket="V6_Glass_Col", segs=24)
     p.cyl(0.0, 2.68, 0.0, 0.88, 1.36, M_EMIT_CYAN, segs=20)
     # Central vertical stainless impeller shaft & paddle blades
     p.cyl(0.0, 3.15, 0.0, 0.08, 2.55, M_ALU_LIGHT, segs=12)
@@ -1142,7 +1146,7 @@ def build_prop_dekon_shower_arch() -> str:
         sx = sgn * 1.08
         for sz in (-0.86, 0.86):
             p.box(sx, 1.28, sz, 0.14, 2.46, 0.14, M_ACC_YELLOW, bevel=0.01)
-        p.box(sx, 1.26, 0.0, 0.04, 2.10, 1.58, M_GLASS_FROST, bucket="V6_Glass_NoCol")
+        p.box(sx, 1.26, 0.0, 0.04, 2.10, 1.58, M_GLASS_FROST, bucket="V6_Glass_Col")
         # Vertical spray nozzle manifolds inside booth!
         for nz in (-0.42, 0.42):
             p.cyl(sx - sgn * 0.16, 1.25, nz, 0.032, 2.05, M_ALU_LIGHT, segs=10)

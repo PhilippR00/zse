@@ -484,8 +484,8 @@ def build_turnhalle_lazarett() -> str:
     _sign(b, 0.0, 5.15, -18.38, width=5.6, height=1.12, depth=0.12, face_dir="S", slot_idx=2, frame_mat=M_ACC_RED, back_mat=M_METAL_DARK)
     _sign(b, 0.0, 5.15, 18.38, width=5.6, height=1.12, depth=0.12, face_dir="N", slot_idx=2, frame_mat=M_ACC_RED, back_mat=M_METAL_DARK)
 
-    # Colossal DIN-18032 Glulam Timber Roof Beams spanning the 16m main court (x=-12..+4)!
-    b.add_glulam_beams(cx=-4.0, cz=0.0, span_x=15.4, span_z=33.0, y_eave=5.75, rise=0.72, count=9, mat_name=M_GYM_WOOD, axis="X", beam_w=0.26, beam_h=0.62)
+    # Colossal DIN-18032 Glulam Timber Roof Beams spanning wall-to-wall across the 16m main court (x=-12..+4), apex flush at ceiling (6.62)!
+    b.add_glulam_beams(cx=-4.0, cz=0.0, span_x=16.0, span_z=33.0, y_eave=5.90, rise=0.46, count=9, mat_name=M_GYM_WOOD, axis="X", beam_w=0.26, beam_h=0.52)
     # Protective recessed ceiling LED light tubes suspended between glulam bays
     for lx in (-8.0, -4.0, 0.0):
         for lz in (-12.0, -4.0, 4.0, 12.0):
@@ -742,8 +742,8 @@ def build_eisenwaren_sued() -> str:
     # Large segmental-arch workshop portal (korbbogiges Werkstatttor) on South door (5,0,S -> x=+3.0, z=-6.0)!
     b.add_sectional_door(3.0, 0.0, -6.20, width=3.4, height=3.40, face_dir="S", panel_mat=M_METAL_ZINC, frame_mat=M_METAL_DARK, glass_mat=M_GLASS, open_fraction=0.76, slats=7)
     b.add_arch_unity("V6_Detail_NoCol", 3.0, 3.05, -6.26, 3.8, 0.72, 0.24, 0.26, M_CLINKER, style="segmental", segs=12, rot_y_deg=180.0)
-    # Visible interior steel Warren trusses spanning the 4.4m workshop!
-    b.add_steel_truss_roof(cx=0.0, cz=0.0, span_x=14.6, span_z=9.6, y_eave=3.65, rise=0.52, count=4, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.12)
+    # Visible interior wall-to-wall parallel-chord Warren steel trusses flush against ceiling (y=4.26)!
+    b.add_steel_truss_roof(cx=0.0, cz=0.0, span_x=16.0, span_z=9.6, y_eave=3.74, rise=0.52, count=4, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.12, flat_top=True, y_top=4.26)
 
     # EISENWAREN Signs (Slot 7) on North storefront & South workshop gate
     _sign(b, -3.0, 3.72, 6.26, width=4.6, height=0.90, depth=0.12, face_dir="N", slot_idx=7, frame_mat=M_METAL_DARK, back_mat=M_METAL_DARK)
@@ -1026,7 +1026,7 @@ def build_prop_bakery_stone_oven() -> str:
     # Paired bakery wooden sales counter + terrazzo top + glass pastry display case (right side x=+1.1)
     p.box(1.10, 0.48, 0.05, 1.78, 0.94, 0.78, M_GYM_WOOD, bevel=0.015)
     p.box(1.10, 0.98, 0.05, 1.86, 0.07, 0.88, M_TERRAZZO_CREAM, bevel=0.01)
-    p.box(1.10, 1.24, 0.18, 1.62, 0.44, 0.52, M_GLASS, bucket="V6_Glass_NoCol")
+    p.box(1.10, 1.24, 0.18, 1.62, 0.44, 0.52, M_GLASS, bucket="V6_Glass_Col")
     p.box(1.10, 1.47, 0.18, 1.66, 0.03, 0.56, M_COPPER)
     for dx in (0.48, 1.10, 1.72):
         p.cyl(dx, 1.10, 0.18, 0.14, 0.08, M_SANDSTONE_OCHRE, segs=10)

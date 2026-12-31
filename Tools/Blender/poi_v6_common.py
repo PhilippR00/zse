@@ -621,8 +621,15 @@ class PoiV6Builder:
             seed_val = (seed_val * 131 + ord(ch)) & 0xFFFFFFFF
         self.rng = random.Random(seed_val)
 
-        # Sub-mesh buckets
+        # Sub-mesh buckets & floor/ceiling tracking for Z-fighting-free STAIR_VOID trim & grids
         self.buckets: Dict[str, _MeshBucket] = {}
+        self._floor_slab_thick_by_floor: Dict[int, float] = {}
+        self._ceil_bottom_by_floor: Dict[int, float] = {}
+        self._omitted_ceiling_cells: Set[Tuple[int, int, int]] = set()
+        self._double_height_rooms_any: Set[str] = set()
+        self._double_height_rooms_by_floor: Set[Tuple[int, str]] = set()
+        self._double_height_cells: Set[Tuple[int, int, int]] = set()
+        self._omit_top_ceiling: bool = False
 
     def mat(self, key: str, fallback: Optional[str] = None) -> str:
         """Resolve palette key or return canonical Mat_POI_<S>_<key>."""
@@ -1223,12 +1230,15 @@ class PoiV6Builder:
         slab_thick: float = 0.12,
         solid_wall_mat: Optional[str] = None,
     ) -> None:
-        """Build walkable floor slabs (`V6_Floor_Col`) and SOLID under-stair blocks (`V6_IntWall_Col`)."""
+        """Build walkable floor slabs (`V6_Floor_Col`), SOLID under-stair blocks, and non-coplanar STAIR_VOID rim fascias."""
+        fascia_mat = solid_wall_mat or self._default_int_wall_mat()
         for fl in self.floors:
             fi = int(fl["floorIndex"])
+            self._floor_slab_thick_by_floor[fi] = float(slab_thick)
             fy = self.floor_y(fi)
             tiles = fl["tiles"]
             rgrid = fl["roomGrid"]
+            stair_edges = self.stair_top_run_edges.get(max(0, fi - 1), set())
             for z in range(self.gd):
                 for x in range(self.gw):
                     t = str(tiles[z][x])
@@ -1238,13 +1248,7 @@ class PoiV6Builder:
                     rid = str(rgrid[z][x])
                     if t == "SOLID":
                         sh = max(0.5, self.fh - 0.18)
-                        eff_rid = self._effective_room_id(fi, x, z)
-                        smat = solid_wall_mat or (
-                            floor_mat_fn(fi, eff_rid, self.room_type(eff_rid))
-                            if False else self.mat("StationPlasterWall", self.mat("MetalDark"))
-                        )
-                        if solid_wall_mat is None:
-                            smat = self._default_int_wall_mat()
+                        smat = solid_wall_mat or self._default_int_wall_mat()
                         self.add_box_unity(
                             "V6_IntWall_Col", cx, fy + sh * 0.5, cz,
                             self.cs - 0.20, sh, self.cs - 0.20,
@@ -1260,6 +1264,33 @@ class PoiV6Builder:
                         self.cs, slab_thick, self.cs,
                         fmat, vc_mode="floor", base_y=fy - slab_thick, top_y=fy,
                     )
+                    # Non-coplanar STAIR_VOID rim fascia (Treppenloch-Stirnblende) on upper floors (fi >= 1)
+                    # Prevents floor-slab parquet/terrazzo bleeding & Z-fighting along stairwell cutouts (#235).
+                    if fi >= 1:
+                        fascia_depth = max(0.22, float(slab_thick) + 0.10)
+                        fascia_t = 0.028
+                        for dr, (dx, dz, _) in DIR_INFO.items():
+                            nx, nz = x + dx, z + dz
+                            if not (0 <= nx < self.gw and 0 <= nz < self.gd):
+                                continue
+                            if str(tiles[nz][nx]) != "STAIR_VOID":
+                                continue
+                            is_arrival = (t == "STAIR_TOP") or ((x, z, nx, nz) in stair_edges)
+                            ex, ez = self.edge_center(x, z, dr)
+                            _, _, out_n = _face_dir_basis(dr)
+                            yaw = _face_dir_yaw(dr)
+                            top_y_f = fy - (0.008 if is_arrival else 0.002)
+                            bot_y_f = fy - fascia_depth
+                            fh_f = top_y_f - bot_y_f
+                            # Offset +0.020m into STAIR_VOID so vertical face is strictly non-coplanar (>=0.015m)
+                            # with both V6_Floor_Col and V6_Ceiling_Col edges!
+                            fc = Vector((ex, bot_y_f + fh_f * 0.5, ez)) + out_n * (0.020 - fascia_t * 0.5 + 0.006)
+                            self.add_box_unity(
+                                "V6_IntWall_Col", fc.x, fc.y, fc.z,
+                                self.cs + 0.044, fh_f, fascia_t,
+                                fascia_mat, rot_y_deg=yaw, vc_mode="int_wall",
+                                base_y=bot_y_f, top_y=top_y_f,
+                            )
 
     def _default_int_wall_mat(self) -> str:
         for k in ("int_wall", "InteriorWall", "MineralPutzFine", "SterileWallPanels", "StationPlasterWall", "AcousticLabWall", "HistoricPlasterVault", "CleanroomCeiling"):
@@ -1340,6 +1371,10 @@ class PoiV6Builder:
                 else:
                     dh_rooms_any.add(str(item))
         dh_cells = set(double_height_cells or ())
+        self._double_height_rooms_any = set(dh_rooms_any)
+        self._double_height_rooms_by_floor = set(dh_rooms_by_floor)
+        self._double_height_cells = set(dh_cells)
+        self._omit_top_ceiling = bool(omit_top_ceiling)
         top_fi = max(int(fl["floorIndex"]) for fl in self.floors) if self.floors else 0
 
         for fl in self.floors:
@@ -1347,24 +1382,38 @@ class PoiV6Builder:
             if omit_top_ceiling and fi == top_fi:
                 continue
             fy = self.floor_y(fi)
-            y_bot = fy + self.fh - slab_thick
-            cy = y_bot + slab_thick * 0.5
-            tiles = fl["tiles"]
-            rgrid = fl["roomGrid"]
             next_fl = self.floor_by_idx.get(fi + 1)
             next_tiles = next_fl["tiles"] if next_fl is not None else None
+            if next_fl is not None:
+                # Strictly separate V6_Ceiling_Col below V6_Floor_Col on fi+1 (zero coplanar top/side Z-fighting!)
+                upper_slab = self._floor_slab_thick_by_floor.get(fi + 1, 0.14)
+                y_top = fy + self.fh - upper_slab - 0.008
+                eff_thick = max(0.06, min(float(slab_thick), 0.08))
+                y_bot = y_top - eff_thick
+            else:
+                eff_thick = float(slab_thick)
+                y_bot = fy + self.fh - eff_thick
+                y_top = fy + self.fh
+            cy = 0.5 * (y_bot + y_top)
+            self._ceil_bottom_by_floor[fi] = y_bot
+            tiles = fl["tiles"]
+            rgrid = fl["roomGrid"]
 
             for z in range(self.gd):
                 for x in range(self.gw):
                     t = str(tiles[z][x])
                     if t in ("0", "SOLID"):
+                        self._omitted_ceiling_cells.add((fi, x, z))
                         continue
                     if next_tiles is not None and str(next_tiles[z][x]) == "STAIR_VOID":
+                        self._omitted_ceiling_cells.add((fi, x, z))
                         continue
                     rid = str(rgrid[z][x])
                     if (fi, x, z) in dh_cells:
+                        self._omitted_ceiling_cells.add((fi, x, z))
                         continue
                     if fi < top_fi and (rid in dh_rooms_any or (fi, rid) in dh_rooms_by_floor):
+                        self._omitted_ceiling_cells.add((fi, x, z))
                         continue
                     if ceil_mat_fn is not None:
                         cmat = ceil_mat_fn(fi, rid, self.room_type(rid))
@@ -1373,7 +1422,7 @@ class PoiV6Builder:
                     cx, cz = self.cell_center(x, z)
                     self.add_box_unity(
                         "V6_Ceiling_Col", cx, cy, cz,
-                        self.cs, slab_thick, self.cs,
+                        self.cs, eff_thick, self.cs,
                         cmat, vc_mode="int_wall", base_y=fy, top_y=fy + self.fh,
                     )
 
@@ -1489,9 +1538,9 @@ class PoiV6Builder:
                 0.075, win_w + 0.14, ext_mat, segs=10,
                 rot_z_deg=90.0, rot_y_deg=yaw, vc_mode="detail",
             )
-            # Clear vinyl inset
+            # Clear vinyl inset (intact glazing -> V6_Glass_Col)
             gc = Vector((ex, ym, ez)) + out_n * glass_off
-            self.add_box_unity("V6_Glass_NoCol", gc.x, gc.y, gc.z, win_w - 0.08, win_h - 0.08, 0.02, glass_mat, rot_y_deg=yaw)
+            self.add_box_unity("V6_Glass_Col", gc.x, gc.y, gc.z, win_w - 0.08, win_h - 0.08, 0.02, glass_mat, rot_y_deg=yaw)
             return
 
         if style == "bunker_slit":
@@ -1559,8 +1608,8 @@ class PoiV6Builder:
                 p2 = sp + tangent * (self.rng.uniform(-0.04, 0.04)) + Vector((0.0, sh * 0.55, 0.0))
                 self.add_tri_unity("V6_Glass_NoCol", (p0.x, p0.y, p0.z), (p1.x, p1.y, p1.z), (p2.x, p2.y, p2.z), glass_mat, double_sided=True)
         else:
-            # Intact glass pane (even behind boarded planks for realistic depth)
-            self.add_box_unity("V6_Glass_NoCol", fc.x, fc.y, fc.z, max(0.08, win_w - fr_t * 1.6), max(0.08, win_h - fr_t * 1.6), 0.02, glass_mat, rot_y_deg=yaw)
+            # Intact glass pane (even behind boarded planks for realistic depth) -> V6_Glass_Col for ballistics & NavMesh (#236)
+            self.add_box_unity("V6_Glass_Col", fc.x, fc.y, fc.z, max(0.08, win_w - fr_t * 1.6), max(0.08, win_h - fr_t * 1.6), 0.02, glass_mat, rot_y_deg=yaw)
 
         if op_kind == "WIN_BOARDED":
             plank_count = 5 if win_h >= 1.1 else 3
@@ -2110,7 +2159,7 @@ class PoiV6Builder:
                         ang = math.degrees(math.atan2(tooth_h, bay_span))
                         self.add_box_unity(bkt_name, cx, ry + tooth_h * 0.5, bcz, wx + 0.30, 0.16, sl, roof_mat, rot_x_deg=ang, vc_mode="roof")
                         # Vertical north skylight glass pane + mullions
-                        self.add_box_unity("V6_Glass_NoCol", cx, ry + tooth_h * 0.5, bz0 + 0.04, wx - 0.30, tooth_h - 0.16, 0.04, glmat)
+                        self.add_box_unity("V6_Glass_Col", cx, ry + tooth_h * 0.5, bz0 + 0.04, wx - 0.30, tooth_h - 0.16, 0.04, glmat)
                         self.add_box_unity("V6_Detail_NoCol", cx, ry + tooth_h, bz0 + 0.06, wx + 0.34, 0.12, 0.16, tmat, vc_mode="trim")
                     else:
                         bx0 = x0 + bi * bay_span
@@ -2119,7 +2168,7 @@ class PoiV6Builder:
                         sl = math.hypot(bay_span, tooth_h)
                         ang = -math.degrees(math.atan2(tooth_h, bay_span))
                         self.add_box_unity(bkt_name, bcx, ry + tooth_h * 0.5, cz, sl, 0.16, wz + 0.30, roof_mat, rot_z_deg=ang, vc_mode="roof")
-                        self.add_box_unity("V6_Glass_NoCol", bx0 + 0.04, ry + tooth_h * 0.5, cz, 0.04, tooth_h - 0.16, wz - 0.30, glmat)
+                        self.add_box_unity("V6_Glass_Col", bx0 + 0.04, ry + tooth_h * 0.5, cz, 0.04, tooth_h - 0.16, wz - 0.30, glmat)
                         self.add_box_unity("V6_Detail_NoCol", bx0 + 0.06, ry + tooth_h, cz, 0.16, 0.12, wz + 0.34, tmat, vc_mode="trim")
 
             elif canon_kind == "Tent":
@@ -2163,7 +2212,7 @@ class PoiV6Builder:
                 ang = math.degrees(math.atan2(rise, span * 0.5))
                 if along_x:
                     for sgn in (-1.0, 1.0):
-                        self.add_box_unity("V6_Glass_NoCol", cx, ry + rise * 0.5, cz + sgn * span * 0.25, length, 0.04, sl, glmat, rot_x_deg=sgn * ang)
+                        self.add_box_unity("V6_Glass_Col", cx, ry + rise * 0.5, cz + sgn * span * 0.25, length, 0.04, sl, glmat, rot_x_deg=sgn * ang)
                     self.add_beam_between_unity("V6_Detail_NoCol", (x0, y_ridge, cz), (x1, y_ridge, cz), 0.10, 0.12, stmat)
                     ribs = max(2, int(length // 2.0) + 1)
                     for i in range(ribs):
@@ -2172,7 +2221,7 @@ class PoiV6Builder:
                         self.add_beam_between_unity("V6_Detail_NoCol", (rx, ry, z1), (rx, y_ridge, cz), 0.06, 0.08, stmat)
                 else:
                     for sgn in (-1.0, 1.0):
-                        self.add_box_unity("V6_Glass_NoCol", cx + sgn * span * 0.25, ry + rise * 0.5, cz, sl, 0.04, length, glmat, rot_z_deg=-sgn * ang)
+                        self.add_box_unity("V6_Glass_Col", cx + sgn * span * 0.25, ry + rise * 0.5, cz, sl, 0.04, length, glmat, rot_z_deg=-sgn * ang)
                     self.add_beam_between_unity("V6_Detail_NoCol", (cx, y_ridge, z0), (cx, y_ridge, z1), 0.10, 0.12, stmat)
                     ribs = max(2, int(length // 2.0) + 1)
                     for i in range(ribs):
@@ -2203,7 +2252,7 @@ class PoiV6Builder:
                         sx_p = cx + (frac * (wx - 2.6) if along_x else 0.0)
                         sz_p = cz + (0.0 if along_x else frac * (wz - 2.6))
                         self.add_box_unity("V6_Detail_NoCol", sx_p, ry + 0.26, sz_p, 1.9, 0.24, 1.9, tmat, bevel=0.02, vc_mode="trim")
-                        self.add_box_unity("V6_Glass_NoCol", sx_p, ry + 0.42, sz_p, 1.72, 0.08, 1.72, glmat)
+                        self.add_box_unity("V6_Glass_Col", sx_p, ry + 0.42, sz_p, 1.72, 0.08, 1.72, glmat)
 
         return bkt_name
 
@@ -2227,7 +2276,7 @@ class PoiV6Builder:
         self.add_box_unity("V6_Detail_NoCol", cx, cy, cz, width, height, depth, wall_mat, rot_y_deg=yaw, vc_mode="ext_wall")
         fc = Vector((cx, cy, cz)) + out_n * (depth * 0.5 + 0.02)
         self.add_box_unity("V6_Detail_NoCol", fc.x, fc.y, fc.z, width * 0.62, height * 0.64, 0.06, trim_mat, rot_y_deg=yaw)
-        self.add_box_unity("V6_Glass_NoCol", fc.x, fc.y, fc.z + out_n.z * 0.015, width * 0.48, height * 0.52, 0.03, glass_mat, rot_y_deg=yaw)
+        self.add_box_unity("V6_Glass_Col", fc.x, fc.y, fc.z + out_n.z * 0.015, width * 0.48, height * 0.52, 0.03, glass_mat, rot_y_deg=yaw)
         # Mini gable cap
         self.add_box_unity(roof_bucket, cx, cy + height * 0.55, cz, width + 0.30, 0.14, depth + 0.36, roof_mat, rot_y_deg=yaw, bevel=0.02, vc_mode="roof")
 
@@ -2247,13 +2296,121 @@ class PoiV6Builder:
         mat_name: str,
         axis: str = "X",
         chord_w: float = 0.14,
+        flat_top: bool = False,
+        y_top: Optional[float] = None,
+        y_top_fn: Optional[Callable[[float], float]] = None,
+        support_posts_neg: bool = False,
+        support_posts_pos: bool = False,
+        add_purlins: bool = True,
+        post_positions: Optional[Sequence[float]] = None,
+        post_mat: Optional[str] = None,
+        ground_y: float = 0.0,
     ) -> None:
-        """Add visible pitched Warren/Pratt steel roof trusses in `V6_Detail_NoCol`."""
-        n = max(2, int(count))
-        for i in range(n):
-            t = (i + 0.5) / float(n) - 0.5
+        """Add wall-to-wall steel roof trusses in `V6_Detail_NoCol`.
+
+        When `flat_top=True`, emits parallel-chord Warren trusses flush against
+        `y_top` (or `y_top_fn(coord)` for shed roofs) with end bearing plates,
+        longitudinal purlins, and optional grounded steel H-columns at open
+        mezzanine/cathedral ends (`support_posts_neg` / `support_posts_pos`).
+        """
+        pm = post_mat or mat_name
+        if post_positions is not None:
+            coords = [float(p) for p in post_positions]
+        else:
+            n = max(2, int(count))
+            span_along = span_z if axis.upper() == "X" else span_x
+            center_along = cz if axis.upper() == "X" else cx
+            coords = [center_along + ((i + 0.5) / float(n) - 0.5) * (span_along - 1.2) for i in range(n)]
+
+        n_actual = len(coords)
+        if n_actual == 0:
+            return
+
+        if flat_top:
+            depth = max(0.36, float(rise))
+            span_len = span_x if axis.upper() == "X" else span_z
+            n_bays = max(4, min(12, int(round(span_len / 2.2)) * 2))
+            ext = 0.06  # embed into supporting walls for gap-free bearing
+
+            end_tops_neg: List[Tuple[float, float, float]] = []
+            end_tops_pos: List[Tuple[float, float, float]] = []
+            end_bots_neg: List[Tuple[float, float, float]] = []
+            end_bots_pos: List[Tuple[float, float, float]] = []
+
+            for c_pos in coords:
+                cur_y_top = float(y_top_fn(c_pos)) if y_top_fn is not None else float(y_top if y_top is not None else y_eave + depth)
+                yt = cur_y_top - chord_w * 0.5
+                yb = cur_y_top - depth + chord_w * 0.5
+
+                def _pt(s_frac: float, y_val: float, extra: float = 0.0) -> Tuple[float, float, float]:
+                    s_off = (s_frac - 0.5) * span_len + extra
+                    if axis.upper() == "X":
+                        return (cx + s_off, y_val, c_pos)
+                    return (cx, y_val, cz + s_off) if False else (c_pos, y_val, cz + s_off)
+
+                p_tl = _pt(0.0, yt, -ext)
+                p_tr = _pt(1.0, yt, +ext)
+                p_bl = _pt(0.0, yb, -ext)
+                p_br = _pt(1.0, yb, +ext)
+                # Horizontal top chord (flush with ceiling/roof underside) & bottom chord
+                self.add_beam_between_unity("V6_Detail_NoCol", p_tl, p_tr, chord_w, chord_w, mat_name)
+                self.add_beam_between_unity("V6_Detail_NoCol", p_bl, p_br, chord_w, chord_w, mat_name)
+                # Vertical end posts connecting chords
+                e_tl = _pt(0.0, yt, 0.0)
+                e_tr = _pt(1.0, yt, 0.0)
+                e_bl = _pt(0.0, yb, 0.0)
+                e_br = _pt(1.0, yb, 0.0)
+                self.add_beam_between_unity("V6_Detail_NoCol", e_bl, e_tl, chord_w, chord_w, mat_name)
+                self.add_beam_between_unity("V6_Detail_NoCol", e_br, e_tr, chord_w, chord_w, mat_name)
+                end_tops_neg.append(e_tl)
+                end_tops_pos.append(e_tr)
+                end_bots_neg.append(e_bl)
+                end_bots_pos.append(e_br)
+
+                # Alternating Warren diagonal & vertical web members
+                web_w = chord_w * 0.66
+                for bi in range(n_bays):
+                    f0 = bi / float(n_bays)
+                    f1 = (bi + 1) / float(n_bays)
+                    if bi % 2 == 0:
+                        self.add_beam_between_unity("V6_Detail_NoCol", _pt(f0, yb), _pt(f1, yt), web_w, web_w, mat_name)
+                    else:
+                        self.add_beam_between_unity("V6_Detail_NoCol", _pt(f0, yt), _pt(f1, yb), web_w, web_w, mat_name)
+                    if bi > 0 and bi % 2 == 0:
+                        self.add_beam_between_unity("V6_Detail_NoCol", _pt(f0, yb), _pt(f0, yt), web_w * 0.9, web_w * 0.9, mat_name)
+
+                # Optional full-height grounded vertical steel H-columns anchored at y=0.0
+                col_w = max(0.16, chord_w * 1.15)
+                if support_posts_neg:
+                    col_h = cur_y_top - ground_y
+                    self.add_box_unity("V6_Detail_NoCol", e_tl[0], ground_y + col_h * 0.5, e_tl[2], col_w, col_h, col_w, pm, bevel=0.01)
+                    self.add_box_unity("V6_Detail_NoCol", e_tl[0], ground_y + 0.04, e_tl[2], col_w + 0.14, 0.08, col_w + 0.14, pm)
+                if support_posts_pos:
+                    col_h = cur_y_top - ground_y
+                    self.add_box_unity("V6_Detail_NoCol", e_tr[0], ground_y + col_h * 0.5, e_tr[2], col_w, col_h, col_w, pm, bevel=0.01)
+                    self.add_box_unity("V6_Detail_NoCol", e_tr[0], ground_y + 0.04, e_tr[2], col_w + 0.14, 0.08, col_w + 0.14, pm)
+
+            # Longitudinal header/purlin tie beams binding trusses into a single rigid roof cage
+            if add_purlins and n_actual >= 2:
+                for p_list in (end_tops_neg, end_tops_pos):
+                    self.add_beam_between_unity("V6_Detail_NoCol", p_list[0], p_list[-1], chord_w * 0.95, chord_w * 0.95, mat_name)
+                for p_list in (end_bots_neg, end_bots_pos):
+                    self.add_beam_between_unity("V6_Detail_NoCol", p_list[0], p_list[-1], chord_w * 0.85, chord_w * 0.85, mat_name)
+                if support_posts_neg or support_posts_pos:
+                    pass
+                # Mid-span longitudinal ridge/center purlin flush at y_top
+                mid_pts = []
+                for c_pos in coords:
+                    cur_yt = float(y_top_fn(c_pos)) if y_top_fn is not None else float(y_top if y_top is not None else y_eave + depth)
+                    yt = cur_yt - chord_w * 0.5
+                    mid_pts.append((cx, yt, c_pos) if axis.upper() == "X" else (c_pos, yt, cz))
+                self.add_beam_between_unity("V6_Detail_NoCol", mid_pts[0], mid_pts[-1], chord_w * 0.85, chord_w * 0.85, mat_name)
+            return
+
+        # Legacy pitched truss path (for unceiled gable roofs)
+        for c_pos in coords:
             if axis.upper() == "X":
-                tz = cz + t * (span_z - 1.2)
+                tz = c_pos
                 p_l = (cx - span_x * 0.5, y_eave, tz)
                 p_r = (cx + span_x * 0.5, y_eave, tz)
                 p_top = (cx, y_eave + rise, tz)
@@ -2266,7 +2423,7 @@ class PoiV6Builder:
                     self.add_beam_between_unity("V6_Detail_NoCol", pb, pt, chord_w * 0.72, chord_w * 0.72, mat_name)
                     self.add_beam_between_unity("V6_Detail_NoCol", pb, p_top, chord_w * 0.65, chord_w * 0.65, mat_name)
             else:
-                tx = cx + t * (span_x - 1.2)
+                tx = c_pos
                 p_l = (tx, y_eave, cz - span_z * 0.5)
                 p_r = (tx, y_eave, cz + span_z * 0.5)
                 p_top = (tx, y_eave + rise, cz)
@@ -2539,33 +2696,64 @@ class PoiV6Builder:
         glass_mat: Optional[str] = None,
         open_fraction: float = 0.0,
         slats: int = 6,
+        double_sided: bool = False,
+        wall_thick: float = 0.34,
     ) -> None:
-        """Add realistic ribbed garage/workshop/fire-station sectional roller door (closed or partially raised)."""
+        """Add realistic ribbed garage/workshop/fire-station sectional roller door (flush to y=cy when closed, optional interior side)."""
         right, _, out_n = _face_dir_basis(face_dir)
         yaw = _face_dir_yaw(face_dir)
         open_f = max(0.0, min(0.85, float(open_fraction)))
         vis_h = height * (1.0 - open_f)
         y_bot = cy + height * open_f
 
-        # Side tracks & header lintel
+        # Side tracks & header lintel (strictly grounded to y=cy)
         for sgn in (-1.0, 1.0):
             tp = Vector((cx, cy + height * 0.5, cz)) + right * (sgn * (width * 0.5 + 0.05)) + out_n * 0.04
             self.add_box_unity("V6_Detail_NoCol", tp.x, tp.y, tp.z, 0.10, height + 0.08, 0.12, frame_mat, rot_y_deg=yaw, vc_mode="detail")
         hp = Vector((cx, cy + height + 0.07, cz)) + out_n * 0.05
         self.add_box_unity("V6_Detail_NoCol", hp.x, hp.y, hp.z, width + 0.24, 0.14, 0.14, frame_mat, rot_y_deg=yaw, vc_mode="trim")
 
-        # Articulated horizontal ribbed slats
+        # Bottom dark rubber weather seal flush on cy == 0.0 for closed doors (#238)
+        seal_h = 0.05 if open_f <= 0.001 else 0.0
+        if seal_h > 0.0:
+            bp = Vector((cx, cy + seal_h * 0.5, cz))
+            self.add_box_unity("V6_Detail_NoCol", bp.x, bp.y, bp.z, width - 0.02, seal_h, 0.07, self.mat("MetalDark"), rot_y_deg=yaw, vc_mode="detail")
+
+        # Articulated horizontal ribbed slats (flush down to top of rubber seal with zero gap!)
         n_slats = max(2, int(round(slats * (1.0 - open_f))))
-        sh = vis_h / float(n_slats)
+        slat_area_h = vis_h - seal_h
+        sh = slat_area_h / float(n_slats)
         for i in range(n_slats):
-            sy = y_bot + (i + 0.5) * sh
+            sy = y_bot + seal_h + (i + 0.5) * sh
             sp = Vector((cx, sy, cz))
-            use_glass = glass_mat is not None and i == max(1, n_slats // 2) and open_f < 0.5
-            self.add_box_unity("V6_Detail_NoCol", sp.x, sp.y, sp.z, width - 0.04, sh - 0.025, 0.06, panel_mat, rot_y_deg=yaw, bevel=0.008, vc_mode="detail")
+            use_glass = glass_mat is not None and i == max(1, n_slats // 2) and open_f < 0.5 and not double_sided
+            self.add_box_unity("V6_Detail_NoCol", sp.x, sp.y, sp.z, width - 0.04, sh - 0.012, 0.06, panel_mat, rot_y_deg=yaw, bevel=0.008, vc_mode="detail")
             if use_glass:
                 for gi in (-1.0, 0.0, 1.0):
                     gp = sp + right * (gi * width * 0.26) + out_n * 0.032
-                    self.add_box_unity("V6_Glass_NoCol", gp.x, gp.y, gp.z, width * 0.20, sh * 0.54, 0.02, glass_mat, rot_y_deg=yaw)
+                    self.add_box_unity("V6_Glass_Col", gp.x, gp.y, gp.z, width * 0.20, sh * 0.54, 0.02, glass_mat, rot_y_deg=yaw)
+
+        # Interior sectional door back (tracks, torsion header box, panels & horizontal hinge ribs) (#239)
+        if double_sided or open_f <= 0.001:
+            in_shift = out_n * (-(float(wall_thick) + 0.075))
+            in_seal = Vector((cx, cy + seal_h * 0.5, cz)) + in_shift
+            if seal_h > 0.0:
+                self.add_box_unity("V6_Detail_NoCol", in_seal.x, in_seal.y, in_seal.z, width - 0.02, seal_h, 0.06, self.mat("MetalDark"), rot_y_deg=yaw, vc_mode="detail")
+            for i in range(n_slats):
+                sy = y_bot + seal_h + (i + 0.5) * sh
+                sp_in = Vector((cx, sy, cz)) + in_shift
+                self.add_box_unity("V6_Detail_NoCol", sp_in.x, sp_in.y, sp_in.z, width - 0.04, sh - 0.014, 0.05, panel_mat, rot_y_deg=yaw, bevel=0.005, vc_mode="detail")
+                # Galvanized horizontal hinge/stiffener rail between panels
+                if i > 0:
+                    hy = y_bot + seal_h + i * sh
+                    hp_in = Vector((cx, hy, cz)) + in_shift - out_n * 0.028
+                    self.add_box_unity("V6_Detail_NoCol", hp_in.x, hp_in.y, hp_in.z, width - 0.08, 0.042, 0.028, self.mat("MetalZinc"), rot_y_deg=yaw, vc_mode="detail")
+            # Interior side vertical C-tracks & overhead torsion drum housing
+            for sgn in (-1.0, 1.0):
+                itp = Vector((cx, cy + height * 0.5, cz)) + right * (sgn * (width * 0.5 + 0.04)) + in_shift - out_n * 0.025
+                self.add_box_unity("V6_Detail_NoCol", itp.x, itp.y, itp.z, 0.09, height + 0.08, 0.09, self.mat("MetalDark"), rot_y_deg=yaw, vc_mode="detail")
+            ihp = Vector((cx, cy + height + 0.08, cz)) + in_shift - out_n * 0.05
+            self.add_box_unity("V6_Detail_NoCol", ihp.x, ihp.y, ihp.z, width + 0.18, 0.22, 0.18, self.mat("MetalDark"), rot_y_deg=yaw, bevel=0.01, vc_mode="detail")
 
     def add_rooftop_hvac(
         self,
@@ -2665,7 +2853,7 @@ class PoiV6Builder:
             span = width if dr in ("N", "S") else depth
             off = (depth if dr in ("N", "S") else width) * 0.5
             gc = Vector((cx, gl_cy, cz)) + out_n * (off + 0.06)
-            self.add_box_unity("V6_Glass_NoCol", gc.x, gc.y, gc.z, span - 0.16, gl_h - 0.14, 0.04, glass_mat, rot_y_deg=yaw, rot_x_deg=-cant_angle_deg)
+            self.add_box_unity("V6_Glass_Col", gc.x, gc.y, gc.z, span - 0.16, gl_h - 0.14, 0.04, glass_mat, rot_y_deg=yaw, rot_x_deg=-cant_angle_deg)
             for mi in range(5):
                 frac = mi / 4.0 - 0.5
                 mp = gc + right * (frac * (span - 0.10))
@@ -2764,21 +2952,35 @@ class PoiV6Builder:
         guardrail_h: float = 0.95,
         acoustic_grid: bool = False,
     ) -> None:
-        """Add interior bumper/impact protection rails & optional acoustic ceiling grid on `floor_idx`."""
+        """Add interior bumper/impact protection rails & optional acoustic ceiling grid on `floor_idx` (skips STAIR_VOID / double-height!)."""
         fl = self.floor_by_idx.get(floor_idx)
         if fl is None:
             return
         fy = self.floor_y(floor_idx)
         tiles = fl["tiles"]
+        rgrid = fl["roomGrid"]
+        next_fl = self.floor_by_idx.get(floor_idx + 1)
+        next_tiles = next_fl["tiles"] if next_fl is not None else None
+        top_fi = max(int(f["floorIndex"]) for f in self.floors) if self.floors else 0
         ops = self.openings_by_floor.get(floor_idx, {})
         rm = rail_mat or wall_trim_mat
+        gy = self._ceil_bottom_by_floor.get(floor_idx, fy + self.fh - 0.16) - 0.015
         for z in range(self.gd):
             for x in range(self.gw):
                 if str(tiles[z][x]) in ("0", "STAIR_VOID", "SOLID"):
                     continue
+                rid = str(rgrid[z][x])
+                has_overhead_ceiling = True
+                if self._omit_top_ceiling and floor_idx == top_fi:
+                    has_overhead_ceiling = False
+                if next_tiles is not None and str(next_tiles[z][x]) == "STAIR_VOID":
+                    has_overhead_ceiling = False
+                if (floor_idx, x, z) in self._omitted_ceiling_cells or (floor_idx, x, z) in self._double_height_cells:
+                    has_overhead_ceiling = False
+                if floor_idx < top_fi and (rid in self._double_height_rooms_any or (floor_idx, rid) in self._double_height_rooms_by_floor):
+                    has_overhead_ceiling = False
                 cx, cz = self.cell_center(x, z)
-                if acoustic_grid and ceiling_grid_mat:
-                    gy = fy + self.fh - 0.16
+                if acoustic_grid and ceiling_grid_mat and has_overhead_ceiling:
                     self.add_box_unity("V6_Detail_NoCol", cx, gy, cz, self.cs, 0.03, 0.04, ceiling_grid_mat)
                     self.add_box_unity("V6_Detail_NoCol", cx, gy, cz, 0.04, 0.03, self.cs, ceiling_grid_mat)
                 for dr, (dx, dz, _) in DIR_INFO.items():

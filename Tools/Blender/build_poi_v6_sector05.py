@@ -376,7 +376,7 @@ def build_checkpoint_kommando() -> str:
         span = 4.9 if dr in ("N", "S") else 4.3
         off = 2.15 if dr in ("N", "S") else 2.45
         gc = Vector((tx, ty0 + 5.02, tz)) + out_n * off
-        b.add_box_unity("V6_Glass_NoCol", gc.x, gc.y, gc.z, span - 0.3, 1.24, 0.04, M_GLASS_TINT, rot_y_deg=yaw)
+        b.add_box_unity("V6_Glass_Col", gc.x, gc.y, gc.z, span - 0.3, 1.24, 0.04, M_GLASS_TINT, rot_y_deg=yaw)
         for mi in (-1.0, 0.0, 1.0):
             mp = gc + right * (mi * span * 0.32)
             b.add_box_unity("V6_Detail_NoCol", mp.x, mp.y, mp.z, 0.14, 1.32, 0.14, M_METAL_DARK, rot_y_deg=yaw)
@@ -457,10 +457,10 @@ def build_rangierhalle() -> str:
 
     # Full-length raised Glass Skylight Monitor Band spanning the soaring 8.8m hall!
     b.add_box_unity("V6_Detail_NoCol", -1.5, 9.25, -1.0, 19.6, 0.90, 3.8, M_METAL_DARK, bevel=0.02)
-    b.add_box_unity("V6_Glass_NoCol", -1.5, 9.30, -2.92, 19.0, 0.72, 0.05, M_GLASS)
-    b.add_box_unity("V6_Glass_NoCol", -1.5, 9.30, 0.92, 19.0, 0.72, 0.05, M_GLASS)
-    b.add_box_unity("V6_Glass_NoCol", -11.32, 9.30, -1.0, 0.05, 0.72, 3.6, M_GLASS)
-    b.add_box_unity("V6_Glass_NoCol", 8.32, 9.30, -1.0, 0.05, 0.72, 3.6, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", -1.5, 9.30, -2.92, 19.0, 0.72, 0.05, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", -1.5, 9.30, 0.92, 19.0, 0.72, 0.05, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", -11.32, 9.30, -1.0, 0.05, 0.72, 3.6, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", 8.32, 9.30, -1.0, 0.05, 0.72, 3.6, M_GLASS)
     b.add_box_unity("V6_Roof_Flat_Col", -1.5, 9.80, -1.0, 20.4, 0.18, 4.4, M_ROOF_DARK, vc_mode="roof")
     # Vertical steel mullions along skylight monitor
     for mx in range(-10, 8, 2):
@@ -469,7 +469,7 @@ def build_rangierhalle() -> str:
 
     # Huge sliding weathered-steel rail freight doors (West door centered on 2-cell portal (0,3,W)+(0,4,W) -> z=-1.0)
     b.add_sectional_door(-15.22, 0.0, -1.0, width=4.0, height=4.10, face_dir="W", panel_mat=M_STEEL_WALL_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.72, slats=7)
-    b.add_sectional_door(15.22, 0.0, 6.0, width=3.8, height=4.10, face_dir="E", panel_mat=M_STEEL_WALL_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.72, slats=7)
+    b.add_sectional_door(15.22, 0.0, 6.0, width=2.20, height=4.10, face_dir="E", panel_mat=M_STEEL_WALL_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.72, slats=7)
     b.add_sectional_door(-8.0, 0.0, -7.22, width=4.2, height=3.85, face_dir="S", panel_mat=M_RUST, frame_mat=M_ACC_YELLOW, open_fraction=0.72, slats=6)
     b.add_sectional_door(6.0, 0.0, 7.22, width=4.2, height=3.85, face_dir="N", panel_mat=M_RUST, frame_mat=M_ACC_YELLOW, open_fraction=0.72, slats=6)
 
@@ -478,10 +478,10 @@ def build_rangierhalle() -> str:
         b.add_box_unity("V6_Detail_NoCol", float(px), 4.45, -9.20 if not (-11 <= px <= -5) else -7.20, 0.30, 8.90, 0.28, M_RUST, bevel=0.015)
         b.add_box_unity("V6_Detail_NoCol", float(px), 4.45, 9.20 if not (3 <= px <= 9) else 7.20, 0.30, 8.90, 0.28, M_RUST, bevel=0.015)
 
-    # Visible Interior Riveted Steel Warren Roof Trusses & Iconic Yellow Overhead Double-Girder Bridge Crane!
-    b.add_steel_truss_roof(-3.0, -1.0, span_x=16.0, span_z=4.2, y_eave=7.85, rise=0.68, count=3, mat_name=M_RUST, axis="Z", chord_w=0.16)
-    # Crane runway rails sit flush along the soaring 8.8m void edges (z=-2.9, z=+0.9, x=-10.8..+4.8)
-    b.add_bridge_crane(-3.0, -1.0, span=3.8, rail_len=15.6, y_rail=6.55, mat_yellow=M_ACC_YELLOW, mat_dark=M_RUST, axis="X", hoist_pos=0.40)
+    # Visible Interior Riveted Steel Warren Roof Trusses flush at y=8.80, grounded by H-columns along atrium edges (z=-3.0/+1.0)
+    b.add_steel_truss_roof(-3.0, -1.0, span_x=16.0, span_z=4.0, y_eave=8.12, rise=0.68, count=3, mat_name=M_RUST, axis="Z", chord_w=0.16, flat_top=True, y_top=8.80, support_posts_neg=True, support_posts_pos=True)
+    # Crane runway rails tucked cleanly inside the z=-3.0/+1.0 H-columns
+    b.add_bridge_crane(-3.0, -1.0, span=3.6, rail_len=15.6, y_rail=6.55, mat_yellow=M_ACC_YELLOW, mat_dark=M_RUST, axis="X", hoist_pos=0.40)
 
     # Industrial yellow gallery safety railings around the central F1 double-height atrium (x=2..9 -> [-11..+5], z=3..4 -> [-3..+1])
     for sgn_z in (-3.0, 1.0):
@@ -567,7 +567,7 @@ def build_stellwerk() -> str:
         yaw = _face_dir_yaw(dr)
         gc = Vector((0.0, 10.22, 0.0)) + out_n * (off + 0.08)
         b.add_box_unity("V6_Detail_NoCol", gc.x, 8.42, gc.z, span, 0.76, 0.24, M_MIL_CONC_DARK, rot_y_deg=yaw, bevel=0.02)
-        b.add_box_unity("V6_Glass_NoCol", gc.x, 10.35, gc.z + out_n.z * 0.26, span - 0.16, 2.72, 0.04, M_GLASS_TINT, rot_y_deg=yaw, rot_x_deg=-11.0) if dr in ("N", "S") else b.add_box_unity("V6_Glass_NoCol", gc.x + out_n.x * 0.26, 10.35, gc.z, span - 0.16, 2.72, 0.04, M_GLASS_TINT, rot_y_deg=yaw, rot_x_deg=-11.0)
+        b.add_box_unity("V6_Glass_Col", gc.x, 10.35, gc.z + out_n.z * 0.26, span - 0.16, 2.72, 0.04, M_GLASS_TINT, rot_y_deg=yaw, rot_x_deg=-11.0) if dr in ("N", "S") else b.add_box_unity("V6_Glass_Col", gc.x + out_n.x * 0.26, 10.35, gc.z, span - 0.16, 2.72, 0.04, M_GLASS_TINT, rot_y_deg=yaw, rot_x_deg=-11.0)
         # Exterior steel raked mullions framing panorama glass
         n_m = 6 if dr in ("N", "S") else 5
         for mi in range(n_m + 1):
@@ -754,8 +754,8 @@ def build_lokschuppen() -> str:
         b.add_chimney_stack(lcx, 2.0, 6.45, height=3.8, radius=0.38, mat_name=M_METAL_DARK, cap_mat=M_RUST)
         b.add_cyl_unity("V6_Detail_NoCol", lcx, 5.25, 2.0, 0.92, 0.85, M_METAL_DARK, segs=12, radius_top=0.38)
 
-    # Interior riveted steel Warren trusses spanning the 18m locomotive hall
-    b.add_steel_truss_roof(-3.0, 0.0, span_x=17.4, span_z=12.0, y_eave=5.45, rise=0.68, count=4, mat_name=M_RUST, axis="X", chord_w=0.16)
+    # Interior wall-to-wall riveted steel Warren trusses spanning the 18m locomotive hall (x=-12..+6), flush at ceiling y=6.26
+    b.add_steel_truss_roof(-3.0, 0.0, span_x=18.0, span_z=12.0, y_eave=5.62, rise=0.64, count=4, mat_name=M_RUST, axis="X", chord_w=0.16, flat_top=True, y_top=6.26)
 
     # LOKSCHUPPEN Signs (Slot 1)
     _sign(b, -3.0, 5.82, 7.42, width=6.2, height=1.18, depth=0.14, face_dir="N", slot_idx=1, frame_mat=M_ACC_RED)
@@ -814,7 +814,7 @@ def build_gueterabfertigung() -> str:
         b.add_beam_between_unity("V6_Detail_NoCol", (-13.42, 2.65, pz), (-11.15, 3.58, pz), 0.12, 0.16, M_RUST)
     # Freight wooden sliding barn doors framing West opening + blind freight stall
     b.add_sectional_door(-11.22, 0.0, 0.0, width=2.8, height=3.10, face_dir="W", panel_mat=M_DOCK_WOOD_DARK, frame_mat=M_METAL_DARK, open_fraction=0.78, slats=5)
-    b.add_sectional_door(-11.22, 0.0, 4.2, width=2.6, height=3.00, face_dir="W", panel_mat=M_DOCK_WOOD_DARK, frame_mat=M_METAL_DARK, open_fraction=0.0, slats=5)
+    b.add_sectional_door(-11.22, 0.0, 4.2, width=2.6, height=3.00, face_dir="W", panel_mat=M_DOCK_WOOD_DARK, frame_mat=M_METAL_DARK, glass_mat=None, open_fraction=0.0, slats=5, double_sided=True, wall_thick=0.36)
     # Exterior steps ramp at North end of loading dock
     b.add_exterior_stairs_or_ramp(-12.30, 7.6, width=2.4, length=1.2, y0=0.0, y1=0.0, face_dir="N", mat_name=M_PLINTH)
 
@@ -1028,9 +1028,9 @@ def build_bahnuebergang_wache() -> str:
     # Projecting Glazed Track-Observation Bay Window (Strecken-Erker) on North crossing-facing wall (x=+3.0, z=+5.0, clear of D_EXT at x=-2.0!)
     ex_c, ez_c = 3.2, 5.55
     b.add_box_unity("V6_HeroSolid_Col", ex_c, 0.56, ez_c, 3.6, 1.12, 1.25, M_CLINKER_DARK, bevel=0.03)
-    b.add_box_unity("V6_Glass_NoCol", ex_c, 1.98, ez_c + 0.60, 3.30, 1.56, 0.04, M_GLASS)
-    b.add_box_unity("V6_Glass_NoCol", ex_c - 1.76, 1.98, ez_c, 0.04, 1.56, 1.12, M_GLASS)
-    b.add_box_unity("V6_Glass_NoCol", ex_c + 1.76, 1.98, ez_c, 0.04, 1.56, 1.12, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", ex_c, 1.98, ez_c + 0.60, 3.30, 1.56, 0.04, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", ex_c - 1.76, 1.98, ez_c, 0.04, 1.56, 1.12, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", ex_c + 1.76, 1.98, ez_c, 0.04, 1.56, 1.12, M_GLASS)
     for mx in (ex_c - 1.76, ex_c - 0.6, ex_c + 0.6, ex_c + 1.76):
         b.add_box_unity("V6_Detail_NoCol", mx, 1.98, ez_c + 0.62, 0.09, 1.66, 0.09, M_FRAME_WOOD)
     b.add_box_unity("V6_Roof_Gable_Col", ex_c, 2.94, ez_c + 0.05, 3.9, 0.22, 1.55, M_ROOF_DARK, rot_x_deg=12.0, bevel=0.02, vc_mode="roof")

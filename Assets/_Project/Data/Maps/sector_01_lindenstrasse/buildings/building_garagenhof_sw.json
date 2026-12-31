@@ -219,12 +219,6 @@
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 5,
-          "z": 4,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
           "x": 0,
           "z": 3,
           "dir": "W",

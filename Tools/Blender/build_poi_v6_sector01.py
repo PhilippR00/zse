@@ -359,8 +359,8 @@ def build_nahkauf_markt() -> str:
     b.add_box_unity("V6_HeroSolid_Col", -9.0, 0.06, 6.0, 3.6, 0.12, 2.2, M_CONC_DARK, bevel=0.02)
     b.add_box_unity("V6_Detail_NoCol", -9.0, 3.35, 6.1, 3.8, 0.18, 2.2, M_STEEL_TRUSS, bevel=0.02)
 
-    # Visible interior steel trusses + acoustic ceiling grid + bumper rails
-    b.add_steel_truss_roof(-2.0, -1.0, span_x=13.5, span_z=11.0, y_eave=4.15, rise=0.45, count=5, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.12)
+    # Visible interior wall-to-wall Warren steel trusses flush against flat ceiling (y=4.64) + acoustic ceiling grid
+    b.add_steel_truss_roof(-5.0, -2.0, span_x=14.0, span_z=11.0, y_eave=4.10, rise=0.54, count=5, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.12, flat_top=True, y_top=4.64)
     b.add_interior_trusses_and_trim(0, wall_trim_mat=M_METAL_ZINC, rail_mat=M_ACC_YELLOW, ceiling_grid_mat=M_FRAME_WHITE, guardrail_h=0.92, acoustic_grid=True)
     # Recessed LED light bands in sales hall
     for lx in (-7.0, -2.5, 2.0):
@@ -459,7 +459,7 @@ def build_arztpraxis_nord() -> str:
     # Modern recessed Staffelgeschoss penthouse roof box + skylights + HEPA unit
     b.add_box_unity("V6_HeroSolid_Col", 1.2, 8.65, 1.0, 9.5, 1.9, 6.8, M_SANDWICH, bevel=0.04, vc_mode="ext_wall")
     b.add_box_unity("V6_Detail_NoCol", 1.2, 9.65, 1.0, 9.8, 0.14, 7.1, M_METAL_ZINC, bevel=0.02)
-    b.add_box_unity("V6_Glass_NoCol", -3.56, 8.65, 1.0, 0.06, 1.15, 5.4, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", -3.56, 8.65, 1.0, 0.06, 1.15, 5.4, M_GLASS_TINT)
     b.add_rooftop_hvac(-5.8, 2.5, 7.76, size=(2.2, 1.05, 1.5), body_mat=M_METAL_ZINC, metal_mat=M_METAL_DARK, duct_dir="Z")
 
     # Vertical anodized aluminum sun-shading louver fins on F1 West & South!
@@ -531,20 +531,25 @@ def build_kfz_werkstatt() -> str:
 
     # Full-length raised skylight monitor band over the 7.6m double-height hall (x=-11..+1 -> cx=-5.0)
     b.add_box_unity("V6_Detail_NoCol", -5.0, 8.02, 0.0, 3.2, 0.65, 13.0, M_METAL_DARK, bevel=0.02)
-    b.add_box_unity("V6_Glass_NoCol", -6.62, 8.05, 0.0, 0.06, 0.56, 12.6, M_GLASS)
-    b.add_box_unity("V6_Glass_NoCol", -3.38, 8.05, 0.0, 0.06, 0.56, 12.6, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", -6.62, 8.05, 0.0, 0.06, 0.56, 12.6, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", -3.38, 8.05, 0.0, 0.06, 0.56, 12.6, M_GLASS)
     b.add_box_unity("V6_Roof_Flat_Col", -5.0, 8.42, 0.0, 3.6, 0.14, 13.4, M_METAL_ZINC, vc_mode="roof")
 
-    # 3 Large Glazed Sectional Workshop Doors!
+    # 3 Large Sectional Workshop Doors!
     # West bay 1 (z=3, D_EXT at x=-11.0, z=-1.0) -> raised high so player walks cleanly through 1.50x2.38!
     b.add_sectional_door(-11.20, 0.0, -1.0, width=3.4, height=3.45, face_dir="W", panel_mat=M_SANDWICH_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.76, slats=7)
-    # West bay 2 (blind feature door slightly further north z=+3.2) -> partially open visual
-    b.add_sectional_door(-11.20, 0.0, 3.2, width=3.4, height=3.45, face_dir="W", panel_mat=M_METAL_ZINC, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.22, slats=7)
+    # West bay 2 (closed blind workshop door at z=+3.2; WINs removed in JSON, double-sided flush to y=0.0!)
+    b.add_sectional_door(-11.20, 0.0, 3.2, width=3.4, height=3.45, face_dir="W", panel_mat=M_METAL_ZINC, frame_mat=M_ACC_YELLOW, glass_mat=None, open_fraction=0.0, slats=7, double_sided=True, wall_thick=0.34)
     # North hoftor (3,7,N -> x=-4.0, z=+8.0) -> raised high over D_EXT!
     b.add_sectional_door(-4.0, 0.0, 8.20, width=3.6, height=3.45, face_dir="N", panel_mat=M_SANDWICH_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.76, slats=7)
 
-    # Interior overhead sectional tracks + steel Warren roof trusses spanning the 7.4m soaring hall!
-    b.add_steel_truss_roof(-5.0, 0.5, span_x=11.4, span_z=14.0, y_eave=6.65, rise=0.82, count=5, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.16)
+    # Interior parallel-chord Warren steel trusses flush against roof underside (y=7.60), grounded by H-columns along F1 mezzanine edge (x=+1.0)!
+    # Positioned strictly at solid wall piers (z=-6.0, -2.0, +2.0, +4.0, +6.0) to keep F0 D_INT doors at z=-5.0 and z=+1.0 100% clear (#241).
+    b.add_steel_truss_roof(-5.0, 2.0, span_x=12.0, span_z=10.0, y_eave=6.92, rise=0.68, count=4, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.16, flat_top=True, y_top=7.60, post_positions=[-2.0, 2.0, 4.0, 6.0], support_posts_pos=True)
+    b.add_steel_truss_roof(-3.0, -6.0, span_x=8.0, span_z=2.0, y_eave=6.92, rise=0.68, count=1, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.16, flat_top=True, y_top=7.60, post_positions=[-6.0], support_posts_pos=True, add_purlins=False)
+    # Continuous longitudinal mezzanine header girder linking SW truss (-6.0) to main truss bank (-2.0) at x=+1.0
+    b.add_beam_between_unity("V6_Detail_NoCol", (1.0, 7.52, -6.0), (1.0, 7.52, -2.0), 0.16, 0.16, M_STEEL_TRUSS)
+    b.add_beam_between_unity("V6_Detail_NoCol", (1.0, 7.00, -6.0), (1.0, 7.00, -2.0), 0.14, 0.14, M_STEEL_TRUSS)
     # Overhead safety gantry sign across West yard front carrying KFZ-WERKSTATT (Slot 3)
     b.add_box_unity("V6_Detail_NoCol", -11.42, 4.18, 1.0, 0.24, 0.16, 10.6, M_STEEL_TRUSS)
     b.add_box_unity("V6_Detail_NoCol", -11.32, 3.65, -3.6, 0.16, 7.2, 0.16, M_STEEL_TRUSS)
@@ -671,16 +676,16 @@ def build_efh_park() -> str:
     # Slim masonry knee walls (E & N edges, leave W side open to door (5,4,E)!)
     b.add_box_unity("V6_Detail_NoCol", wg_x1 - 0.09, 0.34, wg_cz, 0.18, 0.62, wg_d, M_CONC_WARM, bevel=0.015)
     b.add_box_unity("V6_Detail_NoCol", wg_cx, 0.34, wg_z1 - 0.09, wg_w, 0.62, 0.18, M_CONC_WARM, bevel=0.015)
-    # Glass walls + thin anodized steel frames
-    b.add_box_unity("V6_Glass_NoCol", wg_x1 - 0.06, 1.72, wg_cz, 0.04, 2.15, wg_d - 0.16, M_GLASS)
-    b.add_box_unity("V6_Glass_NoCol", wg_cx, 1.72, wg_z1 - 0.06, wg_w - 0.16, 2.15, 0.04, M_GLASS)
+    # Glass walls + thin anodized steel frames (intact -> V6_Glass_Col)
+    b.add_box_unity("V6_Glass_Col", wg_x1 - 0.06, 1.72, wg_cz, 0.04, 2.15, wg_d - 0.16, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", wg_cx, 1.72, wg_z1 - 0.06, wg_w - 0.16, 2.15, 0.04, M_GLASS)
     for mx in (wg_x0 + 0.06, wg_cx - 0.95, wg_cx, wg_cx + 0.95, wg_x1 - 0.06):
         b.add_box_unity("V6_Detail_NoCol", mx, 1.72, wg_z1 - 0.06, 0.08, 2.24, 0.10, M_FRAME_ANO)
         b.add_beam_between_unity("V6_Detail_NoCol", (mx, 3.30, wg_z0), (mx, 2.84, wg_z1), 0.07, 0.09, M_FRAME_ANO)
     for mz in (wg_z0 + 0.06, wg_cz, wg_z1 - 0.06):
         b.add_box_unity("V6_Detail_NoCol", wg_x1 - 0.06, 1.72, mz, 0.10, 2.24, 0.08, M_FRAME_ANO)
     # Sloped conservatory glass lean-to roof
-    b.add_box_unity("V6_Glass_NoCol", wg_cx, 3.08, wg_cz, wg_w + 0.12, 0.04, math.hypot(wg_d + 0.12, 0.46), M_GLASS, rot_x_deg=6.6)
+    b.add_box_unity("V6_Glass_Col", wg_cx, 3.08, wg_cz, wg_w + 0.12, 0.04, math.hypot(wg_d + 0.12, 0.46), M_GLASS, rot_x_deg=6.6)
     b.add_box_unity("V6_Detail_NoCol", wg_cx, 2.84, wg_z1 - 0.05, wg_w + 0.16, 0.12, 0.14, M_FRAME_ANO)
 
     # Entrance canopy on South front door (3,0,S -> x=-1.0, z=-6.0)
@@ -719,9 +724,9 @@ def build_garagenhof_sw() -> str:
     b.add_sectional_door(-1.0, 0.0, -5.20, width=3.0, height=3.20, face_dir="S", panel_mat=M_SANDWICH_SLATE, frame_mat=M_METAL_DARK, open_fraction=0.79, slats=6)
     # North D_EXT (3,4,N) -> x=-1.0, z=+5.0 (raised clear!)
     b.add_sectional_door(-1.0, 0.0, 5.20, width=3.0, height=3.20, face_dir="N", panel_mat=M_METAL_ZINC, frame_mat=M_METAL_DARK, open_fraction=0.79, slats=6)
-    # Blind garage row bays showing partially open & closed doors (North & West)
-    b.add_sectional_door(-5.2, 0.0, 5.20, width=2.8, height=2.95, face_dir="N", panel_mat=M_SANDWICH_SLATE, frame_mat=M_ACC_YELLOW, open_fraction=0.35, slats=6)
-    b.add_sectional_door(2.8, 0.0, 5.20, width=2.8, height=2.95, face_dir="N", panel_mat=M_METAL_DARK, frame_mat=M_METAL_ZINC, open_fraction=0.0, slats=6)
+    # Blind garage row bays strictly closed flush to y=0.0, double-sided (WIN removed in JSON!)
+    b.add_sectional_door(-5.2, 0.0, 5.20, width=2.8, height=2.95, face_dir="N", panel_mat=M_SANDWICH_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=None, open_fraction=0.0, slats=6, double_sided=True, wall_thick=0.32)
+    b.add_sectional_door(2.8, 0.0, 5.20, width=2.8, height=2.95, face_dir="N", panel_mat=M_METAL_DARK, frame_mat=M_METAL_ZINC, glass_mat=None, open_fraction=0.0, slats=6, double_sided=True, wall_thick=0.32)
 
     # Heavy concrete lintel band & bay pilasters
     b.add_belt_cornice(3.45, M_CONC_DARK, proj=0.09, height=0.30, floor_idx=0)
@@ -866,9 +871,9 @@ def build_wachposten_so() -> str:
 
     # Protruding armored tinted-glass observation bay (Beobachtungskanzel) on South-East corner!
     b.add_box_unity("V6_HeroSolid_Col", 4.8, 0.55, -5.65, 3.2, 1.10, 1.30, M_CONC_DARK, bevel=0.04)
-    b.add_box_unity("V6_Glass_NoCol", 4.8, 1.85, -6.28, 2.95, 1.35, 0.05, M_GLASS_TINT)
-    b.add_box_unity("V6_Glass_NoCol", 3.30, 1.85, -5.65, 0.05, 1.35, 1.15, M_GLASS_TINT)
-    b.add_box_unity("V6_Glass_NoCol", 6.30, 1.85, -5.65, 0.05, 1.35, 1.15, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", 4.8, 1.85, -6.28, 2.95, 1.35, 0.05, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", 3.30, 1.85, -5.65, 0.05, 1.35, 1.15, M_GLASS_TINT)
+    b.add_box_unity("V6_Glass_Col", 6.30, 1.85, -5.65, 0.05, 1.35, 1.15, M_GLASS_TINT)
     b.add_box_unity("V6_Detail_NoCol", 4.8, 2.60, -5.65, 3.4, 0.16, 1.50, M_METAL_DARK, bevel=0.02)
 
     # Rooftop communications antenna mast & amber strobe beacons!
@@ -970,9 +975,9 @@ def build_prop_cooler_island() -> str:
     for dx in (-0.65, 0.0, 0.65):
         p.box(dx, 0.88, 0.0, 0.03, 0.14, 0.86, M_METAL_ZINC)
     # Glass sneeze guard rim & sliding lids
-    p.box(0.0, 0.96, 0.44, 2.66, 0.24, 0.03, M_GLASS, bucket="V6_Glass_NoCol")
-    p.box(0.0, 0.96, -0.44, 2.66, 0.24, 0.03, M_GLASS, bucket="V6_Glass_NoCol")
-    p.box(0.0, 1.08, 0.0, 2.66, 0.03, 0.88, M_GLASS, bucket="V6_Glass_NoCol")
+    p.box(0.0, 0.96, 0.44, 2.66, 0.24, 0.03, M_GLASS, bucket="V6_Glass_Col")
+    p.box(0.0, 0.96, -0.44, 2.66, 0.24, 0.03, M_GLASS, bucket="V6_Glass_Col")
+    p.box(0.0, 1.08, 0.0, 2.66, 0.03, 0.88, M_GLASS, bucket="V6_Glass_Col")
     # Overhead promotional rail & cool LED tube
     for sx in (-1.28, 1.28):
         p.box(sx, 1.38, 0.0, 0.05, 0.72, 0.05, M_METAL_ZINC)
@@ -1027,8 +1032,8 @@ def build_prop_apothecary_wall() -> str:
     p.box(0.0, 1.78, -0.14, 2.60, 1.20, 0.34, M_WOOD_TRIM, bevel=0.01)
     p.box(0.0, 1.78, -0.28, 2.44, 1.08, 0.04, M_PUTZ_LIGHT)
     for sy in (1.52, 1.84, 2.16):
-        p.box(0.0, sy, -0.12, 2.46, 0.025, 0.28, M_GLASS, bucket="V6_Glass_NoCol")
-    p.box(0.0, 1.78, 0.035, 2.46, 1.08, 0.025, M_GLASS, bucket="V6_Glass_NoCol")
+        p.box(0.0, sy, -0.12, 2.46, 0.025, 0.28, M_GLASS, bucket="V6_Glass_Col")
+    p.box(0.0, 1.78, 0.035, 2.46, 1.08, 0.025, M_GLASS, bucket="V6_Glass_Col")
     p.box(0.0, 2.34, -0.10, 2.42, 0.03, 0.08, M_EMIT_WARM)
     # Crown molding
     p.box(0.0, 2.42, -0.12, 2.68, 0.09, 0.40, M_WOOD_TRIM, bevel=0.012)

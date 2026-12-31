@@ -297,7 +297,7 @@ def _solar_array(b: PoiV6Builder, cx: float, cz: float, base_y: float, rows: int
             b.add_box_unity("V6_Detail_NoCol", rx, base_y + 0.30, rz + 0.26, 0.08, 0.60, 0.08, M_METAL_ZINC)
             b.add_box_unity("V6_Detail_NoCol", rx, base_y + 0.16, rz - 0.26, 0.08, 0.32, 0.08, M_METAL_ZINC)
             b.add_box_unity("V6_Detail_NoCol", rx, base_y + 0.48, rz, pw, 0.05, pd, M_METAL_DARK, rot_x_deg=-22.0, bevel=0.008)
-            b.add_box_unity("V6_Glass_NoCol", rx, base_y + 0.51, rz, pw - 0.08, 0.02, pd - 0.08, M_GLASS_TINT, rot_x_deg=-22.0)
+            b.add_box_unity("V6_Glass_Col", rx, base_y + 0.51, rz, pw - 0.08, 0.02, pd - 0.08, M_GLASS_TINT, rot_x_deg=-22.0)
 
 
 def _dock_bumpers(b: PoiV6Builder, cx: float, cz: float, width: float, face_dir: str) -> None:
@@ -808,11 +808,11 @@ def build_gewerbe_medtech() -> str:
     # West dock 1 centered on 2-cell portal (0,4,W)+(0,5,W) -> x=-13.0, z=1.0, raised clear!
     b.add_sectional_door(-13.20, 0.0, 1.0, width=3.8, height=3.65, face_dir="W", panel_mat=M_TRAP_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
     _dock_bumpers(b, -13.20, 1.0, 3.8, "W")
-    # West dock 2 (blind truck bay z=-2.8, clear of 2-cell portal frame at z=-0.82) closed with bumpers
-    b.add_sectional_door(-13.20, 0.0, -2.8, width=3.0, height=3.65, face_dir="W", panel_mat=M_METAL_ZINC, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.0, slats=7)
+    # West dock 2 (blind truck bay z=-2.8, clear of 2-cell portal frame at z=-0.82) closed double-sided flush to y=0.0
+    b.add_sectional_door(-13.20, 0.0, -2.8, width=3.0, height=3.65, face_dir="W", panel_mat=M_METAL_ZINC, frame_mat=M_ACC_YELLOW, glass_mat=None, open_fraction=0.0, slats=7, double_sided=True, wall_thick=0.34)
     _dock_bumpers(b, -13.20, -2.8, 3.0, "W")
-    # West dock 3 (blind truck bay z=6.2) partially raised
-    b.add_sectional_door(-13.20, 0.0, 6.2, width=3.2, height=3.65, face_dir="W", panel_mat=M_TRAP_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.25, slats=7)
+    # West dock 3 (closed blind truck bay z=6.2; WIN removed in JSON, double-sided flush to y=0.0!)
+    b.add_sectional_door(-13.20, 0.0, 6.2, width=3.2, height=3.65, face_dir="W", panel_mat=M_TRAP_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=None, open_fraction=0.0, slats=7, double_sided=True, wall_thick=0.34)
     _dock_bumpers(b, -13.20, 6.2, 3.2, "W")
     # South dock 4 (D_EXT 1,2,S -> x=-10.0, z=-5.0 inside SW cutout) raised clear!
     b.add_sectional_door(-10.0, 0.0, -5.20, width=3.0, height=3.55, face_dir="S", panel_mat=M_TRAP_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
@@ -825,8 +825,8 @@ def build_gewerbe_medtech() -> str:
     for lz in (-2.8, 1.0, 6.2):
         b.add_box_unity("V6_Detail_NoCol", -14.5, 4.00, lz, 1.8, 0.05, 1.8, M_EMIT_COOL)
 
-    # Interior exposed steel Warren roof trusses inside F1 warehouse span
-    b.add_steel_truss_roof(-2.5, -1.0, span_x=15.0, span_z=14.0, y_eave=7.55, rise=0.52, count=5, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.14)
+    # Interior wall-to-wall parallel-chord Warren steel trusses inside F1 mezzanine_parts (x=-9..+3), flush at ceiling y=8.24
+    b.add_steel_truss_roof(-3.0, -2.0, span_x=12.0, span_z=12.8, y_eave=7.62, rise=0.62, count=5, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.14, flat_top=True, y_top=8.24)
     # Rooftop HVAC cluster
     b.add_rooftop_hvac(5.5, -3.0, 8.56, size=(3.0, 1.2, 1.8), body_mat=M_METAL_ZINC, metal_mat=M_METAL_DARK, duct_dir="X")
     b.add_rooftop_hvac(-5.0, 3.5, 8.56, size=(2.6, 1.1, 1.6), body_mat=M_METAL_ZINC, metal_mat=M_METAL_DARK, duct_dir="Z")
@@ -955,8 +955,8 @@ def build_rettungswache() -> str:
     b.add_box_unity("V6_Detail_NoCol", -4.4, 5.95, -6.2, 0.85, 0.20, 0.38, M_EMIT_CYAN)
     b.add_box_unity("V6_Detail_NoCol", -1.6, 5.95, -6.2, 0.85, 0.20, 0.38, M_EMIT_RED)
 
-    # Interior visible steel trusses + exhaust extraction rails along all 3 RTW bays
-    b.add_steel_truss_roof(-3.0, -2.0, span_x=13.0, span_z=9.2, y_eave=4.35, rise=0.45, count=4, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.13)
+    # Interior wall-to-wall Warren steel trusses spanning ambulance_bay (x=-10..+4), flush at ceiling y=5.04
+    b.add_steel_truss_roof(-3.0, -2.0, span_x=14.0, span_z=9.2, y_eave=4.50, rise=0.54, count=4, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.13, flat_top=True, y_top=5.04)
     for rx in (-8.2, -3.0, 2.2):
         b.add_box_unity("V6_Detail_NoCol", rx, 4.18, -2.5, 0.14, 0.14, 8.2, M_ACC_YELLOW)
 
@@ -1086,8 +1086,8 @@ def build_energiezentrale() -> str:
         radius=0.18, mat_name=M_ACC_RED, flange_mat=M_METAL_DARK,
     )
 
-    # Interior steel Warren trusses + overhead galvanized steam header
-    b.add_steel_truss_roof(-4.0, 0.0, span_x=11.0, span_z=12.6, y_eave=4.75, rise=0.45, count=4, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.15)
+    # Interior wall-to-wall Warren steel trusses spanning boiler_hall (x=-10..+2), flush at ceiling y=5.42
+    b.add_steel_truss_roof(-4.0, 0.0, span_x=12.0, span_z=12.6, y_eave=4.86, rise=0.56, count=4, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.15, flat_top=True, y_top=5.42)
     b.add_industrial_pipes([(-8.5, 4.45, 0.0), (1.0, 4.45, 0.0)], radius=0.18, mat_name=M_ACC_YELLOW, flange_mat=M_METAL_DARK)
     b.add_downspouts(M_METAL_DARK)
 
@@ -1126,8 +1126,8 @@ def build_spedition_nord() -> str:
 
     # Full-length raised skylight monitor ribbon over main hall
     b.add_box_unity("V6_Detail_NoCol", 2.0, 6.22, 1.5, 13.8, 0.72, 2.8, M_METAL_DARK, bevel=0.02)
-    b.add_box_unity("V6_Glass_NoCol", 2.0, 6.25, 0.08, 13.2, 0.62, 0.05, M_GLASS)
-    b.add_box_unity("V6_Glass_NoCol", 2.0, 6.25, 2.92, 13.2, 0.62, 0.05, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", 2.0, 6.25, 0.08, 13.2, 0.62, 0.05, M_GLASS)
+    b.add_box_unity("V6_Glass_Col", 2.0, 6.25, 2.92, 13.2, 0.62, 0.05, M_GLASS)
     b.add_box_unity("V6_Roof_Flat_Col", 2.0, 6.66, 1.5, 14.2, 0.14, 3.2, M_METAL_ZINC, vc_mode="roof")
 
     # Corporate blue/cyan fascia trim band
@@ -1137,7 +1137,7 @@ def build_spedition_nord() -> str:
     # 4 Roller Doors + Long Covered West Loading Canopy! (dock 1 centered on 2-cell portal (0,3,W)+(0,4,W) -> z=0.0)
     b.add_sectional_door(-12.20, 0.0, 0.0, width=3.8, height=3.90, face_dir="W", panel_mat=M_TRAP_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
     _dock_bumpers(b, -12.20, 0.0, 3.8, "W")
-    b.add_sectional_door(-12.20, 0.0, 4.0, width=3.2, height=3.90, face_dir="W", panel_mat=M_METAL_ZINC, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.22, slats=7)
+    b.add_sectional_door(-12.20, 0.0, 4.0, width=3.2, height=3.90, face_dir="W", panel_mat=M_METAL_ZINC, frame_mat=M_ACC_YELLOW, glass_mat=None, open_fraction=0.0, slats=7, double_sided=True, wall_thick=0.34)
     _dock_bumpers(b, -12.20, 4.0, 3.2, "W")
     b.add_sectional_door(-5.0, 0.0, -8.20, width=3.2, height=3.90, face_dir="S", panel_mat=M_TRAP_SLATE, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
     _dock_bumpers(b, -5.0, -8.20, 3.2, "S")
@@ -1149,8 +1149,8 @@ def build_spedition_nord() -> str:
     for lz in (0.0, 4.0):
         b.add_box_unity("V6_Detail_NoCol", -13.6, 4.18, lz, 1.8, 0.05, 2.0, M_EMIT_COOL)
 
-    # Interior visible steel Warren trusses
-    b.add_steel_truss_roof(-1.5, 1.0, span_x=14.6, span_z=12.6, y_eave=4.75, rise=0.48, count=5, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.14)
+    # Interior wall-to-wall Warren steel trusses spanning logistics_hall (x=-12..+4), flush at ceiling y=5.44
+    b.add_steel_truss_roof(-4.0, 2.0, span_x=16.0, span_z=11.2, y_eave=4.86, rise=0.58, count=5, mat_name=M_STEEL_TRUSS, axis="X", chord_w=0.14, flat_top=True, y_top=5.44)
     for lx in (-4.0, 2.0):
         b.add_box_unity("V6_Detail_NoCol", lx, 4.65, 1.0, 0.24, 0.06, 10.6, M_EMIT_COOL)
 
@@ -1310,7 +1310,7 @@ def build_prop_nursing_station_counter() -> str:
         p.box(sx, 1.025 + dy, sz - 0.02, sw + 0.06, 0.05, 0.76, M_LINO_LIGHT, rot_y=ry, bevel=0.008)
         p.box(sx, 1.185 + dy, sz + 0.22, sw + 0.04, 0.04, 0.30, M_ALU_LIGHT, rot_y=ry, bevel=0.008)
         # Hygienic glass sneeze guard on visitor ledge
-        p.box(sx, 1.44 + dy, sz + 0.32, sw - 0.06, 0.48, 0.025, M_GLASS, bucket="V6_Glass_NoCol", rot_y=ry)
+        p.box(sx, 1.44 + dy, sz + 0.32, sw - 0.06, 0.48, 0.025, M_GLASS, bucket="V6_Glass_Col", rot_y=ry)
     # Dual glowing nursing workstation monitors
     for mx in (-0.36, 0.38):
         p.box(mx, 1.14, -0.08, 0.08, 0.20, 0.08, M_METAL_DARK)

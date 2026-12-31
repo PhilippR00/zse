@@ -2226,6 +2226,121 @@ class TestWorldGenPipeline(unittest.TestCase):
         main_west = next(o for o in kirche_f0["openings"] if o["x"] == 0 and o["z"] == 3 and o["dir"] == "W")
         self.assertEqual(main_west.get("doorStyle"), "historic_portal_gothic")
 
+    def test_all_60_poi_v6_structural_realism_gates(self):
+        """Regression audit over all 60 POIs (#229, #230, #235, #236, #238, #239, #241)."""
+        blender_dir = REPO_ROOT / "Tools" / "Blender"
+        maps_root = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps"
+
+        # Load all 60 building JSONs by filename
+        bdata_by_file: dict[str, dict] = {}
+        for jpath in sorted(maps_root.glob("sector_0*/buildings/building_*.json")):
+            bdata_by_file[jpath.name] = json.loads(jpath.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(bdata_by_file), 60)
+
+        # 1) poi_v6_common.py stair void fascia, ceiling separation, grid skip, closed door seal & glass col
+        common_src = (blender_dir / "poi_v6_common.py").read_text(encoding="utf-8")
+        self.assertIn('next_tiles[z][x]) == "STAIR_VOID"', common_src)
+        self.assertIn("_omitted_ceiling_cells", common_src)
+        self.assertIn("Treppenloch-Stirnblende", common_src)
+        self.assertIn("upper_slab", common_src)
+        self.assertIn("double_sided", common_src)
+        self.assertIn("seal_h", common_src)
+
+        # 2) Intact glazing MUST use V6_Glass_Col; only shards / tiny bottles / skybridge remain NoCol
+        for py_path in [blender_dir / "poi_v6_common.py"] + [
+            blender_dir / f"build_poi_v6_sector0{i}.py" for i in range(1, 7)
+        ]:
+            for lineno, line in enumerate(py_path.read_text(encoding="utf-8").splitlines(), 1):
+                if "V6_Glass_" in line and "NoCol" in line and not line.lstrip().startswith("#"):
+                    allowed = (
+                        "V6_Glass_Skybridge_NoCol" in line
+                        or (py_path.name == "poi_v6_common.py" and "add_tri_unity" in line)
+                        or (py_path.name == "build_poi_v6_sector03.py" and "p.cyl(bx, 1.08" in line)
+                        or (py_path.name == "build_poi_v6_sector05.py" and "p.cyl(-1.08, 1.72" in line)
+                    )
+                    self.assertTrue(allowed, f"Unexpected V6_Glass_*NoCol at {py_path.name}:{lineno}: {line.strip()}")
+
+        # 3) Every sectional door (incl. loop doors) & every steel roof truss across S01-S06
+        def _ops_behind(bd: dict, fd: str, cx: float, cz: float, w: float) -> list[dict]:
+            gw, gd = int(bd["gridWidth"]), int(bd["gridDepth"])
+            cs = float(bd["gridCellSizeMeters"])
+            ox, oz = -gw * cs * 0.5, -gd * cs * 0.5
+            dx, dz = {"N": (0, 1), "S": (0, -1), "E": (1, 0), "W": (-1, 0)}[fd]
+            hits = []
+            for op in bd["floors"][0].get("openings", []):
+                if str(op["dir"]).upper() != fd:
+                    continue
+                ex = ox + (int(op["x"]) + 0.5 + dx * 0.5) * cs
+                ez = oz + (int(op["z"]) + 0.5 + dz * 0.5) * cs
+                # Match actual opening width (WIN ~1.64m, D_EXT ~1.50m) against sectional door width
+                if fd in ("N", "S"):
+                    if abs(ez - cz) < 0.8 and abs(ex - cx) < (w * 0.5 + 0.82):
+                        hits.append(op)
+                else:
+                    if abs(ex - cx) < 0.8 and abs(ez - cz) < (w * 0.5 + 0.82):
+                        hits.append(op)
+            return hits
+
+        def _check_door(label: str, bd: dict, fd: str, cx: float, cz: float, w: float, of: float) -> None:
+            hits = _ops_behind(bd, fd, cx, cz, w)
+            win_hits = [h for h in hits if "WIN" in str(h["kind"]).upper()]
+            door_hits = [h for h in hits if str(h["kind"]).upper() in ("D_EXT", "OPEN")]
+            self.assertEqual(win_hits, [], f"{label}: WIN hidden behind sectional door: {win_hits}")
+            if not door_hits:
+                self.assertEqual(of, 0.0, f"{label}: blind sectional door must be closed flush (open_fraction=0.0), got {of}")
+
+        truss_count = 0
+        for s_idx in range(1, 7):
+            py_path = blender_dir / f"build_poi_v6_sector0{s_idx}.py"
+            tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=str(py_path))
+            for fn in tree.body:
+                if not isinstance(fn, ast.FunctionDef) or not fn.name.startswith("build_") or fn.name.startswith("build_prop_"):
+                    continue
+                json_file = None
+                for node in ast.walk(fn):
+                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_make_builder":
+                        if node.args and isinstance(node.args[0], ast.Constant):
+                            json_file = str(node.args[0].value)
+                if not json_file or json_file not in bdata_by_file:
+                    continue
+                bd = bdata_by_file[json_file]
+                for node in ast.walk(fn):
+                    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+                        continue
+                    if node.func.attr == "add_steel_truss_roof":
+                        truss_count += 1
+                        kw = {k.arg: ast.unparse(k.value) for k in node.keywords}
+                        self.assertEqual(kw.get("flat_top"), "True", f"{fn.name}: truss must use flat_top=True")
+                        self.assertTrue("y_top" in kw or "y_top_fn" in kw, f"{fn.name}: truss must specify y_top or y_top_fn")
+                    elif node.func.attr == "add_sectional_door":
+                        args = [ast.unparse(a) for a in node.args]
+                        kw = {k.arg: ast.unparse(k.value) for k in node.keywords}
+                        try:
+                            cx = float(eval(args[0]))
+                            cz = float(eval(args[2]))
+                            w = float(eval(kw.get("width", args[3] if len(args) > 3 else "3.0")))
+                            fd = str(eval(kw.get("face_dir", args[5] if len(args) > 5 else "'S'"))).upper()
+                            of = float(eval(kw.get("open_fraction", "0.0")))
+                            _check_door(f"{py_path.name}:{fn.name}:L{node.lineno}", bd, fd, cx, cz, w, of)
+                        except NameError:
+                            # Explicitly validate dynamic loop builders below
+                            continue
+
+        # Explicit check for the 3 loop-based sectional door builders
+        for bx, bw in ((-8.90, 2.05), (-3.0, 3.20), (3.0, 3.20)):
+            _check_door("S04:rettungswache", bdata_by_file["building_rettungswache.json"], "S", bx, -7.2, bw, 0.76)
+        for lcx in (-9.0, -3.0, 3.0):
+            _check_door("S05:lokschuppen", bdata_by_file["building_lokschuppen.json"], "N", lcx, 7.22, 3.2, 0.72)
+        for bz, of in ((-6.0, 0.78), (-2.0, 0.0), (2.0, 0.78), (6.0, 0.0)):
+            _check_door("S06:werksfeuerwehr", bdata_by_file["building_werksfeuerwehr.json"], "W", -13.22, bz, 3.15, of)
+        self.assertGreaterEqual(truss_count, 15)
+
+        # 4) Garden V5 separation & depsgraph flush guard (#229, #230)
+        garden_src = (blender_dir / "build_garden_dressing_v5.py").read_text(encoding="utf-8")
+        self.assertIn("bpy.context.view_layer.update()", garden_src)
+        self.assertIn("Vector((0.0, 0.45, 0.0))", garden_src)
+        self.assertIn("Vector((-0.02, -0.45, 0.0))", garden_src)
+
 
 if __name__ == "__main__":
     unittest.main()

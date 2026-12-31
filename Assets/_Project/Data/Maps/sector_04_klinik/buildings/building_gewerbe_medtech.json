@@ -408,12 +408,6 @@
           "doorStyle": "industrial_steel_double"
         },
         {
-          "x": 0,
-          "z": 7,
-          "dir": "W",
-          "kind": "WIN"
-        },
-        {
           "x": 5,
           "z": 0,
           "dir": "S",
