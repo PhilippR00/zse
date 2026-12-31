@@ -153,7 +153,8 @@ namespace ZSE.Tests.PlayMode
             Assert.That(walker.IsAlive, Is.False, "Walker should be dead after lethal combat damage.");
             Assert.That(coordinator.CurrentRaidKills, Is.GreaterThanOrEqualTo(1));
 
-            // Test looting a real Map01 interior loot crate
+            // Test looting a real Map01 interior loot crate (sync spent shots first so random active-caliber crates stay deterministic)
+            combat.SyncRemainingAmmoToLoadout(coordinator.Session.CurrentRaid, combat.CombatState.ActiveAmmoItemId);
             LootContainerInteractable crate = Object.FindAnyObjectByType<LootContainerInteractable>();
             Assert.That(crate, Is.Not.Null);
             int beforeLoot = coordinator.Session.CurrentRaid.GetTotalCount(crate.ItemId);

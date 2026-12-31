@@ -2502,24 +2502,21 @@ namespace ZSE.Game.Runtime
         private void HandleSkillMigrationDismiss()
         {
             EmitClickFeedback();
-            SetVisible(_charMigrationBanner, false);
-            // MS1-09: Let ZseGameApp.DismissSkillTreeMigrationNotice() be the single writer so it persists to disk;
-            // only fall back to direct local mutation when no external subscriber handles the event.
-            if (SkillTreeMigrationNoticeDismissed != null)
-            {
-                SkillTreeMigrationNoticeDismissed.Invoke();
-                return;
-            }
-
+            // MS1-09: Update live session profile immediately (for standalone UI views/tests), but leave
+            // _catalog.ActiveProfile.PendingSkillTreeMigrationNotice for ZseGameApp.DismissSkillTreeMigrationNotice()
+            // so the event handler reliably persists the dismissal to disk.
             if (_session != null && _session.Profile != null)
             {
                 _session.Profile.DismissSkillTreeMigrationNotice();
             }
 
-            if (_catalog != null && _catalog.ActiveProfile != null)
+            if (SkillTreeMigrationNoticeDismissed == null && _catalog != null && _catalog.ActiveProfile != null)
             {
                 _catalog.ActiveProfile.PendingSkillTreeMigrationNotice = false;
             }
+
+            SetVisible(_charMigrationBanner, false);
+            SkillTreeMigrationNoticeDismissed?.Invoke();
         }
 
         private void HandleCoopSelectSteamTransport()

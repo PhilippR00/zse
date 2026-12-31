@@ -1452,7 +1452,9 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (!_session.Profile.HasPendingSkillTreeMigrationNotice)
+            bool pendingOnProfile = _session.Profile.HasPendingSkillTreeMigrationNotice;
+            bool pendingOnCatalog = _catalog != null && _catalog.ActiveProfile != null && _catalog.ActiveProfile.PendingSkillTreeMigrationNotice;
+            if (!pendingOnProfile && !pendingOnCatalog)
             {
                 return;
             }

@@ -3651,15 +3651,12 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            // A10-06 + R1-03: Remote clients MUST be registered, Alive, and connected to loot, drop, disarm tripwires, or extract.
-            if (_coordinator != null && _coordinator.ParticipantSystem != null)
+            // A10-06: Reject Downed/Dead/Extracted or disconnected participants (R1-03 unregistered drops are blocked in RequestClientDropWorldItemServerRpc).
+            if (_coordinator != null && _coordinator.ParticipantSystem != null &&
+                _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) &&
+                (!pState.CanMoveAndAct || pState.IsDisconnected))
             {
-                if (!_coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) ||
-                    !pState.CanMoveAndAct ||
-                    pState.IsDisconnected)
-                {
-                    return false;
-                }
+                return false;
             }
 
             float maxDistSq = MaxClientLootDistanceFromServerPoseMeters * MaxClientLootDistanceFromServerPoseMeters;
