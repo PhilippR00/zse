@@ -2672,12 +2672,21 @@ class PoiV6Builder:
         proj: float = 0.10,
         height: float = 0.18,
         floor_idx: int = 0,
+        skip_doors: bool = True,
     ) -> None:
-        """Wrap a projecting horizontal belt cornice around the occupied perimeter of `floor_idx`."""
+        """Wrap a projecting horizontal belt cornice around the occupied perimeter of `floor_idx`.
+
+        When `skip_doors=True`, skips segments whose vertical band overlaps any D_EXT/OPEN
+        doorway aperture on that floor so waist-high bands never slice across open entrances.
+        """
         fl = self.floor_by_idx.get(floor_idx)
         if fl is None:
             return
         tiles = fl["tiles"]
+        ops = self.openings_by_floor.get(floor_idx, {})
+        portal_sides = self.portal_side_by_floor.get(floor_idx, {})
+        fy = self.floor_y(floor_idx)
+        half_h = height * 0.5
         for z in range(self.gd):
             for x in range(self.gw):
                 if str(tiles[z][x]) == "0":
@@ -2688,8 +2697,14 @@ class PoiV6Builder:
                     if not outside:
                         continue
                     ex, ez = self.edge_center(x, z, dr)
-                    _, _, out_n = _face_dir_basis(dr)
+                    right, _, out_n = _face_dir_basis(dr)
                     yaw = _face_dir_yaw(dr)
+                    op_kind = ops.get((x, z, dr), "")
+                    if skip_doors and op_kind in ("D_EXT", "OPEN"):
+                        is_portal = portal_sides.get((x, z, dr)) in ("neg", "pos")
+                        door_top = fy + (min(PORTAL_2CELL_H_MAX, self.fh - 0.55) if is_portal else DOOR_CLEAR_H)
+                        if (y + half_h) > (fy + 0.01) and (y - half_h) < (door_top + 0.06):
+                            continue
                     cp = Vector((ex, y, ez)) + out_n * (0.16 + proj * 0.5)
                     self.add_box_unity("V6_Detail_NoCol", cp.x, cp.y, cp.z, self.cs + proj * 2.0, height, proj + 0.04, mat_name, rot_y_deg=yaw, bevel=0.015, vc_mode="trim")
 
@@ -2837,6 +2852,97 @@ class PoiV6Builder:
             if add_flanges:
                 self.add_beam_between_unity("V6_Detail_NoCol", (p0.x, p0.y, p0.z), (p0.x + dn.x * 0.07, p0.y + dn.y * 0.07, p0.z + dn.z * 0.07), radius * 2.8, radius * 2.8, fm, bevel=radius * 0.3)
 
+    def add_raked_panoramic_glazing_ring(
+        self,
+        cx: float,
+        cz: float,
+        y_bot: float,
+        y_top: float,
+        bot_w: float,
+        bot_d: float,
+        top_w: float,
+        top_d: float,
+        frame_mat: str,
+        glass_mat: str,
+        mullion_cols_x: int = 5,
+        mullion_cols_z: int = 5,
+        glass_thick: float = 0.04,
+        mullion_w: float = 0.10,
+        mullion_d: float = 0.12,
+    ) -> None:
+        """Watertight mitered frustum ring of slanted panoramic glass, corner posts, mullions, sill & header.
+
+        Every edge sits strictly flush on the shared bottom ring (bot_w x bot_d at y_bot)
+        and top ring (top_w x top_d at y_top) so all 4 corners meet with zero gaps or spikes.
+        """
+        hbw, hbd = bot_w * 0.5, bot_d * 0.5
+        htw, htd = top_w * 0.5, top_d * 0.5
+
+        b_sw = Vector((cx - hbw, y_bot, cz - hbd))
+        b_se = Vector((cx + hbw, y_bot, cz - hbd))
+        b_ne = Vector((cx + hbw, y_bot, cz + hbd))
+        b_nw = Vector((cx - hbw, y_bot, cz + hbd))
+
+        t_sw = Vector((cx - htw, y_top, cz - htd))
+        t_se = Vector((cx + htw, y_top, cz - htd))
+        t_ne = Vector((cx + htw, y_top, cz + htd))
+        t_nw = Vector((cx - htw, y_top, cz + htd))
+
+        # 1) 4 exact trapezoidal glass prisms (zero corner gaps, zero overhang spikes)
+        faces = (
+            (b_sw, b_se, t_se, t_sw, Vector((0.0, 0.0, -1.0)), mullion_cols_x),  # South
+            (b_se, b_ne, t_ne, t_se, Vector((1.0, 0.0, 0.0)), mullion_cols_z),   # East
+            (b_ne, b_nw, t_nw, t_ne, Vector((0.0, 0.0, 1.0)), mullion_cols_x),   # North
+            (b_nw, b_sw, t_sw, t_nw, Vector((-1.0, 0.0, 0.0)), mullion_cols_z),  # West
+        )
+        for b0, b1, t1, t0, horiz_out, n_cols in faces:
+            e_horiz = b1 - b0
+            e_up = t0 - b0
+            n_out = e_horiz.cross(e_up).normalized()
+            if n_out.dot(horiz_out) < 0.0:
+                n_out = -n_out
+            in_off = -n_out * glass_thick
+            o0, o1, o2, o3 = b0, b1, t1, t0
+            i0, i1, i2, i3 = o0 + in_off, o1 + in_off, o2 + in_off, o3 + in_off
+            t_o0, t_o1, t_o2, t_o3 = (o0.x, o0.y, o0.z), (o1.x, o1.y, o1.z), (o2.x, o2.y, o2.z), (o3.x, o3.y, o3.z)
+            t_i0, t_i1, t_i2, t_i3 = (i0.x, i0.y, i0.z), (i1.x, i1.y, i1.z), (i2.x, i2.y, i2.z), (i3.x, i3.y, i3.z)
+            oh = (n_out.x, n_out.y, n_out.z)
+            ih = (-n_out.x, -n_out.y, -n_out.z)
+            self.add_quad_unity("V6_Glass_Col", t_o0, t_o1, t_o2, t_o3, glass_mat, out_normal_hint=oh)
+            self.add_quad_unity("V6_Glass_Col", t_i0, t_i3, t_i2, t_i1, glass_mat, out_normal_hint=ih)
+            self.add_quad_unity("V6_Glass_Col", t_o0, t_i0, t_i1, t_o1, glass_mat, out_normal_hint=(0.0, -1.0, 0.0))
+            self.add_quad_unity("V6_Glass_Col", t_o3, t_o2, t_i2, t_i3, glass_mat, out_normal_hint=(0.0, 1.0, 0.0))
+            self.add_quad_unity("V6_Glass_Col", t_o0, t_o3, t_i3, t_i0, glass_mat)
+            self.add_quad_unity("V6_Glass_Col", t_o1, t_i1, t_i2, t_o2, glass_mat)
+
+            # Bottom sill beam & top head beam sealing glazing cleanly to parapet and roof soffit
+            self.add_beam_between_unity("V6_Detail_NoCol", t_o0, t_o1, mullion_d + 0.04, 0.09, frame_mat, vc_mode="trim")
+            self.add_beam_between_unity("V6_Detail_NoCol", t_o3, t_o2, mullion_d + 0.04, 0.09, frame_mat, vc_mode="trim")
+
+            # Intermediate raked mullions interpolated strictly between bottom & top corners
+            cols = max(1, int(n_cols))
+            for mi in range(1, cols):
+                frac = mi / float(cols)
+                pm_b = b0.lerp(b1, frac)
+                pm_t = t0.lerp(t1, frac)
+                self.add_beam_between_unity(
+                    "V6_Detail_NoCol",
+                    (pm_b.x, pm_b.y, pm_b.z),
+                    (pm_t.x, pm_t.y, pm_t.z),
+                    mullion_w, mullion_d, frame_mat, vc_mode="detail",
+                )
+
+        # 2) 4 heavy miter-aligned diagonal corner posts joining adjacent trapezoidal edges seamlessly
+        corner_w = mullion_w * 1.45
+        corner_d = mullion_d * 1.35
+        for bc, tc in ((b_sw, t_sw), (b_se, t_se), (b_ne, t_ne), (b_nw, t_nw)):
+            self.add_beam_between_unity(
+                "V6_Detail_NoCol",
+                (bc.x, bc.y, bc.z),
+                (tc.x, tc.y, tc.z),
+                corner_w, corner_d, frame_mat, vc_mode="detail", bevel=0.008,
+            )
+
     def add_cantilever_control_cabin(
         self,
         cx: float,
@@ -2849,29 +2955,39 @@ class PoiV6Builder:
         frame_mat: str,
         glass_mat: str,
         roof_mat: str,
-        cant_angle_deg: float = 12.0,
+        cant_angle_deg: float = 11.0,
     ) -> None:
         """Add iconic 360-degree outward-raked signal-box / control-tower observation cabin."""
-        # Concrete/steel knee apron underneath
-        self.add_box_unity("V6_HeroSolid_Col", cx, base_y + 0.35, cz, width * 0.88, 0.70, depth * 0.88, wall_mat, bevel=0.05, vc_mode="ext_wall")
-        gl_h = height - 0.90
-        gl_cy = base_y + 0.70 + gl_h * 0.5
-        # Corner mullions + raked panoramic glazing on all 4 facades
-        for dr in ("N", "S", "E", "W"):
-            right, _, out_n = _face_dir_basis(dr)
-            yaw = _face_dir_yaw(dr)
-            span = width if dr in ("N", "S") else depth
-            off = (depth if dr in ("N", "S") else width) * 0.5
-            gc = Vector((cx, gl_cy, cz)) + out_n * (off + 0.06)
-            self.add_box_unity("V6_Glass_Col", gc.x, gc.y, gc.z, span - 0.16, gl_h - 0.14, 0.04, glass_mat, rot_y_deg=yaw, rot_x_deg=-cant_angle_deg)
-            for mi in range(5):
-                frac = mi / 4.0 - 0.5
-                mp = gc + right * (frac * (span - 0.10))
-                self.add_box_unity("V6_Detail_NoCol", mp.x, mp.y, mp.z, 0.09, gl_h, 0.10, frame_mat, rot_y_deg=yaw, rot_x_deg=-cant_angle_deg)
-        # Overhanging flat roof canopy with aviation warning rim
-        ry = base_y + 0.70 + gl_h + 0.14
-        self.add_box_unity("V6_Roof_Flat_Col", cx, ry, cz, width + 1.10, 0.28, depth + 1.10, roof_mat, bevel=0.03, vc_mode="roof")
-        self.add_box_unity("V6_Detail_NoCol", cx, ry + 0.22, cz, width * 0.55, 0.18, depth * 0.55, frame_mat)
+        skirt_h = 0.70
+        roof_h = 0.28
+        gl_h = max(1.2, height - skirt_h - roof_h)
+        y_bot = base_y + skirt_h
+        y_top = y_bot + gl_h
+        bot_w = width * 0.90
+        bot_d = depth * 0.90
+        flare = gl_h * math.tan(math.radians(max(0.0, min(22.0, abs(cant_angle_deg)))))
+        top_w = bot_w + 2.0 * flare
+        top_d = bot_d + 2.0 * flare
+
+        # Solid concrete/steel parapet apron base matching exact bottom glazing ring
+        self.add_box_unity("V6_HeroSolid_Col", cx, base_y + skirt_h * 0.5, cz, bot_w + 0.14, skirt_h, bot_d + 0.14, wall_mat, bevel=0.04, vc_mode="ext_wall")
+
+        # Watertight outward-raked trapezoidal glazing ring with mitered corner posts & sills
+        self.add_raked_panoramic_glazing_ring(
+            cx=cx, cz=cz,
+            y_bot=y_bot, y_top=y_top,
+            bot_w=bot_w, bot_d=bot_d,
+            top_w=top_w, top_d=top_d,
+            frame_mat=frame_mat, glass_mat=glass_mat,
+            mullion_cols_x=max(3, int(round(bot_w / 1.8))),
+            mullion_cols_z=max(3, int(round(bot_d / 1.8))),
+            glass_thick=0.04, mullion_w=0.09, mullion_d=0.11,
+        )
+
+        # Overhanging flat roof canopy flush on y_top with clean uniform projection beyond top glass ring
+        ry = y_top + roof_h * 0.5
+        self.add_box_unity("V6_Roof_Flat_Col", cx, ry, cz, top_w + 0.96, roof_h, top_d + 0.96, roof_mat, bevel=0.03, vc_mode="roof")
+        self.add_box_unity("V6_Detail_NoCol", cx, ry + roof_h * 0.5 + 0.09, cz, bot_w * 0.55, 0.18, bot_d * 0.55, frame_mat)
 
     def add_tent_structure(
         self,

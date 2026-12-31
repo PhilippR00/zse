@@ -406,8 +406,9 @@ def build_checkpoint_kommando() -> str:
     _sign(b, -11.38, 4.45, 0.0, width=4.8, height=0.95, depth=0.12, face_dir="W", slot_idx=5, frame_mat=M_ACC_YELLOW)
     _sign(b, 11.38, 4.45, 0.0, width=4.8, height=0.95, depth=0.12, face_dir="E", slot_idx=5, frame_mat=M_ACC_YELLOW)
     _sign(b, -2.0, 6.95, 8.38, width=5.4, height=1.06, depth=0.14, face_dir="N", slot_idx=5, frame_mat=M_ACC_YELLOW)
-    # Rhythmic vertical blast pilasters & window armor hoods on North facade
-    b.add_facade_pilasters(-10.0, 8.0, 10.0, 8.0, 0.0, 7.6, count=6, width=0.38, proj=0.18, mat_name=M_MIL_CONC_DARK, face_dir="N")
+    # Rhythmic vertical blast pilasters & window armor hoods on North facade (strictly clear of D_EXT (4,7,N) at x=-2.0 & windows!)
+    for px in (-10.0, -6.0, 2.0, 6.0, 10.0):
+        b.add_box_unity("V6_Detail_NoCol", px, 3.80, 8.24, 0.38, 7.6, 0.18, M_MIL_CONC_DARK, bevel=0.015, vc_mode="trim")
     for wx in (-8.0, -2.0):
         b.add_box_unity("V6_Detail_NoCol", wx, 6.32, 8.30, 1.95, 0.16, 0.34, M_METAL_DARK, bevel=0.015)
 
@@ -549,43 +550,52 @@ def build_stellwerk() -> str:
     b.add_belt_cornice(4.00, M_PLINTH, proj=0.14, height=0.24, floor_idx=0)
     b.add_belt_cornice(7.85, M_MIL_CONC_DARK, proj=0.32, height=0.34, floor_idx=1)
 
-    # Dramatic CANTILEVERED DB STELLWERK PANORAMA COLLAR (flaring concrete corbel apron + outward-raked 360 glass + deep roof overhang!)
-    # Corbel apron skirting below F2 floor slab (y=7.50..8.18) flaring out +1.05m around the 3G cabin!
-    b.add_box_unity("V6_Detail_NoCol", 0.0, 7.98, 0.0, 15.6, 0.34, 13.6, M_MIL_CONC_DARK, bevel=0.04, vc_mode="trim")
+    # Dramatic CANTILEVERED DB STELLWERK PANORAMA COLLAR (HOLLOW apron ring strictly outside 14x12m footprint & below y=8.00 -> STAIR_VOID 100% open!)
+    # Hollow apron ring: outer 15.6 x 13.6 m, inner opening 14.0 x 12.0 m, y = [7.64 .. 8.00]
+    for sgn in (-1.0, 1.0):
+        b.add_box_unity("V6_Detail_NoCol", 0.0, 7.82, sgn * 6.42, 15.64, 0.36, 0.80, M_MIL_CONC_DARK, bevel=0.03, vc_mode="trim")
+        b.add_box_unity("V6_Detail_NoCol", sgn * 7.42, 7.82, 0.0, 0.80, 0.36, 12.04, M_MIL_CONC_DARK, bevel=0.03, vc_mode="trim")
+    # Seal underside of SW exterior alcove cutout (tile="0": x=[-7..-3], z=[-6..-4], strictly clear of F2 interior & STAIR_VOID!)
+    b.add_box_unity("V6_Detail_NoCol", -5.0, 7.82, -5.0, 4.24, 0.36, 2.24, M_MIL_CONC_DARK, bevel=0.02, vc_mode="trim")
     # Sloped outer concrete knee braces under overhang
     for bx in (-6.0, -3.0, 0.0, 3.0, 6.0):
         for sgn in (-1.0, 1.0):
-            b.add_beam_between_unity("V6_Detail_NoCol", (float(bx), 7.20, sgn * 5.95), (float(bx), 7.98, sgn * 6.85), 0.24, 0.28, M_MIL_CONC_DARK)
+            b.add_beam_between_unity("V6_Detail_NoCol", (float(bx), 7.12, sgn * 6.18), (float(bx), 7.82, sgn * 6.82), 0.24, 0.26, M_MIL_CONC_DARK)
     for bz in (-4.5, -1.5, 1.5, 4.5):
         for sgn in (-1.0, 1.0):
-            b.add_beam_between_unity("V6_Detail_NoCol", (sgn * 6.95, 7.20, float(bz)), (sgn * 7.85, 7.98, float(bz)), 0.24, 0.28, M_MIL_CONC_DARK)
+            b.add_beam_between_unity("V6_Detail_NoCol", (sgn * 7.18, 7.12, float(bz)), (sgn * 7.82, 7.82, float(bz)), 0.24, 0.26, M_MIL_CONC_DARK)
 
-    # Outward-raked 360° panoramic steel-and-tinted-glass observation skin outside F2 perimeter (cant_angle=12°)
-    # Leaves clear view out through F2 panoramic windows AND creates the unmistakable flared DB Stellwerk silhouette!
-    for dr, span, off in (("N", 15.6, 6.82), ("S", 15.6, 6.82), ("E", 13.6, 7.82), ("W", 13.6, 7.82)):
-        right, _, out_n = _face_dir_basis(dr)
-        yaw = _face_dir_yaw(dr)
-        gc = Vector((0.0, 10.22, 0.0)) + out_n * (off + 0.08)
-        b.add_box_unity("V6_Detail_NoCol", gc.x, 8.42, gc.z, span, 0.76, 0.24, M_MIL_CONC_DARK, rot_y_deg=yaw, bevel=0.02)
-        b.add_box_unity("V6_Glass_Col", gc.x, 10.35, gc.z + out_n.z * 0.26, span - 0.16, 2.72, 0.04, M_GLASS_TINT, rot_y_deg=yaw, rot_x_deg=-11.0) if dr in ("N", "S") else b.add_box_unity("V6_Glass_Col", gc.x + out_n.x * 0.26, 10.35, gc.z, span - 0.16, 2.72, 0.04, M_GLASS_TINT, rot_y_deg=yaw, rot_x_deg=-11.0)
-        # Exterior steel raked mullions framing panorama glass
-        n_m = 6 if dr in ("N", "S") else 5
-        for mi in range(n_m + 1):
-            frac = mi / float(n_m) - 0.5
-            mp = Vector((0.0, 10.35, 0.0)) + out_n * (off + 0.34) + right * (frac * (span - 0.16))
-            b.add_box_unity("V6_Detail_NoCol", mp.x, mp.y, mp.z, 0.12, 2.86, 0.14, M_METAL_DARK, rot_y_deg=yaw, rot_x_deg=-11.0)
-
-    # Wide overhanging flat DB signal-box roof canopy (17.2 x 15.2 m at y=12.02!) + perimeter yellow fascia trim strips!
-    b.add_box_unity("V6_Roof_Flat_Col", 0.0, 12.02, 0.0, 17.2, 0.38, 15.2, M_ROOF_DARK, bevel=0.04, vc_mode="roof")
+    # Hollow perimeter concrete parapet collar (y=8.00..8.80) flush atop cantilevered apron ring
     for sgn in (-1.0, 1.0):
-        b.add_box_unity("V6_Detail_NoCol", 0.0, 12.16, sgn * 7.66, 17.44, 0.14, 0.12, M_ACC_YELLOW, bevel=0.01)
-        b.add_box_unity("V6_Detail_NoCol", sgn * 8.66, 12.16, 0.0, 0.12, 0.14, 15.44, M_ACC_YELLOW, bevel=0.01)
+        b.add_box_unity("V6_Detail_NoCol", 0.0, 8.40, sgn * 6.70, 15.64, 0.80, 0.24, M_MIL_CONC_DARK, bevel=0.02, vc_mode="trim")
+        b.add_box_unity("V6_Detail_NoCol", sgn * 7.70, 8.40, 0.0, 0.24, 0.80, 13.16, M_MIL_CONC_DARK, bevel=0.02, vc_mode="trim")
+
+    # Watertight outward-raked 360° panoramic tinted-glass frustum ring flush between parapet (y=8.80) & roof soffit (y=11.83)!
+    _sw_y_bot, _sw_y_top = 8.80, 11.83
+    _sw_bot_w, _sw_bot_d = 15.44, 13.44
+    _sw_flare = (_sw_y_top - _sw_y_bot) * math.tan(math.radians(10.0))  # +0.534m outward per side
+    _sw_top_w, _sw_top_d = _sw_bot_w + 2.0 * _sw_flare, _sw_bot_d + 2.0 * _sw_flare
+    b.add_raked_panoramic_glazing_ring(
+        cx=0.0, cz=0.0,
+        y_bot=_sw_y_bot, y_top=_sw_y_top,
+        bot_w=_sw_bot_w, bot_d=_sw_bot_d,
+        top_w=_sw_top_w, top_d=_sw_top_d,
+        frame_mat=M_METAL_DARK, glass_mat=M_GLASS_TINT,
+        mullion_cols_x=6, mullion_cols_z=5,
+        glass_thick=0.04, mullion_w=0.11, mullion_d=0.14,
+    )
+
+    # Wide overhanging flat DB signal-box roof canopy (17.6 x 15.6 m flush atop y=11.83!) + perimeter yellow fascia trim strips!
+    b.add_box_unity("V6_Roof_Flat_Col", 0.0, 12.02, 0.0, 17.6, 0.38, 15.6, M_ROOF_DARK, bevel=0.04, vc_mode="roof")
+    for sgn in (-1.0, 1.0):
+        b.add_box_unity("V6_Detail_NoCol", 0.0, 12.16, sgn * 7.86, 17.84, 0.14, 0.12, M_ACC_YELLOW, bevel=0.01)
+        b.add_box_unity("V6_Detail_NoCol", sgn * 8.86, 12.16, 0.0, 0.12, 0.14, 15.84, M_ACC_YELLOW, bevel=0.01)
     # Catwalk service railing on canopy rim
     for sgn in (-1.0, 1.0):
-        b.add_box_unity("V6_Detail_NoCol", 0.0, 13.05, sgn * 7.45, 17.0, 0.06, 0.06, M_METAL_DARK)
-        b.add_box_unity("V6_Detail_NoCol", sgn * 8.45, 13.05, 0.0, 0.06, 0.06, 15.0, M_METAL_DARK)
+        b.add_box_unity("V6_Detail_NoCol", 0.0, 13.05, sgn * 7.65, 17.4, 0.06, 0.06, M_METAL_DARK)
+        b.add_box_unity("V6_Detail_NoCol", sgn * 8.65, 13.05, 0.0, 0.06, 0.06, 15.4, M_METAL_DARK)
         for rx in range(-8, 9, 2):
-            b.add_cyl_unity("V6_Detail_NoCol", float(rx), 12.64, sgn * 7.45, 0.035, 0.86, M_METAL_DARK, segs=6)
+            b.add_cyl_unity("V6_Detail_NoCol", float(rx), 12.64, sgn * 7.65, 0.035, 0.86, M_METAL_DARK, segs=6)
 
     # Rooftop radio equipment box, radar dish & tall DB steel lattice antenna mast (peaks y=19.6m!)
     b.add_box_unity("V6_Detail_NoCol", -4.2, 12.82, 2.2, 3.2, 1.24, 2.6, M_METAL_ZINC, bevel=0.03)
@@ -599,10 +609,10 @@ def build_stellwerk() -> str:
     # Ground entrance porch canopy covering SW corner door (2,0,W -> x=-3.0, z=-5.0)
     b.add_entrance_canopy(-3.0, -5.0, width=2.8, depth=1.6, y_mount=3.05, face_dir="W", deck_mat=M_ROOF_DARK, trim_mat=M_ACC_YELLOW, steel_mat=M_RUST, posts=False)
 
-    # STELLWERK Signs (Slot 0) mounted prominently below panorama apron facing South, East (tracks!) & West
-    _sign(b, 0.0, 8.42, -7.24, width=6.2, height=1.18, depth=0.14, face_dir="S", slot_idx=0, frame_mat=M_ACC_YELLOW)
-    _sign(b, 8.24, 8.42, 0.0, width=6.0, height=1.18, depth=0.14, face_dir="E", slot_idx=0, frame_mat=M_ACC_YELLOW)
-    _sign(b, -8.24, 8.42, 0.0, width=5.6, height=1.10, depth=0.14, face_dir="W", slot_idx=0, frame_mat=M_ACC_YELLOW)
+    # STELLWERK Signs (Slot 0) mounted cleanly on solid concrete parapet fascia strictly below glazing sill (y=8.80)!
+    _sign(b, 0.0, 8.26, -6.96, width=5.6, height=0.88, depth=0.12, face_dir="S", slot_idx=0, frame_mat=M_ACC_YELLOW)
+    _sign(b, 7.96, 8.26, 0.0, width=5.4, height=0.88, depth=0.12, face_dir="E", slot_idx=0, frame_mat=M_ACC_YELLOW)
+    _sign(b, -7.96, 8.26, 0.0, width=5.2, height=0.86, depth=0.12, face_dir="W", slot_idx=0, frame_mat=M_ACC_YELLOW)
 
     b.add_downspouts(M_METAL_DARK)
     return export_poi_v6_fbx(b.finalize(), os.path.join(OUT_DIR, "POI_V6_S05_stellwerk.fbx"))
@@ -662,21 +672,28 @@ def build_feldlazarett() -> str:
         b.add_beam_between_unity("V6_Detail_NoCol", (tx, 3.90, 5.0), (tx, 7.25, -1.0), 0.065, 0.065, M_METAL_ZINC)
         b.add_beam_between_unity("V6_Detail_NoCol", (tx, 3.90, -7.0), (tx, 3.90, 5.0), 0.055, 0.055, M_METAL_ZINC)
     b.add_cyl_unity("V6_Detail_NoCol", -3.0, 7.25, -1.0, 0.072, 9.6, M_METAL_ZINC, segs=10, rot_z_deg=90.0)
-    # Guy ropes & pegs
-    for px in (-11.16, -6.5, -1.5, 4.8):
-        for sgn, bz in ((-1.0, -7.16), (1.0, 7.16 if px < -3.1 or px > 3.1 else 5.16)):
-            b.add_beam_between_unity("V6_Detail_NoCol", (px, 3.88, bz), (px, 0.0, bz + sgn * 1.55), 0.022, 0.022, M_METAL_DARK)
-            b.add_cyl_unity("V6_Detail_NoCol", px, 0.14, bz + sgn * 1.55, 0.032, 0.30, M_METAL_ZINC, segs=6)
-    # Olive canvas mud-skirt flaps
-    b.add_box_unity("V6_Detail_NoCol", -3.0, 0.22, -7.08, 16.2, 0.44, 0.06, M_CANVAS_DARK)
-    b.add_box_unity("V6_Detail_NoCol", -11.08, 0.22, 0.0, 0.06, 0.44, 14.2, M_CANVAS_DARK)
+    # Guy ropes & pegs (strictly clear of South D_EXT (4,0,S) at x=-2.0, North D_EXT (5,5,N) at x=0.0, & North WIN (2,6,N) at x=-6.0!)
+    for px in (-11.16, -8.2, 1.4, 4.8):
+        b.add_beam_between_unity("V6_Detail_NoCol", (px, 3.88, -7.16), (px, 0.0, -7.16 - 1.55), 0.022, 0.022, M_METAL_DARK)
+        b.add_cyl_unity("V6_Detail_NoCol", px, 0.14, -7.16 - 1.55, 0.032, 0.30, M_METAL_ZINC, segs=6)
+    for px in (-11.16, -8.2, 4.8):
+        bz = 7.16 if px < -3.1 or px > 3.1 else 5.16
+        b.add_beam_between_unity("V6_Detail_NoCol", (px, 3.88, bz), (px, 0.0, bz + 1.55), 0.022, 0.022, M_METAL_DARK)
+        b.add_cyl_unity("V6_Detail_NoCol", px, 0.14, bz + 1.55, 0.032, 0.30, M_METAL_ZINC, segs=6)
+    # Olive canvas mud-skirt flaps (notched cleanly around South D_EXT (4,0,S) at x=-2.0 & West D_EXT (0,2,W) at z=-2.0!)
+    b.add_box_unity("V6_Detail_NoCol", -6.98, 0.22, -7.08, 8.24, 0.44, 0.06, M_CANVAS_DARK)
+    b.add_box_unity("V6_Detail_NoCol", 1.98, 0.22, -7.08, 6.24, 0.44, 0.06, M_CANVAS_DARK)
+    b.add_box_unity("V6_Detail_NoCol", -11.08, 0.22, -4.98, 0.06, 0.44, 4.24, M_CANVAS_DARK)
+    b.add_box_unity("V6_Detail_NoCol", -11.08, 0.22, 2.98, 0.06, 0.44, 8.24, M_CANVAS_DARK)
 
     # EAST WING (x=+5..+11, z=-7..+7): Ribbed Coupled ISO Sanitary Containers (flat metal roof + twist locks + AC!)
     b.add_box_unity("V6_Roof_Flat_Col", 8.05, 4.10, 0.0, 6.20, 0.22, 14.24, M_ISO_GREEN, vc_mode="roof")
     _add_container_corner_castings(b, 5.0, 11.08, -7.08, 7.08, 0.0, 4.18, M_METAL_DARK)
     _add_container_corner_castings(b, 5.0, 11.08, -0.04, 0.04, 0.0, 4.18, M_METAL_DARK)  # seam between 2 coupled 20ft containers
-    # Crisp vertical ISO container rib accents along seam & north face
-    b.add_box_unity("V6_Detail_NoCol", 5.0, 2.05, 0.0, 0.22, 4.15, 14.32, M_METAL_DARK)
+    # Crisp vertical ISO container rib accents along seam & north face (notched at interior D_INT doors z=-4.0 and z=+4.0!)
+    b.add_box_unity("V6_Detail_NoCol", 5.0, 2.05, -6.01, 0.22, 4.15, 2.30, M_METAL_DARK)
+    b.add_box_unity("V6_Detail_NoCol", 5.0, 2.05, 0.0, 0.22, 4.15, 6.28, M_METAL_DARK)
+    b.add_box_unity("V6_Detail_NoCol", 5.0, 2.05, 6.01, 0.22, 4.15, 2.30, M_METAL_DARK)
     for rx in (5.8, 6.6, 7.4, 8.6, 9.4, 10.2):
         b.add_box_unity("V6_Detail_NoCol", rx, 2.0, 7.09, 0.10, 3.65, 0.08, M_METAL_ZINC)
         b.add_box_unity("V6_Detail_NoCol", rx, 2.0, -7.09, 0.10, 3.65, 0.08, M_METAL_ZINC)
@@ -736,9 +753,9 @@ def build_lokschuppen() -> str:
     # Authentic industrial Sawtooth / Sheddach with north skylights -> V6_Roof_Sawtooth_Col!
     b.build_roof("sawtooth", M_ROOF, trim_mat=M_METAL_DARK, gable_mat=M_CLINKER_DARK, glass_mat=M_GLASS)
 
-    # Rhythmic soot-clinker exterior pilasters along South, East & West facades
+    # Rhythmic soot-clinker exterior pilasters along South & West facades (framing West windows cleanly!)
     b.add_facade_pilasters(-10.0, -7.0, 10.0, -7.0, 0.0, 6.4, count=6, width=0.42, proj=0.18, mat_name=M_CLINKER_DARK, face_dir="S")
-    b.add_facade_pilasters(-12.0, -5.0, -12.0, 5.0, 0.0, 6.4, count=4, width=0.42, proj=0.18, mat_name=M_CLINKER_DARK, face_dir="W")
+    b.add_facade_pilasters(-12.0, -5.0, -12.0, 5.0, 0.0, 6.4, count=3, width=0.42, proj=0.18, mat_name=M_CLINKER_DARK, face_dir="W")
     b.add_belt_cornice(6.32, M_CLINKER_DARK, proj=0.14, height=0.26, floor_idx=0)
 
     # 3 MASSIVE Round-Arch Steel Locomotive Entry Portals along North track-facing wall (x=1,4,7 -> cx=-9.0, -3.0, +3.0)!
@@ -917,8 +934,8 @@ def build_sanitaets_station_ost() -> str:
     b.build_roof("shed", M_ROOF, trim_mat=M_RUST, gable_mat=M_ISO_GREEN, overhang=0.72, pitch_deg=9.0, ridge_axis="X")
 
     _add_container_corner_castings(b, 2.0, 8.08, -4.08, 6.08, 0.0, 4.65, M_METAL_DARK)
-    # Structural RustSteelTruss portal ribs framing the station side & ISO seam
-    for rx in (-7.8, -4.0, -0.2, 2.0, 4.8):
+    # Structural RustSteelTruss portal ribs framing the station side & ISO seam (skip x=4.8 to keep North D_EXT (6,5,N) at x=5.0 clear!)
+    for rx in (-7.8, -4.0, -0.2, 2.0, 3.6, 7.8):
         b.add_box_unity("V6_Detail_NoCol", rx, 2.32, 6.14, 0.20, 4.64, 0.20, M_RUST)
         if rx <= 2.0:
             b.add_box_unity("V6_Detail_NoCol", rx, 2.32, -6.14, 0.20, 4.64, 0.20, M_RUST)
@@ -941,7 +958,7 @@ def build_sanitaets_station_ost() -> str:
 
 
 def build_container_kranwache() -> str:
-    """14x10m 1G fh=4.4m + elevated steel/glass terminal control cabin & exterior staircase."""
+    """14x10m 1G fh=4.4m + elevated steel/glass terminal control cabin & clean entrance canopy."""
     b = _make_builder("building_container_kranwache.json")
     b.build_plinth(M_PLINTH, bottom_y=-1.65, top_y=-0.06, outset=0.05)
     b.build_floors(floor_mat_fn=lambda fi, rid, rt: M_CTRL_TILE if rid == "control_room" else M_PIT, slab_thick=0.14)
@@ -964,37 +981,29 @@ def build_container_kranwache() -> str:
     b.build_roof("flat", M_ROOF, trim_mat=M_METAL_DARK, gable_mat=M_ISO_BLUE, parapet_h=0.26)
     _add_container_corner_castings(b, -7.08, 7.08, -5.08, 5.08, 0.0, 4.46, M_METAL_DARK)
 
-    # Elevated Cantilevered Terminal Control Cabin atop the ISO container base!
+    # Elevated Cantilevered Terminal Control Cabin atop the ISO container base (watertight outward-raked frustum glazing!)
     b.add_cantilever_control_cabin(
         cx=2.4, cz=0.0, base_y=4.48,
         width=7.4, depth=6.2, height=3.45,
         wall_mat=M_ISO_OCHRE, frame_mat=M_METAL_DARK, glass_mat=M_GLASS_TINT, roof_mat=M_ROOF_DARK,
         cant_angle_deg=11.0,
     )
-    # Rooftop safety guardrail & gantry floodlight frame above upper cabin
+    # Rooftop gantry floodlight frame grounded cleanly onto upper cabin roof slab (y=7.93)
     b.add_box_unity("V6_Detail_NoCol", 2.4, 8.75, 2.4, 5.8, 0.14, 0.14, M_RUST)
     for lx in (0.2, 2.4, 4.6):
         b.add_box_unity("V6_Detail_NoCol", lx, 8.62, 2.55, 0.65, 0.24, 0.20, M_EMIT_WARM)
-    b.add_cyl_unity("V6_Detail_NoCol", -1.1, 8.45, 2.4, 0.08, 0.72, M_RUST, segs=8)
-    b.add_cyl_unity("V6_Detail_NoCol", 5.9, 8.45, 2.4, 0.08, 0.72, M_RUST, segs=8)
-    b.add_cyl_unity("V6_Detail_NoCol", 5.9, 8.95, 2.4, 0.12, 0.24, M_EMIT_AMBER, segs=10)
+    b.add_cyl_unity("V6_Detail_NoCol", -0.45, 8.35, 2.4, 0.08, 0.88, M_RUST, segs=8)
+    b.add_cyl_unity("V6_Detail_NoCol", 5.25, 8.35, 2.4, 0.08, 0.88, M_RUST, segs=8)
+    b.add_cyl_unity("V6_Detail_NoCol", 5.25, 8.92, 2.4, 0.12, 0.24, M_EMIT_AMBER, segs=10)
 
-    # Exterior Steel Access Staircase ascending South facade (x=-4.8..-0.2, z=-5.75, y=0.0 -> 4.48m)
-    steps = 12
-    sx0, sx1, sz_st = -5.6, -1.2, -5.82
-    dx_s = (sx1 - sx0) / float(steps)
-    dy_s = 4.48 / float(steps)
-    for i in range(steps):
-        b.add_box_unity("V6_Detail_NoCol", sx0 + (i + 0.5) * dx_s, (i + 1) * dy_s, sz_st, dx_s + 0.05, 0.08, 1.15, M_STAIR)
-    b.add_beam_between_unity("V6_Detail_NoCol", (sx0, 0.12, sz_st - 0.58), (sx1, 4.44, sz_st - 0.58), 0.09, 0.18, M_RUST)
-    b.add_beam_between_unity("V6_Detail_NoCol", (sx0, 0.98, sz_st - 0.58), (sx1, 5.42, sz_st - 0.58), 0.05, 0.05, M_ACC_YELLOW)
-    b.add_box_unity("V6_Detail_NoCol", -0.5, 4.48, sz_st, 1.45, 0.14, 1.35, M_METAL_DARK)
-    b.add_cyl_unity("V6_Detail_NoCol", -0.05, 2.24, sz_st - 0.56, 0.09, 4.48, M_RUST, segs=8)
+    # Clean cantilevered entrance canopy over South guard door D_EXT (5,0,S -> x=4.0, z=-5.0)
+    # (Decorative non-walkable NoCol exterior staircase removed per #244/#245 — upper cabin is 1G decorative cupola with no interior door.)
+    b.add_entrance_canopy(4.0, -5.0, width=3.0, depth=1.35, y_mount=2.95, face_dir="S", deck_mat=M_METAL_DARK, trim_mat=M_ACC_YELLOW, steel_mat=M_RUST, posts=False)
 
     # KRANWACHE Signs (Slot 7)
     _sign(b, 2.2, 4.10, 5.26, width=4.6, height=0.90, depth=0.12, face_dir="N", slot_idx=7, frame_mat=M_ACC_YELLOW)
     _sign(b, -7.26, 3.85, -1.0, width=4.0, height=0.82, depth=0.12, face_dir="W", slot_idx=7, frame_mat=M_ACC_YELLOW)
-    _sign(b, 2.8, 3.85, -5.26, width=4.2, height=0.84, depth=0.12, face_dir="S", slot_idx=7, frame_mat=M_ACC_YELLOW)
+    _sign(b, 3.6, 3.72, -5.26, width=4.2, height=0.84, depth=0.12, face_dir="S", slot_idx=7, frame_mat=M_ACC_YELLOW)
     return export_poi_v6_fbx(b.finalize(), os.path.join(OUT_DIR, "POI_V6_S05_container_kranwache.fbx"))
 
 

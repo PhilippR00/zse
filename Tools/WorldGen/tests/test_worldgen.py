@@ -2349,6 +2349,45 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertIn("Vector((0.0, 0.45, 0.0))", garden_src)
         self.assertIn("Vector((-0.02, -0.45, 0.0))", garden_src)
 
+    def test_poi_v6_stairwell_glass_and_door_clearance_guards(self):
+        """Regression guards for #244, #245, #246, #247 (S01..S06 POI V6 geometry)."""
+        blender_dir = REPO_ROOT / "Tools" / "Blender"
+        common_src = (blender_dir / "poi_v6_common.py").read_text(encoding="utf-8")
+        s05_src = (blender_dir / "build_poi_v6_sector05.py").read_text(encoding="utf-8")
+        s06_src = (blender_dir / "build_poi_v6_sector06.py").read_text(encoding="utf-8")
+
+        # 1) #246: Watertight outward-raked frustum glazing ring (no inverted -cant_angle_deg tilted boxes!)
+        self.assertIn("def add_raked_panoramic_glazing_ring(", common_src)
+        self.assertNotIn("rot_x_deg=-cant_angle_deg", common_src)
+        self.assertNotIn("rot_x_deg=-11.0", s05_src)
+        self.assertIn("add_raked_panoramic_glazing_ring(", s05_src)
+
+        # 2) #247: Stellwerk must NOT emit a solid 15.6x13.6 slab covering F2 STAIR_VOID!
+        self.assertNotIn('b.add_box_unity("V6_Detail_NoCol", 0.0, 7.98, 0.0, 15.6, 0.34, 13.6', s05_src)
+
+        # 3) #244/#245: Kranwache must NOT have a fake decorative V6_Detail_NoCol exterior staircase!
+        s05_tree = ast.parse(s05_src, filename="build_poi_v6_sector05.py")
+        kran_fn = next(
+            fn for fn in s05_tree.body
+            if isinstance(fn, ast.FunctionDef) and fn.name == "build_container_kranwache"
+        )
+        kran_src = ast.get_source_segment(s05_src, kran_fn) or ""
+        self.assertNotIn("M_STAIR", kran_src)
+
+        # 4) #247: Belt cornice & S06 hazard band must skip exterior doorways; S06 louver slats pitch on rot_x_deg!
+        self.assertIn("skip_doors: bool = True", common_src)
+        self.assertIn("skip_by_side", s06_src)
+        self.assertIn("rot_x_deg=rot_x, rot_z_deg=0.0", s06_src)
+
+        # 5) All S01..S06 building floorplans keep STAIR_VOID clear of SOLID and D_EXT/D_INT valid
+        maps_dir = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps"
+        for sdir in sorted(maps_dir.glob("sector_0*")):
+            bdir = sdir / "buildings"
+            if not bdir.is_dir():
+                continue
+            for jp in sorted(bdir.glob("building_*.json")):
+                self.assertEqual(vf.validate_building(jp), 0, f"Floorplan validation failed: {jp}")
+
 
 if __name__ == "__main__":
     unittest.main()

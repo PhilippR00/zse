@@ -542,6 +542,10 @@ namespace ZSE.Tests.EditMode
             [Test]
             public void PlayableMap_PoiV6Doors_ZeroResidentialDoorsAndValidPortalsAudit() =>
                 RunPoiV6Doors_ZeroResidentialDoorsAndValidPortalsAudit(Spec.ScenePath);
+
+            [Test]
+            public void PlayableMap_PoiV6_StairwellVoidAndDoorClearanceAudit() =>
+                RunPoiV6_StairwellVoidAndDoorClearanceAudit(Spec.ScenePath, Spec.SectorDir);
         private static readonly string[] KnownV4VehicleNames =
         {
             "Prop_Veh_Hatchback_V3_Ajar",
@@ -9948,6 +9952,366 @@ namespace ZSE.Tests.EditMode
             }
 
             return false;
+        }
+
+        private void RunPoiV6_StairwellVoidAndDoorClearanceAudit(string scenePath, string sectorDir)
+        {
+            EnsureSceneOpen(scenePath);
+            Physics.SyncTransforms();
+
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            string buildingsDir = Path.Combine(sectorDir, "buildings");
+            Assert.That(Directory.Exists(buildingsDir), Is.True, $"{scenePath}: Missing buildings dir '{buildingsDir}'.");
+
+            List<GameObject> poiRoots = CollectPoiRoots(env);
+            Assert.That(poiRoots.Count, Is.EqualTo(10), $"{scenePath}: Expected 10 compiled POIs, found {poiRoots.Count}.");
+
+            var violations = new List<string>();
+            int checkedStairVoidCells = 0;
+            int checkedDoorways = 0;
+
+            foreach (GameObject poi in poiRoots)
+            {
+                string buildingId = poi.name.StartsWith("Compiled_", StringComparison.Ordinal)
+                    ? poi.name.Substring("Compiled_".Length)
+                    : poi.name;
+                string jsonPath = Path.Combine(buildingsDir, $"{buildingId}.json");
+                if (!File.Exists(jsonPath))
+                {
+                    violations.Add($"{poi.name}: Missing floorplan JSON '{jsonPath}'.");
+                    continue;
+                }
+
+                var data = AuditJsonParser.Parse(File.ReadAllText(jsonPath, Encoding.UTF8)) as Dictionary<string, object>;
+                if (data == null || !data.TryGetValue("architecturePipeline", out object pipeObj) ||
+                    !string.Equals(Convert.ToString(pipeObj, CultureInfo.InvariantCulture), "poi_v6", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                Transform shellTf = FindChildByNameRecursive(poi.transform, "POI_V6_Shell");
+                if (shellTf == null)
+                {
+                    violations.Add($"{poi.name}: Missing POI_V6_Shell transform.");
+                    continue;
+                }
+
+                int gw = Convert.ToInt32(data["gridWidth"], CultureInfo.InvariantCulture);
+                int gd = Convert.ToInt32(data["gridDepth"], CultureInfo.InvariantCulture);
+                float cs = Convert.ToSingle(data["gridCellSizeMeters"], CultureInfo.InvariantCulture);
+                float fh = Convert.ToSingle(data["floorHeightMeters"], CultureInfo.InvariantCulture);
+                float ox = -gw * cs * 0.5f;
+                float oz = -gd * cs * 0.5f;
+                var floors = data["floors"] as List<object>;
+                if (floors == null) continue;
+
+                Transform poiTf = poi.transform;
+                var shellFilters = shellTf.GetComponentsInChildren<MeshFilter>(true);
+                var floorCols = new List<Collider>();
+                var nonSlabTris = new List<(string meshName, Vector3 a, Vector3 b, Vector3 c, Vector3 minB, Vector3 maxB)>();
+                var allSlabCheckTris = new List<(string meshName, Vector3 a, Vector3 b, Vector3 c, Vector3 minB, Vector3 maxB, float normalY, float area)>();
+
+                for (int mi = 0; mi < shellFilters.Length; mi++)
+                {
+                    MeshFilter mf = shellFilters[mi];
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    string mn = mf.gameObject.name;
+                    bool isFloor = mn.StartsWith("V6_Floor", StringComparison.OrdinalIgnoreCase);
+                    bool isCeiling = mn.StartsWith("V6_Ceiling", StringComparison.OrdinalIgnoreCase);
+                    bool isPlinth = mn.StartsWith("V6_Plinth", StringComparison.OrdinalIgnoreCase);
+                    if (isFloor)
+                    {
+                        Collider fc = mf.GetComponent<Collider>();
+                        if (fc != null) floorCols.Add(fc);
+                    }
+
+                    Mesh mesh = mf.sharedMesh;
+                    Vector3[] verts = mesh.vertices;
+                    int[] tris = mesh.triangles;
+                    Transform mtf = mf.transform;
+                    var localVerts = new Vector3[verts.Length];
+                    for (int vi = 0; vi < verts.Length; vi++)
+                    {
+                        localVerts[vi] = poiTf.InverseTransformPoint(mtf.TransformPoint(verts[vi]));
+                    }
+
+                    for (int ti = 0; ti + 2 < tris.Length; ti += 3)
+                    {
+                        Vector3 a = localVerts[tris[ti]];
+                        Vector3 b = localVerts[tris[ti + 1]];
+                        Vector3 c = localVerts[tris[ti + 2]];
+                        Vector3 minB = Vector3.Min(a, Vector3.Min(b, c));
+                        Vector3 maxB = Vector3.Max(a, Vector3.Max(b, c));
+                        Vector3 cross = Vector3.Cross(b - a, c - a);
+                        float dblArea = cross.magnitude;
+                        if (dblArea > 1e-5f)
+                        {
+                            float ny = Mathf.Abs(cross.y / dblArea);
+                            if (ny >= 0.70f && dblArea * 0.5f >= 0.20f)
+                            {
+                                allSlabCheckTris.Add((mn, a, b, c, minB, maxB, ny, dblArea * 0.5f));
+                            }
+                        }
+
+                        if (!isFloor && !isCeiling && !isPlinth)
+                        {
+                            nonSlabTris.Add((mn, a, b, c, minB, maxB));
+                        }
+                    }
+                }
+
+                // Check 1: STAIR_VOID slab clearance (visuals + stepped Collider.Raycast on combined multi-story V6_Floor_Col)
+                for (int fli = 0; fli < floors.Count; fli++)
+                {
+                    var fl = floors[fli] as Dictionary<string, object>;
+                    if (fl == null) continue;
+                    int fi = Convert.ToInt32(fl["floorIndex"], CultureInfo.InvariantCulture);
+                    float fy = fi * fh;
+                    var tilesObj = fl["tiles"] as List<object>;
+                    if (tilesObj == null) continue;
+
+                    for (int z = 0; z < gd && z < tilesObj.Count; z++)
+                    {
+                        var row = tilesObj[z] as List<object>;
+                        if (row == null) continue;
+                        for (int x = 0; x < gw && x < row.Count; x++)
+                        {
+                            string tok = Convert.ToString(row[x], CultureInfo.InvariantCulture);
+                            if (!string.Equals(tok, "STAIR_VOID", StringComparison.Ordinal)) continue;
+                            checkedStairVoidCells++;
+
+                            float cx = ox + (x + 0.5f) * cs;
+                            float cz = oz + (z + 0.5f) * cs;
+                            Vector3 vMin = new Vector3(cx - cs * 0.5f + 0.28f, fy - 0.35f, cz - cs * 0.5f + 0.28f);
+                            Vector3 vMax = new Vector3(cx + cs * 0.5f - 0.28f, fy + 0.55f, cz + cs * 0.5f - 0.28f);
+
+                            for (int ti = 0; ti < allSlabCheckTris.Count; ti++)
+                            {
+                                var tr = allSlabCheckTris[ti];
+                                if (tr.maxB.x < vMin.x || tr.minB.x > vMax.x ||
+                                    tr.maxB.y < vMin.y || tr.minB.y > vMax.y ||
+                                    tr.maxB.z < vMin.z || tr.minB.z > vMax.z)
+                                {
+                                    continue;
+                                }
+
+                                if (PoiAuditTriOverlapsAabb(tr.a, tr.b, tr.c, vMin, vMax))
+                                {
+                                    violations.Add($"{poi.name}: F{fi} STAIR_VOID ({x},{z}) covered by horizontal slab '{tr.meshName}' at y=[{tr.minB.y:F2},{tr.maxB.y:F2}] (area={tr.area:F1}m²).");
+                                    break;
+                                }
+                            }
+
+                            // Stepped Collider.Raycast strictly inside floor band [fy + 0.30 -> fy - 0.30]
+                            Vector3 rayOriginW = poiTf.TransformPoint(new Vector3(cx, fy + 0.30f, cz));
+                            Ray stepRay = new Ray(rayOriginW, Vector3.down);
+                            for (int ci = 0; ci < floorCols.Count; ci++)
+                            {
+                                if (floorCols[ci].Raycast(stepRay, out RaycastHit hit, 0.60f))
+                                {
+                                    float hitLocalY = poiTf.InverseTransformPoint(hit.point).y;
+                                    violations.Add($"{poi.name}: F{fi} STAIR_VOID ({x},{z}) blocked by V6_Floor_Col '{floorCols[ci].gameObject.name}' at localY={hitLocalY:F2}m.");
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Check 2: Doorway & approach clearance vs walls, pilasters, columns, hazard bands, pipes & stairs
+                for (int fli = 0; fli < floors.Count; fli++)
+                {
+                    var fl = floors[fli] as Dictionary<string, object>;
+                    if (fl == null || !fl.TryGetValue("openings", out object opsObj) || !(opsObj is List<object> ops)) continue;
+                    int fi = Convert.ToInt32(fl["floorIndex"], CultureInfo.InvariantCulture);
+                    float fy = fi * fh;
+
+                    var portalGroups = new Dictionary<string, List<Dictionary<string, object>>>(StringComparer.OrdinalIgnoreCase);
+                    for (int oi = 0; oi < ops.Count; oi++)
+                    {
+                        var op = ops[oi] as Dictionary<string, object>;
+                        if (op == null) continue;
+                        if (op.TryGetValue("portalGroup", out object pgObj) && pgObj != null)
+                        {
+                            string pg = Convert.ToString(pgObj, CultureInfo.InvariantCulture);
+                            if (!string.IsNullOrEmpty(pg))
+                            {
+                                if (!portalGroups.TryGetValue(pg, out var gl)) { gl = new List<Dictionary<string, object>>(); portalGroups[pg] = gl; }
+                                gl.Add(op);
+                            }
+                        }
+                    }
+
+                    var handledPg = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    for (int oi = 0; oi < ops.Count; oi++)
+                    {
+                        var op = ops[oi] as Dictionary<string, object>;
+                        if (op == null) continue;
+                        string kind = Convert.ToString(op["kind"], CultureInfo.InvariantCulture);
+                        if (!string.Equals(kind, "D_EXT", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(kind, "D_INT", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(kind, "OPEN", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        float ex;
+                        float ez;
+                        float halfW;
+                        float topH;
+                        string dr;
+                        string label;
+
+                        string pgKey = op.TryGetValue("portalGroup", out object pgo) && pgo != null
+                            ? Convert.ToString(pgo, CultureInfo.InvariantCulture)
+                            : string.Empty;
+                        if (!string.IsNullOrEmpty(pgKey) && portalGroups.TryGetValue(pgKey, out var pgList) && pgList.Count == 2)
+                        {
+                            if (!handledPg.Add(pgKey)) continue;
+                            dr = Convert.ToString(pgList[0]["dir"], CultureInfo.InvariantCulture).ToUpperInvariant();
+                            Vector2 e1 = PoiAuditEdgeCenter(Convert.ToInt32(pgList[0]["x"], CultureInfo.InvariantCulture), Convert.ToInt32(pgList[0]["z"], CultureInfo.InvariantCulture), dr, ox, oz, cs);
+                            Vector2 e2 = PoiAuditEdgeCenter(Convert.ToInt32(pgList[1]["x"], CultureInfo.InvariantCulture), Convert.ToInt32(pgList[1]["z"], CultureInfo.InvariantCulture), dr, ox, oz, cs);
+                            ex = 0.5f * (e1.x + e2.x);
+                            ez = 0.5f * (e1.y + e2.y);
+                            halfW = 1.55f;
+                            topH = Mathf.Min(2.65f, fh - 0.65f);
+                            label = $"F{fi} 2-cell {kind} {pgKey} ({dr})";
+                        }
+                        else
+                        {
+                            int oxCell = Convert.ToInt32(op["x"], CultureInfo.InvariantCulture);
+                            int ozCell = Convert.ToInt32(op["z"], CultureInfo.InvariantCulture);
+                            dr = Convert.ToString(op["dir"], CultureInfo.InvariantCulture).ToUpperInvariant();
+                            Vector2 ec = PoiAuditEdgeCenter(oxCell, ozCell, dr, ox, oz, cs);
+                            ex = ec.x;
+                            ez = ec.y;
+                            halfW = 0.62f;
+                            topH = 2.22f;
+                            label = $"F{fi} {kind} ({oxCell},{ozCell},{dr})";
+                        }
+
+                        checkedDoorways++;
+                        bool alongZ = dr == "N" || dr == "S";
+                        float outSign = (dr == "N" || dr == "E") ? 1f : -1f;
+
+                        Vector3 thMin = alongZ ? new Vector3(ex - halfW, fy + 0.16f, ez - 0.35f) : new Vector3(ex - 0.35f, fy + 0.16f, ez - halfW);
+                        Vector3 thMax = alongZ ? new Vector3(ex + halfW, fy + topH, ez + 0.35f) : new Vector3(ex + 0.35f, fy + topH, ez + halfW);
+
+                        for (int ti = 0; ti < nonSlabTris.Count; ti++)
+                        {
+                            var tr = nonSlabTris[ti];
+                            if (tr.maxB.x < thMin.x || tr.minB.x > thMax.x ||
+                                tr.maxB.y < thMin.y || tr.minB.y > thMax.y ||
+                                tr.maxB.z < thMin.z || tr.minB.z > thMax.z)
+                            {
+                                continue;
+                            }
+
+                            if (PoiAuditTriOverlapsAabb(tr.a, tr.b, tr.c, thMin, thMax))
+                            {
+                                violations.Add($"{poi.name}: {label} [THROUGH] blocked by '{tr.meshName}' bbox=({tr.minB.x:F2}..{tr.maxB.x:F2}, {tr.minB.y:F2}..{tr.maxB.y:F2}, {tr.minB.z:F2}..{tr.maxB.z:F2}).");
+                                break;
+                            }
+                        }
+
+                        if (string.Equals(kind, "D_EXT", StringComparison.OrdinalIgnoreCase))
+                        {
+                            float a0 = outSign > 0f ? 0.38f : -1.35f;
+                            float a1 = outSign > 0f ? 1.35f : -0.38f;
+                            Vector3 apMin = alongZ ? new Vector3(ex - halfW + 0.05f, fy + 0.16f, ez + a0) : new Vector3(ex + a0, fy + 0.16f, ez - halfW + 0.05f);
+                            Vector3 apMax = alongZ ? new Vector3(ex + halfW - 0.05f, fy + 2.15f, ez + a1) : new Vector3(ex + a1, fy + 2.15f, ez + halfW - 0.05f);
+
+                            for (int ti = 0; ti < nonSlabTris.Count; ti++)
+                            {
+                                var tr = nonSlabTris[ti];
+                                if (tr.maxB.x < apMin.x || tr.minB.x > apMax.x ||
+                                    tr.maxB.y < apMin.y || tr.minB.y > apMax.y ||
+                                    tr.maxB.z < apMin.z || tr.minB.z > apMax.z)
+                                {
+                                    continue;
+                                }
+
+                                if (PoiAuditTriOverlapsAabb(tr.a, tr.b, tr.c, apMin, apMax))
+                                {
+                                    violations.Add($"{poi.name}: {label} [EXT_APPROACH] blocked by '{tr.meshName}' bbox=({tr.minB.x:F2}..{tr.maxB.x:F2}, {tr.minB.y:F2}..{tr.maxB.y:F2}, {tr.minB.z:F2}..{tr.maxB.z:F2}).");
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Assert.That(violations, Is.Empty,
+                $"{scenePath}: Found {violations.Count} POI-V6 stairwell/doorway geometry violation(s) (#244-#247):\n{FormatSample(violations)}");
+
+            string auditMsg = $"[POI-V6 GEOMETRY AUDIT] {scenePath}: {checkedStairVoidCells} STAIR_VOID cells & {checkedDoorways} doorways checked, 0 blocking slabs/pilasters/bands/pipes.";
+            TestContext.Out.WriteLine(auditMsg);
+            Debug.Log(auditMsg);
+        }
+
+        private static Vector2 PoiAuditEdgeCenter(int x, int z, string dir, float ox, float oz, float cs)
+        {
+            int dx = dir == "E" ? 1 : (dir == "W" ? -1 : 0);
+            int dz = dir == "N" ? 1 : (dir == "S" ? -1 : 0);
+            return new Vector2(ox + (x + 0.5f + dx * 0.5f) * cs, oz + (z + 0.5f + dz * 0.5f) * cs);
+        }
+
+        private static bool PoiAuditTriOverlapsAabb(Vector3 tv0, Vector3 tv1, Vector3 tv2, Vector3 bMin, Vector3 bMax)
+        {
+            Vector3 c = (bMin + bMax) * 0.5f;
+            Vector3 h = (bMax - bMin) * 0.5f;
+            Vector3 v0 = tv0 - c;
+            Vector3 v1 = tv1 - c;
+            Vector3 v2 = tv2 - c;
+
+            Vector3 e0 = v1 - v0;
+            Vector3 e1 = v2 - v1;
+            Vector3 e2 = v0 - v2;
+
+            if (!PoiAuditSatEdge(e0, v0, v1, v2, h) ||
+                !PoiAuditSatEdge(e1, v0, v1, v2, h) ||
+                !PoiAuditSatEdge(e2, v0, v1, v2, h))
+            {
+                return false;
+            }
+
+            if (Mathf.Max(v0.x, Mathf.Max(v1.x, v2.x)) < -h.x || Mathf.Min(v0.x, Mathf.Min(v1.x, v2.x)) > h.x) return false;
+            if (Mathf.Max(v0.y, Mathf.Max(v1.y, v2.y)) < -h.y || Mathf.Min(v0.y, Mathf.Min(v1.y, v2.y)) > h.y) return false;
+            if (Mathf.Max(v0.z, Mathf.Max(v1.z, v2.z)) < -h.z || Mathf.Min(v0.z, Mathf.Min(v1.z, v2.z)) > h.z) return false;
+
+            Vector3 n = Vector3.Cross(e0, e1);
+            if (n.sqrMagnitude > 1e-10f)
+            {
+                float d = Vector3.Dot(n, v0);
+                float r = h.x * Mathf.Abs(n.x) + h.y * Mathf.Abs(n.y) + h.z * Mathf.Abs(n.z);
+                if (Mathf.Abs(d) > r) return false;
+            }
+
+            return true;
+        }
+
+        private static bool PoiAuditSatEdge(Vector3 edge, Vector3 v0, Vector3 v1, Vector3 v2, Vector3 h)
+        {
+            Vector3 ax0 = new Vector3(0f, -edge.z, edge.y);
+            Vector3 ax1 = new Vector3(edge.z, 0f, -edge.x);
+            Vector3 ax2 = new Vector3(-edge.y, edge.x, 0f);
+            return PoiAuditSatAxis(ax0, v0, v1, v2, h) &&
+                   PoiAuditSatAxis(ax1, v0, v1, v2, h) &&
+                   PoiAuditSatAxis(ax2, v0, v1, v2, h);
+        }
+
+        private static bool PoiAuditSatAxis(Vector3 axis, Vector3 v0, Vector3 v1, Vector3 v2, Vector3 h)
+        {
+            if (axis.sqrMagnitude < 1e-10f) return true;
+            float p0 = Vector3.Dot(v0, axis);
+            float p1 = Vector3.Dot(v1, axis);
+            float p2 = Vector3.Dot(v2, axis);
+            float r = h.x * Mathf.Abs(axis.x) + h.y * Mathf.Abs(axis.y) + h.z * Mathf.Abs(axis.z);
+            float pMin = Mathf.Min(p0, Mathf.Min(p1, p2));
+            float pMax = Mathf.Max(p0, Mathf.Max(p1, p2));
+            return !(pMin > r || pMax < -r);
         }
         }
     }

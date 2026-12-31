@@ -256,10 +256,15 @@ def _hazard_band(
     thick: float,
     axis: str = "X",
     stripes: int = 8,
+    skip_ranges: Optional[list[tuple[float, float]]] = None,
 ) -> None:
-    seg = length / float(max(2, stripes))
-    for i in range(max(2, stripes)):
+    n = max(2, int(stripes))
+    seg = length / float(n)
+    for i in range(n):
         off = -length * 0.5 + (i + 0.5) * seg
+        pos_axis = (cx if axis.upper() == "X" else cz) + off
+        if skip_ranges and any(r0 <= pos_axis + seg * 0.5 and pos_axis - seg * 0.5 <= r1 for r0, r1 in skip_ranges):
+            continue
         mat_s = M_ACC_YELLOW if i % 2 == 0 else M_METAL_DARK
         if axis.upper() == "X":
             b.add_box_unity("V6_Detail_NoCol", cx + off, cy, cz, seg - 0.01, height, thick, mat_s)
@@ -743,8 +748,8 @@ def build_pathologie_labor() -> str:
 
     # Decontamination Airlock Canopy protruding West into NW cutout recess covering D_EXT (3,6,W) -> x=-4.0, z=5.0
     b.add_entrance_canopy(-4.0, 5.0, width=3.6, depth=2.8, y_mount=3.35, face_dir="W", deck_mat=M_METAL_DARK, trim_mat=M_ACC_YELLOW, steel_mat=M_STEEL_TRUSS, posts=True)
-    _hazard_band(b, -4.22, 0.24, 5.0, 3.6, 0.28, 0.06, axis="Z", stripes=6)
-    _hazard_band(b, 3.0, 0.24, 8.24, 10.0, 0.28, 0.06, axis="X", stripes=10)
+    _hazard_band(b, -4.22, 0.24, 5.0, 3.6, 0.28, 0.06, axis="Z", stripes=6, skip_ranges=[(4.10, 5.90)])
+    _hazard_band(b, 3.0, 0.24, 8.24, 10.0, 0.28, 0.06, axis="X", stripes=10, skip_ranges=[(4.10, 5.90)])
     b.add_cyl_unity("V6_Detail_NoCol", -6.82, 3.74, 3.55, 0.10, 0.22, M_EMIT_AMBER, segs=10)
     b.add_cyl_unity("V6_Detail_NoCol", -6.82, 3.74, 6.45, 0.10, 0.22, M_EMIT_AMBER, segs=10)
 
@@ -1060,7 +1065,7 @@ def build_energiezentrale() -> str:
     # Hazard-striped protective steel roll-portal framing Nord-Tor (2,6,N -> x=-5.0, z=7.0)
     b.add_sectional_door(-5.0, 0.0, 7.20, width=3.2, height=3.80, face_dir="N", panel_mat=M_TRAP_DARK, frame_mat=M_ACC_YELLOW, open_fraction=0.78, slats=7)
     _hazard_band(b, -5.0, 4.30, 7.28, 3.8, 0.34, 0.08, axis="X", stripes=8)
-    _hazard_band(b, 0.0, 0.24, 7.26, 20.0, 0.28, 0.06, axis="X", stripes=14)
+    _hazard_band(b, 0.0, 0.24, 7.26, 20.0, 0.28, 0.06, axis="X", stripes=14, skip_ranges=[(-5.90, -4.10)])
     # Note: S04 Signs Atlas only has slots 0..7 (no ENERGIEZENTRALE slot); mount authentic yellow/black industrial warning plaque frame instead of wrong label.
     b.add_box_unity("V6_Detail_NoCol", -1.5, 4.95, 7.30, 4.2, 0.78, 0.12, M_METAL_DARK, bevel=0.015)
     _hazard_band(b, -1.5, 4.95, 7.38, 3.9, 0.18, 0.04, axis="X", stripes=10)

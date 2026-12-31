@@ -227,22 +227,56 @@ def _add_louver_bank(
     for i in range(max(2, slats)):
         sy = cy - (height - 0.24) * 0.5 + (i + 0.5) * sh
         sc = Vector((cx, sy, cz)) + out_n * 0.20
-        rot_x = -28.0 if face_dir in ("N", "S") else 0.0
-        rot_z = 28.0 if face_dir in ("E", "W") else 0.0
-        if face_dir == "S":
-            rot_x = 28.0
-        elif face_dir == "W":
-            rot_z = -28.0
-        b.add_box_unity("V6_Detail_NoCol", sc.x, sc.y, sc.z, width - 0.22, 0.075, 0.13, slat_mat, rot_y_deg=yaw, rot_x_deg=rot_x, rot_z_deg=rot_z)
+        rot_x = 28.0
+        b.add_box_unity("V6_Detail_NoCol", sc.x, sc.y, sc.z, width - 0.22, 0.075, 0.13, slat_mat, rot_y_deg=yaw, rot_x_deg=rot_x, rot_z_deg=0.0)
 
 
 def _add_hazard_band(b: PoiV6Builder, x0: float, x1: float, z0: float, z1: float, y: float, height: float = 0.28, proj: float = 0.05) -> None:
-    cx, cz = 0.5 * (x0 + x1), 0.5 * (z0 + z1)
-    wx, wz = x1 - x0, z1 - z0
-    b.add_box_unity("V6_Detail_NoCol", cx, y, z0 - proj, wx + 0.12, height, 0.06, M_HAZARD)
-    b.add_box_unity("V6_Detail_NoCol", cx, y, z1 + proj, wx + 0.12, height, 0.06, M_HAZARD)
-    b.add_box_unity("V6_Detail_NoCol", x0 - proj, y, cz, 0.06, height, wz + 0.12, M_HAZARD)
-    b.add_box_unity("V6_Detail_NoCol", x1 + proj, y, cz, 0.06, height, wz + 0.12, M_HAZARD)
+    """Wrap a perimeter hazard band around F0 exterior walls, automatically skipping every D_EXT/OPEN doorway."""
+    f0 = b.floor_by_idx.get(0)
+    ops0 = b.openings_by_floor.get(0, {})
+    portal0 = b.portal_side_by_floor.get(0, {})
+    skip_by_side: dict[str, list[tuple[float, float]]] = {"S": [], "N": [], "W": [], "E": []}
+    if f0 is not None:
+        for op in f0.get("openings", []):
+            kind = str(op.get("kind", "")).upper()
+            if kind not in ("D_EXT", "OPEN"):
+                continue
+            ox, oz = int(op["x"]), int(op["z"])
+            dr = str(op["dir"]).upper()
+            ex, ez = b.edge_center(ox, oz, dr)
+            is_portal = portal0.get((ox, oz, dr)) in ("neg", "pos")
+            hw = 1.05 if is_portal else 0.88
+            if dr in ("S", "N"):
+                side_z = z0 if dr == "S" else z1
+                if abs(ez - side_z) < 0.5:
+                    skip_by_side[dr].append((ex - hw, ex + hw))
+            elif dr in ("W", "E"):
+                side_x = x0 if dr == "W" else x1
+                if abs(ex - side_x) < 0.5:
+                    skip_by_side[dr].append((ez - hw, ez + hw))
+
+    def _emit_segments(a0: float, a1: float, skips: list[tuple[float, float]], emit_fn) -> None:
+        intervals = [(a0, a1)]
+        for s0, s1 in sorted(skips):
+            nxt = []
+            for p0, p1 in intervals:
+                if s1 <= p0 or s0 >= p1:
+                    nxt.append((p0, p1))
+                else:
+                    if p0 < s0:
+                        nxt.append((p0, s0))
+                    if s1 < p1:
+                        nxt.append((s1, p1))
+            intervals = nxt
+        for p0, p1 in intervals:
+            if p1 - p0 > 0.12:
+                emit_fn(0.5 * (p0 + p1), p1 - p0)
+
+    _emit_segments(x0 - 0.06, x1 + 0.06, skip_by_side["S"], lambda cx, w: b.add_box_unity("V6_Detail_NoCol", cx, y, z0 - proj, w, height, 0.06, M_HAZARD))
+    _emit_segments(x0 - 0.06, x1 + 0.06, skip_by_side["N"], lambda cx, w: b.add_box_unity("V6_Detail_NoCol", cx, y, z1 + proj, w, height, 0.06, M_HAZARD))
+    _emit_segments(z0 - 0.06, z1 + 0.06, skip_by_side["W"], lambda cz, w: b.add_box_unity("V6_Detail_NoCol", x0 - proj, y, cz, 0.06, height, w, M_HAZARD))
+    _emit_segments(z0 - 0.06, z1 + 0.06, skip_by_side["E"], lambda cz, w: b.add_box_unity("V6_Detail_NoCol", x1 + proj, y, cz, 0.06, height, w, M_HAZARD))
 
 
 # ---------------------------------------------------------------------------
@@ -405,8 +439,8 @@ def build_serum_labor() -> str:
     )
     b.build_roof("flat", M_ROOF, trim_mat=M_METAL_ZINC, gable_mat=M_CURTAIN_DARK, parapet_h=0.62, skylights=3, glass_mat=M_GLASS_TINT)
 
-    # High-tech BSL-3/4 vertical aluminum curtain-wall louver fins (West, South, East!)
-    for fz in (-8.5, -6.5, -4.5, -2.5, -0.5, 1.5, 3.5, 5.5):
+    # High-tech BSL-3/4 vertical aluminum curtain-wall louver fins (West skips fz=1.5 to keep D_EXT (0,5,W) at z=1.0 clear!)
+    for fz in (-8.5, -6.5, -4.5, -2.5, -0.5, 3.5, 5.5):
         b.add_box_unity("V6_Detail_NoCol", -14.24, 4.25, fz, 0.28, 7.6, 0.07, M_FRAME_ANO, bevel=0.01)
     for fx in (-12.0, -9.5, -7.0, -4.5, -2.0, 0.5, 3.0, 5.5):
         b.add_box_unity("V6_Detail_NoCol", fx, 4.25, -10.24, 0.07, 7.6, 0.28, M_FRAME_ANO, bevel=0.01)
@@ -491,11 +525,12 @@ def build_reaktorhalle() -> str:
     _add_void_railings_3d(b, 1, post_mat=M_STEEL_TRUSS, rail_mat=M_ACC_YELLOW, kick_mat=M_HAZARD, height=1.10)
 
     # Massive external H-beam structural steel truss buttress pilasters wrapping all 4 walls!
+    # Skip South pilaster at px=-12.0 to keep South D_EXT (1,0,S) clear!
     for px in (-12.0, -8.0, -4.0, 0.0, 4.0, 8.0):
-        b.add_box_unity("V6_Detail_NoCol", px, 4.75, -10.32, 0.42, 9.5, 0.46, M_STEEL_TRUSS, bevel=0.02)
+        if px != -12.0:
+            b.add_box_unity("V6_Detail_NoCol", px, 4.75, -10.32, 0.42, 9.5, 0.46, M_STEEL_TRUSS, bevel=0.02)
+            b.add_beam_between_unity("V6_Detail_NoCol", (px, 0.0, -10.95), (px, 3.2, -10.32), 0.18, 0.18, M_STEEL_TRUSS)
         b.add_box_unity("V6_Detail_NoCol", px, 4.75, 10.32, 0.42, 9.5, 0.46, M_STEEL_TRUSS, bevel=0.02)
-        # Diagonal brace kicker near ground
-        b.add_beam_between_unity("V6_Detail_NoCol", (px, 0.0, -10.95), (px, 3.2, -10.32), 0.18, 0.18, M_STEEL_TRUSS)
         b.add_beam_between_unity("V6_Detail_NoCol", (px, 0.0, 10.95), (px, 3.2, 10.32), 0.18, 0.18, M_STEEL_TRUSS)
     # Omit West pilasters at pz=-2.0/+2.0 to keep 2-cell portal (0,4,W)+(0,5,W), roll-up tracks & window (0,6,W) clear
     for pz in (-6.0, 6.0):
@@ -898,8 +933,8 @@ def build_werkstor_sued() -> str:
     # Recessed LED illumination strips under main entry canopy
     for lx in (-6.5, 0.0, 6.5):
         b.add_box_unity("V6_Detail_NoCol", lx, 3.70, -8.3, 4.4, 0.05, 0.36, M_EMIT_COOL)
-    # Mid H-columns + HazardStripeTrim crash collars
-    for px in (-9.4, -3.2, 3.2, 9.4):
+    # Mid H-columns + HazardStripeTrim crash collars (strictly clear of South D_EXT (2,0,S) at x=-4.0 & turnstiles at x=0.4..2.2!)
+    for px in (-9.4, -6.2, -1.0, 4.0, 9.4):
         b.add_box_unity("V6_Detail_NoCol", px, 1.92, -10.32, 0.28, 3.84, 0.28, M_STEEL_TRUSS, bevel=0.015)
         b.add_box_unity("V6_Detail_NoCol", px, 0.55, -10.32, 0.38, 1.10, 0.38, M_HAZARD, bevel=0.015)
 
@@ -945,11 +980,11 @@ def build_kuehlwerk_no() -> str:
     b.build_interior_walls(int_mat_fn=lambda fi, rid, rt: M_BLAST_LIGHT, wt_int=0.18, door_trim_mat=M_METAL_DARK, skirting_mat=M_ACC_YELLOW)
     b.build_roof("flat", M_ROOF_DARK, trim_mat=M_METAL_DARK, gable_mat=M_ALU_SLATE, parapet_h=0.58, skylights=0)
 
-    # Wide industrial louver air-intake banks on West, North & East walls!
+    # Wide industrial louver air-intake banks on West, North & East walls (East shifted south to z=-1.5 clear of D_EXT (7,4,E) at z=3.0!)
     _add_louver_bank(b, -8.12, 3.60, -2.5, width=4.4, height=2.6, face_dir="W", slats=8)
     _add_louver_bank(b, -8.12, 3.60, 2.8, width=4.2, height=2.6, face_dir="W", slats=8)
     _add_louver_bank(b, 2.5, 3.60, 6.12, width=6.2, height=2.6, face_dir="N", slats=8)
-    _add_louver_bank(b, 8.12, 3.60, 1.5, width=4.2, height=2.6, face_dir="E", slats=8)
+    _add_louver_bank(b, 8.12, 3.60, -1.5, width=4.2, height=2.6, face_dir="E", slats=8)
 
     # 3 MASSIVE ROOFTOP COOLING-TOWER FAN STACKS + connecting catwalk grating deck!
     ry = 6.16
@@ -1066,10 +1101,11 @@ def build_lkw_waage() -> str:
     # Adjacent covered drive-on truck weighbridge lane (überdachte Brückenwaage) East of building!
     wx0, wx1, wz0, wz1 = 9.4, 14.4, -5.6, 5.6
     wcx, wcz = 0.5 * (wx0 + wx1), 0.5 * (wz0 + wz1)
-    # Flush steel weighbridge scale deck + bright yellow guide curbs
+    # Flush steel weighbridge scale deck + bright yellow guide curbs (west curb notched cleanly at East door D_EXT (7,3,E) z=[0.1..1.9]!)
     b.add_box_unity("V6_Detail_NoCol", wcx, 0.04, wcz, wx1 - wx0 - 0.6, 0.08, wz1 - wz0, M_GRATING)
-    for sx in (wx0 + 0.14, wx1 - 0.14):
-        b.add_box_unity("V6_Detail_NoCol", sx, 0.14, wcz, 0.24, 0.22, wz1 - wz0 + 0.2, M_HAZARD, bevel=0.015)
+    b.add_box_unity("V6_Detail_NoCol", wx0 + 0.14, 0.14, -2.80, 0.24, 0.22, 5.80, M_HAZARD, bevel=0.015)
+    b.add_box_unity("V6_Detail_NoCol", wx0 + 0.14, 0.14, 3.80, 0.24, 0.22, 3.80, M_HAZARD, bevel=0.015)
+    b.add_box_unity("V6_Detail_NoCol", wx1 - 0.14, 0.14, wcz, 0.24, 0.22, wz1 - wz0 + 0.2, M_HAZARD, bevel=0.015)
     # High open steel drive-through canopy over the weighbridge lane (y=4.85m)
     b.add_box_unity("V6_Detail_NoCol", wcx - 0.6, 4.92, wcz, (wx1 - wx0) + 1.6, 0.26, (wz1 - wz0) + 1.6, M_ALU_DARK, bevel=0.025)
     b.add_box_unity("V6_Detail_NoCol", wcx - 0.6, 4.74, wcz, 0.40, 0.05, wz1 - wz0, M_EMIT_COOL)
