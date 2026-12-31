@@ -4092,6 +4092,9 @@ public static class WorldCompilerEditor
         var doorClearancesPerFloor = new Dictionary<int, List<DoorClearanceSpec>>();
         var deferredDoorLeaves = new List<(int floorIdx, GameObject leafGo)>();
         var fixedPropLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
+        var plannedRadiatorsPerFloor = new Dictionary<int, List<PlannedRadiator>>();
+        var radiatorExclusionBoundsPerFloor = new Dictionary<int, List<Bounds>>();
+        var radiatorBoundsCache = new Dictionary<string, Bounds>(StringComparer.OrdinalIgnoreCase);
         var crateMetricsCache = new Dictionary<string, LootCrateMetrics>(StringComparer.OrdinalIgnoreCase);
 
         // Place hand-tuned pilot pharmacy props BEFORE loot crates so pharmacy crates avoid all 12 counters/shelves/desks!
@@ -4770,7 +4773,17 @@ public static class WorldCompilerEditor
                 }
             }
 
-            // D) Loot Anchors (Hard DoorClearanceZone & StairClearance enforcement — BUG-028!)
+            // Pre-plan radiators per floor BEFORE loot anchors & furniture so neither can overlap a radiator (#231, #232)
+            if (isPipelineV4)
+            {
+                var preRoomsMeta = data.TryGetValue("rooms", out object prmObj) ? prmObj as Dictionary<string, object> : null;
+                PlanFloorRadiatorsForBuilding(
+                    data, floorIdx, ox, oz, cs, fh,
+                    doorClearancesPerFloor[floorIdx], preRoomsMeta,
+                    plannedRadiatorsPerFloor, radiatorExclusionBoundsPerFloor, radiatorBoundsCache);
+            }
+
+            // D) Loot Anchors (Hard DoorClearanceZone, StairClearance & Radiator enforcement — BUG-028, #232!)
             if (fl.TryGetValue("anchors", out object ancObj) && ancObj is List<object> ancList)
             {
                 var stairClearCenters = new List<Vector3>();
@@ -4791,6 +4804,7 @@ public static class WorldCompilerEditor
                 }
 
                 fixedPropLocalBoundsPerFloor.TryGetValue(floorIdx, out List<Bounds> floorFixedProps);
+                radiatorExclusionBoundsPerFloor.TryGetValue(floorIdx, out List<Bounds> floorRadiatorExcl);
                 foreach (object a in ancList)
                 {
                     var anc = (Dictionary<string, object>)a;
@@ -4812,7 +4826,7 @@ public static class WorldCompilerEditor
                         ax, az, anchorRoom, fy, ox, oz, cs, gw, gd, tiles, rgrid, openings,
                         doorClearancesPerFloor[floorIdx], stairClearCenters,
                         lootLocalPositionsPerFloor[floorIdx], lootLocalBoundsPerFloor[floorIdx],
-                        floorFixedProps, crateMetrics, stairEntryCenters);
+                        floorFixedProps, crateMetrics, stairEntryCenters, floorRadiatorExcl);
                     SpawnLootCrateFromAnchor(
                         lootRoot.transform,
                         rootName,
@@ -5088,9 +5102,13 @@ public static class WorldCompilerEditor
         }
 
         // H) Interior Props + v4 non-colliding clutter (under sibling InteriorClutter so CheckE/CheckI/CheckM stay 100% pure!)
+        var placedPropLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
         if (!isPilotPharmacy)
         {
-            PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, lootLocalBoundsPerFloor, doorClearancesPerFloor, isPipelineV4);
+            PopulateSafeGenericInteriorProps(
+                propsRoot.transform, data, ox, oz, cs, fh, mats,
+                lootLocalPositionsPerFloor, lootLocalBoundsPerFloor, doorClearancesPerFloor, isPipelineV4,
+                radiatorExclusionBoundsPerFloor, placedPropLocalBoundsPerFloor);
         }
         // Attach deferred DoorLeaf_* ballistic colliders AFTER interior prop placement (keeps placements 100% invariant)
         // and strip colliders on the rare ~3% tight corner-hallway leaves that intersect a perpendicular doorway capsule (CatA6).
@@ -5102,7 +5120,12 @@ public static class WorldCompilerEditor
         if (isPipelineV4 && clutterRoot != null)
         {
             var roomsMetaForClutter = data.TryGetValue("rooms", out object rmClutterObj) ? rmClutterObj as Dictionary<string, object> : null;
-            spawnedLampPositionsPerFloor = PopulateInteriorDetailClutterV4(clutterRoot.transform, data, ox, oz, cs, fh, mats, damageRng, doorClearancesPerFloor, roomsMetaForClutter);
+            var occupiedForClutter = MergeFloorBoundsDictionaries(lootLocalBoundsPerFloor, fixedPropLocalBoundsPerFloor, placedPropLocalBoundsPerFloor);
+            spawnedLampPositionsPerFloor = PopulateInteriorDetailClutterV4(
+                clutterRoot.transform, data, ox, oz, cs, fh, mats, damageRng,
+                doorClearancesPerFloor, roomsMetaForClutter, isPoiV6: false,
+                plannedRadiatorsPerFloor: plannedRadiatorsPerFloor,
+                occupiedFloorLocalBoundsPerFloor: occupiedForClutter);
         }
 
         // I) Interior Emergency Lights (Issue #190: EVERY light anchored EXACTLY beneath a real Prop_CeilingLamp_V4 fixture!)
@@ -5940,6 +5963,246 @@ public static class WorldCompilerEditor
         }
     }
 
+    private struct PlannedRadiator
+    {
+        public int FloorIndex;
+        public string RoomId;
+        public Vector3 LocalPos;
+        public float Yaw;
+        public Bounds TightLocalBounds;
+        public Bounds ExclusionLocalBounds;
+    }
+
+    private static Dictionary<int, List<Bounds>> MergeFloorBoundsDictionaries(
+        Dictionary<int, List<Bounds>> a,
+        Dictionary<int, List<Bounds>> b,
+        Dictionary<int, List<Bounds>> c)
+    {
+        var merged = new Dictionary<int, List<Bounds>>();
+        void AddAll(Dictionary<int, List<Bounds>> src)
+        {
+            if (src == null) return;
+            foreach (var kv in src)
+            {
+                if (kv.Value == null || kv.Value.Count == 0) continue;
+                if (!merged.TryGetValue(kv.Key, out var dst))
+                {
+                    dst = new List<Bounds>(kv.Value.Count);
+                    merged[kv.Key] = dst;
+                }
+                dst.AddRange(kv.Value);
+            }
+        }
+        AddAll(a);
+        AddAll(b);
+        AddAll(c);
+        return merged;
+    }
+
+    private static bool IsWallClutterBlockedByDoorHelper(Vector3 pPos, int wdx, int wdz, List<DoorClearanceSpec> fDoors, float halfWidth)
+    {
+        if (fDoors == null || fDoors.Count == 0) return false;
+        Vector2 pMid = new Vector2(pPos.x, pPos.z);
+        Vector2 pTan = new Vector2(-wdz, wdx);
+        Vector2 pLeft = pMid - pTan * halfWidth;
+        Vector2 pRight = pMid + pTan * halfWidth;
+        for (int di = 0; di < fDoors.Count; di++)
+        {
+            DoorClearanceSpec d = fDoors[di];
+            Vector2 dc = new Vector2(d.CenterLocal.x, d.CenterLocal.z);
+            Vector2 dt = new Vector2(d.TangentLocal.x, d.TangentLocal.z);
+            Vector2 dn = new Vector2(d.NormalLocal.x, d.NormalLocal.z);
+            Vector2 h2 = new Vector2(d.HingeLocal.x, d.HingeLocal.z);
+            Vector2 tip2 = new Vector2(d.LeafTipLocal.x, d.LeafTipLocal.z);
+
+            foreach (Vector2 sample in new[] { pLeft, pMid, pRight })
+            {
+                Vector2 rel = sample - dc;
+                if (Mathf.Abs(Vector2.Dot(rel, dt)) < 0.88f && Mathf.Abs(Vector2.Dot(rel, dn)) < 0.65f)
+                    return true;
+                if (DistToSegment2D(sample, h2, tip2) < 0.28f)
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private static void PlanFloorRadiatorsForBuilding(
+        Dictionary<string, object> data,
+        int floorIdx,
+        float ox,
+        float oz,
+        float cs,
+        float fh,
+        List<DoorClearanceSpec> floorDoors,
+        Dictionary<string, object> roomsMeta,
+        Dictionary<int, List<PlannedRadiator>> outPlannedRadiators,
+        Dictionary<int, List<Bounds>> outExclusionBounds,
+        Dictionary<string, Bounds> boundsCache)
+    {
+        string radiatorFbx = $"{PropV5IntRoot}/Prop_Radiator_V5.fbx";
+        if (!File.Exists(radiatorFbx)) return;
+
+        int gw = Int(data["gridWidth"]);
+        int gd = Int(data["gridDepth"]);
+        var floors = (List<object>)data["floors"];
+        Dictionary<string, object> targetFloor = null;
+        for (int fi = 0; fi < floors.Count; fi++)
+        {
+            var fl = (Dictionary<string, object>)floors[fi];
+            if (Int(fl["floorIndex"]) == floorIdx) { targetFloor = fl; break; }
+        }
+        if (targetFloor == null) return;
+
+        Bounds radLocalB = GetModelLocalBounds(radiatorFbx, boundsCache);
+        float radHalfW = Mathf.Max(0.45f, radLocalB.extents.x);
+        float radDepth = Mathf.Max(0.16f, radLocalB.size.z);
+        float radTopH = Mathf.Max(0.85f, radLocalB.max.y + 0.14f);
+
+        float fy = floorIdx * fh;
+        var tiles = ReadStringMatrix((List<object>)targetFloor["tiles"]);
+        var rgrid = ReadStringMatrix((List<object>)targetFloor["roomGrid"]);
+        var openingsLookup = new Dictionary<(int, int, string), string>();
+        if (targetFloor.TryGetValue("openings", out object opsObj) && opsObj is List<object> opsList)
+        {
+            foreach (object oo in opsList)
+            {
+                var op = (Dictionary<string, object>)oo;
+                openingsLookup[(Int(op["x"]), Int(op["z"]), Str(op["dir"]))] = Str(op["kind"]);
+            }
+        }
+
+        var roomCells = new Dictionary<string, List<(int x, int z)>>();
+        for (int z = 0; z < gd; z++)
+        {
+            for (int x = 0; x < gw; x++)
+            {
+                if (tiles[z][x] != "F") continue;
+                string rid = rgrid[z][x];
+                if (string.IsNullOrEmpty(rid) || rid == "stairwell") continue;
+                if (!roomCells.TryGetValue(rid, out var cl)) { cl = new List<(int, int)>(); roomCells[rid] = cl; }
+                cl.Add((x, z));
+            }
+        }
+
+        (string dir, int dx, int dz, float yaw)[] wallDirs =
+        {
+            ("N", 0, 1, 180f), ("S", 0, -1, 0f), ("E", 1, 0, 270f), ("W", -1, 0, 90f)
+        };
+
+        if (!outPlannedRadiators.TryGetValue(floorIdx, out var radList))
+        {
+            radList = new List<PlannedRadiator>();
+            outPlannedRadiators[floorIdx] = radList;
+        }
+        if (!outExclusionBounds.TryGetValue(floorIdx, out var exclList))
+        {
+            exclList = new List<Bounds>();
+            outExclusionBounds[floorIdx] = exclList;
+        }
+
+        foreach (var rkv in roomCells)
+        {
+            string rid = rkv.Key;
+            var cells = rkv.Value;
+            if (cells.Count < 2) continue;
+
+            string rtype = (roomsMeta != null && roomsMeta.TryGetValue(rid, out object rmObj) && rmObj is Dictionary<string, object> rm)
+                ? Str(rm["roomType"])
+                : rid;
+            string rt = (rtype ?? string.Empty).ToLowerInvariant();
+            bool isCorridorLike = rid == "corridor" || rid == "entry_hall" || rid == "hall" || rid == "school_hall"
+                || rt == "corridor" || rt == "entry_hall" || rt == "hall" || rt == "school_hall";
+            if (isCorridorLike) continue;
+
+            int radPlaced = 0;
+            for (int ci = 0; ci < cells.Count && radPlaced < 2; ci++)
+            {
+                var cell = cells[ci];
+                for (int wi = 0; wi < wallDirs.Length && radPlaced < 2; wi++)
+                {
+                    var wd = wallDirs[wi];
+                    int nx = cell.x + wd.dx;
+                    int nz = cell.z + wd.dz;
+                    bool isExtWall = nx < 0 || nx >= gw || nz < 0 || nz >= gd || tiles[nz][nx] == "0";
+                    if (!isExtWall) continue;
+                    string opk = GetEdgeOpeningKind(cell.x, cell.z, wd.dir, gw, gd, openingsLookup);
+                    if (string.IsNullOrEmpty(opk) || !IsWindowOpeningKind(opk)) continue;
+                    if (opk == "WIN_SHOP" || opk == "SHOP_WIN") continue;
+
+                    Vector3 rPos = new Vector3(
+                        ox + (cell.x + 0.5f) * cs + wd.dx * (cs * 0.5f - 0.165f),
+                        fy + 0.14f,
+                        oz + (cell.z + 0.5f) * cs + wd.dz * (cs * 0.5f - 0.165f));
+                    if (IsWallClutterBlockedByDoorHelper(rPos, wd.dx, wd.dz, floorDoors, 0.56f)) continue;
+
+                    Vector3 wallFace = new Vector3(
+                        ox + (cell.x + 0.5f) * cs + wd.dx * (cs * 0.5f - 0.16f),
+                        fy,
+                        oz + (cell.z + 0.5f) * cs + wd.dz * (cs * 0.5f - 0.16f));
+                    Vector3 inward = new Vector3(-wd.dx, 0f, -wd.dz);
+                    Vector3 tangent = new Vector3(Mathf.Abs(wd.dz), 0f, Mathf.Abs(wd.dx));
+
+                    float tightDepth = radDepth + 0.04f;
+                    float exclDepth = Mathf.Max(0.50f, radDepth + 0.35f);
+                    Vector3 tightSizeXZ = tangent * (radHalfW * 2f) + new Vector3(Mathf.Abs(wd.dx), 0f, Mathf.Abs(wd.dz)) * tightDepth;
+                    Vector3 exclSizeXZ = tangent * (radHalfW * 2f + 0.25f) + new Vector3(Mathf.Abs(wd.dx), 0f, Mathf.Abs(wd.dz)) * exclDepth;
+
+                    Bounds tightB = new Bounds(
+                        wallFace + inward * (tightDepth * 0.5f) + Vector3.up * (radTopH * 0.5f),
+                        new Vector3(Mathf.Max(0.10f, tightSizeXZ.x), radTopH, Mathf.Max(0.10f, tightSizeXZ.z)));
+                    Bounds exclB = new Bounds(
+                        wallFace + inward * (exclDepth * 0.5f) + Vector3.up * (Mathf.Max(1.05f, radTopH + 0.10f) * 0.5f),
+                        new Vector3(Mathf.Max(0.15f, exclSizeXZ.x), Mathf.Max(1.05f, radTopH + 0.10f), Mathf.Max(0.15f, exclSizeXZ.z)));
+
+                    radList.Add(new PlannedRadiator
+                    {
+                        FloorIndex = floorIdx,
+                        RoomId = rid,
+                        LocalPos = rPos,
+                        Yaw = wd.yaw,
+                        TightLocalBounds = tightB,
+                        ExclusionLocalBounds = exclB
+                    });
+                    exclList.Add(exclB);
+                    radPlaced++;
+                }
+            }
+        }
+    }
+
+    private static bool IsWallMountBlockedByFloorObjects(
+        Vector3 wallMountPos,
+        int wdx,
+        int wdz,
+        float cs,
+        float mountMinY,
+        float mountMaxY,
+        float halfWidth,
+        List<Bounds> occupiedFloorBounds,
+        float frontClearanceDepth = 0.85f)
+    {
+        if (occupiedFloorBounds == null || occupiedFloorBounds.Count == 0) return false;
+        Vector3 inward = new Vector3(-wdx, 0f, -wdz);
+        Vector3 tangent = new Vector3(Mathf.Abs(wdz), 0f, Mathf.Abs(wdx));
+        Vector3 normalAxis = new Vector3(Mathf.Abs(wdx), 0f, Mathf.Abs(wdz));
+        Vector3 wallFace = wallMountPos + new Vector3(wdx * 0.095f, 0f, wdz * 0.095f);
+        float minY = mountMinY - 0.15f;
+        float maxY = mountMaxY + 0.20f;
+        Vector3 sizeXZ = tangent * (halfWidth * 2f + 0.24f) + normalAxis * frontClearanceDepth;
+        Bounds zone = new Bounds(
+            new Vector3(wallFace.x, (minY + maxY) * 0.5f, wallFace.z) + inward * (frontClearanceDepth * 0.5f),
+            new Vector3(Mathf.Max(0.15f, sizeXZ.x), Mathf.Max(0.20f, maxY - minY), Mathf.Max(0.15f, sizeXZ.z)));
+
+        for (int i = 0; i < occupiedFloorBounds.Count; i++)
+        {
+            Bounds ob = occupiedFloorBounds[i];
+            if (ob.max.y <= minY) continue;
+            if (ob.Intersects(zone)) return true;
+        }
+        return false;
+    }
+
     private static Dictionary<int, List<Vector3>> PopulateInteriorDetailClutterV4(
         Transform clutterRoot,
         Dictionary<string, object> data,
@@ -5951,7 +6214,9 @@ public static class WorldCompilerEditor
         System.Random rng,
         Dictionary<int, List<DoorClearanceSpec>> doorClearancesPerFloor = null,
         Dictionary<string, object> roomsMeta = null,
-        bool isPoiV6 = false)
+        bool isPoiV6 = false,
+        Dictionary<int, List<PlannedRadiator>> plannedRadiatorsPerFloor = null,
+        Dictionary<int, List<Bounds>> occupiedFloorLocalBoundsPerFloor = null)
     {
         var spawnedLampsPerFloor = new Dictionary<int, List<Vector3>>();
         int gw = Int(data["gridWidth"]);
@@ -5971,12 +6236,15 @@ public static class WorldCompilerEditor
         string framesMirrorFbx = $"{PropV5IntRoot}/Prop_WallFramesMirror_V5.fbx";
         string tippedChairFbx = $"{PropV5IntRoot}/Prop_TippedChair_V5.fbx";
         bool hasLamp = File.Exists(lampFbx);
+        var wallMountBoundsCache = new Dictionary<string, Bounds>(StringComparer.OrdinalIgnoreCase);
         bool hasPoster = File.Exists(posterFbx);
         bool hasRug = File.Exists(rugFbx);
         bool hasRadiator = File.Exists(radiatorFbx);
         bool hasCurtain = File.Exists(curtainFbx);
         bool hasFramesMirror = File.Exists(framesMirrorFbx);
         bool hasTippedChair = File.Exists(tippedChairFbx);
+        Bounds posterLocalB = hasPoster ? GetModelLocalBounds(posterFbx, wallMountBoundsCache) : new Bounds(Vector3.zero, new Vector3(0.9f, 0.7f, 0.08f));
+        Bounds framesLocalB = hasFramesMirror ? GetModelLocalBounds(framesMirrorFbx, wallMountBoundsCache) : new Bounds(Vector3.zero, new Vector3(0.9f, 0.7f, 0.08f));
 
         bool IsWallClutterBlockedByDoor(Vector3 pPos, int wdx, int wdz, List<DoorClearanceSpec> fDoors, float halfWidth)
         {
@@ -6163,15 +6431,73 @@ public static class WorldCompilerEditor
                     }
                 }
 
-                // 3) V5 Non-Blocking Radiators & Window Curtains flush against exterior window walls (back +Y == 0 in Blender -> local z == 0!)
-                if ((hasRadiator || hasCurtain) && !isCorridorLike)
+                // 3) V5 Non-Blocking Radiators (pre-planned before loot & furniture + post-verified 0-overlap! — #231, #232) & Window Curtains
+                List<Bounds> floorOccupiedBounds = (occupiedFloorLocalBoundsPerFloor != null && occupiedFloorLocalBoundsPerFloor.TryGetValue(floorIdx, out var occB)) ? occB : null;
+                if (hasRadiator && !isCorridorLike)
                 {
-                    int radPlaced = 0;
+                    if (plannedRadiatorsPerFloor != null && plannedRadiatorsPerFloor.TryGetValue(floorIdx, out var plannedRads))
+                    {
+                        for (int pri = 0; pri < plannedRads.Count; pri++)
+                        {
+                            PlannedRadiator pr = plannedRads[pri];
+                            if (!string.Equals(pr.RoomId, rid, StringComparison.OrdinalIgnoreCase)) continue;
+                            bool radOverlapsOccupied = false;
+                            if (floorOccupiedBounds != null)
+                            {
+                                Bounds tightCheck = pr.TightLocalBounds;
+                                tightCheck.Expand(new Vector3(0.06f, 0.02f, 0.06f));
+                                for (int oi = 0; oi < floorOccupiedBounds.Count; oi++)
+                                {
+                                    if (tightCheck.Intersects(floorOccupiedBounds[oi]))
+                                    {
+                                        radOverlapsOccupied = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (radOverlapsOccupied) continue;
+                            SpawnNonBlockingClutter(radiatorFbx, $"Clutter_Radiator_{floorIdx}_{rid}_{idx}", pr.LocalPos, Quaternion.Euler(0f, pr.Yaw, 0f));
+                            idx++;
+                        }
+                    }
+                    else
+                    {
+                        int radPlaced = 0;
+                        for (int ci = 0; ci < cells.Count && radPlaced < 2; ci++)
+                        {
+                            var cell = cells[ci];
+                            for (int wi = 0; wi < wallDirs.Length && radPlaced < 2; wi++)
+                            {
+                                var wd = wallDirs[wi];
+                                int nx = cell.x + wd.dx;
+                                int nz = cell.z + wd.dz;
+                                bool isExtWall = nx < 0 || nx >= gw || nz < 0 || nz >= gd || tiles[nz][nx] == "0";
+                                if (!isExtWall) continue;
+                                string opk = GetEdgeOpeningKind(cell.x, cell.z, wd.dir, gw, gd, openingsLookup);
+                                if (string.IsNullOrEmpty(opk) || !IsWindowOpeningKind(opk)) continue;
+                                if (opk == "WIN_SHOP" || opk == "SHOP_WIN") continue;
+
+                                Vector3 rPos = new Vector3(
+                                    ox + (cell.x + 0.5f) * cs + wd.dx * (cs * 0.5f - 0.165f),
+                                    fy + 0.14f,
+                                    oz + (cell.z + 0.5f) * cs + wd.dz * (cs * 0.5f - 0.165f));
+                                if (IsWallClutterBlockedByDoor(rPos, wd.dx, wd.dz, floorDoors, 0.56f)) continue;
+                                if (IsWallMountBlockedByFloorObjects(rPos, wd.dx, wd.dz, cs, fy + 0.14f, fy + 1.0f, 0.52f, floorOccupiedBounds, 0.44f)) continue;
+
+                                SpawnNonBlockingClutter(radiatorFbx, $"Clutter_Radiator_{floorIdx}_{rid}_{idx}", rPos, Quaternion.Euler(0f, wd.yaw, 0f));
+                                radPlaced++;
+                                idx++;
+                            }
+                        }
+                    }
+                }
+                if (hasCurtain && !isCorridorLike)
+                {
                     int curPlaced = 0;
-                    for (int ci = 0; ci < cells.Count && (radPlaced < 2 || curPlaced < 2); ci++)
+                    for (int ci = 0; ci < cells.Count && curPlaced < 2; ci++)
                     {
                         var cell = cells[ci];
-                        for (int wi = 0; wi < wallDirs.Length; wi++)
+                        for (int wi = 0; wi < wallDirs.Length && curPlaced < 2; wi++)
                         {
                             var wd = wallDirs[wi];
                             int nx = cell.x + wd.dx;
@@ -6182,21 +6508,7 @@ public static class WorldCompilerEditor
                             if (string.IsNullOrEmpty(opk) || !IsWindowOpeningKind(opk)) continue;
                             if (opk == "WIN_SHOP" || opk == "SHOP_WIN") continue;
 
-                            if (hasRadiator && radPlaced < 2)
-                            {
-                                Vector3 rPos = new Vector3(
-                                    ox + (cell.x + 0.5f) * cs + wd.dx * (cs * 0.5f - 0.165f),
-                                    fy + 0.14f,
-                                    oz + (cell.z + 0.5f) * cs + wd.dz * (cs * 0.5f - 0.165f));
-                                if (!IsWallClutterBlockedByDoor(rPos, wd.dx, wd.dz, floorDoors, 0.56f))
-                                {
-                                    SpawnNonBlockingClutter(radiatorFbx, $"Clutter_Radiator_{floorIdx}_{rid}_{idx}", rPos, Quaternion.Euler(0f, wd.yaw, 0f));
-                                    radPlaced++;
-                                    idx++;
-                                }
-                            }
-
-                            if (hasCurtain && curPlaced < 2 && (isLivingLike || isBedroomLike || isStudyOrOffice) && rng.NextDouble() < 0.50)
+                            if ((isLivingLike || isBedroomLike || isStudyOrOffice) && rng.NextDouble() < 0.50)
                             {
                                 Vector3 cPos = new Vector3(
                                     ox + (cell.x + 0.5f) * cs + wd.dx * (cs * 0.5f - 0.17f),
@@ -6247,7 +6559,7 @@ public static class WorldCompilerEditor
                     }
                 }
 
-                // 5) Flush wall poster board on a solid interior wall face (Issues #78 & #84)
+                // 5) Flush wall poster board on a solid unobstructed interior wall face (Issues #78, #84 & #242)
                 var posterEdges = new HashSet<(int x, int z, string dir)>();
                 if (hasPoster && cells.Count >= 4 && rng.NextDouble() < 0.45)
                 {
@@ -6273,6 +6585,11 @@ public static class WorldCompilerEditor
                                 fy + 1.48f,
                                 oz + (cell.z + 0.5f) * cs + wd.dz * (cs * 0.5f - 0.095f));
                             if (IsWallClutterBlockedByDoor(pPos, wd.dx, wd.dz, floorDoors, 0.58f)) continue;
+                            if (IsWallMountBlockedByFloorObjects(
+                                pPos, wd.dx, wd.dz, cs,
+                                pPos.y + posterLocalB.min.y, pPos.y + posterLocalB.max.y,
+                                Mathf.Max(0.45f, posterLocalB.extents.x),
+                                floorOccupiedBounds, 0.85f)) continue;
 
                             SpawnNonBlockingClutter(posterFbx, $"Poster_{floorIdx}_{rid}", pPos, Quaternion.Euler(0f, wd.yaw, 0f));
                             posterEdges.Add((cell.x, cell.z, wd.dir));
@@ -6283,7 +6600,7 @@ public static class WorldCompilerEditor
                     }
                 }
 
-                // 6) V5 Non-Blocking Wall Frames & Mirror group on a distinct solid interior wall edge (never overlapping Poster_!)
+                // 6) V5 Non-Blocking Wall Frames & Mirror group on a distinct solid unobstructed interior wall edge (never overlapping Poster_ or tall props! #242)
                 if (hasFramesMirror && cells.Count >= 3 && (isLivingLike || isBedroomLike || isStudyOrOffice || isCorridorLike) && rng.NextDouble() < 0.55)
                 {
                     bool placedFrames = false;
@@ -6309,6 +6626,11 @@ public static class WorldCompilerEditor
                                 fy + 1.42f,
                                 oz + (cell.z + 0.5f) * cs + wd.dz * (cs * 0.5f - 0.095f));
                             if (IsWallClutterBlockedByDoor(fPos, wd.dx, wd.dz, floorDoors, 0.58f)) continue;
+                            if (IsWallMountBlockedByFloorObjects(
+                                fPos, wd.dx, wd.dz, cs,
+                                fPos.y + framesLocalB.min.y, fPos.y + framesLocalB.max.y,
+                                Mathf.Max(0.45f, framesLocalB.extents.x),
+                                floorOccupiedBounds, 0.85f)) continue;
 
                             SpawnNonBlockingClutter(framesMirrorFbx, $"Clutter_FramesMirror_{floorIdx}_{rid}_{idx}", fPos, Quaternion.Euler(0f, wd.yaw, 0f));
                             placedFrames = true;
@@ -6947,7 +7269,8 @@ public static class WorldCompilerEditor
         List<Bounds> existingLootBounds,
         List<Bounds> fixedPropLocalBounds,
         LootCrateMetrics metrics,
-        List<Vector3> stairEntryCenters = null)
+        List<Vector3> stairEntryCenters = null,
+        List<Bounds> radiatorLocalBounds = null)
     {
         const float wallBreathingMargin = 0.08f;
         Vector3 fallback = new Vector3(ox + (ax + 0.5f) * cs, fy, oz + (az + 0.5f) * cs);
@@ -7030,6 +7353,16 @@ public static class WorldCompilerEditor
                     Bounds pb = fixedPropLocalBounds[pi];
                     pb.Expand(new Vector3(0.16f, 0.08f, 0.16f));
                     if (box.Intersects(pb))
+                        return false;
+                }
+            }
+
+            // Issue #232: Never place a loot container in front of / colliding with a pre-planned radiator!
+            if (radiatorLocalBounds != null)
+            {
+                for (int ri = 0; ri < radiatorLocalBounds.Count; ri++)
+                {
+                    if (box.Intersects(radiatorLocalBounds[ri]))
                         return false;
                 }
             }
@@ -7225,7 +7558,9 @@ public static class WorldCompilerEditor
         Dictionary<int, List<Vector3>> lootPositions,
         Dictionary<int, List<Bounds>> lootLocalBoundsPerFloor,
         Dictionary<int, List<DoorClearanceSpec>> doorClearancesPerFloor,
-        bool isPipelineV4 = false)
+        bool isPipelineV4 = false,
+        Dictionary<int, List<Bounds>> radiatorLocalBoundsPerFloor = null,
+        Dictionary<int, List<Bounds>> outPlacedPropLocalBoundsPerFloor = null)
     {
         int gw = Int(data["gridWidth"]);
         int gd = Int(data["gridDepth"]);
@@ -7246,6 +7581,7 @@ public static class WorldCompilerEditor
             List<Vector3> loots = lootPositions.TryGetValue(floorIdx, out var lp) ? lp : new List<Vector3>();
             List<Bounds> lootBoundsLocal = (lootLocalBoundsPerFloor != null && lootLocalBoundsPerFloor.TryGetValue(floorIdx, out var lbList)) ? lbList : null;
             List<DoorClearanceSpec> floorDoors = doorClearancesPerFloor.TryGetValue(floorIdx, out var dc) ? dc : new List<DoorClearanceSpec>();
+            List<Bounds> floorRadiatorBounds = (radiatorLocalBoundsPerFloor != null && radiatorLocalBoundsPerFloor.TryGetValue(floorIdx, out var rbList)) ? rbList : null;
 
             // Collect stair local positions and stair cell coordinates on this floor for guaranteed clearance
             var stairLocalPositions = new List<Vector3>();
@@ -7557,6 +7893,13 @@ public static class WorldCompilerEditor
                                     }
                                 }
                             }
+                            if (!blocked && floorRadiatorBounds != null)
+                            {
+                                for (int ri = 0; ri < floorRadiatorBounds.Count; ri++)
+                                {
+                                    if (unionL.Intersects(floorRadiatorBounds[ri])) { blocked = true; break; }
+                                }
+                            }
                             if (!blocked)
                             {
                                 for (int li = 0; li < worldLootBounds.Count; li++)
@@ -7701,8 +8044,9 @@ public static class WorldCompilerEditor
                                 propFbx.IndexOf("Wardrobe", StringComparison.OrdinalIgnoreCase) >= 0;
                             if (hasWindowOnEdge && isTallFurniture) continue;
                             float halfDepth = Mathf.Max(0.24f, localB.extents.z);
-                            // Place back of furniture cleanly against inner wall face with 5cm breathing margin
-                            float wallDistFromCellCenter = (cs * 0.5f) - wallHalfThick - halfDepth - 0.05f;
+                            // Issue #231: Dining table sets require >= 0.60m clearance behind chairs so no chair is jammed against a wall/radiator!
+                            float wallClearMargin = propIsDiningTable ? 0.60f : 0.05f;
+                            float wallDistFromCellCenter = (cs * 0.5f) - wallHalfThick - halfDepth - wallClearMargin;
                             Vector3 cand = cellCenter + new Vector3(wd.dx * wallDistFromCellCenter, 0f, wd.dz * wallDistFromCellCenter);
 
                             // Compact coarse distance filter (exact OBB/bounds checks below enforce all margins!)
@@ -7747,10 +8091,25 @@ public static class WorldCompilerEditor
 
                             if (!exactBlocked && hasBounds)
                             {
-                                // 1. Hard BUG-023 Wall-Clipping Check: entire furniture footprint must sit strictly inside room `rid` (>= 0.16m clear of walls!)
-                                if (!IsLocalFootprintInsideRoom(unionLocalBounds, rid, ox, oz, cs, gw, gd, tiles, rgrid, wallClearanceMargin: 0.16f))
+                                // 1. Hard BUG-023 Wall-Clipping Check: entire furniture footprint must sit strictly inside room `rid`
+                                //    (>= 0.60m for DiningTableSet chairs per #231; >= 0.16m for wall-flush furniture)
+                                float requiredWallMargin = propIsDiningTable ? 0.60f : 0.16f;
+                                if (!IsLocalFootprintInsideRoom(unionLocalBounds, rid, ox, oz, cs, gw, gd, tiles, rgrid, wallClearanceMargin: requiredWallMargin))
                                 {
                                     exactBlocked = true;
+                                }
+
+                                // 1b. Issue #231: Hard Radiator Exclusion Check — zero armchairs, chairs, boxes, shelves or tables overlapping radiators!
+                                if (!exactBlocked && floorRadiatorBounds != null)
+                                {
+                                    for (int ri = 0; ri < floorRadiatorBounds.Count; ri++)
+                                    {
+                                        if (unionLocalBounds.Intersects(floorRadiatorBounds[ri]))
+                                        {
+                                            exactBlocked = true;
+                                            break;
+                                        }
+                                    }
                                 }
 
                                 // 2. Beds must also leave >= 0.45m walkable space in front of footboard (never wedged wall-to-wall!)
@@ -7980,6 +8339,13 @@ public static class WorldCompilerEditor
                             if (!exactBlocked && hasB)
                             {
                                 if (!IsLocalFootprintInsideRoom(unionL, cid, ox, oz, cs, gw, gd, tiles, rgrid, wallClearanceMargin: 0.12f)) exactBlocked = true;
+                                if (!exactBlocked && floorRadiatorBounds != null)
+                                {
+                                    for (int ri = 0; ri < floorRadiatorBounds.Count; ri++)
+                                    {
+                                        if (unionL.Intersects(floorRadiatorBounds[ri])) { exactBlocked = true; break; }
+                                    }
+                                }
                                 if (!exactBlocked && IsLocalBoxBlockedByDoorsOrStairs(unionL, floorDoors, stairLocalPositions, stairClearHalf: 1.25f)) exactBlocked = true;
                                 if (!exactBlocked && floorOpenClearances.Count > 0 &&
                                     IsLocalBoxBlockedByDoorsOrStairs(unionL, floorOpenClearances, null, doorHalfWidth: 0.90f, doorHalfDepth: 1.50f, leafPad: 0.0f)) exactBlocked = true;
@@ -8041,6 +8407,11 @@ public static class WorldCompilerEditor
                         }
                     }
                 }
+            }
+
+            if (outPlacedPropLocalBoundsPerFloor != null)
+            {
+                outPlacedPropLocalBoundsPerFloor[floorIdx] = new List<Bounds>(placedPropLocalBoundsFloor);
             }
         }
     }
@@ -8378,10 +8749,22 @@ public static class WorldCompilerEditor
                 return new[] { $"{PropV5IntRoot}/Prop_ServerSwitchgearRack_V5.fbx", $"{PropV5IntRoot}/Prop_ControlConsole_V5.fbx", $"{PropV5IntRoot}/Prop_ToolCartCompressor_V5.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_StorageRack.fbx" };
             if (rt.Contains("pump_hall") || rt.Contains("tank_pump") || rt.Contains("boiler_hall") || rt.Contains("reactor_hall") || rt.Contains("cooling_plant") || rt.Contains("pipe_gallery") || rt.Contains("sludge_bay") || rt.Contains("catwalk_gallery"))
                 return new[] { $"{PropV5IntRoot}/Prop_IndustrialValveManifold_V5.fbx", $"{PropV5IntRoot}/Prop_ServerSwitchgearRack_V5.fbx", $"{PropV5IntRoot}/Prop_ToolCartCompressor_V5.fbx", $"{PropRoot}/Prop_Workbench_V3.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx" };
-            if (rt.Contains("biohazard_airlock") || rt.Contains("cleanroom_airlock") || rt.Contains("decon_airlock") || rt.Contains("serum_vault") || rt.Contains("apothecary_vault"))
+            if (rt.Contains("apothecary_vault"))
+                return new[] { $"{PropRoot}/Prop_PharmacyCounter_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx" };
+            if (rt.Contains("biohazard_airlock") || rt.Contains("cleanroom_airlock") || rt.Contains("decon_airlock") || rt.Contains("serum_vault"))
                 return new[] { $"{PropV5SectorRoot}/Prop_S04_MedCartIvCluster_V5.fbx", $"{PropV5SectorRoot}/Prop_S04_OxygenRack_V5.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
-            if (rt.Contains("security_airlock") || rt.Contains("gatehouse_security") || rt.Contains("ammo_bunker") || rt.Contains("bunker_hall"))
+            if (rt.Contains("security_airlock") || rt.Contains("gatehouse_security") || rt.Contains("ammo_bunker") || rt.Contains("bunker_hall") || rt.Contains("command_post") || rt.Contains("roadside_post"))
                 return new[] { $"{PropV5IntRoot}/Prop_ControlConsole_V5.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_OfficeDesk.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
+            if (rt.Contains("bunker_armory") || rt.Contains("armory") || rt.Contains("fertilizer_bay"))
+                return new[] { $"{PropRoot}/Prop_StorageRack.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_Workbench_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
+            if (rt.Contains("workshop_office") || rt.Contains("master_office"))
+                return new[] { $"{PropRoot}/Prop_OfficeDesk.fbx", $"{PropV5IntRoot}/Prop_OfficeChairMonitor_V5.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropV5IntRoot}/Prop_FloorLamp_V5.fbx" };
+            if (rt.Contains("workshop_parts") || rt.Contains("mezzanine_parts") || rt.Contains("oil_parts") || rt.Contains("tire_alcove"))
+                return new[] { $"{PropV5IntRoot}/Prop_ToolCartCompressor_V5.fbx", $"{PropRoot}/Prop_StorageRack.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
+            if (rt.Contains("workshop") || rt.Contains("garage") || rt.Contains("hardware") || rt.Contains("garden_shed") || rt.Contains("woodshop"))
+                return new[] { $"{PropRoot}/Prop_Workbench_V3.fbx", $"{PropV5IntRoot}/Prop_ToolCartCompressor_V5.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_StorageRack.fbx" };
+            if (rt.Contains("shop_storage"))
+                return new[] { $"{PropRoot}/Prop_StorageRack.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
             if (rt.Contains("freight_bay") || rt.Contains("loading_dock") || rt.Contains("logistics_hall") || rt.Contains("rail_loading_hall") || rt.Contains("hazmat_hall") || rt.Contains("mail_sorting"))
                 return new[] { $"{PropV5StreetRoot}/Prop_MeshCageBox_V5.fbx", $"{PropV5StreetRoot}/Prop_PalletJack_V5.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_StorageRack.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
             if (rt.Contains("fire_truck_bay") || rt.Contains("ambulance_bay") || rt.Contains("loco_pit_bay") || rt.Contains("boathouse_bay") || rt.Contains("tool_cage") || rt.Contains("battery_tools"))
@@ -8396,15 +8779,23 @@ public static class WorldCompilerEditor
                 return new[] { $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{V2ModelRoot}/Prop_ParkBench.fbx" };
             if (rt.Contains("gym_foyer") || rt.Contains("arcade_porch"))
                 return new[] { $"{PropRoot}/Prop_OfficeDesk.fbx", $"{V2ModelRoot}/Prop_ParkBench.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
-            if (rt.Contains("operating") || rt.Contains("surgery") || rt.Contains("op_") || rt.Contains("emergency_op") || rt.Contains("shock") || rt.Contains("autopsy"))
+            if (rt.Contains("clinic_waiting") || rt.Contains("waiting_lounge"))
+                return new[] { $"{PropRoot}/Prop_SofaTable_V3.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropV5IntRoot}/Prop_FloorLamp_V5.fbx", $"{V2ModelRoot}/Prop_ParkBench.fbx" };
+            if (rt.Contains("triage_supply"))
+                return new[] { $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
+            if (rt.Contains("triage_airlock"))
+                return new[] { $"{PropV5SectorRoot}/Prop_S04_MedCartIvCluster_V5.fbx", $"{PropV5SectorRoot}/Prop_S04_OxygenRack_V5.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
+            if (rt.Contains("water_lab"))
+                return new[] { $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_StorageRack.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
+            if (rt.Contains("operating") || rt.Contains("surgery") || rt == "op_room" || rt.StartsWith("op_", StringComparison.Ordinal) || rt.Contains("_op_") || rt.EndsWith("_op", StringComparison.Ordinal) || rt.Contains("emergency_op") || rt.Contains("shock_room") || rt.Contains("autopsy"))
                 return new[] { $"{PropRoot}/Prop_OperatingTable_V4.fbx", $"{PropV5SectorRoot}/Prop_S04_MedCartIvCluster_V5.fbx", $"{PropV5SectorRoot}/Prop_S04_OxygenRack_V5.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx" };
             if (rt.Contains("lab") || rt.Contains("pathology") || rt.Contains("steril") || rt.Contains("morgue"))
                 return new[] { $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropV5SectorRoot}/Prop_S04_MedCartIvCluster_V5.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
             if (rt.Contains("ward") || rt.Contains("patient") || rt.Contains("icu") || rt.Contains("field_hospital"))
                 return new[] { $"{PropRoot}/Prop_HospitalBed_V4.fbx", $"{PropV5SectorRoot}/Prop_S04_MedCartIvCluster_V5.fbx", $"{PropV5SectorRoot}/Prop_S04_OxygenRack_V5.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
-            if (rt.Contains("er_") || rt.Contains("triage") || rt.Contains("exam") || rt.Contains("clinic") || rt.Contains("isolation") || rt.Contains("xray"))
+            if (rt.StartsWith("er_", StringComparison.Ordinal) || rt.Contains("_er_") || rt == "er" || rt.Contains("triage") || rt.Contains("exam") || rt.Contains("clinic") || rt.Contains("isolation") || rt.Contains("xray"))
                 return new[] { $"{PropRoot}/Prop_ExamTable_V4.fbx", $"{PropV5SectorRoot}/Prop_S04_MedCartIvCluster_V5.fbx", $"{PropRoot}/Prop_HospitalBed_V4.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx" };
-            if (rt.Contains("pharmacy") || rt.Contains("med"))
+            if (rt.Contains("pharmacy") || rt.StartsWith("med_", StringComparison.Ordinal) || rt.Contains("_med_") || rt.Contains("medical"))
                 return new[] { $"{PropRoot}/Prop_PharmacyCounter_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx" };
             if (rt.Contains("bedroom") || rt.Contains("child_bedroom") || rt.Contains("apartment_bed"))
                 return new[] { $"{PropRoot}/Prop_DoubleBed_V3.fbx", $"{PropRoot}/Prop_Wardrobe_V4.fbx", $"{PropV5IntRoot}/Prop_Nightstand_V5.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropV5IntRoot}/Prop_FloorLamp_V5.fbx", $"{PropRoot}/Prop_Bed_V3.fbx" };
@@ -8421,12 +8812,14 @@ public static class WorldCompilerEditor
                     return new[] { $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx", $"{PropV5IntRoot}/Prop_TvSideboard_V5.fbx", $"{PropV5IntRoot}/Prop_FloorLamp_V5.fbx", $"{PropRoot}/Prop_Wardrobe_V4.fbx" };
                 return new[] { $"{PropRoot}/Prop_SofaTable_V3.fbx", $"{PropV5IntRoot}/Prop_TvSideboard_V5.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx", $"{PropV5IntRoot}/Prop_FloorLamp_V5.fbx", $"{PropRoot}/Prop_DiningTableSet_V4.fbx", $"{PropRoot}/Prop_Wardrobe_V4.fbx" };
             }
-            if (rt.Contains("workshop") || rt.Contains("garage") || rt.Contains("hardware") || rt.Contains("garden_shed") || rt.Contains("woodshop"))
-                return new[] { $"{PropRoot}/Prop_Workbench_V3.fbx", $"{PropV5IntRoot}/Prop_ToolCartCompressor_V5.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_StorageRack.fbx" };
-            if (rt.Contains("storage") || rt.Contains("stock") || rt.Contains("parts") || rt.Contains("armory") || rt.Contains("pantry") || rt.Contains("alcove"))
+            if (rt.Contains("storage") || rt.Contains("stock") || rt.Contains("parts") || rt.Contains("pantry") || rt.Contains("alcove"))
                 return new[] { $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
-            if (rt.Contains("market") || rt.Contains("shop") || rt.Contains("counter") || rt.Contains("post"))
+            if (rt.Contains("market") || rt.Contains("shop") || rt.Contains("counter") || rt == "post_counter" || rt.StartsWith("post_", StringComparison.Ordinal))
                 return new[] { $"{PropV5IntRoot}/Prop_ShopCheckout_V5.fbx", $"{PropRoot}/Prop_PharmacyCounter_V4.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx" };
+            if (rt.Contains("classroom"))
+                return new[] { $"{PropRoot}/Prop_SchoolChalkboard_V3.fbx", $"{PropRoot}/Prop_SchoolDeskRow_V3.fbx", $"{PropRoot}/Prop_OfficeDesk.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
+            if (rt.Contains("teacher"))
+                return new[] { $"{PropRoot}/Prop_OfficeDesk.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_SchoolDeskRow_V3.fbx" };
             if (rt.Contains("office") || rt.Contains("study") || rt.Contains("guard") || rt.Contains("reception") || rt.Contains("civic") || rt.Contains("council") || rt.Contains("secretariat"))
                 return new[] { $"{PropRoot}/Prop_OfficeDesk.fbx", $"{PropV5IntRoot}/Prop_OfficeChairMonitor_V5.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropV5IntRoot}/Prop_FloorLamp_V5.fbx" };
         }
@@ -9326,9 +9719,24 @@ public static class WorldCompilerEditor
             SampleObbCornerHeights(terrain, in obb, out float minY, out float maxY, out float avgY);
             if (maxY - minY > maxCornerDelta) return false;
 
+            // Issues #229 & #230: Low grounded props (bikes, wheelbarrows/mowers, benches, trash bags) must avoid steep slopes
+            // (>16 deg) and align to the local terrain plane (tilt clamped <= 22 deg) with zero blind negative wheel-sink!
+            bool isLowGroundContactProp =
+                fbx.IndexOf("Prop_BicycleAbandoned_V5", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbx.IndexOf("Prop_WheelbarrowMower_V5", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool effectiveAlign = alignToSlope || isLowGroundContactProp;
+            float maxTilt = isLowGroundContactProp ? 22f : 14f;
+
             float centerY = terrain.SampleHeight(new Vector3(pos2.x, 0f, pos2.y));
-            float spawnY = alignToSlope ? (Mathf.Min(centerY, avgY) - ySink) : (minY - ySink);
-            Quaternion finalRot = alignToSlope ? AlignObbToFourCornerTerrain(terrain, in obb, yawDeg, 14f) : flatRot;
+            Quaternion finalRot = effectiveAlign ? AlignObbToFourCornerTerrain(terrain, in obb, yawDeg, maxTilt) : flatRot;
+            if (isLowGroundContactProp)
+            {
+                float slopeAngleDeg = Vector3.Angle(Vector3.up, finalRot * Vector3.up);
+                if (slopeAngleDeg > 16f) return false;
+            }
+
+            float effectiveYSink = isLowGroundContactProp ? 0.0f : ySink;
+            float spawnY = effectiveAlign ? (Mathf.Max(centerY, avgY) - effectiveYSink) : (minY - effectiveYSink);
 
             string goName = $"{namePrefix}_{count}";
             bool forceSolidCover =
@@ -9341,6 +9749,50 @@ public static class WorldCompilerEditor
                 fbx.IndexOf("Prop_UtilityBox_DE", StringComparison.OrdinalIgnoreCase) >= 0;
             bool effectiveCol = addCollider || forceSolidCover;
             GameObject go = SpawnModule(fbx, goName, parent, new Vector3(pos2.x, spawnY, pos2.y), finalRot, mats, addCollider: effectiveCol);
+            if (isLowGroundContactProp)
+            {
+                // Snap exact lowest contact corners/bounds flush onto terrain height so wheels never bury on convex crests/dips!
+                Vector3 baseMin = localB.min;
+                Vector3 baseMax = localB.max;
+                float liftNeeded = 0f;
+                Vector3[] footCorners =
+                {
+                    new Vector3(baseMin.x, baseMin.y, baseMin.z),
+                    new Vector3(baseMax.x, baseMin.y, baseMin.z),
+                    new Vector3(baseMin.x, baseMin.y, baseMax.z),
+                    new Vector3(baseMax.x, baseMin.y, baseMax.z),
+                    new Vector3(localB.center.x, baseMin.y, localB.center.z),
+                };
+                for (int fci = 0; fci < footCorners.Length; fci++)
+                {
+                    Vector3 wc = go.transform.TransformPoint(footCorners[fci]);
+                    float th = terrain.SampleHeight(new Vector3(wc.x, 0f, wc.z));
+                    float delta = th - wc.y;
+                    if (delta > liftNeeded) liftNeeded = delta;
+                }
+                if (liftNeeded > 0.001f && liftNeeded < 0.65f)
+                {
+                    go.transform.position += new Vector3(0f, liftNeeded, 0f);
+                }
+                else
+                {
+                    // Guard against floating when localB.min.y < 0 or concave terrain dips
+                    float minRendY = float.MaxValue;
+                    foreach (Renderer rr in go.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (rr != null && rr.bounds.min.y < minRendY) minRendY = rr.bounds.min.y;
+                    }
+                    float maxCornerDiff = maxY - minY;
+                    if (minRendY < float.MaxValue && maxCornerDiff < 0.08f)
+                    {
+                        float gap = centerY - minRendY;
+                        if (Mathf.Abs(gap) > 0.01f && Mathf.Abs(gap) < 0.50f)
+                        {
+                            go.transform.position += new Vector3(0f, gap, 0f);
+                        }
+                    }
+                }
+            }
             if (effectiveCol && markNotWalkable) MarkNotWalkableNavMeshModifier(go);
             else if (ignoreNavMeshOnSolidCover && effectiveCol) MarkIgnoreNavMeshBuild(go);
             MarkStaticModule(go);
@@ -9452,6 +9904,9 @@ public static class WorldCompilerEditor
             return true;
         }
 
+        // Issue #234: Shared Altglas-Sammelstellen registry across courtyards & main roads (max 2 per sector, >= 150 m apart!)
+        var placedGlassRecycleBankPts = new List<Vector2>();
+
         // Pipeline v4: 16 Storytelling Vignettes across all 5 categories + dense realistic dressing across ALL pavedZones!
         if (isPipelineV4)
         {
@@ -9479,7 +9934,8 @@ public static class WorldCompilerEditor
                     outDrivewayPaints, v4AccessDriveways, outWalkwayPaints, exteriorDoors,
                     sectorFeatures, seed,
                     (p, n, pos, yaw, f, cat, col, nw, align, maxD, yS, minPad, gid, reqPoly, edgeM) =>
-                        TrySpawnGroundedPropEx(p, n, pos, yaw, f, cat, col, nw, align, maxD, yS, minPad, gid, reqPoly, edgeM));
+                        TrySpawnGroundedPropEx(p, n, pos, yaw, f, cat, col, nw, align, maxD, yS, minPad, gid, reqPoly, edgeM),
+                    placedGlassRecycleBankPts);
             }
         }
 
@@ -9709,8 +10165,8 @@ public static class WorldCompilerEditor
                                         streetNode, "StreetDetail_Bike", bikePt, detailYaw + (float)(rng.NextDouble() * 26.0 - 13.0),
                                         $"{PropV5GardenRoot}/Prop_BicycleAbandoned_V5.fbx",
                                         PlacementCategory.StreetProp,
-                                        true, true, false,
-                                        0.45f, 0.01f, isMain ? 2.85f : 2.25f);
+                                        true, true, true,
+                                        0.36f, 0.0f, isMain ? 2.85f : 2.25f);
                                 }
                             }
                         }
@@ -9835,10 +10291,17 @@ public static class WorldCompilerEditor
                 return true;
             }
 
-            int litfassPlaced = 0, parcelPlaced = 0, glassPlaced = 0, workZonesPlaced = 0;
+            int litfassPlaced = 0, parcelPlaced = 0, workZonesPlaced = 0;
+            bool IsFarFromGlassBanks(Vector2 p, float minDist)
+            {
+                float sq = minDist * minDist;
+                for (int gi = 0; gi < placedGlassRecycleBankPts.Count; gi++)
+                    if ((p - placedGlassRecycleBankPts[gi]).sqrMagnitude < sq) return false;
+                return true;
+            }
             for (int ci = 0; ci < streetAnchorCands.Count; ci++)
             {
-                if (litfassPlaced >= 4 && parcelPlaced >= 3 && glassPlaced >= 4 && workZonesPlaced >= 4) break;
+                if (litfassPlaced >= 4 && parcelPlaced >= 3 && placedGlassRecycleBankPts.Count >= 2 && workZonesPlaced >= 4) break;
                 var sc = streetAnchorCands[ci];
                 if (!IsFarFromUsedMajor(sc.pt, 20f)) continue;
 
@@ -9862,13 +10325,14 @@ public static class WorldCompilerEditor
                         continue;
                     }
                 }
-                if (glassPlaced < 4)
+                // Issue #234: Realistic German Altglas-Sammelstellen — max 2 per sector total (shared with parking lots!), main roads only, >= 150 m apart!
+                if (placedGlassRecycleBankPts.Count < 2 && sc.isMainRoad && IsFarFromGlassBanks(sc.pt, 150f))
                 {
                     if (TrySpawnGroundedPropEx(streetNode, "StreetMajor_GlassBank", sc.pt, sc.yaw, $"{PropV5StreetRoot}/Prop_GlassRecycleBank_V5.fbx",
                         PlacementCategory.StructureProp, true, true, false, 0.55f, 0.02f, sc.minPad))
                     {
                         usedMajorStreetPts.Add(sc.pt);
-                        glassPlaced++;
+                        placedGlassRecycleBankPts.Add(sc.pt);
                         continue;
                     }
                 }
@@ -11240,6 +11704,20 @@ public static class WorldCompilerEditor
             {
                 float edgeM = isMajor ? 0.55f : 0.35f;
                 float doorMin = Mathf.Max(isMajor ? 2.5f : 2.0f, extraDoorDist);
+                bool isSlopeAlignedGardenProp =
+                    fbx.IndexOf("Prop_BicycleAbandoned_V5", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    fbx.IndexOf("Prop_WheelbarrowMower_V5", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    fbx.IndexOf("Prop_TrashBagPile_V5", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    fbx.IndexOf("Prop_KiddiePoolToys_V5", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    fbx.IndexOf("Prop_GardenPlanterCluster_V5", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    fbx.IndexOf("Prop_ParkBench", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    fbx.IndexOf("Prop_PicnicTable", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool isBikeOrMower =
+                    fbx.IndexOf("Prop_BicycleAbandoned_V5", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    fbx.IndexOf("Prop_WheelbarrowMower_V5", StringComparison.OrdinalIgnoreCase) >= 0;
+                float maxDelta = isBikeOrMower ? 0.38f : (isSlopeAlignedGardenProp ? 0.48f : 0.55f);
+                float ySinkVal = isSlopeAlignedGardenProp ? 0.0f : 0.01f;
+
                 int start = preferFront ? gardenSlots.Count - 1 : 0;
                 int end = preferFront ? -1 : gardenSlots.Count;
                 int stepDir = preferFront ? -1 : 1;
@@ -11248,12 +11726,12 @@ public static class WorldCompilerEditor
                     Vector2 sp = gardenSlots[si];
                     if (!IsGardenSpotSafe(sp, edgeM, doorMin)) continue;
                     bool tooClose = false;
-                    float minSpSq = isMajor ? (2.1f * 2.1f) : (1.5f * 1.5f);
+                    float minSpSq = isMajor ? (2.3f * 2.3f) : (1.8f * 1.8f);
                     for (int pi = 0; pi < placedGardenPts.Count; pi++)
                         if ((sp - placedGardenPts[pi]).sqrMagnitude < minSpSq) { tooClose = true; break; }
                     if (tooClose) continue;
                     float yaw = float.IsNaN(yawOverride) ? (baseYaw + (gRng.Next(4) * 90f) + (float)(gRng.NextDouble() * 14.0 - 7.0)) : yawOverride;
-                    if (trySpawnGroundedPropEx(parcelsNode, namePrefix, sp, yaw, fbx, cat, addCol, markNW, false, 0.78f, 0.02f, 2.2f, parcelGroup, poly, edgeM, allLotPolys, poly))
+                    if (trySpawnGroundedPropEx(parcelsNode, namePrefix, sp, yaw, fbx, cat, addCol, markNW, isSlopeAlignedGardenProp, maxDelta, ySinkVal, 2.2f, parcelGroup, poly, edgeM, allLotPolys, poly))
                     {
                         placed++;
                         placedGardenPts.Add(sp);
@@ -12335,7 +12813,8 @@ public static class WorldCompilerEditor
         List<Vector2> exteriorDoors,
         SectorFeaturesData sectorFeatures,
         int seed,
-        Func<Transform, string, Vector2, float, string, PlacementCategory, bool, bool, bool, float, float, float, int, Vector2[], float, bool> trySpawnGroundedPropEx)
+        Func<Transform, string, Vector2, float, string, PlacementCategory, bool, bool, bool, float, float, float, int, Vector2[], float, bool> trySpawnGroundedPropEx,
+        List<Vector2> placedGlassRecycleBankPts = null)
     {
         if (pavedZonesJson == null || pavedZonesJson.Count == 0) return 0;
         int placed = 0;
@@ -12652,11 +13131,26 @@ public static class WorldCompilerEditor
                     else if (sub == 1)
                     {
                         bool allowCart = yardType == "parking" || keyLow.Contains("nahkauf") || keyLow.Contains("markt") || keyLow.Contains("eisenwaren");
-                        string centerFbx = (yardType == "parking") ? $"{PropV5StreetRoot}/Prop_GlassRecycleBank_V5.fbx" : $"{PropV5StreetRoot}/Prop_GritBin_V5.fbx";
-                        any |= SpawnYardProp(yardType == "parking" ? "CourtyardMajor_GlassBank" : "CourtyardSmall_GritBin", centerFbx, cPt, yaw,
-                            yardType == "parking" ? PlacementCategory.StructureProp : PlacementCategory.StreetProp, true, true);
+                        bool canPlaceGlassBank = yardType == "parking" && placedGlassRecycleBankPts != null && placedGlassRecycleBankPts.Count < 2;
+                        if (canPlaceGlassBank)
+                        {
+                            const float minGlassDistSq = 150f * 150f;
+                            for (int gi = 0; gi < placedGlassRecycleBankPts.Count; gi++)
+                            {
+                                if ((cPt - placedGlassRecycleBankPts[gi]).sqrMagnitude < minGlassDistSq)
+                                {
+                                    canPlaceGlassBank = false;
+                                    break;
+                                }
+                            }
+                        }
+                        string centerFbx = canPlaceGlassBank ? $"{PropV5StreetRoot}/Prop_GlassRecycleBank_V5.fbx" : $"{PropV5StreetRoot}/Prop_GritBin_V5.fbx";
+                        bool spawnedCenter = SpawnYardProp(canPlaceGlassBank ? "CourtyardMajor_GlassBank" : "CourtyardSmall_GritBin", centerFbx, cPt, yaw,
+                            canPlaceGlassBank ? PlacementCategory.StructureProp : PlacementCategory.StreetProp, true, true);
+                        if (spawnedCenter && canPlaceGlassBank) placedGlassRecycleBankPts.Add(cPt);
+                        any |= spawnedCenter;
                         string sideFbx = allowCart ? $"{V3StreetRoot}/Prop_ShoppingCart_V4.fbx" : $"{PropV5StreetRoot}/Prop_StreetTrashCan_V5.fbx";
-                        any |= SpawnYardProp(allowCart ? "CourtyardSmall_Cart" : "CourtyardSmall_TrashCan", sideFbx, cPt + rgt * (yardType == "parking" ? 2.9f : 1.5f), yaw + (allowCart ? 35f : 0f), PlacementCategory.StreetProp, true, true);
+                        any |= SpawnYardProp(allowCart ? "CourtyardSmall_Cart" : "CourtyardSmall_TrashCan", sideFbx, cPt + rgt * (canPlaceGlassBank ? 2.9f : 1.5f), yaw + (allowCart ? 35f : 0f), PlacementCategory.StreetProp, true, true);
                     }
                     else
                     {
@@ -19557,8 +20051,17 @@ public static class WorldCompilerEditor
                 bool isRunner = (count % 3 == 2);
                 GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(isRunner ? runnerPrefab : walkerPrefab, patrolsRoot);
                 inst.name = $"StreetPatrol_{(isRunner ? "Runner" : "Walker")}_{count + 1:00}";
-                inst.transform.position = new Vector3(mx, my + 0.05f, mz);
+                inst.transform.position = new Vector3(mx, my, mz);
                 inst.transform.rotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f);
+
+                // Keep baked StreetPatrol NavMeshAgents disabled in the scene so ZombieEnemyController.Start() binds them
+                // cleanly after NavMeshSurface.OnEnable() adds NavMeshData (eliminates 12x "no valid NavMesh" warnings!).
+                UnityEngine.AI.NavMeshAgent navAgent = inst.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                if (navAgent != null)
+                {
+                    navAgent.enabled = false;
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(navAgent);
+                }
 
                 ZombieEnemyController ctrl = inst.GetComponent<ZombieEnemyController>();
                 if (ctrl != null)
@@ -20552,12 +21055,12 @@ public static class WorldCompilerEditor
                 Vector3 pos = enemy.position;
                 if (NavMesh.SamplePosition(pos, out NavMeshHit closeHit, 0.35f, NavMesh.AllAreas))
                 {
-                    enemy.position = closeHit.position + Vector3.up * 0.05f;
+                    enemy.position = closeHit.position;
                     continue;
                 }
                 if (NavMesh.SamplePosition(pos, out NavMeshHit snapHit, 12.0f, NavMesh.AllAreas))
                 {
-                    enemy.position = snapHit.position + Vector3.up * 0.05f;
+                    enemy.position = snapHit.position;
                 }
             }
         }
@@ -23026,6 +23529,9 @@ public static class WorldCompilerEditor
             bool isNoCol = gn.EndsWith("_NoCol", StringComparison.OrdinalIgnoreCase) ||
                            pn.EndsWith("_NoCol", StringComparison.OrdinalIgnoreCase) ||
                            gn.IndexOf("_NoCol", StringComparison.OrdinalIgnoreCase) >= 0;
+            // Issue #236: Intact POI-V6 glass (V6_Glass_Col / V6_Glass* without _NoCol) MUST have a MeshCollider on Layer 0 (Default)
+            // so projectiles, zombies, player movement & NavMeshSurface baking all respect intact panes. Shards/Skybridge (_NoCol) stay collider-free.
+            bool isGlassCol = isGlass && !isNoCol;
             bool isWall = gn.StartsWith("V6_ExtWall", StringComparison.OrdinalIgnoreCase) ||
                           gn.StartsWith("V6_IntWall", StringComparison.OrdinalIgnoreCase) ||
                           pn.StartsWith("V6_ExtWall", StringComparison.OrdinalIgnoreCase) ||
@@ -23038,8 +23544,8 @@ public static class WorldCompilerEditor
                             pn.StartsWith("V6_Plinth", StringComparison.OrdinalIgnoreCase);
             bool isColSuffix = gn.EndsWith("_Col", StringComparison.OrdinalIgnoreCase) ||
                                pn.EndsWith("_Col", StringComparison.OrdinalIgnoreCase);
-            bool wantCollider = !isGlass && !isDetail && !isNoCol &&
-                                (IsAnyToken(gn, solidPrefixes) || IsAnyToken(pn, solidPrefixes) || isColSuffix);
+            bool wantCollider = (!isGlass || isGlassCol) && !isDetail && !isNoCol &&
+                                (IsAnyToken(gn, solidPrefixes) || IsAnyToken(pn, solidPrefixes) || isColSuffix || isGlassCol);
 
             if (isGlass)
             {
@@ -23054,6 +23560,10 @@ public static class WorldCompilerEditor
 
             if (wantCollider)
             {
+                if (isGlassCol)
+                {
+                    go.layer = 0;
+                }
                 Collider col = go.GetComponent<Collider>();
                 if (col == null)
                 {
@@ -23186,6 +23696,9 @@ public static class WorldCompilerEditor
         var doorClearancesPerFloor = new Dictionary<int, List<DoorClearanceSpec>>();
         var deferredPoiDoorLeaves = new List<(Transform leafL, Transform leafR)>();
         var fixedPropLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
+        var plannedRadiatorsPerFloor = new Dictionary<int, List<PlannedRadiator>>();
+        var radiatorExclusionBoundsPerFloor = new Dictionary<int, List<Bounds>>();
+        var radiatorBoundsCache = new Dictionary<string, Bounds>(StringComparer.OrdinalIgnoreCase);
         var floorTilesCache = new Dictionary<int, string[][]>();
         var floorRoomGridsCache = new Dictionary<int, string[][]>();
         var crateMetricsCache = new Dictionary<string, LootCrateMetrics>(StringComparer.OrdinalIgnoreCase);
@@ -23557,7 +24070,17 @@ public static class WorldCompilerEditor
                 }
             }
 
-            // 4) Loot Anchors (exact standard safety solver!)
+            // Pre-plan radiators per floor BEFORE loot anchors, hero props & generic furniture (#231, #232)
+            if (isPipelineV4)
+            {
+                var preRoomsMetaV6 = data.TryGetValue("rooms", out object prmV6Obj) ? prmV6Obj as Dictionary<string, object> : null;
+                PlanFloorRadiatorsForBuilding(
+                    data, floorIdx, ox, oz, cs, fh,
+                    doorClearancesPerFloor[floorIdx], preRoomsMetaV6,
+                    plannedRadiatorsPerFloor, radiatorExclusionBoundsPerFloor, radiatorBoundsCache);
+            }
+
+            // 4) Loot Anchors (exact standard safety solver + radiator exclusion #232!)
             if (fl.TryGetValue("anchors", out object ancObj) && ancObj is List<object> ancList)
             {
                 var stairClearCenters = new List<Vector3>();
@@ -23570,6 +24093,7 @@ public static class WorldCompilerEditor
                         stairEntryCenters.Add(new Vector3(ox + (sec.x + 0.5f) * cs, fy, oz + (sec.z + 0.5f) * cs));
 
                 fixedPropLocalBoundsPerFloor.TryGetValue(floorIdx, out List<Bounds> floorFixedProps);
+                radiatorExclusionBoundsPerFloor.TryGetValue(floorIdx, out List<Bounds> floorRadExclV6);
                 foreach (object a in ancList)
                 {
                     var anc = (Dictionary<string, object>)a;
@@ -23588,7 +24112,7 @@ public static class WorldCompilerEditor
                         ax, az, anchorRoom, fy, ox, oz, cs, gw, gd, tiles, rgrid, openings,
                         doorClearancesPerFloor[floorIdx], stairClearCenters,
                         lootLocalPositionsPerFloor[floorIdx], lootLocalBoundsPerFloor[floorIdx],
-                        floorFixedProps, crateMetrics, stairEntryCenters);
+                        floorFixedProps, crateMetrics, stairEntryCenters, floorRadExclV6);
                     SpawnLootCrateFromAnchor(
                         lootRoot.transform, rootName, kind, lbl, safeLocalPos, yawDegrees, crateMetrics, floorIdx,
                         ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal,
@@ -23811,6 +24335,17 @@ public static class WorldCompilerEditor
                         }
                     }
                 }
+                if (radiatorExclusionBoundsPerFloor.TryGetValue(fIdx, out var fRads))
+                {
+                    for (int ri = 0; ri < fRads.Count; ri++)
+                    {
+                        if (bLocal.Intersects(fRads[ri]))
+                        {
+                            reason = "radiator clearance overlap";
+                            return true;
+                        }
+                    }
+                }
                 return false;
             }
 
@@ -23964,7 +24499,11 @@ public static class WorldCompilerEditor
             bl.AddRange(kv.Value);
         }
 
-        PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, mergedBlockedBounds, doorClearancesPerFloor, isPipelineV4);
+        var placedPropLocalBoundsPerFloorV6 = new Dictionary<int, List<Bounds>>();
+        PopulateSafeGenericInteriorProps(
+            propsRoot.transform, data, ox, oz, cs, fh, mats,
+            lootLocalPositionsPerFloor, mergedBlockedBounds, doorClearancesPerFloor, isPipelineV4,
+            radiatorExclusionBoundsPerFloor, placedPropLocalBoundsPerFloorV6);
         // Attach deferred solid opaque PoiDoor_* leaf MeshColliders AFTER interior prop placement (100% invariant VisualSize)
         // and strip colliders on leaves that intersect any doorway or stair traversal capsule (wide 2-cell portals / Skybridge / stair-top doors).
         if (deferredPoiDoorLeaves.Count > 0)
@@ -24003,7 +24542,12 @@ public static class WorldCompilerEditor
         if (isPipelineV4 && clutterRoot != null)
         {
             var roomsMetaForClutter = data.TryGetValue("rooms", out object rmClutterObj) ? rmClutterObj as Dictionary<string, object> : null;
-            PopulateInteriorDetailClutterV4(clutterRoot.transform, data, ox, oz, cs, fh, mats, damageRng, doorClearancesPerFloor, roomsMetaForClutter, isPoiV6: true);
+            var occupiedForClutterV6 = MergeFloorBoundsDictionaries(lootLocalBoundsPerFloor, fixedPropLocalBoundsPerFloor, placedPropLocalBoundsPerFloorV6);
+            PopulateInteriorDetailClutterV4(
+                clutterRoot.transform, data, ox, oz, cs, fh, mats, damageRng,
+                doorClearancesPerFloor, roomsMetaForClutter, isPoiV6: true,
+                plannedRadiatorsPerFloor: plannedRadiatorsPerFloor,
+                occupiedFloorLocalBoundsPerFloor: occupiedForClutterV6);
 
             // Snap every CeilLamp_* flush beneath real V6_Ceiling/V6_Roof collider overhead (and drop any without overhead slab)
             spawnedLampPositionsPerFloor = new Dictionary<int, List<Vector3>>();
@@ -25530,20 +26074,177 @@ public static class WorldCompilerEditor
             }
         }
 
+        // Issue #240: Exterior wall decals (Decal_ApocPoster, Decal_ApocMoss) MUST raycast onto verified solid exterior
+        // wall surfaces (respecting rotationY, zero windows/doors/garage doors/corners!), use thin projection depth (<= 0.14m),
+        // sit flush outside the wall face so zero bleed reaches interior rooms/radiators/boxes, and stay >= 0.15m above floor!
+        Physics.SyncTransforms();
+        bool IsSolidExteriorWallHit(Collider c)
+        {
+            if (c == null || c.isTrigger) return false;
+            string n = c.gameObject.name;
+            string pn = c.transform.parent != null ? c.transform.parent.name : string.Empty;
+            if (n.IndexOf("Glass", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                pn.IndexOf("Glass", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("Door", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                pn.IndexOf("Door", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("Garage", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                pn.IndexOf("Garage", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("Window", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("Shutter", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return false;
+            }
+            return n.StartsWith("V6_ExtWall", StringComparison.OrdinalIgnoreCase) ||
+                   pn.StartsWith("V6_ExtWall", StringComparison.OrdinalIgnoreCase) ||
+                   n.StartsWith("ExtWall_", StringComparison.OrdinalIgnoreCase) ||
+                   pn.StartsWith("ExtWall_", StringComparison.OrdinalIgnoreCase) ||
+                   n.StartsWith("CombinedShell_ExtWall", StringComparison.OrdinalIgnoreCase);
+        }
+
+        bool TryFindCleanExteriorWallDecalSpot(
+            Vector3 poiCenter,
+            float rotYDeg,
+            float hw,
+            float hd,
+            float groundY,
+            float decalW,
+            float decalH,
+            float bottomClearY,
+            float projDepth,
+            (Vector3 localOut, float[] latFracs)[] faceSpecs,
+            out Vector3 outWorldPos,
+            out Quaternion outWorldRot)
+        {
+            outWorldPos = Vector3.zero;
+            outWorldRot = Quaternion.identity;
+            Quaternion pRot = Quaternion.Euler(0f, rotYDeg, 0f);
+            float centerY = groundY + bottomClearY + decalH * 0.5f;
+            float clampedDepth = Mathf.Min(projDepth, 0.14f);
+
+            for (int fi = 0; fi < faceSpecs.Length; fi++)
+            {
+                Vector3 localOut = faceSpecs[fi].localOut;
+                Vector3 localTan = new Vector3(localOut.z, 0f, -localOut.x);
+                float faceDist = Mathf.Abs(localOut.x) > 0.5f ? hw : hd;
+                float faceHalfSpan = Mathf.Abs(localOut.x) > 0.5f ? hd : hw;
+                float[] lats = faceSpecs[fi].latFracs;
+
+                for (int li = 0; li < lats.Length; li++)
+                {
+                    float latOffset = lats[li] * faceHalfSpan;
+                    // Keep >= 1.0m margin away from outer building corner!
+                    if (Mathf.Abs(latOffset) + decalW * 0.5f + 0.90f > faceHalfSpan) continue;
+
+                    Vector3 worldOut = (pRot * localOut).normalized;
+                    Vector3 worldTan = (pRot * localTan).normalized;
+                    Vector3 probeBase = new Vector3(poiCenter.x, centerY, poiCenter.z)
+                        + (pRot * (localOut * (faceDist + 1.50f) + localTan * latOffset));
+
+                    Vector2 p2 = new Vector2(probeBase.x - worldOut.x * 1.50f, probeBase.z - worldOut.z * 1.50f);
+                    if (!IsIvyClearOfDoors(new Vector3(p2.x, centerY, p2.y), 2.1f)) continue;
+
+                    Vector3[] sampleOffsets =
+                    {
+                        Vector3.zero,
+                        worldTan * (decalW * 0.48f),
+                        -worldTan * (decalW * 0.48f),
+                        Vector3.up * (decalH * 0.44f),
+                        Vector3.down * (decalH * 0.44f),
+                        worldTan * (decalW * 0.5f + 0.55f),
+                        -worldTan * (decalW * 0.5f + 0.55f),
+                    };
+
+                    bool allOk = true;
+                    Vector3 centerHitPt = Vector3.zero;
+                    Vector3 centerHitNorm = worldOut;
+                    Transform centerHitColliderTf = null;
+                    float refDist = 0f;
+                    for (int si = 0; si < sampleOffsets.Length; si++)
+                    {
+                        Vector3 rayOrigin = probeBase + sampleOffsets[si];
+                        if (!Physics.Raycast(rayOrigin, -worldOut, out RaycastHit hit, 3.20f, 1 << 0, QueryTriggerInteraction.Ignore)
+                            || !IsSolidExteriorWallHit(hit.collider)
+                            || Vector3.Dot(hit.normal, worldOut) < 0.96f)
+                        {
+                            allOk = false;
+                            break;
+                        }
+                        if (si == 0)
+                        {
+                            centerHitPt = hit.point;
+                            centerHitNorm = hit.normal.normalized;
+                            centerHitColliderTf = hit.collider.transform;
+                            refDist = hit.distance;
+                        }
+                        else if (Mathf.Abs(hit.distance - refDist) > 0.04f)
+                        {
+                            allOk = false;
+                            break;
+                        }
+                    }
+
+                    if (!allOk) continue;
+
+                    float localGroundY = terrain.SampleHeight(new Vector3(centerHitPt.x, 0f, centerHitPt.z));
+                    float wallBaseY = Mathf.Max(groundY, localGroundY);
+                    Transform curTf = centerHitColliderTf;
+                    while (curTf != null && curTf.parent != null)
+                    {
+                        if (string.Equals(curTf.parent.name, "POIs", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(curTf.parent.name, "Buildings", StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (curTf.position.y > wallBaseY && curTf.position.y < wallBaseY + 2.5f)
+                                wallBaseY = curTf.position.y;
+                            break;
+                        }
+                        curTf = curTf.parent;
+                    }
+                    float finalCenterY = wallBaseY + bottomClearY + decalH * 0.5f;
+                    outWorldPos = centerHitPt + centerHitNorm * (clampedDepth * 0.5f - 0.025f);
+                    outWorldPos.y = finalCenterY;
+                    outWorldRot = Quaternion.LookRotation(-centerHitNorm, Vector3.up);
+                    return true;
+                }
+            }
+            return false;
+        }
+
         if (world.TryGetValue("pois", out object poisO) && poisO is List<object> poisL)
         {
+            var posterFaces = new (Vector3 localOut, float[] latFracs)[]
+            {
+                (Vector3.back, new[] { -0.45f, 0.45f, 0f, -0.25f, 0.25f }),
+                (Vector3.forward, new[] { 0.45f, -0.45f, 0f }),
+                (Vector3.right, new[] { -0.35f, 0.35f, 0f }),
+                (Vector3.left, new[] { -0.35f, 0.35f, 0f }),
+            };
+            var mossFaces = new (Vector3 localOut, float[] latFracs)[]
+            {
+                (Vector3.right, new[] { -0.25f, 0.25f, 0f, -0.50f, 0.50f }),
+                (Vector3.left, new[] { 0.25f, -0.25f, 0f }),
+                (Vector3.forward, new[] { -0.30f, 0.30f, 0f }),
+                (Vector3.back, new[] { 0.30f, -0.30f, 0f }),
+            };
+
             foreach (object po in poisL)
             {
                 var p = (Dictionary<string, object>)po;
+                if (!string.Equals(Str(p["tier"]), "main", StringComparison.OrdinalIgnoreCase)) continue;
                 var cArr = (List<object>)p["center"];
                 var fp = (List<object>)p["footprintMeters"];
                 float cx = Num(cArr[0]); float cz = Num(cArr[1]);
                 float hw = Num(fp[0]) * 0.5f; float hd = Num(fp[1]) * 0.5f;
+                float rotY = p.TryGetValue("rotationY", out object pRotO) && pRotO != null ? Num(pRotO) : 0f;
                 float cy = terrain.SampleHeight(new Vector3(cx, 0f, cz));
-                if (string.Equals(Str(p["tier"]), "main", StringComparison.OrdinalIgnoreCase))
+                Vector3 pCenter = new Vector3(cx, cy, cz);
+
+                if (TryFindCleanExteriorWallDecalSpot(pCenter, rotY, hw, hd, cy, 1.15f, 1.25f, 1.05f, 0.14f, posterFaces, out Vector3 posterPos, out Quaternion posterRot))
                 {
-                    SpawnApocDecal($"Decal_ApocPoster_{count}", new Vector3(cx - hw * 0.45f, cy + 1.55f, cz - hd - 0.08f), 0f, 180f, new Vector3(1.15f, 1.35f, 0.38f), col: 0, row: 0, fade: 0.90f, drawDist: 44f);
-                    SpawnApocDecal($"Decal_ApocMoss_{count}", new Vector3(cx + hw + 0.10f, cy + 0.65f, cz - hd * 0.25f), 0f, 270f, new Vector3(2.4f, 1.6f, 0.50f), col: 1, row: 0, fade: 0.78f, drawDist: 46f);
+                    SpawnApocDecal($"Decal_ApocPoster_{count}", posterPos, posterRot.eulerAngles.x, posterRot.eulerAngles.y, new Vector3(1.15f, 1.25f, 0.14f), col: 0, row: 0, fade: 0.90f, drawDist: 44f);
+                }
+                if (TryFindCleanExteriorWallDecalSpot(pCenter, rotY, hw, hd, cy, 2.0f, 1.15f, 0.16f, 0.14f, mossFaces, out Vector3 mossPos, out Quaternion mossRot))
+                {
+                    SpawnApocDecal($"Decal_ApocMoss_{count}", mossPos, mossRot.eulerAngles.x, mossRot.eulerAngles.y, new Vector3(2.0f, 1.15f, 0.14f), col: 1, row: 0, fade: 0.78f, drawDist: 46f);
                 }
             }
         }

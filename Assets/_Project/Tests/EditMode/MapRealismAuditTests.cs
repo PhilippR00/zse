@@ -9585,9 +9585,30 @@ namespace ZSE.Tests.EditMode
                 var flaggedCols = new HashSet<Collider>();
                 foreach (Transform t in shellTf.GetComponentsInChildren<Transform>(true))
                 {
-                    if (!t.name.StartsWith("V6_Glass", StringComparison.OrdinalIgnoreCase) &&
-                        !t.name.StartsWith("V6_Detail", StringComparison.OrdinalIgnoreCase))
+                    bool isGlassNode = t.name.StartsWith("V6_Glass", StringComparison.OrdinalIgnoreCase);
+                    bool isDetailNode = t.name.StartsWith("V6_Detail", StringComparison.OrdinalIgnoreCase);
+                    if (!isGlassNode && !isDetailNode)
                     {
+                        continue;
+                    }
+
+                    bool isNoColGlass = isGlassNode &&
+                        (t.name.EndsWith("_NoCol", StringComparison.OrdinalIgnoreCase) ||
+                         t.name.IndexOf("_NoCol", StringComparison.OrdinalIgnoreCase) >= 0);
+
+                    if (isGlassNode && !isNoColGlass)
+                    {
+                        // Issue #236: Intact V6_Glass_Col (non-_NoCol) MUST carry an enabled MeshCollider on Layer 0 (Default).
+                        MeshFilter mfGlass = t.GetComponent<MeshFilter>();
+                        if (mfGlass != null && mfGlass.sharedMesh != null)
+                        {
+                            MeshCollider mcGlass = t.GetComponent<MeshCollider>();
+                            if (mcGlass == null || !mcGlass.enabled || mcGlass.isTrigger || mcGlass.gameObject.layer != 0)
+                            {
+                                string gRel = ResolveRelativePath(shellTf, t);
+                                violations.Add($"{poi.name}/Structure/POI_V6_Shell/{gRel}: Intact V6_Glass_Col node '{t.name}' missing active non-trigger MeshCollider on Layer 0.");
+                            }
+                        }
                         continue;
                     }
 
@@ -9595,7 +9616,7 @@ namespace ZSE.Tests.EditMode
                     {
                         if (col == null || !flaggedCols.Add(col)) continue;
                         string colRel = ResolveRelativePath(shellTf, col.transform);
-                        violations.Add($"{poi.name}/Structure/POI_V6_Shell/{colRel}: Forbidden {col.GetType().Name} on V6_Glass/V6_Detail node '{t.name}'.");
+                        violations.Add($"{poi.name}/Structure/POI_V6_Shell/{colRel}: Forbidden {col.GetType().Name} on V6_Glass_NoCol/V6_Detail node '{t.name}'.");
                     }
                 }
             }
@@ -9613,7 +9634,7 @@ namespace ZSE.Tests.EditMode
             Assert.That(violations, Is.Empty,
                 $"{scenePath}: Found {violations.Count} POI-V6 uniqueness/material/collider violation(s):\n{FormatSample(violations)}");
 
-            string summary = $"[POI-V6 AUDIT] {scenePath}: 10/10 unique POI_V6_Shell assets, 0 forbidden material reuse, 100% '{expectedSectorMatPrefix}*' on Structure, 0 glass/detail colliders.";
+            string summary = $"[POI-V6 AUDIT] {scenePath}: 10/10 unique POI_V6_Shell assets, 0 forbidden material reuse, 100% '{expectedSectorMatPrefix}*' on Structure, V6_Glass_Col Layer-0 MeshCollider OK, 0 NoCol glass/detail colliders.";
             TestContext.Out.WriteLine(summary);
             Debug.Log(summary);
         }
