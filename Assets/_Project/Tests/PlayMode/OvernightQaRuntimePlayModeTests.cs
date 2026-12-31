@@ -378,6 +378,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(File.Exists(p1Bak), Is.False);
 
             // Orphan .json.bak recovery when catalog & primary .json are lost
+            catalog = store.LoadCatalog();
             ProfileSaveRecord p2 = catalog.CreateProfile("SurvivorTwo", ItemsAndLoadoutsConfig.Default(), DateTime.UtcNow);
             store.SaveCatalog(catalog);
             store.SaveCatalog(catalog);
