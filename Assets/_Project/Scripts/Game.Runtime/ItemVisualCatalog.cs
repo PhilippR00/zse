@@ -58,7 +58,7 @@ namespace ZSE.Game.Runtime
     /// <summary>
     /// Data-driven Unity runtime & builder catalog loaded from Resources/Items/item_visuals.json
     /// (mirrored 1:1 from Assets/_Project/Data/item_visuals.json by ItemVisualAssetBuilder).
-    /// Resolves world pickup prefabs for all 14 non-weapon/non-mod items, delegating weapons & mods
+    /// Resolves world pickup prefabs for all 16 non-weapon/non-mod items, delegating weapons & mods
     /// to <see cref="WeaponVisualCatalog"/>.
     /// </summary>
     [AutoStaticsCleanup]
@@ -241,6 +241,8 @@ namespace ZSE.Game.Runtime
                     new ItemVisualEntryData { itemId = "ammo_9mm", fbxName = "Item_Ammo_9mm", prefabName = "Item_Ammo_9mm", materialName = "Mat_Item_Ammo_9mm" },
                     new ItemVisualEntryData { itemId = "ammo_12g", fbxName = "Item_Ammo_12g", prefabName = "Item_Ammo_12g", materialName = "Mat_Item_Ammo_12g" },
                     new ItemVisualEntryData { itemId = "ammo_556", fbxName = "Item_Ammo_556", prefabName = "Item_Ammo_556", materialName = "Mat_Item_Ammo_556" },
+                    new ItemVisualEntryData { itemId = "ammo_762", fbxName = "Item_Ammo_556", prefabName = "Item_Ammo_556", materialName = "Mat_Item_Ammo_556" },
+                    new ItemVisualEntryData { itemId = "ammo_308", fbxName = "Item_Ammo_556", prefabName = "Item_Ammo_556", materialName = "Mat_Item_Ammo_556" },
                     new ItemVisualEntryData { itemId = "med_antidote", fbxName = "Item_Med_Antidote", prefabName = "Item_Med_Antidote", materialName = "Mat_Item_Med_Antidote" },
                     new ItemVisualEntryData { itemId = "med_bandage", fbxName = "Item_Med_Bandage", prefabName = "Item_Med_Bandage", materialName = "Mat_Item_Med_Bandage" },
                     new ItemVisualEntryData { itemId = "loot_med_kit", fbxName = "Item_MedKit", prefabName = "Item_MedKit", materialName = "Mat_Item_MedKit" },

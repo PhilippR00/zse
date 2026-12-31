@@ -591,7 +591,9 @@ namespace ZSE.Game.Runtime
         {
             if (_fpArmsController != null && _fpArmsController.IsArmsVisible)
             {
-                _fpArmsController.SolveArmsNow(_adsBlend01);
+                // R6-07: Pass current ADS blend without triggering a duplicate IK solve;
+                // FpWeaponArmsController ([DefaultExecutionOrder(50)]) solves once after camera & weapon LateUpdate.
+                _fpArmsController.SetAdsBlend(_adsBlend01);
             }
         }
 

@@ -414,5 +414,47 @@ namespace ZSE.Tests.PlayMode
             Assert.That(app.SelectedLoadout.AmmoCount, Is.EqualTo(originalLoadout.AmmoCount));
             yield return null;
         }
+
+        [UnityTest]
+        public IEnumerator R6_07_FpWeaponArmsController_HasPostCameraExecutionOrder_AndSolvesOncePerSteadyFrame()
+        {
+            DefaultExecutionOrder orderAttr = (DefaultExecutionOrder)Attribute.GetCustomAttribute(
+                typeof(FpWeaponArmsController), typeof(DefaultExecutionOrder));
+            Assert.That(orderAttr, Is.Not.Null, "FpWeaponArmsController must declare [DefaultExecutionOrder] after camera LateUpdate.");
+            Assert.That(orderAttr.order, Is.GreaterThan(0), "FpWeaponArmsController execution order must run after default (0) controllers.");
+
+#if UNITY_EDITOR
+            AsyncOperation loadOp = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                "Assets/_Project/Scenes/Map01_Lindenstrasse.unity",
+                new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Single));
+            while (!loadOp.isDone) yield return null;
+#else
+            UnityEngine.SceneManagement.SceneManager.LoadScene("Map01_Lindenstrasse", UnityEngine.SceneManagement.LoadSceneMode.Single);
+            yield return null;
+#endif
+            yield return null;
+            yield return null;
+
+            PlayerCombatBridge combat = UnityEngine.Object.FindAnyObjectByType<PlayerCombatBridge>();
+            Assert.That(combat, Is.Not.Null);
+            combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_carbine_556", WeaponAttachmentFlags.None, totalAmmo: 30, switchToFirearm: true);
+            yield return null;
+
+            FpWeaponArmsController arms = combat.FpArmsController;
+            Assert.That(arms, Is.Not.Null);
+            Assert.That(arms.HasValidRig, Is.True);
+            Assert.That(arms.IsArmsVisible, Is.True);
+
+            int solvesBefore = arms.SolveCount;
+            const int steadyFrames = 5;
+            for (int f = 0; f < steadyFrames; f++)
+            {
+                yield return null;
+            }
+
+            int solvesDelta = arms.SolveCount - solvesBefore;
+            Assert.That(solvesDelta, Is.InRange(steadyFrames, steadyFrames + 1),
+                $"R6-07: Expected ~1 SolveArmsNow() per steady frame ({steadyFrames} frames), got {solvesDelta} (was 2-3x/frame before fix).");
+        }
     }
 }

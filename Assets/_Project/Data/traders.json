@@ -72,7 +72,7 @@
           "offerId": "medic_serum_bundle",
           "itemId": "med_antidote",
           "bundleQuantity": 2,
-          "priceCredits": 420,
+          "priceCredits": 520,
           "requiredRepLevel": 5,
           "requiredCompletedContractId": "contract_medic_06"
         }

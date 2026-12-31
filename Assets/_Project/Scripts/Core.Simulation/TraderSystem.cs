@@ -586,7 +586,7 @@ namespace ZSE.Core.Simulation
                             new TraderOfferData { offerId = "medic_supplies", itemId = "loot_med_supplies", bundleQuantity = 1, priceCredits = 95, requiredRepLevel = 2 },
                             new TraderOfferData { offerId = "medic_medkit", itemId = "loot_med_kit", bundleQuantity = 1, priceCredits = 115, requiredRepLevel = 3 },
                             new TraderOfferData { offerId = "medic_antidote", itemId = "med_antidote", bundleQuantity = 1, priceCredits = 290, requiredRepLevel = 4 },
-                            new TraderOfferData { offerId = "medic_serum_bundle", itemId = "med_antidote", bundleQuantity = 2, priceCredits = 420, requiredRepLevel = 5, requiredCompletedContractId = "contract_medic_06" }
+                            new TraderOfferData { offerId = "medic_serum_bundle", itemId = "med_antidote", bundleQuantity = 2, priceCredits = 520, requiredRepLevel = 5, requiredCompletedContractId = "contract_medic_06" }
                         }
                     },
                     new TraderDefinitionData
@@ -760,6 +760,12 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public static class TraderService
     {
+        /// <summary>
+        /// R4-04 Anti-Arbitrage Invariant: selling a bought bundle back to ANY trader (Rep 1-5, 0..Max Economy skills)
+        /// must never exceed floor(effectiveBuyPrice * 0.90).
+        /// </summary>
+        public const double AntiArbitrageMaxSellToBuyRatio = 0.90;
+
         public static int ComputeBuyOfferPriceCredits(TraderOfferDefinition offer, PlayerProgressionModifiers progressionModifiers = null)
         {
             if (offer == null || offer.PriceCredits <= 0)
@@ -770,6 +776,54 @@ namespace ZSE.Core.Simulation
             return progressionModifiers != null
                 ? progressionModifiers.ApplyTraderBuyDiscount(offer.PriceCredits)
                 : offer.PriceCredits;
+        }
+
+        /// <summary>
+        /// Returns the maximum unit sell price allowed for <paramref name="itemId"/> across all trader offers
+        /// so that buying any offer bundle and selling it back (even at Rep 5 + Max Economy skills) never
+        /// exceeds <c>floor(effectiveBuyPrice * 0.90)</c>. Returns -1 when no trader sells the item.
+        /// </summary>
+        public static int ComputeAntiArbitrageMaxUnitSellCredits(
+            string itemId,
+            TraderCatalogConfig tradersConfig,
+            PlayerProgressionModifiers progressionModifiers = null)
+        {
+            if (string.IsNullOrWhiteSpace(itemId))
+            {
+                return -1;
+            }
+
+            TraderCatalogConfig tCfg = tradersConfig ?? TraderCatalogConfig.Default();
+            string trimmed = itemId.Trim();
+            int minCap = int.MaxValue;
+
+            for (int t = 0; t < tCfg.Traders.Count; t++)
+            {
+                IReadOnlyList<TraderOfferDefinition> offers = tCfg.Traders[t].Offers;
+                for (int o = 0; o < offers.Count; o++)
+                {
+                    TraderOfferDefinition offer = offers[o];
+                    if (offer == null || offer.PriceCredits <= 0 || offer.BundleQuantity < 1)
+                    {
+                        continue;
+                    }
+
+                    if (!string.Equals(offer.ItemId, trimmed, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    int effectiveBuy = ComputeBuyOfferPriceCredits(offer, progressionModifiers);
+                    int maxBundleSell = (int)Math.Floor(effectiveBuy * AntiArbitrageMaxSellToBuyRatio);
+                    int maxUnitSell = Math.Max(0, maxBundleSell / offer.BundleQuantity);
+                    if (maxUnitSell < minCap)
+                    {
+                        minCap = maxUnitSell;
+                    }
+                }
+            }
+
+            return minCap == int.MaxValue ? -1 : minCap;
         }
 
         public static bool CanBuyOffer(
@@ -1021,6 +1075,12 @@ namespace ZSE.Core.Simulation
                 {
                     unitPrice = Math.Max(1, (int)Math.Round(unitPrice * mul, MidpointRounding.AwayFromZero));
                 }
+            }
+
+            int maxAllowedUnitSell = ComputeAntiArbitrageMaxUnitSellCredits(itemDef.Id, tCfg, progressionModifiers);
+            if (maxAllowedUnitSell >= 0 && unitPrice > maxAllowedUnitSell)
+            {
+                unitPrice = maxAllowedUnitSell;
             }
 
             long total = (long)unitPrice * quantity;
