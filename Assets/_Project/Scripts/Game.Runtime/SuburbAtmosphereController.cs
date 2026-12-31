@@ -40,9 +40,10 @@ namespace ZSE.Game.Runtime
         private const float DayBaseFlashlightIntensity = 18.0f;
         private const float NightBaseFlashlightIntensity = 72.0f;
         private const float DayCloseRangeMaxIrradiance = 1.65f;
-        private const float NightCloseRangeMaxIrradiance = 5.40f;
+        // VIS-01: Prevent HDR close-range blowout on bright interior tiles (Map04 OP) & metallic railings (Map06 control room).
+        private const float NightCloseRangeMaxIrradiance = 3.60f;
         private const float FlashlightProximityCheckDistance = 5.5f;
-        private const float FlashlightProximityMinScale = 0.12f;
+        private const float FlashlightProximityMinScale = 0.08f;
 
         private readonly RaycastHit[] _flashlightProximityHits = new RaycastHit[8];
         private RaidAuthorityNetworkState _cachedNetAuth;

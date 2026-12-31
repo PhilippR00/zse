@@ -1283,10 +1283,10 @@ def build_prop_or_lamp_and_table() -> str:
     p.cyl(0.0, 2.31, 0.13, 0.30, 0.04, M_EMIT_COOL, segs=20, rot_x=14.0)
     p.cyl(0.48, 2.48, 0.36, 0.22, 0.09, M_FRAME_WHITE, segs=16, rot_x=-18.0, rot_z=20.0)
     p.cyl(0.48, 2.43, 0.36, 0.18, 0.03, M_EMIT_COOL, segs=16, rot_x=-18.0, rot_z=20.0)
-    # Compact rolling anesthesia monitor stand
-    p.box(0.76, 0.44, -0.30, 0.48, 0.80, 0.44, M_FRAME_WHITE, bevel=0.012)
-    p.box(0.76, 1.08, -0.34, 0.42, 0.30, 0.04, M_METAL_DARK)
-    p.box(0.76, 1.08, -0.315, 0.37, 0.25, 0.015, M_EMIT_CYAN)
+    # Compact rolling anesthesia monitor stand (VIS-01: shifted +0.56m along +X clear of OP table & armboard, grounded flush at y=0)
+    p.box(1.32, 0.40, -0.30, 0.48, 0.80, 0.44, M_FRAME_WHITE, bevel=0.012)
+    p.box(1.32, 1.04, -0.34, 0.42, 0.30, 0.04, M_METAL_DARK)
+    p.box(1.32, 1.04, -0.315, 0.37, 0.25, 0.015, M_EMIT_CYAN)
     return export_poi_v6_fbx(p.finalize(), os.path.join(OUT_DIR, "POI_V6_Prop_S04_OrLampAndTable.fbx"))
 
 

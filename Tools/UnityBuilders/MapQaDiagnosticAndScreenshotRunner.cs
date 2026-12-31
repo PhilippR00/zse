@@ -1313,7 +1313,14 @@ public static class MapQaDiagnosticAndScreenshotRunner
 
             bool isChain = combined.IndexOf("Chain", StringComparison.OrdinalIgnoreCase) >= 0
                 && combined.IndexOf("Chainlink", StringComparison.OrdinalIgnoreCase) < 0;
-            bool decoName = isChain || HasAncestorToken(col.transform, AlphaCutoutDecoTokens);
+            // MAP-QA-01: Solid tactical-cover V5 props ("Composter" contains "Poster", "CableSpool" contains "Cable")
+            // match MapFullQaAndInvisibleWallAuditTests whitelist so they are not misclassified as alpha-cutout deco.
+            bool isSolidV5CoverProp =
+                combined.IndexOf("Composter", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                combined.IndexOf("CompostBin", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                combined.IndexOf("CableSpool", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                combined.IndexOf("WireSpool", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool decoName = !isSolidV5CoverProp && (isChain || HasAncestorToken(col.transform, AlphaCutoutDecoTokens));
             if (!hasFoliageShader && !decoName) continue;
             if (!decoName && hasFoliageShader && col.transform.GetComponent<MeshRenderer>() == null && name.StartsWith("Walkable_", StringComparison.Ordinal))
                 continue;
@@ -2185,8 +2192,9 @@ public static class MapQaDiagnosticAndScreenshotRunner
             Light flash = camGo.AddComponent<Light>();
             flash.type = LightType.Spot;
             flash.color = ZseArtPalette.FlashlightBeamWarm;
-            flash.intensity = 145f;
-            flash.range = 38f;
+            // VIS-01: Calibrated indoor night flashlight intensity matching SuburbAtmosphereController close-range attenuation
+            flash.intensity = 42f;
+            flash.range = 34f;
             flash.spotAngle = 56f;
             flash.innerSpotAngle = 22f;
             flash.shadows = LightShadows.None;

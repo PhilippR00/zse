@@ -15401,7 +15401,64 @@ public static class WorldCompilerEditor
             mod.ignoreFromBuild = false;
             mod.applyToChildren = true;
             MarkStaticModule(waterGo);
-            Debug.Log($"[WorldCompilerEditor] Waterway '{ww.Id}' compiled at waterY={waterY:F2}m (channelMin={channelMin:F2}m, bankMed={bankMed:F2}m, bankP10={bankP10:F2}m).");
+
+            // R2-01 / Issue #215: Place chunked 3D NavMeshModifierVolumes from riverbed floor (channelMin - 4m)
+            // up to waterY + 2m (Area = Not Walkable) so NavMesh never bakes on the submerged riverbed below the flat
+            // water collider. Clamp volume top cleanly below any bridge deck crossing the waterway so bridges stay walkable.
+            var navVolRoot = new GameObject($"Waterway_{ww.Id}_NavVolumes");
+            navVolRoot.transform.SetParent(waterGo.transform, false);
+            int navVolCount = 0;
+            const int chunkStep = 6; // ~12m per oriented chunk along the 2m-sampled centerline
+            float volWidth = ww.Width + 3.0f;
+            float volBottom = channelMin - 4.0f;
+            float defaultVolTop = waterY + 2.0f;
+            for (int k0 = 0; k0 < samples.Count - 1; k0 += chunkStep)
+            {
+                int k1 = Mathf.Min(samples.Count - 1, k0 + chunkStep);
+                Vector2 p0 = samples[k0].pt;
+                Vector2 p1 = samples[k1].pt;
+                Vector2 mid = 0.5f * (p0 + p1);
+                Vector2 seg = p1 - p0;
+                float segLen = seg.magnitude;
+                if (segLen < 0.25f) continue;
+
+                float yaw = Mathf.Atan2(seg.x, seg.y) * Mathf.Rad2Deg;
+                float volTop = defaultVolTop;
+
+                // Protect crossing bridge decks (e.g. Map03 Schleusenbruecke & Nord-Rohrsteg)
+                for (int bi = 0; bi < sf.Bridges.Count; bi++)
+                {
+                    BridgeDef br = sf.Bridges[bi];
+                    Vector2 brDelta = br.End - br.Start;
+                    float brLenSq = brDelta.sqrMagnitude;
+                    if (brLenSq < 1.0f) continue;
+                    float tProj = Vector2.Dot(mid - br.Start, brDelta) / brLenSq;
+                    if (tProj < -0.15f || tProj > 1.15f) continue;
+                    Vector2 closest = br.Start + brDelta * Mathf.Clamp01(tProj);
+                    float distToBridge = Vector2.Distance(mid, closest);
+                    float brHalfWidth = Mathf.Max(3.0f, br.Width * 0.5f);
+                    if (distToBridge <= brHalfWidth + segLen * 0.5f + 2.5f)
+                    {
+                        float byStart = terrain.SampleHeight(new Vector3(br.Start.x, 0f, br.Start.y));
+                        float byEnd = terrain.SampleHeight(new Vector3(br.End.x, 0f, br.End.y));
+                        float brDeckY = Mathf.Max(byStart, byEnd) + 0.14f;
+                        volTop = Mathf.Min(volTop, brDeckY - 0.50f);
+                    }
+                }
+
+                float volHeight = Mathf.Max(2.0f, volTop - volBottom);
+                var volGo = new GameObject($"NavVol_{navVolCount:D2}");
+                volGo.transform.SetParent(navVolRoot.transform, false);
+                volGo.transform.position = new Vector3(mid.x, 0.5f * (volBottom + volTop), mid.y);
+                volGo.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                NavMeshModifierVolume nmv = volGo.AddComponent<NavMeshModifierVolume>();
+                nmv.area = notWalkableArea;
+                nmv.center = Vector3.zero;
+                nmv.size = new Vector3(volWidth, volHeight, segLen + 2.5f);
+                navVolCount++;
+            }
+
+            Debug.Log($"[WorldCompilerEditor] Waterway '{ww.Id}' compiled at waterY={waterY:F2}m (channelMin={channelMin:F2}m, bankMed={bankMed:F2}m, bankP10={bankP10:F2}m, navVolumes={navVolCount}).");
             placed++;
         }
 
@@ -18580,10 +18637,10 @@ public static class WorldCompilerEditor
                             Vector2 mbc = 0.5f * (qb + qc);
                             Vector2 mca = 0.5f * (qc + qa);
                             Vector2 cen = (qa + qb + qc) * (1f / 3f);
-                            if (terrain.SampleHeight(new Vector3(mab.x, 0f, mab.y)) + yOff > 0.5f * (ya + yb) + 0.004f ||
-                                terrain.SampleHeight(new Vector3(mbc.x, 0f, mbc.y)) + yOff > 0.5f * (yb + yc) + 0.004f ||
-                                terrain.SampleHeight(new Vector3(mca.x, 0f, mca.y)) + yOff > 0.5f * (yc + ya) + 0.004f ||
-                                terrain.SampleHeight(new Vector3(cen.x, 0f, cen.y)) + yOff > (ya + yb + yc) * (1f / 3f) + 0.004f)
+                            if (Mathf.Abs((terrain.SampleHeight(new Vector3(mab.x, 0f, mab.y)) + yOff) - 0.5f * (ya + yb)) > 0.004f ||
+                                Mathf.Abs((terrain.SampleHeight(new Vector3(mbc.x, 0f, mbc.y)) + yOff) - 0.5f * (yb + yc)) > 0.004f ||
+                                Mathf.Abs((terrain.SampleHeight(new Vector3(mca.x, 0f, mca.y)) + yOff) - 0.5f * (yc + ya)) > 0.004f ||
+                                Mathf.Abs((terrain.SampleHeight(new Vector3(cen.x, 0f, cen.y)) + yOff) - (ya + yb + yc) * (1f / 3f)) > 0.004f)
                             {
                                 needsSplit = true;
                             }
@@ -18592,9 +18649,9 @@ public static class WorldCompilerEditor
                                 Vector2 i0 = qa * 0.6f + qb * 0.2f + qc * 0.2f;
                                 Vector2 i1 = qa * 0.2f + qb * 0.6f + qc * 0.2f;
                                 Vector2 i2 = qa * 0.2f + qb * 0.2f + qc * 0.6f;
-                                if (terrain.SampleHeight(new Vector3(i0.x, 0f, i0.y)) + yOff > ya * 0.6f + yb * 0.2f + yc * 0.2f + 0.004f ||
-                                    terrain.SampleHeight(new Vector3(i1.x, 0f, i1.y)) + yOff > ya * 0.2f + yb * 0.6f + yc * 0.2f + 0.004f ||
-                                    terrain.SampleHeight(new Vector3(i2.x, 0f, i2.y)) + yOff > ya * 0.2f + yb * 0.2f + yc * 0.6f + 0.004f)
+                                if (Mathf.Abs((terrain.SampleHeight(new Vector3(i0.x, 0f, i0.y)) + yOff) - (ya * 0.6f + yb * 0.2f + yc * 0.2f)) > 0.004f ||
+                                    Mathf.Abs((terrain.SampleHeight(new Vector3(i1.x, 0f, i1.y)) + yOff) - (ya * 0.2f + yb * 0.6f + yc * 0.2f)) > 0.004f ||
+                                    Mathf.Abs((terrain.SampleHeight(new Vector3(i2.x, 0f, i2.y)) + yOff) - (ya * 0.2f + yb * 0.2f + yc * 0.6f)) > 0.004f)
                                 {
                                     needsSplit = true;
                                 }
@@ -18613,8 +18670,9 @@ public static class WorldCompilerEditor
                                 }
                                 else
                                 {
+                                    // R2-07: Preserve exact vertex cyclic order (qa -> qb -> mca) and (qb -> qc -> mca)
                                     EmitTerrainConformingPavedTri(qa, qb, mca, depth - 1);
-                                    EmitTerrainConformingPavedTri(mca, qb, qc, depth - 1);
+                                    EmitTerrainConformingPavedTri(qb, qc, mca, depth - 1);
                                 }
                                 return;
                             }
@@ -19587,6 +19645,7 @@ public static class WorldCompilerEditor
             if (col == null) return false;
             string n = col.gameObject.name;
             if (n.StartsWith("CombinedShell_Floor_", StringComparison.Ordinal)) return true;
+            if (n.StartsWith("V6_Floor", StringComparison.Ordinal)) return true;
             if (n.StartsWith("Floor_", StringComparison.Ordinal)) return true;
             Transform p = col.transform.parent;
             if (p != null && p.name.StartsWith("Floor_", StringComparison.Ordinal))
@@ -19606,6 +19665,8 @@ public static class WorldCompilerEditor
                 n.StartsWith("IntWall_", StringComparison.Ordinal) ||
                 n.StartsWith("CombinedShell_ExtWall", StringComparison.Ordinal) ||
                 n.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal) ||
+                n.StartsWith("V6_ExtWall", StringComparison.Ordinal) ||
+                n.StartsWith("V6_IntWall", StringComparison.Ordinal) ||
                 n.StartsWith("SolidUnderStair_", StringComparison.Ordinal))
             {
                 return true;
@@ -19900,6 +19961,33 @@ public static class WorldCompilerEditor
                 else if (t.name.StartsWith("Floor_", StringComparison.Ordinal) && t.GetComponent<MeshRenderer>() != null)
                 {
                     floorSlabs.Add(ComputePropWorldBounds(t));
+                }
+                else if (t.name.StartsWith("V6_Floor", StringComparison.Ordinal) &&
+                         t.name.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) < 0 &&
+                         t.GetComponent<Collider>() != null)
+                {
+                    // MS2-04(Ed): V6_Floor_Col is a combined multi-floor shell mesh. Sample across a 2.5m grid
+                    // with RaycastAll so every floor level (F0/F1/F2) produces valid HouseFloor loose loot slabs.
+                    Bounds v6b = ComputePropWorldBounds(t);
+                    float step = 2.5f;
+                    float rayTop = v6b.max.y + 0.5f;
+                    float rayLen = v6b.size.y + 1.5f;
+                    for (float gx = v6b.min.x + 1.25f; gx <= v6b.max.x - 1.25f; gx += step)
+                    {
+                        for (float gz = v6b.min.z + 1.25f; gz <= v6b.max.z - 1.25f; gz += step)
+                        {
+                            RaycastHit[] hits = Physics.RaycastAll(new Vector3(gx, rayTop, gz), Vector3.down, rayLen, ~0, QueryTriggerInteraction.Ignore);
+                            for (int hi = 0; hi < hits.Length; hi++)
+                            {
+                                RaycastHit h = hits[hi];
+                                if (h.collider == null || h.collider.transform != t) continue;
+                                if (Vector3.Angle(Vector3.up, h.normal) > 15f) continue;
+                                floorSlabs.Add(new Bounds(
+                                    new Vector3(h.point.x, h.point.y - 0.05f, h.point.z),
+                                    new Vector3(2.0f, 0.10f, 2.0f)));
+                            }
+                        }
+                    }
                 }
             }
 
@@ -23283,29 +23371,34 @@ public static class WorldCompilerEditor
                             bool swingIntoPlusZ = true;
                             bool isSkybridgeOut = false;
                             string swingTag = "ExtIn";
-                            if (floorIdx > 0 && hasStyledOpen)
+
+                            // R2-08(Ed): Check stair proximity across BOTH the primary cell (x, z) AND every sibling cell
+                            // of a 2-cell portalGroup so 2-cell D_EXT double portals & F1 Skybridge portals never clip stairs.
+                            bool portalTouchesStair = floorStairCells != null && floorStairCells.Contains((x, z));
+                            if (!portalTouchesStair && opDict != null &&
+                                opDict.TryGetValue("portalGroup", out object pgCheck) && pgCheck != null &&
+                                portalGroupEntries.TryGetValue(Str(pgCheck), out var pgMembers))
                             {
-                                bool cellIsStair = floorStairCells != null && floorStairCells.Contains((x, z));
-                                if (!cellIsStair && opDict.TryGetValue("portalGroup", out object pgCheck) && pgCheck != null &&
-                                    portalGroupEntries.TryGetValue(Str(pgCheck), out var pgMembers))
+                                foreach (var pm in pgMembers)
                                 {
-                                    foreach (var pm in pgMembers)
+                                    if (floorStairCells != null && floorStairCells.Contains((pm.x, pm.z)))
                                     {
-                                        if (floorStairCells != null && floorStairCells.Contains((pm.x, pm.z)))
-                                        {
-                                            cellIsStair = true;
-                                            break;
-                                        }
+                                        portalTouchesStair = true;
+                                        break;
                                     }
                                 }
-                                if (cellIsStair)
+                            }
+
+                            if (floorIdx > 0 && hasStyledOpen)
+                            {
+                                if (portalTouchesStair)
                                 {
                                     swingIntoPlusZ = false;
                                     isSkybridgeOut = true;
                                     swingTag = "SkybridgeOut";
                                 }
                             }
-                            else if (opKind == "D_EXT" && floorStairCells != null && floorStairCells.Contains((x, z)))
+                            else if (opKind == "D_EXT" && portalTouchesStair)
                             {
                                 // DIN stairwell fire-exit door opens outward so inward leaf never clips adjacent stair ramp (BUG-022).
                                 swingIntoPlusZ = false;
