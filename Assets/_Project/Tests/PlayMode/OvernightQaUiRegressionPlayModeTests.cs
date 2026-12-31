@@ -97,7 +97,7 @@ namespace ZSE.Tests.PlayMode
 
             // CR-07: At 115% HUD scale with 4 squad members, scaling top-left-col as one unit prevents overlap!
             GameSettingsState scaled = GameSettingsState.CreateDefault();
-            scaled.HudScale = 1.15f;
+            scaled.Gameplay.HudScale = 1.15f;
             controller.ApplySettings(scaled);
             var fourPoses = new List<CoopPlayerPoseNetData>
             {
@@ -114,11 +114,11 @@ namespace ZSE.Tests.PlayMode
             Assert.That(squadCard.worldBound.Overlaps(contractCard.worldBound), Is.False,
                 $"At 115% HUD scale 4-player squad card {squadCard.worldBound} must not overlap contract card {contractCard.worldBound}.");
 
-            // CR-01: ResetForNewRaid must clear stale contract tracker rows immediately!
-            controller.ResetForNewRaid();
+            // CR-01: ResetState must clear stale contract tracker rows immediately!
+            controller.ResetState();
             simulate.FrameUpdate();
             Assert.That(contractList.childCount, Is.EqualTo(0),
-                "ResetForNewRaid must immediately clear rendered contract tracker rows.");
+                "ResetState must immediately clear rendered contract tracker rows.");
 
             Object.Destroy(hudGo);
             Object.Destroy(camGo);

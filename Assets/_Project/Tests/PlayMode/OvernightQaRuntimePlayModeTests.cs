@@ -363,7 +363,7 @@ namespace ZSE.Tests.PlayMode
         {
             var store = new ProfileSaveStore(_tempDir);
             var catalog = new ProfileCatalogState();
-            ProfileSaveRecord p1 = catalog.CreateProfile("SurvivorOne", ItemsAndLoadoutsConfig.Default());
+            ProfileSaveRecord p1 = catalog.CreateProfile("SurvivorOne", ItemsAndLoadoutsConfig.Default(), DateTime.UtcNow);
             store.SaveCatalog(catalog);
             // Save twice so .bak exists
             store.SaveCatalog(catalog);
@@ -378,7 +378,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(File.Exists(p1Bak), Is.False);
 
             // Orphan .json.bak recovery when catalog & primary .json are lost
-            ProfileSaveRecord p2 = catalog.CreateProfile("SurvivorTwo", ItemsAndLoadoutsConfig.Default());
+            ProfileSaveRecord p2 = catalog.CreateProfile("SurvivorTwo", ItemsAndLoadoutsConfig.Default(), DateTime.UtcNow);
             store.SaveCatalog(catalog);
             store.SaveCatalog(catalog);
             string p2Path = store.GetProfileFilePath(p2.ProfileId);
