@@ -724,6 +724,8 @@ namespace ZSE.Tests.EditMode
                 MeshRenderer mr = mc.GetComponent<MeshRenderer>();
                 return mr != null && mr.enabled;
             }
+
+            private static bool HasAncestorToken(Transform t, string[] tokens)
             {
                 Transform cur = t;
                 while (cur != null)
@@ -737,7 +739,7 @@ namespace ZSE.Tests.EditMode
                 return false;
             }
 
-            private static bool HasAncestorToken(Transform t, string[] tokens)
+            private static bool IsWhitelistedGhostCollider(Collider col)
             {
                 if (col is TerrainCollider || col is CharacterController) return true;
                 string n = col.gameObject.name;

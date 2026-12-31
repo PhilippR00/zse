@@ -364,6 +364,8 @@ namespace ZSE.Tests.PlayMode
             _tempObjects.Add(raiderGo);
             raiderGo.SetActive(false);
             raiderGo.transform.position = basePos;
+            var flashlightAnchor = new GameObject("Anchor_Flashlight");
+            flashlightAnchor.transform.SetParent(raiderGo.transform, false);
             NavMeshAgent raiderAgent = raiderGo.AddComponent<NavMeshAgent>();
             raiderAgent.enabled = false;
             RaiderEnemyController raider = raiderGo.AddComponent<RaiderEnemyController>();
