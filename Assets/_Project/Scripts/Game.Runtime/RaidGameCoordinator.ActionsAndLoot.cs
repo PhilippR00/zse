@@ -1364,16 +1364,16 @@ namespace ZSE.Game.Runtime
                 canMove = canMove && clientLifeState.CanMoveAndAct();
             }
 
-            bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;
+            bool modalOpen = IsAnyRaidModalOpen || AlphaBugReportController.IsAnyModalOpenOrCapturing;
             if (_playerController != null)
             {
-                _playerController.enabled = canMove && !invOpen;
+                _playerController.enabled = canMove && !modalOpen;
                 // Issue #34: Drop first-person camera onto the ground while Downed/Dead!
                 _playerController.ApplyLifeStateCameraPose(clientLifeState, Time.deltaTime);
             }
             if (_combatBridge != null)
             {
-                _combatBridge.enabled = canMove && !invOpen;
+                _combatBridge.enabled = canMove && !modalOpen;
                 _combatBridge.SetFirstPersonViewmodelsVisible(inRaid && clientLifeState == PlayerLifeState.Alive && !_spectatorState.IsSpectating);
             }
 
@@ -2978,6 +2978,22 @@ namespace ZSE.Game.Runtime
         }
 
 
+        private void HandleSpectatorEscapeInput()
+        {
+            if (AlphaBugReportController.IsAnyModalOpenOrCapturing || AlphaBugReportController.DidConsumeEscapeThisFrame)
+            {
+                return;
+            }
+
+            Keyboard kb = Keyboard.current;
+            if (kb == null || !kb.escapeKey.wasPressedThisFrame)
+            {
+                return;
+            }
+
+            SetOptionsModalOpen(!IsOptionsModalOpen);
+        }
+
         private void HandleInteractionInput()
         {
             if (AlphaBugReportController.IsAnyModalOpenOrCapturing || AlphaBugReportController.DidConsumeEscapeThisFrame)
@@ -3982,16 +3998,16 @@ namespace ZSE.Game.Runtime
             }
 
             bool canAct = hostState.CanMoveAndAct;
-            bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;
+            bool modalOpen = IsAnyRaidModalOpen || AlphaBugReportController.IsAnyModalOpenOrCapturing;
             if (_playerController != null)
             {
-                _playerController.enabled = canAct && !invOpen;
+                _playerController.enabled = canAct && !modalOpen;
                 // Issue #34: Drop first-person camera onto the ground when Host is Downed/Dead!
                 _playerController.ApplyLifeStateCameraPose(hostState.LifeState, Time.deltaTime);
             }
             if (_combatBridge != null)
             {
-                _combatBridge.enabled = canAct && !invOpen;
+                _combatBridge.enabled = canAct && !modalOpen;
                 _combatBridge.SetFirstPersonViewmodelsVisible(hostState.LifeState == PlayerLifeState.Alive && !_spectatorState.IsSpectating);
             }
         }
@@ -6379,20 +6395,15 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (_cachedNetAuth != null && _cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap) &&
-                !((PlayerLifeState)snap.LifeState).CanMoveAndAct())
-            {
-                if (_isHoldingRevive)
-                {
-                    StopLocalReviveHold();
-                }
-
-                return;
-            }
-
             if (AlphaBugReportController.IsAnyModalOpenOrCapturing || AlphaBugReportController.DidConsumeEscapeThisFrame)
             {
                 return;
+            }
+
+            bool clientCanAct = true;
+            if (_cachedNetAuth != null && _cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap))
+            {
+                clientCanAct = ((PlayerLifeState)snap.LifeState).CanMoveAndAct();
             }
 
             if (IsOptionsModalOpen)
@@ -6405,16 +6416,10 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
-            {
-                ToggleInventoryOverlay();
-                return;
-            }
-
             bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;
             if (invOpen)
             {
-                if (kb.escapeKey.wasPressedThisFrame)
+                if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
                 {
                     SetInventoryOverlayOpen(false);
                 }
@@ -6425,6 +6430,22 @@ namespace ZSE.Game.Runtime
             if (kb.escapeKey.wasPressedThisFrame)
             {
                 SetOptionsModalOpen(true);
+                return;
+            }
+
+            if (!clientCanAct)
+            {
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
+
+                return;
+            }
+
+            if (kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
+            {
+                ToggleInventoryOverlay();
                 return;
             }
 

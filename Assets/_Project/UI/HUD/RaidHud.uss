@@ -1521,11 +1521,10 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
    ============================================================================ */
 
 .squad-status-card {
-    position: absolute;
-    left: 20px;
-    top: 96px;
+    margin-top: 8px;
     min-width: 225px;
     padding: 8px 12px;
+    flex-shrink: 0;
 }
 
 .squad-status-list {

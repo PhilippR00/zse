@@ -288,6 +288,13 @@ namespace ZSE.Game.Runtime
         {
             _placementExplicitlySet = false;
             _isHoveringTriggerPill = false;
+            if (_isModalOpen && !_isSubmitting)
+            {
+                _isModalOpen = false;
+                _wasInRaidBeforeOpen = false;
+                _cursorWasLockedBeforeOpen = false;
+                Render();
+            }
             _isInRaidPlacement = ZseGameApp.Instance != null &&
                                  ZseGameApp.Instance.Session != null &&
                                  ZseGameApp.Instance.Session.Phase == GameLoopPhase.InRaid;
@@ -521,10 +528,14 @@ namespace ZSE.Game.Runtime
         private IEnumerator CaptureAndOpenRoutine()
         {
             EnsureServicesInitialized();
+            bool wasAlreadyOpen = _isModalOpen;
             _isCapturing = true;
-            _cursorWasLockedBeforeOpen = UnityEngine.Cursor.lockState == CursorLockMode.Locked;
-            RaidGameCoordinator activeRaid = FindAnyObjectByType<RaidGameCoordinator>();
-            _wasInRaidBeforeOpen = activeRaid != null && activeRaid.CurrentPhase == GameLoopPhase.InRaid;
+            if (!wasAlreadyOpen)
+            {
+                _cursorWasLockedBeforeOpen = UnityEngine.Cursor.lockState == CursorLockMode.Locked;
+                RaidGameCoordinator activeRaid = FindAnyObjectByType<RaidGameCoordinator>();
+                _wasInRaidBeforeOpen = activeRaid != null && activeRaid.CurrentPhase == GameLoopPhase.InRaid;
+            }
 
             // Hide our own overlay completely so neither the trigger pill nor modal appears in the screenshot!
             _isModalOpen = false;
@@ -680,8 +691,8 @@ namespace ZSE.Game.Runtime
             bool otherModalOpen = (raid.InventoryOverlay != null && raid.InventoryOverlay.IsOpen) || raid.IsOptionsModalOpen;
             if (!otherModalOpen && raid.PlayerController != null)
             {
-                UnityEngine.Cursor.lockState = CursorLockMode.Locked;
-                UnityEngine.Cursor.visible = false;
+                raid.PlayerController.NotifyEscapeConsumedThisFrame();
+                raid.PlayerController.SetInventoryOverlayOpen(false);
             }
         }
 

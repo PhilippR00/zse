@@ -3324,6 +3324,13 @@ namespace ZSE.Game.Runtime
             return !string.IsNullOrEmpty(path) ? Resources.Load<GameObject>(path) : null;
         }
 
+        private bool IsAnyUiModalBlockingCombat()
+        {
+            return (_cachedInventoryOverlay != null && _cachedInventoryOverlay.IsOpen) ||
+                   (_cachedPlayerController != null && _cachedPlayerController.IsInventoryOverlayOpen) ||
+                   AlphaBugReportController.IsAnyModalOpenOrCapturing;
+        }
+
         private void UpdateAimDownSights(float dt)
         {
             EnsureCameraAndUiReferences();
@@ -3335,7 +3342,7 @@ namespace ZSE.Game.Runtime
                           !_combatState.IsReloading &&
                           !ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive) &&
                           _weaponMotionState.CanFireOrAds &&
-                          (_cachedInventoryOverlay == null || !_cachedInventoryOverlay.IsOpen);
+                          !IsAnyUiModalBlockingCombat();
 
             bool wantsAds = false;
             if (canAds)
@@ -3473,7 +3480,7 @@ namespace ZSE.Game.Runtime
                                    _combatState.ActiveSlot == ActiveWeaponSlot.Firearm;
 
             bool wantsHoldBreath = false;
-            if (_isAdsActive && isFirearmActive && !ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive))
+            if (_isAdsActive && isFirearmActive && !ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive) && !IsAnyUiModalBlockingCombat())
             {
                 if (_breathHoldOverrideForTests.HasValue)
                 {

@@ -1108,6 +1108,11 @@ namespace ZSE.Game.Runtime
                 timerDisplay,
                 timerCritical);
 
+            if (_raidHud != null)
+            {
+                _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen || AlphaBugReportController.IsAnyModalOpenOrCapturing);
+            }
+
             if (_infection != null)
             {
                 _raidHud.SetInfectionBanner(

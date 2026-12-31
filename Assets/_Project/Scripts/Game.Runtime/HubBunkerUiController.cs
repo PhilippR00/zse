@@ -1467,6 +1467,7 @@ namespace ZSE.Game.Runtime
             _loadoutSlot2ModBtn = Root.Q<Button>("loadout-slot2-mod-btn");
             _loadoutFistsAutoBadge = Root.Q<Label>("loadout-fists-auto-badge");
             _itemTooltip = Root.Q("hub-item-tooltip");
+            _tooltipGeometryHooked = false;
             _ammoAvailSub = Root.Q<Label>("ammo-avail-sub");
             _ammoCountValue = Root.Q<Label>("ammo-count-value");
             _loadoutToCraftingButton = Root.Q<Button>("loadout-to-crafting-button");
@@ -1756,6 +1757,8 @@ namespace ZSE.Game.Runtime
             {
                 Root.RegisterCallback<PointerMoveEvent>(OnHubDragPointerMove);
                 Root.RegisterCallback<PointerUpEvent>(OnHubDragPointerUp);
+                Root.RegisterCallback<PointerCaptureOutEvent>(OnHubDragPointerCaptureOut);
+                Root.RegisterCallback<PointerCancelEvent>(OnHubDragPointerCancel);
                 Root.RegisterCallback<KeyDownEvent>(OnHubDragKeyDown);
             }
             if (_coopTransportSteamBtn != null) _coopTransportSteamBtn.clicked += HandleCoopSelectSteamTransport;
@@ -1895,6 +1898,8 @@ namespace ZSE.Game.Runtime
             {
                 Root.UnregisterCallback<PointerMoveEvent>(OnHubDragPointerMove);
                 Root.UnregisterCallback<PointerUpEvent>(OnHubDragPointerUp);
+                Root.UnregisterCallback<PointerCaptureOutEvent>(OnHubDragPointerCaptureOut);
+                Root.UnregisterCallback<PointerCancelEvent>(OnHubDragPointerCancel);
                 Root.UnregisterCallback<KeyDownEvent>(OnHubDragKeyDown);
             }
             CancelHubItemDrag();

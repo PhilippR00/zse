@@ -610,6 +610,7 @@ namespace ZSE.Game.Runtime
             }
             _spectatorCamera.CycleTargetRequested += HandleSpectatorCycleTargetRequested;
             _spectatorCamera.PointerOverInteractiveUiProbe = IsPointerOverInteractiveRaidHud;
+            _spectatorCamera.IsExternalModalOpenProbe = () => IsAnyRaidModalOpen;
 
             if (_inventoryOverlay != null)
             {
@@ -794,6 +795,10 @@ namespace ZSE.Game.Runtime
                 if (!_spectatorState.IsSpectating)
                 {
                     HandleInteractionInput();
+                }
+                else
+                {
+                    HandleSpectatorEscapeInput();
                 }
                 RefreshRaidHud();
             }

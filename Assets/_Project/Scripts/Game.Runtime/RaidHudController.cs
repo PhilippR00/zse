@@ -522,12 +522,16 @@ namespace ZSE.Game.Runtime
             if (_visible)
             {
                 Keyboard kb = Keyboard.current;
-                if (kb != null && kb.f1Key != null && kb.f1Key.wasPressedThisFrame)
+                bool hotkeysAllowed = kb != null &&
+                                      !_crosshairSuppressed &&
+                                      !AlphaBugReportController.IsAnyModalOpenOrCapturing &&
+                                      !IsTextInputFocused();
+                if (hotkeysAllowed && kb.f1Key != null && kb.f1Key.wasPressedThisFrame)
                 {
                     ToggleControlsHelp();
                 }
 
-                if (kb != null && kb.jKey != null && kb.jKey.wasPressedThisFrame && !_crosshairSuppressed && !IsTextInputFocused())
+                if (hotkeysAllowed && kb.jKey != null && kb.jKey.wasPressedThisFrame)
                 {
                     ToggleContractTracker();
                 }
@@ -1990,7 +1994,23 @@ namespace ZSE.Game.Runtime
         private bool IsTextInputFocused()
         {
             Focusable focused = Root != null && Root.focusController != null ? Root.focusController.focusedElement : null;
-            return focused is TextField;
+            if (focused is TextField || focused is TextInputBaseField<string>)
+            {
+                return true;
+            }
+
+            VisualElement ve = focused as VisualElement;
+            while (ve != null)
+            {
+                if (ve is TextField || ve is TextInputBaseField<string>)
+                {
+                    return true;
+                }
+
+                ve = ve.parent;
+            }
+
+            return false;
         }
 
         private void UpdateCompassExfilMarker(Label marker, float angleDeg, ref bool lastVisible)

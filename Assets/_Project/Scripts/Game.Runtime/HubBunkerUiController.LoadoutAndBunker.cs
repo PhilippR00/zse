@@ -1497,8 +1497,29 @@ namespace ZSE.Game.Runtime
         private void OnHubDragPointerMove(PointerMoveEvent evt)
         {
             if (!_isDraggingHubItem || evt == null || evt.pointerId != _hubDragPointerId) return;
+            if ((evt.pressedButtons & 1) == 0)
+            {
+                CancelHubItemDrag();
+                return;
+            }
             UpdateHubDragGhostPosition(evt.position);
             UpdateHubDropHoverVisual(evt.position);
+        }
+
+        private void OnHubDragPointerCaptureOut(PointerCaptureOutEvent evt)
+        {
+            if (_isDraggingHubItem)
+            {
+                CancelHubItemDrag();
+            }
+        }
+
+        private void OnHubDragPointerCancel(PointerCancelEvent evt)
+        {
+            if (_isDraggingHubItem)
+            {
+                CancelHubItemDrag();
+            }
         }
 
         private void OnHubDragKeyDown(KeyDownEvent evt)
