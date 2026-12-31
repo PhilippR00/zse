@@ -307,7 +307,6 @@ public static class WorldCompilerEditor
         // Central 2D-OBB placement registry (zero interpenetration, strict clearances & grass-free object footprints)
         var placementRegistry = new WorldPlacementRegistry();
         var modelBoundsCache = new Dictionary<string, Bounds>(StringComparer.OrdinalIgnoreCase);
-        var treeTrunkMetricsCache = new Dictionary<string, (float cx, float cz, float radius)>(StringComparer.OrdinalIgnoreCase);
 
         // 2. Build 16-bit Unity Terrain from terrain_heightmap.raw + terrain_splatmap.png
         Terrain terrain = BuildSectorTerrain(envRoot.transform, sectorDirRel, sectorId, world, terrainLayers, mats, isPipelineV4);
@@ -8475,6 +8474,7 @@ public static class WorldCompilerEditor
         bool isAltstadt = string.Equals(sectorId, "sector_02_altstadt", StringComparison.OrdinalIgnoreCase);
         int count = 0;
         int nextGroupId = 1;
+        var treeTrunkMetricsCache = new Dictionary<string, (float cx, float cz, float radius)>(StringComparer.OrdinalIgnoreCase);
 
         // Generic SectorFeatures (waterways, bridges, clarifierBasins) — spawned BEFORE trees, bushes, fences, vehicles & ground cover!
         if (sectorFeatures != null && sectorFeatures.HasAny)
