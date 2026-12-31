@@ -113,6 +113,7 @@ namespace ZSE.Game.Runtime
         private bool _isSprintingForBob;
         private bool _hasPendingClientWeaponSwitch;
         private ActiveWeaponSlot _pendingClientWeaponSlot;
+        private byte _pendingClientSlotIndex = 2;
         private float _pendingClientWeaponSwitchDeadline;
         private bool _hasPendingClientFireMode;
         private WeaponFireMode _pendingClientFireMode;
@@ -903,6 +904,7 @@ namespace ZSE.Game.Runtime
                     netAuth.RequestClientWeaponSwitchServerRpc(rpcSlot);
                     _hasPendingClientWeaponSwitch = true;
                     _pendingClientWeaponSlot = _combatState.ActiveSlot;
+                    _pendingClientSlotIndex = rpcSlot;
                     _pendingClientWeaponSwitchDeadline = Time.unscaledTime + 0.45f;
                     _clientBurstShotsRemaining = 0;
                     _clientAutoFireCooldown = 0f;
@@ -1146,6 +1148,22 @@ namespace ZSE.Game.Runtime
             return _pendingClientWeaponSlot;
         }
 
+        public byte ResolveEffectiveReplicatedSlotIndex(byte hostReplicatedSlotIndex)
+        {
+            if (!_hasPendingClientWeaponSwitch)
+            {
+                return hostReplicatedSlotIndex;
+            }
+
+            if (hostReplicatedSlotIndex == _pendingClientSlotIndex || Time.unscaledTime >= _pendingClientWeaponSwitchDeadline)
+            {
+                _hasPendingClientWeaponSwitch = false;
+                return hostReplicatedSlotIndex;
+            }
+
+            return _pendingClientSlotIndex;
+        }
+
         public WeaponFireMode ResolveEffectiveReplicatedFireMode(WeaponFireMode hostMode)
         {
             if (!_hasPendingClientFireMode)
@@ -1310,6 +1328,7 @@ namespace ZSE.Game.Runtime
                         // BUG-062: Protect optimistic client switch against stale 1-frame snapshot snap-back
                         _hasPendingClientWeaponSwitch = true;
                         _pendingClientWeaponSlot = slot;
+                        _pendingClientSlotIndex = slotIdx;
                         _pendingClientWeaponSwitchDeadline = Time.unscaledTime + 0.45f;
                         _clientBurstShotsRemaining = 0;
                         _clientAutoFireCooldown = 0f;
@@ -2026,6 +2045,21 @@ namespace ZSE.Game.Runtime
 
             int backpackTotal = loadout.BackpackGrid.GetCount(targetAmmo);
             _combatState.SyncAmmoFromBackpackCount(backpackTotal);
+        }
+
+        public void ReconcileAllSlotsAmmoWithBackpack(ActiveRaidLoadout loadout, string filterAmmoItemId = null)
+        {
+            if (loadout == null || _combatState == null)
+            {
+                return;
+            }
+
+            _combatState.ReconcileAllSlotsAmmoWithBackpack(loadout, filterAmmoItemId);
+        }
+
+        public void CancelActiveReload()
+        {
+            _combatState?.CancelActiveReload();
         }
 
         public GameObject GetMountedAttachmentObject(WeaponAttachmentFlags singleFlag)

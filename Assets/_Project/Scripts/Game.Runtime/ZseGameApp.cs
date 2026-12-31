@@ -1684,8 +1684,21 @@ namespace ZSE.Game.Runtime
         public void RequestQuitApplication()
         {
             InitializeIfNeeded();
+            // R4-03: Safety net — if still InRaid when quitting directly, finalize as DiedMia so Secure Container items return to Stash.
+            if (_session != null && _session.Phase == GameLoopPhase.InRaid && _session.CurrentRaid != null)
+            {
+                _session.CompleteDeath(RaidOutcome.DiedMia, 0.0, 0);
+            }
+
             SyncActiveProfileFromSessionAndSave("SPIELSTAND VOR BEENDEN GESPEICHERT");
-            _settingsStore?.Save(GameSettings);
+            try
+            {
+                _settingsStore?.Save(GameSettings);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[ZseGameApp] Failed to save game settings on quit: {ex.Message}");
+            }
             _coopSession?.StopCoopSession();
             Time.timeScale = 1f;
 
@@ -1827,9 +1840,17 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            _saveStore.SaveCatalog(_catalog);
-            string hhmm = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
-            LastSaveStatusMessage = string.Format(CultureInfo.InvariantCulture, "{0} · {1}", statusLabel, hhmm);
+            try
+            {
+                _saveStore.SaveCatalog(_catalog);
+                string hhmm = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+                LastSaveStatusMessage = string.Format(CultureInfo.InvariantCulture, "{0} · {1}", statusLabel, hhmm);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[ZseGameApp] Failed to persist profile catalog ({statusLabel}): {ex.Message}");
+                LastSaveStatusMessage = "SPEICHERFEHLER!";
+            }
         }
 
         private void NotifyStateChanged()

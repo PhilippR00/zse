@@ -2384,6 +2384,23 @@ namespace ZSE.Game.Runtime
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientInventoryCrossGridSplitServerRpc(
+            string itemId,
+            int splitAmount,
+            bool fromSecure,
+            bool targetInSecure,
+            RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (_coordinator == null || (NetworkManager != null && senderId == NetworkManager.LocalClientId))
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientInventorySplitOnHost(senderId, itemId, splitAmount, fromSecure, targetInSecure);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestClientSetFlashlightServerRpc(bool isOn, RpcParams rpcParams = default)
         {
             ulong senderId = rpcParams.Receive.SenderClientId;
@@ -3372,8 +3389,14 @@ namespace ZSE.Game.Runtime
                 ? _coordinator.SanitizeDropAttachments(trimmedId, (WeaponAttachmentFlags)attachmentFlags)
                 : WeaponAttachmentFlags.None;
 
-            // BUG-057 + Issue #110: Remove dropped item from Host authoritative Client loadout, prioritizing matching weapon mods!
+            // BUG-057 + Issue #110 + R1-03: Remote clients MUST be registered participants and actually own the dropped item.
+            bool isHostSender = NetworkManager != null && senderId == NetworkManager.LocalClientId;
             CoopRaidParticipantSystem pSys = _coordinator.ParticipantSystem;
+            if (!isHostSender && (pSys == null || !pSys.TryGetParticipant(senderId, out _)))
+            {
+                return;
+            }
+
             if (pSys != null && pSys.TryGetParticipant(senderId, out CoopRaidParticipantState pState))
             {
                 if (!pState.CanMoveAndAct || pState.Loadout == null)
@@ -3594,12 +3617,15 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            // A10-06: Downed/Dead/Extracted/Disconnected clients may not loot, disarm tripwires, or extract.
-            if (_coordinator != null && _coordinator.ParticipantSystem != null &&
-                _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) &&
-                (!pState.CanMoveAndAct || pState.IsDisconnected))
+            // A10-06 + R1-03: Remote clients MUST be registered, Alive, and connected to loot, drop, disarm tripwires, or extract.
+            if (_coordinator != null && _coordinator.ParticipantSystem != null)
             {
-                return false;
+                if (!_coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) ||
+                    !pState.CanMoveAndAct ||
+                    pState.IsDisconnected)
+                {
+                    return false;
+                }
             }
 
             float maxDistSq = MaxClientLootDistanceFromServerPoseMeters * MaxClientLootDistanceFromServerPoseMeters;
@@ -4008,9 +4034,7 @@ namespace ZSE.Game.Runtime
                 medkits = activeRaid.GetTotalCount(iCfg.MedkitItemId);
                 food = activeRaid.GetTotalCount(iCfg.FoodItemId);
                 water = activeRaid.GetTotalCount(iCfg.WaterItemId);
-                antidoteCountInSecure = activeRaid.SecureGrid != null
-                    ? activeRaid.SecureGrid.GetCount(iCfg.AntidoteItemId)
-                    : activeRaid.GetTotalCount(iCfg.AntidoteItemId);
+                antidoteCountInSecure = activeRaid.GetTotalCount(iCfg.AntidoteItemId);
             }
             else if (app != null && app.Session != null && app.Session.Profile != null && app.Session.Profile.HasPackedHubLoadoutItems)
             {
@@ -4025,9 +4049,7 @@ namespace ZSE.Game.Runtime
                 medkits = prof.GetTotalPackedLoadoutCount(iCfg.MedkitItemId);
                 food = prof.GetTotalPackedLoadoutCount(iCfg.FoodItemId);
                 water = prof.GetTotalPackedLoadoutCount(iCfg.WaterItemId);
-                antidoteCountInSecure = prof.LoadoutSecureGrid != null
-                    ? prof.LoadoutSecureGrid.GetCount(iCfg.AntidoteItemId)
-                    : prof.GetTotalPackedLoadoutCount(iCfg.AntidoteItemId);
+                antidoteCountInSecure = prof.GetTotalPackedLoadoutCount(iCfg.AntidoteItemId);
             }
 
             string displayName = app != null && app.ActiveProfile != null ? app.ActiveProfile.DisplayName : "Mitspieler";

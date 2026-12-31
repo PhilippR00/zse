@@ -271,6 +271,7 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            participant.SyncLegacySlotViews(coord?.WeaponCatalog);
             coord?.NotifyOutpostChestOpenedOnHost(BuildingId, rolledLoot.Count, IsNightRaid);
             feedbackMessage = RaiderOutpostChestLootPlanner.FormatLootSummaryDe(grantedLoot, overflowStacks, itemsCfg.GetDisplayName);
             LastOpenedLootSummary = feedbackMessage;

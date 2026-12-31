@@ -107,6 +107,8 @@ namespace ZSE.Game.Runtime
         private readonly List<ActiveClientItemUseMeta> _itemUseTickBuffer = new List<ActiveClientItemUseMeta>(4);
         private readonly List<string> _completedItemUseFeedbackBuffer = new List<string>(4);
         private readonly Dictionary<ulong, ClientSpreadBloomState> _clientSpreadBloomByClientId = new Dictionary<ulong, ClientSpreadBloomState>(4);
+        private readonly HashSet<ulong> _notifiedOutcomeClientIds = new HashSet<ulong>();
+        private readonly HashSet<ulong> _spectatorPresentClientIdsBuffer = new HashSet<ulong>();
         private readonly List<CoopSquadContractEventNetData> _pendingRemoteContractEvents = new List<CoopSquadContractEventNetData>(8);
         private PlayerProgressionModifiers _activeProgressionModifiers = PlayerProgressionModifiers.Identity;
         private RaidContractTracker _contractTracker;
@@ -220,11 +222,25 @@ namespace ZSE.Game.Runtime
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
                 if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
                 {
+                    if (_cachedNetAuth.ExtractionIsLoud.Value)
+                    {
+                        return true;
+                    }
+
                     if (_cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap) &&
                         snap.Extracting == 2)
                     {
                         return true;
                     }
+
+                    CoopParticipantSnapshotNetData s0 = _cachedNetAuth.ParticipantSnapshot0.Value;
+                    if (s0.Occupied && s0.Extracting == 2) return true;
+                    CoopParticipantSnapshotNetData s1 = _cachedNetAuth.ParticipantSnapshot1.Value;
+                    if (s1.Occupied && s1.Extracting == 2) return true;
+                    CoopParticipantSnapshotNetData s2 = _cachedNetAuth.ParticipantSnapshot2.Value;
+                    if (s2.Occupied && s2.Extracting == 2) return true;
+                    CoopParticipantSnapshotNetData s3 = _cachedNetAuth.ParticipantSnapshot3.Value;
+                    if (s3.Occupied && s3.Extracting == 2) return true;
                 }
 
                 return false;
