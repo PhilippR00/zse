@@ -1884,7 +1884,7 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                if (_managedUnityTransport != null && (nm == null || nm.ShutdownInProgress))
+                if (_managedUnityTransport != null && nm == null)
                 {
                     _managedUnityTransport.Shutdown();
                 }

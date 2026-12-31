@@ -10084,8 +10084,8 @@ namespace ZSE.Tests.EditMode
 
                             float cx = ox + (x + 0.5f) * cs;
                             float cz = oz + (z + 0.5f) * cs;
-                            Vector3 vMin = new Vector3(cx - cs * 0.5f + 0.28f, fy - 0.35f, cz - cs * 0.5f + 0.28f);
-                            Vector3 vMax = new Vector3(cx + cs * 0.5f - 0.28f, fy + 0.55f, cz + cs * 0.5f - 0.28f);
+                            Vector3 vMin = new Vector3(cx - cs * 0.5f + 0.45f, fy - 0.35f, cz - cs * 0.5f + 0.45f);
+                            Vector3 vMax = new Vector3(cx + cs * 0.5f - 0.45f, fy + 0.55f, cz + cs * 0.5f - 0.45f);
 
                             for (int ti = 0; ti < allSlabCheckTris.Count; ti++)
                             {
