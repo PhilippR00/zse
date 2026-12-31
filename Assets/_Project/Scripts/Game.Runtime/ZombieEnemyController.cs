@@ -686,7 +686,7 @@ namespace ZSE.Game.Runtime
                 ? _playerCombat.CombatState.ElapsedTimeSeconds
                 : 0.0;
             double simClock = _coordinator != null
-                ? Math.Max(_coordinator.CurrentRaidElapsedSeconds, combatClock)
+                ? System.Math.Max(_coordinator.CurrentRaidElapsedSeconds, combatClock)
                 : combatClock;
 
             EnemyTickDecision decision = _state.TickMultiTarget(
