@@ -1,8 +1,8 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
-using Unity.AI.Navigation;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
@@ -44,16 +44,25 @@ namespace ZSE.Tests.EditMode
             Assert.That(waterMr, Is.Not.Null);
             float waterY = waterMr.bounds.center.y;
 
-            NavMeshModifierVolume[] navVols = waterGo.GetComponentsInChildren<NavMeshModifierVolume>(includeInactive: false);
+            Type nmvType = Type.GetType("Unity.AI.Navigation.NavMeshModifierVolume, Unity.AI.Navigation");
+            Assert.That(nmvType, Is.Not.Null, "Could not locate Unity.AI.Navigation.NavMeshModifierVolume.");
+            PropertyInfo areaProp = nmvType.GetProperty("area", BindingFlags.Public | BindingFlags.Instance);
+            PropertyInfo sizeProp = nmvType.GetProperty("size", BindingFlags.Public | BindingFlags.Instance);
+            Assert.That(areaProp, Is.Not.Null);
+            Assert.That(sizeProp, Is.Not.Null);
+
+            Component[] navVols = waterGo.GetComponentsInChildren(nmvType, includeInactive: false);
             int notWalkableArea = NavMesh.GetAreaFromName("Not Walkable");
             Assert.That(navVols.Length, Is.GreaterThanOrEqualTo(10),
                 "R2-01 / #215: Waterway must have chunked NavMeshModifierVolumes covering the full river channel.");
 
             for (int i = 0; i < navVols.Length; i++)
             {
-                Assert.That(navVols[i].area, Is.EqualTo(notWalkableArea),
+                int areaVal = (int)areaProp.GetValue(navVols[i]);
+                Vector3 sizeVal = (Vector3)sizeProp.GetValue(navVols[i]);
+                Assert.That(areaVal, Is.EqualTo(notWalkableArea),
                     $"Waterway NavMeshModifierVolume '{navVols[i].name}' must use area 'Not Walkable'.");
-                Assert.That(navVols[i].size.y, Is.GreaterThanOrEqualTo(4.0f),
+                Assert.That(sizeVal.y, Is.GreaterThanOrEqualTo(4.0f),
                     $"Waterway NavMeshModifierVolume '{navVols[i].name}' must span deeply from riverbed through water surface.");
             }
 
