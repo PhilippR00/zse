@@ -820,6 +820,7 @@ namespace ZSE.Core.Simulation
 
         private static void ApplyProfileToMember(CoopLobbyMember member, CoopJoinRequest request)
         {
+            bool wasInfectedInHub = member.IsInfectedInHub;
             member.DisplayName = request.DisplayName;
             member.PlayerLevel = request.PlayerLevel;
             member.Xp = request.Xp;
@@ -830,6 +831,11 @@ namespace ZSE.Core.Simulation
             if (member.IsInfectedInHub)
             {
                 member.IsReady = false;
+            }
+            else if (member.IsHost && wasInfectedInHub)
+            {
+                // MS1-10: Host is auto-ready in Hub once Medbay treatment clears hub infection.
+                member.IsReady = true;
             }
         }
     }

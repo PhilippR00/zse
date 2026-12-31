@@ -1902,6 +1902,11 @@ namespace ZSE.Game.Runtime
                 Root.UnregisterCallback<PointerCancelEvent>(OnHubDragPointerCancel);
                 Root.UnregisterCallback<KeyDownEvent>(OnHubDragKeyDown);
             }
+            if (_itemTooltip != null && _tooltipGeometryHooked)
+            {
+                _itemTooltip.UnregisterCallback<GeometryChangedEvent>(HandleTooltipGeometryChanged);
+                _tooltipGeometryHooked = false;
+            }
             CancelHubItemDrag();
             if (_coopTransportSteamBtn != null) _coopTransportSteamBtn.clicked -= HandleCoopSelectSteamTransport;
             if (_coopTransportLanBtn != null) _coopTransportLanBtn.clicked -= HandleCoopSelectLanTransport;

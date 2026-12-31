@@ -928,9 +928,13 @@ namespace ZSE.Core.Simulation
                 displacedEntityId = worst.EntityId;
             }
 
-            float duration = SimMath.IsFinite(estimatedDurationSec) && estimatedDurationSec > 0f
+            float baseDuration = SimMath.IsFinite(estimatedDurationSec) && estimatedDurationSec > 0f
                 ? estimatedDurationSec
                 : DefaultVocalDurationSec;
+            float pitch = GetArchetypeBasePitch(entityId, archetype);
+            // MS2-07: Account for lower archetype pitch (e.g. Bruiser 0.72x plays 1.39x longer in ZseSpatialAudioPool)
+            // so the director never recycles an active Bruiser/Crawler vocal slot prematurely under horde load.
+            float effectiveDuration = pitch < 1.0f ? baseDuration / Math.Max(0.25f, pitch) : baseDuration;
 
             _vocalSlots[chosenSlot] = new ActiveVocalSlot
             {
@@ -939,7 +943,7 @@ namespace ZSE.Core.Simulation
                 Priority = priority,
                 DistanceMeters = distanceMeters,
                 StartedAtSec = nowSec,
-                ExpiresAtSec = nowSec + duration
+                ExpiresAtSec = nowSec + effectiveDuration
             };
 
             if (!displacedPrevious)
@@ -965,7 +969,6 @@ namespace ZSE.Core.Simulation
             }
 
             int variantIndex = PickNextVariant(MakeVocalStreamKey(archetype, kind), variantCount);
-            float pitch = GetArchetypeBasePitch(entityId, archetype);
 
             return new VocalPlayDecision(
                 allowed: true,
@@ -976,7 +979,7 @@ namespace ZSE.Core.Simulation
                 gain: 1.0f,
                 maxDistance: maxDistance,
                 priority: priority,
-                estimatedDurationSec: duration,
+                estimatedDurationSec: effectiveDuration,
                 displacedEntityId: displacedEntityId,
                 rejectReason: string.Empty);
         }

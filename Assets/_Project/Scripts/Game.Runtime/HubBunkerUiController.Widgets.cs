@@ -503,10 +503,18 @@ namespace ZSE.Game.Runtime
 
         private void HandleTooltipGeometryChanged(GeometryChangedEvent evt)
         {
-            if (_itemTooltip != null && !_itemTooltip.ClassListContains("hidden"))
+            if (_itemTooltip == null || _itemTooltip.ClassListContains("hidden"))
             {
-                PositionItemTooltip(_lastTooltipPointerPos);
+                return;
             }
+
+            if (Mathf.Abs(evt.newRect.width - evt.oldRect.width) <= 0.5f &&
+                Mathf.Abs(evt.newRect.height - evt.oldRect.height) <= 0.5f)
+            {
+                return;
+            }
+
+            PositionItemTooltip(_lastTooltipPointerPos);
         }
 
         private void PositionItemTooltip(Vector2 pointerPanelPos)

@@ -1083,32 +1083,9 @@ namespace ZSE.Core.Simulation
                     trader.TraderId, itemDef.Id, 0, 0, repBefore, repBefore, "Konnte Gegenstand nicht aus Stash entfernen.");
             }
 
-            // Issue #1 & #18 & R3-04/R4-06: Clear any equipped slot whose sold weapon left stash WITHOUT double-refunding,
-            // then deterministically return every mounted attachment from every sold weapon instance to Stash.
-            bool s1Match = string.Equals(profile.SelectedSlot1WeaponId, itemDef.Id, StringComparison.Ordinal);
-            bool s2Match = string.Equals(profile.SelectedSlot2WeaponId, itemDef.Id, StringComparison.Ordinal);
-            int remainingInStash = profile.Stash.GetCount(itemDef.Id);
-            if (s1Match && s2Match)
-            {
-                if (remainingInStash <= 0)
-                {
-                    profile.ClearSelectedWeaponInSlot(0);
-                    profile.ClearSelectedWeaponInSlot(1);
-                }
-                else if (remainingInStash < 2)
-                {
-                    profile.ClearSelectedWeaponInSlot(1);
-                }
-            }
-            else if (s1Match && remainingInStash <= 0)
-            {
-                profile.ClearSelectedWeaponInSlot(0);
-            }
-            else if (s2Match && remainingInStash <= 0)
-            {
-                profile.ClearSelectedWeaponInSlot(1);
-            }
-
+            // Issue #1 & #18 & R3-04/R4-06 & CR-03: Clear any equipped slot whose sold weapon instance left stash
+            // WITHOUT double-refunding, then deterministically return every mounted attachment from every sold weapon instance to Stash.
+            bool anySoldSlotCleared = profile.ClearDepletedEquippedSlotsWithoutRefundingMods(itemDef.Id);
             WeaponReconcileResult weaponReconcile = profile.ReconcileEquippedWeaponsWithStash(weaponCatalog);
             int extraReturnedMods = 0;
             if (soldPerUnitMods.Count > 0)
@@ -1146,7 +1123,7 @@ namespace ZSE.Core.Simulation
                     itemDef.DisplayName,
                     totalPayout);
 
-            if (weaponReconcile.AnyCleared)
+            if (anySoldSlotCleared || weaponReconcile.AnyCleared)
             {
                 msg += totalReturnedMods > 0
                     ? string.Format(

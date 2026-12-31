@@ -1081,13 +1081,27 @@ namespace ZSE.Core.Simulation
                 }
 
                 bool added;
+                int addedUnmodded = 0;
+                int addedModdedCount = 0;
                 if (removedMods.Count > 0)
                 {
                     int unmoddedCount = Math.Max(0, quantity - removedMods.Count);
                     added = unmoddedCount <= 0 || dest.TryAutoAdd(def.Id, unmoddedCount, _config);
+                    if (added)
+                    {
+                        addedUnmodded = unmoddedCount;
+                    }
+
                     for (int i = 0; added && i < removedMods.Count; i++)
                     {
-                        added = dest.TryAutoAdd(def.Id, 1, _config, removedMods[i]);
+                        if (dest.TryAutoAdd(def.Id, 1, _config, removedMods[i]))
+                        {
+                            addedModdedCount++;
+                        }
+                        else
+                        {
+                            added = false;
+                        }
                     }
                 }
                 else
@@ -1097,6 +1111,16 @@ namespace ZSE.Core.Simulation
 
                 if (!added)
                 {
+                    // Roll back any partial additions to dest before restoring Stash so nothing is ever duplicated.
+                    if (addedUnmodded > 0)
+                    {
+                        dest.TryRemoveByItemId(def.Id, addedUnmodded);
+                    }
+                    for (int i = 0; i < addedModdedCount; i++)
+                    {
+                        dest.TryRemoveByItemId(def.Id, 1);
+                    }
+
                     if (removedMods.Count > 0)
                     {
                         int unmoddedCount = Math.Max(0, quantity - removedMods.Count);
@@ -1147,15 +1171,64 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            if (!TryRemoveFromStash(def.Id, quantity, out WeaponAttachmentFlags autoBoundAtt))
+            var autoRemovedMods = new List<WeaponAttachmentFlags>();
+            if (!TryRemoveFromStash(def.Id, quantity, out WeaponAttachmentFlags autoBoundAtt, autoRemovedMods))
             {
                 return false;
             }
 
-            WeaponAttachmentFlags autoPlacedAtt = quantity == 1 ? autoBoundAtt : WeaponAttachmentFlags.None;
-            if (!dest.TryAutoAdd(def.Id, quantity, _config, autoPlacedAtt))
+            bool autoAdded;
+            int autoAddedUnmodded = 0;
+            int autoAddedModded = 0;
+            if (autoRemovedMods.Count > 0)
             {
-                AddToStash(def.Id, quantity, autoPlacedAtt);
+                int unmoddedCount = Math.Max(0, quantity - autoRemovedMods.Count);
+                autoAdded = unmoddedCount <= 0 || dest.TryAutoAdd(def.Id, unmoddedCount, _config);
+                if (autoAdded)
+                {
+                    autoAddedUnmodded = unmoddedCount;
+                }
+
+                for (int i = 0; autoAdded && i < autoRemovedMods.Count; i++)
+                {
+                    if (dest.TryAutoAdd(def.Id, 1, _config, autoRemovedMods[i]))
+                    {
+                        autoAddedModded++;
+                    }
+                    else
+                    {
+                        autoAdded = false;
+                    }
+                }
+            }
+            else
+            {
+                WeaponAttachmentFlags autoPlacedAtt = quantity == 1 ? autoBoundAtt : WeaponAttachmentFlags.None;
+                autoAdded = dest.TryAutoAdd(def.Id, quantity, _config, autoPlacedAtt);
+            }
+
+            if (!autoAdded)
+            {
+                if (autoAddedUnmodded > 0)
+                {
+                    dest.TryRemoveByItemId(def.Id, autoAddedUnmodded);
+                }
+                for (int i = 0; i < autoAddedModded; i++)
+                {
+                    dest.TryRemoveByItemId(def.Id, 1);
+                }
+
+                if (autoRemovedMods.Count > 0)
+                {
+                    int unmoddedCount = Math.Max(0, quantity - autoRemovedMods.Count);
+                    if (unmoddedCount > 0) AddToStash(def.Id, unmoddedCount);
+                    for (int i = 0; i < autoRemovedMods.Count; i++) AddToStash(def.Id, 1, autoRemovedMods[i]);
+                }
+                else
+                {
+                    AddToStash(def.Id, quantity, quantity == 1 ? autoBoundAtt : WeaponAttachmentFlags.None);
+                }
+
                 return false;
             }
 
@@ -1163,11 +1236,11 @@ namespace ZSE.Core.Simulation
             return true;
         }
 
-        private void ClearDepletedEquippedSlotsWithoutRefundingMods(string itemId)
+        internal bool ClearDepletedEquippedSlotsWithoutRefundingMods(string itemId)
         {
             if (string.IsNullOrWhiteSpace(itemId))
             {
-                return;
+                return false;
             }
 
             string normalized = itemId.Trim();
@@ -1175,9 +1248,10 @@ namespace ZSE.Core.Simulation
             bool s2Match = string.Equals(SelectedSlot2WeaponId, normalized, StringComparison.Ordinal);
             if (!s1Match && !s2Match)
             {
-                return;
+                return false;
             }
 
+            bool clearedAny = false;
             int remaining = Stash.GetCount(normalized);
             if (s1Match && s2Match)
             {
@@ -1185,6 +1259,7 @@ namespace ZSE.Core.Simulation
                 {
                     ClearSelectedWeaponInSlot(0);
                     ClearSelectedWeaponInSlot(1);
+                    clearedAny = true;
                 }
                 else if (remaining < 2)
                 {
@@ -1192,24 +1267,26 @@ namespace ZSE.Core.Simulation
                                      FindExactWeaponPlacement(SelectedSlot1WeaponId, _selectedSlot1InstanceId) == null;
                     if (s1Missing)
                     {
-                        ClearSelectedWeaponInSlot(0);
+                        // Keep primary Slot 1 populated by promoting the surviving identical instance from Slot 2.
+                        _selectedSlot1InstanceId = _selectedSlot2InstanceId;
                     }
-                    else
-                    {
-                        ClearSelectedWeaponInSlot(1);
-                    }
+                    ClearSelectedWeaponInSlot(1);
+                    clearedAny = true;
                 }
             }
             else if (s1Match && remaining <= 0)
             {
                 ClearSelectedWeaponInSlot(0);
+                clearedAny = true;
             }
             else if (s2Match && remaining <= 0)
             {
                 ClearSelectedWeaponInSlot(1);
+                clearedAny = true;
             }
 
             SyncWeaponSlotInstanceIds();
+            return clearedAny;
         }
 
         /// <summary>

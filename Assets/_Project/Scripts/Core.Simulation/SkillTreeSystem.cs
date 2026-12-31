@@ -667,7 +667,16 @@ namespace ZSE.Core.Simulation
             return list;
         }
 
-        public static CrewAndSkillsConfig FromData(CrewAndSkillsConfigData data) => new CrewAndSkillsConfig(data);
+        public static CrewAndSkillsConfig FromData(CrewAndSkillsConfigData data)
+        {
+            var cfg = new CrewAndSkillsConfig(data);
+            if (cfg.Skills.Count == 0 || cfg.Crew.Roles.Count == 0)
+            {
+                throw new ArgumentException("CrewAndSkillsConfigData must define at least one skill and one crew role.");
+            }
+
+            return cfg;
+        }
 
         public static CrewAndSkillsConfig Default()
         {

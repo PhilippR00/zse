@@ -1887,7 +1887,7 @@ namespace ZSE.Game.Runtime
                 settleElapsed,
                 DeadCorpseFallDuration,
                 _ikFootHitsBuffer);
-            if (settleElapsed >= DeadCorpseFallDuration + 0.15f)
+            if (!HasActiveAnimator || settleElapsed >= DeadCorpseFallDuration + 0.15f)
             {
                 _isDeadCorpseSettling = false;
             }

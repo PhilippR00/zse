@@ -1034,7 +1034,7 @@ namespace ZSE.Game.Runtime
             if (_raidHud != null)
             {
                 _raidHud.SetHudVisible(inRaid);
-                _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen);
+                _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen || AlphaBugReportController.IsAnyModalOpenOrCapturing);
                 if (ZseGameApp.Instance != null)
                 {
                     SyncHudPreferencesFromSettings(ZseGameApp.Instance.GameSettings);
@@ -1566,7 +1566,7 @@ namespace ZSE.Game.Runtime
                 PushContractTrackerToHudIfDirty();
             }
             _raidHud.SetHudVisible(showHud);
-            _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen);
+            _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen || AlphaBugReportController.IsAnyModalOpenOrCapturing);
             float clientAdsBlend = showHud && !_spectatorState.IsSpectating && _combatBridge != null && _combatBridge.enabled ? _combatBridge.AdsBlend01 : 0f;
             bool clientFirearmActive = _combatBridge != null && _combatBridge.CombatState != null && _combatBridge.CombatState.ActiveSlot == ActiveWeaponSlot.Firearm;
             _raidHud.SetAdsCrosshairBlend(clientAdsBlend);

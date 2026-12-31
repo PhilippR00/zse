@@ -323,6 +323,11 @@ namespace ZSE.Core.Simulation
                 }
             }
 
+            if (stations.Count == 0 || recipes.Count == 0)
+            {
+                throw new ArgumentException("BunkerAndCraftingConfigData must define at least one station and one recipe.");
+            }
+
             return new BunkerAndCraftingConfig(
                 data.xpPerPlayerLevel > 0 ? data.xpPerPlayerLevel : 650,
                 data.medbayLevel1TreatmentCostCredits,

@@ -8,7 +8,7 @@
         <!-- TOP BAR: Sector+Timer (Left), Compass+Alerts (Center), Status-Cluster+Optional Help (Right) -->
         <ui:VisualElement class="top-row" picking-mode="Ignore">
             <ui:VisualElement class="top-left-group" picking-mode="Ignore">
-                <ui:VisualElement class="top-left-col" picking-mode="Ignore">
+                <ui:VisualElement name="top-left-col" class="top-left-col" picking-mode="Ignore">
                     <ui:VisualElement name="raid-timer-card" class="hud-card compact-card" picking-mode="Ignore">
                         <ui:Label name="raid-sector-label" text="" class="hud-sector-label hidden" />
                         <ui:VisualElement class="timer-header-row" picking-mode="Ignore">
