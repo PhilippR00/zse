@@ -2201,7 +2201,7 @@ namespace ZSE.Game.Runtime
 
         public bool RequestRotateRaidItem(bool inSecureContainer, string instanceId)
         {
-            if (_session == null || _session.Phase != GameLoopPhase.InRaid)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || IsLocalPlayerDownedOrDead() || IsLocalItemUseActive)
             {
                 return false;
             }

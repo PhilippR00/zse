@@ -754,6 +754,9 @@ namespace ZSE.Game.Runtime
                 isNightRaidOverride);
         }
 
+        private string _lastAuthClientAmmoCaliber = string.Empty;
+        private int _lastAuthClientAmmoTotal = -1;
+
         public void ApplyAuthoritativeClientRaidOutcomeDetailed(
             bool extracted,
             bool isInfected,
@@ -765,11 +768,19 @@ namespace ZSE.Game.Runtime
             bool isNightRaid,
             byte outcomeOverride = 255)
         {
-            RaidOutcome deathOutcome = outcomeOverride <= (byte)RaidOutcome.DiedZombified
-                ? (RaidOutcome)outcomeOverride
-                : (extracted
-                    ? (isInfected ? RaidOutcome.ExtractedInfected : RaidOutcome.Extracted)
-                    : RaidOutcome.Died);
+            RaidOutcome deathOutcome;
+            if (extracted)
+            {
+                deathOutcome = isInfected ? RaidOutcome.ExtractedInfected : RaidOutcome.Extracted;
+            }
+            else if (outcomeOverride >= (byte)RaidOutcome.Died && outcomeOverride <= (byte)RaidOutcome.DiedMia)
+            {
+                deathOutcome = (RaidOutcome)outcomeOverride;
+            }
+            else
+            {
+                deathOutcome = RaidOutcome.Died;
+            }
             ApplyAuthoritativeClientRaidOutcomeCore(
                 extracted,
                 isInfected,
@@ -1642,16 +1653,34 @@ namespace ZSE.Game.Runtime
                         _combatBridge.SyncWeaponVisuals();
                     }
 
-                    // MS1-02: Mirror fired/reloaded ammo into local CurrentRaid.BackpackGrid live so switching
-                    // to Melee/Unarmed/other caliber before extraction never dupes spent ammo and weight stays accurate.
+                    // MS1-02 (race-safe): Only mirror authoritative spent shots into local BackpackGrid when
+                    // the Host confirmed our current slot (effectiveSlotIdx == rawSlotIdx) and Host total ammo
+                    // strictly decreased vs both the prior authoritative snapshot AND current local count.
+                    // This prevents 1-RTT ammo duplication on Drop/Transfer, loot deletion on pickup, and
+                    // cross-caliber corruption during optimistic dual-slot switches.
                     if (_session != null && _session.CurrentRaid != null &&
+                        effectiveSlotIdx == rawSlotIdx &&
                         _combatBridge.CombatState.ActiveSlot == ActiveWeaponSlot.Firearm &&
                         !string.IsNullOrWhiteSpace(_combatBridge.CombatState.ActiveAmmoItemId))
                     {
                         string activeAmmoId = _combatBridge.CombatState.ActiveAmmoItemId;
-                        _session.CurrentRaid.SyncAmmoCount(
-                            activeAmmoId,
-                            _combatBridge.CombatState.GetTotalAmmoForCaliber(activeAmmoId));
+                        int hostTotal = _combatBridge.CombatState.GetTotalAmmoForCaliber(activeAmmoId);
+                        int localCount = _session.CurrentRaid.BackpackGrid.GetCount(activeAmmoId);
+                        if (string.Equals(_lastAuthClientAmmoCaliber, activeAmmoId, StringComparison.Ordinal) &&
+                            _lastAuthClientAmmoTotal >= 0 &&
+                            hostTotal < _lastAuthClientAmmoTotal &&
+                            hostTotal < localCount)
+                        {
+                            _session.CurrentRaid.SyncAmmoCount(activeAmmoId, hostTotal);
+                        }
+
+                        _lastAuthClientAmmoCaliber = activeAmmoId;
+                        _lastAuthClientAmmoTotal = hostTotal;
+                    }
+                    else if (effectiveSlotIdx != rawSlotIdx)
+                    {
+                        _lastAuthClientAmmoCaliber = string.Empty;
+                        _lastAuthClientAmmoTotal = -1;
                     }
                 }
 

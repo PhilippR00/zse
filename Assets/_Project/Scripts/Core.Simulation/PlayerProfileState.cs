@@ -1081,27 +1081,20 @@ namespace ZSE.Core.Simulation
                 }
 
                 bool added;
-                int addedUnmodded = 0;
-                int addedModdedCount = 0;
+                HashSet<string> preExistingIds = null;
                 if (removedMods.Count > 0)
                 {
-                    int unmoddedCount = Math.Max(0, quantity - removedMods.Count);
-                    added = unmoddedCount <= 0 || dest.TryAutoAdd(def.Id, unmoddedCount, _config);
-                    if (added)
+                    preExistingIds = new HashSet<string>(StringComparer.Ordinal);
+                    for (int p = 0; p < dest.Placements.Count; p++)
                     {
-                        addedUnmodded = unmoddedCount;
+                        preExistingIds.Add(dest.Placements[p].InstanceId);
                     }
 
+                    int unmoddedCount = Math.Max(0, quantity - removedMods.Count);
+                    added = unmoddedCount <= 0 || dest.TryAutoAdd(def.Id, unmoddedCount, _config);
                     for (int i = 0; added && i < removedMods.Count; i++)
                     {
-                        if (dest.TryAutoAdd(def.Id, 1, _config, removedMods[i]))
-                        {
-                            addedModdedCount++;
-                        }
-                        else
-                        {
-                            added = false;
-                        }
+                        added = dest.TryAutoAdd(def.Id, 1, _config, removedMods[i]);
                     }
                 }
                 else
@@ -1111,14 +1104,17 @@ namespace ZSE.Core.Simulation
 
                 if (!added)
                 {
-                    // Roll back any partial additions to dest before restoring Stash so nothing is ever duplicated.
-                    if (addedUnmodded > 0)
+                    // Roll back ONLY placements newly added in this call so pre-existing modded items in dest are never touched.
+                    if (preExistingIds != null)
                     {
-                        dest.TryRemoveByItemId(def.Id, addedUnmodded);
-                    }
-                    for (int i = 0; i < addedModdedCount; i++)
-                    {
-                        dest.TryRemoveByItemId(def.Id, 1);
+                        for (int p = dest.Placements.Count - 1; p >= 0; p--)
+                        {
+                            if (!preExistingIds.Contains(dest.Placements[p].InstanceId))
+                            {
+                                GridItemPlacement addedPl = dest.Placements[p];
+                                dest.TryRemoveInstance(addedPl.InstanceId, addedPl.Quantity, out _);
+                            }
+                        }
                     }
 
                     if (removedMods.Count > 0)
@@ -1178,27 +1174,20 @@ namespace ZSE.Core.Simulation
             }
 
             bool autoAdded;
-            int autoAddedUnmodded = 0;
-            int autoAddedModded = 0;
+            HashSet<string> autoPreExistingIds = null;
             if (autoRemovedMods.Count > 0)
             {
-                int unmoddedCount = Math.Max(0, quantity - autoRemovedMods.Count);
-                autoAdded = unmoddedCount <= 0 || dest.TryAutoAdd(def.Id, unmoddedCount, _config);
-                if (autoAdded)
+                autoPreExistingIds = new HashSet<string>(StringComparer.Ordinal);
+                for (int p = 0; p < dest.Placements.Count; p++)
                 {
-                    autoAddedUnmodded = unmoddedCount;
+                    autoPreExistingIds.Add(dest.Placements[p].InstanceId);
                 }
 
+                int unmoddedCount = Math.Max(0, quantity - autoRemovedMods.Count);
+                autoAdded = unmoddedCount <= 0 || dest.TryAutoAdd(def.Id, unmoddedCount, _config);
                 for (int i = 0; autoAdded && i < autoRemovedMods.Count; i++)
                 {
-                    if (dest.TryAutoAdd(def.Id, 1, _config, autoRemovedMods[i]))
-                    {
-                        autoAddedModded++;
-                    }
-                    else
-                    {
-                        autoAdded = false;
-                    }
+                    autoAdded = dest.TryAutoAdd(def.Id, 1, _config, autoRemovedMods[i]);
                 }
             }
             else
@@ -1209,13 +1198,16 @@ namespace ZSE.Core.Simulation
 
             if (!autoAdded)
             {
-                if (autoAddedUnmodded > 0)
+                if (autoPreExistingIds != null)
                 {
-                    dest.TryRemoveByItemId(def.Id, autoAddedUnmodded);
-                }
-                for (int i = 0; i < autoAddedModded; i++)
-                {
-                    dest.TryRemoveByItemId(def.Id, 1);
+                    for (int p = dest.Placements.Count - 1; p >= 0; p--)
+                    {
+                        if (!autoPreExistingIds.Contains(dest.Placements[p].InstanceId))
+                        {
+                            GridItemPlacement addedPl = dest.Placements[p];
+                            dest.TryRemoveInstance(addedPl.InstanceId, addedPl.Quantity, out _);
+                        }
+                    }
                 }
 
                 if (autoRemovedMods.Count > 0)

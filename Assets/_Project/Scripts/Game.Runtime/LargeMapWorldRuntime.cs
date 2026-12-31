@@ -2894,12 +2894,12 @@ namespace ZSE.Game.Runtime
             float actSq = ExfilActivateRadiusMeters * ExfilActivateRadiusMeters;
             float deactSq = ExfilDeactivateRadiusMeters * ExfilDeactivateRadiusMeters;
 
-            // Pass 1: dematerialize distant exfil guard belts first so their slots under HardActiveZombieCap
-            // are immediately available before materializing newly approached exfil zones.
+            // Pass 1: dematerialize distant exfil guard belts (including partially materialized belts) first so their
+            // slots under HardActiveZombieCap are immediately available before materializing newly approached exfil zones.
             for (int i = 0; i < _exfilGroups.Count; i++)
             {
                 ExfilGuardGroupState group = _exfilGroups[i];
-                if (group.IsMaterialized && ComputeNearestSquadDistanceSqXZ(group.Center) > deactSq)
+                if ((group.IsMaterialized || group.ActiveZombies.Count > 0) && ComputeNearestSquadDistanceSqXZ(group.Center) > deactSq)
                 {
                     DematerializeExfilGroup(group, coordinator);
                 }
