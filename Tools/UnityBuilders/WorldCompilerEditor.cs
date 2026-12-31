@@ -23601,6 +23601,7 @@ public static class WorldCompilerEditor
         }
 
         // 5) Staircases scaled exactly to runMeters & fh, plus exact ramp colliders
+        var poiStairSweeps = new List<(Vector3 startLocal, Vector3 endLocal)>();
         if (data.TryGetValue("stairs", out object stairsObj) && stairsObj is List<object> stairsList)
         {
             foreach (object s in stairsList)
@@ -23638,6 +23639,7 @@ public static class WorldCompilerEditor
 
                 float runMeters = runCells.Count * cs;
                 Quaternion stairRot = Quaternion.Euler(0f, stairYaw, 0f);
+                poiStairSweeps.Add((stairOrigin, stairOrigin + stairRot * new Vector3(runMeters, fh, 0f)));
                 GameObject stairVis = SpawnModule($"{ModRoot}/Mod_Stair_Flight_6m.fbx", $"Stair_{Str(st["id"])}", structureRoot.transform, stairOrigin, stairRot, mats, addCollider: false);
                 stairVis.transform.localScale = new Vector3(runMeters / 6.0f, fh / 3.5f, 1.0f);
                 RematerializeStairRenderers(stairVis, stairMat, metalDarkMat);
@@ -23964,10 +23966,10 @@ public static class WorldCompilerEditor
 
         PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, mergedBlockedBounds, doorClearancesPerFloor, isPipelineV4);
         // Attach deferred solid opaque PoiDoor_* leaf MeshColliders AFTER interior prop placement (100% invariant VisualSize)
-        // and strip colliders on leaves that intersect any doorway traversal capsule (wide 2-cell portals / Skybridge).
+        // and strip colliders on leaves that intersect any doorway or stair traversal capsule (wide 2-cell portals / Skybridge / stair-top doors).
         if (deferredPoiDoorLeaves.Count > 0)
         {
-            AttachDeferredPoiDoorLeafColliders(buildingRoot.transform, deferredPoiDoorLeaves, doorClearancesPerFloor, fh);
+            AttachDeferredPoiDoorLeafColliders(buildingRoot.transform, deferredPoiDoorLeaves, doorClearancesPerFloor, fh, poiStairSweeps);
         }
 
         bool TryRaycastOverheadV6CeilingY(float localX, float localZ, int fIdx, out float localCeilY)
@@ -26630,7 +26632,8 @@ public static class WorldCompilerEditor
         Transform buildingRoot,
         List<(Transform leafL, Transform leafR)> deferredLeaves,
         Dictionary<int, List<DoorClearanceSpec>> doorClearancesPerFloor,
-        float floorHeight)
+        float floorHeight,
+        List<(Vector3 startLocal, Vector3 endLocal)> stairSweeps = null)
     {
         if (buildingRoot == null || deferredLeaves == null || deferredLeaves.Count == 0) return;
 
@@ -26722,6 +26725,45 @@ public static class WorldCompilerEditor
                     for (int hi = 0; hi < castHits.Length; hi++)
                     {
                         Collider hitCol = castHits[hi].collider;
+                        if (hitCol != null && leafByCollider.TryGetValue(hitCol, out Transform hitLeaf))
+                        {
+                            blockedLeaves.Add(hitLeaf);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Also clear any opaque PoiDoor_* leaf that overhangs a building stair flight (matches MapTraversalAndInvisibleWallPlayModeTests).
+        if (stairSweeps != null && stairSweeps.Count > 0)
+        {
+            const float stairCapsuleRadius = 0.40f;
+            for (int si = 0; si < stairSweeps.Count; si++)
+            {
+                Vector3 startLocal = stairSweeps[si].startLocal;
+                Vector3 endLocal = stairSweeps[si].endLocal;
+                Vector3 startBotW = buildingRoot.TransformPoint(startLocal + Vector3.up * 0.75f);
+                Vector3 startTopW = buildingRoot.TransformPoint(startLocal + Vector3.up * 1.85f);
+                Vector3 endBotW = buildingRoot.TransformPoint(endLocal + Vector3.up * 0.75f);
+                Vector3 endTopW = buildingRoot.TransformPoint(endLocal + Vector3.up * 1.85f);
+
+                Collider[] endHits = Physics.OverlapCapsule(endBotW, endTopW, stairCapsuleRadius, defaultLayerMask, QueryTriggerInteraction.Ignore);
+                for (int hi = 0; hi < endHits.Length; hi++)
+                {
+                    if (endHits[hi] != null && leafByCollider.TryGetValue(endHits[hi], out Transform hitLeaf))
+                    {
+                        blockedLeaves.Add(hitLeaf);
+                    }
+                }
+
+                Vector3 deltaW = endBotW - startBotW;
+                float distW = deltaW.magnitude;
+                if (distW > 1e-4f)
+                {
+                    RaycastHit[] stairHits = Physics.CapsuleCastAll(startBotW, startTopW, stairCapsuleRadius, deltaW / distW, distW, defaultLayerMask, QueryTriggerInteraction.Ignore);
+                    for (int hi = 0; hi < stairHits.Length; hi++)
+                    {
+                        Collider hitCol = stairHits[hi].collider;
                         if (hitCol != null && leafByCollider.TryGetValue(hitCol, out Transform hitLeaf))
                         {
                             blockedLeaves.Add(hitLeaf);
