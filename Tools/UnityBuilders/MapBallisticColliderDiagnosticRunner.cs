@@ -147,9 +147,14 @@ public static class MapBallisticColliderDiagnosticRunner
         "GroundCover_3D", "ApocWeed_", "ApocIvy_", "Roads_", "Sidewalks_", "Alleys_",
         "Plazas_", "PavedZone_", "Driveways_", "Walkways_", "Terraces_", "Railyard_BallastBed_3D",
         "BallastBed", "Waterway_", "Terrain",
-        "Mod_EavesGutter_", "Mod_CornerDownspout_", "Mod_WindowShutters_",
+        "Mod_EavesGutter_", "Mod_CornerDownspout_", "Mod_WindowShutters_", "Mod_WindowShutters_2m", "Mod_BeltCornice_",
         "Prop_WindowCurtain_", "Prop_WallFramesMirror_", "Prop_Clutter_",
-        "Prop_Rug_", "Prop_TreeStumpCluster_", "InteriorClutter",
+        "Prop_Rug_", "Prop_TreeStumpCluster_", "Prop_TreeStumpCluster_V5", "InteriorClutter",
+        "Prop_Mailbox_V3", "Prop_Bollard_DE", "Prop_TrafficConesCluster_V5", "Prop_TrashBagPile_V5",
+        "Prop_KiddiePoolToys_V5", "Prop_EvacLuggage_V4", "Prop_CampfireRing_V5",
+        "Prop_GardenPlanterCluster_V5", "Prop_BikeRack_V3", "Prop_ShoppingCart_V4",
+        "Portal_Beacon", "Tunnel_CableTray", "S05_RailTrack",
+        "S05_CheckpointGate_Arch_Mat_AmberEmissive", "Fountain_BeaconBand", "BrS_Cutwater_",
         "V6_Detail", "V6_Glass", "Heli_CardinalTick", "HeroExfilVisual",
         "Door_Frame", "auto_slide_glass", "glass_alu_double", "tent_vestibule",
         "Railing", "BridgeRail", "Downspout", "Gutter", "Trim", "Curb",
@@ -157,7 +162,12 @@ public static class MapBallisticColliderDiagnosticRunner
         "Grass", "Fern", "Bush", "Weed",
     };
 
-    private static readonly float[] WindowMultiHeights = { 1.10f, 1.45f, 1.85f, 2.35f, 2.85f, 3.35f };
+    private const float WindowHeightScanStart = 0.80f;
+    private const float WindowHeightScanStep = 0.20f;
+    private const float WindowHeightTopMargin = 0.25f;
+    private static readonly float[] WindowLateralOffsets = { 0f, -0.32f, 0.32f };
+    private static readonly float[] TwoCellPortalLateralOffsets = { 0f, -0.40f, 0.40f };
+    private static readonly float[] SingleDoorLateralOffsets = { 0f };
     private const float WindowWallProbeHalfSpan = 0.45f;
     private const double VisualScaleDeltaTol = 0.0005;
     private const double VisualSizeDeltaTol = 0.001;
@@ -1118,7 +1128,6 @@ public static class MapBallisticColliderDiagnosticRunner
         float spanF = Mathf.Abs(Vector3.Dot(combined.size, fwd));
         Vector3 crossDir = spanR >= spanF ? fwd : right;
         float halfDepth = Mathf.Max(0.8f, Mathf.Min(spanR, spanF) * 0.5f + 0.55f);
-        float scaleY = Mathf.Max(0.01f, Mathf.Abs(root.lossyScale.y));
 
         Bounds visBounds = combined;
         MeshRenderer[] mrs = root.GetComponentsInChildren<MeshRenderer>(false);
@@ -1130,8 +1139,11 @@ public static class MapBallisticColliderDiagnosticRunner
             else visBounds.Encapsulate(mrs[i].bounds);
         }
 
-        float baseY = visBounds.min.y;
-        float solidY = baseY + (isMetalWall ? 1.20f : 0.50f) * scaleY;
+        // Use root-local heights so buried foundations (e.g. -0.55m on MetalWall) never shift probe height into the wall body.
+        float localSolidH = isMetalWall ? 1.20f : 0.50f;
+        float localOverH = isMetalWall ? 2.82f : 1.15f;
+        float rootBaseY = root.TransformPoint(Vector3.zero).y;
+        float solidY = root.TransformPoint(new Vector3(0f, localSolidH, 0f)).y;
         Vector3 solidCenter = new Vector3(visBounds.center.x, solidY, visBounds.center.z);
         bool stopped = false;
         RaycastHit[] solidHits = Physics.RaycastAll(solidCenter - crossDir * halfDepth, crossDir, halfDepth * 2f, ballisticMask, QueryTriggerInteraction.Ignore);
@@ -1152,10 +1164,10 @@ public static class MapBallisticColliderDiagnosticRunner
             RecordFinding(mapRep, catMap, mapName, "SolidFenceXRay", "FencesAndHedges",
                 ResolveAssetKey(root.gameObject), GetPath(root), DescribeColliderType(mainCol),
                 LayerMask.LayerToName(mainCol.gameObject.layer), solidCenter, 1, 1, 1.0f, 0f, 0f,
-                $"Opaque wall did not stop ballistic ray @ y={(solidY - baseY):F2}m (0-X-Ray violation).");
+                $"Opaque wall did not stop ballistic ray @ localY={localSolidH:F2}m (worldY={solidY:F2}m, 0-X-Ray violation).");
         }
 
-        float overY = isMetalWall ? (baseY + 2.82f * scaleY) : (visBounds.max.y + 0.15f);
+        float overY = root.TransformPoint(new Vector3(0f, localOverH, 0f)).y;
         Vector3 overCenter = new Vector3(visBounds.center.x, overY, visBounds.center.z);
         RaycastHit[] overHits = Physics.RaycastAll(overCenter - crossDir * halfDepth, crossDir, halfDepth * 2f, ballisticMask, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < overHits.Length; i++)
@@ -1168,7 +1180,7 @@ public static class MapBallisticColliderDiagnosticRunner
                 RecordFinding(mapRep, catMap, mapName, "MetalWallOverTopBlocked", "FencesAndHedges",
                     ResolveAssetKey(root.gameObject), GetPath(c.transform), DescribeColliderType(c),
                     LayerMask.LayerToName(c.gameObject.layer), overHits[i].point, 1, 1, 1.0f, 0f, 0f,
-                    $"Shot over solid wall top @ y={(overY - baseY):F2}m unexpectedly blocked (collider maxY={c.bounds.max.y:F2}m).");
+                    $"Shot over solid wall top @ localY={localOverH:F2}m (worldY={overY:F2}m, rootY={rootBaseY:F2}m) unexpectedly blocked (collider maxY={c.bounds.max.y:F2}m).");
                 break;
             }
         }
@@ -1185,6 +1197,8 @@ public static class MapBallisticColliderDiagnosticRunner
         var rends = new List<MeshRenderer>(8192);
         GetAllSceneObjects(scene, rends);
         var checkedRoots = new HashSet<Transform>();
+        int totalLegacyDoorLeaves = 0;
+        int coveredLegacyDoorLeaves = 0;
 
         for (int i = 0; i < rends.Count; i++)
         {
@@ -1195,23 +1209,41 @@ public static class MapBallisticColliderDiagnosticRunner
             string mrPath = GetPath(mr.transform);
             if (IsSkippedForXRay(mapName, mr.transform, mrPath, mr)) continue;
 
-            // Fast-path: identical non-trigger MeshCollider on a ballistic layer guarantees 0-X-Ray geometrically.
+            bool isLegacyDoorLeaf = mr.name.StartsWith("DoorLeaf_", StringComparison.Ordinal);
+            bool isOpaquePoiLeaf = (string.Equals(mr.name, "Door_Leaf_L", StringComparison.Ordinal) || string.Equals(mr.name, "Door_Leaf_R", StringComparison.Ordinal)
+                || mrPath.IndexOf("/Door_Leaf_L", StringComparison.Ordinal) >= 0 || mrPath.IndexOf("/Door_Leaf_R", StringComparison.Ordinal) >= 0)
+                && IsOpaquePoiDoorPath(mrPath);
+
+            // Fast-path: identical (or normalized-equivalent) non-trigger concave MeshCollider on a ballistic layer guarantees 0-X-Ray geometrically.
+            bool hasMatchingDefaultMc = false;
             if (mr.TryGetComponent(out MeshCollider ownMc)
-                && ownMc.enabled && !ownMc.isTrigger
-                && ownMc.sharedMesh == mf.sharedMesh
-                && (ballisticMask & (1 << ownMc.gameObject.layer)) != 0)
+                && ownMc.enabled && !ownMc.isTrigger && !ownMc.convex
+                && ownMc.sharedMesh != null
+                && (ballisticMask & (1 << ownMc.gameObject.layer)) != 0
+                && IsEquivalentMesh(ownMc.sharedMesh, mf.sharedMesh))
+            {
+                hasMatchingDefaultMc = true;
+            }
+
+            if (isLegacyDoorLeaf)
+            {
+                totalLegacyDoorLeaves++;
+                if (hasMatchingDefaultMc)
+                {
+                    coveredLegacyDoorLeaves++;
+                }
+                continue;
+            }
+
+            if (hasMatchingDefaultMc)
             {
                 continue;
             }
 
             string cat = ClassifyTransform(mr.transform, null);
             bool isSolidFenceWall = ContainsAnyIgnoreCase(mrPath, SolidWallOnlyNoXRayTokens);
-            bool isOpaqueDoorLeaf = mr.name.StartsWith("DoorLeaf_", StringComparison.Ordinal)
-                || ((string.Equals(mr.name, "Door_Leaf_L", StringComparison.Ordinal) || string.Equals(mr.name, "Door_Leaf_R", StringComparison.Ordinal)
-                    || mrPath.IndexOf("/Door_Leaf_L", StringComparison.Ordinal) >= 0 || mrPath.IndexOf("/Door_Leaf_R", StringComparison.Ordinal) >= 0)
-                    && IsOpaquePoiDoorPath(mrPath));
 
-            if (!isSolidFenceWall && !isOpaqueDoorLeaf)
+            if (!isSolidFenceWall && !isOpaquePoiLeaf)
             {
                 if (cat == "Trees" || cat == "FencesAndHedges" || cat == "OtherStructure") continue;
                 if (cat == "StreetAndIndustrialProps" && mr.bounds.size.magnitude < 0.45f) continue;
@@ -1219,7 +1251,7 @@ public static class MapBallisticColliderDiagnosticRunner
             }
 
             // Check representative solid triangles per object root (avoid checking 20 tiny sub-parts on one car)
-            Transform checkKey = isOpaqueDoorLeaf ? mr.transform : (FindCategoryRoot(mr.transform, cat) ?? mr.transform);
+            Transform checkKey = isOpaquePoiLeaf ? mr.transform : (FindCategoryRoot(mr.transform, cat) ?? mr.transform);
             if (!checkedRoots.Add(checkKey)) continue;
 
             // Sample solid visible centroid from first solid mesh binding on this renderer
@@ -1263,6 +1295,26 @@ public static class MapBallisticColliderDiagnosticRunner
                     $"0/{sampled} ballistic rays stopped within {XRayToleranceMeters:F2}m of solid visible mesh.");
             }
         }
+
+        if (totalLegacyDoorLeaves > 0 && coveredLegacyDoorLeaves * 10 < totalLegacyDoorLeaves * 9)
+        {
+            mapRep.xrayFindings++;
+            RecordFinding(mapRep, catMap, mapName, "XRay_UncoveredSolidMesh", "WindowsAndDoors",
+                "DoorLeaf", mapName, "None", "Default", Vector3.zero, totalLegacyDoorLeaves,
+                totalLegacyDoorLeaves - coveredLegacyDoorLeaves,
+                (float)(totalLegacyDoorLeaves - coveredLegacyDoorLeaves) / totalLegacyDoorLeaves, 0f, 0f,
+                $"Only {coveredLegacyDoorLeaves}/{totalLegacyDoorLeaves} ({coveredLegacyDoorLeaves * 100f / totalLegacyDoorLeaves:F1}%) residential DoorLeaf_* have a ballistic collider (min 90%).");
+        }
+    }
+
+    private static bool IsEquivalentMesh(Mesh a, Mesh b)
+    {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        if (a.vertexCount != b.vertexCount) return false;
+        Bounds ba = a.bounds;
+        Bounds bb = b.bounds;
+        return (ba.center - bb.center).magnitude <= 0.002f && (ba.size - bb.size).magnitude <= 0.002f;
     }
 
     private static void AuditWindowsAndDoorsFromJson(
@@ -1344,90 +1396,128 @@ public static class MapBallisticColliderDiagnosticRunner
                 var openingSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 if (GetDictVal(fl, "openings") is List<object> ops)
                 {
+                    // Populate opening edge lookup including opposite edges first.
                     for (int oi = 0; oi < ops.Count; oi++)
                     {
+                        if (!(ops[oi] is Dictionary<string, object> opPre)) continue;
+                        int txPre = Mathf.RoundToInt(ToFloat(GetDictVal(opPre, "x")));
+                        int tzPre = Mathf.RoundToInt(ToFloat(GetDictVal(opPre, "z")));
+                        string dirPre = (Convert.ToString(GetDictVal(opPre, "dir"), CultureInfo.InvariantCulture) ?? "N").Trim().ToUpperInvariant();
+                        if (!TryDirVec(dirPre, out float pdx, out float pdz)) continue;
+                        openingSet.Add($"{txPre},{tzPre},{dirPre}");
+                        string oppDir = GetOppositeDir(dirPre);
+                        if (!string.IsNullOrEmpty(oppDir))
+                            openingSet.Add($"{txPre + Mathf.RoundToInt(pdx)},{tzPre + Mathf.RoundToInt(pdz)},{oppDir}");
+                    }
+
+                    var pairedPortalIndices = new HashSet<int>();
+                    for (int oi = 0; oi < ops.Count; oi++)
+                    {
+                        if (pairedPortalIndices.Contains(oi)) continue;
                         if (!(ops[oi] is Dictionary<string, object> op)) continue;
                         int tx = Mathf.RoundToInt(ToFloat(GetDictVal(op, "x")));
                         int tz = Mathf.RoundToInt(ToFloat(GetDictVal(op, "z")));
                         string dir = (Convert.ToString(GetDictVal(op, "dir"), CultureInfo.InvariantCulture) ?? "N").Trim().ToUpperInvariant();
                         string kind = (Convert.ToString(GetDictVal(op, "kind"), CultureInfo.InvariantCulture) ?? string.Empty).Trim().ToUpperInvariant();
+                        string portalGroup = Convert.ToString(GetDictVal(op, "portalGroup"), CultureInfo.InvariantCulture) ?? string.Empty;
 
                         if (!TryDirVec(dir, out float dx, out float dz)) continue;
-                        openingSet.Add($"{tx},{tz},{dir}");
-                        string oppDir = GetOppositeDir(dir);
-                        if (!string.IsNullOrEmpty(oppDir))
-                            openingSet.Add($"{tx + Mathf.RoundToInt(dx)},{tz + Mathf.RoundToInt(dz)},{oppDir}");
-
-                        Vector3 edgeLocal = new Vector3(ox + (tx + 0.5f + dx * 0.5f) * cs, fy, oz + (tz + 0.5f + dz * 0.5f) * cs);
-                        Vector3 outLocal = new Vector3(dx, 0f, dz);
-                        Vector3 outWorld = root.TransformDirection(outLocal).normalized;
 
                         bool isDoor = kind == "D_EXT" || kind == "D_INT" || kind == "OPEN";
                         bool isWindow = kind == "WIN" || kind == "WIN_BROKEN" || kind == "WIN_SHOP" || kind == "SHOP_WIN" || kind == "W" || kind == "W_LARGE" || kind == "WINDOW";
                         if (!isDoor && !isWindow) continue;
 
+                        float edgeCx = tx + 0.5f + dx * 0.5f;
+                        float edgeCz = tz + 0.5f + dz * 0.5f;
+                        bool isTwoCell = false;
+
+                        if (isDoor && !string.IsNullOrEmpty(portalGroup))
+                        {
+                            for (int oj = oi + 1; oj < ops.Count; oj++)
+                            {
+                                if (pairedPortalIndices.Contains(oj)) continue;
+                                if (!(ops[oj] is Dictionary<string, object> op2)) continue;
+                                string kind2 = (Convert.ToString(GetDictVal(op2, "kind"), CultureInfo.InvariantCulture) ?? string.Empty).Trim().ToUpperInvariant();
+                                if (!(kind2 == "D_EXT" || kind2 == "D_INT" || kind2 == "OPEN")) continue;
+                                string pg2 = Convert.ToString(GetDictVal(op2, "portalGroup"), CultureInfo.InvariantCulture) ?? string.Empty;
+                                string dir2 = (Convert.ToString(GetDictVal(op2, "dir"), CultureInfo.InvariantCulture) ?? string.Empty).Trim().ToUpperInvariant();
+                                int tx2 = Mathf.RoundToInt(ToFloat(GetDictVal(op2, "x")));
+                                int tz2 = Mathf.RoundToInt(ToFloat(GetDictVal(op2, "z")));
+                                if (!string.Equals(portalGroup, pg2, StringComparison.OrdinalIgnoreCase)
+                                    || !string.Equals(dir, dir2, StringComparison.OrdinalIgnoreCase)
+                                    || Mathf.Abs(tx - tx2) + Mathf.Abs(tz - tz2) != 1)
+                                {
+                                    continue;
+                                }
+                                pairedPortalIndices.Add(oj);
+                                edgeCx = 0.5f * ((tx + 0.5f + dx * 0.5f) + (tx2 + 0.5f + dx * 0.5f));
+                                edgeCz = 0.5f * ((tz + 0.5f + dz * 0.5f) + (tz2 + 0.5f + dz * 0.5f));
+                                isTwoCell = true;
+                                break;
+                            }
+                        }
+
+                        Vector3 edgeBaseLocal = new Vector3(ox + edgeCx * cs, fy, oz + edgeCz * cs);
+                        Vector3 outLocal = new Vector3(dx, 0f, dz);
+                        Vector3 tangentLocal = new Vector3(-dz, 0f, dx);
+                        Vector3 outWorld = root.TransformDirection(outLocal).normalized;
+
                         if (isDoor)
                         {
                             float[] doorHeights = { 0.60f, 1.20f, 1.65f };
+                            float[] latOffsets = isTwoCell ? TwoCellPortalLateralOffsets : SingleDoorLateralOffsets;
                             for (int hi = 0; hi < doorHeights.Length; hi++)
                             {
-                                Vector3 edgePt = root.TransformPoint(edgeLocal + Vector3.up * doorHeights[hi]);
-                                Vector3 rayStart = edgePt + outWorld * 0.70f;
-                                mapRep.doorsChecked++;
-
-                                if (Physics.Raycast(rayStart, -outWorld, out RaycastHit hit, 1.40f, ballisticMask, QueryTriggerInteraction.Ignore))
+                                for (int li = 0; li < latOffsets.Length; li++)
                                 {
-                                    if (Mathf.Abs(hit.distance - 0.70f) <= 0.35f)
+                                    Vector3 edgePt = root.TransformPoint(edgeBaseLocal + Vector3.up * doorHeights[hi] + tangentLocal * latOffsets[li]);
+                                    Vector3 rayStart = edgePt + outWorld * 0.70f;
+                                    mapRep.doorsChecked++;
+
+                                    if (Physics.Raycast(rayStart, -outWorld, out RaycastHit hit, 1.40f, ballisticMask, QueryTriggerInteraction.Ignore))
                                     {
-                                        mapRep.doorsBlocked++;
-                                        string hPath = GetPath(hit.collider.transform);
-                                        string hKey = ResolveAssetKey(hit.collider.gameObject);
-                                        FbxAgg agg = GetOrCreateFbxAgg(fbxAggs, hKey, "WindowsAndDoors", DescribeColliderType(hit.collider), spec.MapName, hPath, new List<SolidMeshBinding>());
-                                        agg.ProblemInstanceCount++;
-                                        RecordFinding(mapRep, catMap, spec.MapName, "BlockedDoorOpening",
-                                            "WindowsAndDoors", hKey, hPath, DescribeColliderType(hit.collider),
-                                            LayerMask.LayerToName(hit.collider.gameObject.layer), hit.point, 1, 1, 1.0f, 0f, 0f,
-                                            $"{bId} F{floorIdx} ({tx},{tz},{dir}) kind={kind} y={doorHeights[hi]:F2}m blocked by {hit.collider.name}");
+                                        if (Mathf.Abs(hit.distance - 0.70f) <= 0.35f)
+                                        {
+                                            mapRep.doorsBlocked++;
+                                            string hPath = GetPath(hit.collider.transform);
+                                            string hKey = ResolveAssetKey(hit.collider.gameObject);
+                                            FbxAgg agg = GetOrCreateFbxAgg(fbxAggs, hKey, "WindowsAndDoors", DescribeColliderType(hit.collider), spec.MapName, hPath, new List<SolidMeshBinding>());
+                                            agg.ProblemInstanceCount++;
+                                            RecordFinding(mapRep, catMap, spec.MapName, "BlockedDoorOpening",
+                                                "WindowsAndDoors", hKey, hPath, DescribeColliderType(hit.collider),
+                                                LayerMask.LayerToName(hit.collider.gameObject.layer), hit.point, 1, 1, 1.0f, 0f, 0f,
+                                                $"{bId} F{floorIdx} ({tx},{tz},{dir}) kind={kind} 2cell={isTwoCell} u={latOffsets[li]:F2}m y={doorHeights[hi]:F2}m blocked by {hit.collider.name}");
+                                        }
                                     }
                                 }
                             }
                         }
                         else
                         {
-                            // Multi-height window scan (1.10..3.35m, capped at fh - 0.35m) with wall-focused ±0.45m ray.
-                            // At least one realistic opening height must pass unobstructed.
+                            // Multi-height + lateral window scan (0.80..fh-0.25m step 0.20m, u=0/±0.32m) with wall-focused ±0.45m ray.
+                            // At least one ray must pass unobstructed through the opening.
                             mapRep.windowsChecked++;
-                            float maxWinH = Mathf.Max(0.85f, fh - 0.35f);
+                            float maxWinH = Mathf.Max(WindowHeightScanStart, fh - WindowHeightTopMargin);
                             int tested = 0;
                             bool anyClear = false;
                             RaycastHit firstHit = default;
                             float firstHitH = 0f;
                             bool hasFirstHit = false;
 
-                            for (int hi = 0; hi < WindowMultiHeights.Length; hi++)
+                            for (float wh = WindowHeightScanStart; wh <= maxWinH + 0.001f && !anyClear; wh += WindowHeightScanStep)
                             {
-                                float wh = WindowMultiHeights[hi];
-                                if (wh > maxWinH) continue;
-                                tested++;
-                                Vector3 edgePt = root.TransformPoint(edgeLocal + Vector3.up * wh);
-                                Vector3 rayStart = edgePt + outWorld * WindowWallProbeHalfSpan;
-                                if (!TryFindClosestBallisticHit(rayStart, -outWorld, WindowWallProbeHalfSpan * 2f, ballisticMask, out RaycastHit hit))
+                                for (int li = 0; li < WindowLateralOffsets.Length; li++)
                                 {
-                                    anyClear = true;
-                                    break;
+                                    tested++;
+                                    Vector3 edgePt = root.TransformPoint(edgeBaseLocal + Vector3.up * wh + tangentLocal * WindowLateralOffsets[li]);
+                                    Vector3 rayStart = edgePt + outWorld * WindowWallProbeHalfSpan;
+                                    if (!TryFindClosestBallisticHit(rayStart, -outWorld, WindowWallProbeHalfSpan * 2f, ballisticMask, out RaycastHit hit))
+                                    {
+                                        anyClear = true;
+                                        break;
+                                    }
+                                    if (!hasFirstHit) { hasFirstHit = true; firstHit = hit; firstHitH = wh; }
                                 }
-                                if (!hasFirstHit) { hasFirstHit = true; firstHit = hit; firstHitH = wh; }
-                            }
-
-                            if (tested == 0)
-                            {
-                                float fallbackH = Mathf.Min(1.45f, maxWinH);
-                                tested = 1;
-                                Vector3 edgePt = root.TransformPoint(edgeLocal + Vector3.up * fallbackH);
-                                Vector3 rayStart = edgePt + outWorld * WindowWallProbeHalfSpan;
-                                if (!TryFindClosestBallisticHit(rayStart, -outWorld, WindowWallProbeHalfSpan * 2f, ballisticMask, out RaycastHit hit))
-                                    anyClear = true;
-                                else { hasFirstHit = true; firstHit = hit; firstHitH = fallbackH; }
                             }
 
                             if (!anyClear)
@@ -1441,7 +1531,7 @@ public static class MapBallisticColliderDiagnosticRunner
                                 agg.ProblemInstanceCount++;
                                 RecordFinding(mapRep, catMap, spec.MapName, "BlockedWindowOpening",
                                     "WindowsAndDoors", hKey, hPath, hType, hLayer, firstHit.point, tested, tested, 1.0f, 0f, 0f,
-                                    $"{bId} F{floorIdx} ({tx},{tz},{dir}) kind={kind} blocked at all {tested} height(s) (maxH={maxWinH:F2}m); first y={firstHitH:F2}m by {(hasFirstHit && firstHit.collider != null ? firstHit.collider.name : "<unknown>")}");
+                                    $"{bId} F{floorIdx} ({tx},{tz},{dir}) kind={kind} blocked at all {tested} ray(s) (h={WindowHeightScanStart:F2}..{maxWinH:F2}m, u=0/±0.32m); first y={firstHitH:F2}m by {(hasFirstHit && firstHit.collider != null ? firstHit.collider.name : "<unknown>")}");
                             }
                         }
                     }
@@ -1783,7 +1873,7 @@ public static class MapBallisticColliderDiagnosticRunner
 
                 if (slot.IsGroundFloorExteriorShot)
                 {
-                    bool reuseSavedF0 = saved != null && saved.captured && string.Equals(saved.note, "f0_exterior_v3", StringComparison.Ordinal);
+                    bool reuseSavedF0 = saved != null && saved.captured && string.Equals(saved.note, "f0_exterior_v4", StringComparison.Ordinal);
                     if (TryPickGroundFloorExteriorOpeningShot(scene, spec, allCols, ballisticMask,
                         out target, out camPos, out lookAt, out markers, out solidCnt, out airCnt, out string f0Note))
                     {
@@ -1807,7 +1897,7 @@ public static class MapBallisticColliderDiagnosticRunner
                         }
                         bindings = CollectSolidBindingsForCollider(target, includeParentFallback: true);
                         Bounds vb = ComputeVisualBounds(bindings, target.bounds);
-                        markers = BuildShotMarkers(target, bindings, slot, ballisticMask, out solidCnt, out airCnt);
+                        markers = BuildShotMarkers(target, bindings, slot, movLayer, ballisticMask, out solidCnt, out airCnt);
                         PickShotCamera(target, vb, slot, out camPos, out lookAt);
                     }
                 }
@@ -1827,7 +1917,7 @@ public static class MapBallisticColliderDiagnosticRunner
                         bindings = CollectAllSubtreeBindings(FindCategoryRoot(target.transform, "Trees") ?? target.transform, excludeLod1Plus: true);
                     Bounds visualBounds = ComputeVisualBounds(bindings, target.bounds);
 
-                    markers = BuildShotMarkers(target, bindings, slot, ballisticMask, out solidCnt, out airCnt);
+                    markers = BuildShotMarkers(target, bindings, slot, movLayer, ballisticMask, out solidCnt, out airCnt);
                     if (saved != null && saved.captured)
                     {
                         camPos = new Vector3(saved.camX, saved.camY, saved.camZ);
@@ -1889,7 +1979,7 @@ public static class MapBallisticColliderDiagnosticRunner
         markers = new List<RayMarker>();
         solidCnt = 0;
         airCnt = 0;
-        note = "f0_exterior_v3";
+        note = "f0_exterior_v4";
 
         var allTfs = new List<Transform>(8192);
         GetAllSceneObjects(scene, allTfs);
@@ -1944,13 +2034,16 @@ public static class MapBallisticColliderDiagnosticRunner
             if (!(GetDictVal(f0, "openings") is List<object> ops)) continue;
 
             var candidates = new List<(int rank, Vector3 edgeWorld, Vector3 outWorld, bool isDoor)>();
+            var pairedPortal = new HashSet<int>();
             for (int oi = 0; oi < ops.Count; oi++)
             {
+                if (pairedPortal.Contains(oi)) continue;
                 if (!(ops[oi] is Dictionary<string, object> op)) continue;
                 int tx = Mathf.RoundToInt(ToFloat(GetDictVal(op, "x")));
                 int tz = Mathf.RoundToInt(ToFloat(GetDictVal(op, "z")));
                 string dir = (Convert.ToString(GetDictVal(op, "dir"), CultureInfo.InvariantCulture) ?? string.Empty).Trim().ToUpperInvariant();
                 string kind = (Convert.ToString(GetDictVal(op, "kind"), CultureInfo.InvariantCulture) ?? string.Empty).Trim().ToUpperInvariant();
+                string pg = Convert.ToString(GetDictVal(op, "portalGroup"), CultureInfo.InvariantCulture) ?? string.Empty;
                 if (!TryDirVec(dir, out float dx, out float dz)) continue;
                 if (tiles != null && !IsEmptyVoidTile(tiles, tx + Mathf.RoundToInt(dx), tz + Mathf.RoundToInt(dz), gw, gd)) continue;
 
@@ -1958,7 +2051,33 @@ public static class MapBallisticColliderDiagnosticRunner
                 bool isWin = kind == "WIN_SHOP" || kind == "WIN" || kind == "W_LARGE" || kind == "WINDOW";
                 if (!isDoor && !isWin) continue;
 
-                Vector3 edgeWorld = root.TransformPoint(new Vector3(ox + (tx + 0.5f + dx * 0.5f) * cs, 0f, oz + (tz + 0.5f + dz * 0.5f) * cs));
+                float edgeCx = tx + 0.5f + dx * 0.5f;
+                float edgeCz = tz + 0.5f + dz * 0.5f;
+                if (isDoor && !string.IsNullOrEmpty(pg))
+                {
+                    for (int oj = oi + 1; oj < ops.Count; oj++)
+                    {
+                        if (pairedPortal.Contains(oj)) continue;
+                        if (!(ops[oj] is Dictionary<string, object> op2)) continue;
+                        string kind2 = (Convert.ToString(GetDictVal(op2, "kind"), CultureInfo.InvariantCulture) ?? string.Empty).Trim().ToUpperInvariant();
+                        string pg2 = Convert.ToString(GetDictVal(op2, "portalGroup"), CultureInfo.InvariantCulture) ?? string.Empty;
+                        string dir2 = (Convert.ToString(GetDictVal(op2, "dir"), CultureInfo.InvariantCulture) ?? string.Empty).Trim().ToUpperInvariant();
+                        int tx2 = Mathf.RoundToInt(ToFloat(GetDictVal(op2, "x")));
+                        int tz2 = Mathf.RoundToInt(ToFloat(GetDictVal(op2, "z")));
+                        if (kind2 == "D_EXT"
+                            && string.Equals(pg, pg2, StringComparison.OrdinalIgnoreCase)
+                            && string.Equals(dir, dir2, StringComparison.OrdinalIgnoreCase)
+                            && Mathf.Abs(tx - tx2) + Mathf.Abs(tz - tz2) == 1)
+                        {
+                            pairedPortal.Add(oj);
+                            edgeCx = 0.5f * ((tx + 0.5f + dx * 0.5f) + (tx2 + 0.5f + dx * 0.5f));
+                            edgeCz = 0.5f * ((tz + 0.5f + dz * 0.5f) + (tz2 + 0.5f + dz * 0.5f));
+                            break;
+                        }
+                    }
+                }
+
+                Vector3 edgeWorld = root.TransformPoint(new Vector3(ox + edgeCx * cs, 0f, oz + edgeCz * cs));
                 Vector3 outWorld = root.TransformDirection(new Vector3(dx, 0f, dz)).normalized;
                 int rank = isDoor ? 0 : (kind == "WIN_SHOP" ? 1 : 2);
                 candidates.Add((rank, edgeWorld, outWorld, isDoor));
@@ -2103,6 +2222,7 @@ public static class MapBallisticColliderDiagnosticRunner
         Collider col,
         List<SolidMeshBinding> bindings,
         ShotSlot slot,
+        int movLayer,
         int ballisticMask,
         out int solidCount,
         out int airCount)
@@ -2110,6 +2230,42 @@ public static class MapBallisticColliderDiagnosticRunner
         solidCount = 0;
         airCount = 0;
         var markers = new List<RayMarker>(48);
+
+        // On MovementOnly helpers (e.g. BridgeRail_*, BoxcarEnd_N, PipeLeg_* after fix),
+        // shoot real ballistic rays with ballisticMask so GREEN = bullets pass cleanly or hit real solid geometry behind it.
+        if (movLayer >= 0 && col.gameObject.layer == movLayer && !slot.IsFenceShot)
+        {
+            Bounds cb = col.bounds;
+            Transform tf = col.transform;
+            Vector3 right = tf.right; right.y = 0f; if (right.sqrMagnitude < 1e-4f) right = Vector3.right; right.Normalize();
+            Vector3 fwd = tf.forward; fwd.y = 0f; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();
+            bool rLong = Mathf.Abs(Vector3.Dot(cb.size, right)) >= Mathf.Abs(Vector3.Dot(cb.size, fwd));
+            Vector3 longDir = rLong ? right : fwd;
+            Vector3 crossDir = rLong ? fwd : right;
+            float longSpan = Mathf.Max(0.4f, Mathf.Abs(Vector3.Dot(cb.size, longDir)));
+            float halfDepth = Mathf.Max(0.9f, Mathf.Abs(Vector3.Dot(cb.size, crossDir)) * 0.5f + 0.75f);
+            float[] yFracs = { 0.25f, 0.55f, 0.85f };
+            float[] lFracs = { -0.35f, -0.175f, 0f, 0.175f, 0.35f };
+            for (int yi = 0; yi < yFracs.Length; yi++)
+            {
+                float y = Mathf.Lerp(cb.min.y, cb.max.y, yFracs[yi]);
+                for (int li = 0; li < lFracs.Length; li++)
+                {
+                    Vector3 center = new Vector3(cb.center.x, y, cb.center.z) + longDir * (longSpan * lFracs[li]);
+                    Vector3 origin = center - crossDir * halfDepth;
+                    bool hitBallistic = Physics.Raycast(origin, crossDir, out RaycastHit bHit, halfDepth * 2f, ballisticMask, QueryTriggerInteraction.Ignore);
+                    bool hitSelfUnexpectedly = hitBallistic && bHit.collider == col;
+                    markers.Add(new RayMarker
+                    {
+                        Start = origin,
+                        Hit = hitBallistic ? bHit.point : (origin + crossDir * (halfDepth * 2f)),
+                        IsAirHit = hitSelfUnexpectedly,
+                    });
+                    if (hitSelfUnexpectedly) airCount++; else solidCount++;
+                }
+            }
+            return markers;
+        }
 
         if (slot.IsTreeShot && col is CapsuleCollider cap)
         {

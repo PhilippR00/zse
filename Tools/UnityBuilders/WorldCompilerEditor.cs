@@ -4090,6 +4090,7 @@ public static class WorldCompilerEditor
         var lootLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
         var doorLocalPositionsPerFloor = new Dictionary<int, List<Vector3>>();
         var doorClearancesPerFloor = new Dictionary<int, List<DoorClearanceSpec>>();
+        var deferredDoorLeaves = new List<(int floorIdx, GameObject leafGo)>();
         var fixedPropLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
         var crateMetricsCache = new Dictionary<string, LootCrateMetrics>(StringComparer.OrdinalIgnoreCase);
 
@@ -4368,6 +4369,7 @@ public static class WorldCompilerEditor
                                     floorIdx: floorIdx, isExterior: true,
                                     leafName: extLeafName,
                                     out GameObject extLeafGo);
+                                deferredDoorLeaves.Add((floorIdx, extLeafGo));
                                 int extSpecIdx = doorClearancesPerFloor[floorIdx].Count;
                                 doorClearancesPerFloor[floorIdx].Add(extSpec);
                                 doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
@@ -4512,6 +4514,7 @@ public static class WorldCompilerEditor
                                         floorIdx: floorIdx, isExterior: false,
                                         leafName: intLeafName,
                                         out GameObject intLeafGo);
+                                    deferredDoorLeaves.Add((floorIdx, intLeafGo));
                                     int intSpecIdx = doorClearancesPerFloor[floorIdx].Count;
                                     doorClearancesPerFloor[floorIdx].Add(intSpec);
                                     doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
@@ -4911,7 +4914,8 @@ public static class WorldCompilerEditor
                 if (topTiles[chGz][chGx] != "0")
                 {
                     GameObject chim = SpawnModule($"{ModRoot}/Mod_Chimney_V3.fbx", "Chimney_V3", roofNode.transform,
-                        new Vector3(chX, roofY + roofH * 0.55f, chZ), Quaternion.identity, mats, addCollider: false);
+                        new Vector3(chX, roofY + roofH * 0.55f, chZ), Quaternion.identity, mats, addCollider: true);
+                    MarkIgnoreNavMeshBuild(chim);
                     MarkStaticModule(chim);
                 }
             }
@@ -4929,8 +4933,9 @@ public static class WorldCompilerEditor
                 {
                     Vector3 posA = ridgeAlongX ? new Vector3(dOff, roofY + 0.28f, -bd * 0.28f) : new Vector3(-bw * 0.28f, roofY + 0.28f, dOff);
                     Quaternion rotA = ridgeAlongX ? Quaternion.Euler(0f, 0f, 0f) : Quaternion.Euler(0f, 90f, 0f);
-                    GameObject dorm = SpawnModule($"{ModRoot}/Mod_Dormer_V3.fbx", $"Dormer_V3_{dOff:0}", roofNode.transform, posA, rotA, mats, addCollider: false);
+                    GameObject dorm = SpawnModule($"{ModRoot}/Mod_Dormer_V3.fbx", $"Dormer_V3_{dOff:0}", roofNode.transform, posA, rotA, mats, addCollider: true);
                     ApplyDormerSlots(dorm, upperExtMat, roofMat, windowFrameMat);
+                    MarkIgnoreNavMeshBuild(dorm);
                     MarkStaticModule(dorm);
                 }
             }
@@ -5087,6 +5092,12 @@ public static class WorldCompilerEditor
         if (!isPilotPharmacy)
         {
             PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, lootLocalBoundsPerFloor, doorClearancesPerFloor, isPipelineV4);
+        }
+        // Attach deferred DoorLeaf_* ballistic colliders AFTER interior prop placement (keeps placements 100% invariant)
+        // and strip colliders on the rare ~3% tight corner-hallway leaves that intersect a perpendicular doorway capsule (CatA6).
+        if (deferredDoorLeaves.Count > 0)
+        {
+            AttachDeferredResidentialDoorLeafColliders(buildingRoot.transform, deferredDoorLeaves, doorClearancesPerFloor, fh);
         }
         Dictionary<int, List<Vector3>> spawnedLampPositionsPerFloor = null;
         if (isPipelineV4 && clutterRoot != null)
@@ -8474,7 +8485,7 @@ public static class WorldCompilerEditor
         bool isAltstadt = string.Equals(sectorId, "sector_02_altstadt", StringComparison.OrdinalIgnoreCase);
         int count = 0;
         int nextGroupId = 1;
-        var treeTrunkMetricsCache = new Dictionary<string, (float cx, float cz, float radius)>(StringComparer.OrdinalIgnoreCase);
+        var treeBarkVertsCache = new Dictionary<string, Vector3[]>(StringComparer.OrdinalIgnoreCase);
 
         // Generic SectorFeatures (waterways, bridges, clarifierBasins) — spawned BEFORE trees, bushes, fences, vehicles & ground cover!
         if (sectorFeatures != null && sectorFeatures.HasAny)
@@ -9015,7 +9026,8 @@ public static class WorldCompilerEditor
             SanitizeTreeBarkMaterials(tree, fbx, mats);
             float sc = minScale + (float)(rng.NextDouble() * (maxScale - minScale));
             tree.transform.localScale = Vector3.one * sc;
-            var trunkMetrics = GetTreeBarkTrunkMetrics(fbx, treeTrunkMetricsCache);
+            Vector3[] barkVerts = GetTreeBarkVerticesLocal(fbx, treeBarkVertsCache);
+            var trunkMetrics = ComputeTreeBarkTrunkMetricsForScale(barkVerts, sc);
             CapsuleCollider trunkCol = tree.AddComponent<CapsuleCollider>();
             trunkCol.center = new Vector3(trunkMetrics.cx, 1.45f, trunkMetrics.cz);
             trunkCol.radius = trunkMetrics.radius;
@@ -9224,7 +9236,13 @@ public static class WorldCompilerEditor
             Quaternion finalRot = alignToSlope ? AlignObbToFourCornerTerrain(terrain, in obb, yawDeg, 14f) : flatRot;
 
             string goName = $"{namePrefix}_{count}";
-            GameObject go = SpawnModule(fbx, goName, parent, new Vector3(pos2.x, spawnY, pos2.y), finalRot, mats, addCollider: addCollider);
+            bool forceSolidCover =
+                fbx.IndexOf("Prop_TrashBinEnclosure_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbx.IndexOf("Prop_WarningBarrier_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbx.IndexOf("Prop_CardboardBoxes_V3", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool effectiveCol = addCollider || forceSolidCover;
+            GameObject go = SpawnModule(fbx, goName, parent, new Vector3(pos2.x, spawnY, pos2.y), finalRot, mats, addCollider: effectiveCol);
+            if (forceSolidCover && effectiveCol) MarkIgnoreNavMeshBuild(go);
             MarkStaticModule(go);
             registry.Register(goName, in obb, category, groupId);
             count++;
@@ -9314,8 +9332,14 @@ public static class WorldCompilerEditor
             Quaternion finalRot = alignToSlope ? AlignObbToFourCornerTerrain(terrain, in obb, yawDeg, 14f) : flatRot;
 
             string goName = $"{namePrefix}_{count}";
-            GameObject go = SpawnModule(fbx, goName, parent, new Vector3(pos2.x, spawnY, pos2.y), finalRot, mats, addCollider: addCollider);
-            if (addCollider && markNotWalkable) MarkNotWalkableNavMeshModifier(go);
+            bool forceSolidCover =
+                fbx.IndexOf("Prop_TrashBinEnclosure_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbx.IndexOf("Prop_WarningBarrier_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbx.IndexOf("Prop_CardboardBoxes_V3", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool effectiveCol = addCollider || forceSolidCover;
+            GameObject go = SpawnModule(fbx, goName, parent, new Vector3(pos2.x, spawnY, pos2.y), finalRot, mats, addCollider: effectiveCol);
+            if (effectiveCol && markNotWalkable) MarkNotWalkableNavMeshModifier(go);
+            else if (forceSolidCover && effectiveCol) MarkIgnoreNavMeshBuild(go);
             MarkStaticModule(go);
             registry.Register(goName, in obb, category, groupId);
             count++;
@@ -10619,7 +10643,8 @@ public static class WorldCompilerEditor
                                 if (registry.CanPlace(in wObb, PlacementCategory.StreetProp))
                                 {
                                     float wy = terrain.SampleHeight(new Vector3(wp.x, 0f, wp.y)) + 0.02f;
-                                    GameObject wb = SpawnModule(warnFbx, $"RoadEndBeacon_{count}", barricadeNode, new Vector3(wp.x, wy, wp.y), Quaternion.Euler(0f, yaw, 0f), mats, addCollider: false);
+                                    GameObject wb = SpawnModule(warnFbx, $"RoadEndBeacon_{count}", barricadeNode, new Vector3(wp.x, wy, wp.y), Quaternion.Euler(0f, yaw, 0f), mats, addCollider: true);
+                                    MarkIgnoreNavMeshBuild(wb);
                                     MarkStaticModule(wb);
                                     registry.Register($"RoadEndBeacon_{count}", in wObb, PlacementCategory.StreetProp);
                                     count++;
@@ -10668,7 +10693,8 @@ public static class WorldCompilerEditor
                                 if (registry.CanPlace(in wObb, PlacementCategory.StreetProp))
                                 {
                                     float wy = terrain.SampleHeight(new Vector3(wp.x, 0f, wp.y)) + 0.02f;
-                                    GameObject wb = SpawnModule(warnFbx, $"CulDeSacBeacon_{count}", barricadeNode, new Vector3(wp.x, wy, wp.y), Quaternion.Euler(0f, yaw, 0f), mats, addCollider: false);
+                                    GameObject wb = SpawnModule(warnFbx, $"CulDeSacBeacon_{count}", barricadeNode, new Vector3(wp.x, wy, wp.y), Quaternion.Euler(0f, yaw, 0f), mats, addCollider: true);
+                                    MarkIgnoreNavMeshBuild(wb);
                                     MarkStaticModule(wb);
                                     registry.Register($"CulDeSacBeacon_{count}", in wObb, PlacementCategory.StreetProp);
                                     count++;
@@ -13255,13 +13281,22 @@ public static class WorldCompilerEditor
                 y = centerH + elevOffset;
             }
 
-            GameObject go = SpawnModule(fbxPath, name, parent, new Vector3(pos2.x, y, pos2.y), rot, mats, addCollider: addCollider);
+            bool forceSolidCover =
+                fbxPath.IndexOf("Prop_TrashBinEnclosure_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbxPath.IndexOf("Prop_WarningBarrier_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbxPath.IndexOf("Prop_CardboardBoxes_V3", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool effectiveCol = addCollider || forceSolidCover;
+            GameObject go = SpawnModule(fbxPath, name, parent, new Vector3(pos2.x, y, pos2.y), rot, mats, addCollider: effectiveCol);
             ApplyV4VehicleMaterial(go, fbxPath);
             if (cat == PlacementCategory.Vehicle || fbxPath.IndexOf("Prop_Veh_", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 ZseRenderingLayers.ApplyRendererLayerMask(go.transform, ZseRenderingLayers.VehicleMask);
                 // Issue #109: Prevent NavMeshSurface.BuildNavMesh() from baking walkable islands on vignette/lot vehicle roofs
                 MarkNotWalkableNavMeshModifier(go);
+            }
+            else if (forceSolidCover && effectiveCol)
+            {
+                MarkIgnoreNavMeshBuild(go);
             }
             MarkStaticModule(go);
             if (checkAndRegisterObb)
@@ -16050,7 +16085,8 @@ public static class WorldCompilerEditor
                     string cargoFbx = $"{PropRoot}/Prop_PalletStack_V3.fbx";
                     if (File.Exists(cargoFbx))
                     {
-                        GameObject cargo = SpawnModule(cargoFbx, "BoxcarCargo", carGo.transform, new Vector3(0f, 0.85f, 4.2f), Quaternion.Euler(0f, 8f, 0f), mats, addCollider: false);
+                        GameObject cargo = SpawnModule(cargoFbx, "BoxcarCargo", carGo.transform, new Vector3(0f, 0.85f, 4.2f), Quaternion.Euler(0f, 8f, 0f), mats, addCollider: true);
+                        MarkIgnoreNavMeshBuild(cargo);
                         MarkStaticModule(cargo);
                     }
                 }
@@ -21095,12 +21131,12 @@ public static class WorldCompilerEditor
     {
         ComputeDoorLeafPose(edgeLocal, edgeRot, swingIntoLocalPlusZ, hingeOnRightJamb, openSwingDeg,
             out Vector3 hingePos, out Quaternion leafRot, out Vector3 leafTipLocal, isExterior);
-        leafGo = SpawnModule($"{ModRoot}/Mod_Door_Leaf.fbx", leafName, parent, hingePos, leafRot, mats, addCollider: true);
+        // Deferred: ballistic concave MeshCollider + MarkIgnoreNavMeshBuild are attached AFTER PopulateSafeGenericInteriorProps.
+        leafGo = SpawnModule($"{ModRoot}/Mod_Door_Leaf.fbx", leafName, parent, hingePos, leafRot, mats, addCollider: false);
         if (mats.TryGetValue("Mat_Wood_PaintedDoor", out Material doorMat))
         {
             ReplaceWallOuterMaterial(leafGo, "Mat_WoodWeathered", doorMat);
         }
-        MarkIgnoreNavMeshBuild(leafGo);
         MarkStaticModule(leafGo);
 
         return new DoorClearanceSpec
@@ -22753,7 +22789,8 @@ public static class WorldCompilerEditor
         doorGo.transform.localRotation = doorRootRot;
         doorGo.transform.localScale = Vector3.one;
 
-        // Guarantee zero stray colliders on PoiDoor_* frames, glass, or tent vestibules; add exact concave MeshColliders on solid opaque door leaves below.
+        // Guarantee zero stray colliders on PoiDoor_* frames, glass, or tent vestibules.
+        // Solid opaque door leaves get concave MeshColliders deferred until AFTER PopulateSafeGenericInteriorProps.
         foreach (Collider strayCol in doorGo.GetComponentsInChildren<Collider>(true))
         {
             UnityEngine.Object.DestroyImmediate(strayCol);
@@ -22768,15 +22805,6 @@ public static class WorldCompilerEditor
         {
             if (ch.name.Equals("Door_Leaf_L", StringComparison.Ordinal)) leafL = ch;
             else if (ch.name.Equals("Door_Leaf_R", StringComparison.Ordinal)) leafR = ch;
-        }
-
-        string doorStyleNorm = (doorStyle ?? string.Empty).Trim().ToLowerInvariant();
-        if (doorStyleNorm != "auto_slide_glass" &&
-            doorStyleNorm != "glass_alu_double" &&
-            doorStyleNorm != "tent_vestibule")
-        {
-            AttachPoiDoorLeafColliders(leafL);
-            AttachPoiDoorLeafColliders(leafR);
         }
 
         var rec = new PoiV6DoorPlacementRecord
@@ -23141,6 +23169,7 @@ public static class WorldCompilerEditor
         var lootLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
         var doorLocalPositionsPerFloor = new Dictionary<int, List<Vector3>>();
         var doorClearancesPerFloor = new Dictionary<int, List<DoorClearanceSpec>>();
+        var deferredPoiDoorLeaves = new List<(Transform leafL, Transform leafR)>();
         var fixedPropLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
         var floorTilesCache = new Dictionary<int, string[][]>();
         var floorRoomGridsCache = new Dictionary<int, string[][]>();
@@ -23315,6 +23344,13 @@ public static class WorldCompilerEditor
                     gw, gd, ox, oz, cs, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells,
                     doorClearancesPerFloor[floorIdx]);
                 floorPoiDoorRecords.Add(rec);
+                string doorStyleNorm = (doorStyle ?? string.Empty).Trim().ToLowerInvariant();
+                if (doorStyleNorm != "auto_slide_glass" &&
+                    doorStyleNorm != "glass_alu_double" &&
+                    doorStyleNorm != "tent_vestibule")
+                {
+                    deferredPoiDoorLeaves.Add((rec.LeafL, rec.LeafR));
+                }
                 moduleCount++;
 
                 if (floorIdx == 0 && opKind == "D_EXT" && outExteriorDoors != null)
@@ -23913,6 +23949,12 @@ public static class WorldCompilerEditor
         }
 
         PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, mergedBlockedBounds, doorClearancesPerFloor, isPipelineV4);
+        // Attach deferred solid opaque PoiDoor_* leaf MeshColliders AFTER interior prop placement (100% invariant VisualSize).
+        for (int di = 0; di < deferredPoiDoorLeaves.Count; di++)
+        {
+            AttachPoiDoorLeafColliders(deferredPoiDoorLeaves[di].leafL);
+            AttachPoiDoorLeafColliders(deferredPoiDoorLeaves[di].leafR);
+        }
 
         bool TryRaycastOverheadV6CeilingY(float localX, float localZ, int fIdx, out float localCeilY)
         {
@@ -26202,6 +26244,8 @@ public static class WorldCompilerEditor
             _cachedNormalizedIntWallMeshes[src] = existing;
             _cachedNormalizedIntWallMeshes[existing] = existing;
             mf.sharedMesh = existing;
+            MeshCollider mcExisting = mf.GetComponent<MeshCollider>();
+            if (mcExisting != null && !mcExisting.convex) mcExisting.sharedMesh = existing;
             return;
         }
 
@@ -26263,6 +26307,8 @@ public static class WorldCompilerEditor
         _cachedNormalizedIntWallMeshes[src] = norm;
         _cachedNormalizedIntWallMeshes[norm] = norm;
         mf.sharedMesh = norm;
+        MeshCollider mcNorm = mf.GetComponent<MeshCollider>();
+        if (mcNorm != null && !mcNorm.convex) mcNorm.sharedMesh = norm;
     }
 
     private static Mesh _cachedSolidUnderStairMesh;
@@ -26468,19 +26514,115 @@ public static class WorldCompilerEditor
         }
     }
 
-    private static (float cx, float cz, float radius) GetTreeBarkTrunkMetrics(
-        string fbxPath,
-        Dictionary<string, (float cx, float cz, float radius)> cache)
+    private static void AttachDeferredResidentialDoorLeafColliders(
+        Transform buildingRoot,
+        List<(int floorIdx, GameObject leafGo)> deferredLeaves,
+        Dictionary<int, List<DoorClearanceSpec>> doorClearancesPerFloor,
+        float floorHeight)
     {
-        if (string.IsNullOrEmpty(fbxPath)) return (0f, 0f, 0.18f);
-        if (cache != null && cache.TryGetValue(fbxPath, out var cached)) return cached;
+        if (buildingRoot == null || deferredLeaves == null || deferredLeaves.Count == 0) return;
+
+        var leafByCollider = new Dictionary<Collider, GameObject>();
+        var addedCollidersByLeaf = new Dictionary<GameObject, List<Collider>>();
+        for (int i = 0; i < deferredLeaves.Count; i++)
+        {
+            GameObject leafGo = deferredLeaves[i].leafGo;
+            if (leafGo == null) continue;
+            AttachConcaveSubmeshColliders(leafGo, colliderLayer: 0);
+            MarkIgnoreNavMeshBuild(leafGo);
+
+            MeshCollider[] mcs = leafGo.GetComponentsInChildren<MeshCollider>(true);
+            if (mcs == null || mcs.Length == 0) continue;
+            var list = new List<Collider>(mcs.Length);
+            for (int mi = 0; mi < mcs.Length; mi++)
+            {
+                MeshCollider mc = mcs[mi];
+                if (mc == null) continue;
+                leafByCollider[mc] = leafGo;
+                list.Add(mc);
+            }
+            if (list.Count > 0) addedCollidersByLeaf[leafGo] = list;
+        }
+
+        if (leafByCollider.Count == 0) return;
+        Physics.SyncTransforms();
+
+        var blockedLeaves = new HashSet<GameObject>();
+        float[] probeOffsets = { -0.90f, -0.45f, 0f, 0.45f, 0.90f };
+        const float capsuleRadius = 0.39f;
+        const int defaultLayerMask = 1 << 0;
+
+        foreach (var kv in doorClearancesPerFloor)
+        {
+            int fIdx = kv.Key;
+            List<DoorClearanceSpec> floorDoors = kv.Value;
+            if (floorDoors == null || floorDoors.Count == 0) continue;
+            float fy = fIdx * floorHeight;
+
+            for (int di = 0; di < floorDoors.Count; di++)
+            {
+                DoorClearanceSpec d = floorDoors[di];
+                Vector3 nLocal = d.NormalLocal;
+                nLocal.y = 0f;
+                if (nLocal.sqrMagnitude < 1e-6f) continue;
+                nLocal.Normalize();
+
+                Vector3 baseCenter = d.CenterLocal;
+                baseCenter.y = fy;
+
+                for (int pi = 0; pi < probeOffsets.Length; pi++)
+                {
+                    Vector3 centerPt = baseCenter + nLocal * probeOffsets[pi];
+                    Vector3 pBotW = buildingRoot.TransformPoint(centerPt + Vector3.up * 0.35f);
+                    Vector3 pTopW = buildingRoot.TransformPoint(centerPt + Vector3.up * 1.45f);
+                    Collider[] hits = Physics.OverlapCapsule(pBotW, pTopW, capsuleRadius, defaultLayerMask, QueryTriggerInteraction.Ignore);
+                    for (int hi = 0; hi < hits.Length; hi++)
+                    {
+                        if (hits[hi] != null && leafByCollider.TryGetValue(hits[hi], out GameObject hitLeaf))
+                        {
+                            blockedLeaves.Add(hitLeaf);
+                        }
+                    }
+                }
+
+                Vector3 startBotW = buildingRoot.TransformPoint(baseCenter - nLocal * 0.90f + Vector3.up * 0.35f);
+                Vector3 startTopW = buildingRoot.TransformPoint(baseCenter - nLocal * 0.90f + Vector3.up * 1.45f);
+                Vector3 nWorld = buildingRoot.TransformDirection(nLocal).normalized;
+                RaycastHit[] castHits = Physics.CapsuleCastAll(startBotW, startTopW, capsuleRadius, nWorld, 1.80f, defaultLayerMask, QueryTriggerInteraction.Ignore);
+                for (int hi = 0; hi < castHits.Length; hi++)
+                {
+                    Collider hitCol = castHits[hi].collider;
+                    if (hitCol != null && leafByCollider.TryGetValue(hitCol, out GameObject hitLeaf))
+                    {
+                        blockedLeaves.Add(hitLeaf);
+                    }
+                }
+            }
+        }
+
+        foreach (GameObject blocked in blockedLeaves)
+        {
+            if (addedCollidersByLeaf.TryGetValue(blocked, out List<Collider> cols))
+            {
+                for (int ci = 0; ci < cols.Count; ci++)
+                {
+                    if (cols[ci] != null) UnityEngine.Object.DestroyImmediate(cols[ci]);
+                }
+            }
+        }
+    }
+
+    private static Vector3[] GetTreeBarkVerticesLocal(string fbxPath, Dictionary<string, Vector3[]> cache)
+    {
+        if (string.IsNullOrEmpty(fbxPath)) return Array.Empty<Vector3>();
+        if (cache != null && cache.TryGetValue(fbxPath, out Vector3[] cached)) return cached;
 
         GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
         if (asset == null)
         {
-            var fallback = (0f, 0f, 0.18f);
-            if (cache != null) cache[fbxPath] = fallback;
-            return fallback;
+            Vector3[] empty = Array.Empty<Vector3>();
+            if (cache != null) cache[fbxPath] = empty;
+            return empty;
         }
 
         MeshRenderer[] renderers = asset.GetComponentsInChildren<MeshRenderer>(true);
@@ -26495,7 +26637,7 @@ public static class WorldCompilerEditor
             }
         }
 
-        var trunkPts = new List<Vector2>(256);
+        var barkVerts = new List<Vector3>(512);
         for (int i = 0; i < renderers.Length; i++)
         {
             MeshRenderer mr = renderers[i];
@@ -26544,46 +26686,60 @@ public static class WorldCompilerEditor
                     int vi = tris[ti];
                     if (vi < 0 || vi >= verts.Length || visited[vi]) continue;
                     visited[vi] = true;
-                    Vector3 p = toRoot.MultiplyPoint3x4(verts[vi]);
-                    if (p.y >= 0.25f && p.y <= 2.60f)
-                    {
-                        trunkPts.Add(new Vector2(p.x, p.z));
-                    }
+                    barkVerts.Add(toRoot.MultiplyPoint3x4(verts[vi]));
                 }
             }
         }
 
-        (float cx, float cz, float radius) result;
-        if (trunkPts.Count == 0)
-        {
-            result = (0f, 0f, 0.18f);
-        }
-        else
-        {
-            double sumX = 0.0;
-            double sumZ = 0.0;
-            for (int i = 0; i < trunkPts.Count; i++)
-            {
-                sumX += trunkPts[i].x;
-                sumZ += trunkPts[i].y;
-            }
-            float cx = (float)(sumX / trunkPts.Count);
-            float cz = (float)(sumZ / trunkPts.Count);
-            var radii = new List<float>(trunkPts.Count);
-            for (int i = 0; i < trunkPts.Count; i++)
-            {
-                float dx = trunkPts[i].x - cx;
-                float dz = trunkPts[i].y - cz;
-                radii.Add(Mathf.Sqrt(dx * dx + dz * dz));
-            }
-            radii.Sort();
-            int p85Idx = Mathf.Clamp((int)Mathf.Floor((radii.Count - 1) * 0.85f), 0, radii.Count - 1);
-            float r = Mathf.Clamp(radii[p85Idx], 0.08f, 0.38f);
-            result = (cx, cz, r);
-        }
-
+        Vector3[] result = barkVerts.ToArray();
         if (cache != null) cache[fbxPath] = result;
         return result;
+    }
+
+    private static (float cx, float cz, float radius) ComputeTreeBarkTrunkMetricsForScale(Vector3[] barkVerts, float scale)
+    {
+        if (barkVerts == null || barkVerts.Length == 0) return (0f, 0f, 0.18f);
+        float safeScale = Mathf.Max(0.1f, scale);
+        float minLocalY = 0.25f / safeScale;
+        float maxLocalY = 2.60f / safeScale;
+
+        var trunkPts = new List<Vector2>(128);
+        for (int i = 0; i < barkVerts.Length; i++)
+        {
+            Vector3 p = barkVerts[i];
+            if (p.y >= minLocalY && p.y <= maxLocalY) trunkPts.Add(new Vector2(p.x, p.z));
+        }
+        if (trunkPts.Count < 6)
+        {
+            trunkPts.Clear();
+            for (int i = 0; i < barkVerts.Length; i++)
+            {
+                Vector3 p = barkVerts[i];
+                if (p.y >= 0.25f && p.y <= 2.60f) trunkPts.Add(new Vector2(p.x, p.z));
+            }
+        }
+        if (trunkPts.Count == 0) return (0f, 0f, 0.18f);
+
+        double sumX = 0.0;
+        double sumZ = 0.0;
+        for (int i = 0; i < trunkPts.Count; i++)
+        {
+            sumX += trunkPts[i].x;
+            sumZ += trunkPts[i].y;
+        }
+        float cx = (float)(sumX / trunkPts.Count);
+        float cz = (float)(sumZ / trunkPts.Count);
+        var radii = new List<float>(trunkPts.Count);
+        for (int i = 0; i < trunkPts.Count; i++)
+        {
+            float dx = trunkPts[i].x - cx;
+            float dz = trunkPts[i].y - cz;
+            radii.Add(Mathf.Sqrt(dx * dx + dz * dz));
+        }
+        radii.Sort();
+        int p85Idx = Mathf.Clamp((int)Mathf.Floor((radii.Count - 1) * 0.85f), 0, radii.Count - 1);
+        float r = Mathf.Clamp(radii[p85Idx], 0.08f, 0.48f);
+        return (cx, cz, r);
     }
 
     public static string UpgradeRuntimeOutpostPropPrefabColliders()
@@ -26738,9 +26894,8 @@ public static class WorldCompilerEditor
         //   (a) Penetrable fences/hedges -> tight BoxCollider on MovementOnlyLayer (8)
         //       Wire cages & open mesh/hedge gates -> concave MeshCollider on MovementOnlyLayer (8)
         //   (b) Solid corrugated steel wall -> tight BoxCollider on Default (0) clamped below 20cm top spikes
-        //   (c) Open walk-through structures -> concave MeshCollider on solid submeshes (no blocking AABB)
-        //   (d) Floodlight tower -> slender mast CapsuleCollider on Default (0)
-        //   (e) All other solid assets -> concave MeshCollider (<= 12,000 tris) on Default (0), tight Box fallback otherwise
+        //   (c) Open walk-through structures & floodlight tower -> concave MeshCollider on solid submeshes (no blocking AABB/capsule)
+        //   (d) All other solid assets -> concave MeshCollider (<= 12,000 tris) on Default (0), tight Box fallback otherwise
         bool isMovementOnlyBoxFence =
             assetPath.IndexOf("Prop_ChainlinkFence_4m_V4", StringComparison.OrdinalIgnoreCase) >= 0 ||
             assetPath.IndexOf("Prop_Fence_MetalMesh_4m", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -26752,19 +26907,8 @@ public static class WorldCompilerEditor
             assetPath.IndexOf("Prop_GardenGate_MetalMesh_Open_4m", StringComparison.OrdinalIgnoreCase) >= 0;
         bool isSolidMetalWall =
             assetPath.IndexOf("Prop_Fence_MetalWall_4m_V4", StringComparison.OrdinalIgnoreCase) >= 0;
-        bool isFloodlightTower =
-            assetPath.IndexOf("Prop_FloodlightTower_V4", StringComparison.OrdinalIgnoreCase) >= 0;
         bool useBoxCollider = isMovementOnlyBoxFence || isSolidMetalWall;
-        bool useMeshCollider = !useBoxCollider && !isFloodlightTower;
-
-        if (isFloodlightTower && addCollider && inst.GetComponent<Collider>() == null)
-        {
-            CapsuleCollider fc = inst.AddComponent<CapsuleCollider>();
-            fc.radius = 0.22f;
-            fc.height = 2.60f;
-            fc.center = new Vector3(0f, 1.30f, 0f);
-            addCollider = false;
-        }
+        bool useMeshCollider = !useBoxCollider;
         Bounds localBounds = new Bounds();
         bool hasLocalBounds = false;
         Matrix4x4 rootInv = inst.transform.worldToLocalMatrix;

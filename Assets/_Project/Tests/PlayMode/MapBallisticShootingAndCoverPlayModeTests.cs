@@ -45,7 +45,12 @@ namespace ZSE.Tests.PlayMode
         private const float PreferredOverHoodClearanceMeters = 0.20f;
         private const float MinWindshieldClearanceMeters = 0.15f;
         private const float WindowWallProbeHalfSpan = 0.45f;
-        private static readonly float[] WindowCandidateHeights = { 1.10f, 1.45f, 1.85f, 2.35f, 2.85f, 3.35f };
+        private const float WindowHeightScanStart = 0.80f;
+        private const float WindowHeightScanStep = 0.20f;
+        private const float WindowHeightTopMargin = 0.25f;
+        private static readonly float[] WindowLateralOffsets = { 0f, -0.32f, 0.32f };
+        private static readonly float[] TwoCellPortalLateralOffsets = { 0f, -0.40f, 0.40f };
+        private static readonly float[] SingleDoorLateralOffsets = { 0f };
         private const float TreeTrunkProbeHeightMeters = 1.35f;
         private const float TreeMissSideOffsetMeters = 0.12f;
         private const float BridgeRailShotHeightAboveDeck = 1.15f;
@@ -1012,12 +1017,41 @@ namespace ZSE.Tests.PlayMode
                         }
                     }
 
+                    var pairedPortalIndices = new HashSet<int>();
                     for (int oi = 0; oi < floor.Openings.Count; oi++)
                     {
+                        if (pairedPortalIndices.Contains(oi))
+                        {
+                            continue;
+                        }
+
                         OpeningDef op = floor.Openings[oi];
                         if (!TryGetDirectionVector(op.Dir, out int dx, out int dz))
                         {
                             continue;
+                        }
+
+                        float centerX = op.X + 0.5f + dx * 0.5f;
+                        float centerZ = op.Z + 0.5f + dz * 0.5f;
+                        bool isTwoCell = false;
+
+                        if (IsDoorKind(op.Kind) && !string.IsNullOrEmpty(op.PortalGroup))
+                        {
+                            for (int oj = oi + 1; oj < floor.Openings.Count; oj++)
+                            {
+                                if (pairedPortalIndices.Contains(oj)) continue;
+                                OpeningDef op2 = floor.Openings[oj];
+                                if (!IsDoorKind(op2.Kind)) continue;
+                                if (!string.Equals(op.PortalGroup, op2.PortalGroup, StringComparison.OrdinalIgnoreCase)) continue;
+                                if (!string.Equals(op.Dir, op2.Dir, StringComparison.OrdinalIgnoreCase)) continue;
+                                if (Mathf.Abs(op.X - op2.X) + Mathf.Abs(op.Z - op2.Z) != 1) continue;
+
+                                pairedPortalIndices.Add(oj);
+                                centerX = 0.5f * ((op.X + 0.5f + dx * 0.5f) + (op2.X + 0.5f + dx * 0.5f));
+                                centerZ = 0.5f * ((op.Z + 0.5f + dz * 0.5f) + (op2.Z + 0.5f + dz * 0.5f));
+                                isTwoCell = true;
+                                break;
+                            }
                         }
 
                         var sample = new OpeningSample
@@ -1028,6 +1062,9 @@ namespace ZSE.Tests.PlayMode
                             Opening = op,
                             Dx = dx,
                             Dz = dz,
+                            EdgeCenterX = centerX,
+                            EdgeCenterZ = centerZ,
+                            IsTwoCell = isTwoCell,
                             IsV6 = isV6,
                             EdgeMap = edgeMap
                         };
@@ -1063,24 +1100,29 @@ namespace ZSE.Tests.PlayMode
                 float oz = -s.Layout.GridDepth * cs * 0.5f;
                 float fy = s.Floor.FloorIndex * fh;
                 Vector3 outwardLocal = new Vector3(s.Dx, 0f, s.Dz);
+                Vector3 tangentLocal = new Vector3(-s.Dz, 0f, s.Dx);
+                float[] lateralOffsets = s.IsTwoCell ? TwoCellPortalLateralOffsets : SingleDoorLateralOffsets;
 
                 for (int hi = 0; hi < doorHeights.Length; hi++)
                 {
                     float h = doorHeights[hi];
-                    Vector3 edgeLocal = new Vector3(
-                        ox + (s.Opening.X + 0.5f + s.Dx * 0.5f) * cs,
-                        fy + h,
-                        oz + (s.Opening.Z + 0.5f + s.Dz * 0.5f) * cs);
-                    Vector3 fromW = root.TransformPoint(edgeLocal + outwardLocal * 0.65f);
-                    Vector3 toW = root.TransformPoint(edgeLocal - outwardLocal * 0.65f);
-
-                    if (TryRaycastWorldBlocker(fromW, toW, ballisticMask, null, out RaycastHit hit))
+                    for (int li = 0; li < lateralOffsets.Length; li++)
                     {
-                        stats.AddFailureCategory("Door_OpenShot");
-                        failures.Add(
-                            $"[{sceneName}] [Door_OpenShot] {s.Zone.name} (v6={s.IsV6}) F{s.Floor.FloorIndex} " +
-                            $"({s.Opening.X},{s.Opening.Z},{s.Opening.Dir},{s.Opening.Kind}) @ y={h:F2}m blocked by " +
-                            $"'{GetPath(hit.collider.transform)}' at {Fmt(hit.point)}.");
+                        Vector3 edgeLocal = new Vector3(
+                            ox + s.EdgeCenterX * cs,
+                            fy + h,
+                            oz + s.EdgeCenterZ * cs) + tangentLocal * lateralOffsets[li];
+                        Vector3 fromW = root.TransformPoint(edgeLocal + outwardLocal * 0.65f);
+                        Vector3 toW = root.TransformPoint(edgeLocal - outwardLocal * 0.65f);
+
+                        if (TryRaycastWorldBlocker(fromW, toW, ballisticMask, null, out RaycastHit hit))
+                        {
+                            stats.AddFailureCategory("Door_OpenShot");
+                            failures.Add(
+                                $"[{sceneName}] [Door_OpenShot] {s.Zone.name} (v6={s.IsV6}, 2cell={s.IsTwoCell}) F{s.Floor.FloorIndex} " +
+                                $"({s.Opening.X},{s.Opening.Z},{s.Opening.Dir},{s.Opening.Kind}) u={lateralOffsets[li]:F2}m @ y={h:F2}m blocked by " +
+                                $"'{GetPath(hit.collider.transform)}' at {Fmt(hit.point)}.");
+                        }
                     }
                 }
 
@@ -1102,75 +1144,50 @@ namespace ZSE.Tests.PlayMode
                 float ox = -s.Layout.GridWidth * cs * 0.5f;
                 float oz = -s.Layout.GridDepth * cs * 0.5f;
                 float fy = s.Floor.FloorIndex * fh;
-                float maxWinHeight = Mathf.Max(0.85f, fh - 0.35f);
+                float maxWinHeight = Mathf.Max(WindowHeightScanStart, fh - WindowHeightTopMargin);
                 Vector3 outwardLocal = new Vector3(s.Dx, 0f, s.Dz);
+                Vector3 tangentLocal = new Vector3(-s.Dz, 0f, s.Dx);
 
-                int testedHeights = 0;
-                bool anyHeightClear = false;
+                int testedRays = 0;
+                bool anyClear = false;
                 bool hasFirstBlock = false;
                 RaycastHit firstBlockHit = default;
                 float firstBlockHeight = 0f;
 
-                for (int hi = 0; hi < WindowCandidateHeights.Length; hi++)
+                for (float h = WindowHeightScanStart; h <= maxWinHeight + 0.001f && !anyClear; h += WindowHeightScanStep)
                 {
-                    float h = WindowCandidateHeights[hi];
-                    if (h > maxWinHeight)
+                    for (int li = 0; li < WindowLateralOffsets.Length; li++)
                     {
-                        continue;
-                    }
+                        testedRays++;
+                        Vector3 edgeLocal = new Vector3(
+                            ox + s.EdgeCenterX * cs,
+                            fy + h,
+                            oz + s.EdgeCenterZ * cs) + tangentLocal * WindowLateralOffsets[li];
+                        Vector3 fromW = root.TransformPoint(edgeLocal + outwardLocal * WindowWallProbeHalfSpan);
+                        Vector3 toW = root.TransformPoint(edgeLocal - outwardLocal * WindowWallProbeHalfSpan);
 
-                    testedHeights++;
-                    Vector3 edgeLocal = new Vector3(
-                        ox + (s.Opening.X + 0.5f + s.Dx * 0.5f) * cs,
-                        fy + h,
-                        oz + (s.Opening.Z + 0.5f + s.Dz * 0.5f) * cs);
-                    Vector3 fromW = root.TransformPoint(edgeLocal + outwardLocal * WindowWallProbeHalfSpan);
-                    Vector3 toW = root.TransformPoint(edgeLocal - outwardLocal * WindowWallProbeHalfSpan);
+                        if (!TryRaycastWorldBlocker(fromW, toW, ballisticMask, null, out RaycastHit hit))
+                        {
+                            anyClear = true;
+                            break;
+                        }
 
-                    if (!TryRaycastWorldBlocker(fromW, toW, ballisticMask, null, out RaycastHit hit))
-                    {
-                        anyHeightClear = true;
-                        break;
-                    }
-
-                    if (!hasFirstBlock)
-                    {
-                        hasFirstBlock = true;
-                        firstBlockHit = hit;
-                        firstBlockHeight = h;
+                        if (!hasFirstBlock)
+                        {
+                            hasFirstBlock = true;
+                            firstBlockHit = hit;
+                            firstBlockHeight = h;
+                        }
                     }
                 }
 
-                if (testedHeights == 0)
-                {
-                    float fallbackH = Mathf.Min(1.45f, maxWinHeight);
-                    testedHeights = 1;
-                    Vector3 edgeLocal = new Vector3(
-                        ox + (s.Opening.X + 0.5f + s.Dx * 0.5f) * cs,
-                        fy + fallbackH,
-                        oz + (s.Opening.Z + 0.5f + s.Dz * 0.5f) * cs);
-                    Vector3 fromW = root.TransformPoint(edgeLocal + outwardLocal * WindowWallProbeHalfSpan);
-                    Vector3 toW = root.TransformPoint(edgeLocal - outwardLocal * WindowWallProbeHalfSpan);
-
-                    if (!TryRaycastWorldBlocker(fromW, toW, ballisticMask, null, out RaycastHit hit))
-                    {
-                        anyHeightClear = true;
-                    }
-                    else
-                    {
-                        hasFirstBlock = true;
-                        firstBlockHit = hit;
-                        firstBlockHeight = fallbackH;
-                    }
-                }
-
-                if (!anyHeightClear)
+                if (!anyClear)
                 {
                     stats.AddFailureCategory("Window_OpenShot");
                     failures.Add(
                         $"[{sceneName}] [Window_OpenShot] {s.Zone.name} (v6={s.IsV6}) F{s.Floor.FloorIndex} " +
-                        $"({s.Opening.X},{s.Opening.Z},{s.Opening.Dir},{s.Opening.Kind}) blocked across all {testedHeights} height(s) " +
-                        $"(maxH={maxWinHeight:F2}m); first @ y={firstBlockHeight:F2}m by " +
+                        $"({s.Opening.X},{s.Opening.Z},{s.Opening.Dir},{s.Opening.Kind}) blocked across all {testedRays} ray(s) " +
+                        $"(h={WindowHeightScanStart:F2}..{maxWinHeight:F2}m step {WindowHeightScanStep:F2}m, u=0/±0.32m); first @ y={firstBlockHeight:F2}m by " +
                         $"'{(hasFirstBlock && firstBlockHit.collider != null ? GetPath(firstBlockHit.collider.transform) : "<unknown>")}' at {Fmt(firstBlockHit.point)}.");
                 }
 
@@ -1270,6 +1287,8 @@ namespace ZSE.Tests.PlayMode
             var leafBuckets = new Dictionary<string, List<Transform>>(StringComparer.OrdinalIgnoreCase);
             var leafSet = new HashSet<Transform>();
             Array.Sort(allTransforms, CompareTransformsByPath);
+            int totalLegacyLeaves = 0;
+            int coveredLegacyLeaves = 0;
 
             for (int i = 0; i < allTransforms.Length; i++)
             {
@@ -1295,7 +1314,28 @@ namespace ZSE.Tests.PlayMode
                 }
 
                 leafSet.Add(t);
-                AddToBucket(leafBuckets, isPoiLeaf ? "PoiDoor_Leaf" : "DoorLeaf", t);
+                bool hasBallisticCol = HasActiveBallisticColliderInSubtree(t, ballisticMask);
+                if (isLegacyLeaf)
+                {
+                    totalLegacyLeaves++;
+                    if (hasBallisticCol)
+                    {
+                        coveredLegacyLeaves++;
+                        AddToBucket(leafBuckets, "DoorLeaf", t);
+                    }
+                    continue;
+                }
+
+                // All opaque PoiDoor_* leaves must carry a ballistic collider and pass 0-X-Ray.
+                AddToBucket(leafBuckets, "PoiDoor_Leaf", t);
+            }
+
+            if (totalLegacyLeaves > 0 && coveredLegacyLeaves * 10 < totalLegacyLeaves * 9)
+            {
+                stats.AddFailureCategory("DoorLeaf_Coverage");
+                failures.Add(
+                    $"[{sceneName}] [DoorLeaf_Coverage] Only {coveredLegacyLeaves}/{totalLegacyLeaves} " +
+                    $"({(coveredLegacyLeaves * 100f / totalLegacyLeaves):F1}%) residential DoorLeaf_* carry a ballistic collider (minimum 90%).");
             }
 
             List<Transform> sampledLeaves = RoundRobinSample(leafBuckets, MaxDoorLeavesPerMap);
@@ -1370,6 +1410,21 @@ namespace ZSE.Tests.PlayMode
                     }
                 }
             }
+        }
+
+        private static bool HasActiveBallisticColliderInSubtree(Transform root, int ballisticMask)
+        {
+            Collider[] cols = root.GetComponentsInChildren<Collider>(false);
+            for (int i = 0; i < cols.Length; i++)
+            {
+                Collider c = cols[i];
+                if (c != null && c.enabled && !c.isTrigger && (ballisticMask & (1 << c.gameObject.layer)) != 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool IsOpaquePoiDoorAncestor(Transform parent)
@@ -1796,14 +1851,10 @@ namespace ZSE.Tests.PlayMode
                     }
 
                     float probeY = treeBounds.min.y + TreeTrunkProbeHeightMeters;
-                    if (!TryMeasureTrunkAtHeight(tree.position, probeY, proxyCols, out Vector3 trunkCenter, out float trunkRadius))
+                    if (!TryMeasureTrunkInBandP85(tree.position, treeBounds.min.y, probeY, proxyCols, out Vector3 trunkCenter, out float trunkRadius))
                     {
-                        probeY = treeBounds.min.y + 0.85f;
-                        if (!TryMeasureTrunkAtHeight(tree.position, probeY, proxyCols, out trunkCenter, out trunkRadius))
-                        {
-                            stats.TreesSkipped++;
-                            continue;
-                        }
+                        stats.TreesSkipped++;
+                        continue;
                     }
 
                     if (trunkRadius < 0.06f || trunkRadius > 0.70f)
@@ -1817,16 +1868,16 @@ namespace ZSE.Tests.PlayMode
 
                     // 4a. Center shot straight through real bark trunk MUST hit tree collider
                     Vector3 centerFrom = trunkCenter - Vector3.forward * 2.5f;
-                    Vector3 centerTo = trunkCenter + Vector3.forward * 2.5f;
                     if (!TryRaycastSubtree(centerFrom, Vector3.forward, 5.0f, tree, ballisticMask, out _))
                     {
                         stats.AddFailureCategory("Tree_HitTrunkCenter");
                         failures.Add(
                             $"[{sceneName}] [Tree_HitTrunkCenter] X-RAY: '{path}' shot straight through trunk center " +
-                            $"@ {Fmt(trunkCenter)} (r={trunkRadius:F2}m) did not hit tree collider.");
+                            $"@ {Fmt(trunkCenter)} (rP85={trunkRadius:F2}m) did not hit tree collider.");
                     }
 
-                    // 4b. Side miss shot at (trunkRadius + 0.12m) MUST fly cleanly past tree collider
+                    // 4b. Side miss shot at (trunkRadius + 0.12m) MUST fly cleanly past THIS tree collider
+                    // (hits on other neighboring objects/trees are ignored by TryRaycastSubtree).
                     float missOffset = trunkRadius + TreeMissSideOffsetMeters;
                     bool foundClearAngle = false;
                     Vector3 missFrom = Vector3.zero;
@@ -1855,7 +1906,7 @@ namespace ZSE.Tests.PlayMode
                         stats.AddFailureCategory("Tree_MissNextToTrunk");
                         failures.Add(
                             $"[{sceneName}] [Tree_MissNextToTrunk] '{path}' bloated collider blocked shot at " +
-                            $"trunkRadius+{TreeMissSideOffsetMeters:F2}m ({missOffset:F2}m from center, y={probeY - treeBounds.min.y:F2}m) " +
+                            $"trunkRadius(p85)+{TreeMissSideOffsetMeters:F2}m ({missOffset:F2}m from center, y={probeY - treeBounds.min.y:F2}m) " +
                             $"via '{GetPath(treeHit.collider.transform)}' ({treeHit.collider.GetType().Name}).");
                     }
                 }
@@ -1869,8 +1920,9 @@ namespace ZSE.Tests.PlayMode
             }
         }
 
-        private static bool TryMeasureTrunkAtHeight(
+        private static bool TryMeasureTrunkInBandP85(
             Vector3 treePivot,
+            float baseMinY,
             float probeY,
             List<MeshCollider> proxyCols,
             out Vector3 trunkCenter,
@@ -1879,19 +1931,25 @@ namespace ZSE.Tests.PlayMode
             trunkCenter = new Vector3(treePivot.x, probeY, treePivot.z);
             trunkRadius = 0f;
 
-            var hitPoints = new List<Vector3>(16);
+            float[] bandHeights = { 0.45f, 0.90f, 1.35f, 1.80f, 2.25f };
+            var hitPoints = new List<Vector3>(bandHeights.Length * 16);
             const int rays = 16;
-            for (int i = 0; i < rays; i++)
+            for (int hi = 0; hi < bandHeights.Length; hi++)
             {
-                float angle = (i / (float)rays) * Mathf.PI * 2f;
-                Vector3 dirIn = new Vector3(-Mathf.Cos(angle), 0f, -Mathf.Sin(angle));
-                Vector3 start = new Vector3(treePivot.x, probeY, treePivot.z) - dirIn * 2.5f;
-                if (RaycastProxies(proxyCols, start, new Vector3(treePivot.x, probeY, treePivot.z), out RaycastHit hit))
+                float y = baseMinY + bandHeights[hi];
+                var pivotAtY = new Vector3(treePivot.x, y, treePivot.z);
+                for (int i = 0; i < rays; i++)
                 {
-                    float distFromPivot = new Vector2(hit.point.x - treePivot.x, hit.point.z - treePivot.z).magnitude;
-                    if (distFromPivot <= 0.72f)
+                    float angle = (i / (float)rays) * Mathf.PI * 2f;
+                    Vector3 dirIn = new Vector3(-Mathf.Cos(angle), 0f, -Mathf.Sin(angle));
+                    Vector3 start = pivotAtY - dirIn * 2.5f;
+                    if (RaycastProxies(proxyCols, start, pivotAtY, out RaycastHit hit))
                     {
-                        hitPoints.Add(hit.point);
+                        float distFromPivot = new Vector2(hit.point.x - treePivot.x, hit.point.z - treePivot.z).magnitude;
+                        if (distFromPivot <= 0.72f)
+                        {
+                            hitPoints.Add(hit.point);
+                        }
                     }
                 }
             }
@@ -1915,7 +1973,8 @@ namespace ZSE.Tests.PlayMode
             }
 
             radii.Sort();
-            trunkRadius = radii[radii.Count / 2];
+            int p85Idx = Mathf.Clamp(Mathf.FloorToInt(radii.Count * 0.85f), 0, radii.Count - 1);
+            trunkRadius = radii[p85Idx];
             return true;
         }
 
@@ -3030,6 +3089,9 @@ namespace ZSE.Tests.PlayMode
             public OpeningDef Opening;
             public int Dx;
             public int Dz;
+            public float EdgeCenterX;
+            public float EdgeCenterZ;
+            public bool IsTwoCell;
             public bool IsV6;
             public HashSet<string> EdgeMap;
         }
@@ -3057,6 +3119,7 @@ namespace ZSE.Tests.PlayMode
             public int Z;
             public string Dir;
             public string Kind;
+            public string PortalGroup;
         }
 
         private static BuildingLayoutDef ParseBuildingLayout(string json)
@@ -3123,7 +3186,8 @@ namespace ZSE.Tests.PlayMode
                                 X = GetInt(opDict, "x", 0),
                                 Z = GetInt(opDict, "z", 0),
                                 Dir = GetString(opDict, "dir"),
-                                Kind = GetString(opDict, "kind")
+                                Kind = GetString(opDict, "kind"),
+                                PortalGroup = GetString(opDict, "portalGroup")
                             });
                         }
                     }
