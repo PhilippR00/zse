@@ -47,6 +47,7 @@ namespace ZSE.Tests.PlayMode
             var go = new GameObject("ZseGameApp_OvernightQa");
             ZseGameApp app = go.AddComponent<ZseGameApp>();
             app.ConfigureIsolatedSaveStore(tempDir, reloadCatalog: true);
+            app.CreateProfile("QaSurvivor");
             return app;
         }
 
@@ -73,7 +74,7 @@ namespace ZSE.Tests.PlayMode
                 for (int f = 0; f < fields.Length; f++)
                 {
                     FieldInfo fi = fields[f];
-                    if (!fi.IsInitOnly || !fi.IsPrivate)
+                    if (!fi.IsInitOnly || !fi.IsPrivate || fi.Name.StartsWith("__autoCleanup_", StringComparison.Ordinal))
                     {
                         continue;
                     }
@@ -313,6 +314,35 @@ namespace ZSE.Tests.PlayMode
                         "Destroyed RaidGameCoordinator must not remain subscribed to ZseGameApp.SettingsChanged.");
                 }
             }
+        }
+
+        [UnityTest]
+        public IEnumerator R1_07_DualFirearm_OptimisticClientSlotSwitch_DoesNotSnapBackOnStaleHostSnapshot()
+        {
+            var go = new GameObject("OvernightQaCombatBridgeTest");
+            PlayerCombatBridge bridge = go.AddComponent<PlayerCombatBridge>();
+            yield return null;
+
+            // Simulate pending optimistic client weapon switch to slot index 1 (second firearm)
+            FieldInfo hasPending = typeof(PlayerCombatBridge).GetField("_hasPendingClientWeaponSwitch", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo pendingIdx = typeof(PlayerCombatBridge).GetField("_pendingClientSlotIndex", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo deadline = typeof(PlayerCombatBridge).GetField("_pendingClientWeaponSwitchDeadline", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(hasPending, Is.Not.Null);
+            Assert.That(pendingIdx, Is.Not.Null);
+            Assert.That(deadline, Is.Not.Null);
+
+            hasPending.SetValue(bridge, true);
+            pendingIdx.SetValue(bridge, (byte)1);
+            deadline.SetValue(bridge, Time.unscaledTime + 1.0f);
+
+            // Stale host snapshot with slot 0 must NOT snap back to 0!
+            Assert.That(bridge.ResolveEffectiveReplicatedSlotIndex(0), Is.EqualTo((byte)1));
+            // Confirming host snapshot with slot 1 clears pending and returns 1
+            Assert.That(bridge.ResolveEffectiveReplicatedSlotIndex(1), Is.EqualTo((byte)1));
+            Assert.That((bool)hasPending.GetValue(bridge), Is.False);
+
+            UnityEngine.Object.Destroy(go);
+            yield return null;
         }
     }
 }
