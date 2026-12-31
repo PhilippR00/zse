@@ -1298,11 +1298,14 @@ namespace ZSE.Game.Runtime
                 var replicatedTod = (RaidTimeOfDayPreset)_cachedNetAuth.TimeOfDayPreset.Value;
                 if (_atmosphere != null && _atmosphere.TimeOfDay != replicatedTod)
                 {
-                    // BUG-6.2 / BUG-8.8: Keep ProgressionModifiers & battery intact on late Night sync.
+                    // BUG-6.2 / BUG-8.8 / MS2-02: Keep ProgressionModifiers & battery intact on late Night sync,
+                    // and report resulting flashlight state immediately to Host.
                     _atmosphere.ResetForRaid(replicatedTod, preserveProgressionAndBattery: true);
                     _atmosphereController.ApplyPresetImmediate(replicatedTod);
                 }
             }
+
+            SyncClientFlashlightStateToHostIfChanged();
 
             // BUG-048: Keep client movement & gravity locked until authoritative SquadSpawnPosition is applied.
             if (!_cachedNetAuth.ClientHasAppliedSquadSpawn)
@@ -3201,9 +3204,34 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private bool? _lastSyncedClientFlashlightOn;
+
+        private void SyncClientFlashlightStateToHostIfChanged()
+        {
+            if (IsAuthority || _atmosphere == null)
+            {
+                return;
+            }
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth == null || !_cachedNetAuth.IsSpawned)
+            {
+                return;
+            }
+
+            bool currentOn = _atmosphere.IsFlashlightOn;
+            if (_lastSyncedClientFlashlightOn.HasValue && _lastSyncedClientFlashlightOn.Value == currentOn)
+            {
+                return;
+            }
+
+            _lastSyncedClientFlashlightOn = currentOn;
+            _cachedNetAuth.RequestClientSetFlashlightServerRpc(currentOn);
+        }
+
         public bool RequestToggleFlashlight()
         {
-            // BUG-058 / BUG-6.1: Sync local flashlight toggle to Host so AI sight & 3P avatar cones match.
+            // BUG-058 / BUG-6.1 / MS2-02: Sync local flashlight toggle to Host so AI sight & 3P avatar cones match.
             if (_atmosphere == null) return false;
             bool isOn = _atmosphere.ToggleFlashlight();
             _proceduralAudio?.PlayFlashlightClick();
@@ -3220,6 +3248,7 @@ namespace ZSE.Game.Runtime
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
                 if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
                 {
+                    _lastSyncedClientFlashlightOn = isOn;
                     _cachedNetAuth.RequestClientSetFlashlightServerRpc(isOn);
                     RefreshClientRaidHudFromNetwork(_cachedNetAuth);
                 }
@@ -3250,6 +3279,9 @@ namespace ZSE.Game.Runtime
             }
 
             _atmosphereController?.ApplyPresetImmediate(next);
+            _participantSystem?.SetParticipantFlashlight(LocalClientId, _atmosphere.IsFlashlightOn);
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            _cachedNetAuth?.PushAuthoritativeState();
 
             if (_session != null && _session.Phase == GameLoopPhase.InRaid)
             {

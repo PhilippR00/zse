@@ -596,10 +596,13 @@ namespace ZSE.Game.Runtime
             if (EnemySpawnClearance.IsFloorTileOrCombinedShellName(goName) ||
                 goName.StartsWith("Ceiling_", StringComparison.Ordinal) ||
                 goName.StartsWith("CombinedShell_Ceil_", StringComparison.Ordinal) ||
+                goName.StartsWith("V6_Ceiling", StringComparison.OrdinalIgnoreCase) ||
                 EnemySpawnClearance.IsWallOrCombinedWallName(goName, out _) ||
                 goName.StartsWith("Roof", StringComparison.Ordinal) ||
                 goName.StartsWith("CombinedShell_Roof_", StringComparison.Ordinal) ||
+                goName.StartsWith("V6_Roof", StringComparison.OrdinalIgnoreCase) ||
                 goName.StartsWith("PoiRoof_", StringComparison.Ordinal) ||
+                goName.StartsWith("PoiDoor_", StringComparison.OrdinalIgnoreCase) ||
                 goName.StartsWith("Door", StringComparison.Ordinal) ||
                 goName.StartsWith("Stair", StringComparison.Ordinal) ||
                 goName.StartsWith("SolidUnderStair", StringComparison.Ordinal) ||

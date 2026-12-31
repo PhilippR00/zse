@@ -585,10 +585,10 @@ namespace ZSE.Game.Runtime
                     : FindAnyObjectByType<PlayerCombatBridge>();
             }
 
+            // MS2-06: Keep client ambience active during spectator mode (survival foley already gates heartbeat/breathing on isAlive).
             bool isClientActiveInRaid = !_coordinator.IsAuthority &&
-                                        !_coordinator.HasRecordedClientOutcome &&
-                                        !_coordinator.IsSpectating &&
-                                        (_coordinator.HasAppliedClientRaidInit || _coordinator.CurrentPhase == GameLoopPhase.InRaid);
+                                        (!_coordinator.HasRecordedClientOutcome || _coordinator.IsSpectating) &&
+                                        (_coordinator.HasAppliedClientRaidInit || _coordinator.CurrentPhase == GameLoopPhase.InRaid || _coordinator.IsSpectating);
             bool inRaid = _coordinator.CurrentPhase == GameLoopPhase.InRaid || isClientActiveInRaid;
             float dt = Time.deltaTime;
 
@@ -1180,6 +1180,23 @@ namespace ZSE.Game.Runtime
             if (_listenerOverride != null)
             {
                 return _listenerOverride.position;
+            }
+
+            // MS2-06: While spectating or dead, probe indoor/outdoor acoustics at Camera.main (where the AudioListener
+            // follows the spectated teammate) instead of sticking to the dead local player corpse.
+            bool preferCameraOrigin = (_coordinator != null && _coordinator.IsSpectating) ||
+                                      (_player != null && _player.CameraLifeState != PlayerLifeState.Alive);
+            if (preferCameraOrigin)
+            {
+                if (_cachedMainCamera == null || !_cachedMainCamera.isActiveAndEnabled)
+                {
+                    _cachedMainCamera = Camera.main;
+                }
+
+                if (_cachedMainCamera != null)
+                {
+                    return _cachedMainCamera.transform.position;
+                }
             }
 
             if (_player != null)

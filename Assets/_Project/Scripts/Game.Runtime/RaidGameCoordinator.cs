@@ -710,9 +710,11 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
-                // BUG-058: Keep client's local flashlight battery & spotlight ticking cleanly
+                // BUG-058 / MS2-02: Keep client's local flashlight battery & spotlight ticking cleanly and sync any
+                // state change (night auto-on, battery depletion, ToD toggle) to Host so AI sight & 3P cones stay accurate.
                 float clientFlashlightDrainMul = _combatBridge != null ? _combatBridge.ActiveTacticalLightDrainMultiplier : 1.0f;
                 _atmosphere?.Tick(Time.deltaTime * clientFlashlightDrainMul);
+                SyncClientFlashlightStateToHostIfChanged();
                 if (_clientMoveSlowRemainingSeconds > 0f)
                 {
                     _clientMoveSlowRemainingSeconds = Mathf.Max(0f, _clientMoveSlowRemainingSeconds - Time.deltaTime);

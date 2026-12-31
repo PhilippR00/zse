@@ -845,7 +845,8 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            if (name.StartsWith("CombinedShell_Floor_", StringComparison.Ordinal))
+            if (name.StartsWith("CombinedShell_Floor_", StringComparison.Ordinal) ||
+                name.StartsWith("V6_Floor", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
@@ -854,7 +855,7 @@ namespace ZSE.Game.Runtime
         }
 
         /// <summary>
-        /// Issue #207: Shared check matching exterior/interior wall colliders in both modular and CombinedShell layouts.
+        /// Issue #207 / MS2-04: Shared check matching exterior/interior wall colliders in modular, CombinedShell, and POI-V6 layouts.
         /// </summary>
         public static bool IsWallOrCombinedWallName(string name, out bool isExteriorWall)
         {
@@ -865,14 +866,16 @@ namespace ZSE.Game.Runtime
             }
 
             if (name.StartsWith("ExtWall_", StringComparison.Ordinal) ||
-                name.StartsWith("CombinedShell_ExtWall_", StringComparison.Ordinal))
+                name.StartsWith("CombinedShell_ExtWall_", StringComparison.Ordinal) ||
+                name.StartsWith("V6_ExtWall", StringComparison.OrdinalIgnoreCase))
             {
                 isExteriorWall = true;
                 return true;
             }
 
             return name.StartsWith("IntWall_", StringComparison.Ordinal) ||
-                   name.StartsWith("CombinedShell_IntWall_", StringComparison.Ordinal);
+                   name.StartsWith("CombinedShell_IntWall_", StringComparison.Ordinal) ||
+                   name.StartsWith("V6_IntWall", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>

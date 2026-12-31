@@ -1612,8 +1612,8 @@ namespace ZSE.Game.Runtime
             if (_coordinator != null)
             {
                 IReadOnlyList<RaiderEnemyController> raiders = _coordinator.ActiveRaiders;
-                float sightRange = _state.Config.SightRangeMeters + 3f;
-                float maxRangeSq = sightRange * sightRange;
+                bool isNight = _coordinator.Atmosphere != null && _coordinator.Atmosphere.IsNight;
+                AtmosphereConfig atmCfg = _coordinator.Atmosphere != null ? _coordinator.Atmosphere.Config : AtmosphereConfig.Default();
                 for (int i = 0; i < raiders.Count; i++)
                 {
                     RaiderEnemyController r = raiders[i];
@@ -1621,6 +1621,16 @@ namespace ZSE.Game.Runtime
                     {
                         continue;
                     }
+
+                    // MS2-05: Evaluate Zombie->Raider night visibility using the Raider's own flashlight state,
+                    // never the Host player's flashlight or stealth skill multiplier.
+                    float raiderSightMul = AtmosphereAndFlashlightState.ComputeEnemySightRangeMultiplier(
+                        atmCfg,
+                        isNight,
+                        r.IsFlashlightLit,
+                        nightEnemySightMultiplier: 1.0f);
+                    float sightRange = (_state.Config.SightRangeMeters * raiderSightMul) + 3f;
+                    float maxRangeSq = sightRange * sightRange;
 
                     Vector3 rPos = r.WorldPosition;
                     Vector3 d = rPos - selfPos;
@@ -1630,14 +1640,16 @@ namespace ZSE.Game.Runtime
                         continue;
                     }
 
-                    bool hasLos = CheckLineOfSight(selfPos, rPos, r.transform);
+                    bool hasLos = CheckLineOfSight(selfPos, rPos, r.transform, raiderSightMul);
                     _candidateRaidersBuffer.Add(r);
                     _hostileTargetsBuffer.Add(new AiTargetCandidate(
                         r.RaiderId,
                         CombatFaction.Raider,
                         new SimVector3(rPos.x, rPos.y, rPos.z),
                         true,
-                        hasLos));
+                        hasLos,
+                        1.0f,
+                        raiderSightMul));
                 }
             }
         }

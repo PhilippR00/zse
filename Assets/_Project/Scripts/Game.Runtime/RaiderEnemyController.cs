@@ -1075,6 +1075,17 @@ namespace ZSE.Game.Runtime
             if (_coordinator != null)
             {
                 IReadOnlyList<ZombieEnemyController> zombies = _coordinator.ActiveZombies;
+                bool isNight = _coordinator.Atmosphere != null && _coordinator.Atmosphere.IsNight;
+                AtmosphereConfig atmCfg = _coordinator.Atmosphere != null ? _coordinator.Atmosphere.Config : AtmosphereConfig.Default();
+                // MS2-05: Evaluate Raider->Zombie night sight using the Raider's own flashlight state,
+                // never the Host player's flashlight or stealth skill multiplier.
+                float zombieSightMul = AtmosphereAndFlashlightState.ComputeEnemySightRangeMultiplier(
+                    atmCfg,
+                    isNight,
+                    IsFlashlightLit,
+                    nightEnemySightMultiplier: 1.0f);
+                float zombieMaxSight = (_state.Config.SightRangeMeters * zombieSightMul) + 4f;
+                float zombieMaxSightSq = zombieMaxSight * zombieMaxSight;
                 for (int i = 0; i < zombies.Count; i++)
                 {
                     ZombieEnemyController z = zombies[i];
@@ -1086,12 +1097,12 @@ namespace ZSE.Game.Runtime
                     Vector3 zPos = z.WorldPosition;
                     Vector3 dz = zPos - selfPos;
                     dz.y = 0f;
-                    if (dz.sqrMagnitude > maxSightSq)
+                    if (dz.sqrMagnitude > zombieMaxSightSq)
                     {
                         continue;
                     }
 
-                    bool hasLos = !_isEnclosedInObstacle && CheckLineOfSight(selfPos, zPos, z.transform);
+                    bool hasLos = !_isEnclosedInObstacle && CheckLineOfSight(selfPos, zPos, z.transform, zombieSightMul);
                     _candidateZombiesBuffer.Add(z);
                     _candidatesBuffer.Add(new AiTargetCandidate(
                         z.EnemyId,
@@ -1099,7 +1110,8 @@ namespace ZSE.Game.Runtime
                         new SimVector3(zPos.x, zPos.y, zPos.z),
                         true,
                         hasLos,
-                        1.0f));
+                        1.0f,
+                        zombieSightMul));
                 }
             }
         }

@@ -626,6 +626,17 @@ namespace ZSE.Game.Runtime
                 UpdateRaiderSpotLightBudget(coordinator);
             }
 
+            if (_livingWorldConfig != null && _livingWorldConfig.Enabled)
+            {
+                _hordeTickAccumulator += deltaTime;
+                if (_hordeTickAccumulator >= WanderingHordeTickIntervalSeconds)
+                {
+                    float stepDt = _hordeTickAccumulator;
+                    _hordeTickAccumulator = 0f;
+                    TickWanderingHordes(stepDt, coordinator);
+                }
+            }
+
             _streamEvalCooldown -= deltaTime;
             if (_streamEvalCooldown <= 0f)
             {
@@ -639,14 +650,6 @@ namespace ZSE.Game.Runtime
 
             if (_livingWorldConfig != null && _livingWorldConfig.Enabled)
             {
-                _hordeTickAccumulator += deltaTime;
-                if (_hordeTickAccumulator >= WanderingHordeTickIntervalSeconds)
-                {
-                    float stepDt = _hordeTickAccumulator;
-                    _hordeTickAccumulator = 0f;
-                    TickWanderingHordes(stepDt, coordinator);
-                }
-
                 _hordeRallySyncCooldown -= deltaTime;
                 if (_hordeRallySyncCooldown <= 0f)
                 {
@@ -1626,6 +1629,8 @@ namespace ZSE.Game.Runtime
                 goName.StartsWith("IntWall_", StringComparison.Ordinal) ||
                 goName.StartsWith("CombinedShell_ExtWall_", StringComparison.Ordinal) ||
                 goName.StartsWith("CombinedShell_IntWall_", StringComparison.Ordinal) ||
+                goName.StartsWith("V6_ExtWall", StringComparison.OrdinalIgnoreCase) ||
+                goName.StartsWith("V6_IntWall", StringComparison.OrdinalIgnoreCase) ||
                 goName.StartsWith("Corner_", StringComparison.Ordinal))
             {
                 return true;
@@ -1640,6 +1645,8 @@ namespace ZSE.Game.Runtime
             string pn = parent.name;
             return pn.StartsWith("ExtWall_", StringComparison.Ordinal) ||
                    pn.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                   pn.StartsWith("V6_ExtWall", StringComparison.OrdinalIgnoreCase) ||
+                   pn.StartsWith("V6_IntWall", StringComparison.OrdinalIgnoreCase) ||
                    pn.StartsWith("Corner_", StringComparison.Ordinal);
         }
 
@@ -1651,7 +1658,8 @@ namespace ZSE.Game.Runtime
             }
 
             string goName = col.gameObject.name;
-            if (goName.StartsWith("CombinedShell_Floor_", StringComparison.Ordinal))
+            if (goName.StartsWith("CombinedShell_Floor_", StringComparison.Ordinal) ||
+                goName.StartsWith("V6_Floor", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
@@ -1702,6 +1710,11 @@ namespace ZSE.Game.Runtime
             return string.IsNullOrEmpty(name) ||
                    name.StartsWith("ExtWall_", StringComparison.Ordinal) ||
                    name.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                   name.StartsWith("V6_ExtWall", StringComparison.OrdinalIgnoreCase) ||
+                   name.StartsWith("V6_IntWall", StringComparison.OrdinalIgnoreCase) ||
+                   name.StartsWith("V6_Ceiling", StringComparison.OrdinalIgnoreCase) ||
+                   name.StartsWith("V6_Roof", StringComparison.OrdinalIgnoreCase) ||
+                   name.StartsWith("PoiDoor_", StringComparison.OrdinalIgnoreCase) ||
                    name.StartsWith("Corner_", StringComparison.Ordinal) ||
                    name.StartsWith("Ceiling_", StringComparison.Ordinal) ||
                    name.StartsWith("Roof", StringComparison.Ordinal) ||
@@ -1748,7 +1761,22 @@ namespace ZSE.Game.Runtime
                         continue;
                     }
 
+                    // MS2-03: Exclude elevated skybridges/overpasses (e.g. Map04 Klinik Skybridge spanning r_klinik_innenweg)
+                    // from ground-level POI footprint OBBs so outdoor zombies/loot under the bridge are never blocked.
+                    string colName = col.gameObject.name;
+                    string parentName = col.transform.parent != null ? col.transform.parent.name : string.Empty;
+                    if (colName.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        parentName.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        continue;
+                    }
+
                     Bounds b = col.bounds;
+                    if (b.min.y > zone.transform.position.y + 2.6f)
+                    {
+                        continue;
+                    }
+
                     for (int corner = 0; corner < 8; corner++)
                     {
                         Vector3 wc = new Vector3(
@@ -2928,9 +2956,19 @@ namespace ZSE.Game.Runtime
                 activeCount = CountTotalLivingActiveZombies(coordinator);
             }
 
+            // MS2-01: Guarantee a minimum exfil guard presence even if uncapped building zones + Issue #211
+            // despawn-protected roamers pushed activeCount to HardActiveZombieCap, while respecting Issue #211.
+            int guaranteedMinGuards = Math.Min(group.PlannedSpecs.Count, group.IsLoud ? 6 : 4);
+            int spawnedThisPass = 0;
             for (int slot = 0; slot < group.PlannedSpecs.Count; slot++)
             {
-                if (!group.AliveFlags[slot] || HasActiveExfilZombieForSlot(group, slot) || activeCount >= _livingWorldConfig.HardActiveZombieCap)
+                if (!group.AliveFlags[slot] || HasActiveExfilZombieForSlot(group, slot))
+                {
+                    continue;
+                }
+
+                bool belowGuaranteedFloor = group.ActiveZombies.Count < guaranteedMinGuards;
+                if (!belowGuaranteedFloor && activeCount >= _livingWorldConfig.HardActiveZombieCap)
                 {
                     continue;
                 }
@@ -2965,9 +3003,20 @@ namespace ZSE.Game.Runtime
                 group.ActiveSlots.Add(slot);
                 _activeExfilGuardZombies.Add(ctrl);
                 activeCount++;
+                spawnedThisPass++;
             }
 
-            group.IsMaterialized = group.ActiveZombies.Count > 0 || alivePlannedCount == 0;
+            // MS2-01: Only consider the exfil belt fully materialized once all alive planned slots are active
+            // (or none remain), so cap-deferred slots backfill on subsequent ticks once cap headroom returns.
+            int remainingUnspawnedAlive = 0;
+            for (int slot = 0; slot < group.AliveFlags.Length; slot++)
+            {
+                if (group.AliveFlags[slot] && !HasActiveExfilZombieForSlot(group, slot))
+                {
+                    remainingUnspawnedAlive++;
+                }
+            }
+            group.IsMaterialized = remainingUnspawnedAlive == 0 || (spawnedThisPass == 0 && group.ActiveZombies.Count > 0 && activeCount < _livingWorldConfig.HardActiveZombieCap);
         }
 
         private void DematerializeExfilGroup(ExfilGuardGroupState group, RaidGameCoordinator coordinator)
