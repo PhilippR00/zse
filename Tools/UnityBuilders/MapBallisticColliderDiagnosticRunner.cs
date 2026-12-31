@@ -156,7 +156,7 @@ public static class MapBallisticColliderDiagnosticRunner
         "Prop_KiddiePoolToys_V5", "Prop_EvacLuggage_V4", "Prop_CampfireRing_V5",
         "Prop_GardenPlanterCluster_V5", "Prop_BikeRack_V3", "Prop_ShoppingCart_V4",
         "Portal_Beacon", "Tunnel_CableTray", "S05_RailTrack",
-        "S05_CheckpointGate_Arch_Mat_AmberEmissive", "Fountain_BeaconBand", "BrS_Cutwater_",
+        "S05_CheckpointGate_Arch_Mat_AmberEmissive", "Fountain_BeaconBand", "Fountain_BeaconCageBase", "Heli_WindTopBeacon", "BrS_Cutwater_",
         "V6_Detail", "V6_Glass", "Heli_CardinalTick", "HeroExfilVisual",
         "Door_Frame", "auto_slide_glass", "glass_alu_double", "tent_vestibule",
         "Railing", "BridgeRail", "Downspout", "Gutter", "Trim", "Curb",
@@ -912,44 +912,71 @@ public static class MapBallisticColliderDiagnosticRunner
         List<SolidMeshBinding> barkBindings = lod0Bindings.Count > 0 ? lod0Bindings : bindings;
         FbxAgg agg = GetOrCreateFbxAgg(fbxAggs, assetKey, "Trees", "CapsuleCollider", mapName, path, bindings);
 
-        // Find real bark/trunk vertices in band [0.25m .. 2.60m] above tree min Y
+        // Deduplicate unique bark vertices per SolidMeshBinding (matches WorldCompilerEditor.GetTreeBarkVerticesLocal
+        // and MapBallisticColliderAndAlphaWallAuditTests so triangle-valence multiplicity never skews centroid/p85).
         float minY = float.MaxValue;
         var barkPts = new List<Vector3>(128);
+        var uniqueBarkPerBinding = new List<List<Vector3>>(barkBindings.Count);
         for (int b = 0; b < barkBindings.Count; b++)
         {
             SolidMeshBinding bd = barkBindings[b];
+            var bindingVerts = new List<Vector3>(64);
+            uniqueBarkPerBinding.Add(bindingVerts);
             if (!bd.MeshData.Valid) continue;
             bool hasBark = false;
             for (int s = 0; s < bd.BarkSubmeshMask.Length; s++) if (bd.BarkSubmeshMask[s]) { hasBark = true; break; }
             if (!hasBark) continue;
-            for (int t = 0; t < bd.MeshData.TriangleCount; t++)
+
+            MeshFilter mf = bd.Transform != null ? bd.Transform.GetComponent<MeshFilter>() : null;
+            Mesh mesh = mf != null ? mf.sharedMesh : null;
+            if (mesh != null && bd.MeshData.Vertices != null && bd.MeshData.Vertices.Length > 0)
             {
-                int sm = bd.MeshData.TriSubmesh[t];
-                if (sm >= bd.BarkSubmeshMask.Length || !bd.BarkSubmeshMask[sm]) continue;
-                Vector3 wa = bd.LocalToWorld.MultiplyPoint3x4(bd.MeshData.TriA[t]);
-                Vector3 wb = bd.LocalToWorld.MultiplyPoint3x4(bd.MeshData.TriB[t]);
-                Vector3 wc = bd.LocalToWorld.MultiplyPoint3x4(bd.MeshData.TriC[t]);
-                if (wa.y < minY) minY = wa.y;
-                if (wb.y < minY) minY = wb.y;
-                if (wc.y < minY) minY = wc.y;
+                Vector3[] verts = bd.MeshData.Vertices;
+                var visited = new bool[verts.Length];
+                for (int sm = 0; sm < mesh.subMeshCount && sm < bd.BarkSubmeshMask.Length; sm++)
+                {
+                    if (!bd.BarkSubmeshMask[sm] || mesh.GetTopology(sm) != MeshTopology.Triangles) continue;
+                    int[] idx = mesh.GetTriangles(sm);
+                    for (int k = 0; k < idx.Length; k++)
+                    {
+                        int vi = idx[k];
+                        if ((uint)vi >= (uint)verts.Length || visited[vi]) continue;
+                        visited[vi] = true;
+                        Vector3 wp = bd.LocalToWorld.MultiplyPoint3x4(verts[vi]);
+                        if (wp.y < minY) minY = wp.y;
+                        bindingVerts.Add(wp);
+                    }
+                }
+            }
+            else
+            {
+                var seen = new HashSet<(int, int, int)>();
+                for (int t = 0; t < bd.MeshData.TriangleCount; t++)
+                {
+                    int sm = bd.MeshData.TriSubmesh[t];
+                    if (sm >= bd.BarkSubmeshMask.Length || !bd.BarkSubmeshMask[sm]) continue;
+                    Vector3[] tri = { bd.MeshData.TriA[t], bd.MeshData.TriB[t], bd.MeshData.TriC[t] };
+                    for (int c = 0; c < 3; c++)
+                    {
+                        Vector3 lv = tri[c];
+                        if (!seen.Add((Mathf.RoundToInt(lv.x * 10000f), Mathf.RoundToInt(lv.y * 10000f), Mathf.RoundToInt(lv.z * 10000f))))
+                            continue;
+                        Vector3 wp = bd.LocalToWorld.MultiplyPoint3x4(lv);
+                        if (wp.y < minY) minY = wp.y;
+                        bindingVerts.Add(wp);
+                    }
+                }
             }
         }
         if (minY == float.MaxValue) minY = treeRoot.position.y;
 
-        for (int b = 0; b < barkBindings.Count; b++)
+        for (int b = 0; b < uniqueBarkPerBinding.Count; b++)
         {
-            SolidMeshBinding bd = barkBindings[b];
-            if (!bd.MeshData.Valid) continue;
-            for (int t = 0; t < bd.MeshData.TriangleCount; t++)
+            List<Vector3> bindingVerts = uniqueBarkPerBinding[b];
+            for (int vi = 0; vi < bindingVerts.Count; vi++)
             {
-                int sm = bd.MeshData.TriSubmesh[t];
-                if (sm >= bd.BarkSubmeshMask.Length || !bd.BarkSubmeshMask[sm]) continue;
-                Vector3 wa = bd.LocalToWorld.MultiplyPoint3x4(bd.MeshData.TriA[t]);
-                Vector3 wb = bd.LocalToWorld.MultiplyPoint3x4(bd.MeshData.TriB[t]);
-                Vector3 wc = bd.LocalToWorld.MultiplyPoint3x4(bd.MeshData.TriC[t]);
-                if (wa.y >= minY + 0.25f && wa.y <= minY + 2.60f) barkPts.Add(wa);
-                if (wb.y >= minY + 0.25f && wb.y <= minY + 2.60f) barkPts.Add(wb);
-                if (wc.y >= minY + 0.25f && wc.y <= minY + 2.60f) barkPts.Add(wc);
+                Vector3 wp = bindingVerts[vi];
+                if (wp.y >= minY + 0.25f && wp.y <= minY + 2.60f) barkPts.Add(wp);
             }
         }
 

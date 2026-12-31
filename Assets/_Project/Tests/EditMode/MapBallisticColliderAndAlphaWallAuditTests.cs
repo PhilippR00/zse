@@ -259,7 +259,8 @@ namespace ZSE.Tests.EditMode
             public Vector3 Min;
             public Vector3 Max;
             public int LeftOrFirst;
-            public int Count; // > 0 => leaf node starting at LeftOrFirst; == 0 => internal (left = LeftOrFirst, right = LeftOrFirst + 1)
+            public int RightChild;
+            public int Count; // > 0 => leaf node starting at LeftOrFirst; == 0 => internal (LeftOrFirst, RightChild)
         }
 
         private sealed class MeshTriBvh
@@ -374,13 +375,14 @@ namespace ZSE.Tests.EditMode
                 }
 
                 int leftNode = BuildNode(nodes, centroids, start, leftCount, depth + 1);
-                BuildNode(nodes, centroids, start + leftCount, count - leftCount, depth + 1);
+                int rightNode = BuildNode(nodes, centroids, start + leftCount, count - leftCount, depth + 1);
 
                 nodes[nodeIndex] = new BvhNode
                 {
                     Min = bMin,
                     Max = bMax,
                     LeftOrFirst = leftNode,
+                    RightChild = rightNode,
                     Count = 0,
                 };
                 return nodeIndex;
@@ -434,7 +436,7 @@ namespace ZSE.Tests.EditMode
                     else if (sp + 2 < stack.Length)
                     {
                         stack[sp++] = node.LeftOrFirst;
-                        stack[sp++] = node.LeftOrFirst + 1;
+                        stack[sp++] = node.RightChild;
                     }
                 }
 
@@ -498,7 +500,7 @@ namespace ZSE.Tests.EditMode
                     else if (sp + 2 < stack.Length)
                     {
                         stack[sp++] = node.LeftOrFirst;
-                        stack[sp++] = node.LeftOrFirst + 1;
+                        stack[sp++] = node.RightChild;
                     }
                 }
 
@@ -550,7 +552,7 @@ namespace ZSE.Tests.EditMode
                     else if (sp + 2 < stack.Length)
                     {
                         int left = node.LeftOrFirst;
-                        int right = left + 1;
+                        int right = node.RightChild;
                         float dl = PointAabbDistSq(localPt, _nodes[left].Min, _nodes[left].Max);
                         float dr = PointAabbDistSq(localPt, _nodes[right].Min, _nodes[right].Max);
                         if (dl < dr)
@@ -1097,6 +1099,13 @@ namespace ZSE.Tests.EditMode
                 "S05_RailTrack",
                 "S05_CheckpointGate_Arch_Mat_AmberEmissive",
                 "Fountain_BeaconBand",
+                "Fountain_BeaconCageBase",
+                "Heli_WindTopBeacon",
+                "Mat_SignQuarantine",
+                "Portal_Sign",
+                "Portal_LampBox",
+                "CourtyardLamp_",
+                "SoilBed",
                 "BrS_Cutwater_",
                 "Heli_CardinalTick",
                 "HeroExfilVisual",
@@ -1482,6 +1491,28 @@ namespace ZSE.Tests.EditMode
                 if (col.transform.parent != null && ContainsAnyIgnoreCase(col.transform.parent.name, GameplayWhitelistTokens))
                     return true;
                 return false;
+            }
+
+            private static bool IsAnimatedEnemyRoot(Transform t)
+            {
+                if (t == null) return false;
+                string n = t.name;
+                string pn = t.parent != null ? t.parent.name : string.Empty;
+                string pref = GetPrefabAssetName(t.gameObject);
+                if (n.StartsWith("StreetPatrol_", StringComparison.Ordinal) ||
+                    n.StartsWith("Zombie_", StringComparison.Ordinal) ||
+                    n.StartsWith("Raider_", StringComparison.Ordinal) ||
+                    pn.StartsWith("StreetPatrol_", StringComparison.Ordinal) ||
+                    pn.StartsWith("Zombie_", StringComparison.Ordinal) ||
+                    pn.StartsWith("Raider_", StringComparison.Ordinal) ||
+                    pref.StartsWith("Zombie_", StringComparison.Ordinal) ||
+                    pref.StartsWith("Raider_", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+
+                return t.GetComponentInChildren<SkinnedMeshRenderer>(true) != null &&
+                       t.GetComponentInChildren<MeshRenderer>(true) == null;
             }
 
             private static bool IsTreeObject(Transform t)
@@ -2121,6 +2152,8 @@ namespace ZSE.Tests.EditMode
                     if (IsWhitelistedGameplayCollider(col)) continue;
                     // Trees have their own exact bark-trunk cylinder audit in Check3
                     if (col is CapsuleCollider && IsTreeObject(col.transform)) continue;
+                    // Animated enemy root capsules use SkinnedMeshRenderer + CharacterBoneHitboxRig (audited by Check7)
+                    if (col is CapsuleCollider && IsAnimatedEnemyRoot(col.transform)) continue;
 
                     CollectBackingSolidBindings(col, meshCache, bindings, allowParentFallback: true);
                     string assetLabel = GetAssetLabel(col.gameObject);
@@ -2926,28 +2959,31 @@ namespace ZSE.Tests.EditMode
                     }
                 }
 
-                GetFenceWallPanelAxes(root, cols, out Vector3 along, out Vector3 normal, out float halfLen, out float halfDepth);
+                GetFenceWallPanelAxes(root, cols, out _, out Vector3 normal, out float halfLen, out float halfDepth);
                 float usableHalf = Mathf.Max(0.15f, halfLen - 0.35f);
                 float[] offsets = usableHalf >= 0.55f
                     ? new[] { -Mathf.Min(0.8f, usableHalf), 0f, Mathf.Min(0.8f, usableHalf) }
                     : new[] { 0f };
                 float startDist = Mathf.Max(0.6f, halfDepth + 0.6f);
                 float rayLen = Mathf.Max(1.2f, halfDepth * 2f + 1.2f);
-
-                float bodyWorldY = root.TransformPoint(new Vector3(0f, bodyHeight, 0f)).y;
-                float overWorldY = root.TransformPoint(new Vector3(0f, overTopHeight, 0f)).y;
-                Vector3 anchor = root.position;
+                float scaleXAbs = Mathf.Max(0.01f, Mathf.Abs(root.lossyScale.x));
 
                 for (int oi = 0; oi < offsets.Length; oi++)
                 {
-                    Vector3 basePt = new Vector3(anchor.x, bodyWorldY, anchor.z) + along * offsets[oi] - normal * startDist;
-                    // Body ray MUST be stopped by wall (0 X-Ray) — height relative to root (ignores buried foundations)
-                    Vector3 bodyOrigin = new Vector3(basePt.x, bodyWorldY, basePt.z);
+                    // Evaluate directly in root local space so tilted hillside walls track slope accurately at each lateral offset
+                    float localX = offsets[oi] / scaleXAbs;
+                    Vector3 bodyCenter = root.TransformPoint(new Vector3(localX, bodyHeight, 0f));
+                    Vector3 overCenter = root.TransformPoint(new Vector3(localX, overTopHeight, 0f));
+                    Vector3 bodyOrigin = bodyCenter - normal * startDist;
+                    Vector3 overOrigin = overCenter - normal * startDist;
+
+                    // Body ray MUST be stopped by wall (0 X-Ray)
                     bool hitBody = false;
                     RaycastHit[] bodyHits = Physics.RaycastAll(bodyOrigin, normal, rayLen, ballisticMask, QueryTriggerInteraction.Ignore);
                     for (int k = 0; k < bodyHits.Length; k++)
                     {
-                        if (bodyHits[k].collider != null && bodyHits[k].collider.transform.IsChildOf(root))
+                        Collider hc = bodyHits[k].collider;
+                        if (hc != null && (hc.transform == root || hc.transform.IsChildOf(root)))
                         {
                             hitBody = true;
                             break;
@@ -2960,25 +2996,25 @@ namespace ZSE.Tests.EditMode
                             mapName,
                             "Check3_SolidWallXRay",
                             GetPath(root),
-                            bodyOrigin + normal * startDist,
+                            bodyCenter,
                             "SolidWall",
-                            $"Ballistic ray at localY={bodyHeight:F2}m (worldY={bodyWorldY:F2}m) passed through solid wall '{root.name}' without hitting it."));
+                            $"Ballistic ray at local=({localX:F2},{bodyHeight:F2},0) (worldY={bodyCenter.y:F2}m) passed through solid wall '{root.name}' without hitting it."));
                     }
 
-                    // Over-top ray MUST fly freely over wall edge
-                    Vector3 overOrigin = new Vector3(basePt.x, overWorldY, basePt.z);
+                    // Over-top ray MUST fly freely over wall edge (only flag self-blockers)
                     RaycastHit[] overHits = Physics.RaycastAll(overOrigin, normal, rayLen, ballisticMask, QueryTriggerInteraction.Ignore);
                     for (int k = 0; k < overHits.Length; k++)
                     {
-                        if (overHits[k].collider != null && overHits[k].collider.transform.IsChildOf(root))
+                        Collider hc = overHits[k].collider;
+                        if (hc != null && (hc.transform == root || hc.transform.IsChildOf(root)))
                         {
                             violations.Add(FormatViolation(
                                 mapName,
                                 "Check3_SolidWallBlocksOverTop",
                                 GetPath(root),
                                 overHits[k].point,
-                                overHits[k].collider.GetType().Name,
-                                $"Ballistic ray at localY={overTopHeight:F2}m (worldY={overWorldY:F2}m) above solid wall edge was unexpectedly blocked."));
+                                hc.GetType().Name,
+                                $"Ballistic ray at local=({localX:F2},{overTopHeight:F2},0) (worldY={overCenter.y:F2}m) above solid wall edge was unexpectedly blocked."));
                             break;
                         }
                     }

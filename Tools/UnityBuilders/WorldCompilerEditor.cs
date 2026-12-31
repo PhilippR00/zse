@@ -9336,10 +9336,14 @@ public static class WorldCompilerEditor
                 fbx.IndexOf("Prop_TrashBinEnclosure_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 fbx.IndexOf("Prop_WarningBarrier_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 fbx.IndexOf("Prop_CardboardBoxes_V3", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool ignoreNavMeshOnSolidCover =
+                forceSolidCover ||
+                fbx.IndexOf("Prop_ParkBench", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbx.IndexOf("Prop_UtilityBox_DE", StringComparison.OrdinalIgnoreCase) >= 0;
             bool effectiveCol = addCollider || forceSolidCover;
             GameObject go = SpawnModule(fbx, goName, parent, new Vector3(pos2.x, spawnY, pos2.y), finalRot, mats, addCollider: effectiveCol);
             if (effectiveCol && markNotWalkable) MarkNotWalkableNavMeshModifier(go);
-            else if (forceSolidCover && effectiveCol) MarkIgnoreNavMeshBuild(go);
+            else if (ignoreNavMeshOnSolidCover && effectiveCol) MarkIgnoreNavMeshBuild(go);
             MarkStaticModule(go);
             registry.Register(goName, in obb, category, groupId);
             count++;
@@ -9680,9 +9684,9 @@ public static class WorldCompilerEditor
                             string propPath;
                             bool addCol = false;
                             bool markNW = false;
-                            if (dRoll < 0.14) { propPath = $"{V2ModelRoot}/Prop_ParkBench.fbx"; }
+                            if (dRoll < 0.14) { propPath = $"{V2ModelRoot}/Prop_ParkBench.fbx"; addCol = true; }
                             else if (dRoll < 0.25) { propPath = $"{V3StreetRoot}/Prop_Mailbox_V3.fbx"; propPrefix = "Mailbox"; }
-                            else if (dRoll < 0.35) { propPath = $"{V2ModelRoot}/Prop_UtilityBox_DE.fbx"; }
+                            else if (dRoll < 0.35) { propPath = $"{V2ModelRoot}/Prop_UtilityBox_DE.fbx"; addCol = true; }
                             else if (dRoll < 0.44) { propPath = $"{V2ModelRoot}/Prop_PlanterBox.fbx"; }
                             else if (dRoll < 0.62) { propPath = $"{PropV5StreetRoot}/Prop_StreetTrashCan_V5.fbx"; propPrefix = "StreetDetail_TrashCan"; addCol = true; markNW = true; }
                             else if (dRoll < 0.74) { propPath = $"{PropV5StreetRoot}/Prop_FireHydrant_DE_V5.fbx"; propPrefix = "StreetDetail_Hydrant"; addCol = true; markNW = true; }
@@ -13284,7 +13288,8 @@ public static class WorldCompilerEditor
             bool forceSolidCover =
                 fbxPath.IndexOf("Prop_TrashBinEnclosure_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 fbxPath.IndexOf("Prop_WarningBarrier_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                fbxPath.IndexOf("Prop_CardboardBoxes_V3", StringComparison.OrdinalIgnoreCase) >= 0;
+                fbxPath.IndexOf("Prop_CardboardBoxes_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbxPath.IndexOf("Prop_ParkBench", StringComparison.OrdinalIgnoreCase) >= 0;
             bool effectiveCol = addCollider || forceSolidCover;
             GameObject go = SpawnModule(fbxPath, name, parent, new Vector3(pos2.x, y, pos2.y), rot, mats, addCollider: effectiveCol);
             ApplyV4VehicleMaterial(go, fbxPath);
@@ -13667,7 +13672,7 @@ public static class WorldCompilerEditor
                         TryPlaceVigItemWithNudge(vGroup, $"VignetteProp_{vId}_Picnic", pPicnic, picPos, rotY + 90f, true, PlacementCategory.StructureProp, 0.0f, avoidAllRoads: true);
                     Vector2 benchPos = ToWorld(1.8f, 3.6f);
                     if (IsCampSpotOnGrass(benchPos))
-                        TryPlaceVigItemWithNudge(vGroup, $"VignetteProp_{vId}_Bench", pBench, benchPos, rotY + 160f, false, PlacementCategory.StreetProp, 0.0f, avoidAllRoads: true);
+                        TryPlaceVigItemWithNudge(vGroup, $"VignetteProp_{vId}_Bench", pBench, benchPos, rotY + 160f, true, PlacementCategory.StreetProp, 0.0f, avoidAllRoads: true);
                     Vector2 drumPos = ToWorld(-4.6f, -1.5f);
                     if (IsCampSpotOnGrass(drumPos))
                         TryPlaceVigItemWithNudge(vGroup, $"VignetteProp_{vId}_Drums", pDrums, drumPos, rotY, true, PlacementCategory.StructureProp, 0.0f, avoidAllRoads: true);
@@ -13784,8 +13789,8 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "LotVehicle_apo_Car2", vSedan, new Vector2(329.5f, 305.5f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_apo_Car3", vKombi, new Vector2(317.0f, 341.5f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true);
 
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_apo_Bench1", pBench, new Vector2(309.5f, 316.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_apo_Bench2", pBench, new Vector2(318.0f, 328.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_apo_Bench1", pBench, new Vector2(309.5f, 316.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_apo_Bench2", pBench, new Vector2(318.0f, 328.0f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_apo_Bike1", pBike, new Vector2(322.0f, 328.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_apo_Bike2", pBike, new Vector2(318.0f, 308.5f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "TrashBox_apo_yard", pTrash, new Vector2(339.5f, 304.5f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
@@ -13809,7 +13814,7 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Flood", pFlood, new Vector2(306.5f, 440.5f), 45f, true, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_SB", pSandbag, new Vector2(314.0f, 431.0f), 12f, true, PlacementCategory.StructureProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Warn", pWarn, new Vector2(310.5f, 439.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Bench", pBench, new Vector2(321.5f, 453.2f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Bench", pBench, new Vector2(321.5f, 453.2f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Bike", pBike, new Vector2(316.5f, 453.2f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Dump", pDumpster, new Vector2(327.0f, 453.2f), 180f, true, PlacementCategory.StructureProp, 0.034f, poly, acc);
 
@@ -13990,10 +13995,10 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "LotVehicle_mkt_Car2", vKombi, new Vector2(258.0f, 266.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
 
             // Benches, bike racks, abandoned boxes/luggage & barriers
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench0", pBench, new Vector2(286.0f, 318.5f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench1", pBench, new Vector2(295.0f, 329.0f), -90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench2", pBench, new Vector2(329.5f, 330.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench3", pBench, new Vector2(280.0f, 284.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench0", pBench, new Vector2(286.0f, 318.5f), 0f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench1", pBench, new Vector2(295.0f, 329.0f), -90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench2", pBench, new Vector2(329.5f, 330.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench3", pBench, new Vector2(280.0f, 284.0f), 0f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bike0", pBike, new Vector2(291.5f, 348.5f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bike1", pBike, new Vector2(321.5f, 348.5f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Pal0", pPallet, new Vector2(331.0f, 318.5f), 14f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14030,8 +14035,8 @@ public static class WorldCompilerEditor
             SpawnPlanterIsland(grp, "ParkingIsland_Schule_0", new Vector2(176.0f, 398.5f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bike1", pBike, new Vector2(176.0f, 412.5f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bike2", pBike, new Vector2(182.0f, 412.5f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bench1", pBench, new Vector2(168.0f, 406.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bench2", pBench, new Vector2(196.0f, 406.0f), -90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bench1", pBench, new Vector2(168.0f, 406.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bench2", pBench, new Vector2(196.0f, 406.0f), -90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "TrashBox_sch_yard", pTrash, new Vector2(206.0f, 414.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_sch_Car1", vKombi, new Vector2(194.0f, 397.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_sch_Car2", vSedan, new Vector2(162.0f, 372.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
@@ -14043,7 +14048,7 @@ public static class WorldCompilerEditor
             SpawnPlanterIsland(grp, "ParkingIsland_Schule_2", new Vector2(138.0f, 408.0f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: false, checkRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Picnic0", pPicnic, new Vector2(184.0f, 404.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Picnic1", pPicnic, new Vector2(192.0f, 404.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bench3", pBench, new Vector2(148.0f, 412.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bench3", pBench, new Vector2(148.0f, 412.0f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_sch_Van", vVan, new Vector2(134.0f, 367.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Boxes2", pBoxes, new Vector2(118.0f, 384.0f), 28f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Drums", pDrums, new Vector2(146.0f, 348.0f), 42f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14064,8 +14069,8 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Tent", pTriage, new Vector2(486.0f, 326.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Str", pStretcher, new Vector2(492.0f, 324.5f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_kirch_RTW", vRtw, new Vector2(506.0f, 325.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Bench1", pBench, new Vector2(480.0f, 360.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Bench2", pBench, new Vector2(502.0f, 360.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Bench1", pBench, new Vector2(480.0f, 360.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Bench2", pBench, new Vector2(502.0f, 360.0f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Bike", pBike, new Vector2(480.0f, 330.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Warn", pWarn, new Vector2(476.0f, 336.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Boxes", pBoxes, new Vector2(497.0f, 326.0f), 20f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14239,8 +14244,8 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "LotVehicle_ver_Car7", vHatch, new Vector2(196.0f, 248.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
 
             // Benches, bike racks, trash enclosure & warning barrier
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Bench0", pBench, new Vector2(194.0f, 222.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Bench1", pBench, new Vector2(214.0f, 223.5f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Bench0", pBench, new Vector2(194.0f, 222.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Bench1", pBench, new Vector2(214.0f, 223.5f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Bike0", pBike, new Vector2(188.0f, 240.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Bike1", pBike, new Vector2(194.0f, 240.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "TrashBox_ver_yard", pTrash, new Vector2(230.0f, 248.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14299,8 +14304,8 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(hofGrp, "LotVehicle_kl_Car6", vSedan, new Vector2(344.0f, 412.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "LotVehicle_kl_Car7", vKombi, new Vector2(326.0f, 310.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "LotVehicle_kl_Van2", vVan, new Vector2(398.0f, 368.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bench0", pBench, new Vector2(236.0f, 384.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bench1", pBench, new Vector2(304.0f, 308.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bench0", pBench, new Vector2(236.0f, 384.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bench1", pBench, new Vector2(304.0f, 308.0f), 0f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bike0", pBike, new Vector2(242.0f, 304.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Pal0", pPallet, new Vector2(404.0f, 370.0f), 12f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Drums0", pDrums, new Vector2(408.0f, 356.0f), 28f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14309,7 +14314,7 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_DrumsEng", pDrums, new Vector2(312.0f, 434.0f), 28f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_SBHof", pSandbag, new Vector2(248.0f, 355.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_WarnHof", pWarn, new Vector2(274.0f, 356.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bench0", pBench, new Vector2(294.0f, 326.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bench0", pBench, new Vector2(294.0f, 326.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bike0", pBike, new Vector2(298.0f, 366.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
         }
 
@@ -14433,7 +14438,7 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "LotVehicle_vw_Car3", vHatch, new Vector2(504.0f, 148.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_vw_Car4", vSedan, new Vector2(456.0f, 184.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_vw_Car5", vKombi, new Vector2(456.0f, 214.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_vw_Bench", pBench, new Vector2(468.0f, 206.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_vw_Bench", pBench, new Vector2(468.0f, 206.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_vw_Bike", pBike, new Vector2(468.0f, 220.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "TrashBox_vw_yard", pTrash, new Vector2(508.0f, 184.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
         }
@@ -14456,9 +14461,13 @@ public static class WorldCompilerEditor
             SpawnLotLamp(grp, "CourtyardLamp_CKN_1", new Vector2(216.0f, 344.0f), new Vector2(196.0f, 340.0f), 1, true, checkRoads: true, lotPoly: poly);
             SpawnLotLamp(grp, "CourtyardLamp_CKN_2", new Vector2(176.0f, 416.0f), new Vector2(196.0f, 404.0f), 2, true, checkRoads: true, lotPoly: poly);
 
-            // Walkable vehicle lock arch framing the southern checkpoint entrance (addCollider: false -> free NavMesh pass!)
-            GameObject gateArch = TryPlaceVigItem(grp, "S05_CheckpointGate_North", s05GateArch, new Vector2(196.0f, 316.0f), 0f, false, false, PlacementCategory.StructureProp, 0.034f, poly, null);
-            if (gateArch != null) ApplyLandmarkSignMaterialOverrides(gateArch, "S05_CheckpointGate_Arch", mats);
+            // Walkable vehicle lock arch framing the southern checkpoint entrance (concave MeshCollider + MarkIgnoreNavMeshBuild -> solid pillars, free NavMesh pass!)
+            GameObject gateArch = TryPlaceVigItem(grp, "S05_CheckpointGate_North", s05GateArch, new Vector2(196.0f, 316.0f), 0f, true, false, PlacementCategory.StructureProp, 0.034f, poly, null);
+            if (gateArch != null)
+            {
+                ApplyLandmarkSignMaterialOverrides(gateArch, "S05_CheckpointGate_Arch", mats);
+                MarkIgnoreNavMeshBuild(gateArch);
+            }
             TryPlaceVigItemWithNudge(grp, "S05_Watchtower_CKN_W", s05Watchtower, new Vector2(156.0f, 332.0f), 135f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "S05_Watchtower_CKN_NW", s05Watchtower, new Vector2(146.0f, 428.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "S05_Hesco_CKN_0", s05Hesco, new Vector2(166.0f, 320.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14497,7 +14506,8 @@ public static class WorldCompilerEditor
             SpawnLotLamp(grp, "CourtyardLamp_CKS_0", new Vector2(160.0f, 277.0f), new Vector2(188.0f, 252.0f), 3, true, checkRoads: true, lotPoly: poly);
             SpawnLotLamp(grp, "CourtyardLamp_CKS_1", new Vector2(210.0f, 217.0f), new Vector2(184.0f, 232.0f), 4, true, checkRoads: true, lotPoly: poly);
 
-            TryPlaceVigItem(grp, "S05_CheckpointGate_South", s05GateArch, new Vector2(188.0f, 286.0f), 180f, false, false, PlacementCategory.StructureProp, 0.034f, poly, null);
+            GameObject gateArchSouth = TryPlaceVigItem(grp, "S05_CheckpointGate_South", s05GateArch, new Vector2(188.0f, 286.0f), 180f, true, false, PlacementCategory.StructureProp, 0.034f, poly, null);
+            if (gateArchSouth != null) MarkIgnoreNavMeshBuild(gateArchSouth);
             TryPlaceVigItemWithNudge(grp, "S05_Watchtower_CKS_W", s05Watchtower, new Vector2(150.0f, 253.0f), 45f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "S05_Hesco_CKS_0", s05Hesco, new Vector2(170.0f, 289.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "S05_Hesco_CKS_1", s05Hesco, new Vector2(210.0f, 289.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14774,7 +14784,7 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "VignetteProp_lst_Gen", pGen, new Vector2(202.0f, 366.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "S06_Ibc_lst_0", s06IbcCluster, new Vector2(168.0f, 398.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_lst_Drums", pDrums, new Vector2(142.0f, 368.0f), 28f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_lst_Bench", pBench, new Vector2(178.0f, 342.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lst_Bench", pBench, new Vector2(178.0f, 342.0f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "TrashBox_s06_leitstand", pTrash, new Vector2(202.0f, 392.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             // Extra Leitstand Hof dressing
             SpawnPlanterIsland(grp, "ParkingIsland_LST_0", new Vector2(148.0f, 394.0f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: false, checkRoads: true);
@@ -14814,7 +14824,7 @@ public static class WorldCompilerEditor
             // Extra Feuerwehr Hof dressing
             TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Cont1", pContainer, new Vector2(452.0f, 384.0f), 0f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Tires", pTires, new Vector2(484.0f, 396.0f), 30f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Bench", pBench, new Vector2(442.0f, 452.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Bench", pBench, new Vector2(442.0f, 452.0f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Warn", pWarn, new Vector2(408.0f, 408.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Boxes", pBoxes, new Vector2(484.0f, 414.0f), 22f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
         }
@@ -26372,30 +26382,30 @@ public static class WorldCompilerEditor
     {
         if (mr == null) return true;
         Material[] shared = mr.sharedMaterials;
+        if (shared == null || shared.Length == 0) return false;
+        int nonNullCount = 0;
         for (int i = 0; i < shared.Length; i++)
         {
             Material m = shared[i];
             if (m == null) continue;
+            nonNullCount++;
             string sName = m.shader != null ? m.shader.name : string.Empty;
-            if (sName.IndexOf("FoliageWind", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                sName.IndexOf("FoliageCutout", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return true;
-            }
             string mName = m.name ?? string.Empty;
-            if (mName.IndexOf("Foliage", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            bool isFoliage =
+                sName.IndexOf("FoliageWind", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                sName.IndexOf("FoliageCutout", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                mName.IndexOf("Foliage", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 mName.IndexOf("GroundCover", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 mName.IndexOf("Grass", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 mName.IndexOf("Weed", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 mName.IndexOf("Fern", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 mName.IndexOf("Ivy", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 mName.IndexOf("Leaf", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                mName.IndexOf("Bush", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return true;
-            }
+                mName.IndexOf("Moss", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                mName.IndexOf("Bush", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (!isFoliage) return false;
         }
-        return false;
+        return nonNullCount > 0;
     }
 
     private static GameObject CreateProceduralBox(string name, bool withCollider)
@@ -26804,13 +26814,19 @@ public static class WorldCompilerEditor
         if (mr == null) return true;
         string n = mr.gameObject.name ?? string.Empty;
         if (n.IndexOf("GantrySign", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+        bool isSignDecor =
+            n.IndexOf("Sign", StringComparison.OrdinalIgnoreCase) >= 0 &&
+            n.IndexOf("Signal", StringComparison.OrdinalIgnoreCase) < 0;
+        bool isBeaconDecor =
+            n.IndexOf("Beacon", StringComparison.OrdinalIgnoreCase) >= 0 &&
+            n.IndexOf("CulDeSacBeacon", StringComparison.OrdinalIgnoreCase) < 0;
         return n.IndexOf("Cable", StringComparison.OrdinalIgnoreCase) >= 0 ||
                n.IndexOf("Chain", StringComparison.OrdinalIgnoreCase) >= 0 ||
                n.IndexOf("Lamp", StringComparison.OrdinalIgnoreCase) >= 0 ||
                n.IndexOf("Poster", StringComparison.OrdinalIgnoreCase) >= 0 ||
                n.IndexOf("Banner", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               n.IndexOf("Sign", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               n.IndexOf("Beacon", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               isSignDecor ||
+               isBeaconDecor ||
                n.IndexOf("Decal", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
