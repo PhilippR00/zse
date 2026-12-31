@@ -5288,7 +5288,7 @@ namespace ZSE.Game.Runtime
         private bool TryRaycastWorldIgnoringPlayers(Vector3 origin, Vector3 direction, float range, out RaycastHit closest)
         {
             closest = default;
-            int count = Physics.RaycastNonAlloc(origin, direction, _clientShotRaycastBuffer, range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(origin, direction, _clientShotRaycastBuffer, range, ZsePhysicsLayers.BallisticRaycastMask, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
             float bestWorldObstacleDist = float.MaxValue;
             bool found = false;

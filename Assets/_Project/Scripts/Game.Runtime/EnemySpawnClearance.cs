@@ -374,7 +374,7 @@ namespace ZSE.Game.Runtime
 
             Vector3 dir = delta / dist;
             Vector3 start = impactPoint + (dir * 0.02f);
-            int hitCount = Physics.RaycastNonAlloc(start, dir, rayBuffer, dist - 0.08f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int hitCount = Physics.RaycastNonAlloc(start, dir, rayBuffer, dist - 0.08f, ZsePhysicsLayers.BallisticRaycastMask, QueryTriggerInteraction.Ignore);
             float bestDist = -1f;
             for (int i = 0; i < hitCount; i++)
             {
@@ -1011,6 +1011,14 @@ namespace ZSE.Game.Runtime
             {
                 rawCenter = sphere.center;
                 rawExtents = Vector3.one * sphere.radius;
+            }
+            else if (col is MeshCollider meshCol && meshCol.sharedMesh != null)
+            {
+                // Use sharedMesh local bounds directly so rotated child MeshColliders never inflate via world AABB
+                // and stay accurate even before Physics.SyncTransforms().
+                Bounds mb = meshCol.sharedMesh.bounds;
+                rawCenter = mb.center;
+                rawExtents = mb.extents;
             }
             else
             {

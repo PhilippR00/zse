@@ -839,7 +839,7 @@ namespace ZSE.Game.Runtime
         private bool TryFindNearestEnvironmentHit(Vector3 origin, Vector3 direction, float maxDistance, out RaycastHit bestHit)
         {
             bestHit = default;
-            int count = Physics.RaycastNonAlloc(origin, direction, _decalRaycastHits, maxDistance, ~0, QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(origin, direction, _decalRaycastHits, maxDistance, ZsePhysicsLayers.BallisticRaycastMask, QueryTriggerInteraction.Ignore);
             float closestDist = float.MaxValue;
             bool found = false;
 

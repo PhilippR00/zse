@@ -1,3 +1,5 @@
+using System;
+using System.Text;
 using UnityEngine;
 using ZSE.Core.Simulation;
 
@@ -64,14 +66,201 @@ namespace ZSE.Game.Runtime
                 return CombatImpactRules.ClassifySurfaceFromNames(string.Empty, objectName, tagName, isTerrain: true);
             }
 
-            string materialName = string.Empty;
             Renderer renderer = hitCollider.GetComponent<Renderer>();
-            if (renderer != null && renderer.sharedMaterial != null)
+            if (renderer == null)
             {
-                materialName = renderer.sharedMaterial.name;
+                renderer = hitCollider.GetComponentInChildren<Renderer>();
             }
 
-            return CombatImpactRules.ClassifySurfaceFromNames(materialName, objectName, tagName, isTerrain: false);
+            if (renderer == null && hitCollider.transform.parent != null)
+            {
+                renderer = hitCollider.transform.parent.GetComponent<Renderer>();
+            }
+
+            string materialName = BuildMaterialNameHint(renderer);
+            CombatSurfaceType direct = CombatImpactRules.ClassifySurfaceFromNames(materialName, objectName, tagName, isTerrain: false);
+            if (direct != CombatSurfaceType.ConcreteAsphalt)
+            {
+                return direct;
+            }
+
+            if (EnemySpawnClearance.IsVehicleLikeName(objectName))
+            {
+                return CombatSurfaceType.Metal;
+            }
+
+            if (HasExplicitConcreteHint(materialName) || HasExplicitConcreteHint(objectName))
+            {
+                return CombatSurfaceType.ConcreteAsphalt;
+            }
+
+            // Child MeshColliders (e.g. Prop_Veh_SUV_V3/Body, CurbParkedCar_12/SUV_Mesh, Prop_JerseyBarrier/Model)
+            // may carry generic submesh names or trim materials; inspect up to 2 non-container parents.
+            Transform parent = hitCollider.transform.parent;
+            for (int depth = 0; depth < 2 && parent != null; depth++, parent = parent.parent)
+            {
+                string parentName = parent.name;
+                if (IsContainerNodeName(parentName))
+                {
+                    break;
+                }
+
+                if (EnemySpawnClearance.IsVehicleLikeName(parentName))
+                {
+                    return CombatSurfaceType.Metal;
+                }
+
+                CombatSurfaceType fromParent = CombatImpactRules.ClassifySurfaceFromNames(string.Empty, parentName, string.Empty, isTerrain: false);
+                if (fromParent != CombatSurfaceType.ConcreteAsphalt)
+                {
+                    return fromParent;
+                }
+
+                if (HasExplicitConcreteHint(parentName))
+                {
+                    return CombatSurfaceType.ConcreteAsphalt;
+                }
+            }
+
+            return CombatSurfaceType.ConcreteAsphalt;
+        }
+
+        private static string BuildMaterialNameHint(Renderer renderer)
+        {
+            if (renderer == null)
+            {
+                return string.Empty;
+            }
+
+            MeshFilter mf = renderer.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null && mf.sharedMesh.subMeshCount <= 1)
+            {
+                Material single = renderer.sharedMaterial;
+                return single != null ? single.name : string.Empty;
+            }
+
+            Material[] sharedMats = renderer.sharedMaterials;
+            if (sharedMats == null || sharedMats.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            if (sharedMats.Length == 1)
+            {
+                Material only = sharedMats[0];
+                return only != null ? only.name : string.Empty;
+            }
+
+            string first = null;
+            StringBuilder sb = null;
+            for (int i = 0; i < sharedMats.Length; i++)
+            {
+                Material m = sharedMats[i];
+                if (m == null)
+                {
+                    continue;
+                }
+
+                string mName = m.name;
+                if (string.IsNullOrEmpty(mName))
+                {
+                    continue;
+                }
+
+                if (first == null)
+                {
+                    first = mName;
+                }
+                else
+                {
+                    if (sb == null)
+                    {
+                        sb = new StringBuilder(first.Length + mName.Length + 16);
+                        sb.Append(first);
+                    }
+
+                    sb.Append(' ');
+                    sb.Append(mName);
+                }
+            }
+
+            return sb != null ? sb.ToString() : (first ?? string.Empty);
+        }
+
+        private static bool IsContainerNodeName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return true;
+            }
+
+            return string.Equals(name, "StreetsAndVehicles", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "Vehicles", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "SetDressing", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "Environment", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "World", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "Buildings", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "Props", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "StaticProps", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "Loot", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "InteriorClutter", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "Foliage", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "Trees", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool HasExplicitConcreteHint(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return false;
+            }
+
+            return ContainsIgnoreCase(name, "concrete") ||
+                   ContainsIgnoreCase(name, "asphalt") ||
+                   ContainsIgnoreCase(name, "plaster") ||
+                   ContainsIgnoreCase(name, "brick") ||
+                   ContainsIgnoreCase(name, "clinker") ||
+                   ContainsIgnoreCase(name, "stone") ||
+                   ContainsIgnoreCase(name, "sidewalk") ||
+                   ContainsIgnoreCase(name, "jersey") ||
+                   ContainsIgnoreCase(name, "sandbag") ||
+                   ContainsIgnoreCase(name, "building") ||
+                   ContainsIgnoreCase(name, "floor") ||
+                   HasWordToken(name, "road") ||
+                   HasWordToken(name, "wall") ||
+                   HasWordToken(name, "roof") ||
+                   HasWordToken(name, "tile") ||
+                   HasWordToken(name, "curb");
+        }
+
+        private static bool ContainsIgnoreCase(string text, string token)
+        {
+            return text.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static bool HasWordToken(string text, string token)
+        {
+            int searchStart = 0;
+            while (searchStart <= text.Length - token.Length)
+            {
+                int idx = text.IndexOf(token, searchStart, StringComparison.OrdinalIgnoreCase);
+                if (idx < 0)
+                {
+                    return false;
+                }
+
+                bool startOk = idx <= 0 || !char.IsLetter(text[idx - 1]) || (char.IsLower(text[idx - 1]) && char.IsUpper(text[idx]));
+                int end = idx + token.Length;
+                bool endOk = end >= text.Length || !char.IsLetter(text[end]) || (char.IsLower(text[end - 1]) && char.IsUpper(text[end]));
+                if (startOk && endOk)
+                {
+                    return true;
+                }
+
+                searchStart = idx + 1;
+            }
+
+            return false;
         }
     }
 

@@ -674,10 +674,42 @@ namespace ZSE.Game.Runtime
                 if (!isBanner)
                 {
                     Physics.SyncTransforms();
-                    Collider propCol = propGo.GetComponentInChildren<Collider>(includeInactive: false);
-                    if (propCol != null && !propCol.isTrigger)
+                    Collider[] propCols = propGo.GetComponentsInChildren<Collider>(includeInactive: false);
+                    bool hasBounds = false;
+                    Bounds combinedBounds = default;
+                    for (int c = 0; c < propCols.Length; c++)
                     {
-                        _spawnedFortificationBounds.Add(propCol.bounds);
+                        Collider propCol = propCols[c];
+                        if (propCol == null || !propCol.enabled || propCol.isTrigger)
+                        {
+                            continue;
+                        }
+
+                        if (propCol is MeshCollider mc && (mc.sharedMesh == null || mc.sharedMesh.bounds.size.sqrMagnitude <= 0.00001f))
+                        {
+                            continue;
+                        }
+
+                        Bounds cb = propCol.bounds;
+                        if (cb.size.sqrMagnitude <= 0.00001f)
+                        {
+                            continue;
+                        }
+
+                        if (!hasBounds)
+                        {
+                            combinedBounds = cb;
+                            hasBounds = true;
+                        }
+                        else
+                        {
+                            combinedBounds.Encapsulate(cb);
+                        }
+                    }
+
+                    if (hasBounds)
+                    {
+                        _spawnedFortificationBounds.Add(combinedBounds);
                     }
                     else
                     {
@@ -1312,21 +1344,56 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            Collider col = propGo.GetComponentInChildren<Collider>(includeInactive: false);
-            if (col == null || col.isTrigger)
+            Collider[] cols = propGo.GetComponentsInChildren<Collider>(includeInactive: false);
+            Collider singleSolidCol = null;
+            int solidCount = 0;
+            bool hasCombined = false;
+            Bounds combinedLocal = default;
+
+            for (int i = 0; i < cols.Length; i++)
+            {
+                Collider col = cols[i];
+                if (col == null || !col.enabled || col.isTrigger)
+                {
+                    continue;
+                }
+
+                if (col is MeshCollider mc && (mc.sharedMesh == null || mc.sharedMesh.bounds.size.sqrMagnitude <= 0.00001f))
+                {
+                    continue;
+                }
+
+                singleSolidCol = col;
+                solidCount++;
+
+                // Issue #207: Compute tight local-space bounds (never copying inflated world-space AABBs onto rotated child colliders!).
+                EnemySpawnClearance.ComputeLocalColliderBounds(propGo.transform, col, out Vector3 lc, out Vector3 ls);
+                var subBounds = new Bounds(lc, ls);
+                if (!hasCombined)
+                {
+                    combinedLocal = subBounds;
+                    hasCombined = true;
+                }
+                else
+                {
+                    combinedLocal.Encapsulate(subBounds);
+                }
+            }
+
+            if (solidCount == 0 || !hasCombined)
             {
                 return;
             }
 
             NavMeshObstacle obstacle = propGo.AddComponent<NavMeshObstacle>();
-            if (col is CapsuleCollider cap && col.transform == propGo.transform)
+            if (solidCount == 1 && singleSolidCol is CapsuleCollider cap && singleSolidCol.transform == propGo.transform)
             {
                 obstacle.shape = NavMeshObstacleShape.Capsule;
                 obstacle.center = cap.center;
                 obstacle.radius = cap.radius;
                 obstacle.height = cap.height;
             }
-            else if (col is BoxCollider box && col.transform == propGo.transform)
+            else if (solidCount == 1 && singleSolidCol is BoxCollider box && singleSolidCol.transform == propGo.transform)
             {
                 obstacle.shape = NavMeshObstacleShape.Box;
                 obstacle.center = box.center;
@@ -1334,11 +1401,9 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                // Issue #207: Compute tight local-space bounds (never copying inflated world-space AABBs onto rotated child colliders!).
-                EnemySpawnClearance.ComputeLocalColliderBounds(propGo.transform, col, out Vector3 localCenter, out Vector3 localSize);
                 obstacle.shape = NavMeshObstacleShape.Box;
-                obstacle.center = localCenter;
-                obstacle.size = localSize;
+                obstacle.center = combinedLocal.center;
+                obstacle.size = combinedLocal.size;
             }
 
             obstacle.carveOnlyStationary = true;

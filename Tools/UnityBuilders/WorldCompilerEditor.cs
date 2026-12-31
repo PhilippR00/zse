@@ -58,6 +58,7 @@ public static class WorldCompilerEditor
     private const string TerrainLayerRoot = "Assets/_Project/Art/Materials/TerrainLayers";
 
     private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
+    private const int MovementOnlyLayer = 8;
     private const string Map02ScenePath = "Assets/_Project/Scenes/Map02_Altstadt.unity";
     private const string Map03ScenePath = "Assets/_Project/Scenes/Map03_Klaerwerk.unity";
     private const string Map04ScenePath = "Assets/_Project/Scenes/Map04_Klinik.unity";
@@ -4089,6 +4090,7 @@ public static class WorldCompilerEditor
         var lootLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
         var doorLocalPositionsPerFloor = new Dictionary<int, List<Vector3>>();
         var doorClearancesPerFloor = new Dictionary<int, List<DoorClearanceSpec>>();
+        var deferredDoorLeaves = new List<(int floorIdx, GameObject leafGo)>();
         var fixedPropLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
         var crateMetricsCache = new Dictionary<string, LootCrateMetrics>(StringComparer.OrdinalIgnoreCase);
 
@@ -4367,6 +4369,7 @@ public static class WorldCompilerEditor
                                     floorIdx: floorIdx, isExterior: true,
                                     leafName: extLeafName,
                                     out GameObject extLeafGo);
+                                deferredDoorLeaves.Add((floorIdx, extLeafGo));
                                 int extSpecIdx = doorClearancesPerFloor[floorIdx].Count;
                                 doorClearancesPerFloor[floorIdx].Add(extSpec);
                                 doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
@@ -4511,6 +4514,7 @@ public static class WorldCompilerEditor
                                         floorIdx: floorIdx, isExterior: false,
                                         leafName: intLeafName,
                                         out GameObject intLeafGo);
+                                    deferredDoorLeaves.Add((floorIdx, intLeafGo));
                                     int intSpecIdx = doorClearancesPerFloor[floorIdx].Count;
                                     doorClearancesPerFloor[floorIdx].Add(intSpec);
                                     doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
@@ -4910,7 +4914,8 @@ public static class WorldCompilerEditor
                 if (topTiles[chGz][chGx] != "0")
                 {
                     GameObject chim = SpawnModule($"{ModRoot}/Mod_Chimney_V3.fbx", "Chimney_V3", roofNode.transform,
-                        new Vector3(chX, roofY + roofH * 0.55f, chZ), Quaternion.identity, mats, addCollider: false);
+                        new Vector3(chX, roofY + roofH * 0.55f, chZ), Quaternion.identity, mats, addCollider: true);
+                    MarkIgnoreNavMeshBuild(chim);
                     MarkStaticModule(chim);
                 }
             }
@@ -4928,8 +4933,9 @@ public static class WorldCompilerEditor
                 {
                     Vector3 posA = ridgeAlongX ? new Vector3(dOff, roofY + 0.28f, -bd * 0.28f) : new Vector3(-bw * 0.28f, roofY + 0.28f, dOff);
                     Quaternion rotA = ridgeAlongX ? Quaternion.Euler(0f, 0f, 0f) : Quaternion.Euler(0f, 90f, 0f);
-                    GameObject dorm = SpawnModule($"{ModRoot}/Mod_Dormer_V3.fbx", $"Dormer_V3_{dOff:0}", roofNode.transform, posA, rotA, mats, addCollider: false);
+                    GameObject dorm = SpawnModule($"{ModRoot}/Mod_Dormer_V3.fbx", $"Dormer_V3_{dOff:0}", roofNode.transform, posA, rotA, mats, addCollider: true);
                     ApplyDormerSlots(dorm, upperExtMat, roofMat, windowFrameMat);
+                    MarkIgnoreNavMeshBuild(dorm);
                     MarkStaticModule(dorm);
                 }
             }
@@ -5066,6 +5072,7 @@ public static class WorldCompilerEditor
                 rampGo.transform.SetParent(structureRoot.transform, false);
                 rampGo.transform.localPosition = stairOrigin + stairRot * new Vector3(runMeters * 0.5f, fh * 0.5f - 0.14f, 0f);
                 rampGo.transform.localRotation = stairRot * Quaternion.Euler(0f, 0f, slopeAngleDeg);
+                rampGo.layer = 0;
                 BoxCollider bc = rampGo.AddComponent<BoxCollider>();
                 bc.size = new Vector3(slopeLen, 0.26f, cs - 0.12f);
                 MarkStaticModule(rampGo);
@@ -5084,6 +5091,12 @@ public static class WorldCompilerEditor
         if (!isPilotPharmacy)
         {
             PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, lootLocalBoundsPerFloor, doorClearancesPerFloor, isPipelineV4);
+        }
+        // Attach deferred DoorLeaf_* ballistic colliders AFTER interior prop placement (keeps placements 100% invariant)
+        // and strip colliders on the rare ~3% tight corner-hallway leaves that intersect a perpendicular doorway capsule (CatA6).
+        if (deferredDoorLeaves.Count > 0)
+        {
+            AttachDeferredResidentialDoorLeafColliders(buildingRoot.transform, deferredDoorLeaves, doorClearancesPerFloor, fh);
         }
         Dictionary<int, List<Vector3>> spawnedLampPositionsPerFloor = null;
         if (isPipelineV4 && clutterRoot != null)
@@ -8471,6 +8484,7 @@ public static class WorldCompilerEditor
         bool isAltstadt = string.Equals(sectorId, "sector_02_altstadt", StringComparison.OrdinalIgnoreCase);
         int count = 0;
         int nextGroupId = 1;
+        var treeBarkVertsCache = new Dictionary<string, Vector3[]>(StringComparer.OrdinalIgnoreCase);
 
         // Generic SectorFeatures (waterways, bridges, clarifierBasins) — spawned BEFORE trees, bushes, fences, vehicles & ground cover!
         if (sectorFeatures != null && sectorFeatures.HasAny)
@@ -9011,10 +9025,12 @@ public static class WorldCompilerEditor
             SanitizeTreeBarkMaterials(tree, fbx, mats);
             float sc = minScale + (float)(rng.NextDouble() * (maxScale - minScale));
             tree.transform.localScale = Vector3.one * sc;
+            Vector3[] barkVerts = GetTreeBarkVerticesLocal(fbx, treeBarkVertsCache);
+            var trunkMetrics = ComputeTreeBarkTrunkMetricsForScale(barkVerts, sc);
             CapsuleCollider trunkCol = tree.AddComponent<CapsuleCollider>();
-            trunkCol.center = new Vector3(0f, 1.5f, 0f);
-            trunkCol.radius = 0.30f / Mathf.Max(1.0f, sc);
-            trunkCol.height = 3.0f;
+            trunkCol.center = new Vector3(trunkMetrics.cx, 1.45f, trunkMetrics.cz);
+            trunkCol.radius = trunkMetrics.radius;
+            trunkCol.height = 2.90f;
             MarkStaticModule(tree);
             registry.Register(goName, in trunkObb, PlacementCategory.Tree);
             placedTrees.Add(pt);
@@ -9219,7 +9235,13 @@ public static class WorldCompilerEditor
             Quaternion finalRot = alignToSlope ? AlignObbToFourCornerTerrain(terrain, in obb, yawDeg, 14f) : flatRot;
 
             string goName = $"{namePrefix}_{count}";
-            GameObject go = SpawnModule(fbx, goName, parent, new Vector3(pos2.x, spawnY, pos2.y), finalRot, mats, addCollider: addCollider);
+            bool forceSolidCover =
+                fbx.IndexOf("Prop_TrashBinEnclosure_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbx.IndexOf("Prop_WarningBarrier_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbx.IndexOf("Prop_CardboardBoxes_V3", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool effectiveCol = addCollider || forceSolidCover;
+            GameObject go = SpawnModule(fbx, goName, parent, new Vector3(pos2.x, spawnY, pos2.y), finalRot, mats, addCollider: effectiveCol);
+            if (forceSolidCover && effectiveCol) MarkIgnoreNavMeshBuild(go);
             MarkStaticModule(go);
             registry.Register(goName, in obb, category, groupId);
             count++;
@@ -9309,8 +9331,18 @@ public static class WorldCompilerEditor
             Quaternion finalRot = alignToSlope ? AlignObbToFourCornerTerrain(terrain, in obb, yawDeg, 14f) : flatRot;
 
             string goName = $"{namePrefix}_{count}";
-            GameObject go = SpawnModule(fbx, goName, parent, new Vector3(pos2.x, spawnY, pos2.y), finalRot, mats, addCollider: addCollider);
-            if (addCollider && markNotWalkable) MarkNotWalkableNavMeshModifier(go);
+            bool forceSolidCover =
+                fbx.IndexOf("Prop_TrashBinEnclosure_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbx.IndexOf("Prop_WarningBarrier_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbx.IndexOf("Prop_CardboardBoxes_V3", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool ignoreNavMeshOnSolidCover =
+                forceSolidCover ||
+                fbx.IndexOf("Prop_ParkBench", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbx.IndexOf("Prop_UtilityBox_DE", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool effectiveCol = addCollider || forceSolidCover;
+            GameObject go = SpawnModule(fbx, goName, parent, new Vector3(pos2.x, spawnY, pos2.y), finalRot, mats, addCollider: effectiveCol);
+            if (effectiveCol && markNotWalkable) MarkNotWalkableNavMeshModifier(go);
+            else if (ignoreNavMeshOnSolidCover && effectiveCol) MarkIgnoreNavMeshBuild(go);
             MarkStaticModule(go);
             registry.Register(goName, in obb, category, groupId);
             count++;
@@ -9651,9 +9683,9 @@ public static class WorldCompilerEditor
                             string propPath;
                             bool addCol = false;
                             bool markNW = false;
-                            if (dRoll < 0.14) { propPath = $"{V2ModelRoot}/Prop_ParkBench.fbx"; }
+                            if (dRoll < 0.14) { propPath = $"{V2ModelRoot}/Prop_ParkBench.fbx"; addCol = true; }
                             else if (dRoll < 0.25) { propPath = $"{V3StreetRoot}/Prop_Mailbox_V3.fbx"; propPrefix = "Mailbox"; }
-                            else if (dRoll < 0.35) { propPath = $"{V2ModelRoot}/Prop_UtilityBox_DE.fbx"; }
+                            else if (dRoll < 0.35) { propPath = $"{V2ModelRoot}/Prop_UtilityBox_DE.fbx"; addCol = true; }
                             else if (dRoll < 0.44) { propPath = $"{V2ModelRoot}/Prop_PlanterBox.fbx"; }
                             else if (dRoll < 0.62) { propPath = $"{PropV5StreetRoot}/Prop_StreetTrashCan_V5.fbx"; propPrefix = "StreetDetail_TrashCan"; addCol = true; markNW = true; }
                             else if (dRoll < 0.74) { propPath = $"{PropV5StreetRoot}/Prop_FireHydrant_DE_V5.fbx"; propPrefix = "StreetDetail_Hydrant"; addCol = true; markNW = true; }
@@ -10614,7 +10646,8 @@ public static class WorldCompilerEditor
                                 if (registry.CanPlace(in wObb, PlacementCategory.StreetProp))
                                 {
                                     float wy = terrain.SampleHeight(new Vector3(wp.x, 0f, wp.y)) + 0.02f;
-                                    GameObject wb = SpawnModule(warnFbx, $"RoadEndBeacon_{count}", barricadeNode, new Vector3(wp.x, wy, wp.y), Quaternion.Euler(0f, yaw, 0f), mats, addCollider: false);
+                                    GameObject wb = SpawnModule(warnFbx, $"RoadEndBeacon_{count}", barricadeNode, new Vector3(wp.x, wy, wp.y), Quaternion.Euler(0f, yaw, 0f), mats, addCollider: true);
+                                    MarkIgnoreNavMeshBuild(wb);
                                     MarkStaticModule(wb);
                                     registry.Register($"RoadEndBeacon_{count}", in wObb, PlacementCategory.StreetProp);
                                     count++;
@@ -10663,7 +10696,8 @@ public static class WorldCompilerEditor
                                 if (registry.CanPlace(in wObb, PlacementCategory.StreetProp))
                                 {
                                     float wy = terrain.SampleHeight(new Vector3(wp.x, 0f, wp.y)) + 0.02f;
-                                    GameObject wb = SpawnModule(warnFbx, $"CulDeSacBeacon_{count}", barricadeNode, new Vector3(wp.x, wy, wp.y), Quaternion.Euler(0f, yaw, 0f), mats, addCollider: false);
+                                    GameObject wb = SpawnModule(warnFbx, $"CulDeSacBeacon_{count}", barricadeNode, new Vector3(wp.x, wy, wp.y), Quaternion.Euler(0f, yaw, 0f), mats, addCollider: true);
+                                    MarkIgnoreNavMeshBuild(wb);
                                     MarkStaticModule(wb);
                                     registry.Register($"CulDeSacBeacon_{count}", in wObb, PlacementCategory.StreetProp);
                                     count++;
@@ -11270,7 +11304,7 @@ public static class WorldCompilerEditor
                     if (IsPointInPolygon2D(cpPt, poly) && MinDistToPolygonEdge2D(cpPt, poly) >= 0.55f)
                     {
                         if (trySpawnGroundedPropEx(parcelsNode, "GardenMajor_Carport", cpPt, cpYaw, $"{V2ModelRoot}/Prop_Carport.fbx",
-                            PlacementCategory.Carport, false, false, false, 0.65f, 0.02f, 2.5f, parcelGroup, poly, 0.55f, allLotPolys, poly))
+                            PlacementCategory.Carport, true, false, false, 0.65f, 0.02f, 2.5f, parcelGroup, poly, 0.55f, allLotPolys, poly))
                         {
                             placed++;
                         }
@@ -12852,7 +12886,7 @@ public static class WorldCompilerEditor
             if (!nearOuter || !IsFarFromIslands(p, 55f)) continue;
             if (!IsOpenGreenSpot(p, 12.0f, 12.0f, 8.0f, 14.0f, 14.0f, 10f)) continue;
             if (trySpawnGroundedPropEx(meadowsNode, "CampMajor_BivouacTent", p, (float)(rng.NextDouble() * 360.0), $"{V3StreetRoot}/Prop_CampTent_V4.fbx",
-                PlacementCategory.StructureProp, false, false, true, 0.85f, 0.03f, 5.0f, 0))
+                PlacementCategory.StructureProp, true, false, true, 0.85f, 0.03f, 5.0f, 0))
             {
                 trySpawnGroundedPropEx(meadowsNode, "CampDetail_FireRing", p + new Vector2(3.4f, 1.2f), 0f, $"{PropV5NatureRoot}/Prop_CampfireRing_V5.fbx",
                     PlacementCategory.StreetProp, false, false, true, 0.75f, 0.02f, 4.0f, 0);
@@ -13250,13 +13284,25 @@ public static class WorldCompilerEditor
                 y = centerH + elevOffset;
             }
 
-            GameObject go = SpawnModule(fbxPath, name, parent, new Vector3(pos2.x, y, pos2.y), rot, mats, addCollider: addCollider);
+            bool isBridgePassingWarn =
+                name != null && name.IndexOf("vig_bruecke_barrikade_Warn", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool forceSolidCover =
+                fbxPath.IndexOf("Prop_TrashBinEnclosure_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                (fbxPath.IndexOf("Prop_WarningBarrier_V3", StringComparison.OrdinalIgnoreCase) >= 0 && !isBridgePassingWarn) ||
+                fbxPath.IndexOf("Prop_CardboardBoxes_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                fbxPath.IndexOf("Prop_ParkBench", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool effectiveCol = addCollider || forceSolidCover;
+            GameObject go = SpawnModule(fbxPath, name, parent, new Vector3(pos2.x, y, pos2.y), rot, mats, addCollider: effectiveCol);
             ApplyV4VehicleMaterial(go, fbxPath);
             if (cat == PlacementCategory.Vehicle || fbxPath.IndexOf("Prop_Veh_", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 ZseRenderingLayers.ApplyRendererLayerMask(go.transform, ZseRenderingLayers.VehicleMask);
                 // Issue #109: Prevent NavMeshSurface.BuildNavMesh() from baking walkable islands on vignette/lot vehicle roofs
                 MarkNotWalkableNavMeshModifier(go);
+            }
+            else if (forceSolidCover && effectiveCol)
+            {
+                MarkIgnoreNavMeshBuild(go);
             }
             MarkStaticModule(go);
             if (checkAndRegisterObb)
@@ -13615,7 +13661,7 @@ public static class WorldCompilerEditor
                     }
                     Vector2 tentPos = ToWorld(-2.4f, 1.0f);
                     if (IsCampSpotOnGrass(tentPos))
-                        TryPlaceVigItemWithNudge(vGroup, $"VignetteProp_{vId}_Tent1", pCampTent, tentPos, rotY + 25f, false, PlacementCategory.StructureProp, 0.0f, avoidAllRoads: true);
+                        TryPlaceVigItemWithNudge(vGroup, $"VignetteProp_{vId}_Tent1", pCampTent, tentPos, rotY + 25f, true, PlacementCategory.StructureProp, 0.0f, avoidAllRoads: true);
                     Vector2 lugPos = ToWorld(1.4f, 1.2f);
                     if (IsCampSpotOnGrass(lugPos))
                         TryPlaceVigItemWithNudge(vGroup, $"VignetteProp_{vId}_Lug", pLuggage, lugPos, rotY - 50f, false, PlacementCategory.StreetProp, 0.0f, avoidAllRoads: true);
@@ -13627,7 +13673,7 @@ public static class WorldCompilerEditor
                         TryPlaceVigItemWithNudge(vGroup, $"VignetteProp_{vId}_Picnic", pPicnic, picPos, rotY + 90f, true, PlacementCategory.StructureProp, 0.0f, avoidAllRoads: true);
                     Vector2 benchPos = ToWorld(1.8f, 3.6f);
                     if (IsCampSpotOnGrass(benchPos))
-                        TryPlaceVigItemWithNudge(vGroup, $"VignetteProp_{vId}_Bench", pBench, benchPos, rotY + 160f, false, PlacementCategory.StreetProp, 0.0f, avoidAllRoads: true);
+                        TryPlaceVigItemWithNudge(vGroup, $"VignetteProp_{vId}_Bench", pBench, benchPos, rotY + 160f, true, PlacementCategory.StreetProp, 0.0f, avoidAllRoads: true);
                     Vector2 drumPos = ToWorld(-4.6f, -1.5f);
                     if (IsCampSpotOnGrass(drumPos))
                         TryPlaceVigItemWithNudge(vGroup, $"VignetteProp_{vId}_Drums", pDrums, drumPos, rotY, true, PlacementCategory.StructureProp, 0.0f, avoidAllRoads: true);
@@ -13744,8 +13790,8 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "LotVehicle_apo_Car2", vSedan, new Vector2(329.5f, 305.5f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_apo_Car3", vKombi, new Vector2(317.0f, 341.5f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true);
 
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_apo_Bench1", pBench, new Vector2(309.5f, 316.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_apo_Bench2", pBench, new Vector2(318.0f, 328.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_apo_Bench1", pBench, new Vector2(309.5f, 316.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_apo_Bench2", pBench, new Vector2(318.0f, 328.0f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_apo_Bike1", pBike, new Vector2(322.0f, 328.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_apo_Bike2", pBike, new Vector2(318.0f, 308.5f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "TrashBox_apo_yard", pTrash, new Vector2(339.5f, 304.5f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
@@ -13762,14 +13808,14 @@ public static class WorldCompilerEditor
             Vector2[] poly = PolyOf("pz_arztpraxis_apron");
             var acc = AccOf("pz_arztpraxis_apron");
 
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Tent", pTriage, new Vector2(309.5f, 446.5f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Tent", pTriage, new Vector2(309.5f, 446.5f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Str1", pStretcher, new Vector2(309.5f, 442.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Str2", pStretcher, new Vector2(312.0f, 450.5f), 15f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Gen", pGen, new Vector2(306.5f, 453.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Flood", pFlood, new Vector2(306.5f, 440.5f), 45f, true, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_SB", pSandbag, new Vector2(314.0f, 431.0f), 12f, true, PlacementCategory.StructureProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Warn", pWarn, new Vector2(310.5f, 439.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Bench", pBench, new Vector2(321.5f, 453.2f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Bench", pBench, new Vector2(321.5f, 453.2f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Bike", pBike, new Vector2(316.5f, 453.2f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_arzt_Dump", pDumpster, new Vector2(327.0f, 453.2f), 180f, true, PlacementCategory.StructureProp, 0.034f, poly, acc);
 
@@ -13843,7 +13889,7 @@ public static class WorldCompilerEditor
             Vector2[] poly = PolyOf("pz_checkpoint_triage");
             var acc = AccOf("pz_checkpoint_triage");
 
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_cp_Tent", pTriage, new Vector2(267.5f, 134.5f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_cp_Tent", pTriage, new Vector2(267.5f, 134.5f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_cp_Str1", pStretcher, new Vector2(266.0f, 130.5f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_cp_Str2", pStretcher, new Vector2(271.5f, 131.5f), 15f, false, PlacementCategory.StreetProp, 0.034f, poly, acc);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_cp_Pol", vPolice, new Vector2(282.5f, 116.0f), 16f, true, PlacementCategory.Vehicle, 0.036f, poly, acc);
@@ -13950,10 +13996,10 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "LotVehicle_mkt_Car2", vKombi, new Vector2(258.0f, 266.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
 
             // Benches, bike racks, abandoned boxes/luggage & barriers
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench0", pBench, new Vector2(286.0f, 318.5f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench1", pBench, new Vector2(295.0f, 329.0f), -90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench2", pBench, new Vector2(329.5f, 330.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench3", pBench, new Vector2(280.0f, 284.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench0", pBench, new Vector2(286.0f, 318.5f), 0f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench1", pBench, new Vector2(295.0f, 329.0f), -90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench2", pBench, new Vector2(329.5f, 330.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bench3", pBench, new Vector2(280.0f, 284.0f), 0f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bike0", pBike, new Vector2(291.5f, 348.5f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Bike1", pBike, new Vector2(321.5f, 348.5f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_mkt_Pal0", pPallet, new Vector2(331.0f, 318.5f), 14f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -13976,7 +14022,7 @@ public static class WorldCompilerEditor
             SpawnLotLamp(grp, "CourtyardLamp_Sch_1", new Vector2(116.0f, 396.0f), new Vector2(104.0f, 398.0f), 5, true, checkRoads: true, lotPoly: poly);
 
             // Turnhalle Not-Lazarett triage zone (shifted north of the enlarged 24x36m Turnhalle footprint z=[350..386])
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Tent", pTriage, new Vector2(102.0f, 399.0f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Tent", pTriage, new Vector2(102.0f, 399.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Str1", pStretcher, new Vector2(100.0f, 393.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Str2", pStretcher, new Vector2(108.5f, 396.5f), 18f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_sch_RTW", vRtw, new Vector2(118.0f, 394.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
@@ -13990,8 +14036,8 @@ public static class WorldCompilerEditor
             SpawnPlanterIsland(grp, "ParkingIsland_Schule_0", new Vector2(176.0f, 398.5f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bike1", pBike, new Vector2(176.0f, 412.5f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bike2", pBike, new Vector2(182.0f, 412.5f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bench1", pBench, new Vector2(168.0f, 406.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bench2", pBench, new Vector2(196.0f, 406.0f), -90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bench1", pBench, new Vector2(168.0f, 406.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bench2", pBench, new Vector2(196.0f, 406.0f), -90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "TrashBox_sch_yard", pTrash, new Vector2(206.0f, 414.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_sch_Car1", vKombi, new Vector2(194.0f, 397.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_sch_Car2", vSedan, new Vector2(162.0f, 372.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
@@ -14003,7 +14049,7 @@ public static class WorldCompilerEditor
             SpawnPlanterIsland(grp, "ParkingIsland_Schule_2", new Vector2(138.0f, 408.0f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: false, checkRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Picnic0", pPicnic, new Vector2(184.0f, 404.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Picnic1", pPicnic, new Vector2(192.0f, 404.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bench3", pBench, new Vector2(148.0f, 412.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Bench3", pBench, new Vector2(148.0f, 412.0f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_sch_Van", vVan, new Vector2(134.0f, 367.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Boxes2", pBoxes, new Vector2(118.0f, 384.0f), 28f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_sch_Drums", pDrums, new Vector2(146.0f, 348.0f), 42f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14021,11 +14067,11 @@ public static class WorldCompilerEditor
             SpawnPlanterIsland(grp, "ParkingIsland_Kirch_0", new Vector2(492.0f, 366.0f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
             SpawnPlanterIsland(grp, "ParkingIsland_Kirch_1", new Vector2(512.0f, 358.0f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
 
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Tent", pTriage, new Vector2(486.0f, 326.0f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Tent", pTriage, new Vector2(486.0f, 326.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Str", pStretcher, new Vector2(492.0f, 324.5f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_kirch_RTW", vRtw, new Vector2(506.0f, 325.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Bench1", pBench, new Vector2(480.0f, 360.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Bench2", pBench, new Vector2(502.0f, 360.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Bench1", pBench, new Vector2(480.0f, 360.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Bench2", pBench, new Vector2(502.0f, 360.0f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Bike", pBike, new Vector2(480.0f, 330.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Warn", pWarn, new Vector2(476.0f, 336.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_kirch_Boxes", pBoxes, new Vector2(497.0f, 326.0f), 20f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14180,7 +14226,7 @@ public static class WorldCompilerEditor
             SpawnPlanterIsland(grp, "ParkingIsland_Ver_1", new Vector2(188.0f, 224.0f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
 
             // Triage tent + stretchers + RTW in front of poi_vereinsheim_triage
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Tent", pTriage, new Vector2(218.0f, 212.0f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Tent", pTriage, new Vector2(218.0f, 212.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Str0", pStretcher, new Vector2(212.0f, 211.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Str1", pStretcher, new Vector2(223.5f, 216.5f), 18f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_ver_RTW", vRtw, new Vector2(218.0f, 200.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
@@ -14199,8 +14245,8 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "LotVehicle_ver_Car7", vHatch, new Vector2(196.0f, 248.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
 
             // Benches, bike racks, trash enclosure & warning barrier
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Bench0", pBench, new Vector2(194.0f, 222.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Bench1", pBench, new Vector2(214.0f, 223.5f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Bench0", pBench, new Vector2(194.0f, 222.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Bench1", pBench, new Vector2(214.0f, 223.5f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Bike0", pBike, new Vector2(188.0f, 240.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Bike1", pBike, new Vector2(194.0f, 240.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "TrashBox_ver_yard", pTrash, new Vector2(230.0f, 248.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14234,8 +14280,8 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(erGrp, "LotVehicle_kl_RTW_ER2", vRtw, new Vector2(268.0f, 284.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(erGrp, "LotVehicle_kl_RTW_Wache1", vRtw, new Vector2(174.0f, 260.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(erGrp, "LotVehicle_kl_RTW_Wache2", vRtw, new Vector2(186.0f, 260.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_TentER1", pTriage, new Vector2(228.0f, 290.0f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_TentER2", pTriage, new Vector2(282.0f, 294.0f), 180f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_TentER1", pTriage, new Vector2(228.0f, 290.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_TentER2", pTriage, new Vector2(282.0f, 294.0f), 180f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_StrER1", pStretcher, new Vector2(234.0f, 292.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_StrER2", pStretcher, new Vector2(274.0f, 294.0f), -18f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_GenER", pGen, new Vector2(222.0f, 284.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14259,8 +14305,8 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(hofGrp, "LotVehicle_kl_Car6", vSedan, new Vector2(344.0f, 412.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "LotVehicle_kl_Car7", vKombi, new Vector2(326.0f, 310.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "LotVehicle_kl_Van2", vVan, new Vector2(398.0f, 368.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bench0", pBench, new Vector2(236.0f, 384.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bench1", pBench, new Vector2(304.0f, 308.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bench0", pBench, new Vector2(236.0f, 384.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bench1", pBench, new Vector2(304.0f, 308.0f), 0f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bike0", pBike, new Vector2(242.0f, 304.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Pal0", pPallet, new Vector2(404.0f, 370.0f), 12f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Drums0", pDrums, new Vector2(408.0f, 356.0f), 28f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14269,7 +14315,7 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_DrumsEng", pDrums, new Vector2(312.0f, 434.0f), 28f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_SBHof", pSandbag, new Vector2(248.0f, 355.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_WarnHof", pWarn, new Vector2(274.0f, 356.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bench0", pBench, new Vector2(294.0f, 326.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bench0", pBench, new Vector2(294.0f, 326.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bike0", pBike, new Vector2(298.0f, 366.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
         }
 
@@ -14286,8 +14332,8 @@ public static class WorldCompilerEditor
             SpawnPlanterIsland(grp, "ParkingIsland_TP_0", new Vector2(166.0f, 198.0f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
             SpawnPlanterIsland(grp, "ParkingIsland_TP_1", new Vector2(234.0f, 192.0f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
 
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Tent1", pTriage, new Vector2(214.0f, 214.0f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Tent2", pTriage, new Vector2(228.0f, 214.0f), 180f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Tent1", pTriage, new Vector2(214.0f, 214.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Tent2", pTriage, new Vector2(228.0f, 214.0f), 180f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Str1", pStretcher, new Vector2(210.0f, 206.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Str2", pStretcher, new Vector2(222.0f, 206.0f), 16f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Str3", pStretcher, new Vector2(232.0f, 206.0f), -22f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14393,7 +14439,7 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "LotVehicle_vw_Car3", vHatch, new Vector2(504.0f, 148.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_vw_Car4", vSedan, new Vector2(456.0f, 184.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_vw_Car5", vKombi, new Vector2(456.0f, 214.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_vw_Bench", pBench, new Vector2(468.0f, 206.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_vw_Bench", pBench, new Vector2(468.0f, 206.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_vw_Bike", pBike, new Vector2(468.0f, 220.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "TrashBox_vw_yard", pTrash, new Vector2(508.0f, 184.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
         }
@@ -14416,9 +14462,13 @@ public static class WorldCompilerEditor
             SpawnLotLamp(grp, "CourtyardLamp_CKN_1", new Vector2(216.0f, 344.0f), new Vector2(196.0f, 340.0f), 1, true, checkRoads: true, lotPoly: poly);
             SpawnLotLamp(grp, "CourtyardLamp_CKN_2", new Vector2(176.0f, 416.0f), new Vector2(196.0f, 404.0f), 2, true, checkRoads: true, lotPoly: poly);
 
-            // Walkable vehicle lock arch framing the southern checkpoint entrance (addCollider: false -> free NavMesh pass!)
-            GameObject gateArch = TryPlaceVigItem(grp, "S05_CheckpointGate_North", s05GateArch, new Vector2(196.0f, 316.0f), 0f, false, false, PlacementCategory.StructureProp, 0.034f, poly, null);
-            if (gateArch != null) ApplyLandmarkSignMaterialOverrides(gateArch, "S05_CheckpointGate_Arch", mats);
+            // Walkable vehicle lock arch framing the southern checkpoint entrance (concave MeshCollider + MarkIgnoreNavMeshBuild -> solid pillars, free NavMesh pass!)
+            GameObject gateArch = TryPlaceVigItem(grp, "S05_CheckpointGate_North", s05GateArch, new Vector2(196.0f, 316.0f), 0f, true, false, PlacementCategory.StructureProp, 0.034f, poly, null);
+            if (gateArch != null)
+            {
+                ApplyLandmarkSignMaterialOverrides(gateArch, "S05_CheckpointGate_Arch", mats);
+                MarkIgnoreNavMeshBuild(gateArch);
+            }
             TryPlaceVigItemWithNudge(grp, "S05_Watchtower_CKN_W", s05Watchtower, new Vector2(156.0f, 332.0f), 135f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "S05_Watchtower_CKN_NW", s05Watchtower, new Vector2(146.0f, 428.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "S05_Hesco_CKN_0", s05Hesco, new Vector2(166.0f, 320.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14441,7 +14491,7 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "VignetteProp_ckn_Cont0", pContainer, new Vector2(226.0f, 418.0f), 90f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_ckn_JB0", pJersey, new Vector2(194.0f, 338.0f), 16f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_ckn_JB1", pJersey, new Vector2(204.0f, 356.0f), -12f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_ckn_Tent", pCampTent, new Vector2(158.0f, 418.0f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_ckn_Tent", pCampTent, new Vector2(158.0f, 418.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_ckn_Boxes", pBoxes, new Vector2(218.0f, 394.0f), 22f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_ckn_Tires", pTires, new Vector2(154.0f, 366.0f), 32f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_ckn_Warn", pWarn, new Vector2(196.0f, 344.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14457,13 +14507,14 @@ public static class WorldCompilerEditor
             SpawnLotLamp(grp, "CourtyardLamp_CKS_0", new Vector2(160.0f, 277.0f), new Vector2(188.0f, 252.0f), 3, true, checkRoads: true, lotPoly: poly);
             SpawnLotLamp(grp, "CourtyardLamp_CKS_1", new Vector2(210.0f, 217.0f), new Vector2(184.0f, 232.0f), 4, true, checkRoads: true, lotPoly: poly);
 
-            TryPlaceVigItem(grp, "S05_CheckpointGate_South", s05GateArch, new Vector2(188.0f, 286.0f), 180f, false, false, PlacementCategory.StructureProp, 0.034f, poly, null);
+            GameObject gateArchSouth = TryPlaceVigItem(grp, "S05_CheckpointGate_South", s05GateArch, new Vector2(188.0f, 286.0f), 180f, true, false, PlacementCategory.StructureProp, 0.034f, poly, null);
+            if (gateArchSouth != null) MarkIgnoreNavMeshBuild(gateArchSouth);
             TryPlaceVigItemWithNudge(grp, "S05_Watchtower_CKS_W", s05Watchtower, new Vector2(150.0f, 253.0f), 45f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "S05_Hesco_CKS_0", s05Hesco, new Vector2(170.0f, 289.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "S05_Hesco_CKS_1", s05Hesco, new Vector2(210.0f, 289.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
 
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_cks_Tent0", pTriage, new Vector2(160.0f, 253.0f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_cks_Tent1", pTriage, new Vector2(170.0f, 241.0f), 180f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_cks_Tent0", pTriage, new Vector2(160.0f, 253.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_cks_Tent1", pTriage, new Vector2(170.0f, 241.0f), 180f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_cks_Str0", pStretcher, new Vector2(160.0f, 241.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_cks_Str1", pStretcher, new Vector2(180.0f, 253.0f), 20f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_cks_RTW0", vRtw, new Vector2(170.0f, 217.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
@@ -14705,7 +14756,7 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "LotVehicle_lab_RTW", vRtw, new Vector2(248.0f, 418.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_lab_Van", vVanOpen, new Vector2(248.0f, 450.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_lab_Pol", vPolice, new Vector2(234.0f, 468.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_lab_Tent", pTriage, new Vector2(238.0f, 454.0f), 90f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lab_Tent", pTriage, new Vector2(238.0f, 454.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_lab_Stretcher", pStretcher, new Vector2(242.0f, 444.0f), 15f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_lab_Flood", pFlood, new Vector2(256.0f, 414.0f), 315f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_lab_Gen", pGen, new Vector2(208.0f, 448.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14734,7 +14785,7 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "VignetteProp_lst_Gen", pGen, new Vector2(202.0f, 366.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "S06_Ibc_lst_0", s06IbcCluster, new Vector2(168.0f, 398.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_lst_Drums", pDrums, new Vector2(142.0f, 368.0f), 28f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_lst_Bench", pBench, new Vector2(178.0f, 342.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lst_Bench", pBench, new Vector2(178.0f, 342.0f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "TrashBox_s06_leitstand", pTrash, new Vector2(202.0f, 392.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             // Extra Leitstand Hof dressing
             SpawnPlanterIsland(grp, "ParkingIsland_LST_0", new Vector2(148.0f, 394.0f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: false, checkRoads: true);
@@ -14763,7 +14814,7 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "LotVehicle_fw_RTW1", vRtw, new Vector2(430.0f, 450.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_fw_Pol", vPolice, new Vector2(468.0f, 448.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "LotVehicle_fw_Van", vVan, new Vector2(484.0f, 446.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Tent", pTriage, new Vector2(406.0f, 444.0f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Tent", pTriage, new Vector2(406.0f, 444.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Stretcher", pStretcher, new Vector2(416.0f, 434.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Cont0", pContainer, new Vector2(498.0f, 398.0f), 90f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Drums", pDrums, new Vector2(466.0f, 398.0f), 40f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
@@ -14774,7 +14825,7 @@ public static class WorldCompilerEditor
             // Extra Feuerwehr Hof dressing
             TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Cont1", pContainer, new Vector2(452.0f, 384.0f), 0f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Tires", pTires, new Vector2(484.0f, 396.0f), 30f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
-            TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Bench", pBench, new Vector2(442.0f, 452.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Bench", pBench, new Vector2(442.0f, 452.0f), 180f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Warn", pWarn, new Vector2(408.0f, 408.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
             TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Boxes", pBoxes, new Vector2(484.0f, 414.0f), 22f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
         }
@@ -15387,6 +15438,7 @@ public static class WorldCompilerEditor
 
             var waterGo = new GameObject($"Waterway_{ww.Id}_3D");
             waterGo.transform.SetParent(sfRoot, false);
+            waterGo.layer = MovementOnlyLayer;
             waterGo.AddComponent<MeshFilter>().sharedMesh = waterMesh;
             MeshRenderer mr = waterGo.AddComponent<MeshRenderer>();
             if (waterMat != null) mr.sharedMaterial = waterMat;
@@ -15481,6 +15533,7 @@ public static class WorldCompilerEditor
             rampGo.transform.SetParent(bridgeRoot, false);
             rampGo.transform.localPosition = 0.5f * (pDeck + pLow) - up * (thick * 0.5f);
             rampGo.transform.localRotation = Quaternion.LookRotation(fwd, up);
+            rampGo.layer = MovementOnlyLayer;
             BoxCollider bc = rampGo.AddComponent<BoxCollider>();
             bc.size = new Vector3(rampWidth, thick, len + 0.15f);
             MarkStaticModule(rampGo);
@@ -15518,6 +15571,8 @@ public static class WorldCompilerEditor
                     GameObject vis = SpawnModule(overpassFbx, $"BridgeVisual_{br.Id}", opBridgeRoot.transform, Vector3.zero, Quaternion.identity, mats, addCollider: false);
                     vis.transform.localScale = new Vector3(1f, 1f, opScaleZ);
                     ApplyLandmarkSignMaterialOverrides(vis, "S05_Overpass_B54", mats);
+                    AttachConcaveSubmeshColliders(vis, colliderLayer: 0);
+                    MarkIgnoreNavMeshBuild(vis);
                     MarkStaticModule(vis);
                 }
                 else
@@ -15534,6 +15589,7 @@ public static class WorldCompilerEditor
                 var opDeckGo = new GameObject($"BridgeDeck_{br.Id}");
                 opDeckGo.transform.SetParent(opBridgeRoot.transform, false);
                 opDeckGo.transform.localPosition = new Vector3(0f, opDeckH - opDeckThick * 0.5f, 0f);
+                opDeckGo.layer = MovementOnlyLayer;
                 BoxCollider opDeckCol = opDeckGo.AddComponent<BoxCollider>();
                 opDeckCol.size = new Vector3(opColWidth, opDeckThick, opDeckHalf * 2f + 0.25f);
                 MarkStaticModule(opDeckGo);
@@ -15553,6 +15609,7 @@ public static class WorldCompilerEditor
                     rampGo.transform.SetParent(opBridgeRoot.transform, false);
                     rampGo.transform.localPosition = 0.5f * (pLow + pHigh) - up * (thick * 0.5f);
                     rampGo.transform.localRotation = Quaternion.LookRotation(fwd, up);
+                    rampGo.layer = MovementOnlyLayer;
                     BoxCollider bc = rampGo.AddComponent<BoxCollider>();
                     bc.size = new Vector3(opColWidth, thick, len + 0.20f);
                     MarkStaticModule(rampGo);
@@ -15568,6 +15625,7 @@ public static class WorldCompilerEditor
                     var railGo = new GameObject($"BridgeRail_{(side < 0 ? "L" : "R")}_{br.Id}");
                     railGo.transform.SetParent(opBridgeRoot.transform, false);
                     railGo.transform.localPosition = new Vector3(lat, opDeckH + 0.675f, 0f);
+                    railGo.layer = MovementOnlyLayer;
                     BoxCollider railCol = railGo.AddComponent<BoxCollider>();
                     railCol.size = new Vector3(0.35f, 1.35f, opDeckHalf * 2f);
                     MarkNotWalkableNavMeshModifier(railGo);
@@ -15596,6 +15654,8 @@ public static class WorldCompilerEditor
                 GameObject vis = SpawnModule(bridgeFbx, $"BridgeVisual_{br.Id}", bridgeRoot.transform, Vector3.zero, Quaternion.identity, mats, addCollider: false);
                 vis.transform.localScale = new Vector3(1f, 1f, scaleZ);
                 if (isMainBridge) ApplyLandmarkSignMaterialOverrides(vis, "S03_Bridge_Schleuse", mats);
+                AttachConcaveSubmeshColliders(vis, colliderLayer: 0);
+                MarkIgnoreNavMeshBuild(vis);
                 MarkStaticModule(vis);
             }
             else
@@ -15607,6 +15667,7 @@ public static class WorldCompilerEditor
             var deckGo = new GameObject($"BridgeDeck_{br.Id}");
             deckGo.transform.SetParent(bridgeRoot.transform, false);
             deckGo.transform.localPosition = new Vector3(0f, -0.15f, 0f);
+            deckGo.layer = MovementOnlyLayer;
             BoxCollider deckCol = deckGo.AddComponent<BoxCollider>();
             deckCol.size = new Vector3(deckColWidth, 0.30f, spanLen + 1.2f);
             MarkStaticModule(deckGo);
@@ -15622,6 +15683,7 @@ public static class WorldCompilerEditor
                 var railGo = new GameObject($"BridgeRail_{(side < 0 ? "L" : "R")}_{br.Id}");
                 railGo.transform.SetParent(bridgeRoot.transform, false);
                 railGo.transform.localPosition = new Vector3(lat, 0.675f, 0f);
+                railGo.layer = MovementOnlyLayer;
                 BoxCollider railCol = railGo.AddComponent<BoxCollider>();
                 railCol.size = new Vector3(0.35f, 1.35f, spanLen);
                 MarkNotWalkableNavMeshModifier(railGo);
@@ -15682,9 +15744,10 @@ public static class WorldCompilerEditor
             GameObject hpGo;
             if (File.Exists(fbx))
             {
-                // Visual-only FBX (addCollider: false) so perimeter light/curb trim never blocks the smooth cardinal NavMesh ramps below.
+                // Visual-only FBX from SpawnModule, then concave ballistic MeshColliders ignored by NavMesh (applyToChildren=false) so smooth cardinal ramps below stay 100% walkable.
                 hpGo = SpawnModule(fbx, goName, sfRoot, new Vector3(hp.Center.x, terY, hp.Center.y), Quaternion.identity, mats, addCollider: false);
                 ApplyLandmarkSignMaterialOverrides(hpGo, "S04_Helipad_31m", mats);
+                AttachConcaveSubmeshColliders(hpGo, colliderLayer: 0, ignoreNavMeshBuildPerMesh: true);
                 MarkStaticModule(hpGo);
             }
             else
@@ -15704,6 +15767,7 @@ public static class WorldCompilerEditor
                 var deckGo = new GameObject(dName);
                 deckGo.transform.SetParent(hpGo.transform, false);
                 deckGo.transform.localPosition = new Vector3(0f, deckLocalY - deckThick * 0.5f, 0f);
+                deckGo.layer = MovementOnlyLayer;
                 BoxCollider dc = deckGo.AddComponent<BoxCollider>();
                 dc.size = new Vector3(sizeX, deckThick, sizeZ);
                 MarkStaticModule(deckGo);
@@ -15740,6 +15804,7 @@ public static class WorldCompilerEditor
                 rampGo.transform.SetParent(hpGo.transform, false);
                 rampGo.transform.localPosition = 0.5f * (pIn + pOut) - up * (rampThick * 0.5f);
                 rampGo.transform.localRotation = Quaternion.LookRotation(fwd, up);
+                rampGo.layer = MovementOnlyLayer;
                 BoxCollider rCol = rampGo.AddComponent<BoxCollider>();
                 rCol.size = new Vector3(rampWidth, rampThick, len + 0.10f);
                 MarkStaticModule(rampGo);
@@ -15965,6 +16030,11 @@ public static class WorldCompilerEditor
             if (File.Exists(fbx))
             {
                 carGo = SpawnModule(fbx, goName, sfRoot, new Vector3(rc.Center.x, baseY, rc.Center.y), rot, mats, addCollider: !isBoxcar);
+                if (isBoxcar)
+                {
+                    // Exact concave steel shell (open sliding doors) on Default layer, ignored by NavMesh (applyToChildren=false) so BoxcarFloor/ramps stay walkable!
+                    AttachConcaveSubmeshColliders(carGo, colliderLayer: 0, ignoreNavMeshBuildPerMesh: true);
+                }
                 MarkStaticModule(carGo);
             }
             else
@@ -15983,6 +16053,7 @@ public static class WorldCompilerEditor
                     var cg = new GameObject(cName);
                     cg.transform.SetParent(carGo.transform, false);
                     cg.transform.localPosition = localPos;
+                    cg.layer = MovementOnlyLayer;
                     BoxCollider bc = cg.AddComponent<BoxCollider>();
                     bc.size = size;
                     if (notWalkable) MarkNotWalkableNavMeshModifier(cg);
@@ -15991,8 +16062,8 @@ public static class WorldCompilerEditor
                 // Walkable wood deck (top at local Y = 0.85m), open 3.5m sliding doorways at Z in [-1.75..+1.75] on both +-X sides!
                 AddCarCol("BoxcarFloor", new Vector3(0f, 0.76f, 0f), new Vector3(3.15f, 0.18f, 15.6f), notWalkable: false);
                 AddCarCol("BoxcarRoof", new Vector3(0f, 3.86f, 0f), new Vector3(3.35f, 0.18f, 15.8f), notWalkable: true);
-                AddCarCol("BoxcarEnd_N", new Vector3(0f, 2.35f, 7.79f), new Vector3(3.35f, 3.10f, 0.22f), notWalkable: true);
-                AddCarCol("BoxcarEnd_S", new Vector3(0f, 2.35f, -7.79f), new Vector3(3.35f, 3.10f, 0.22f), notWalkable: true);
+                AddCarCol("BoxcarEnd_N", new Vector3(0f, 2.35f, 7.28f), new Vector3(3.35f, 3.10f, 0.22f), notWalkable: true);
+                AddCarCol("BoxcarEnd_S", new Vector3(0f, 2.35f, -7.28f), new Vector3(3.35f, 3.10f, 0.22f), notWalkable: true);
                 AddCarCol("BoxcarSide_WN", new Vector3(-1.59f, 2.35f, 4.75f), new Vector3(0.22f, 3.10f, 6.0f), notWalkable: true);
                 AddCarCol("BoxcarSide_WS", new Vector3(-1.59f, 2.35f, -4.75f), new Vector3(0.22f, 3.10f, 6.0f), notWalkable: true);
                 AddCarCol("BoxcarSide_EN", new Vector3(1.59f, 2.35f, 4.75f), new Vector3(0.22f, 3.10f, 6.0f), notWalkable: true);
@@ -16013,6 +16084,7 @@ public static class WorldCompilerEditor
                     rampGo.transform.SetParent(carGo.transform, false);
                     rampGo.transform.localPosition = 0.5f * (pIn + pOut) - up * 0.08f;
                     rampGo.transform.localRotation = Quaternion.LookRotation(fwd, up);
+                    rampGo.layer = MovementOnlyLayer;
                     BoxCollider rampBoxCol = rampGo.AddComponent<BoxCollider>();
                     rampBoxCol.size = new Vector3(2.8f, 0.16f, len + 0.12f);
                     MarkStaticModule(rampGo);
@@ -16024,7 +16096,8 @@ public static class WorldCompilerEditor
                     string cargoFbx = $"{PropRoot}/Prop_PalletStack_V3.fbx";
                     if (File.Exists(cargoFbx))
                     {
-                        GameObject cargo = SpawnModule(cargoFbx, "BoxcarCargo", carGo.transform, new Vector3(0f, 0.85f, 4.2f), Quaternion.Euler(0f, 8f, 0f), mats, addCollider: false);
+                        GameObject cargo = SpawnModule(cargoFbx, "BoxcarCargo", carGo.transform, new Vector3(0f, 0.85f, 4.2f), Quaternion.Euler(0f, 8f, 0f), mats, addCollider: true);
+                        MarkIgnoreNavMeshBuild(cargo);
                         MarkStaticModule(cargo);
                     }
                 }
@@ -16233,7 +16306,7 @@ public static class WorldCompilerEditor
                                 if (mf.sharedMesh != null) mf.sharedMesh = GetStrippedPipeBridgeMesh(mf, seg.transform, stripMask);
                             }
                         }
-                        MarkNotWalkableNavMeshModifier(seg);
+                        AttachConcaveSubmeshColliders(seg, colliderLayer: 0, ignoreNavMeshBuildPerMesh: true);
                         MarkStaticModule(seg);
                     }
                     else
@@ -16253,6 +16326,7 @@ public static class WorldCompilerEditor
                             var legGo = new GameObject($"PipeLeg_{(endSign < 0 ? "S" : "N")}_{(sideSign < 0 ? "L" : "R")}");
                             legGo.transform.SetParent(seg.transform, false);
                             legGo.transform.localPosition = new Vector3(sideSign * 1.85f, 2.90f, endSign * 5.6f);
+                            legGo.layer = MovementOnlyLayer;
                             BoxCollider lbc = legGo.AddComponent<BoxCollider>();
                             lbc.size = new Vector3(0.36f, 5.80f, 0.36f / Mathf.Max(0.25f, scaleZ));
                             MarkNotWalkableNavMeshModifier(legGo);
@@ -16290,7 +16364,7 @@ public static class WorldCompilerEditor
                 if (hasGantryFbx)
                 {
                     gGo = SpawnModule(gantryFbx, gName, sfRoot, new Vector3(gp.x, gY, gp.y), gRot, mats, addCollider: false);
-                    MarkNotWalkableNavMeshModifier(gGo);
+                    AttachConcaveSubmeshColliders(gGo, colliderLayer: 0, ignoreNavMeshBuildPerMesh: true);
                     MarkStaticModule(gGo);
                 }
                 else
@@ -16307,6 +16381,7 @@ public static class WorldCompilerEditor
                     var pColGo = new GameObject($"GantryPillar_{(sideSign < 0 ? "L" : "R")}");
                     pColGo.transform.SetParent(gGo.transform, false);
                     pColGo.transform.localPosition = new Vector3(sideSign * 8.20f, 3.50f, 0f);
+                    pColGo.layer = MovementOnlyLayer;
                     BoxCollider pbc = pColGo.AddComponent<BoxCollider>();
                     pbc.size = new Vector3(0.75f, 7.00f, 1.42f);
                     MarkNotWalkableNavMeshModifier(pColGo);
@@ -20995,6 +21070,10 @@ public static class WorldCompilerEditor
         mr.sharedMaterials = trisGable.Count > 0
             ? new[] { roofMat, gableWallMat ?? roofMat }
             : new[] { roofMat };
+        MeshCollider mc = go.AddComponent<MeshCollider>();
+        mc.sharedMesh = mesh;
+        mc.convex = false;
+        MarkNotWalkableNavMeshModifier(go);
         return go;
     }
 
@@ -21067,6 +21146,7 @@ public static class WorldCompilerEditor
     {
         ComputeDoorLeafPose(edgeLocal, edgeRot, swingIntoLocalPlusZ, hingeOnRightJamb, openSwingDeg,
             out Vector3 hingePos, out Quaternion leafRot, out Vector3 leafTipLocal, isExterior);
+        // Deferred: ballistic concave MeshCollider + MarkIgnoreNavMeshBuild are attached AFTER PopulateSafeGenericInteriorProps.
         leafGo = SpawnModule($"{ModRoot}/Mod_Door_Leaf.fbx", leafName, parent, hingePos, leafRot, mats, addCollider: false);
         if (mats.TryGetValue("Mat_Wood_PaintedDoor", out Material doorMat))
         {
@@ -21560,9 +21640,6 @@ public static class WorldCompilerEditor
                 ? lam
                 : AssetDatabase.LoadAssetAtPath<Material>($"{MatRoot}/{LootContainerVisualResolver.AtlasMaterialName}.mat");
 
-            Bounds fitBounds = new Bounds();
-            bool hasFitBounds = false;
-            Matrix4x4 instWorldToLocal = inst.transform.worldToLocalMatrix;
             foreach (MeshRenderer mr in inst.GetComponentsInChildren<MeshRenderer>(true))
             {
                 if (lootAtlasMat != null)
@@ -21573,33 +21650,12 @@ public static class WorldCompilerEditor
                 }
                 mr.shadowCastingMode = ShadowCastingMode.On;
                 mr.receiveShadows = true;
-                MeshFilter mf = mr.GetComponent<MeshFilter>();
-                if (mf != null && mf.sharedMesh != null)
-                {
-                    Bounds mb = mf.sharedMesh.bounds;
-                    Matrix4x4 toRoot = instWorldToLocal * mf.transform.localToWorldMatrix;
-                    Vector3 c = mb.center;
-                    Vector3 e = mb.extents;
-                    for (int sx = -1; sx <= 1; sx += 2)
-                        for (int sy = -1; sy <= 1; sy += 2)
-                            for (int sz = -1; sz <= 1; sz += 2)
-                            {
-                                Vector3 pt = toRoot.MultiplyPoint3x4(new Vector3(c.x + sx * e.x, c.y + sy * e.y, c.z + sz * e.z));
-                                if (!hasFitBounds) { fitBounds = new Bounds(pt, Vector3.zero); hasFitBounds = true; }
-                                else fitBounds.Encapsulate(pt);
-                            }
-                }
             }
-            BoxCollider bc = inst.GetComponent<BoxCollider>();
-            if (bc == null) bc = inst.AddComponent<BoxCollider>();
-            if (hasFitBounds)
+            foreach (BoxCollider oldBc in inst.GetComponents<BoxCollider>())
             {
-                bc.center = fitBounds.center;
-                bc.size = new Vector3(
-                    Mathf.Max(0.25f, fitBounds.size.x),
-                    Mathf.Max(0.25f, fitBounds.size.y),
-                    Mathf.Max(0.25f, fitBounds.size.z));
+                UnityEngine.Object.DestroyImmediate(oldBc);
             }
+            AttachConcaveSubmeshColliders(inst, colliderLayer: 0);
             // Do NOT call ReplaceWallOuterMaterial("Mat_WoodWeathered", ...) on Prop_Loot_* — they share Mat_Prop_Loot_Atlas!
             MarkNotWalkableNavMeshModifier(inst);
 
@@ -22748,7 +22804,8 @@ public static class WorldCompilerEditor
         doorGo.transform.localRotation = doorRootRot;
         doorGo.transform.localScale = Vector3.one;
 
-        // Guarantee zero colliders on PoiDoor_* hierarchies.
+        // Guarantee zero stray colliders on PoiDoor_* frames, glass, or tent vestibules.
+        // Solid opaque door leaves get concave MeshColliders deferred until AFTER PopulateSafeGenericInteriorProps.
         foreach (Collider strayCol in doorGo.GetComponentsInChildren<Collider>(true))
         {
             UnityEngine.Object.DestroyImmediate(strayCol);
@@ -23127,6 +23184,7 @@ public static class WorldCompilerEditor
         var lootLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
         var doorLocalPositionsPerFloor = new Dictionary<int, List<Vector3>>();
         var doorClearancesPerFloor = new Dictionary<int, List<DoorClearanceSpec>>();
+        var deferredPoiDoorLeaves = new List<(Transform leafL, Transform leafR)>();
         var fixedPropLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
         var floorTilesCache = new Dictionary<int, string[][]>();
         var floorRoomGridsCache = new Dictionary<int, string[][]>();
@@ -23301,6 +23359,13 @@ public static class WorldCompilerEditor
                     gw, gd, ox, oz, cs, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells,
                     doorClearancesPerFloor[floorIdx]);
                 floorPoiDoorRecords.Add(rec);
+                string doorStyleNorm = (doorStyle ?? string.Empty).Trim().ToLowerInvariant();
+                if (doorStyleNorm != "auto_slide_glass" &&
+                    doorStyleNorm != "glass_alu_double" &&
+                    doorStyleNorm != "tent_vestibule")
+                {
+                    deferredPoiDoorLeaves.Add((rec.LeafL, rec.LeafR));
+                }
                 moduleCount++;
 
                 if (floorIdx == 0 && opKind == "D_EXT" && outExteriorDoors != null)
@@ -23536,6 +23601,7 @@ public static class WorldCompilerEditor
         }
 
         // 5) Staircases scaled exactly to runMeters & fh, plus exact ramp colliders
+        var poiStairSweeps = new List<(Vector3 startLocal, Vector3 endLocal)>();
         if (data.TryGetValue("stairs", out object stairsObj) && stairsObj is List<object> stairsList)
         {
             foreach (object s in stairsList)
@@ -23573,6 +23639,7 @@ public static class WorldCompilerEditor
 
                 float runMeters = runCells.Count * cs;
                 Quaternion stairRot = Quaternion.Euler(0f, stairYaw, 0f);
+                poiStairSweeps.Add((stairOrigin, stairOrigin + stairRot * new Vector3(runMeters, fh, 0f)));
                 GameObject stairVis = SpawnModule($"{ModRoot}/Mod_Stair_Flight_6m.fbx", $"Stair_{Str(st["id"])}", structureRoot.transform, stairOrigin, stairRot, mats, addCollider: false);
                 stairVis.transform.localScale = new Vector3(runMeters / 6.0f, fh / 3.5f, 1.0f);
                 RematerializeStairRenderers(stairVis, stairMat, metalDarkMat);
@@ -23584,6 +23651,7 @@ public static class WorldCompilerEditor
                 rampGo.transform.SetParent(structureRoot.transform, false);
                 rampGo.transform.localPosition = stairOrigin + stairRot * new Vector3(runMeters * 0.5f, fh * 0.5f - 0.14f, 0f);
                 rampGo.transform.localRotation = stairRot * Quaternion.Euler(0f, 0f, slopeAngleDeg);
+                rampGo.layer = 0;
                 BoxCollider bc = rampGo.AddComponent<BoxCollider>();
                 bc.size = new Vector3(slopeLen, 0.26f, cs - 0.12f);
                 MarkStaticModule(rampGo);
@@ -23897,6 +23965,12 @@ public static class WorldCompilerEditor
         }
 
         PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, mergedBlockedBounds, doorClearancesPerFloor, isPipelineV4);
+        // Attach deferred solid opaque PoiDoor_* leaf MeshColliders AFTER interior prop placement (100% invariant VisualSize)
+        // and strip colliders on leaves that intersect any doorway or stair traversal capsule (wide 2-cell portals / Skybridge / stair-top doors).
+        if (deferredPoiDoorLeaves.Count > 0)
+        {
+            AttachDeferredPoiDoorLeafColliders(buildingRoot.transform, deferredPoiDoorLeaves, doorClearancesPerFloor, fh, poiStairSweeps);
+        }
 
         bool TryRaycastOverheadV6CeilingY(float localX, float localZ, int fIdx, out float localCeilY)
         {
@@ -26186,6 +26260,8 @@ public static class WorldCompilerEditor
             _cachedNormalizedIntWallMeshes[src] = existing;
             _cachedNormalizedIntWallMeshes[existing] = existing;
             mf.sharedMesh = existing;
+            MeshCollider mcExisting = mf.GetComponent<MeshCollider>();
+            if (mcExisting != null && !mcExisting.convex) mcExisting.sharedMesh = existing;
             return;
         }
 
@@ -26247,6 +26323,8 @@ public static class WorldCompilerEditor
         _cachedNormalizedIntWallMeshes[src] = norm;
         _cachedNormalizedIntWallMeshes[norm] = norm;
         mf.sharedMesh = norm;
+        MeshCollider mcNorm = mf.GetComponent<MeshCollider>();
+        if (mcNorm != null && !mcNorm.convex) mcNorm.sharedMesh = norm;
     }
 
     private static Mesh _cachedSolidUnderStairMesh;
@@ -26306,30 +26384,30 @@ public static class WorldCompilerEditor
     {
         if (mr == null) return true;
         Material[] shared = mr.sharedMaterials;
+        if (shared == null || shared.Length == 0) return false;
+        int nonNullCount = 0;
         for (int i = 0; i < shared.Length; i++)
         {
             Material m = shared[i];
             if (m == null) continue;
+            nonNullCount++;
             string sName = m.shader != null ? m.shader.name : string.Empty;
-            if (sName.IndexOf("FoliageWind", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                sName.IndexOf("FoliageCutout", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return true;
-            }
             string mName = m.name ?? string.Empty;
-            if (mName.IndexOf("Foliage", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            bool isFoliage =
+                sName.IndexOf("FoliageWind", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                sName.IndexOf("FoliageCutout", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                mName.IndexOf("Foliage", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 mName.IndexOf("GroundCover", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 mName.IndexOf("Grass", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 mName.IndexOf("Weed", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 mName.IndexOf("Fern", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 mName.IndexOf("Ivy", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 mName.IndexOf("Leaf", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                mName.IndexOf("Bush", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return true;
-            }
+                mName.IndexOf("Moss", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                mName.IndexOf("Bush", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (!isFoliage) return false;
         }
-        return false;
+        return nonNullCount > 0;
     }
 
     private static GameObject CreateProceduralBox(string name, bool withCollider)
@@ -26341,24 +26419,589 @@ public static class WorldCompilerEditor
         return go;
     }
 
+    private static void SetLayerRecursively(GameObject go, int layer)
+    {
+        if (go == null) return;
+        foreach (Transform t in go.GetComponentsInChildren<Transform>(true))
+        {
+            t.gameObject.layer = layer;
+        }
+    }
+
+    private static void SetCollidersLayer(GameObject root, int layer)
+    {
+        if (root == null) return;
+        foreach (Collider col in root.GetComponentsInChildren<Collider>(true))
+        {
+            col.gameObject.layer = layer;
+        }
+    }
+
+    private static void MarkIgnoreNavMeshBuild(GameObject go, bool applyToChildren = true)
+    {
+        if (go == null) return;
+        NavMeshModifier mod = go.GetComponent<NavMeshModifier>();
+        if (mod == null) mod = go.AddComponent<NavMeshModifier>();
+        mod.ignoreFromBuild = true;
+        mod.overrideArea = false;
+        mod.applyToChildren = applyToChildren;
+        EditorUtility.SetDirty(mod);
+    }
+
+    private static bool IsGlassOnlyRenderer(MeshRenderer mr)
+    {
+        if (mr == null) return false;
+        Material[] shared = mr.sharedMaterials;
+        if (shared == null || shared.Length == 0) return false;
+        int nonNullCount = 0;
+        for (int i = 0; i < shared.Length; i++)
+        {
+            Material m = shared[i];
+            if (m == null) continue;
+            nonNullCount++;
+            string mName = m.name ?? string.Empty;
+            bool isGlassMat =
+                mName.IndexOf("V6_Glass", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                mName.IndexOf("Mat_Glass", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                mName.IndexOf("WindowGlass", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (!isGlassMat) return false;
+        }
+        return nonNullCount > 0;
+    }
+
+    private static bool IsPoiDoorGlassRenderer(MeshRenderer mr)
+    {
+        if (mr == null) return false;
+        if (mr.gameObject.name.Equals("Door_Glass", StringComparison.OrdinalIgnoreCase)) return true;
+        Material[] shared = mr.sharedMaterials;
+        if (shared == null || shared.Length == 0) return false;
+        int nonNullCount = 0;
+        for (int i = 0; i < shared.Length; i++)
+        {
+            Material m = shared[i];
+            if (m == null) continue;
+            nonNullCount++;
+            if (m.name.IndexOf("Glass_", StringComparison.OrdinalIgnoreCase) < 0) return false;
+        }
+        return nonNullCount > 0;
+    }
+
+    private static long GetMeshTriangleCount(Mesh mesh)
+    {
+        if (mesh == null) return 0;
+        long totalTris = 0;
+        int subCount = mesh.subMeshCount;
+        for (int s = 0; s < subCount; s++)
+        {
+            if (mesh.GetTopology(s) != MeshTopology.Triangles) continue;
+            totalTris += mesh.GetIndexCount(s) / 3;
+        }
+        return totalTris;
+    }
+
+    private static bool IsBallisticMeshEligible(Mesh mesh)
+    {
+        if (mesh == null) return false;
+        long totalTris = GetMeshTriangleCount(mesh);
+        return totalTris > 0 && totalTris <= 12000;
+    }
+
+    private static void AttachPoiDoorLeafColliders(Transform leaf)
+    {
+        if (leaf == null) return;
+        bool attachedAny = false;
+        foreach (MeshRenderer mr in leaf.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            if (!mr.enabled || IsGlassOnlyRenderer(mr) || IsPoiDoorGlassRenderer(mr)) continue;
+            MeshFilter mf = mr.GetComponent<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null || !IsBallisticMeshEligible(mf.sharedMesh)) continue;
+            if (mr.GetComponent<Collider>() == null)
+            {
+                MeshCollider mc = mr.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+                mc.convex = false;
+                mc.gameObject.layer = 0;
+                attachedAny = true;
+            }
+        }
+        if (attachedAny)
+        {
+            MarkIgnoreNavMeshBuild(leaf.gameObject, applyToChildren: true);
+        }
+    }
+
+    private static void AttachDeferredResidentialDoorLeafColliders(
+        Transform buildingRoot,
+        List<(int floorIdx, GameObject leafGo)> deferredLeaves,
+        Dictionary<int, List<DoorClearanceSpec>> doorClearancesPerFloor,
+        float floorHeight)
+    {
+        if (buildingRoot == null || deferredLeaves == null || deferredLeaves.Count == 0) return;
+
+        var leafByCollider = new Dictionary<Collider, GameObject>();
+        var addedCollidersByLeaf = new Dictionary<GameObject, List<Collider>>();
+        for (int i = 0; i < deferredLeaves.Count; i++)
+        {
+            GameObject leafGo = deferredLeaves[i].leafGo;
+            if (leafGo == null) continue;
+            AttachConcaveSubmeshColliders(leafGo, colliderLayer: 0);
+            MarkIgnoreNavMeshBuild(leafGo);
+
+            MeshCollider[] mcs = leafGo.GetComponentsInChildren<MeshCollider>(true);
+            if (mcs == null || mcs.Length == 0) continue;
+            var list = new List<Collider>(mcs.Length);
+            for (int mi = 0; mi < mcs.Length; mi++)
+            {
+                MeshCollider mc = mcs[mi];
+                if (mc == null) continue;
+                leafByCollider[mc] = leafGo;
+                list.Add(mc);
+            }
+            if (list.Count > 0) addedCollidersByLeaf[leafGo] = list;
+        }
+
+        if (leafByCollider.Count == 0) return;
+        Physics.SyncTransforms();
+
+        var blockedLeaves = new HashSet<GameObject>();
+        float[] probeOffsets = { -0.90f, -0.45f, 0f, 0.45f, 0.90f };
+        const float capsuleRadius = 0.39f;
+        const int defaultLayerMask = 1 << 0;
+
+        foreach (var kv in doorClearancesPerFloor)
+        {
+            int fIdx = kv.Key;
+            List<DoorClearanceSpec> floorDoors = kv.Value;
+            if (floorDoors == null || floorDoors.Count == 0) continue;
+            float fy = fIdx * floorHeight;
+
+            for (int di = 0; di < floorDoors.Count; di++)
+            {
+                DoorClearanceSpec d = floorDoors[di];
+                Vector3 nLocal = d.NormalLocal;
+                nLocal.y = 0f;
+                if (nLocal.sqrMagnitude < 1e-6f) continue;
+                nLocal.Normalize();
+
+                Vector3 baseCenter = d.CenterLocal;
+                baseCenter.y = fy;
+
+                for (int pi = 0; pi < probeOffsets.Length; pi++)
+                {
+                    Vector3 centerPt = baseCenter + nLocal * probeOffsets[pi];
+                    Vector3 pBotW = buildingRoot.TransformPoint(centerPt + Vector3.up * 0.35f);
+                    Vector3 pTopW = buildingRoot.TransformPoint(centerPt + Vector3.up * 1.45f);
+                    Collider[] hits = Physics.OverlapCapsule(pBotW, pTopW, capsuleRadius, defaultLayerMask, QueryTriggerInteraction.Ignore);
+                    for (int hi = 0; hi < hits.Length; hi++)
+                    {
+                        if (hits[hi] != null && leafByCollider.TryGetValue(hits[hi], out GameObject hitLeaf))
+                        {
+                            blockedLeaves.Add(hitLeaf);
+                        }
+                    }
+                }
+
+                Vector3 startBotW = buildingRoot.TransformPoint(baseCenter - nLocal * 0.90f + Vector3.up * 0.35f);
+                Vector3 startTopW = buildingRoot.TransformPoint(baseCenter - nLocal * 0.90f + Vector3.up * 1.45f);
+                Vector3 nWorld = buildingRoot.TransformDirection(nLocal).normalized;
+                RaycastHit[] castHits = Physics.CapsuleCastAll(startBotW, startTopW, capsuleRadius, nWorld, 1.80f, defaultLayerMask, QueryTriggerInteraction.Ignore);
+                for (int hi = 0; hi < castHits.Length; hi++)
+                {
+                    Collider hitCol = castHits[hi].collider;
+                    if (hitCol != null && leafByCollider.TryGetValue(hitCol, out GameObject hitLeaf))
+                    {
+                        blockedLeaves.Add(hitLeaf);
+                    }
+                }
+            }
+        }
+
+        foreach (GameObject blocked in blockedLeaves)
+        {
+            if (addedCollidersByLeaf.TryGetValue(blocked, out List<Collider> cols))
+            {
+                for (int ci = 0; ci < cols.Count; ci++)
+                {
+                    if (cols[ci] != null) UnityEngine.Object.DestroyImmediate(cols[ci]);
+                }
+            }
+        }
+    }
+
+    private static void AttachDeferredPoiDoorLeafColliders(
+        Transform buildingRoot,
+        List<(Transform leafL, Transform leafR)> deferredLeaves,
+        Dictionary<int, List<DoorClearanceSpec>> doorClearancesPerFloor,
+        float floorHeight,
+        List<(Vector3 startLocal, Vector3 endLocal)> stairSweeps = null)
+    {
+        if (buildingRoot == null || deferredLeaves == null || deferredLeaves.Count == 0) return;
+
+        var leafByCollider = new Dictionary<Collider, Transform>();
+        var addedCollidersByLeaf = new Dictionary<Transform, List<Collider>>();
+
+        void RegisterLeaf(Transform leaf)
+        {
+            if (leaf == null || addedCollidersByLeaf.ContainsKey(leaf)) return;
+            AttachPoiDoorLeafColliders(leaf);
+
+            MeshCollider[] mcs = leaf.GetComponentsInChildren<MeshCollider>(true);
+            if (mcs == null || mcs.Length == 0) return;
+            var list = new List<Collider>(mcs.Length);
+            for (int mi = 0; mi < mcs.Length; mi++)
+            {
+                MeshCollider mc = mcs[mi];
+                if (mc == null) continue;
+                leafByCollider[mc] = leaf;
+                list.Add(mc);
+            }
+            if (list.Count > 0) addedCollidersByLeaf[leaf] = list;
+        }
+
+        for (int i = 0; i < deferredLeaves.Count; i++)
+        {
+            RegisterLeaf(deferredLeaves[i].leafL);
+            RegisterLeaf(deferredLeaves[i].leafR);
+        }
+
+        if (leafByCollider.Count == 0) return;
+        Physics.SyncTransforms();
+
+        var blockedLeaves = new HashSet<Transform>();
+        float[] probeOffsets = { -1.05f, -0.55f, 0f, 0.55f, 1.05f };
+        float[] defaultTangents = { 0f };
+        float[] skybridgeTangents = { -0.22f, 0f, 0.22f };
+        const float capsuleRadius = 0.36f;
+        const float castLen = 2.10f;
+        const int defaultLayerMask = 1 << 0;
+
+        foreach (var kv in doorClearancesPerFloor)
+        {
+            int fIdx = kv.Key;
+            List<DoorClearanceSpec> floorDoors = kv.Value;
+            if (floorDoors == null || floorDoors.Count == 0) continue;
+            float fy = fIdx * floorHeight;
+
+            for (int di = 0; di < floorDoors.Count; di++)
+            {
+                DoorClearanceSpec d = floorDoors[di];
+                Vector3 nLocal = d.NormalLocal;
+                nLocal.y = 0f;
+                if (nLocal.sqrMagnitude < 1e-6f) continue;
+                nLocal.Normalize();
+
+                Vector3 tLocal = d.TangentLocal;
+                tLocal.y = 0f;
+                if (tLocal.sqrMagnitude < 1e-6f) tLocal = Vector3.Cross(Vector3.up, nLocal);
+                tLocal.Normalize();
+
+                Vector3 baseCenter = d.CenterLocal;
+                baseCenter.y = fy;
+                Vector3 nWorld = buildingRoot.TransformDirection(nLocal).normalized;
+                float[] tangentOffsets = (d.IsExterior && fIdx >= 1) ? skybridgeTangents : defaultTangents;
+
+                for (int ti = 0; ti < tangentOffsets.Length; ti++)
+                {
+                    Vector3 latBase = baseCenter + tLocal * tangentOffsets[ti];
+
+                    for (int pi = 0; pi < probeOffsets.Length; pi++)
+                    {
+                        Vector3 centerPt = latBase + nLocal * probeOffsets[pi];
+                        Vector3 pBotW = buildingRoot.TransformPoint(centerPt + Vector3.up * 0.35f);
+                        Vector3 pTopW = buildingRoot.TransformPoint(centerPt + Vector3.up * 1.45f);
+                        Collider[] hits = Physics.OverlapCapsule(pBotW, pTopW, capsuleRadius, defaultLayerMask, QueryTriggerInteraction.Ignore);
+                        for (int hi = 0; hi < hits.Length; hi++)
+                        {
+                            if (hits[hi] != null && leafByCollider.TryGetValue(hits[hi], out Transform hitLeaf))
+                            {
+                                blockedLeaves.Add(hitLeaf);
+                            }
+                        }
+                    }
+
+                    Vector3 startBotW = buildingRoot.TransformPoint(latBase - nLocal * 1.05f + Vector3.up * 0.35f);
+                    Vector3 startTopW = buildingRoot.TransformPoint(latBase - nLocal * 1.05f + Vector3.up * 1.45f);
+                    RaycastHit[] castHits = Physics.CapsuleCastAll(startBotW, startTopW, capsuleRadius, nWorld, castLen, defaultLayerMask, QueryTriggerInteraction.Ignore);
+                    for (int hi = 0; hi < castHits.Length; hi++)
+                    {
+                        Collider hitCol = castHits[hi].collider;
+                        if (hitCol != null && leafByCollider.TryGetValue(hitCol, out Transform hitLeaf))
+                        {
+                            blockedLeaves.Add(hitLeaf);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Also clear any opaque PoiDoor_* leaf that overhangs a building stair flight (matches MapTraversalAndInvisibleWallPlayModeTests).
+        if (stairSweeps != null && stairSweeps.Count > 0)
+        {
+            const float stairCapsuleRadius = 0.40f;
+            for (int si = 0; si < stairSweeps.Count; si++)
+            {
+                Vector3 startLocal = stairSweeps[si].startLocal;
+                Vector3 endLocal = stairSweeps[si].endLocal;
+                Vector3 startBotW = buildingRoot.TransformPoint(startLocal + Vector3.up * 0.75f);
+                Vector3 startTopW = buildingRoot.TransformPoint(startLocal + Vector3.up * 1.85f);
+                Vector3 endBotW = buildingRoot.TransformPoint(endLocal + Vector3.up * 0.75f);
+                Vector3 endTopW = buildingRoot.TransformPoint(endLocal + Vector3.up * 1.85f);
+
+                Collider[] endHits = Physics.OverlapCapsule(endBotW, endTopW, stairCapsuleRadius, defaultLayerMask, QueryTriggerInteraction.Ignore);
+                for (int hi = 0; hi < endHits.Length; hi++)
+                {
+                    if (endHits[hi] != null && leafByCollider.TryGetValue(endHits[hi], out Transform hitLeaf))
+                    {
+                        blockedLeaves.Add(hitLeaf);
+                    }
+                }
+
+                Vector3 deltaW = endBotW - startBotW;
+                float distW = deltaW.magnitude;
+                if (distW > 1e-4f)
+                {
+                    RaycastHit[] stairHits = Physics.CapsuleCastAll(startBotW, startTopW, stairCapsuleRadius, deltaW / distW, distW, defaultLayerMask, QueryTriggerInteraction.Ignore);
+                    for (int hi = 0; hi < stairHits.Length; hi++)
+                    {
+                        Collider hitCol = stairHits[hi].collider;
+                        if (hitCol != null && leafByCollider.TryGetValue(hitCol, out Transform hitLeaf))
+                        {
+                            blockedLeaves.Add(hitLeaf);
+                        }
+                    }
+                }
+            }
+        }
+
+        foreach (Transform blocked in blockedLeaves)
+        {
+            if (addedCollidersByLeaf.TryGetValue(blocked, out List<Collider> cols))
+            {
+                for (int ci = 0; ci < cols.Count; ci++)
+                {
+                    if (cols[ci] != null) UnityEngine.Object.DestroyImmediate(cols[ci]);
+                }
+            }
+        }
+    }
+
+    private static Vector3[] GetTreeBarkVerticesLocal(string fbxPath, Dictionary<string, Vector3[]> cache)
+    {
+        if (string.IsNullOrEmpty(fbxPath)) return Array.Empty<Vector3>();
+        if (cache != null && cache.TryGetValue(fbxPath, out Vector3[] cached)) return cached;
+
+        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+        if (asset == null)
+        {
+            Vector3[] empty = Array.Empty<Vector3>();
+            if (cache != null) cache[fbxPath] = empty;
+            return empty;
+        }
+
+        MeshRenderer[] renderers = asset.GetComponentsInChildren<MeshRenderer>(true);
+        bool hasLod0 = false;
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            string rn = renderers[i].name ?? string.Empty;
+            if (rn.EndsWith("_LOD0", StringComparison.OrdinalIgnoreCase))
+            {
+                hasLod0 = true;
+                break;
+            }
+        }
+
+        var barkVerts = new List<Vector3>(512);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            MeshRenderer mr = renderers[i];
+            string rn = mr.name ?? string.Empty;
+            if (hasLod0 && (rn.EndsWith("_LOD1", StringComparison.OrdinalIgnoreCase) ||
+                            rn.EndsWith("_LOD2", StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+            MeshFilter mf = mr.GetComponent<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null) continue;
+            Mesh mesh = mf.sharedMesh;
+
+            // Compute exact matrix from mf.transform into FBX root local space.
+            Matrix4x4 toRoot = Matrix4x4.identity;
+            Transform cur = mf.transform;
+            while (cur != null && cur != asset.transform)
+            {
+                toRoot = Matrix4x4.TRS(cur.localPosition, cur.localRotation, cur.localScale) * toRoot;
+                cur = cur.parent;
+            }
+
+            Vector3[] verts = mesh.vertices;
+            if (verts == null || verts.Length == 0) continue;
+            Material[] shared = mr.sharedMaterials;
+            bool[] visited = new bool[verts.Length];
+            int subCount = mesh.subMeshCount;
+            for (int sm = 0; sm < subCount; sm++)
+            {
+                if (mesh.GetTopology(sm) != MeshTopology.Triangles) continue;
+                Material mat = (shared != null && sm < shared.Length) ? shared[sm] : null;
+                if (mat != null)
+                {
+                    string mName = mat.name ?? string.Empty;
+                    string sName = mat.shader != null ? mat.shader.name : string.Empty;
+                    bool isFoliageMat =
+                        mName.IndexOf("Foliage", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        mName.IndexOf("Leaf", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        sName.IndexOf("Foliage", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (isFoliageMat) continue;
+                }
+
+                int[] tris = mesh.GetTriangles(sm);
+                for (int ti = 0; ti < tris.Length; ti++)
+                {
+                    int vi = tris[ti];
+                    if (vi < 0 || vi >= verts.Length || visited[vi]) continue;
+                    visited[vi] = true;
+                    barkVerts.Add(toRoot.MultiplyPoint3x4(verts[vi]));
+                }
+            }
+        }
+
+        Vector3[] result = barkVerts.ToArray();
+        if (cache != null) cache[fbxPath] = result;
+        return result;
+    }
+
+    private static (float cx, float cz, float radius) ComputeTreeBarkTrunkMetricsForScale(Vector3[] barkVerts, float scale)
+    {
+        if (barkVerts == null || barkVerts.Length == 0) return (0f, 0f, 0.18f);
+        float safeScale = Mathf.Max(0.1f, scale);
+        float minLocalY = 0.25f / safeScale;
+        float maxLocalY = 2.60f / safeScale;
+
+        var trunkPts = new List<Vector2>(128);
+        for (int i = 0; i < barkVerts.Length; i++)
+        {
+            Vector3 p = barkVerts[i];
+            if (p.y >= minLocalY && p.y <= maxLocalY) trunkPts.Add(new Vector2(p.x, p.z));
+        }
+        if (trunkPts.Count < 6)
+        {
+            trunkPts.Clear();
+            for (int i = 0; i < barkVerts.Length; i++)
+            {
+                Vector3 p = barkVerts[i];
+                if (p.y >= 0.25f && p.y <= 2.60f) trunkPts.Add(new Vector2(p.x, p.z));
+            }
+        }
+        if (trunkPts.Count == 0) return (0f, 0f, 0.18f);
+
+        double sumX = 0.0;
+        double sumZ = 0.0;
+        for (int i = 0; i < trunkPts.Count; i++)
+        {
+            sumX += trunkPts[i].x;
+            sumZ += trunkPts[i].y;
+        }
+        float cx = (float)(sumX / trunkPts.Count);
+        float cz = (float)(sumZ / trunkPts.Count);
+        var radii = new List<float>(trunkPts.Count);
+        for (int i = 0; i < trunkPts.Count; i++)
+        {
+            float dx = trunkPts[i].x - cx;
+            float dz = trunkPts[i].y - cz;
+            radii.Add(Mathf.Sqrt(dx * dx + dz * dz));
+        }
+        radii.Sort();
+        int p85Idx = Mathf.Clamp((int)Mathf.Floor((radii.Count - 1) * 0.85f), 0, radii.Count - 1);
+        float r = Mathf.Clamp(radii[p85Idx], 0.08f, 0.48f);
+        return (cx, cz, r);
+    }
+
+    public static string UpgradeRuntimeOutpostPropPrefabColliders()
+    {
+        string[] candidatePaths =
+        {
+            "Assets/_Project/Resources/Props/Prop_JerseyBarrier.prefab",
+            "Assets/_Project/Resources/Props/Prop_SandbagCluster.prefab",
+            "Assets/_Project/Prefabs/Props/Prop_JerseyBarrier.prefab",
+            "Assets/_Project/Prefabs/Props/Prop_SandbagCluster.prefab",
+        };
+
+        int upgraded = 0;
+        var summary = new StringBuilder();
+        foreach (string prefabPath in candidatePaths)
+        {
+            if (!File.Exists(prefabPath)) continue;
+            GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+            try
+            {
+                int removedBoxes = 0;
+                foreach (BoxCollider oldBc in root.GetComponents<BoxCollider>())
+                {
+                    UnityEngine.Object.DestroyImmediate(oldBc);
+                    removedBoxes++;
+                }
+
+                root.layer = 0;
+                AttachConcaveSubmeshColliders(root, colliderLayer: 0);
+
+                int meshColCount = 0;
+                foreach (MeshCollider mc in root.GetComponentsInChildren<MeshCollider>(true))
+                {
+                    mc.convex = false;
+                    mc.gameObject.layer = 0;
+                    meshColCount++;
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+                upgraded++;
+                if (summary.Length > 0) summary.Append("; ");
+                summary.Append($"{Path.GetFileName(prefabPath)}:removedBox={removedBoxes},meshCols={meshColCount}");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        AssetDatabase.SaveAssets();
+        string msg = $"Upgraded={upgraded} ({summary})";
+        Debug.Log($"[WorldCompilerEditor] UpgradeRuntimeOutpostPropPrefabColliders: {msg}");
+        return msg;
+    }
+
     private static bool IsDecorOnlySubmeshRenderer(MeshRenderer mr)
     {
         if (mr == null) return true;
         string n = mr.gameObject.name ?? string.Empty;
+        if (n.IndexOf("GantrySign", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+        bool isSignDecor =
+            n.IndexOf("Sign", StringComparison.OrdinalIgnoreCase) >= 0 &&
+            n.IndexOf("Signal", StringComparison.OrdinalIgnoreCase) < 0;
+        bool isBeaconDecor =
+            n.IndexOf("Beacon", StringComparison.OrdinalIgnoreCase) >= 0 &&
+            n.IndexOf("CulDeSacBeacon", StringComparison.OrdinalIgnoreCase) < 0;
         return n.IndexOf("Cable", StringComparison.OrdinalIgnoreCase) >= 0 ||
                n.IndexOf("Chain", StringComparison.OrdinalIgnoreCase) >= 0 ||
                n.IndexOf("Lamp", StringComparison.OrdinalIgnoreCase) >= 0 ||
                n.IndexOf("Poster", StringComparison.OrdinalIgnoreCase) >= 0 ||
                n.IndexOf("Banner", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               n.IndexOf("Sign", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               n.IndexOf("Beacon", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               isSignDecor ||
+               isBeaconDecor ||
                n.IndexOf("Decal", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
     private static bool IsWaterSubmeshRenderer(MeshRenderer mr)
     {
         if (mr == null) return false;
-        if (mr.gameObject.name.IndexOf("Water", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+        string n = mr.gameObject.name ?? string.Empty;
+        if (n.IndexOf("Waterway_", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            n.IndexOf("WaterSurface", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            n.IndexOf("ClarifierWater", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            n.IndexOf("PondWater", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            n.IndexOf("PoolWater", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            n.IndexOf("RiverWater", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            return true;
+        }
         Material[] shared = mr.sharedMaterials;
         for (int i = 0; i < shared.Length; i++)
         {
@@ -26368,23 +27011,48 @@ public static class WorldCompilerEditor
         return false;
     }
 
-    private static void AttachConcaveSubmeshColliders(GameObject root)
+    private static void AttachConcaveSubmeshColliders(
+        GameObject root,
+        int colliderLayer = -1,
+        bool ignoreNavMeshBuildPerMesh = false)
     {
         if (root == null) return;
         foreach (MeshRenderer mr in root.GetComponentsInChildren<MeshRenderer>(true))
         {
-            if (!mr.enabled || IsAlphaCutoutOrFoliageRenderer(mr) || IsDecorOnlySubmeshRenderer(mr)) continue;
+            if (!mr.enabled || IsAlphaCutoutOrFoliageRenderer(mr) || IsDecorOnlySubmeshRenderer(mr) || IsGlassOnlyRenderer(mr)) continue;
             MeshFilter mf = mr.GetComponent<MeshFilter>();
             if (mf == null || mf.sharedMesh == null) continue;
+            long triCount = GetMeshTriangleCount(mf.sharedMesh);
+            if (triCount <= 0) continue;
+
             if (mr.GetComponent<Collider>() == null)
             {
-                MeshCollider mc = mr.gameObject.AddComponent<MeshCollider>();
-                mc.sharedMesh = mf.sharedMesh;
-                mc.convex = false;
+                if (triCount <= 12000)
+                {
+                    MeshCollider mc = mr.gameObject.AddComponent<MeshCollider>();
+                    mc.sharedMesh = mf.sharedMesh;
+                    mc.convex = false;
+                }
+                else
+                {
+                    Bounds mb = mf.sharedMesh.bounds;
+                    BoxCollider fallbackBc = mr.gameObject.AddComponent<BoxCollider>();
+                    fallbackBc.center = mb.center;
+                    fallbackBc.size = mb.size;
+                }
+            }
+            if (colliderLayer >= 0)
+            {
+                mr.gameObject.layer = colliderLayer;
+            }
+            if (ignoreNavMeshBuildPerMesh)
+            {
+                MarkIgnoreNavMeshBuild(mr.gameObject, applyToChildren: false);
             }
             if (IsWaterSubmeshRenderer(mr))
             {
                 MarkNotWalkableNavMeshModifier(mr.gameObject);
+                mr.gameObject.layer = MovementOnlyLayer;
             }
         }
     }
@@ -26410,55 +27078,25 @@ public static class WorldCompilerEditor
         inst.transform.localRotation = localRot;
         inst.transform.localScale = Vector3.one;
 
-        // Never wrap open pass-through structures (shelters, triage tents, carports, canopies, open camp tents) in blocking AABB BoxColliders!
-        bool skipCoarseBoxCollider =
-            assetPath.IndexOf("Prop_BusStopShelter_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            assetPath.IndexOf("Prop_TriageTent_V4", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            assetPath.IndexOf("Prop_Carport", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            assetPath.IndexOf("Prop_EntranceCanopy", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            assetPath.IndexOf("Prop_CampTent_V4", StringComparison.OrdinalIgnoreCase) >= 0;
-        bool isFloodlightTower =
-            assetPath.IndexOf("Prop_FloodlightTower_V4", StringComparison.OrdinalIgnoreCase) >= 0;
-        bool useMeshCollider = assetPath.IndexOf("/Architecture/Modules/", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_GardenGate_", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_Veh_DeliveryVan_Open_V4", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_Veh_Hatchback_V3_Ajar", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Landmark_S05_MilitaryWatchtower", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Landmark_S03_PipeRack_8m", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Landmark_Marktbrunnen", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Landmark_MarketStall", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Landmark_S05_Waggon_Tanker", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Landmark_S05_Waggon_Flatbed", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Landmark_S06_TankerWreck", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_PicnicTable", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("IbcPalletCluster", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Landmark_S03_Clarifier", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Landmark_ExfilTunnel_Portal", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Landmark_S06_TankLarge_9_5m", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Landmark_S06_SiloMed_7m", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_ParkPavilion_V5", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_PlaygroundSwing_V5", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_SoccerGoal_V5", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_S02_MarketStall_V5", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_S03_MaintScaffold_V5", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_PatioTableUmbrella_V5", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_S02_CafeTableSet_V5", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_RotaryClothesline_V5", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_Forklift_V5", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_GasCylinderCage_V5", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_PlaygroundSandboxSeesaw_V5", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_S03_PipeRack_V5", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_S06_FlangePipeBundle_V5", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_S06_DekonBasinHose_V5", StringComparison.OrdinalIgnoreCase) >= 0;
-        if (skipCoarseBoxCollider) addCollider = false;
-        if (isFloodlightTower && addCollider && inst.GetComponent<Collider>() == null)
-        {
-            CapsuleCollider fc = inst.AddComponent<CapsuleCollider>();
-            fc.radius = 0.22f;
-            fc.height = 2.60f;
-            fc.center = new Vector3(0f, 1.30f, 0f);
-            addCollider = false;
-        }
+        // Deterministic ballistic collider strategy:
+        //   (a) Penetrable fences/hedges -> tight BoxCollider on MovementOnlyLayer (8)
+        //       Wire cages & open mesh/hedge gates -> concave MeshCollider on MovementOnlyLayer (8)
+        //   (b) Solid corrugated steel wall -> tight BoxCollider on Default (0) clamped below 20cm top spikes
+        //   (c) Open walk-through structures & floodlight tower -> concave MeshCollider on solid submeshes (no blocking AABB/capsule)
+        //   (d) All other solid assets -> concave MeshCollider (<= 12,000 tris) on Default (0), tight Box fallback otherwise
+        bool isMovementOnlyBoxFence =
+            assetPath.IndexOf("Prop_ChainlinkFence_4m_V4", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            assetPath.IndexOf("Prop_Fence_MetalMesh_4m", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            assetPath.IndexOf("Prop_Fence_WoodPicket_4m", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            assetPath.IndexOf("Prop_Hedge_Trimmed_4m", StringComparison.OrdinalIgnoreCase) >= 0;
+        bool isMovementOnlyConcaveProp =
+            assetPath.IndexOf("Prop_GasCylinderCage_V5", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            assetPath.IndexOf("Prop_GardenGate_Hedge_Open_4m", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            assetPath.IndexOf("Prop_GardenGate_MetalMesh_Open_4m", StringComparison.OrdinalIgnoreCase) >= 0;
+        bool isSolidMetalWall =
+            assetPath.IndexOf("Prop_Fence_MetalWall_4m_V4", StringComparison.OrdinalIgnoreCase) >= 0;
+        bool useBoxCollider = isMovementOnlyBoxFence || isSolidMetalWall;
+        bool useMeshCollider = !useBoxCollider;
         Bounds localBounds = new Bounds();
         bool hasLocalBounds = false;
         Matrix4x4 rootInv = inst.transform.worldToLocalMatrix;
@@ -26483,22 +27121,37 @@ public static class WorldCompilerEditor
 
             if (addCollider && useMeshCollider)
             {
-                if (mr.enabled && !IsAlphaCutoutOrFoliageRenderer(mr) && !IsDecorOnlySubmeshRenderer(mr))
+                if (mr.enabled && !IsAlphaCutoutOrFoliageRenderer(mr) && !IsDecorOnlySubmeshRenderer(mr) && !IsGlassOnlyRenderer(mr))
                 {
                     MeshFilter mfCol = mr.GetComponent<MeshFilter>();
-                    if (mfCol != null && mfCol.sharedMesh != null && mr.GetComponent<Collider>() == null)
+                    if (mfCol != null && mfCol.sharedMesh != null)
                     {
-                        MeshCollider mc = mr.gameObject.AddComponent<MeshCollider>();
-                        mc.sharedMesh = mfCol.sharedMesh;
-                        mc.convex = false;
+                        long triCount = GetMeshTriangleCount(mfCol.sharedMesh);
+                        if (triCount > 0 && mr.GetComponent<Collider>() == null)
+                        {
+                            if (triCount <= 12000)
+                            {
+                                MeshCollider mc = mr.gameObject.AddComponent<MeshCollider>();
+                                mc.sharedMesh = mfCol.sharedMesh;
+                                mc.convex = false;
+                            }
+                            else
+                            {
+                                Bounds mb = mfCol.sharedMesh.bounds;
+                                BoxCollider fallbackBc = mr.gameObject.AddComponent<BoxCollider>();
+                                fallbackBc.center = mb.center;
+                                fallbackBc.size = mb.size;
+                            }
+                        }
                     }
                     if (IsWaterSubmeshRenderer(mr))
                     {
                         MarkNotWalkableNavMeshModifier(mr.gameObject);
+                        mr.gameObject.layer = MovementOnlyLayer;
                     }
                 }
             }
-            else if (addCollider && !useMeshCollider)
+            else if (addCollider && useBoxCollider)
             {
                 MeshFilter mf = mr.GetComponent<MeshFilter>();
                 if (mf != null && mf.sharedMesh != null)
@@ -26523,11 +27176,27 @@ public static class WorldCompilerEditor
             }
         }
 
-        if (addCollider && !useMeshCollider && hasLocalBounds && inst.GetComponent<Collider>() == null)
+        if (addCollider && isMovementOnlyConcaveProp)
         {
+            SetCollidersLayer(inst, MovementOnlyLayer);
+        }
+
+        if (addCollider && useBoxCollider && hasLocalBounds && inst.GetComponent<Collider>() == null)
+        {
+            if (isSolidMetalWall)
+            {
+                Vector3 min = localBounds.min;
+                Vector3 max = localBounds.max;
+                max.y = Mathf.Max(min.y + 0.05f, Mathf.Min(max.y, 2.67f));
+                localBounds.SetMinMax(min, max);
+            }
             BoxCollider bc = inst.AddComponent<BoxCollider>();
             bc.center = localBounds.center;
             bc.size = localBounds.size;
+            if (isMovementOnlyBoxFence)
+            {
+                inst.layer = MovementOnlyLayer;
+            }
         }
 
         return inst;
