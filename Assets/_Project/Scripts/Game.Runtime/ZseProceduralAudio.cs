@@ -706,16 +706,21 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void Update()
-        {
-            double nowSec = Time.timeAsDouble;
-            _audioDirector?.Tick(nowSec);
-            _spatialPool?.Tick(nowSec);
+        private float _nextRebindAttemptTime;
 
-            if (Application.isBatchMode)
+        private void TryLazyRebindRuntimeRefs()
+        {
+            if (_coordinator != null && _combat != null && _player != null)
             {
                 return;
             }
+
+            if (Time.unscaledTime < _nextRebindAttemptTime)
+            {
+                return;
+            }
+
+            _nextRebindAttemptTime = Time.unscaledTime + 0.5f;
 
             // BUG-064: Lazy re-bind in case ZseProceduralAudio.OnEnable() ran before Coordinator/Player/Combat init on Co-op Clients
             if (_coordinator == null)
@@ -749,6 +754,20 @@ namespace ZSE.Game.Runtime
                     : FindAnyObjectByType<ThirdPersonCapsuleController>();
                 _playerController = _player != null ? _player.GetComponent<CharacterController>() : null;
             }
+        }
+
+        private void Update()
+        {
+            double nowSec = Time.timeAsDouble;
+            _audioDirector?.Tick(nowSec);
+            _spatialPool?.Tick(nowSec);
+
+            if (Application.isBatchMode)
+            {
+                return;
+            }
+
+            TryLazyRebindRuntimeRefs();
 
             if (_coordinator == null)
             {

@@ -526,6 +526,17 @@ namespace ZSE.Game.Runtime
         {
             DetachFireModeSubscription();
             DetachItemUseCancelSubscription();
+            DetachGameSettingsSubscription();
+            if (_worldDropPouchBodyMaterial != null)
+            {
+                Destroy(_worldDropPouchBodyMaterial);
+                _worldDropPouchBodyMaterial = null;
+            }
+            if (_worldDropPouchTrimMaterial != null)
+            {
+                Destroy(_worldDropPouchTrimMaterial);
+                _worldDropPouchTrimMaterial = null;
+            }
         }
 
         private void HandleFireModeChanged(WeaponFireMode mode)
@@ -1266,6 +1277,15 @@ namespace ZSE.Game.Runtime
         private string _lastPushedSectorCode = string.Empty;
         private string _lastPushedSectorName = string.Empty;
         private bool _lastPushedIsNight;
+
+        private void DetachGameSettingsSubscription()
+        {
+            if (_subscribedSettingsApp != null)
+            {
+                _subscribedSettingsApp.SettingsChanged -= HandleCoordinatorGameSettingsChanged;
+                _subscribedSettingsApp = null;
+            }
+        }
 
         private void EnsureGameSettingsSubscription()
         {

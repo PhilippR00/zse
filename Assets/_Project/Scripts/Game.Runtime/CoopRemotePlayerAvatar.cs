@@ -65,6 +65,7 @@ namespace ZSE.Game.Runtime
         private Transform _chestBone;
         private bool _torsoBonesResolved;
         private float _deadCorpseElapsed;
+        private bool _deadCorpseSettled;
         private bool _isAiming;
         private bool _hasActionSeqSeeded;
         private byte _lastActionEventSeq;
@@ -638,6 +639,7 @@ namespace ZSE.Game.Runtime
             if (replicatedLife != PlayerLifeState.Dead || prevLifeState != PlayerLifeState.Dead)
             {
                 _deadCorpseElapsed = 0f;
+                _deadCorpseSettled = false;
             }
 
             bool loadoutDirty = !_hasAppliedLoadout ||
@@ -745,10 +747,12 @@ namespace ZSE.Game.Runtime
             if (lifeState == PlayerLifeState.Dead && prevLifeState != PlayerLifeState.Dead)
             {
                 _deadCorpseElapsed = 0f;
+                _deadCorpseSettled = false;
             }
             else if (lifeState != PlayerLifeState.Dead)
             {
                 _deadCorpseElapsed = 0f;
+                _deadCorpseSettled = false;
             }
 
             bool weaponDirty = !_hasAppliedLoadout ||
@@ -1518,6 +1522,11 @@ namespace ZSE.Game.Runtime
 
             if (_lifeState == PlayerLifeState.Dead)
             {
+                if (_deadCorpseSettled)
+                {
+                    return;
+                }
+
                 float settleElapsed = HasActiveAnimator ? Mathf.Max(0f, _deadCorpseElapsed - 0.55f) : DeadCorpseFallDuration;
                 EnemyCorpseGroundingHelper.ApplyDeadCorpseGrounding(
                     transform,
@@ -1527,6 +1536,10 @@ namespace ZSE.Game.Runtime
                     settleElapsed,
                     DeadCorpseFallDuration,
                     _groundHits);
+                if (settleElapsed >= DeadCorpseFallDuration + 0.15f)
+                {
+                    _deadCorpseSettled = true;
+                }
                 return;
             }
 

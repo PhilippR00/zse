@@ -277,9 +277,16 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private int _lastSolvedFrame = -1;
+
         private void LateUpdate()
         {
             if (!_armsVisible || !HasValidRig || (!_isUnarmedFistsMode && _anchorGripR == null))
+            {
+                return;
+            }
+
+            if (_lastSolvedFrame == Time.frameCount)
             {
                 return;
             }
@@ -289,6 +296,7 @@ namespace ZSE.Game.Runtime
 
         public void SolveArmsNow(float adsBlend01 = -1f)
         {
+            _lastSolvedFrame = Time.frameCount;
             if (adsBlend01 >= 0f)
             {
                 _lastAdsBlend01 = Mathf.Clamp01(adsBlend01);

@@ -166,10 +166,13 @@ namespace ZSE.Game.Runtime
             _ownedFallbackMaterials.Clear();
         }
 
+        private float _nextCombatRebindTime;
+
         private void Update()
         {
-            if (_combat == null)
+            if (_combat == null && Time.unscaledTime >= _nextCombatRebindTime)
             {
+                _nextCombatRebindTime = Time.unscaledTime + 0.5f;
                 TryBindCombatBridge();
             }
 

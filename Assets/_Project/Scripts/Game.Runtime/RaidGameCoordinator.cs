@@ -807,6 +807,7 @@ namespace ZSE.Game.Runtime
         private void OnDisable()
         {
             DetachItemUseCancelSubscription();
+            DetachGameSettingsSubscription();
             if (_hubOverlay != null)
             {
                 _hubOverlay.ReturnToHubRequested -= HandleReturnToHubRequested;

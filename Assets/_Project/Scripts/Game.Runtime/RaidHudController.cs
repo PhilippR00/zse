@@ -2138,7 +2138,8 @@ namespace ZSE.Game.Runtime
                 HideAllCompassPoiMarkers();
             }
 
-            RenderContractTracker();
+            // R6-01: RenderContractTracker() is called on dirty changes (SetContractTrackerEntries/Visible/Toggle/OnUIReloaded),
+            // never every frame inside Render(), preventing per-frame VisualElement churn.
             RenderStatusCluster();
             RenderControlsHelpVisibility();
 

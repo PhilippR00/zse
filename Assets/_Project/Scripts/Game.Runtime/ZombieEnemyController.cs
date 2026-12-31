@@ -1887,6 +1887,10 @@ namespace ZSE.Game.Runtime
                 settleElapsed,
                 DeadCorpseFallDuration,
                 _ikFootHitsBuffer);
+            if (settleElapsed >= DeadCorpseFallDuration + 0.15f)
+            {
+                _isDeadCorpseSettling = false;
+            }
         }
 
         private void TriggerHitReaction(Vector3 attackDirection, float knockbackImpulseMeters, CombatHitZone hitZone)

@@ -543,6 +543,8 @@ namespace ZSE.Game.Runtime
             _listenerOverride = null;
         }
 
+        private float _nextRebindAttemptTime;
+
         private void Update()
         {
             if (Application.isBatchMode || (!EnableRaidAmbience && !EnableSurvivalFoley))
@@ -550,8 +552,9 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (_coordinator == null)
+            if (_coordinator == null && Time.unscaledTime >= _nextRebindAttemptTime)
             {
+                _nextRebindAttemptTime = Time.unscaledTime + 0.5f;
                 _coordinator = FindAnyObjectByType<RaidGameCoordinator>();
             }
 
