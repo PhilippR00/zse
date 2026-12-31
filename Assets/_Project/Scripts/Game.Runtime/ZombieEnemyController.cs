@@ -97,7 +97,10 @@ namespace ZSE.Game.Runtime
         private const float NavMeshRebindRadiusMeters = 4.0f;
         private const float NavMeshRebindCooldownSeconds = 1.0f;
         private float _nextSurfaceWatchdogTime;
+        private bool _needsInitialSurfaceGround = true;
         private const float SurfaceWatchdogIntervalSeconds = 0.5f;
+        private const float MinSunkenSurfaceOffsetMeters = 0.08f;
+        private const float SunkenSurfaceResetThresholdMeters = 0.04f;
         private const float MaxSurfaceBaseOffsetMeters = 1.35f;
         private bool _isDeadCorpseSettling;
         private float _deadCorpseElapsed;
@@ -626,15 +629,18 @@ namespace ZSE.Game.Runtime
 
             UpdateKnockback(dt);
 
-            if (Time.time >= _nextSurfaceWatchdogTime && _currentAiLodTier != EnemyAiLodTier.Far)
-            {
-                _nextSurfaceWatchdogTime = Time.time + SurfaceWatchdogIntervalSeconds;
-                TryCorrectSunkenSurface();
-            }
-
             Vector3 selfPos = transform.position;
             float minPlayerDistSq = ComputeNearestLivingPlayerDistanceSq(selfPos);
             _currentAiLodTier = AiLodEvaluator.EvaluateTier(minPlayerDistSq, _livingWorldConfig);
+
+            if (_needsInitialSurfaceGround ||
+                (Time.time >= _nextSurfaceWatchdogTime && _currentAiLodTier != EnemyAiLodTier.Far))
+            {
+                _needsInitialSurfaceGround = false;
+                _nextSurfaceWatchdogTime = Time.time + SurfaceWatchdogIntervalSeconds;
+                TryCorrectSunkenSurface();
+                selfPos = transform.position;
+            }
 
             float stepDt = dt;
             if (!IsChasingOrAttacking && _currentAiLodTier != EnemyAiLodTier.Near)
@@ -653,13 +659,7 @@ namespace ZSE.Game.Runtime
                     {
                         UpdateAnimatorLocomotion(lodSpeed, false, _isFrenziedVisual, dt);
                         UpdateTurnBanking(lodSpeed, dt);
-                        _variationPresenter?.ApplySpecialPostureVisual(
-                            ResolveEffectiveSpecialPhase(),
-                            Time.time,
-                            _initialVisualLocalPos,
-                            _visualRoot,
-                            _hasDedicatedCrawlClip,
-                            _hasDedicatedScreamClip);
+                        ApplyGroundedSpecialPostureVisual(ResolveEffectiveSpecialPhase(), Time.time);
                     }
                     else
                     {
@@ -820,13 +820,7 @@ namespace ZSE.Game.Runtime
                 bool chasing = decision.State == EnemyAiState.Chase || decision.State == EnemyAiState.Attack;
                 UpdateAnimatorLocomotion(moveSpeed, chasing, decision.IsFrenzied, dt);
                 UpdateTurnBanking(moveSpeed, dt);
-                _variationPresenter?.ApplySpecialPostureVisual(
-                    decision.SpecialPhase,
-                    Time.time,
-                    _initialVisualLocalPos,
-                    _visualRoot,
-                    _hasDedicatedCrawlClip,
-                    _hasDedicatedScreamClip);
+                ApplyGroundedSpecialPostureVisual(decision.SpecialPhase, Time.time);
             }
             else
             {
@@ -1103,6 +1097,7 @@ namespace ZSE.Game.Runtime
 
             _nextNavMeshRebindTime = 0f;
             _lastAlertedAtTime = -1f;
+            _needsInitialSurfaceGround = true;
             _nextSurfaceWatchdogTime = Time.time + ((Mathf.Abs(_enemyId) % 5) * 0.1f);
             if (_agent != null)
             {
@@ -1171,12 +1166,12 @@ namespace ZSE.Game.Runtime
                         maxBelowMeters: 0.50f))
                 {
                     float desiredOffset = supportY - baseNavPos.y;
-                    if (desiredOffset >= 0.16f)
+                    if (desiredOffset >= MinSunkenSurfaceOffsetMeters)
                     {
                         Vector3 upperProbe = new Vector3(baseNavPos.x, supportY, baseNavPos.z);
                         if (NavMesh.SamplePosition(upperProbe, out NavMeshHit upperHit, 0.65f, NavMesh.AllAreas) &&
                             Mathf.Abs(upperHit.position.y - supportY) <= 0.15f &&
-                            Mathf.Abs(upperHit.position.y - baseNavPos.y) >= 0.12f)
+                            Mathf.Abs(upperHit.position.y - baseNavPos.y) >= 0.06f)
                         {
                             _agent.baseOffset = 0f;
                             _agent.Warp(upperHit.position);
@@ -1184,12 +1179,21 @@ namespace ZSE.Game.Runtime
                         else
                         {
                             float clampedOffset = Mathf.Clamp(desiredOffset, 0f, MaxSurfaceBaseOffsetMeters);
-                            if (Mathf.Abs(_agent.baseOffset - clampedOffset) <= 0.02f)
+                            bool offsetChanged = Mathf.Abs(_agent.baseOffset - clampedOffset) > 0.02f;
+                            float targetY = baseNavPos.y + clampedOffset;
+                            bool transformUnsynced = Mathf.Abs(_agent.transform.position.y - targetY) > 0.02f;
+                            if (!offsetChanged && !transformUnsynced)
                             {
                                 return false;
                             }
 
                             _agent.baseOffset = clampedOffset;
+                            if (transformUnsynced)
+                            {
+                                Vector3 syncedPos = _agent.transform.position;
+                                syncedPos.y = targetY;
+                                _agent.transform.position = syncedPos;
+                            }
                         }
 
                         SyncHeadHitboxTransform();
@@ -1198,9 +1202,16 @@ namespace ZSE.Game.Runtime
                         return true;
                     }
 
-                    if (_agent.baseOffset > 0.01f && desiredOffset < 0.10f)
+                    if (_agent.baseOffset > 0.01f && desiredOffset < SunkenSurfaceResetThresholdMeters)
                     {
                         _agent.baseOffset = 0f;
+                        Vector3 syncedPos = _agent.transform.position;
+                        if (Mathf.Abs(syncedPos.y - baseNavPos.y) > 0.02f)
+                        {
+                            syncedPos.y = baseNavPos.y;
+                            _agent.transform.position = syncedPos;
+                        }
+
                         SyncHeadHitboxTransform();
                         SyncBoneHitboxes();
                     }
@@ -1208,6 +1219,13 @@ namespace ZSE.Game.Runtime
                 else if (_agent.baseOffset > 0.01f)
                 {
                     _agent.baseOffset = 0f;
+                    Vector3 syncedPos = _agent.transform.position;
+                    if (Mathf.Abs(syncedPos.y - baseNavPos.y) > 0.02f)
+                    {
+                        syncedPos.y = baseNavPos.y;
+                        _agent.transform.position = syncedPos;
+                    }
+
                     SyncHeadHitboxTransform();
                     SyncBoneHitboxes();
                 }
@@ -1219,7 +1237,8 @@ namespace ZSE.Game.Runtime
                     transform.position,
                     transform,
                     _clearanceRayBuffer,
-                    out float correctedY))
+                    out float correctedY,
+                    minSinkMeters: MinSunkenSurfaceOffsetMeters))
             {
                 Vector3 lifted = transform.position;
                 lifted.y = correctedY;
@@ -1269,6 +1288,7 @@ namespace ZSE.Game.Runtime
 
             if (_agent != null && _agent.enabled)
             {
+                _agent.baseOffset = 0f;
                 if (_agent.isOnNavMesh && _agent.Warp(clearPos))
                 {
                     _agent.ResetPath();
@@ -1322,10 +1342,33 @@ namespace ZSE.Game.Runtime
                     _agent.ResetPath();
                 }
 
+                _agent.baseOffset = 0f;
                 _agent.enabled = false;
             }
 
             _nextNavMeshRebindTime = 0f;
+            _needsInitialSurfaceGround = true;
+        }
+
+        /// <summary>
+        /// Ensures a newly spawned or stream-reactivated zombie is bound to valid NavMesh (0 invalid-agent warnings)
+        /// and lifted flush onto any walkable slab/PavedZone above it on Frame 1 (including Far-LOD &amp; dormant zombies).
+        /// </summary>
+        public void ApplyImmediateSpawnGrounding()
+        {
+            if (!IsAuthority || _isClientReplicaOnly || (_state != null && _state.IsDead) || !gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            EnsureInitialized();
+            _needsInitialSurfaceGround = false;
+            if (!EnsureAgentBoundToNavMesh())
+            {
+                TryCorrectSunkenSurface();
+            }
+
+            ClampVisualRootAboveGroundFloor();
         }
 
         public bool EnsureAgentBoundToNavMesh()
@@ -1352,6 +1395,7 @@ namespace ZSE.Game.Runtime
                     out _))
             {
                 TryCorrectSunkenSurface();
+                _needsInitialSurfaceGround = false;
                 return true;
             }
 
@@ -2338,7 +2382,7 @@ namespace ZSE.Game.Runtime
             float blend = dt > 0f ? (1f - Mathf.Exp(-9f * dt)) : 1f;
             _smoothedBankDegrees = Mathf.Lerp(_smoothedBankDegrees, targetBank, blend);
             float flinchFactor = ComputeFlinchFactor();
-            EnemySpecialPhase activePhase = ResolveEffectiveSpecialPhase();
+            EnemySpecialPhase activePhase = ResolveGroundedPosturePhase(ResolveEffectiveSpecialPhase());
             bool suppressPosturePitch = (_hasDedicatedCrawlClip && activePhase == EnemySpecialPhase.CrawlerAmbushCrouch) ||
                                         (_archetype == EnemyArchetype.Crawler && !_hasDedicatedCrawlClip && HasValidHumanoidAnimator) ||
                                         (_hasDedicatedScreamClip && activePhase == EnemySpecialPhase.HowlerWindup);
@@ -2773,13 +2817,7 @@ namespace ZSE.Game.Runtime
 
                 UpdateAnimatorLocomotion(_clientReplicatedSpeed, _clientReplicatedChasing, dt);
                 UpdateTurnBanking(_clientReplicatedSpeed, dt);
-                _variationPresenter?.ApplySpecialPostureVisual(
-                    ResolveEffectiveSpecialPhase(),
-                    Time.time,
-                    _initialVisualLocalPos,
-                    _visualRoot,
-                    _hasDedicatedCrawlClip,
-                    _hasDedicatedScreamClip);
+                ApplyGroundedSpecialPostureVisual(ResolveEffectiveSpecialPhase(), Time.time);
             }
 
             UpdateFacialExpressions();
@@ -2846,16 +2884,15 @@ namespace ZSE.Game.Runtime
                 _animPhase += dt * 1.8f;
                 float breathe = Mathf.Sin(_animPhase) * 0.018f;
                 float sway = Mathf.Cos(_animPhase * 0.7f) * 2.2f;
-                EnemySpecialPhase activePhase = ActiveSpecialPhase;
+                EnemySpecialPhase activePhase = ResolveGroundedPosturePhase(ActiveSpecialPhase);
                 float posturePitch = _variationPresenter != null
                     ? _variationPresenter.GetPosturePitchOffsetDegrees(activePhase, Time.time)
                     : 0f;
-                float postureOffsetY = activePhase == EnemySpecialPhase.DormantResting
-                    ? -0.24f
-                    : (activePhase == EnemySpecialPhase.CrawlerAmbushCrouch
-                        ? -0.16f
-                        : (ActiveVisualProfile.UseCrouchedAmbushPosture ? -0.08f : 0f));
-                _visualRoot.localPosition = _initialVisualLocalPos + new Vector3(0f, postureOffsetY + breathe, 0f);
+                float postureOffsetY = activePhase == EnemySpecialPhase.CrawlerAmbushCrouch
+                    ? -0.03f
+                    : (ActiveVisualProfile.UseCrouchedAmbushPosture ? -0.03f : 0f);
+                _visualRoot.localPosition = _initialVisualLocalPos + new Vector3(0f, Mathf.Max(0f, postureOffsetY + breathe) + Mathf.Min(0f, postureOffsetY), 0f);
+                ClampVisualRootAboveGroundFloor();
                 _visualRoot.localRotation = Quaternion.Euler(posturePitch + flinchPitch, 0f, sway + flinchRoll);
             }
         }
@@ -2952,6 +2989,7 @@ namespace ZSE.Game.Runtime
                 _initialVisualLocalPos,
                 _animator,
                 _visualRenderers);
+            ClampVisualRootAboveGroundFloor();
 
             if (_bodyCollider == null)
             {
@@ -3306,6 +3344,56 @@ namespace ZSE.Game.Runtime
 
             bool isCombatAngry = isChasing || isAttacking || isScreaming || isCharging;
             _facialController.SetCombatState(isChasing, isAttacking, isScreaming, isCharging, isCombatAngry, isDead);
+        }
+
+        private static EnemySpecialPhase ResolveGroundedPosturePhase(EnemySpecialPhase phase)
+        {
+            // Issue #233: DormantResting in ZombieVisualVariationPresenter sinks visualRoot -0.24m and pitches +18deg
+            // around the foot pivot, burying standing sleepers in floors until awakened. Keep DormantResting strictly
+            // for AI sleep, audio, facial expressions, and ApplyPostureBoneOverlay head droop.
+            return phase == EnemySpecialPhase.DormantResting ? EnemySpecialPhase.None : phase;
+        }
+
+        private void ApplyGroundedSpecialPostureVisual(EnemySpecialPhase phase, float timeSeconds)
+        {
+            if (_variationPresenter == null)
+            {
+                return;
+            }
+
+            _variationPresenter.ApplySpecialPostureVisual(
+                ResolveGroundedPosturePhase(phase),
+                timeSeconds,
+                _initialVisualLocalPos,
+                _visualRoot,
+                _hasDedicatedCrawlClip,
+                _hasDedicatedScreamClip);
+            ClampVisualRootAboveGroundFloor();
+        }
+
+        private void ClampVisualRootAboveGroundFloor()
+        {
+            if (_visualRoot == null || !_hasCapturedInitialVisualTransform)
+            {
+                return;
+            }
+
+            bool isDead = IsAuthority ? (_state != null && _state.IsDead) : _clientReplicatedDead;
+            if (isDead)
+            {
+                return;
+            }
+
+            // Issue #233: Never shove living zombie boots beneath the NavMesh/floor surface.
+            // Legacy Crawler without a dedicated crawl clip bends knees (-20/+26 deg), dropping hips by ~0.03m.
+            float maxAllowedDrop = (_archetype == EnemyArchetype.Crawler && !_hasDedicatedCrawlClip) ? 0.03f : 0f;
+            float minLocalY = _initialVisualLocalPos.y - maxAllowedDrop;
+            Vector3 lp = _visualRoot.localPosition;
+            if (lp.y < minLocalY)
+            {
+                lp.y = minLocalY;
+                _visualRoot.localPosition = lp;
+            }
         }
 
         private void EnsureInitialized()

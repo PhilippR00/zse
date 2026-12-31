@@ -1411,6 +1411,7 @@ namespace ZSE.Game.Runtime
             return hn.StartsWith("PavedZone_", StringComparison.Ordinal) ||
                    hn.StartsWith("ParkingLot_Asphalt", StringComparison.Ordinal) ||
                    hn.StartsWith("Plazas_Cobble", StringComparison.Ordinal) ||
+                   hn.StartsWith("Terraces_", StringComparison.Ordinal) ||
                    hn.StartsWith("Driveways_Pavers", StringComparison.Ordinal) ||
                    hn.StartsWith("Walkways_Pavers", StringComparison.Ordinal) ||
                    hn.StartsWith("Alleys_", StringComparison.Ordinal) ||
@@ -2103,14 +2104,33 @@ namespace ZSE.Game.Runtime
                 }
 
                 float groundY = member.SpawnPosition.Y;
+                bool hasTerrain = false;
                 Terrain activeTerrain = Terrain.activeTerrain;
-                if (activeTerrain != null)
+                if (activeTerrain != null && activeTerrain.terrainData != null)
                 {
-                    groundY = activeTerrain.SampleHeight(new Vector3(member.SpawnPosition.X, 0f, member.SpawnPosition.Z))
-                              + activeTerrain.transform.position.y;
+                    Vector3 tPos = activeTerrain.transform.position;
+                    Vector3 tSize = activeTerrain.terrainData.size;
+                    if (member.SpawnPosition.X >= tPos.x && member.SpawnPosition.X <= tPos.x + tSize.x &&
+                        member.SpawnPosition.Z >= tPos.z && member.SpawnPosition.Z <= tPos.z + tSize.z)
+                    {
+                        groundY = activeTerrain.SampleHeight(new Vector3(member.SpawnPosition.X, 0f, member.SpawnPosition.Z)) + tPos.y;
+                        hasTerrain = true;
+                    }
                 }
-                Vector3 rawPos = new Vector3(member.SpawnPosition.X, groundY + 0.5f, member.SpawnPosition.Z);
-                if (activeTerrain == null)
+
+                // Issue #233: Account for PavedZone/Sidewalk/Plaza/Terrace 3D surfaces above terrain.
+                Vector3 rawPos = new Vector3(member.SpawnPosition.X, groundY + 0.25f, member.SpawnPosition.Z);
+                if (TryFindHighestStaticHit(new Vector3(member.SpawnPosition.X, groundY + 45f, member.SpawnPosition.Z), 65f, out RaycastHit skyHit))
+                {
+                    if (IsValidOutdoorGroundCollider(skyHit.collider) &&
+                        Vector3.Angle(Vector3.up, skyHit.normal) <= 30f &&
+                        (!hasTerrain || (skyHit.point.y >= groundY - 0.5f && skyHit.point.y <= groundY + 1.15f)))
+                    {
+                        groundY = skyHit.point.y;
+                        rawPos = skyHit.point;
+                    }
+                }
+                else if (!hasTerrain)
                 {
                     int hitCount = Physics.RaycastNonAlloc(
                         rawPos + Vector3.up * 20f,
@@ -2146,6 +2166,20 @@ namespace ZSE.Game.Runtime
                 }
 
                 rawPos = navHit.position;
+                if (EnemySpawnClearance.TryFindSunkenSurfaceCorrection(
+                        rawPos,
+                        null,
+                        _clearanceRayHits,
+                        out float hordeLiftedSurfaceY,
+                        minSinkMeters: 0.08f))
+                {
+                    var liftedProbe = new Vector3(rawPos.x, hordeLiftedSurfaceY, rawPos.z);
+                    if (NavMesh.SamplePosition(liftedProbe, out NavMeshHit upperHordeHit, 0.75f, NavMesh.AllAreas) &&
+                        Mathf.Abs(upperHordeHit.position.y - hordeLiftedSurfaceY) <= 0.18f)
+                    {
+                        rawPos = upperHordeHit.position;
+                    }
+                }
                 if (!IsOutdoorSpawnReachable(rawPos, groundY, _playerPosBuffer))
                 {
                     continue;
@@ -2180,6 +2214,7 @@ namespace ZSE.Game.Runtime
                     inst.SetActive(true);
                     ctrl.ConfigureDynamicEnemyId(enemyId);
                     ctrl.ConfigureArchetypeAndVariation(archetype, variantSeed, ZombieSpawnContext.WanderingHorde, overrideVariantIndex: variantIndex);
+                    ctrl.ApplyImmediateSpawnGrounding();
 
                     _hordeZombies.Add(ctrl);
                     coordinator?.RegisterDynamicZombie(ctrl);
@@ -3564,7 +3599,8 @@ namespace ZSE.Game.Runtime
                     spawnPosition,
                     null,
                     _clearanceRayHits,
-                    out float liftedSurfaceY))
+                    out float liftedSurfaceY,
+                    minSinkMeters: 0.08f))
             {
                 // Issue #129 / #207: If a NavMesh patch dips under a PavedZone/concrete slab, prefer an upper NavMesh patch;
                 // otherwise keep spawnPosition on the NavMesh and let ResetForNewRaid apply baseOffset without invalid-NavMesh warnings.

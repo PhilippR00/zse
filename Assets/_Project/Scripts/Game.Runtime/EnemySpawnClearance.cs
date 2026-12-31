@@ -942,6 +942,7 @@ namespace ZSE.Game.Runtime
             }
 
             agent.enabled = false;
+            agent.baseOffset = 0f;
             var filter = new NavMeshQueryFilter
             {
                 agentTypeID = agent.agentTypeID,
