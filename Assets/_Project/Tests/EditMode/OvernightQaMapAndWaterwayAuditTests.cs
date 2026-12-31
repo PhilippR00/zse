@@ -141,7 +141,32 @@ namespace ZSE.Tests.EditMode
                     continue;
                 }
 
+                // Map buildingId -> (rootY, isMultiStoryPoiV6) so we verify both F0 AND upper-floor coverage on multi-story POI-V6 buildings!
+                var multiStoryRootYByBId = new Dictionary<string, float>(StringComparer.Ordinal);
+                foreach (Transform tr in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude))
+                {
+                    if (tr == null || !tr.name.StartsWith("Compiled_", StringComparison.Ordinal)) continue;
+                    Transform structRoot = tr.Find("Structure");
+                    if (structRoot == null) continue;
+                    foreach (Transform st in structRoot.GetComponentsInChildren<Transform>(false))
+                    {
+                        if (st.name.StartsWith("V6_Floor", StringComparison.Ordinal) &&
+                            st.name.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) < 0)
+                        {
+                            Collider col = st.GetComponent<Collider>();
+                            if (col != null && col.bounds.size.y > 2.5f)
+                            {
+                                string bId = tr.name.Substring("Compiled_".Length);
+                                multiStoryRootYByBId[bId] = tr.position.y;
+                                break;
+                            }
+                        }
+                    }
+                }
+
                 int houseFloorCount = 0;
+                int multiStoryGroundFloorCount = 0;
+                int multiStoryUpperFloorCount = 0;
                 for (int i = 0; i < anchorsProp.arraySize; i++)
                 {
                     var elem = anchorsProp.GetArrayElementAtIndex(i);
@@ -149,12 +174,39 @@ namespace ZSE.Tests.EditMode
                     if (zk != null && zk.intValue == 0)
                     {
                         houseFloorCount++;
+                        var bIdProp = elem.FindPropertyRelative("BuildingId");
+                        var posProp = elem.FindPropertyRelative("Position");
+                        if (bIdProp != null && posProp != null &&
+                            multiStoryRootYByBId.TryGetValue(bIdProp.stringValue ?? string.Empty, out float rootY))
+                        {
+                            float relY = posProp.vector3Value.y - rootY;
+                            if (Mathf.Abs(relY) <= 0.65f)
+                            {
+                                multiStoryGroundFloorCount++;
+                            }
+                            else if (relY >= 2.0f)
+                            {
+                                multiStoryUpperFloorCount++;
+                            }
+                        }
                     }
                 }
 
                 if (houseFloorCount < 10)
                 {
                     failures.Add($"{scene.name}: only {houseFloorCount} HouseFloor loose loot anchors (expected >= 10 across POI-V6 buildings)");
+                }
+
+                if (multiStoryRootYByBId.Count > 0)
+                {
+                    if (multiStoryGroundFloorCount < 1)
+                    {
+                        failures.Add($"{scene.name}: 0 HouseFloor loose loot anchors on ground floor (F0) of {multiStoryRootYByBId.Count} multi-story POI-V6 buildings (RaycastAll 1-hit-per-collider regression!).");
+                    }
+                    if (multiStoryUpperFloorCount < 1)
+                    {
+                        failures.Add($"{scene.name}: 0 HouseFloor loose loot anchors on upper floors (>=F1) of {multiStoryRootYByBId.Count} multi-story POI-V6 buildings.");
+                    }
                 }
             }
 
