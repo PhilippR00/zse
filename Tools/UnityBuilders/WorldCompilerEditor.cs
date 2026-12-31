@@ -24416,7 +24416,8 @@ public static class WorldCompilerEditor
                         SetPropFloat(settings, "Intensity", 0.56f);
                         SetPropFloat(settings, "Radius", 0.38f);
                         SetPropFloat(settings, "DirectLightingStrength", 0.30f);
-                        SetPropBool(settings, "Downsample", false);
+                        // R6-04: Keep Half-Res SSAO (Downsample=true) for RTX 3070 8 GB VRAM guardrail
+                        SetPropBool(settings, "Downsample", true);
                         SetPropInt(settings, "Samples", 2);
                     }
                     so.ApplyModifiedPropertiesWithoutUndo();
