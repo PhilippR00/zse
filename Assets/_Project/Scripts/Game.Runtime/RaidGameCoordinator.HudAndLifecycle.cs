@@ -386,7 +386,8 @@ namespace ZSE.Game.Runtime
             bool? targetRotated = null,
             bool? targetInSecureContainer = null)
         {
-            if (_session == null || _session.CurrentRaid == null || string.IsNullOrWhiteSpace(instanceId))
+            if (_session == null || _session.CurrentRaid == null || string.IsNullOrWhiteSpace(instanceId) ||
+                IsLocalPlayerDownedOrDead() || IsLocalItemUseActive)
             {
                 return false;
             }
@@ -481,6 +482,15 @@ namespace ZSE.Game.Runtime
                     CoopDamageResult res = _participantSystem.ApplyDamage(hostId, 9999f);
                     if (res.LifeStateAfter == PlayerLifeState.Downed)
                     {
+                        // MS3-01: Cancel active item use, revive hold, reload, and close inventory when Host goes Downed.
+                        _survival?.CancelActiveItemUse();
+                        _combatBridge?.CancelActiveReload();
+                        if (_isHoldingRevive)
+                        {
+                            StopLocalReviveHold();
+                        }
+                        SetInventoryOverlayOpen(false);
+                        _playerController?.ApplyLifeStateCameraPose(PlayerLifeState.Downed, 10f);
                         ShowToast("AM BODEN! Warte auf Wiederbelebung durch Mitspieler [E]!", 4.0f);
                         RefreshRaidHud();
                         return;
@@ -752,11 +762,14 @@ namespace ZSE.Game.Runtime
             int raiderKills,
             int headshotKills,
             float raidDurationSeconds,
-            bool isNightRaid)
+            bool isNightRaid,
+            byte outcomeOverride = 255)
         {
-            RaidOutcome deathOutcome = extracted
-                ? (isInfected ? RaidOutcome.ExtractedInfected : RaidOutcome.Extracted)
-                : RaidOutcome.Died;
+            RaidOutcome deathOutcome = outcomeOverride <= (byte)RaidOutcome.DiedZombified
+                ? (RaidOutcome)outcomeOverride
+                : (extracted
+                    ? (isInfected ? RaidOutcome.ExtractedInfected : RaidOutcome.Extracted)
+                    : RaidOutcome.Died);
             ApplyAuthoritativeClientRaidOutcomeCore(
                 extracted,
                 isInfected,
@@ -1628,6 +1641,18 @@ namespace ZSE.Game.Runtime
                     {
                         _combatBridge.SyncWeaponVisuals();
                     }
+
+                    // MS1-02: Mirror fired/reloaded ammo into local CurrentRaid.BackpackGrid live so switching
+                    // to Melee/Unarmed/other caliber before extraction never dupes spent ammo and weight stays accurate.
+                    if (_session != null && _session.CurrentRaid != null &&
+                        _combatBridge.CombatState.ActiveSlot == ActiveWeaponSlot.Firearm &&
+                        !string.IsNullOrWhiteSpace(_combatBridge.CombatState.ActiveAmmoItemId))
+                    {
+                        string activeAmmoId = _combatBridge.CombatState.ActiveAmmoItemId;
+                        _session.CurrentRaid.SyncAmmoCount(
+                            activeAmmoId,
+                            _combatBridge.CombatState.GetTotalAmmoForCaliber(activeAmmoId));
+                    }
                 }
 
                 _raidHud.SetInfectionBanner(snap.Infected != 0, snap.InfectionSeconds, antidotes, snap.InfectionSeconds > 0f && snap.InfectionSeconds < 60f);
@@ -2128,6 +2153,13 @@ namespace ZSE.Game.Runtime
             bool infected = localSnap != null && localSnap.Infection != null && localSnap.Infection.IsInfected;
 
             ExitSpectatorModeIfActive();
+            // MS1-01: Clear spectator summary suppression BEFORE SyncSceneState so RaidSummary is visible
+            // when a client leaves early after choosing "MITSPIELER ZUSCHAUEN" -> "VERLASSEN".
+            _clientViewingSpectatorInsteadOfSummary = false;
+            _hubOverlay?.SetSummaryTemporarilyHiddenForSpectator(false);
+            _hubOverlay?.SetCoopSpectateAvailability(false, "Raid verlassen · Stash & Profil aktualisiert");
+            UnityEngine.Cursor.lockState = CursorLockMode.None;
+            UnityEngine.Cursor.visible = true;
 
             if (!_clientOutcomeRecorded)
             {
@@ -2479,6 +2511,38 @@ namespace ZSE.Game.Runtime
                         break;
                     }
                 }
+            }
+        }
+
+        public void ReplayVisitedPoisToClient(ulong targetClientId)
+        {
+            if (!IsAuthority || targetClientId == LocalClientId || _visitedPoiIdsThisRaid.Count == 0)
+            {
+                return;
+            }
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth == null || !_cachedNetAuth.IsSpawned)
+            {
+                return;
+            }
+
+            string sectorId = ResolveActiveSectorId();
+            int riskLevel = ResolveActiveSectorRiskLevel();
+            bool isNight = _atmosphere != null && _atmosphere.IsNight;
+            foreach (string poiId in _visitedPoiIdsThisRaid)
+            {
+                if (string.IsNullOrWhiteSpace(poiId)) continue;
+                var evt = new CoopSquadContractEventNetData
+                {
+                    EventKind = CoopSquadContractEventNetData.KindVisitPoi,
+                    Amount = 0,
+                    SectorRiskLevel = riskLevel,
+                    IsNightRaid = isNight,
+                    SectorId = sectorId ?? string.Empty,
+                    PoiId = poiId
+                };
+                _cachedNetAuth.SendSquadContractEventToClient(targetClientId, evt);
             }
         }
 

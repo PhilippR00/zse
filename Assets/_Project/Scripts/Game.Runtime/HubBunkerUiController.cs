@@ -1118,6 +1118,7 @@ namespace ZSE.Game.Runtime
 
         public void SetMainMenuVisible(bool showMainMenu)
         {
+            CancelHubItemDrag();
             bool enteringHub = _showMainMenu && !showMainMenu;
             _showMainMenu = showMainMenu;
             _pendingDeleteProfileId = string.Empty;
@@ -1130,6 +1131,7 @@ namespace ZSE.Game.Runtime
 
         public void SelectTab(HubBunkerTab tab, bool notify = true)
         {
+            CancelHubItemDrag();
             HideItemTooltip();
             bool changed = _activeTab != tab;
             if (changed && _activeTab == HubBunkerTab.Modding)
@@ -2500,6 +2502,15 @@ namespace ZSE.Game.Runtime
         private void HandleSkillMigrationDismiss()
         {
             EmitClickFeedback();
+            SetVisible(_charMigrationBanner, false);
+            // MS1-09: Let ZseGameApp.DismissSkillTreeMigrationNotice() be the single writer so it persists to disk;
+            // only fall back to direct local mutation when no external subscriber handles the event.
+            if (SkillTreeMigrationNoticeDismissed != null)
+            {
+                SkillTreeMigrationNoticeDismissed.Invoke();
+                return;
+            }
+
             if (_session != null && _session.Profile != null)
             {
                 _session.Profile.DismissSkillTreeMigrationNotice();
@@ -2509,9 +2520,6 @@ namespace ZSE.Game.Runtime
             {
                 _catalog.ActiveProfile.PendingSkillTreeMigrationNotice = false;
             }
-
-            SetVisible(_charMigrationBanner, false);
-            SkillTreeMigrationNoticeDismissed?.Invoke();
         }
 
         private void HandleCoopSelectSteamTransport()

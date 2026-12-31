@@ -2114,6 +2114,26 @@ namespace ZSE.Core.Simulation
             return cancelled;
         }
 
+        /// <summary>
+        /// MS3-02: Stamps server heartbeat on host-local revive holds so CancelStaleRevives
+        /// cleanly recovers if host opens a modal or loses focus mid-revive.
+        /// </summary>
+        public void StampReviveHeartbeat(ulong rescuerClientId, ulong targetClientId, float serverNowSeconds)
+        {
+            if (!SimMath.IsFinite(serverNowSeconds) || serverNowSeconds <= 0f)
+            {
+                return;
+            }
+
+            CoopRaidParticipantState target = GetParticipant(targetClientId);
+            if (target != null &&
+                target.LifeState == PlayerLifeState.Downed &&
+                target.ActiveReviverClientId == rescuerClientId)
+            {
+                target.LastReviveAdvanceServerTime = Math.Max(0.0001f, serverNowSeconds);
+            }
+        }
+
         public CoopReviveStepResult TryStartOrHoldRevive(
             ulong rescuerClientId,
             ulong targetClientId,

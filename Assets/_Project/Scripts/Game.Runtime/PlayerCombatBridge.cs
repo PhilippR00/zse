@@ -1180,6 +1180,10 @@ namespace ZSE.Game.Runtime
         public bool RequestCycleFireMode()
         {
             EnsureInitialized();
+            if (ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive) || !_weaponMotionState.CanFireOrAds)
+            {
+                return false;
+            }
             if (!IsAuthority)
             {
                 if (!_combatState.CanToggleFireMode)
@@ -1408,6 +1412,16 @@ namespace ZSE.Game.Runtime
 
             if (!IsAuthority)
             {
+                // MS3-09: Only send reload RPC and drop ADS/burst when the active firearm can actually reload.
+                if (_combatState.IsDead ||
+                    _combatState.ActiveSlot != ActiveWeaponSlot.Firearm ||
+                    _combatState.IsReloading ||
+                    _combatState.AmmoInReserve <= 0 ||
+                    _combatState.AmmoInMagazine >= _combatState.ActiveFirearmStats.MagazineSize)
+                {
+                    return false;
+                }
+
                 RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
                 if (netAuth != null && netAuth.IsSpawned)
                 {

@@ -1613,9 +1613,10 @@ namespace ZSE.Game.Runtime
                         }
 
                         RaidGameCoordinator raidCoord = FindAnyObjectByType<RaidGameCoordinator>();
-                        if (raidCoord != null && raidCoord.ParticipantSystem != null)
+                        if (raidCoord != null)
                         {
-                            raidCoord.ParticipantSystem.RemoveOrDisconnectParticipant(clientId);
+                            // MS3-05: Route through NotifyClientDisconnectedOnHost so caches, wipe outcomes, and softlock checks run.
+                            raidCoord.NotifyClientDisconnectedOnHost(clientId);
                         }
 
                         PushLobbyToNetworkIfHost();

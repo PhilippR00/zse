@@ -369,7 +369,14 @@ namespace ZSE.Game.Runtime
                     : new GameSettingsStore(_customSettingsRootOverride);
             }
 
-            _settingsStore.Save(_gameSettings);
+            try
+            {
+                _settingsStore.Save(_gameSettings);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to persist game settings: {ex.Message}");
+            }
             _lastAppliedDisplay = DisplaySettingsApplier.Apply(_gameSettings);
             AudioSettingsApplier.Apply(_gameSettings, Application.isFocused, EnsureMasterMixer());
 
@@ -492,6 +499,10 @@ namespace ZSE.Game.Runtime
         public void UpdateSelectedLoadout(LoadoutSelection loadout)
         {
             InitializeIfNeeded();
+            if (!CanEditLocalHubProfile)
+            {
+                return;
+            }
             _selectedLoadout = loadout;
             SyncActiveProfileFromSessionAndSave("LOADOUT GESPEICHERT");
             _coopSession?.SyncLocalProfileToLobby();
@@ -732,6 +743,10 @@ namespace ZSE.Game.Runtime
         public bool SelectSector(string sectorId)
         {
             InitializeIfNeeded();
+            if (!CanEditLocalHubProfile)
+            {
+                return false;
+            }
             SectorDefinition sector = _sectorCatalog.FindById(sectorId);
             if (sector == null)
             {
@@ -748,6 +763,10 @@ namespace ZSE.Game.Runtime
         public void SetTimeOfDay(RaidTimeOfDayPreset preset)
         {
             InitializeIfNeeded();
+            if (!CanEditLocalHubProfile)
+            {
+                return;
+            }
             _selectedTimeOfDay = preset;
             SyncActiveProfileFromSessionAndSave("EINSATZZEIT GESPEICHERT");
             _coopSession?.SyncHostMissionSelection(_selectedSectorId, _selectedTimeOfDay);
@@ -1629,6 +1648,11 @@ namespace ZSE.Game.Runtime
 
         public void ReturnToHubBunker(bool loadScene = true)
         {
+            if (loadScene && SceneLoadingOverlayController.Instance != null && SceneLoadingOverlayController.Instance.IsTransitionRunning)
+            {
+                return;
+            }
+
             InitializeIfNeeded();
             if (_session != null)
             {

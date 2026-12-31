@@ -1024,6 +1024,22 @@ namespace ZSE.Game.Runtime
                     WeaponAttachmentFlags.None);
             }
 
+            if (IsLocalPlayerDownedOrDead() || IsLocalItemUseActive)
+            {
+                string blockedMsg = IsLocalPlayerDownedOrDead()
+                    ? "Am Boden oder gefallen — Modding nicht möglich."
+                    : "Während der Gegenstandsnutzung nicht möglich.";
+                _inventoryOverlay?.SetFeedback(blockedMsg);
+                return new RaidWeaponModdingActionResult(
+                    false,
+                    WeaponModFailureReason.InvalidSessionOrPhase,
+                    blockedMsg,
+                    string.Empty,
+                    target,
+                    targetWeaponInstanceId,
+                    WeaponAttachmentFlags.None);
+            }
+
             if (target == RaidModWeaponTarget.EquippedFirearm ||
                 target == RaidModWeaponTarget.EquippedSlot1 ||
                 target == RaidModWeaponTarget.EquippedSlot2)
@@ -1067,6 +1083,22 @@ namespace ZSE.Game.Runtime
                     false,
                     WeaponModFailureReason.InvalidSessionOrPhase,
                     "In-Raid-Modding ist nur während eines laufenden Raids verfügbar.",
+                    string.Empty,
+                    target,
+                    targetWeaponInstanceId,
+                    WeaponAttachmentFlags.None);
+            }
+
+            if (IsLocalPlayerDownedOrDead() || IsLocalItemUseActive)
+            {
+                string blockedMsg = IsLocalPlayerDownedOrDead()
+                    ? "Am Boden oder gefallen — Modding nicht möglich."
+                    : "Während der Gegenstandsnutzung nicht möglich.";
+                _inventoryOverlay?.SetFeedback(blockedMsg);
+                return new RaidWeaponModdingActionResult(
+                    false,
+                    WeaponModFailureReason.InvalidSessionOrPhase,
+                    blockedMsg,
                     string.Empty,
                     target,
                     targetWeaponInstanceId,
@@ -1519,7 +1551,11 @@ namespace ZSE.Game.Runtime
 
         public void SetInventoryOverlayOpen(bool open)
         {
-            bool effectiveOpen = open && _session != null && _session.Phase == GameLoopPhase.InRaid;
+            bool effectiveOpen = open && _session != null && _session.Phase == GameLoopPhase.InRaid && !IsLocalPlayerDownedOrDead();
+            if (effectiveOpen && _isHoldingRevive)
+            {
+                StopLocalReviveHold();
+            }
             if (effectiveOpen && IsOptionsModalOpen)
             {
                 _optionsModal.Close(notify: false);
@@ -1578,6 +1614,11 @@ namespace ZSE.Game.Runtime
 
             if (effectiveOpen)
             {
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
+
                 if (_inventoryOverlay != null && _inventoryOverlay.IsOpen)
                 {
                     _inventoryOverlay.SetOpen(false);
@@ -1660,8 +1701,15 @@ namespace ZSE.Game.Runtime
             {
                 saved = updated != null ? updated.Clone() : GameSettingsState.CreateDefault();
                 saved.Normalize();
-                var fallbackStore = new GameSettingsStore();
-                fallbackStore.Save(saved);
+                try
+                {
+                    var fallbackStore = new GameSettingsStore();
+                    fallbackStore.Save(saved);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[ZSE] Failed to persist fallback raid settings: {ex.Message}");
+                }
                 DisplaySettingsApplier.Apply(saved);
                 AudioSettingsApplier.Apply(saved);
                 _proceduralAudio?.ApplyAudioSettings(saved);
@@ -1685,7 +1733,8 @@ namespace ZSE.Game.Runtime
 
         private void HandleRaidOptionsQuitGameRequested()
         {
-            // R4-03: Never quit mid-raid without finalizing first — otherwise Secure Container items and pending host exfil are lost!
+            // R4-03 / CR-10 / MS1-08: Never quit mid-raid without finalizing first — preserve Secure Container items,
+            // pending host exfil, Host kill/sector XP (even with living teammates), and Client death-safe contracts!
             if (_hostPendingFinishRecorded)
             {
                 CompletePendingHostFinishIntoSummary();
@@ -1693,11 +1742,30 @@ namespace ZSE.Game.Runtime
             else if (IsAuthority && _session != null && _session.Phase == GameLoopPhase.InRaid && _session.CurrentRaid != null)
             {
                 RequestCompleteDeath(RaidOutcome.DiedMia);
+                if (_hostPendingFinishRecorded && _session.Phase == GameLoopPhase.InRaid)
+                {
+                    CompletePendingHostFinishIntoSummary();
+                }
             }
             else if (!IsAuthority && !_clientOutcomeRecorded && _session != null && _session.Phase == GameLoopPhase.InRaid && _session.CurrentRaid != null)
             {
-                _session.CompleteDeath(RaidOutcome.DiedMia, _currentRaidElapsedSeconds, _currentRaidKills);
+                float sectorXpMul = ResolveActiveSectorXpMultiplier();
+                bool isNightRaid = _atmosphere != null && _atmosphere.IsNight;
+                List<RaidContractProgressSummaryEntry> contractSummaries = CommitContractsForRaidEnd(survived: false, isNightRaid: isNightRaid);
+                _session.CompleteDeath(
+                    RaidOutcome.DiedMia,
+                    _currentRaidElapsedSeconds,
+                    _currentRaidKills,
+                    0,
+                    0,
+                    0,
+                    sectorXpMul,
+                    contractSummaries);
                 _clientOutcomeRecorded = true;
+                if (_usingPersistentGameApp && ZseGameApp.Instance != null)
+                {
+                    ZseGameApp.Instance.RecordRaidCompletedAndSave();
+                }
             }
 
             if (ZseGameApp.Instance != null)
@@ -1719,6 +1787,11 @@ namespace ZSE.Game.Runtime
             if (_session == null || _session.Phase != GameLoopPhase.InRaid || _survival == null)
             {
                 return new ItemUseResult(false, false, itemId, "Nur im laufenden Raid nutzbar.");
+            }
+
+            if (IsLocalPlayerDownedOrDead())
+            {
+                return new ItemUseResult(false, false, itemId, "Am Boden oder gefallen — Gegenstände nicht nutzbar.");
             }
 
             if (!IsAuthority)
@@ -1808,12 +1881,8 @@ namespace ZSE.Game.Runtime
                 return 0;
             }
 
-            return _combatBridge.CombatState.ActiveSlot switch
-            {
-                ActiveWeaponSlot.Firearm => (byte)1,
-                ActiveWeaponSlot.Unarmed => (byte)2,
-                _ => (byte)0
-            };
+            // MS1-03: Send physical dual-slot index (0=Slot1, 1=Slot2, 2=Unarmed), never weapon category enum.
+            return (byte)Mathf.Clamp(_combatBridge.CombatState.ActiveSlotIndex, 0, 2);
         }
 
         private void PushDualSlotStateAfterChange(
@@ -1891,9 +1960,10 @@ namespace ZSE.Game.Runtime
             bool fromSecureContainer,
             bool allowOverflowDrop = true)
         {
-            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null ||
+                IsLocalPlayerDownedOrDead() || IsLocalItemUseActive)
             {
-                return new WeaponEquipSwapResult(false, ActiveWeaponSlot.Unarmed, string.Empty, string.Empty, string.Empty, string.Empty, WeaponAttachmentFlags.None, WeaponAttachmentFlags.None, false, "Nur im laufenden Raid ausrüstbar.");
+                return new WeaponEquipSwapResult(false, ActiveWeaponSlot.Unarmed, string.Empty, string.Empty, string.Empty, string.Empty, WeaponAttachmentFlags.None, WeaponAttachmentFlags.None, false, "Aktion aktuell nicht möglich.");
             }
 
             SyncAllLoadedFirearmAmmoToLoadout();
@@ -1963,9 +2033,10 @@ namespace ZSE.Game.Runtime
             bool fromSecureContainer,
             bool allowOverflowDrop = true)
         {
-            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null ||
+                IsLocalPlayerDownedOrDead() || IsLocalItemUseActive)
             {
-                return new WeaponEquipSwapResult(false, ActiveWeaponSlot.Unarmed, string.Empty, string.Empty, string.Empty, string.Empty, WeaponAttachmentFlags.None, WeaponAttachmentFlags.None, false, "Nur im laufenden Raid ausrüstbar.");
+                return new WeaponEquipSwapResult(false, ActiveWeaponSlot.Unarmed, string.Empty, string.Empty, string.Empty, string.Empty, WeaponAttachmentFlags.None, WeaponAttachmentFlags.None, false, "Aktion aktuell nicht möglich.");
             }
 
             SyncAllLoadedFirearmAmmoToLoadout();
@@ -2014,9 +2085,10 @@ namespace ZSE.Game.Runtime
             int slotIndex,
             bool toSecureContainer = false)
         {
-            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null ||
+                IsLocalPlayerDownedOrDead() || IsLocalItemUseActive)
             {
-                return new WeaponEquipSwapResult(false, ActiveWeaponSlot.Unarmed, string.Empty, string.Empty, string.Empty, string.Empty, WeaponAttachmentFlags.None, WeaponAttachmentFlags.None, false, "Nur im laufenden Raid verfügbar.");
+                return new WeaponEquipSwapResult(false, ActiveWeaponSlot.Unarmed, string.Empty, string.Empty, string.Empty, string.Empty, WeaponAttachmentFlags.None, WeaponAttachmentFlags.None, false, "Aktion aktuell nicht möglich.");
             }
 
             SyncAllLoadedFirearmAmmoToLoadout();
@@ -2051,7 +2123,8 @@ namespace ZSE.Game.Runtime
 
         public bool RequestSwapRaidWeaponSlots()
         {
-            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null ||
+                IsLocalPlayerDownedOrDead() || IsLocalItemUseActive)
             {
                 return false;
             }
@@ -2079,7 +2152,8 @@ namespace ZSE.Game.Runtime
 
         public bool RequestDropEquippedRaidWeaponSlot(int slotIndex)
         {
-            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null ||
+                IsLocalPlayerDownedOrDead() || IsLocalItemUseActive)
             {
                 return false;
             }
@@ -2137,7 +2211,7 @@ namespace ZSE.Game.Runtime
 
         public bool RequestMoveRaidItem(bool inSecureContainer, string instanceId, int targetX, int targetY, bool targetRotated)
         {
-            if (_session == null || _session.Phase != GameLoopPhase.InRaid)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || IsLocalPlayerDownedOrDead() || IsLocalItemUseActive)
             {
                 return false;
             }
@@ -2185,7 +2259,8 @@ namespace ZSE.Game.Runtime
             int? targetY = null,
             bool? targetRotated = null)
         {
-            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null ||
+                IsLocalPlayerDownedOrDead() || IsLocalItemUseActive)
             {
                 return false;
             }
@@ -2242,7 +2317,8 @@ namespace ZSE.Game.Runtime
 
         public bool RequestDropRaidItem(string instanceId, bool fromSecureContainer)
         {
-            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null ||
+                IsLocalPlayerDownedOrDead() || IsLocalItemUseActive)
             {
                 return false;
             }
@@ -2850,9 +2926,9 @@ namespace ZSE.Game.Runtime
                                    hp.CanMoveAndAct);
 
             RaidTimerUpdateResult result;
-            if (hostAlreadyExtracted)
+            if (_hostPendingFinishRecorded)
             {
-                // BUG-7.7 / BUG-7.8: Continue ticking squad raid timer so MIA still fires for remaining clients
+                // BUG-7.7 / BUG-7.8 / MS1-06: Continue ticking squad raid timer so MIA still fires for remaining clients
                 // without freezing LivingWorld/POI/exfil waves or returning Extracted prematurely!
                 result = _extraction.TickSquadRaidTimerOnly(deltaSeconds);
             }
@@ -2883,9 +2959,10 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
-                if (hostAlreadyExtracted)
+                if (_hostPendingFinishRecorded)
                 {
-                    // BUG-7.8: NEVER kill an already-extracted Host when the remaining squad goes MIA!
+                    // BUG-7.8 / MS1-06: NEVER overwrite an already-recorded Host outcome (Extracted OR Died/DiedZombified)
+                    // or double-commit/double-rotate contracts when the remaining squad goes MIA!
                     CompletePendingHostFinishIntoSummary();
                 }
                 else
@@ -2998,6 +3075,10 @@ namespace ZSE.Game.Runtime
         {
             if (AlphaBugReportController.IsAnyModalOpenOrCapturing || AlphaBugReportController.DidConsumeEscapeThisFrame)
             {
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
                 return;
             }
 
@@ -3009,6 +3090,10 @@ namespace ZSE.Game.Runtime
 
             if (IsOptionsModalOpen)
             {
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
                 if (kb.escapeKey.wasPressedThisFrame)
                 {
                     SetOptionsModalOpen(false);
@@ -3017,16 +3102,16 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
-            {
-                ToggleInventoryOverlay();
-                return;
-            }
+            bool hostCanAct = !_spectatorState.IsSpectating && !IsLocalPlayerDownedOrDead();
 
             bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;
             if (invOpen)
             {
-                if (kb.escapeKey.wasPressedThisFrame)
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
+                if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
                 {
                     SetInventoryOverlayOpen(false);
                 }
@@ -3037,6 +3122,21 @@ namespace ZSE.Game.Runtime
             if (kb.escapeKey.wasPressedThisFrame)
             {
                 SetOptionsModalOpen(true);
+                return;
+            }
+
+            if (!hostCanAct)
+            {
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
+                return;
+            }
+
+            if (kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
+            {
+                ToggleInventoryOverlay();
                 return;
             }
 
@@ -4767,6 +4867,13 @@ namespace ZSE.Game.Runtime
             if (dmgRes.LifeStateAfter == PlayerLifeState.Downed)
             {
                 _combatBridge.CancelActiveReload();
+                // MS3-01: Also cancel active item use, revive hold, and close inventory immediately on Downed.
+                _survival?.CancelActiveItemUse();
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
+                SetInventoryOverlayOpen(false);
                 // Clamp CombatState to 1 HP so PlayerDied/Solo instant death stays suppressed while Downed.
                 int clampDelta = Math.Max(0, combat.CurrentHp - 1);
                 if (clampDelta > 0)
@@ -6037,6 +6144,10 @@ namespace ZSE.Game.Runtime
             CoopReviveStepResult result = useServerClockRateLimit
                 ? _participantSystem.TickReviveHoldServerAuthoritative(rescuerClientId, targetClientId, Time.unscaledTime)
                 : _participantSystem.TryStartOrHoldRevive(rescuerClientId, targetClientId, deltaSeconds);
+            if (!useServerClockRateLimit && result.Status == CoopReviveStepStatus.InProgress)
+            {
+                _participantSystem.StampReviveHeartbeat(rescuerClientId, targetClientId, Time.unscaledTime);
+            }
             if (result.Completed)
             {
                 if (targetClientId == LocalClientId && _combatBridge != null && _combatBridge.CombatState != null)
@@ -6190,30 +6301,19 @@ namespace ZSE.Game.Runtime
                 int raiderKills = participant != null ? participant.RaiderKills : 0;
                 int headshotKills = participant != null ? participant.HeadshotKills : 0;
                 bool isNightRaid = _atmosphere != null && _atmosphere.IsNight;
-                if (!extracted && deathOutcome == RaidOutcome.DiedMia)
-                {
-                    _cachedNetAuth.NotifyClientRaidOutcomeClientRpc(
-                        extracted,
-                        isInfected,
-                        (byte)deathOutcome,
-                        _currentRaidElapsedSeconds,
-                        participantKills,
-                        isNightRaid,
-                        _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
-                }
-                else
-                {
-                    _cachedNetAuth.NotifyClientRaidOutcomeDetailedClientRpc(
-                        clientId,
-                        extracted,
-                        isInfected,
-                        participantKills,
-                        zombieKills,
-                        raiderKills,
-                        headshotKills,
-                        (float)_currentRaidElapsedSeconds,
-                        isNightRaid);
-                }
+                // MS1-05: Always send detailed outcome RPC (with explicit outcomeOverride) so DiedZombified and DiedMia
+                // preserve exact outcome, RaiderKills, HeadshotKills, and bonus XP!
+                _cachedNetAuth.NotifyClientRaidOutcomeDetailedClientRpc(
+                    clientId,
+                    extracted,
+                    isInfected,
+                    participantKills,
+                    zombieKills,
+                    raiderKills,
+                    headshotKills,
+                    (float)_currentRaidElapsedSeconds,
+                    isNightRaid,
+                    (byte)deathOutcome);
             }
         }
 
@@ -6397,6 +6497,10 @@ namespace ZSE.Game.Runtime
 
             if (AlphaBugReportController.IsAnyModalOpenOrCapturing || AlphaBugReportController.DidConsumeEscapeThisFrame)
             {
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
                 return;
             }
 
@@ -6408,6 +6512,10 @@ namespace ZSE.Game.Runtime
 
             if (IsOptionsModalOpen)
             {
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
                 if (kb.escapeKey.wasPressedThisFrame)
                 {
                     SetOptionsModalOpen(false);
@@ -6419,6 +6527,10 @@ namespace ZSE.Game.Runtime
             bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;
             if (invOpen)
             {
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
                 if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
                 {
                     SetInventoryOverlayOpen(false);

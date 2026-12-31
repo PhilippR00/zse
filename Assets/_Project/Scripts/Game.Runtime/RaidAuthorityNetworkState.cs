@@ -2312,6 +2312,12 @@ namespace ZSE.Game.Runtime
 
             PushAuthoritativeState();
 
+            if (isInitialSync)
+            {
+                // MS1-07: Replay already-visited POIs to slower-loading clients so VisitPoi contracts remain completable.
+                _coordinator.ReplayVisitedPoisToClient(senderId);
+            }
+
             if (isInitialSync && HasValidSquadSpawn.Value)
             {
                 TeleportClientToSquadSpawnClientRpc(
@@ -2435,7 +2441,8 @@ namespace ZSE.Game.Runtime
             int raiderKills,
             int headshotKills,
             float raidDurationSeconds,
-            bool isNightRaid)
+            bool isNightRaid,
+            byte outcomeOverride = 255)
         {
             if (NetworkManager != null && NetworkManager.LocalClientId == targetClientId && !IsServer)
             {
@@ -2447,7 +2454,8 @@ namespace ZSE.Game.Runtime
                     raiderKills,
                     headshotKills,
                     raidDurationSeconds,
-                    isNightRaid);
+                    isNightRaid,
+                    outcomeOverride);
             }
         }
 
@@ -3235,6 +3243,32 @@ namespace ZSE.Game.Runtime
             }
 
             ReceiveSquadContractEventClientRpc(evt);
+        }
+
+        public void SendSquadContractEventToClient(ulong targetClientId, CoopSquadContractEventNetData evt)
+        {
+            if (!IsSpawned || !IsServer || (NetworkManager != null && targetClientId == NetworkManager.LocalClientId))
+            {
+                return;
+            }
+
+            ReceiveSquadContractEventSingleClientRpc(evt, RpcTarget.Single(targetClientId, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void ReceiveSquadContractEventSingleClientRpc(CoopSquadContractEventNetData evt, RpcParams rpcParams = default)
+        {
+            if (IsServer)
+            {
+                return;
+            }
+
+            if (_coordinator == null)
+            {
+                _coordinator = FindAnyObjectByType<RaidGameCoordinator>();
+            }
+
+            _coordinator?.ApplyRemoteSquadContractEvent(evt);
         }
 
         [Rpc(SendTo.NotServer)]

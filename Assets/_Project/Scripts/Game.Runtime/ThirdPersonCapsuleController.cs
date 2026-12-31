@@ -997,7 +997,7 @@ namespace ZSE.Game.Runtime
                 ApplyCameraRigRotation();
             }
 
-            if (!_useSimulatedInput && !uiModalBlocked && !consumedClickForRelock)
+            if (!_useSimulatedInput && !uiModalBlocked && !consumedClickForRelock && _cameraLifeState == PlayerLifeState.Alive)
             {
                 HandleCombatInputs();
             }
