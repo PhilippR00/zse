@@ -57,6 +57,7 @@
     <Compile Include="CoopFullParityAuditTests.cs" />
     <Compile Include="OvernightQaCoreRegressionTests.cs" />
     <Compile Include="OvernightQaFuzzAndStressTests.cs" />
+    <Compile Include="HubLoadoutWeaponSlotSwapTests.cs" />
   </ItemGroup>
 
 </Project>
