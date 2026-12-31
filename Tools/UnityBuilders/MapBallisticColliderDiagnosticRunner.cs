@@ -156,7 +156,7 @@ public static class MapBallisticColliderDiagnosticRunner
         "Prop_KiddiePoolToys_V5", "Prop_EvacLuggage_V4", "Prop_CampfireRing_V5",
         "Prop_GardenPlanterCluster_V5", "Prop_BikeRack_V3", "Prop_ShoppingCart_V4",
         "Portal_Beacon", "Tunnel_CableTray", "S05_RailTrack",
-        "S05_CheckpointGate_Arch_Mat_AmberEmissive", "Fountain_BeaconBand", "Fountain_BeaconCageBase", "Fountain_BeaconCap", "Heli_WindTopBeacon", "BrS_Cutwater_",
+        "S05_CheckpointGate_Arch_Mat_AmberEmissive", "Fountain_BeaconBand", "Fountain_BeaconCageBase", "Fountain_BeaconCap", "Heli_WindTopBeacon", "BrS_Cutwater_", "vig_bruecke_barrikade_Warn",
         "V6_Detail", "V6_Glass", "Heli_CardinalTick", "HeroExfilVisual",
         "Door_Frame", "auto_slide_glass", "glass_alu_double", "tent_vestibule",
         "Railing", "BridgeRail", "Downspout", "Gutter", "Trim", "Curb",

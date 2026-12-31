@@ -13284,9 +13284,11 @@ public static class WorldCompilerEditor
                 y = centerH + elevOffset;
             }
 
+            bool isBridgePassingWarn =
+                name != null && name.IndexOf("vig_bruecke_barrikade_Warn", StringComparison.OrdinalIgnoreCase) >= 0;
             bool forceSolidCover =
                 fbxPath.IndexOf("Prop_TrashBinEnclosure_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                fbxPath.IndexOf("Prop_WarningBarrier_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                (fbxPath.IndexOf("Prop_WarningBarrier_V3", StringComparison.OrdinalIgnoreCase) >= 0 && !isBridgePassingWarn) ||
                 fbxPath.IndexOf("Prop_CardboardBoxes_V3", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 fbxPath.IndexOf("Prop_ParkBench", StringComparison.OrdinalIgnoreCase) >= 0;
             bool effectiveCol = addCollider || forceSolidCover;
@@ -26664,8 +26666,9 @@ public static class WorldCompilerEditor
 
         var blockedLeaves = new HashSet<Transform>();
         float[] probeOffsets = { -1.05f, -0.55f, 0f, 0.55f, 1.05f };
-        float[] tangentOffsets = { -0.25f, 0f, 0.25f };
-        const float capsuleRadius = 0.45f;
+        float[] defaultTangents = { 0f };
+        float[] skybridgeTangents = { -0.22f, 0f, 0.22f };
+        const float capsuleRadius = 0.36f;
         const float castLen = 2.10f;
         const int defaultLayerMask = 1 << 0;
 
@@ -26692,6 +26695,7 @@ public static class WorldCompilerEditor
                 Vector3 baseCenter = d.CenterLocal;
                 baseCenter.y = fy;
                 Vector3 nWorld = buildingRoot.TransformDirection(nLocal).normalized;
+                float[] tangentOffsets = (d.IsExterior && fIdx >= 1) ? skybridgeTangents : defaultTangents;
 
                 for (int ti = 0; ti < tangentOffsets.Length; ti++)
                 {

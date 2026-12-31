@@ -1107,6 +1107,7 @@ namespace ZSE.Tests.EditMode
                 "CourtyardLamp_",
                 "SoilBed",
                 "BrS_Cutwater_",
+                "vig_bruecke_barrikade_Warn",
                 "Heli_CardinalTick",
                 "HeroExfilVisual",
                 "Decal",
