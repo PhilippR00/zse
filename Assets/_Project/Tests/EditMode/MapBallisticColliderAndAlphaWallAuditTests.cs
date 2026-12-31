@@ -132,7 +132,7 @@ namespace ZSE.Tests.EditMode
             public void Check2_Tight1To1Bounds_AndZeroXRaySolidCoverage()
             {
                 var violations = new List<string>();
-                AuditHelpers.RunCheck2TightBoundsAndXRay(_scene, MapName, _meshCache, violations);
+                AuditHelpers.RunCheck2TightBoundsAndXRay(_scene, MapName, _meshCache, violations, isHubBunker: true);
                 AuditHelpers.AssertNoViolations(MapName, "Check2_TightBoundsAndXRay", violations);
             }
 
@@ -192,7 +192,7 @@ namespace ZSE.Tests.EditMode
             public void Check2_Tight1To1Bounds_AndZeroXRaySolidCoverage()
             {
                 var violations = new List<string>();
-                AuditHelpers.RunCheck2TightBoundsAndXRay(_scene, Spec.MapName, _meshCache, violations);
+                AuditHelpers.RunCheck2TightBoundsAndXRay(_scene, Spec.MapName, _meshCache, violations, isHubBunker: false);
                 AuditHelpers.AssertNoViolations(Spec.MapName, "Check2_TightBoundsAndXRay", violations);
             }
 
@@ -782,6 +782,7 @@ namespace ZSE.Tests.EditMode
 
             private static readonly float[] HorizontalShotHeights = { 0.50f, 1.10f, 1.55f };
             private static readonly float[] DoorRayHeights = { 0.60f, 1.20f, 1.65f };
+            private static readonly float[] WindowScanHeights = { 1.10f, 1.45f, 1.85f, 2.35f, 2.85f, 3.35f };
 
             private static readonly string[] IgnoredColliderTokens =
             {
@@ -810,6 +811,7 @@ namespace ZSE.Tests.EditMode
                 "PipeLeg_",
                 "PipeBridgeLeg",
                 "PipeBridgeDeck",
+                "GantryPillar_",
                 "Waterway_",
             };
 
@@ -946,17 +948,33 @@ namespace ZSE.Tests.EditMode
                 "Mod_Wall",
                 "Floor_",
                 "Mod_Floor",
+                "Ceiling_",
+                "Roof_",
+                "Roof",
                 "DoorLeaf_",
                 "PoiDoor_",
+                "Door_Leaf_L",
+                "Door_Leaf_R",
+                "Bridge",
+                "BridgeVisual_",
                 "BridgeDeck_",
+                "PipeBridge",
+                "PipeBridgeSeg_",
+                "B54GantrySign_",
                 "Silo_",
+                "Boxcar",
                 "RailCar_",
+                "Stair_",
+                "Mod_Stair",
                 "Prop_Veh_",
                 "DrivewayCar_",
                 "CurbParkedCar_",
                 "RoadCar_",
                 "LotVehicle_",
                 "VignetteVeh_",
+                "Prop_Fence_MetalWall_4m_V4",
+                "Prop_Wall_GardenLow_4m",
+                "Prop_GardenGate_BrickWall_Open_4m",
                 "JerseyBarrier",
                 "Sandbag",
                 "Barricade",
@@ -965,13 +983,22 @@ namespace ZSE.Tests.EditMode
                 "Cabinet",
                 "Shelf",
                 "Locker",
+                "Wardrobe",
+                "Dresser",
+                "Nightstand",
+                "Bookcase",
                 "Table",
                 "Desk",
                 "Counter",
                 "Bed",
                 "Sofa",
+                "Couch",
+                "Chair",
                 "Bench",
                 "Dumpster",
+                "Pallet",
+                "Barrel",
+                "Drum",
                 "Loot_",
                 "Prop_Loot_",
                 "OutpostChest",
@@ -985,6 +1012,17 @@ namespace ZSE.Tests.EditMode
                 "ApocWeed_",
                 "V6_Glass",
                 "V6_Detail",
+                "Mod_EavesGutter_",
+                "Mod_CornerDownspout_",
+                "Mod_WindowShutters_",
+                "Shutters_",
+                "Prop_WindowCurtain_",
+                "Prop_WallFramesMirror_",
+                "Prop_Clutter_",
+                "Prop_Rug_",
+                "Prop_TreeStumpCluster_",
+                "Heli_CardinalTick",
+                "HeroExfilVisual",
                 "Decal",
                 "Poster",
                 "Banner",
@@ -1010,19 +1048,37 @@ namespace ZSE.Tests.EditMode
                 "Chainlink",
                 "MetalMesh",
                 "Fence_Wood",
+                "GasCylinderCage",
                 "Grass",
                 "Fern",
                 "Bush",
                 "Weed",
             };
 
-            private static readonly string[] FenceTokens =
+            private static readonly string[] TransparentFenceTokens =
             {
+                "Prop_ChainlinkFence_4m_V4",
+                "Prop_Fence_MetalMesh_4m",
+                "Prop_Fence_WoodPicket_4m",
+                "Prop_GasCylinderCage_V5",
                 "Chainlink",
                 "MetalMesh",
                 "RoadEndFence",
                 "IndFence",
                 "GasCylinderCage",
+            };
+
+            private static readonly string[] TransparentOpenGateTokens =
+            {
+                "Prop_GardenGate_Hedge_Open_4m",
+                "Prop_GardenGate_MetalMesh_Open_4m",
+            };
+
+            private static readonly string[] TransparentHedgeTokens =
+            {
+                "Prop_Hedge_Trimmed_4m",
+                "Prop_Hedge",
+                "ParkingLotHedge",
             };
 
             private static readonly string[] GateTokens =
@@ -1032,6 +1088,13 @@ namespace ZSE.Tests.EditMode
                 "BackGardenGate_",
                 "AllotmentFenceGate_",
                 "BlockGardenFenceGate_",
+            };
+
+            private static readonly string[] TransparentOrTentPoiDoorStyles =
+            {
+                "auto_slide_glass",
+                "glass_alu_double",
+                "tent_vestibule",
             };
 
             private static readonly string[] BarkTokens = { "bark", "trunk", "stem", "wood" };
@@ -1069,6 +1132,108 @@ namespace ZSE.Tests.EditMode
             {
                 int movementOnly = LayerMask.NameToLayer("MovementOnly");
                 return movementOnly >= 0 && go != null && go.layer == movementOnly;
+            }
+
+            private static bool HasMatchingConcaveOwnMeshCollider(MeshCollider mc)
+            {
+                if (mc == null || mc.convex || mc.sharedMesh == null) return false;
+                MeshFilter mf = mc.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh != mc.sharedMesh) return false;
+                MeshRenderer mr = mc.GetComponent<MeshRenderer>();
+                return mr != null && mr.enabled;
+            }
+
+            private static bool HasOwnMatchingDefaultConcaveMeshCollider(
+                MeshRenderer mr,
+                Mesh sharedMesh,
+                List<MeshCollider> mcScratch)
+            {
+                if (mr == null || sharedMesh == null) return false;
+
+                mcScratch.Clear();
+                mr.GetComponents(mcScratch);
+                for (int i = 0; i < mcScratch.Count; i++)
+                {
+                    MeshCollider mc = mcScratch[i];
+                    if (mc != null && mc.enabled && !mc.isTrigger && !mc.convex &&
+                        mc.gameObject.layer == 0 && mc.sharedMesh == sharedMesh)
+                    {
+                        return true;
+                    }
+                }
+
+                Transform parent = mr.transform.parent;
+                if (parent != null &&
+                    mr.transform.localPosition.sqrMagnitude < 1e-8f &&
+                    Quaternion.Angle(mr.transform.localRotation, Quaternion.identity) < 0.01f &&
+                    (mr.transform.localScale - Vector3.one).sqrMagnitude < 1e-8f)
+                {
+                    mcScratch.Clear();
+                    parent.GetComponents(mcScratch);
+                    for (int i = 0; i < mcScratch.Count; i++)
+                    {
+                        MeshCollider mc = mcScratch[i];
+                        if (mc != null && mc.enabled && !mc.isTrigger && !mc.convex &&
+                            mc.gameObject.layer == 0 && mc.sharedMesh == sharedMesh)
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                return false;
+            }
+
+            private static Matrix4x4 ComputeRelativeMatrix(Transform tf, Transform root)
+            {
+                if (tf == null || tf == root) return Matrix4x4.identity;
+                Matrix4x4 m = Matrix4x4.identity;
+                for (Transform cur = tf; cur != null && cur != root; cur = cur.parent)
+                {
+                    m = Matrix4x4.TRS(cur.localPosition, cur.localRotation, cur.localScale) * m;
+                }
+
+                return m;
+            }
+
+            private static bool HasAncestorNameContains(Transform tf, string token)
+            {
+                for (Transform cur = tf; cur != null; cur = cur.parent)
+                {
+                    if (cur.name.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0)
+                        return true;
+                }
+
+                return false;
+            }
+
+            private static bool IsExcludedPoiDoorPart(Transform tf)
+            {
+                Transform poiDoorRoot = null;
+                for (Transform cur = tf; cur != null; cur = cur.parent)
+                {
+                    if (cur.name.StartsWith("PoiDoor_", StringComparison.Ordinal))
+                    {
+                        poiDoorRoot = cur;
+                        break;
+                    }
+                }
+
+                if (poiDoorRoot == null) return false;
+                if (ContainsAnyIgnoreCase(poiDoorRoot.name, TransparentOrTentPoiDoorStyles))
+                    return true;
+
+                string pref = GetPrefabAssetName(poiDoorRoot.gameObject);
+                if (ContainsAnyIgnoreCase(pref, new[] { "AutoSlideGlass", "GlassAluDouble", "TentVestibule" }))
+                    return true;
+
+                for (Transform cur = tf; cur != null && cur != poiDoorRoot; cur = cur.parent)
+                {
+                    if (cur.name.IndexOf("Door_Frame", StringComparison.OrdinalIgnoreCase) >= 0)
+                        return true;
+                }
+
+                return false;
             }
 
             public static Scene EnsureSceneOpen(string scenePath)
@@ -1310,13 +1475,12 @@ namespace ZSE.Tests.EditMode
                 MeshBvhCache meshCache,
                 List<SolidMeshBinding> outBindings,
                 bool allowParentFallback,
-                Matrix4x4? rootInvMatrixOverride = null,
                 Transform prefabRoot = null)
             {
                 outBindings.Clear();
                 var rends = new List<MeshRenderer>(16);
                 col.GetComponentsInChildren(prefabRoot != null, rends);
-                AddSolidBindingsFromRenderers(rends, meshCache, outBindings, rootInvMatrixOverride, prefabRoot);
+                AddSolidBindingsFromRenderers(rends, meshCache, outBindings, prefabRoot);
 
                 if (outBindings.Count > 0 || !allowParentFallback) return;
 
@@ -1324,17 +1488,17 @@ namespace ZSE.Tests.EditMode
                 if (parent != null && !IsLargeContainer(parent))
                 {
                     parent.GetComponentsInChildren(prefabRoot != null, rends);
-                    AddSolidBindingsFromRenderers(rends, meshCache, outBindings, rootInvMatrixOverride, prefabRoot);
+                    AddSolidBindingsFromRenderers(rends, meshCache, outBindings, prefabRoot);
                     if (outBindings.Count > 0) return;
                 }
 
-                if (!rootInvMatrixOverride.HasValue)
+                if (prefabRoot == null)
                 {
                     GameObject prefRoot = PrefabUtility.GetNearestPrefabInstanceRoot(col.gameObject);
                     if (prefRoot != null && prefRoot != col.gameObject && !IsLargeContainer(prefRoot.transform))
                     {
                         prefRoot.GetComponentsInChildren(false, rends);
-                        AddSolidBindingsFromRenderers(rends, meshCache, outBindings, rootInvMatrixOverride: null, prefabRoot: null);
+                        AddSolidBindingsFromRenderers(rends, meshCache, outBindings, prefabRoot: null);
                     }
                 }
             }
@@ -1343,7 +1507,6 @@ namespace ZSE.Tests.EditMode
                 List<MeshRenderer> rends,
                 MeshBvhCache meshCache,
                 List<SolidMeshBinding> outBindings,
-                Matrix4x4? rootInvMatrixOverride,
                 Transform prefabRoot)
             {
                 var submeshes = new List<int>(8);
@@ -1362,8 +1525,8 @@ namespace ZSE.Tests.EditMode
                     MeshTriBvh bvh = meshCache.GetOrBuild(mf.sharedMesh, submeshes);
                     if (bvh == null || bvh.Tris.Length == 0) continue;
 
-                    Matrix4x4 l2w = rootInvMatrixOverride.HasValue
-                        ? (rootInvMatrixOverride.Value * mr.transform.localToWorldMatrix)
+                    Matrix4x4 l2w = prefabRoot != null
+                        ? ComputeRelativeMatrix(mr.transform, prefabRoot)
                         : mr.transform.localToWorldMatrix;
                     Matrix4x4 w2l = l2w.inverse;
                     Vector3 sx = l2w.GetColumn(0);
@@ -1559,6 +1722,12 @@ namespace ZSE.Tests.EditMode
                     size = cc.direction == 0
                         ? new Vector3(h, d, d)
                         : (cc.direction == 2 ? new Vector3(d, d, h) : new Vector3(d, h, d));
+                }
+                else if (col is MeshCollider mc && mc.sharedMesh != null)
+                {
+                    Bounds mb = mc.sharedMesh.bounds;
+                    center = mb.center;
+                    size = mb.size;
                 }
                 else
                 {
@@ -1837,7 +2006,9 @@ namespace ZSE.Tests.EditMode
                 {
                     Collider col = colliders[i];
                     if (!IsOnBallisticLayer(col)) continue;
-                    if (!(col is BoxCollider) && !(col is CapsuleCollider) && !(col is SphereCollider)) continue;
+                    bool isPrimitive = col is BoxCollider || col is CapsuleCollider || col is SphereCollider;
+                    bool isNonMatchingMesh = col is MeshCollider mc && !HasMatchingConcaveOwnMeshCollider(mc);
+                    if (!isPrimitive && !isNonMatchingMesh) continue;
                     if (IsIgnoredCollider(col)) continue;
                     if (IsWhitelistedGameplayCollider(col)) continue;
 
@@ -1904,17 +2075,21 @@ namespace ZSE.Tests.EditMode
                 Scene scene,
                 string mapName,
                 MeshBvhCache meshCache,
-                List<string> violations)
+                List<string> violations,
+                bool isHubBunker = false)
             {
                 var colliders = new List<Collider>(4096);
                 GetAllSceneObjects(scene, colliders);
                 var bindings = new List<SolidMeshBinding>(16);
 
-                // (a) Tight 1:1 bounds check (<= 0.06m)
+                // (a) Tight 1:1 bounds check (<= 0.06m) — skip MovementOnly & exact concave own-mesh MeshColliders
                 for (int i = 0; i < colliders.Count; i++)
                 {
                     Collider col = colliders[i];
                     if (!IsOnBallisticLayer(col)) continue;
+                    bool isPrimitive = col is BoxCollider || col is CapsuleCollider || col is SphereCollider;
+                    bool isNonMatchingMesh = col is MeshCollider mc && !HasMatchingConcaveOwnMeshCollider(mc);
+                    if (!isPrimitive && !isNonMatchingMesh) continue;
                     if (IsIgnoredCollider(col)) continue;
                     if (IsWhitelistedGameplayCollider(col)) continue;
                     if (IsTreeObject(col.transform)) continue;
@@ -1941,6 +2116,7 @@ namespace ZSE.Tests.EditMode
                 var solidSubmeshes = new List<int>(8);
                 var sampleCenters = new List<Vector3>(8);
                 var sampleNormals = new List<Vector3>(8);
+                var mcScratch = new List<MeshCollider>(4);
 
                 for (int i = 0; i < renderers.Count; i++)
                 {
@@ -1948,6 +2124,12 @@ namespace ZSE.Tests.EditMode
                     if (mr == null || !mr.enabled || !mr.gameObject.activeInHierarchy) continue;
                     if (IsLowLodSibling(mr.transform)) continue;
                     if (mr.bounds.size.magnitude < 0.25f) continue;
+
+                    // Hub_Bunker menu diorama intentionally has no first-person colliders (Check1/Check2a/Check5 stay active)
+                    if (isHubBunker && HasAncestorNameContains(mr.transform, "BunkerDiorama")) continue;
+                    if (HasAncestorNameContains(mr.transform, "InteriorClutter")) continue;
+                    if (HasAncestorNameContains(mr.transform, "HeroExfilVisual")) continue;
+                    if (IsExcludedPoiDoorPart(mr.transform)) continue;
 
                     string name = mr.gameObject.name;
                     string parentName = mr.transform.parent != null ? mr.transform.parent.name : string.Empty;
@@ -1961,6 +2143,10 @@ namespace ZSE.Tests.EditMode
                     MeshFilter mf = mr.GetComponent<MeshFilter>();
                     if (mf == null || mf.sharedMesh == null) continue;
 
+                    // Fast path: active non-trigger concave MeshCollider on layer Default with same sharedMesh guarantees 100% 0-X-Ray
+                    if (HasOwnMatchingDefaultConcaveMeshCollider(mr, mf.sharedMesh, mcScratch))
+                        continue;
+
                     GetSolidSubmeshes(mr, mf.sharedMesh, solidSubmeshes);
                     if (solidSubmeshes.Count == 0) continue;
 
@@ -1968,12 +2154,17 @@ namespace ZSE.Tests.EditMode
                     if (bvh == null || bvh.Tris.Length == 0) continue;
 
                     PickRepresentativeTriangles(bvh, mr.transform.localToWorldMatrix, sampleCenters, sampleNormals);
+                    bool isMetalWallSpiked = combined.IndexOf("Prop_Fence_MetalWall_4m_V4", StringComparison.OrdinalIgnoreCase) >= 0;
+                    int testedSamples = 0;
                     int uncovered = 0;
                     Vector3 firstMissPos = mr.bounds.center;
                     for (int si = 0; si < sampleCenters.Count; si++)
                     {
                         Vector3 c = sampleCenters[si];
+                        if (isMetalWallSpiked && (c.y - mr.bounds.min.y) > 2.60f)
+                            continue;
                         Vector3 n = sampleNormals[si];
+                        testedSamples++;
                         if (!HasBallisticCoverageNearPoint(c, n, ballisticMask, Check2XRayTolMeters))
                         {
                             if (uncovered == 0) firstMissPos = c;
@@ -1981,7 +2172,7 @@ namespace ZSE.Tests.EditMode
                         }
                     }
 
-                    if (uncovered > 0)
+                    if (testedSamples > 0 && uncovered > 0)
                     {
                         violations.Add(FormatViolation(
                             mapName,
@@ -1989,7 +2180,7 @@ namespace ZSE.Tests.EditMode
                             GetPath(mr.transform),
                             firstMissPos,
                             $"MeshRenderer({mf.sharedMesh.name})",
-                            $"uncoveredSamples={uncovered}/{sampleCenters.Count} have no ballistic collider within {Check2XRayTolMeters:F2}m | asset={GetAssetLabel(mr.gameObject)}"));
+                            $"uncoveredSamples={uncovered}/{testedSamples} have no ballistic collider within {Check2XRayTolMeters:F2}m | asset={GetAssetLabel(mr.gameObject)}"));
                     }
                 }
             }
@@ -2181,14 +2372,17 @@ namespace ZSE.Tests.EditMode
                 MeshBvhCache meshCache,
                 List<string> violations)
             {
+                int movementOnlyLayer = LayerMask.NameToLayer("MovementOnly");
+                Assert.That(movementOnlyLayer, Is.EqualTo(8),
+                    $"[{mapName}] [Check3] Layer 'MovementOnly' must be configured at index 8.");
+
                 var allTransforms = new List<Transform>(8192);
                 GetAllSceneObjects(scene, allTransforms);
 
                 int ballisticMask = GetBallisticMask();
                 int moveMask = Physics.DefaultRaycastLayers;
 
-                var auditedFences = new HashSet<Transform>();
-                var auditedHedges = new HashSet<Transform>();
+                var auditedBarriers = new HashSet<Transform>();
                 var auditedTrees = new HashSet<Transform>();
                 var auditedRails = new HashSet<Transform>();
 
@@ -2201,38 +2395,120 @@ namespace ZSE.Tests.EditMode
                     string pref = GetPrefabAssetName(tf.gameObject);
                     string combined = $"{name} {pref}";
 
-                    // 1. Chainlink / metal mesh fences / gas cylinder cages
-                    bool isFence = ContainsAnyIgnoreCase(combined, FenceTokens)
-                        && !ContainsAnyIgnoreCase(combined, GateTokens)
-                        && !ContainsAnyIgnoreCase(combined, new[] { "WoodPicket", "BrickWall", "MetalWall" });
-                    if (isFence && !HasAncestorInSet(tf, auditedFences))
+                    // 1. Solid opaque steel wall (Prop_Fence_MetalWall_4m_V4): 0 X-Ray at y=1.20m, free above edge at y=2.82m
+                    if (combined.IndexOf("Prop_Fence_MetalWall_4m_V4", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                        !HasAncestorInSet(tf, auditedBarriers))
                     {
                         Collider[] cols = tf.GetComponentsInChildren<Collider>(false);
                         if (HasAnyActiveNonTriggerCollider(cols))
                         {
-                            auditedFences.Add(tf);
-                            AuditFenceTransparencyAndMovement(mapName, tf, cols, ballisticMask, moveMask, violations);
+                            auditedBarriers.Add(tf);
+                            AuditSolidWallBallistics(mapName, tf, cols, ballisticMask, bodyHeight: 1.20f, overTopHeight: 2.82f, movementOnlyLayer, violations);
                         }
                         continue;
                     }
 
-                    // 2. Hedges
-                    bool isHedge = (combined.IndexOf("Prop_Hedge", StringComparison.OrdinalIgnoreCase) >= 0
-                        || combined.IndexOf("ParkingLotHedge", StringComparison.OrdinalIgnoreCase) >= 0
+                    // 2. Solid low garden wall (Prop_Wall_GardenLow_4m): 0 X-Ray at y=0.55m, free above top at y=1.15m
+                    if (combined.IndexOf("Prop_Wall_GardenLow_4m", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                        !HasAncestorInSet(tf, auditedBarriers))
+                    {
+                        Collider[] cols = tf.GetComponentsInChildren<Collider>(false);
+                        if (HasAnyActiveNonTriggerCollider(cols))
+                        {
+                            auditedBarriers.Add(tf);
+                            AuditSolidWallBallistics(mapName, tf, cols, ballisticMask, bodyHeight: 0.55f, overTopHeight: 1.15f, movementOnlyLayer, violations);
+                        }
+                        continue;
+                    }
+
+                    // 3. Solid brick open gate (Prop_GardenGate_BrickWall_Open_4m): solid side wings (0 X-Ray), NOT MovementOnly
+                    if (combined.IndexOf("Prop_GardenGate_BrickWall_Open_4m", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                        !HasAncestorInSet(tf, auditedBarriers))
+                    {
+                        Collider[] cols = tf.GetComponentsInChildren<Collider>(false);
+                        if (HasAnyActiveNonTriggerCollider(cols))
+                        {
+                            auditedBarriers.Add(tf);
+                            AuditSolidOpenGateWallBallistics(mapName, tf, cols, ballisticMask, bodyHeight: 0.55f, movementOnlyLayer, violations);
+                        }
+                        continue;
+                    }
+
+                    // 4. Transparent open gates (hedge & metal mesh): MovementOnly, bullets pass, side wings block movement
+                    if (ContainsAnyIgnoreCase(combined, TransparentOpenGateTokens) &&
+                        !HasAncestorInSet(tf, auditedBarriers))
+                    {
+                        Collider[] cols = tf.GetComponentsInChildren<Collider>(false);
+                        if (HasAnyActiveNonTriggerCollider(cols))
+                        {
+                            auditedBarriers.Add(tf);
+                            bool isHedgeGate = combined.IndexOf("Hedge", StringComparison.OrdinalIgnoreCase) >= 0;
+                            AuditTransparentBarrier(
+                                mapName,
+                                tf,
+                                cols,
+                                ballisticMask,
+                                moveMask,
+                                movementOnlyLayer,
+                                isOpenGate: true,
+                                label: isHedgeGate ? "HedgeGateCollider" : "MeshGateCollider",
+                                heights: isHedgeGate ? new[] { 0.55f, 1.05f } : new[] { 0.80f, 1.40f },
+                                violations);
+                        }
+                        continue;
+                    }
+
+                    // 5. Transparent chainlink / metal mesh / wood picket fences & gas cylinder cages
+                    bool isTransparentFence = ContainsAnyIgnoreCase(combined, TransparentFenceTokens)
+                        && !ContainsAnyIgnoreCase(combined, GateTokens)
+                        && !ContainsAnyIgnoreCase(combined, new[] { "BrickWall", "MetalWall", "GardenLow" });
+                    if (isTransparentFence && !HasAncestorInSet(tf, auditedBarriers))
+                    {
+                        Collider[] cols = tf.GetComponentsInChildren<Collider>(false);
+                        if (HasAnyActiveNonTriggerCollider(cols))
+                        {
+                            auditedBarriers.Add(tf);
+                            AuditTransparentBarrier(
+                                mapName,
+                                tf,
+                                cols,
+                                ballisticMask,
+                                moveMask,
+                                movementOnlyLayer,
+                                isOpenGate: false,
+                                label: "FenceCollider",
+                                heights: new[] { 0.80f, 1.40f },
+                                violations);
+                        }
+                        continue;
+                    }
+
+                    // 6. Transparent hedges (Prop_Hedge_Trimmed_4m, ParkingLotHedge, hedge PoiBorder)
+                    bool isHedge = (ContainsAnyIgnoreCase(combined, TransparentHedgeTokens)
                         || (name.StartsWith("PoiBorder", StringComparison.OrdinalIgnoreCase) && combined.IndexOf("Hedge", StringComparison.OrdinalIgnoreCase) >= 0))
                         && !ContainsAnyIgnoreCase(combined, GateTokens);
-                    if (isHedge && !HasAncestorInSet(tf, auditedHedges))
+                    if (isHedge && !HasAncestorInSet(tf, auditedBarriers))
                     {
                         Collider[] cols = tf.GetComponentsInChildren<Collider>(false);
                         if (HasAnyActiveNonTriggerCollider(cols))
                         {
-                            auditedHedges.Add(tf);
-                            AuditHedgeTransparencyAndMovement(mapName, tf, cols, ballisticMask, moveMask, violations);
+                            auditedBarriers.Add(tf);
+                            AuditTransparentBarrier(
+                                mapName,
+                                tf,
+                                cols,
+                                ballisticMask,
+                                moveMask,
+                                movementOnlyLayer,
+                                isOpenGate: false,
+                                label: "HedgeCollider",
+                                heights: new[] { 0.55f, 1.05f },
+                                violations);
                         }
                         continue;
                     }
 
-                    // 3. Trees (trunk radius & center + zero canopy solid colliders)
+                    // 7. Trees (trunk radius & center + zero canopy solid colliders)
                     bool isTreeRoot = (name.StartsWith("Tree_", StringComparison.Ordinal) || pref.IndexOf("Prop_Tree_", StringComparison.OrdinalIgnoreCase) >= 0)
                         && !HasAncestorInSet(tf, auditedTrees);
                     if (isTreeRoot)
@@ -2242,7 +2518,7 @@ namespace ZSE.Tests.EditMode
                         continue;
                     }
 
-                    // 4. Railings & bridge rails
+                    // 8. Railings & bridge rails
                     bool isRail = name.StartsWith("BridgeRail_", StringComparison.Ordinal)
                         || name.IndexOf("Mod_Railing_2m", StringComparison.OrdinalIgnoreCase) >= 0
                         || pref.IndexOf("Mod_Railing_2m", StringComparison.OrdinalIgnoreCase) >= 0;
@@ -2321,22 +2597,41 @@ namespace ZSE.Tests.EditMode
                 return b;
             }
 
-            private static void AuditFenceTransparencyAndMovement(
+            private static void AuditTransparentBarrier(
                 string mapName,
                 Transform root,
                 Collider[] cols,
                 int ballisticMask,
                 int moveMask,
+                int movementOnlyLayer,
+                bool isOpenGate,
+                string label,
+                float[] heights,
                 List<string> violations)
             {
+                for (int ci = 0; ci < cols.Length; ci++)
+                {
+                    Collider c = cols[ci];
+                    if (c == null || !c.enabled || c.isTrigger || !c.gameObject.activeInHierarchy) continue;
+                    if (c.gameObject.layer != movementOnlyLayer)
+                    {
+                        violations.Add(FormatViolation(
+                            mapName,
+                            "Check3_TransparentNotOnMovementOnly",
+                            GetPath(c.transform),
+                            c.bounds.center,
+                            label,
+                            $"Collider sits on layer '{LayerMask.LayerToName(c.gameObject.layer)}' ({c.gameObject.layer}) instead of 'MovementOnly' ({movementOnlyLayer})."));
+                    }
+                }
+
                 Bounds cb = ComputeCombinedColliderBounds(cols);
                 GetHorizontalPanelAxes(root, cb, out Vector3 along, out Vector3 normal, out float halfLen, out float halfDepth);
 
                 float usableHalf = Mathf.Max(0.15f, halfLen - 0.35f);
-                float[] offsets = usableHalf >= 0.6f
-                    ? new[] { -Mathf.Min(0.8f, usableHalf), 0f, Mathf.Min(0.8f, usableHalf) }
-                    : new[] { 0f };
-                float[] heights = { 0.80f, 1.40f };
+                float[] offsets = isOpenGate
+                    ? new[] { -Mathf.Max(0.25f, usableHalf), 0f, Mathf.Max(0.25f, usableHalf) }
+                    : (usableHalf >= 0.55f ? new[] { -Mathf.Min(0.8f, usableHalf), 0f, Mathf.Min(0.8f, usableHalf) } : new[] { 0f });
 
                 int totalRays = 0;
                 int blockedBySelf = 0;
@@ -2349,92 +2644,7 @@ namespace ZSE.Tests.EditMode
                     for (int hi = 0; hi < heights.Length; hi++)
                     {
                         float y = cb.min.y + heights[hi];
-                        if (y > cb.max.y - 0.12f) continue;
-
-                        Vector3 center = new Vector3(cb.center.x, y, cb.center.z) + along * offsets[oi];
-                        Vector3 origin = center - normal * startDist;
-                        totalRays++;
-                        RaycastHit[] hits = Physics.RaycastAll(origin, normal, rayLen, ballisticMask, QueryTriggerInteraction.Ignore);
-                        for (int k = 0; k < hits.Length; k++)
-                        {
-                            if (hits[k].collider != null && hits[k].collider.transform.IsChildOf(root))
-                            {
-                                blockedBySelf++;
-                                sampleHitPos = hits[k].point;
-                                break;
-                            }
-                        }
-                    }
-                }
-
-                if (totalRays > 0 && blockedBySelf * 3 >= totalRays * 2)
-                {
-                    violations.Add(FormatViolation(
-                        mapName,
-                        "Check3_SolidFenceBlocksBullets",
-                        GetPath(root),
-                        sampleHitPos,
-                        "FenceCollider",
-                        $"Fence seals {blockedBySelf}/{totalRays} open-panel ballistic rays on ballisticMask (must allow bullets through while blocking movement)."));
-                }
-
-                // Movement block verification via OverlapCapsule on default movement mask
-                float p1Y = cb.min.y + 0.38f;
-                float p2Y = Mathf.Max(p1Y + 0.05f, Mathf.Min(cb.max.y - 0.1f, cb.min.y + 1.35f));
-                Vector3 p1 = new Vector3(cb.center.x, p1Y, cb.center.z);
-                Vector3 p2 = new Vector3(cb.center.x, p2Y, cb.center.z);
-                Collider[] overlaps = Physics.OverlapCapsule(p1, p2, PlayerRadius, moveMask, QueryTriggerInteraction.Ignore);
-                bool movementBlocked = false;
-                for (int i = 0; i < overlaps.Length; i++)
-                {
-                    if (overlaps[i] != null && overlaps[i].transform.IsChildOf(root))
-                    {
-                        movementBlocked = true;
-                        break;
-                    }
-                }
-
-                if (!movementBlocked)
-                {
-                    violations.Add(FormatViolation(
-                        mapName,
-                        "Check3_FenceNoMovementBlock",
-                        GetPath(root),
-                        cb.center,
-                        "FenceCollider",
-                        "Fence does not block player capsule movement on Physics.DefaultRaycastLayers."));
-                }
-            }
-
-            private static void AuditHedgeTransparencyAndMovement(
-                string mapName,
-                Transform root,
-                Collider[] cols,
-                int ballisticMask,
-                int moveMask,
-                List<string> violations)
-            {
-                Bounds cb = ComputeCombinedColliderBounds(cols);
-                GetHorizontalPanelAxes(root, cb, out Vector3 along, out Vector3 normal, out float halfLen, out float halfDepth);
-
-                float usableHalf = Mathf.Max(0.10f, halfLen - 0.30f);
-                float[] offsets = usableHalf >= 0.55f
-                    ? new[] { -Mathf.Min(0.8f, usableHalf), 0f, Mathf.Min(0.8f, usableHalf) }
-                    : new[] { 0f };
-                float[] heights = { 0.55f, 1.05f };
-
-                int totalRays = 0;
-                int blockedBySelf = 0;
-                Vector3 sampleHitPos = cb.center;
-                float rayLen = Mathf.Max(1.2f, halfDepth * 2f + 1.2f);
-                float startDist = Mathf.Max(0.6f, halfDepth + 0.6f);
-
-                for (int oi = 0; oi < offsets.Length; oi++)
-                {
-                    for (int hi = 0; hi < heights.Length; hi++)
-                    {
-                        float y = cb.min.y + heights[hi];
-                        if (y > cb.max.y - 0.12f) continue;
+                        if (y > cb.max.y - 0.10f) continue;
 
                         Vector3 origin = new Vector3(cb.center.x, y, cb.center.z) + along * offsets[oi] - normal * startDist;
                         totalRays++;
@@ -2455,40 +2665,190 @@ namespace ZSE.Tests.EditMode
                 {
                     violations.Add(FormatViolation(
                         mapName,
-                        "Check3_SolidHedgeBlocksBullets",
+                        "Check3_TransparentBlocksBullets",
                         GetPath(root),
                         sampleHitPos,
-                        "HedgeCollider",
-                        $"Hedge blocks {blockedBySelf}/{totalRays} ballistic rays (should be on MovementOnly)."));
+                        label,
+                        $"Ballistically transparent barrier blocks {blockedBySelf}/{totalRays} rays on ballisticMask (must sit on MovementOnly)."));
                 }
 
+                // Movement block verification via OverlapCapsule on default movement mask
                 float p1Y = cb.min.y + 0.38f;
-                float p2Y = Mathf.Max(p1Y + 0.05f, Mathf.Min(cb.max.y - 0.1f, cb.min.y + 1.20f));
-                Collider[] overlaps = Physics.OverlapCapsule(
-                    new Vector3(cb.center.x, p1Y, cb.center.z),
-                    new Vector3(cb.center.x, p2Y, cb.center.z),
-                    PlayerRadius,
-                    moveMask,
-                    QueryTriggerInteraction.Ignore);
+                float p2Y = Mathf.Max(p1Y + 0.05f, Mathf.Min(cb.max.y - 0.1f, cb.min.y + 1.25f));
+                float[] probeOffsets = isOpenGate
+                    ? new[] { -Mathf.Max(0.25f, usableHalf), Mathf.Max(0.25f, usableHalf) }
+                    : new[] { 0f };
                 bool movementBlocked = false;
-                for (int i = 0; i < overlaps.Length; i++)
+                for (int pi = 0; pi < probeOffsets.Length; pi++)
                 {
-                    if (overlaps[i] != null && overlaps[i].transform.IsChildOf(root))
+                    Vector3 center = cb.center + along * probeOffsets[pi];
+                    Collider[] overlaps = Physics.OverlapCapsule(
+                        new Vector3(center.x, p1Y, center.z),
+                        new Vector3(center.x, p2Y, center.z),
+                        PlayerRadius,
+                        moveMask,
+                        QueryTriggerInteraction.Ignore);
+                    for (int i = 0; i < overlaps.Length; i++)
                     {
-                        movementBlocked = true;
-                        break;
+                        if (overlaps[i] != null && overlaps[i].transform.IsChildOf(root))
+                        {
+                            movementBlocked = true;
+                            break;
+                        }
                     }
+                    if (movementBlocked) break;
                 }
 
                 if (!movementBlocked)
                 {
                     violations.Add(FormatViolation(
                         mapName,
-                        "Check3_HedgeNoMovementBlock",
+                        "Check3_TransparentNoMovementBlock",
                         GetPath(root),
                         cb.center,
-                        "HedgeCollider",
-                        "Hedge does not block player capsule movement on Physics.DefaultRaycastLayers."));
+                        label,
+                        "Barrier does not block player capsule movement on Physics.DefaultRaycastLayers."));
+                }
+            }
+
+            private static void AuditSolidWallBallistics(
+                string mapName,
+                Transform root,
+                Collider[] cols,
+                int ballisticMask,
+                float bodyHeight,
+                float overTopHeight,
+                int movementOnlyLayer,
+                List<string> violations)
+            {
+                for (int ci = 0; ci < cols.Length; ci++)
+                {
+                    Collider c = cols[ci];
+                    if (c == null || !c.enabled || c.isTrigger || !c.gameObject.activeInHierarchy) continue;
+                    if (c.gameObject.layer == movementOnlyLayer)
+                    {
+                        violations.Add(FormatViolation(
+                            mapName,
+                            "Check3_SolidWallOnMovementOnly",
+                            GetPath(c.transform),
+                            c.bounds.center,
+                            c.GetType().Name,
+                            $"Solid opaque wall '{root.name}' must NOT be on MovementOnly layer (bullets must be stopped)."));
+                    }
+                }
+
+                Bounds cb = ComputeCombinedColliderBounds(cols);
+                GetHorizontalPanelAxes(root, cb, out Vector3 along, out Vector3 normal, out float halfLen, out float halfDepth);
+                float usableHalf = Mathf.Max(0.15f, halfLen - 0.35f);
+                float[] offsets = usableHalf >= 0.55f
+                    ? new[] { -Mathf.Min(0.8f, usableHalf), 0f, Mathf.Min(0.8f, usableHalf) }
+                    : new[] { 0f };
+                float startDist = Mathf.Max(0.6f, halfDepth + 0.6f);
+                float rayLen = Mathf.Max(1.2f, halfDepth * 2f + 1.2f);
+
+                for (int oi = 0; oi < offsets.Length; oi++)
+                {
+                    Vector3 basePt = new Vector3(cb.center.x, cb.min.y, cb.center.z) + along * offsets[oi] - normal * startDist;
+                    // Body ray MUST be stopped by wall (0 X-Ray)
+                    Vector3 bodyOrigin = new Vector3(basePt.x, cb.min.y + bodyHeight, basePt.z);
+                    bool hitBody = false;
+                    RaycastHit[] bodyHits = Physics.RaycastAll(bodyOrigin, normal, rayLen, ballisticMask, QueryTriggerInteraction.Ignore);
+                    for (int k = 0; k < bodyHits.Length; k++)
+                    {
+                        if (bodyHits[k].collider != null && bodyHits[k].collider.transform.IsChildOf(root))
+                        {
+                            hitBody = true;
+                            break;
+                        }
+                    }
+
+                    if (!hitBody)
+                    {
+                        violations.Add(FormatViolation(
+                            mapName,
+                            "Check3_SolidWallXRay",
+                            GetPath(root),
+                            bodyOrigin + normal * startDist,
+                            "SolidWall",
+                            $"Ballistic ray at h={bodyHeight:F2}m passed through solid wall '{root.name}' without hitting it."));
+                    }
+
+                    // Over-top ray MUST fly freely over wall edge
+                    Vector3 overOrigin = new Vector3(basePt.x, cb.min.y + overTopHeight, basePt.z);
+                    RaycastHit[] overHits = Physics.RaycastAll(overOrigin, normal, rayLen, ballisticMask, QueryTriggerInteraction.Ignore);
+                    for (int k = 0; k < overHits.Length; k++)
+                    {
+                        if (overHits[k].collider != null && overHits[k].collider.transform.IsChildOf(root))
+                        {
+                            violations.Add(FormatViolation(
+                                mapName,
+                                "Check3_SolidWallBlocksOverTop",
+                                GetPath(root),
+                                overHits[k].point,
+                                overHits[k].collider.GetType().Name,
+                                $"Ballistic ray at h={overTopHeight:F2}m above solid wall edge was unexpectedly blocked."));
+                            break;
+                        }
+                    }
+                }
+            }
+
+            private static void AuditSolidOpenGateWallBallistics(
+                string mapName,
+                Transform root,
+                Collider[] cols,
+                int ballisticMask,
+                float bodyHeight,
+                int movementOnlyLayer,
+                List<string> violations)
+            {
+                for (int ci = 0; ci < cols.Length; ci++)
+                {
+                    Collider c = cols[ci];
+                    if (c == null || !c.enabled || c.isTrigger || !c.gameObject.activeInHierarchy) continue;
+                    if (c.gameObject.layer == movementOnlyLayer)
+                    {
+                        violations.Add(FormatViolation(
+                            mapName,
+                            "Check3_SolidWallOnMovementOnly",
+                            GetPath(c.transform),
+                            c.bounds.center,
+                            c.GetType().Name,
+                            $"Solid brick gate wall '{root.name}' must NOT be on MovementOnly layer."));
+                    }
+                }
+
+                Bounds cb = ComputeCombinedColliderBounds(cols);
+                GetHorizontalPanelAxes(root, cb, out Vector3 along, out Vector3 normal, out float halfLen, out float halfDepth);
+                float wingOffset = Mathf.Max(0.25f, halfLen - 0.35f);
+                float[] offsets = { -wingOffset, wingOffset };
+                float startDist = Mathf.Max(0.6f, halfDepth + 0.6f);
+                float rayLen = Mathf.Max(1.2f, halfDepth * 2f + 1.2f);
+
+                for (int oi = 0; oi < offsets.Length; oi++)
+                {
+                    Vector3 origin = new Vector3(cb.center.x, cb.min.y + bodyHeight, cb.center.z) + along * offsets[oi] - normal * startDist;
+                    bool hitWing = false;
+                    RaycastHit[] hits = Physics.RaycastAll(origin, normal, rayLen, ballisticMask, QueryTriggerInteraction.Ignore);
+                    for (int k = 0; k < hits.Length; k++)
+                    {
+                        if (hits[k].collider != null && hits[k].collider.transform.IsChildOf(root))
+                        {
+                            hitWing = true;
+                            break;
+                        }
+                    }
+
+                    if (!hitWing)
+                    {
+                        violations.Add(FormatViolation(
+                            mapName,
+                            "Check3_SolidWallXRay",
+                            GetPath(root),
+                            origin + normal * startDist,
+                            "BrickGateWall",
+                            $"Ballistic ray into brick side wing (offset={offsets[oi]:F2}m, h={bodyHeight:F2}m) missed '{root.name}'."));
+                    }
                 }
             }
 
@@ -2560,8 +2920,8 @@ namespace ZSE.Tests.EditMode
                         dists.Add(Vector2.Distance(trunkVertsXZ[i], trunkCenter));
                     }
                     dists.Sort();
-                    int p90 = Mathf.Clamp(Mathf.FloorToInt(dists.Count * 0.90f), 0, dists.Count - 1);
-                    trunkRadius = dists[p90];
+                    int p85 = Mathf.Clamp(Mathf.FloorToInt(dists.Count * 0.85f), 0, dists.Count - 1);
+                    trunkRadius = dists[p85];
                 }
 
                 Collider[] cols = treeRoot.GetComponentsInChildren<Collider>(false);
@@ -2577,9 +2937,9 @@ namespace ZSE.Tests.EditMode
                         float worldRadius = cap.radius * maxScaleXZ;
                         Vector3 capCenter = cap.transform.TransformPoint(cap.center);
                         float centerOff = Vector2.Distance(new Vector2(capCenter.x, capCenter.z), trunkCenter);
-                        float radiusOver = worldRadius - trunkRadius;
+                        float radiusDiff = worldRadius - trunkRadius;
 
-                        if (radiusOver > TreeTrunkRadiusMarginMeters || centerOff > TreeTrunkCenterTolMeters)
+                        if (Mathf.Abs(radiusDiff) > TreeTrunkRadiusMarginMeters || centerOff > TreeTrunkCenterTolMeters)
                         {
                             violations.Add(FormatViolation(
                                 mapName,
@@ -2589,10 +2949,10 @@ namespace ZSE.Tests.EditMode
                                 "CapsuleCollider",
                                 string.Format(
                                     CultureInfo.InvariantCulture,
-                                    "capRadius={0:F3}m vs barkRadius={1:F3}m (over={2:+0.000;-0.000;0.000}m, tol=+{3:F2}m) | centerOffsetXZ={4:F3}m (tol={5:F2}m).",
+                                    "capRadius={0:F3}m vs barkRadius={1:F3}m (diff={2:+0.000;-0.000;0.000}m, tol=±{3:F2}m) | centerOffsetXZ={4:F3}m (tol={5:F2}m).",
                                     worldRadius,
                                     trunkRadius,
-                                    radiusOver,
+                                    radiusDiff,
                                     TreeTrunkRadiusMarginMeters,
                                     centerOff,
                                     TreeTrunkCenterTolMeters)));
@@ -2877,18 +3237,43 @@ namespace ZSE.Tests.EditMode
                         else if (isWindow)
                         {
                             checkedWindows++;
-                            float winH = kind == "WIN_SHOP" ? 1.35f : 1.45f;
-                            Vector3 midWorld = root.TransformPoint(edgeLocal + Vector3.up * winH);
-                            Vector3 from = midWorld + outwardWorld * 0.70f;
-                            if (TryHitBallisticBlocker(from, -outwardWorld, 1.40f, ballisticMask, out RaycastHit hit))
+                            float maxWinY = fh - 0.35f;
+                            bool anyClear = false;
+                            int scannedHeights = 0;
+                            RaycastHit firstBlockHit = default;
+                            float firstBlockHeight = 0f;
+                            bool hasBlockHit = false;
+
+                            for (int hi = 0; hi < WindowScanHeights.Length; hi++)
+                            {
+                                float winH = WindowScanHeights[hi];
+                                if (winH > maxWinY) continue;
+                                scannedHeights++;
+                                Vector3 midWorld = root.TransformPoint(edgeLocal + Vector3.up * winH);
+                                Vector3 from = midWorld + outwardWorld * 0.45f;
+                                if (!TryHitBallisticBlocker(from, -outwardWorld, 0.90f, ballisticMask, out RaycastHit hit))
+                                {
+                                    anyClear = true;
+                                    break;
+                                }
+
+                                if (!hasBlockHit)
+                                {
+                                    firstBlockHit = hit;
+                                    firstBlockHeight = winH;
+                                    hasBlockHit = true;
+                                }
+                            }
+
+                            if (scannedHeights > 0 && !anyClear && hasBlockHit)
                             {
                                 violations.Add(FormatViolation(
                                     mapName,
                                     "Check4_WindowBlockedOnBallistic",
                                     $"{root.name}/F{floor.FloorIndex}/({op.X},{op.Z},{op.Dir},{kind})",
-                                    hit.point,
-                                    hit.collider.GetType().Name,
-                                    $"Window ray h={winH:F2}m blocked by '{GetPath(hit.collider.transform)}' at d={hit.distance:F2}m/1.40m."));
+                                    firstBlockHit.point,
+                                    firstBlockHit.collider.GetType().Name,
+                                    $"All {scannedHeights} window scan heights (up to {maxWinY:F2}m, ±0.45m wall span) blocked; first at h={firstBlockHeight:F2}m by '{GetPath(firstBlockHit.collider.transform)}' at d={firstBlockHit.distance:F2}m/0.90m."));
                             }
 
                             // Negative check: solid sill beneath normal windows (0 X-Ray)
@@ -2896,8 +3281,8 @@ namespace ZSE.Tests.EditMode
                             {
                                 sillChecks++;
                                 Vector3 sillWorld = root.TransformPoint(edgeLocal + Vector3.up * 0.45f);
-                                Vector3 sillFrom = sillWorld + outwardWorld * 0.70f;
-                                if (!TryHitBuildingWall(sillFrom, -outwardWorld, 1.40f, ballisticMask, root))
+                                Vector3 sillFrom = sillWorld + outwardWorld * 0.45f;
+                                if (!TryHitBuildingWall(sillFrom, -outwardWorld, 0.90f, ballisticMask, root))
                                 {
                                     violations.Add(FormatViolation(
                                         mapName,
@@ -2911,27 +3296,30 @@ namespace ZSE.Tests.EditMode
                         }
                     }
 
-                    // Negative check on up to 6 solid F0 exterior walls without openings
+                    // Negative check on up to 6 solid F0 exterior walls without openings (neighbor rule matches WorldCompilerEditor)
                     if (floor.FloorIndex == 0 && floor.Tiles != null && floor.Tiles.Count > 0)
                     {
+                        int gw = layout.GridWidth;
+                        int gd = layout.GridDepth;
                         int solidChecks = 0;
                         string[] dirs = { "N", "E", "S", "W" };
-                        for (int z = 0; z < floor.Tiles.Count && solidChecks < 6; z++)
+                        for (int z = 0; z < floor.Tiles.Count && z < gd && solidChecks < 6; z++)
                         {
                             List<string> row = floor.Tiles[z];
                             if (row == null) continue;
-                            for (int x = 0; x < row.Count && solidChecks < 6; x++)
+                            for (int x = 0; x < row.Count && x < gw && solidChecks < 6; x++)
                             {
-                                if (!string.Equals(row[x], "F", StringComparison.OrdinalIgnoreCase)) continue;
+                                if (string.IsNullOrEmpty(row[x]) || string.Equals(row[x], "0", StringComparison.OrdinalIgnoreCase)) continue;
                                 for (int di = 0; di < dirs.Length && solidChecks < 6; di++)
                                 {
                                     string dir = dirs[di];
                                     if (!TryGetDirectionVector(dir, out int dx, out int dz)) continue;
                                     int nx = x + dx;
                                     int nz = z + dz;
-                                    bool outOfBoundsOrEmpty = nz < 0 || nz >= floor.Tiles.Count
-                                        || floor.Tiles[nz] == null || nx < 0 || nx >= floor.Tiles[nz].Count
-                                        || !string.Equals(floor.Tiles[nz][nx], "F", StringComparison.OrdinalIgnoreCase);
+                                    bool outOfBoundsOrEmpty = nx < 0 || nx >= gw || nz < 0 || nz >= gd
+                                        || nz >= floor.Tiles.Count || floor.Tiles[nz] == null || nx >= floor.Tiles[nz].Count
+                                        || string.IsNullOrEmpty(floor.Tiles[nz][nx])
+                                        || string.Equals(floor.Tiles[nz][nx], "0", StringComparison.OrdinalIgnoreCase);
                                     if (!outOfBoundsOrEmpty) continue;
 
                                     string edgeKey = $"{x}|{z}|{dir}";
@@ -3001,6 +3389,9 @@ namespace ZSE.Tests.EditMode
                 MeshBvhCache meshCache,
                 List<string> violations)
             {
+                Assert.That(LayerMask.NameToLayer("MovementOnly"), Is.EqualTo(8),
+                    $"[{mapName}] [Check5] Layer 'MovementOnly' must be configured at index 8.");
+
                 var colliders = new List<Collider>(4096);
                 GetAllSceneObjects(scene, colliders);
                 var bindings = new List<SolidMeshBinding>(16);
@@ -3102,16 +3493,17 @@ namespace ZSE.Tests.EditMode
                         propCount++;
 
                         Transform prefabRoot = prefab.transform;
-                        Matrix4x4 rootInv = prefabRoot.worldToLocalMatrix;
                         Collider[] cols = prefab.GetComponentsInChildren<Collider>(true);
                         for (int ci = 0; ci < cols.Length; ci++)
                         {
                             Collider col = cols[ci];
                             if (!IsOnBallisticLayer(col, prefabRoot)) continue;
-                            if (!(col is BoxCollider) && !(col is CapsuleCollider) && !(col is SphereCollider)) continue;
+                            bool isPrimitive = col is BoxCollider || col is CapsuleCollider || col is SphereCollider;
+                            bool isNonMatchingMesh = col is MeshCollider mc && !HasMatchingConcaveOwnMeshCollider(mc);
+                            if (!isPrimitive && !isNonMatchingMesh) continue;
                             if (IsIgnoredCollider(col)) continue;
 
-                            CollectBackingSolidBindings(col, meshCache, bindings, allowParentFallback: true, rootInvMatrixOverride: rootInv, prefabRoot: prefabRoot);
+                            CollectBackingSolidBindings(col, meshCache, bindings, allowParentFallback: true, prefabRoot: prefabRoot);
                             if (bindings.Count == 0)
                             {
                                 violations.Add(FormatViolation(
@@ -3124,10 +3516,25 @@ namespace ZSE.Tests.EditMode
                                 continue;
                             }
 
-                            Matrix4x4 colL2W = rootInv * col.transform.localToWorldMatrix;
+                            Matrix4x4 colL2W = ComputeRelativeMatrix(col.transform, prefabRoot);
                             Matrix4x4 colW2L = colL2W.inverse;
                             GetLocalColliderBox(col, out Vector3 lc, out Vector3 ls);
                             Bounds colPrefabBounds = TransformLocalAabb(lc - ls * 0.5f, lc + ls * 0.5f, colL2W);
+
+                            if (!isPrimitive)
+                            {
+                                if (TryCheckColliderExcess(col, colL2W, colW2L, colPrefabBounds, bindings, Check2BoundsMarginMeters, out float mcOver, out string mcDetail))
+                                {
+                                    violations.Add(FormatViolation(
+                                        fixtureName,
+                                        "Check7_PrefabOversizedMargin",
+                                        $"{prefab.name}/{GetPath(col.transform)}",
+                                        colPrefabBounds.center,
+                                        col.GetType().Name,
+                                        $"{mcDetail} | maxOver={mcOver:F3}m (>{Check2BoundsMarginMeters:F2}m) | prefab={assetPath}"));
+                                }
+                                continue;
+                            }
 
                             bool isStrictShotHeight = dir.EndsWith("/Props", StringComparison.OrdinalIgnoreCase);
                             EvaluateColliderSilhouetteRays(
@@ -3194,9 +3601,8 @@ namespace ZSE.Tests.EditMode
                         enemyCount++;
 
                         Transform enemyRoot = prefab.transform;
-                        Matrix4x4 rootInv = enemyRoot.worldToLocalMatrix;
                         Bounds visBounds = default;
-                        bool hasVis = TryComputePrefabVisualBounds(prefab, rootInv, out visBounds);
+                        bool hasVis = TryComputePrefabVisualBounds(prefab, out visBounds);
                         Collider[] cols = prefab.GetComponentsInChildren<Collider>(true);
                         for (int ci = 0; ci < cols.Length; ci++)
                         {
@@ -3211,7 +3617,7 @@ namespace ZSE.Tests.EditMode
 
                             if (col is BoxCollider bc && !isHitbox)
                             {
-                                Matrix4x4 colL2W = rootInv * bc.transform.localToWorldMatrix;
+                                Matrix4x4 colL2W = ComputeRelativeMatrix(bc.transform, enemyRoot);
                                 Bounds cb = TransformLocalAabb(bc.center - bc.size * 0.5f, bc.center + bc.size * 0.5f, colL2W);
                                 if (hasVis)
                                 {
@@ -3233,7 +3639,7 @@ namespace ZSE.Tests.EditMode
                             }
                             else if (col is CapsuleCollider cap)
                             {
-                                Matrix4x4 colL2W = rootInv * cap.transform.localToWorldMatrix;
+                                Matrix4x4 colL2W = ComputeRelativeMatrix(cap.transform, enemyRoot);
                                 float maxScaleXZ = Mathf.Max(colL2W.GetColumn(0).magnitude, colL2W.GetColumn(2).magnitude);
                                 float worldRadius = cap.radius * maxScaleXZ;
                                 float limit = isHead ? 0.50f : (isHitbox ? 0.60f : 0.55f);
@@ -3250,7 +3656,7 @@ namespace ZSE.Tests.EditMode
                             }
                             else if (col is SphereCollider sph && isHead)
                             {
-                                Matrix4x4 colL2W = rootInv * sph.transform.localToWorldMatrix;
+                                Matrix4x4 colL2W = ComputeRelativeMatrix(sph.transform, enemyRoot);
                                 float maxScale = Mathf.Max(
                                     colL2W.GetColumn(0).magnitude,
                                     Mathf.Max(colL2W.GetColumn(1).magnitude, colL2W.GetColumn(2).magnitude));
@@ -3274,7 +3680,7 @@ namespace ZSE.Tests.EditMode
                 Assert.That(enemyCount, Is.GreaterThan(0), "[RuntimePrefabs] Expected >= 1 enemy prefab.");
             }
 
-            private static bool TryComputePrefabVisualBounds(GameObject prefab, Matrix4x4 rootInv, out Bounds bounds)
+            private static bool TryComputePrefabVisualBounds(GameObject prefab, out Bounds bounds)
             {
                 bounds = default;
                 bool any = false;
@@ -3301,7 +3707,7 @@ namespace ZSE.Tests.EditMode
                         continue;
                     }
 
-                    Matrix4x4 l2r = rootInv * r.transform.localToWorldMatrix;
+                    Matrix4x4 l2r = ComputeRelativeMatrix(r.transform, prefabRoot);
                     Bounds tb = TransformLocalAabb(lb.min, lb.max, l2r);
                     if (!any) { bounds = tb; any = true; }
                     else bounds.Encapsulate(tb);

@@ -1477,7 +1477,7 @@ namespace ZSE.Game.Runtime
                 delta / dist,
                 hitBuffer,
                 dist,
-                Physics.DefaultRaycastLayers,
+                ZsePhysicsLayers.BallisticRaycastMask,
                 QueryTriggerInteraction.Ignore);
 
             float maxBlockDist = dist - 0.02f;
@@ -2179,7 +2179,7 @@ namespace ZSE.Game.Runtime
                         segDir,
                         _firearmRaycastBuffer,
                         segDist,
-                        Physics.DefaultRaycastLayers,
+                        ZsePhysicsLayers.BallisticRaycastMask,
                         QueryTriggerInteraction.Ignore);
 
                     float bestDist = float.MaxValue;
@@ -2728,7 +2728,7 @@ namespace ZSE.Game.Runtime
                     direction,
                     _meleeLosBuffer,
                     envRange,
-                    Physics.DefaultRaycastLayers,
+                    ZsePhysicsLayers.BallisticRaycastMask,
                     QueryTriggerInteraction.Ignore);
 
                 float bestDist = float.MaxValue;
@@ -3928,7 +3928,7 @@ namespace ZSE.Game.Runtime
                     dir,
                     hitBuffer,
                     rangeMeters + 0.65f,
-                    Physics.DefaultRaycastLayers,
+                    ZsePhysicsLayers.BallisticRaycastMask,
                     QueryTriggerInteraction.Ignore);
 
                 float bestDist = float.MaxValue;

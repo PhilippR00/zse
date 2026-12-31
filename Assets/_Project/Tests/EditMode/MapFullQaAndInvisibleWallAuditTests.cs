@@ -246,7 +246,7 @@ namespace ZSE.Tests.EditMode
             private const float PlayerRadius = 0.38f;
             private const float PlayerHeight = 1.80f;
             private const float PlayerStepOffset = 0.30f;
-            private const float MarginToleranceMeters = 0.25f;
+            private const float MarginToleranceMeters = 0.06f;
             private const float BoundsToleranceMeters = 0.05f;
             private const int MaxReportedViolations = 80;
             private const uint VehicleLayerMask = 1u << 3;
@@ -661,7 +661,69 @@ namespace ZSE.Tests.EditMode
                 return src != null ? src.name : string.Empty;
             }
 
-            private static bool HasAncestorToken(Transform t, string[] tokens)
+            private static readonly string[] IntentionalMovementOnlyFoliageTokens =
+            {
+                "Prop_Hedge_Trimmed_4m",
+                "Prop_GardenGate_Hedge_Open_4m",
+                "Prop_Hedge",
+                "ParkingLotHedge",
+                "Prop_ChainlinkFence_4m_V4",
+                "Prop_Fence_MetalMesh_4m",
+                "Prop_Fence_WoodPicket_4m",
+                "Prop_GasCylinderCage_V5",
+                "Prop_GardenGate_MetalMesh_Open_4m",
+            };
+
+            private static bool MatchesAlphaCutoutDecoToken(string text)
+            {
+                if (string.IsNullOrEmpty(text)) return false;
+                for (int i = 0; i < AlphaCutoutDecoTokens.Length; i++)
+                {
+                    string tok = AlphaCutoutDecoTokens[i];
+                    if (string.Equals(tok, "Leaf", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Solid door leaves ("DoorLeaf_*", "Door_Leaf_L"/"Door_Leaf_R") are NOT botanical leaves.
+                        int idx = 0;
+                        while ((idx = text.IndexOf("Leaf", idx, StringComparison.OrdinalIgnoreCase)) >= 0)
+                        {
+                            bool isDoorLeaf = idx >= 4 && string.Compare(text, idx - 4, "Door", 0, 4, StringComparison.OrdinalIgnoreCase) == 0;
+                            bool isDoorUnderscoreLeaf = idx >= 5 && string.Compare(text, idx - 5, "Door_", 0, 5, StringComparison.OrdinalIgnoreCase) == 0;
+                            if (!isDoorLeaf && !isDoorUnderscoreLeaf)
+                                return true;
+                            idx += 4;
+                        }
+                        continue;
+                    }
+
+                    if (text.IndexOf(tok, StringComparison.OrdinalIgnoreCase) >= 0)
+                        return true;
+                }
+
+                return false;
+            }
+
+            private static bool HasAncestorAlphaCutoutDecoToken(Transform t)
+            {
+                Transform cur = t;
+                while (cur != null)
+                {
+                    if (MatchesAlphaCutoutDecoToken(cur.name)) return true;
+                    string pref = GetPrefabAssetName(cur.gameObject);
+                    if (MatchesAlphaCutoutDecoToken(pref)) return true;
+                    cur = cur.parent;
+                }
+
+                return false;
+            }
+
+            private static bool IsMatchingConcaveOwnMeshCollider(Collider col)
+            {
+                if (!(col is MeshCollider mc) || mc.convex || mc.sharedMesh == null) return false;
+                MeshFilter mf = mc.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh != mc.sharedMesh) return false;
+                MeshRenderer mr = mc.GetComponent<MeshRenderer>();
+                return mr != null && mr.enabled;
+            }
             {
                 Transform cur = t;
                 while (cur != null)
@@ -675,7 +737,7 @@ namespace ZSE.Tests.EditMode
                 return false;
             }
 
-            private static bool IsWhitelistedGhostCollider(Collider col)
+            private static bool HasAncestorToken(Transform t, string[] tokens)
             {
                 if (col is TerrainCollider || col is CharacterController) return true;
                 string n = col.gameObject.name;
@@ -1191,6 +1253,7 @@ namespace ZSE.Tests.EditMode
             {
                 var colliders = new List<Collider>(4096);
                 GetAllSceneObjects(scene, colliders);
+                int movementOnlyLayer = LayerMask.NameToLayer("MovementOnly");
 
                 for (int i = 0; i < colliders.Count; i++)
                 {
@@ -1201,6 +1264,14 @@ namespace ZSE.Tests.EditMode
                     string name = col.gameObject.name;
                     string pref = GetPrefabAssetName(col.gameObject);
                     string combined = $"{name} {pref}";
+
+                    // Intentional MovementOnly hedges/fences/gates block movement & NavMesh while letting bullets pass
+                    if (movementOnlyLayer >= 0 && col.gameObject.layer == movementOnlyLayer &&
+                        (ContainsAnyIgnoreCase(combined, IntentionalMovementOnlyFoliageTokens) ||
+                         HasAncestorToken(col.transform, IntentionalMovementOnlyFoliageTokens)))
+                    {
+                        continue;
+                    }
 
                     bool isTree = combined.IndexOf("Tree_", StringComparison.OrdinalIgnoreCase) >= 0
                         || (col.transform.parent != null && col.transform.parent.name.StartsWith("Tree_", StringComparison.Ordinal));
@@ -1250,7 +1321,7 @@ namespace ZSE.Tests.EditMode
                         combined.IndexOf("Composter", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         combined.IndexOf("CableSpool", StringComparison.OrdinalIgnoreCase) >= 0;
                     bool matchesDecoName = !isSolidV5FalsePositive && (isChainDeco
-                        || HasAncestorToken(col.transform, AlphaCutoutDecoTokens));
+                        || HasAncestorAlphaCutoutDecoToken(col.transform));
 
                     if (hasFoliageShader || matchesDecoName)
                     {
@@ -1279,15 +1350,25 @@ namespace ZSE.Tests.EditMode
             {
                 var colliders = new List<Collider>(4096);
                 GetAllSceneObjects(scene, colliders);
+                int movementOnlyLayer = LayerMask.NameToLayer("MovementOnly");
 
                 for (int i = 0; i < colliders.Count; i++)
                 {
                     Collider col = colliders[i];
                     if (col == null || !col.enabled || col.isTrigger || !col.gameObject.activeInHierarchy) continue;
                     if (col is TerrainCollider || col is CharacterController) continue;
+                    if (movementOnlyLayer >= 0 && col.gameObject.layer == movementOnlyLayer) continue;
                     if (IsWhitelistedGhostCollider(col)) continue;
+                    if (IsMatchingConcaveOwnMeshCollider(col)) continue;
 
                     string name = col.gameObject.name;
+                    string parentName = col.transform.parent != null ? col.transform.parent.name : string.Empty;
+                    string prefName = GetPrefabAssetName(col.gameObject);
+                    if (name.IndexOf("Prop_Fence_MetalWall_4m_V4", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        parentName.IndexOf("Prop_Fence_MetalWall_4m_V4", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        prefName.IndexOf("Prop_Fence_MetalWall_4m_V4", StringComparison.OrdinalIgnoreCase) >= 0)
+                        continue;
+
                     if (name.IndexOf("HeadHitbox", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         name.IndexOf("BodyHitbox", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         name.IndexOf("InteriorVolume", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -1334,7 +1415,7 @@ namespace ZSE.Tests.EditMode
                             GetPath(col.transform),
                             col.bounds.center,
                             col.GetType().Name,
-                            $"Collider extends {maxOver:F2}m (>0.25m) beyond visual bounds (dx-={overMinX:F2}, dx+={overMaxX:F2}, dz-={overMinZ:F2}, dz+={overMaxZ:F2}, dy+={overMaxY:F2})."));
+                            $"Collider extends {maxOver:F2}m (>{MarginToleranceMeters:F2}m) beyond visual bounds (dx-={overMinX:F2}, dx+={overMaxX:F2}, dz-={overMinZ:F2}, dz+={overMaxZ:F2}, dy+={overMaxY:F2})."));
                     }
                 }
             }

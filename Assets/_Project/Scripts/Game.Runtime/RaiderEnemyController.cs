@@ -1419,7 +1419,7 @@ namespace ZSE.Game.Runtime
                 direction,
                 _losHitsBuffer,
                 maxDistance,
-                Physics.DefaultRaycastLayers,
+                ZsePhysicsLayers.BallisticRaycastMask,
                 QueryTriggerInteraction.Ignore);
 
             float bestDist = float.MaxValue;
@@ -1955,7 +1955,7 @@ namespace ZSE.Game.Runtime
                 dir / dist,
                 _losHitsBuffer,
                 dist,
-                Physics.DefaultRaycastLayers,
+                ZsePhysicsLayers.BallisticRaycastMask,
                 QueryTriggerInteraction.Ignore);
 
             float nearestDist = float.MaxValue;

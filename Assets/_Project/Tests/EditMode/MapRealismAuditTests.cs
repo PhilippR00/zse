@@ -9733,10 +9733,66 @@ namespace ZSE.Tests.EditMode
                         violations.Add($"{poi.name}/{doorTf.name}: Tent POI must use POI_V6_Door_TentVestibule_1Cell.fbx, got '{doorAssetPath}'.");
                     }
 
+                    bool isTransparentOrTentDoor =
+                        doorTf.name.IndexOf("auto_slide_glass", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        doorTf.name.IndexOf("glass_alu_double", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        doorTf.name.IndexOf("tent_vestibule", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        doorAssetPath.IndexOf("AutoSlideGlass", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        doorAssetPath.IndexOf("GlassAluDouble", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        doorAssetPath.IndexOf("TentVestibule", StringComparison.OrdinalIgnoreCase) >= 0;
+
                     Collider[] cols = doorTf.GetComponentsInChildren<Collider>(true);
-                    if (cols.Length > 0)
+                    if (isTransparentOrTentDoor)
                     {
-                        violations.Add($"{poi.name}/{doorTf.name}: Expected 0 colliders on PoiDoor_*, found {cols.Length} ({cols[0].GetType().Name} on '{cols[0].gameObject.name}').");
+                        if (cols.Length > 0)
+                        {
+                            violations.Add($"{poi.name}/{doorTf.name}: Expected 0 colliders on glass/tent PoiDoor_*, found {cols.Length} ({cols[0].GetType().Name} on '{cols[0].gameObject.name}').");
+                        }
+                    }
+                    else
+                    {
+                        for (int ci = 0; ci < cols.Length; ci++)
+                        {
+                            Collider col = cols[ci];
+                            Transform leafRoot = null;
+                            for (Transform cur = col.transform; cur != null && cur != doorTf; cur = cur.parent)
+                            {
+                                if (cur.name.Equals("Door_Leaf_L", StringComparison.Ordinal) ||
+                                    cur.name.Equals("Door_Leaf_R", StringComparison.Ordinal))
+                                {
+                                    leafRoot = cur;
+                                    break;
+                                }
+                            }
+
+                            if (leafRoot == null)
+                            {
+                                violations.Add($"{poi.name}/{doorTf.name}: Expected 0 colliders on door frame/non-leaf, found {col.GetType().Name} on '{col.gameObject.name}'.");
+                                continue;
+                            }
+
+                            MeshRenderer leafMr = col.GetComponent<MeshRenderer>();
+                            if (leafMr != null && IsPoiDoorGlassOnlyRenderer(leafMr))
+                            {
+                                violations.Add($"{poi.name}/{doorTf.name}/{col.gameObject.name}: Expected 0 colliders on glass-only door leaf renderer, found {col.GetType().Name}.");
+                                continue;
+                            }
+
+                            if (!(col is MeshCollider leafMc) || leafMc.convex)
+                            {
+                                violations.Add($"{poi.name}/{doorTf.name}/{col.gameObject.name}: Opaque door leaf collider must be a non-convex MeshCollider (got {col.GetType().Name}{(col is MeshCollider mc2 && mc2.convex ? " convex=true" : string.Empty)}).");
+                            }
+
+                            if (col.gameObject.GetComponents<Collider>().Length != 1)
+                            {
+                                violations.Add($"{poi.name}/{doorTf.name}/{col.gameObject.name}: Expected exactly 1 collider on opaque door leaf mesh, found {col.gameObject.GetComponents<Collider>().Length}.");
+                            }
+
+                            if (!HasIgnoreFromBuildNavMeshModifier(col.transform, leafRoot))
+                            {
+                                violations.Add($"{poi.name}/{doorTf.name}/{col.gameObject.name}: Opaque door leaf MeshCollider missing NavMeshModifier with ignoreFromBuild=true.");
+                            }
+                        }
                     }
 
                     foreach (MeshRenderer mr in doorTf.GetComponentsInChildren<MeshRenderer>(true))
@@ -9823,9 +9879,54 @@ namespace ZSE.Tests.EditMode
             Assert.That(violations, Is.Empty,
                 $"{scenePath}: Found {violations.Count} POI-V6 Door audit violation(s):\n{FormatSample(violations)}");
 
-            string doorSummary = $"[POI-V6 DOORS AUDIT] {scenePath}: {totalPoiDoors} PoiDoor_* portals ({twoCellPortalCount} 2-Cell), 0 residential Mod_Door_Leaf, 0 colliders, 100% '{expectedSectorMatPrefix}*'.";
+            string doorSummary = $"[POI-V6 DOORS AUDIT] {scenePath}: {totalPoiDoors} PoiDoor_* portals ({twoCellPortalCount} 2-Cell), 0 residential Mod_Door_Leaf, 0 colliders on frames/glass/tent (concave MeshCollider + ignoreFromBuild allowed on opaque leaves), 100% '{expectedSectorMatPrefix}*'.";
             TestContext.Out.WriteLine(doorSummary);
             Debug.Log(doorSummary);
+        }
+
+        private static bool IsPoiDoorGlassOnlyRenderer(MeshRenderer mr)
+        {
+            if (mr == null) return false;
+            Material[] mats = mr.sharedMaterials;
+            if (mats == null || mats.Length == 0) return false;
+            bool hasNonNull = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                Material m = mats[i];
+                if (m == null) continue;
+                hasNonNull = true;
+                string mn = m.name ?? string.Empty;
+                bool isGlass = mn.IndexOf("Glass", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                               mn.IndexOf("V6_Glass", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!isGlass) return false;
+            }
+
+            return hasNonNull;
+        }
+
+        private static bool HasIgnoreFromBuildNavMeshModifier(Transform start, Transform stopInclusive)
+        {
+            for (Transform cur = start; cur != null; cur = cur.parent)
+            {
+                Component mod = FindComponentByTypeName(cur.gameObject, "NavMeshModifier");
+                if (mod != null)
+                {
+                    using (var so = new SerializedObject(mod))
+                    {
+                        bool ignore = so.FindProperty("m_IgnoreFromBuild")?.boolValue ?? false;
+                        if (ignore)
+                        {
+                            if (cur == start) return true;
+                            SerializedProperty applyChildren = so.FindProperty("m_ApplyToChildren");
+                            if (applyChildren == null || applyChildren.boolValue) return true;
+                        }
+                    }
+                }
+
+                if (cur == stopInclusive) break;
+            }
+
+            return false;
         }
         }
     }

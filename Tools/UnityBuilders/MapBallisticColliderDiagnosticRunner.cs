@@ -67,10 +67,16 @@ public static class MapBallisticColliderDiagnosticRunner
         "Prop_Loot_", "Prop_LootCrate_", "Loot_", "OutpostChest", "LootBag",
     };
 
+    private static readonly string[] OpaqueSolidFenceWallTokens =
+    {
+        "Prop_Fence_MetalWall", "Prop_Wall_GardenLow", "Prop_GardenGate_BrickWall",
+    };
+
     private static readonly string[] FenceHedgeTokens =
     {
         "Chainlink", "MetalMesh", "RoadEndFence", "IndFence", "GasCylinderCage", "Hedge", "PoiBorder",
-        "Fence_WoodPicket", "Fence_MetalWall",
+        "Fence_WoodPicket", "Fence_MetalWall", "Wall_GardenLow", "GardenGate_BrickWall",
+        "GardenGate_Hedge", "GardenGate_MetalMesh",
     };
 
     private static readonly string[] GameplayColliderTokens =
@@ -128,8 +134,33 @@ public static class MapBallisticColliderDiagnosticRunner
 
     private static readonly string[] BarkMatTokens =
     {
-        "bark", "trunk",
+        "bark", "trunk", "stem",
     };
+
+    private static readonly string[] CanopyExcludeTokens =
+    {
+        "foliage", "leaf", "leaves", "needle", "canopy", "crown", "twig",
+    };
+
+    private static readonly string[] XRayDecoExcludeTokens =
+    {
+        "GroundCover_3D", "ApocWeed_", "ApocIvy_", "Roads_", "Sidewalks_", "Alleys_",
+        "Plazas_", "PavedZone_", "Driveways_", "Walkways_", "Terraces_", "Railyard_BallastBed_3D",
+        "BallastBed", "Waterway_", "Terrain",
+        "Mod_EavesGutter_", "Mod_CornerDownspout_", "Mod_WindowShutters_",
+        "Prop_WindowCurtain_", "Prop_WallFramesMirror_", "Prop_Clutter_",
+        "Prop_Rug_", "Prop_TreeStumpCluster_", "InteriorClutter",
+        "V6_Detail", "V6_Glass", "Heli_CardinalTick", "HeroExfilVisual",
+        "Door_Frame", "auto_slide_glass", "glass_alu_double", "tent_vestibule",
+        "Railing", "BridgeRail", "Downspout", "Gutter", "Trim", "Curb",
+        "Glass", "Decal", "Poster", "Banner", "Lamp", "Bulb",
+        "Grass", "Fern", "Bush", "Weed",
+    };
+
+    private static readonly float[] WindowMultiHeights = { 1.10f, 1.45f, 1.85f, 2.35f, 2.85f, 3.35f };
+    private const float WindowWallProbeHalfSpan = 0.45f;
+    private const double VisualScaleDeltaTol = 0.0005;
+    private const double VisualSizeDeltaTol = 0.001;
 
     private static readonly string[] MapLevelContainerNames =
     {
@@ -151,11 +182,9 @@ public static class MapBallisticColliderDiagnosticRunner
             || n.StartsWith("Vig_", StringComparison.Ordinal);
     }
 
-    private static readonly string[] GroundSurfaceSkipTokens =
+    private static readonly string[] SolidWallOnlyNoXRayTokens =
     {
-        "GroundCover_3D", "ApocWeed_", "ApocIvy_", "Roads_", "Sidewalks_", "Alleys_",
-        "Plazas_", "PavedZone_", "Driveways_", "Walkways_", "Terraces_", "Railyard_BallastBed_3D",
-        "Waterway_", "Terrain",
+        "Prop_Fence_MetalWall", "Prop_Wall_GardenLow", "Prop_GardenGate_BrickWall",
     };
 
     private sealed class MapSpec
@@ -423,6 +452,53 @@ public static class MapBallisticColliderDiagnosticRunner
         public List<MapVisualSnapshot> maps = new List<MapVisualSnapshot>();
     }
 
+    public sealed class VisualEntryDelta
+    {
+        public string path = string.Empty;
+        public string status = string.Empty;
+        public double scaleDelta;
+        public double sizeDelta;
+    }
+
+    public sealed class VisualMapDiff
+    {
+        public string mapName = string.Empty;
+        public bool foundInBaseline;
+        public int baselineCount;
+        public int afterFixCount;
+        public int countDelta;
+        public bool scaleHashMatch;
+        public bool boundsHashMatch;
+        public double sumScaleDeltaX;
+        public double sumScaleDeltaY;
+        public double sumScaleDeltaZ;
+        public double sumSizeDeltaX;
+        public double sumSizeDeltaY;
+        public double sumSizeDeltaZ;
+        public double maxScaleDelta;
+        public double maxSizeDelta;
+        public int entriesCompared;
+        public int entriesChanged;
+        public int entriesMissing;
+        public int entriesAdded;
+        public bool invariant;
+        public List<VisualEntryDelta> topDeltas = new List<VisualEntryDelta>();
+    }
+
+    public sealed class VisualBoundsDiffReport
+    {
+        public string baselinePath = string.Empty;
+        public string afterFixPath = string.Empty;
+        public bool visualSizeInvariant;
+        public bool allScaleHashesMatch;
+        public bool allBoundsHashesMatch;
+        public double maxScaleDelta;
+        public double maxSizeDelta;
+        public int mapsCompared;
+        public int mapsMissingInBaseline;
+        public List<VisualMapDiff> maps = new List<VisualMapDiff>();
+    }
+
     // =========================================================================
     // INTERNAL AGGREGATOR & RAY STRUCTURES
     // =========================================================================
@@ -576,26 +652,38 @@ public static class MapBallisticColliderDiagnosticRunner
         // Build global category summary & top-level counters
         BuildGlobalRollups(report, fbxAggs);
 
-        string utf8NoBomReport = JsonUtility.ToJson(report, true);
+        string utf8NoBomReport = SerializeAuditReportJson(report);
         string reportPath = Path.Combine(outputDir, "ballistic_audit_report.json").Replace('\\', '/');
         File.WriteAllText(reportPath, utf8NoBomReport, new UTF8Encoding(false));
 
         if (writeVisualBounds)
         {
             string snapPath = Path.Combine(outputDir, "visual_bounds_snapshot.json").Replace('\\', '/');
-            File.WriteAllText(snapPath, JsonUtility.ToJson(visualFile, true), new UTF8Encoding(false));
+            File.WriteAllText(snapPath, SerializeVisualSnapshotJson(visualFile), new UTF8Encoding(false));
+        }
+
+        VisualBoundsDiffReport visualDiff = null;
+        if (writeVisualBounds && string.Equals(runMode, "after_fix", StringComparison.OrdinalIgnoreCase))
+        {
+            string baseSnapPath = Path.Combine(BaselineDir, "visual_bounds_snapshot.json").Replace('\\', '/');
+            if (File.Exists(baseSnapPath))
+            {
+                string afterSnapPath = Path.Combine(outputDir, "visual_bounds_snapshot.json").Replace('\\', '/');
+                visualDiff = ComputeVisualBoundsDiff(baseSnapPath, afterSnapPath, visualFile);
+                string diffPath = Path.Combine(outputDir, "visual_bounds_diff.json").Replace('\\', '/');
+                File.WriteAllText(diffPath, SerializeVisualBoundsDiffJson(visualDiff), new UTF8Encoding(false));
+            }
         }
 
         if (captureScreenshots && string.Equals(runMode, "baseline", StringComparison.OrdinalIgnoreCase))
         {
-            var tf = new ScreenshotTargetFile { targets = new List<ScreenshotMeta>(report.screenshots) };
-            File.WriteAllText(Path.Combine(outputDir, "screenshot_targets.json"), JsonUtility.ToJson(tf, true), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(outputDir, "screenshot_targets.json"), SerializeScreenshotTargetsJson(report.screenshots), new UTF8Encoding(false));
         }
 
         MeshCache.Clear();
         MatInfoCache.Clear();
 
-        string summary = FormatCompactSummary(report);
+        string summary = FormatCompactSummary(report, visualDiff);
         Debug.Log("[ZSE BallisticAudit]\n" + summary);
         return summary;
     }
@@ -857,7 +945,7 @@ public static class MapBallisticColliderDiagnosticRunner
             radii.Add(Mathf.Sqrt(dx * dx + dz * dz));
         }
         radii.Sort();
-        float trunkRadius = radii[Mathf.Clamp((int)(radii.Count * 0.95f), 0, radii.Count - 1)];
+        float trunkRadius = radii[Mathf.Clamp((int)(radii.Count * 0.85f), 0, radii.Count - 1)];
 
         Collider[] cols = treeRoot.GetComponentsInChildren<Collider>(false);
         for (int i = 0; i < cols.Length; i++)
@@ -874,16 +962,16 @@ public static class MapBallisticColliderDiagnosticRunner
                 Vector3 wc = cap.transform.TransformPoint(cap.center);
                 float overhang = worldR - trunkRadius;
                 float offsetXz = Mathf.Sqrt((wc.x - cx) * (wc.x - cx) + (wc.z - cz) * (wc.z - cz));
-                if (overhang > agg.MaxOverhangMeters) agg.MaxOverhangMeters = overhang;
-                if (overhang > TreeRadiusToleranceMeters || offsetXz > TreeCenterToleranceMeters)
+                if (Mathf.Abs(overhang) > agg.MaxOverhangMeters) agg.MaxOverhangMeters = Mathf.Abs(overhang);
+                if (Mathf.Abs(overhang) > TreeRadiusToleranceMeters || offsetXz > TreeCenterToleranceMeters)
                 {
                     mapRep.treesMismatch++;
                     agg.ProblemInstanceCount++;
                     RecordFinding(mapRep, catMap, mapName, "TreeTrunkCapsuleMismatch", "Trees", assetKey, GetPath(cap.transform),
                         "CapsuleCollider", LayerMask.LayerToName(cap.gameObject.layer), wc, 0, 0,
                         overhang > 0f ? Mathf.Clamp01(overhang / Mathf.Max(0.05f, worldR)) : 0f,
-                        Mathf.Max(0f, overhang), Mathf.Max(overhang, offsetXz),
-                        $"capsuleR={worldR:F3}m vs barkR={trunkRadius:F3}m (diff={overhang:+0.000;-0.000}m), centerOffsetXZ={offsetXz:F3}m");
+                        Mathf.Max(0f, overhang), Mathf.Max(Mathf.Abs(overhang), offsetXz),
+                        $"capsuleR={worldR:F3}m vs barkR(p85)={trunkRadius:F3}m (diff={overhang:+0.000;-0.000}m), centerOffsetXZ={offsetXz:F3}m");
                 }
             }
             else if (col is BoxCollider || col is SphereCollider)
@@ -921,6 +1009,13 @@ public static class MapBallisticColliderDiagnosticRunner
             else combined.Encapsulate(c.bounds);
         }
         if (!hasAnyCollider || mainCol == null) return;
+
+        string rootSig = BuildAncestorSignature(root);
+        if (ContainsAnyIgnoreCase(rootSig, OpaqueSolidFenceWallTokens))
+        {
+            AuditOpaqueSolidFenceWall(root, rootSig, combined, mainCol, mapName, ballisticMask, mapRep, catMap, agg);
+            return;
+        }
 
         // Shoot perpendicular across the fence/hedge at heights 0.80m and 1.40m across [-0.8, 0, +0.8]
         Vector3 right = root.right; right.y = 0f; if (right.sqrMagnitude < 1e-4f) right = Vector3.right; right.Normalize();
@@ -963,16 +1058,24 @@ public static class MapBallisticColliderDiagnosticRunner
         }
 
         // Check movement blocking with player capsule on DefaultRaycastLayers
-        Vector3 capP0 = new Vector3(combined.center.x, combined.min.y + 0.45f, combined.center.z);
-        Vector3 capP1 = capP0 + Vector3.up * Mathf.Max(0.2f, PlayerCapsuleHeight - 2f * PlayerCapsuleRadius);
-        Collider[] overlaps = Physics.OverlapCapsule(capP0, capP1, PlayerCapsuleRadius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        bool isOpenGate = rootSig.IndexOf("Open_4m", StringComparison.OrdinalIgnoreCase) >= 0
+            && rootSig.IndexOf("GardenGate", StringComparison.OrdinalIgnoreCase) >= 0;
+        Vector3[] movOffsets = isOpenGate
+            ? new[] { Vector3.zero, longDir * (Mathf.Max(spanR, spanF) * 0.36f), -longDir * (Mathf.Max(spanR, spanF) * 0.36f) }
+            : new[] { Vector3.zero };
         bool movementBlocked = false;
-        for (int i = 0; i < overlaps.Length; i++)
+        for (int mi = 0; mi < movOffsets.Length && !movementBlocked; mi++)
         {
-            if (overlaps[i] != null && (overlaps[i].transform == root || overlaps[i].transform.IsChildOf(root)))
+            Vector3 capP0 = new Vector3(combined.center.x, combined.min.y + 0.45f, combined.center.z) + movOffsets[mi];
+            Vector3 capP1 = capP0 + Vector3.up * Mathf.Max(0.2f, PlayerCapsuleHeight - 2f * PlayerCapsuleRadius);
+            Collider[] overlaps = Physics.OverlapCapsule(capP0, capP1, PlayerCapsuleRadius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < overlaps.Length; i++)
             {
-                movementBlocked = true;
-                break;
+                if (overlaps[i] != null && (overlaps[i].transform == root || overlaps[i].transform.IsChildOf(root)))
+                {
+                    movementBlocked = true;
+                    break;
+                }
             }
         }
         if (!movementBlocked) mapRep.fenceHedgeMovementOpen++;
@@ -988,6 +1091,86 @@ public static class MapBallisticColliderDiagnosticRunner
                 DescribeColliderType(mainCol), string.IsNullOrEmpty(blockingLayer) ? LayerMask.LayerToName(mainCol.gameObject.layer) : blockingLayer,
                 combined.center, totalRays, blockedRays, ratio, 0f, 0f,
                 $"Ballistic rays blocked={blockedRays}/{totalRays} ({ratio * 100f:F0}%), movementBlocked={movementBlocked}");
+        }
+    }
+
+    private static void AuditOpaqueSolidFenceWall(
+        Transform root,
+        string rootSig,
+        Bounds combined,
+        Collider mainCol,
+        string mapName,
+        int ballisticMask,
+        MapReport mapRep,
+        Dictionary<string, CategoryCount> catMap,
+        FbxAgg agg)
+    {
+        bool isMetalWall = rootSig.IndexOf("Prop_Fence_MetalWall", StringComparison.OrdinalIgnoreCase) >= 0;
+        bool isGardenLow = rootSig.IndexOf("Prop_Wall_GardenLow", StringComparison.OrdinalIgnoreCase) >= 0;
+        if (!isMetalWall && !isGardenLow)
+        {
+            return;
+        }
+
+        Vector3 right = root.right; right.y = 0f; if (right.sqrMagnitude < 1e-4f) right = Vector3.right; right.Normalize();
+        Vector3 fwd = root.forward; fwd.y = 0f; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();
+        float spanR = Mathf.Abs(Vector3.Dot(combined.size, right));
+        float spanF = Mathf.Abs(Vector3.Dot(combined.size, fwd));
+        Vector3 crossDir = spanR >= spanF ? fwd : right;
+        float halfDepth = Mathf.Max(0.8f, Mathf.Min(spanR, spanF) * 0.5f + 0.55f);
+        float scaleY = Mathf.Max(0.01f, Mathf.Abs(root.lossyScale.y));
+
+        Bounds visBounds = combined;
+        MeshRenderer[] mrs = root.GetComponentsInChildren<MeshRenderer>(false);
+        bool hasVis = false;
+        for (int i = 0; i < mrs.Length; i++)
+        {
+            if (mrs[i] == null || !mrs[i].enabled) continue;
+            if (!hasVis) { visBounds = mrs[i].bounds; hasVis = true; }
+            else visBounds.Encapsulate(mrs[i].bounds);
+        }
+
+        float baseY = visBounds.min.y;
+        float solidY = baseY + (isMetalWall ? 1.20f : 0.50f) * scaleY;
+        Vector3 solidCenter = new Vector3(visBounds.center.x, solidY, visBounds.center.z);
+        bool stopped = false;
+        RaycastHit[] solidHits = Physics.RaycastAll(solidCenter - crossDir * halfDepth, crossDir, halfDepth * 2f, ballisticMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < solidHits.Length; i++)
+        {
+            Collider c = solidHits[i].collider;
+            if (c != null && !c.isTrigger && (c.transform == root || c.transform.IsChildOf(root)))
+            {
+                stopped = true;
+                break;
+            }
+        }
+
+        if (!stopped)
+        {
+            mapRep.xrayFindings++;
+            agg.ProblemInstanceCount++;
+            RecordFinding(mapRep, catMap, mapName, "SolidFenceXRay", "FencesAndHedges",
+                ResolveAssetKey(root.gameObject), GetPath(root), DescribeColliderType(mainCol),
+                LayerMask.LayerToName(mainCol.gameObject.layer), solidCenter, 1, 1, 1.0f, 0f, 0f,
+                $"Opaque wall did not stop ballistic ray @ y={(solidY - baseY):F2}m (0-X-Ray violation).");
+        }
+
+        float overY = isMetalWall ? (baseY + 2.82f * scaleY) : (visBounds.max.y + 0.15f);
+        Vector3 overCenter = new Vector3(visBounds.center.x, overY, visBounds.center.z);
+        RaycastHit[] overHits = Physics.RaycastAll(overCenter - crossDir * halfDepth, crossDir, halfDepth * 2f, ballisticMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < overHits.Length; i++)
+        {
+            Collider c = overHits[i].collider;
+            if (c != null && !c.isTrigger && (c.transform == root || c.transform.IsChildOf(root)))
+            {
+                mapRep.airWallFindings++;
+                agg.ProblemInstanceCount++;
+                RecordFinding(mapRep, catMap, mapName, "MetalWallOverTopBlocked", "FencesAndHedges",
+                    ResolveAssetKey(root.gameObject), GetPath(c.transform), DescribeColliderType(c),
+                    LayerMask.LayerToName(c.gameObject.layer), overHits[i].point, 1, 1, 1.0f, 0f, 0f,
+                    $"Shot over solid wall top @ y={(overY - baseY):F2}m unexpectedly blocked (collider maxY={c.bounds.max.y:F2}m).");
+                break;
+            }
         }
     }
 
@@ -1007,17 +1190,36 @@ public static class MapBallisticColliderDiagnosticRunner
         {
             MeshRenderer mr = rends[i];
             if (mr == null || !mr.enabled || !mr.gameObject.activeInHierarchy) continue;
+            if (IsLowLodSibling(mr.transform)) continue;
             if (!mr.TryGetComponent(out MeshFilter mf) || mf.sharedMesh == null) continue;
-            if (IsSkippedForXRay(mr.transform)) continue;
+            string mrPath = GetPath(mr.transform);
+            if (IsSkippedForXRay(mapName, mr.transform, mrPath, mr)) continue;
+
+            // Fast-path: identical non-trigger MeshCollider on a ballistic layer guarantees 0-X-Ray geometrically.
+            if (mr.TryGetComponent(out MeshCollider ownMc)
+                && ownMc.enabled && !ownMc.isTrigger
+                && ownMc.sharedMesh == mf.sharedMesh
+                && (ballisticMask & (1 << ownMc.gameObject.layer)) != 0)
+            {
+                continue;
+            }
 
             string cat = ClassifyTransform(mr.transform, null);
-            if (cat == "Trees" || cat == "FencesAndHedges" || cat == "OtherStructure") continue;
-            if (cat == "StreetAndIndustrialProps" && mr.bounds.size.magnitude < 0.45f) continue;
-            if (mr.bounds.size.magnitude < 0.35f) continue;
+            bool isSolidFenceWall = ContainsAnyIgnoreCase(mrPath, SolidWallOnlyNoXRayTokens);
+            bool isOpaqueDoorLeaf = mr.name.StartsWith("DoorLeaf_", StringComparison.Ordinal)
+                || ((string.Equals(mr.name, "Door_Leaf_L", StringComparison.Ordinal) || string.Equals(mr.name, "Door_Leaf_R", StringComparison.Ordinal)
+                    || mrPath.IndexOf("/Door_Leaf_L", StringComparison.Ordinal) >= 0 || mrPath.IndexOf("/Door_Leaf_R", StringComparison.Ordinal) >= 0)
+                    && IsOpaquePoiDoorPath(mrPath));
+
+            if (!isSolidFenceWall && !isOpaqueDoorLeaf)
+            {
+                if (cat == "Trees" || cat == "FencesAndHedges" || cat == "OtherStructure") continue;
+                if (cat == "StreetAndIndustrialProps" && mr.bounds.size.magnitude < 0.45f) continue;
+                if (mr.bounds.size.magnitude < 0.35f) continue;
+            }
 
             // Check representative solid triangles per object root (avoid checking 20 tiny sub-parts on one car)
-            Transform checkKey = FindCategoryRoot(mr.transform, cat);
-            if (checkKey == null) checkKey = mr.transform;
+            Transform checkKey = isOpaqueDoorLeaf ? mr.transform : (FindCategoryRoot(mr.transform, cat) ?? mr.transform);
             if (!checkedRoots.Add(checkKey)) continue;
 
             // Sample solid visible centroid from first solid mesh binding on this renderer
@@ -1072,8 +1274,30 @@ public static class MapBallisticColliderDiagnosticRunner
         Dictionary<string, FbxAgg> fbxAggs)
     {
         string buildingsDir = $"Assets/_Project/Data/Maps/{spec.SectorId}/buildings";
+        string archetypesDir = Path.Combine(buildingsDir, "archetypes");
         if (!Directory.Exists(buildingsDir)) return;
 
+        var buildingEntries = new List<(Transform root, string bId, string jsonPath)>();
+        var visitedRoots = new HashSet<Transform>();
+
+        // 1. Primary path: BuildingEnemySpawnZone._buildingId (supports shared archetypes/)
+        var monos = new List<MonoBehaviour>(2048);
+        GetAllSceneObjects(scene, monos);
+        for (int i = 0; i < monos.Count; i++)
+        {
+            MonoBehaviour mb = monos[i];
+            if (mb == null || !mb.gameObject.activeInHierarchy) continue;
+            if (!string.Equals(mb.GetType().Name, "BuildingEnemySpawnZone", StringComparison.Ordinal)) continue;
+            var so = new SerializedObject(mb);
+            string bId = so.FindProperty("_buildingId")?.stringValue ?? string.Empty;
+            if (string.IsNullOrEmpty(bId)) continue;
+            string jp = ResolveBuildingJsonPath(buildingsDir, archetypesDir, bId);
+            if (string.IsNullOrEmpty(jp)) continue;
+            if (visitedRoots.Add(mb.transform))
+                buildingEntries.Add((mb.transform, bId, jp));
+        }
+
+        // 2. Fallback: direct Compiled_<buildingId> lookup for buildings without spawn zone
         var allTfs = new List<Transform>(8192);
         GetAllSceneObjects(scene, allTfs);
         var byName = new Dictionary<string, Transform>(StringComparer.OrdinalIgnoreCase);
@@ -1086,12 +1310,20 @@ public static class MapBallisticColliderDiagnosticRunner
 
         string[] files = Directory.GetFiles(buildingsDir, "*.json");
         Array.Sort(files, StringComparer.OrdinalIgnoreCase);
-
         for (int fi = 0; fi < files.Length; fi++)
         {
-            if (!(MiniJson.Parse(File.ReadAllText(files[fi])) is Dictionary<string, object> bData)) continue;
-            string bId = bData.TryGetValue("buildingId", out object bidO) ? Convert.ToString(bidO, CultureInfo.InvariantCulture) : Path.GetFileNameWithoutExtension(files[fi]);
-            if (!byName.TryGetValue("Compiled_" + bId, out Transform root)) continue;
+            if (!(MiniJson.Parse(File.ReadAllText(files[fi])) is Dictionary<string, object> preview)) continue;
+            string bId = preview.TryGetValue("buildingId", out object bidO) ? Convert.ToString(bidO, CultureInfo.InvariantCulture) : Path.GetFileNameWithoutExtension(files[fi]);
+            if (byName.TryGetValue("Compiled_" + bId, out Transform root) && visitedRoots.Add(root))
+                buildingEntries.Add((root, bId, files[fi]));
+        }
+
+        for (int bi = 0; bi < buildingEntries.Count; bi++)
+        {
+            var entry = buildingEntries[bi];
+            Transform root = entry.root;
+            string bId = entry.bId;
+            if (!(MiniJson.Parse(File.ReadAllText(entry.jsonPath)) is Dictionary<string, object> bData)) continue;
 
             int gw = Mathf.RoundToInt(ToFloat(GetDictVal(bData, "gridWidth")));
             int gd = Mathf.RoundToInt(ToFloat(GetDictVal(bData, "gridDepth")));
@@ -1117,59 +1349,115 @@ public static class MapBallisticColliderDiagnosticRunner
                         if (!(ops[oi] is Dictionary<string, object> op)) continue;
                         int tx = Mathf.RoundToInt(ToFloat(GetDictVal(op, "x")));
                         int tz = Mathf.RoundToInt(ToFloat(GetDictVal(op, "z")));
-                        string dir = (Convert.ToString(GetDictVal(op, "dir"), CultureInfo.InvariantCulture) ?? "N").ToUpperInvariant();
-                        string kind = (Convert.ToString(GetDictVal(op, "kind"), CultureInfo.InvariantCulture) ?? string.Empty).ToUpperInvariant();
-                        openingSet.Add($"{tx},{tz},{dir}");
+                        string dir = (Convert.ToString(GetDictVal(op, "dir"), CultureInfo.InvariantCulture) ?? "N").Trim().ToUpperInvariant();
+                        string kind = (Convert.ToString(GetDictVal(op, "kind"), CultureInfo.InvariantCulture) ?? string.Empty).Trim().ToUpperInvariant();
 
                         if (!TryDirVec(dir, out float dx, out float dz)) continue;
+                        openingSet.Add($"{tx},{tz},{dir}");
+                        string oppDir = GetOppositeDir(dir);
+                        if (!string.IsNullOrEmpty(oppDir))
+                            openingSet.Add($"{tx + Mathf.RoundToInt(dx)},{tz + Mathf.RoundToInt(dz)},{oppDir}");
+
                         Vector3 edgeLocal = new Vector3(ox + (tx + 0.5f + dx * 0.5f) * cs, fy, oz + (tz + 0.5f + dz * 0.5f) * cs);
                         Vector3 outLocal = new Vector3(dx, 0f, dz);
                         Vector3 outWorld = root.TransformDirection(outLocal).normalized;
 
                         bool isDoor = kind == "D_EXT" || kind == "D_INT" || kind == "OPEN";
-                        bool isWindow = kind == "WIN" || kind == "WIN_SHOP" || kind == "SHOP_WIN" || kind == "W_LARGE" || kind == "WINDOW";
+                        bool isWindow = kind == "WIN" || kind == "WIN_BROKEN" || kind == "WIN_SHOP" || kind == "SHOP_WIN" || kind == "W" || kind == "W_LARGE" || kind == "WINDOW";
                         if (!isDoor && !isWindow) continue;
 
-                        float[] heights = isDoor ? new[] { 0.60f, 1.20f, 1.65f } : (kind == "WIN_SHOP" || kind == "SHOP_WIN" ? new[] { 1.15f, 1.55f } : new[] { 1.45f });
-                        for (int hi = 0; hi < heights.Length; hi++)
+                        if (isDoor)
                         {
-                            Vector3 edgePt = root.TransformPoint(edgeLocal + Vector3.up * heights[hi]);
-                            Vector3 rayStart = edgePt + outWorld * 0.70f;
-                            if (isDoor) mapRep.doorsChecked++;
-                            else mapRep.windowsChecked++;
-
-                            if (Physics.Raycast(rayStart, -outWorld, out RaycastHit hit, 1.40f, ballisticMask, QueryTriggerInteraction.Ignore))
+                            float[] doorHeights = { 0.60f, 1.20f, 1.65f };
+                            for (int hi = 0; hi < doorHeights.Length; hi++)
                             {
-                                // Ignore hits cleanly outside the doorway wall plane (>0.35m from center line means furniture/distant wall)
-                                if (Mathf.Abs(hit.distance - 0.70f) <= 0.35f)
+                                Vector3 edgePt = root.TransformPoint(edgeLocal + Vector3.up * doorHeights[hi]);
+                                Vector3 rayStart = edgePt + outWorld * 0.70f;
+                                mapRep.doorsChecked++;
+
+                                if (Physics.Raycast(rayStart, -outWorld, out RaycastHit hit, 1.40f, ballisticMask, QueryTriggerInteraction.Ignore))
                                 {
-                                    if (isDoor) mapRep.doorsBlocked++;
-                                    else mapRep.windowsBlocked++;
-                                    string hPath = GetPath(hit.collider.transform);
-                                    string hKey = ResolveAssetKey(hit.collider.gameObject);
-                                    FbxAgg agg = GetOrCreateFbxAgg(fbxAggs, hKey, "WindowsAndDoors", DescribeColliderType(hit.collider), spec.MapName, hPath, new List<SolidMeshBinding>());
-                                    agg.ProblemInstanceCount++;
-                                    RecordFinding(mapRep, catMap, spec.MapName, isDoor ? "BlockedDoorOpening" : "BlockedWindowOpening",
-                                        "WindowsAndDoors", hKey, hPath, DescribeColliderType(hit.collider),
-                                        LayerMask.LayerToName(hit.collider.gameObject.layer), hit.point, 1, 1, 1.0f, 0f, 0f,
-                                        $"{bId} F{floorIdx} ({tx},{tz},{dir}) kind={kind} y={heights[hi]:F2}m blocked by {hit.collider.name}");
+                                    if (Mathf.Abs(hit.distance - 0.70f) <= 0.35f)
+                                    {
+                                        mapRep.doorsBlocked++;
+                                        string hPath = GetPath(hit.collider.transform);
+                                        string hKey = ResolveAssetKey(hit.collider.gameObject);
+                                        FbxAgg agg = GetOrCreateFbxAgg(fbxAggs, hKey, "WindowsAndDoors", DescribeColliderType(hit.collider), spec.MapName, hPath, new List<SolidMeshBinding>());
+                                        agg.ProblemInstanceCount++;
+                                        RecordFinding(mapRep, catMap, spec.MapName, "BlockedDoorOpening",
+                                            "WindowsAndDoors", hKey, hPath, DescribeColliderType(hit.collider),
+                                            LayerMask.LayerToName(hit.collider.gameObject.layer), hit.point, 1, 1, 1.0f, 0f, 0f,
+                                            $"{bId} F{floorIdx} ({tx},{tz},{dir}) kind={kind} y={doorHeights[hi]:F2}m blocked by {hit.collider.name}");
+                                    }
                                 }
+                            }
+                        }
+                        else
+                        {
+                            // Multi-height window scan (1.10..3.35m, capped at fh - 0.35m) with wall-focused ±0.45m ray.
+                            // At least one realistic opening height must pass unobstructed.
+                            mapRep.windowsChecked++;
+                            float maxWinH = Mathf.Max(0.85f, fh - 0.35f);
+                            int tested = 0;
+                            bool anyClear = false;
+                            RaycastHit firstHit = default;
+                            float firstHitH = 0f;
+                            bool hasFirstHit = false;
+
+                            for (int hi = 0; hi < WindowMultiHeights.Length; hi++)
+                            {
+                                float wh = WindowMultiHeights[hi];
+                                if (wh > maxWinH) continue;
+                                tested++;
+                                Vector3 edgePt = root.TransformPoint(edgeLocal + Vector3.up * wh);
+                                Vector3 rayStart = edgePt + outWorld * WindowWallProbeHalfSpan;
+                                if (!TryFindClosestBallisticHit(rayStart, -outWorld, WindowWallProbeHalfSpan * 2f, ballisticMask, out RaycastHit hit))
+                                {
+                                    anyClear = true;
+                                    break;
+                                }
+                                if (!hasFirstHit) { hasFirstHit = true; firstHit = hit; firstHitH = wh; }
+                            }
+
+                            if (tested == 0)
+                            {
+                                float fallbackH = Mathf.Min(1.45f, maxWinH);
+                                tested = 1;
+                                Vector3 edgePt = root.TransformPoint(edgeLocal + Vector3.up * fallbackH);
+                                Vector3 rayStart = edgePt + outWorld * WindowWallProbeHalfSpan;
+                                if (!TryFindClosestBallisticHit(rayStart, -outWorld, WindowWallProbeHalfSpan * 2f, ballisticMask, out RaycastHit hit))
+                                    anyClear = true;
+                                else { hasFirstHit = true; firstHit = hit; firstHitH = fallbackH; }
+                            }
+
+                            if (!anyClear)
+                            {
+                                mapRep.windowsBlocked++;
+                                string hPath = hasFirstHit && firstHit.collider != null ? GetPath(firstHit.collider.transform) : "<unknown>";
+                                string hKey = hasFirstHit && firstHit.collider != null ? ResolveAssetKey(firstHit.collider.gameObject) : bId;
+                                string hType = hasFirstHit && firstHit.collider != null ? DescribeColliderType(firstHit.collider) : "Unknown";
+                                string hLayer = hasFirstHit && firstHit.collider != null ? LayerMask.LayerToName(firstHit.collider.gameObject.layer) : "Unknown";
+                                FbxAgg agg = GetOrCreateFbxAgg(fbxAggs, hKey, "WindowsAndDoors", hType, spec.MapName, hPath, new List<SolidMeshBinding>());
+                                agg.ProblemInstanceCount++;
+                                RecordFinding(mapRep, catMap, spec.MapName, "BlockedWindowOpening",
+                                    "WindowsAndDoors", hKey, hPath, hType, hLayer, firstHit.point, tested, tested, 1.0f, 0f, 0f,
+                                    $"{bId} F{floorIdx} ({tx},{tz},{dir}) kind={kind} blocked at all {tested} height(s) (maxH={maxWinH:F2}m); first y={firstHitH:F2}m by {(hasFirstHit && firstHit.collider != null ? firstHit.collider.name : "<unknown>")}");
                             }
                         }
                     }
                 }
 
-                // Sample up to 6 solid exterior walls on floor 0 for 0-X-Ray verification
+                // Sample up to 6 true exterior solid walls on floor 0 for 0-X-Ray verification
                 if (floorIdx == 0 && GetDictVal(fl, "tiles") is List<object> tiles)
                 {
                     int wallsChecked = 0;
+                    string[] dirs = { "N", "E", "S", "W" };
                     for (int tz = 0; tz < gd && tz < tiles.Count && wallsChecked < 6; tz++)
                     {
                         if (!(tiles[tz] is List<object> row)) continue;
                         for (int tx = 0; tx < gw && tx < row.Count && wallsChecked < 6; tx++)
                         {
                             if (!string.Equals(Convert.ToString(row[tx], CultureInfo.InvariantCulture), "F", StringComparison.OrdinalIgnoreCase)) continue;
-                            string[] dirs = { "N", "S", "E", "W" };
                             for (int di = 0; di < dirs.Length && wallsChecked < 6; di++)
                             {
                                 string d = dirs[di];
@@ -1177,14 +1465,13 @@ public static class MapBallisticColliderDiagnosticRunner
                                 if (!TryDirVec(d, out float dx, out float dz)) continue;
                                 int nx = tx + Mathf.RoundToInt(dx);
                                 int nz = tz + Mathf.RoundToInt(dz);
-                                if (IsFloorTile(tiles, nx, nz, gw, gd)) continue;
+                                if (!IsEmptyVoidTile(tiles, nx, nz, gw, gd)) continue;
 
                                 wallsChecked++;
                                 mapRep.solidWallsChecked++;
-                                Vector3 edgePt = root.TransformPoint(new Vector3(ox + (tx + 0.5f + dx * 0.5f) * cs, fy + 1.35f, oz + (tz + 0.5f + dz * 0.5f) * cs));
+                                Vector3 edgePt = root.TransformPoint(new Vector3(ox + (tx + 0.5f + dx * 0.5f) * cs, fy + 1.20f, oz + (tz + 0.5f + dz * 0.5f) * cs));
                                 Vector3 outWorld = root.TransformDirection(new Vector3(dx, 0f, dz)).normalized;
-                                if (!Physics.Raycast(edgePt + outWorld * 0.65f, -outWorld, out RaycastHit wHit, 1.30f, ballisticMask, QueryTriggerInteraction.Ignore)
-                                    || Mathf.Abs(wHit.distance - 0.65f) > 0.38f)
+                                if (!TryHitBuildingWall(edgePt + outWorld * 0.75f, -outWorld, 1.50f, ballisticMask, root))
                                 {
                                     mapRep.solidWallsXRay++;
                                     mapRep.xrayFindings++;
@@ -1198,6 +1485,38 @@ public static class MapBallisticColliderDiagnosticRunner
                 }
             }
         }
+    }
+
+    private static bool TryFindClosestBallisticHit(Vector3 origin, Vector3 dir, float dist, int ballisticMask, out RaycastHit bestHit)
+    {
+        bestHit = default;
+        RaycastHit[] hits = Physics.RaycastAll(origin, dir, dist, ballisticMask, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        bool found = false;
+        for (int i = 0; i < hits.Length; i++)
+        {
+            Collider c = hits[i].collider;
+            if (c == null || c.isTrigger || c is TerrainCollider || c is CharacterController) continue;
+            if (hits[i].distance < best)
+            {
+                best = hits[i].distance;
+                bestHit = hits[i];
+                found = true;
+            }
+        }
+        return found;
+    }
+
+    private static bool TryHitBuildingWall(Vector3 origin, Vector3 dir, float dist, int ballisticMask, Transform buildingRoot)
+    {
+        RaycastHit[] hits = Physics.RaycastAll(origin, dir, dist, ballisticMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < hits.Length; i++)
+        {
+            Collider c = hits[i].collider;
+            if (c == null || c.isTrigger || c is TerrainCollider || c is CharacterController) continue;
+            if (c.transform.IsChildOf(buildingRoot)) return true;
+        }
+        return false;
     }
 
     // =========================================================================
@@ -1388,10 +1707,13 @@ public static class MapBallisticColliderDiagnosticRunner
         public string Category;
         public string[] PrimaryTokens;
         public string[] FallbackTokens;
+        public string[] RequiredPathTokens;
+        public string[] ExcludedPathTokens;
         public bool Side34View;
         public bool PreferInterior;
         public bool IsTreeShot;
         public bool IsFenceShot;
+        public bool IsGroundFloorExteriorShot;
     }
 
     private static readonly ShotSlot[] DiagnosticSlots =
@@ -1400,7 +1722,7 @@ public static class MapBallisticColliderDiagnosticRunner
         new ShotSlot { FileName = "02_map01_fence_chainlink_hedge.png",    MapName = "Map01_Lindenstrasse", Category = "FencesAndHedges",              PrimaryTokens = new[] { "Chainlink", "MetalMesh" }, FallbackTokens = new[] { "Hedge", "Fence" }, IsFenceShot = true },
         new ShotSlot { FileName = "03_map01_tree_trunk_capsule.png",       MapName = "Map01_Lindenstrasse", Category = "Trees",                        PrimaryTokens = new[] { "Prop_Tree_AutumnOak", "Prop_Tree_Birch", "Prop_Tree_Spruce" }, FallbackTokens = new[] { "Tree_" }, IsTreeShot = true },
         new ShotSlot { FileName = "04_map01_interior_furniture_loot.png",  MapName = "Map01_Lindenstrasse", Category = "FurnitureAndInterior",         PrimaryTokens = new[] { "Prop_PharmacyCounter", "Prop_Loot_Med", "Prop_Loot_", "Prop_OfficeDesk" }, FallbackTokens = new[] { "Counter", "Desk", "Table", "Loot_" }, PreferInterior = true },
-        new ShotSlot { FileName = "05_map02_window_door_v6.png",           MapName = "Map02_Altstadt",      Category = "WindowsAndDoors",              PrimaryTokens = new[] { "Mod_Wall_Ext_Window", "Mod_Wall_Ext_Door", "DoorLeaf_F0", "V6_Glass" }, FallbackTokens = new[] { "Window", "Door" } },
+        new ShotSlot { FileName = "05_map02_window_door_v6.png",           MapName = "Map02_Altstadt",      Category = "WindowsAndDoors",              PrimaryTokens = new[] { "PoiDoor_F0", "Compiled_building_altstadt_rathaus" }, FallbackTokens = new[] { "POI_V6_Shell", "V6_ExtWall", "Door_Leaf" }, RequiredPathTokens = new[] { "Compiled_building_" }, ExcludedPathTokens = new[] { "ExfilTunnelPortal", "RoadEndPortal", "Tunnel", "Gate" }, IsGroundFloorExteriorShot = true },
         new ShotSlot { FileName = "06_map03_bridge_rail_waterway.png",     MapName = "Map03_Klaerwerk",     Category = "RailingsAndGameplayColliders", PrimaryTokens = new[] { "BridgeRail_", "Landmark_S03_Bridge" }, FallbackTokens = new[] { "Bridge", "Waterway_" } },
         new ShotSlot { FileName = "07_map04_skybridge_ambulance.png",      MapName = "Map04_Klinik",        Category = "Vehicles",                     PrimaryTokens = new[] { "AmbulanceRTW", "Ambulance" }, FallbackTokens = new[] { "Skybridge", "HospitalBed" }, Side34View = true },
         new ShotSlot { FileName = "08_map05_boxcar_railyard_fence.png",    MapName = "Map05_Bahnhof",       Category = "RailingsAndGameplayColliders", PrimaryTokens = new[] { "Waggon_Boxcar", "Boxcar", "RailCar_" }, FallbackTokens = new[] { "IndFence", "Chainlink", "PipeRack" }, Side34View = true },
@@ -1444,7 +1766,6 @@ public static class MapBallisticColliderDiagnosticRunner
                 ScreenshotMeta saved = null;
                 savedTargets?.TryGetValue(slot.FileName, out saved);
 
-                Collider target = FindDeterministicShotTarget(allCols, slot, saved?.targetPath);
                 var meta = new ScreenshotMeta
                 {
                     fileName = slot.FileName,
@@ -1452,41 +1773,78 @@ public static class MapBallisticColliderDiagnosticRunner
                     category = slot.Category,
                 };
 
-                if (target == null)
+                Collider target;
+                Vector3 camPos;
+                Vector3 lookAt;
+                List<RayMarker> markers;
+                List<SolidMeshBinding> bindings;
+                int solidCnt;
+                int airCnt;
+
+                if (slot.IsGroundFloorExteriorShot)
                 {
-                    meta.captured = false;
-                    meta.note = "No matching target collider found in scene.";
-                    results.Add(meta);
-                    continue;
+                    bool reuseSavedF0 = saved != null && saved.captured && string.Equals(saved.note, "f0_exterior_v3", StringComparison.Ordinal);
+                    if (TryPickGroundFloorExteriorOpeningShot(scene, spec, allCols, ballisticMask,
+                        out target, out camPos, out lookAt, out markers, out solidCnt, out airCnt, out string f0Note))
+                    {
+                        if (reuseSavedF0)
+                        {
+                            camPos = new Vector3(saved.camX, saved.camY, saved.camZ);
+                            lookAt = new Vector3(saved.lookX, saved.lookY, saved.lookZ);
+                        }
+                        meta.note = f0Note;
+                        bindings = target != null ? CollectSolidBindingsForCollider(target, includeParentFallback: true) : new List<SolidMeshBinding>();
+                    }
+                    else
+                    {
+                        target = FindDeterministicShotTarget(allCols, slot, null);
+                        if (target == null)
+                        {
+                            meta.captured = false;
+                            meta.note = "No matching F0 exterior portal/window collider found.";
+                            results.Add(meta);
+                            continue;
+                        }
+                        bindings = CollectSolidBindingsForCollider(target, includeParentFallback: true);
+                        Bounds vb = ComputeVisualBounds(bindings, target.bounds);
+                        markers = BuildShotMarkers(target, bindings, slot, ballisticMask, out solidCnt, out airCnt);
+                        PickShotCamera(target, vb, slot, out camPos, out lookAt);
+                    }
+                }
+                else
+                {
+                    target = FindDeterministicShotTarget(allCols, slot, saved?.targetPath);
+                    if (target == null)
+                    {
+                        meta.captured = false;
+                        meta.note = "No matching target collider found in scene.";
+                        results.Add(meta);
+                        continue;
+                    }
+
+                    bindings = CollectSolidBindingsForCollider(target, includeParentFallback: true);
+                    if (bindings.Count == 0 && slot.IsTreeShot)
+                        bindings = CollectAllSubtreeBindings(FindCategoryRoot(target.transform, "Trees") ?? target.transform, excludeLod1Plus: true);
+                    Bounds visualBounds = ComputeVisualBounds(bindings, target.bounds);
+
+                    markers = BuildShotMarkers(target, bindings, slot, ballisticMask, out solidCnt, out airCnt);
+                    if (saved != null && saved.captured)
+                    {
+                        camPos = new Vector3(saved.camX, saved.camY, saved.camZ);
+                        lookAt = new Vector3(saved.lookX, saved.lookY, saved.lookZ);
+                    }
+                    else
+                    {
+                        PickShotCamera(target, visualBounds, slot, out camPos, out lookAt);
+                    }
                 }
 
                 meta.targetPath = GetPath(target.transform);
                 meta.colliderType = DescribeColliderType(target);
                 meta.layerName = LayerMask.LayerToName(target.gameObject.layer);
-
-                // Visual bounds for stable framing across baseline vs after_fix
-                List<SolidMeshBinding> bindings = CollectSolidBindingsForCollider(target, includeParentFallback: true);
-                if (bindings.Count == 0 && slot.IsTreeShot)
-                    bindings = CollectAllSubtreeBindings(FindCategoryRoot(target.transform, "Trees") ?? target.transform, excludeLod1Plus: true);
-                Bounds visualBounds = ComputeVisualBounds(bindings, target.bounds);
-
-                // Compute ray markers for visual proof
-                List<RayMarker> markers = BuildShotMarkers(target, bindings, slot, ballisticMask, out int solidCnt, out int airCnt);
                 meta.solidRays = solidCnt;
                 meta.airRays = airCnt;
                 meta.airHitRatio = (solidCnt + airCnt) > 0 ? (float)airCnt / (solidCnt + airCnt) : 0f;
-
-                Vector3 camPos;
-                Vector3 lookAt;
-                if (saved != null && saved.captured)
-                {
-                    camPos = new Vector3(saved.camX, saved.camY, saved.camZ);
-                    lookAt = new Vector3(saved.lookX, saved.lookY, saved.lookZ);
-                }
-                else
-                {
-                    PickShotCamera(target.transform, visualBounds, slot, out camPos, out lookAt);
-                }
 
                 meta.camX = Round4(camPos.x); meta.camY = Round4(camPos.y); meta.camZ = Round4(camPos.z);
                 meta.lookX = Round4(lookAt.x); meta.lookY = Round4(lookAt.y); meta.lookZ = Round4(lookAt.z);
@@ -1510,6 +1868,168 @@ public static class MapBallisticColliderDiagnosticRunner
         {
             UnityEngine.Object.DestroyImmediate(camGo);
         }
+    }
+
+    private static bool TryPickGroundFloorExteriorOpeningShot(
+        Scene scene,
+        MapSpec spec,
+        List<Collider> allCols,
+        int ballisticMask,
+        out Collider targetCol,
+        out Vector3 camPos,
+        out Vector3 lookAt,
+        out List<RayMarker> markers,
+        out int solidCnt,
+        out int airCnt,
+        out string note)
+    {
+        targetCol = null;
+        camPos = Vector3.zero;
+        lookAt = Vector3.zero;
+        markers = new List<RayMarker>();
+        solidCnt = 0;
+        airCnt = 0;
+        note = "f0_exterior_v3";
+
+        var allTfs = new List<Transform>(8192);
+        GetAllSceneObjects(scene, allTfs);
+        var compiled = new List<Transform>();
+        for (int i = 0; i < allTfs.Count; i++)
+        {
+            Transform t = allTfs[i];
+            if (t != null && t.gameObject.activeInHierarchy && t.name.StartsWith("Compiled_building_", StringComparison.Ordinal))
+                compiled.Add(t);
+        }
+
+        compiled.Sort((a, b) =>
+        {
+            bool aRathaus = a.name.IndexOf("altstadt_rathaus", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool bRathaus = b.name.IndexOf("altstadt_rathaus", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (aRathaus != bRathaus) return aRathaus ? -1 : 1;
+            return string.CompareOrdinal(a.name, b.name);
+        });
+
+        string buildingsDir = $"Assets/_Project/Data/Maps/{spec.SectorId}/buildings";
+        string archetypesDir = Path.Combine(buildingsDir, "archetypes");
+
+        for (int bi = 0; bi < compiled.Count; bi++)
+        {
+            Transform root = compiled[bi];
+            string bId = root.name.Substring("Compiled_".Length);
+            string jp = ResolveBuildingJsonPath(buildingsDir, archetypesDir, bId);
+            if (string.IsNullOrEmpty(jp)) continue;
+            if (!(MiniJson.Parse(File.ReadAllText(jp)) is Dictionary<string, object> bData)) continue;
+
+            int gw = Mathf.RoundToInt(ToFloat(GetDictVal(bData, "gridWidth")));
+            int gd = Mathf.RoundToInt(ToFloat(GetDictVal(bData, "gridDepth")));
+            float cs = ToFloat(GetDictVal(bData, "gridCellSizeMeters"));
+            float fh = ToFloat(GetDictVal(bData, "floorHeightMeters"));
+            if (gw <= 0 || gd <= 0 || cs <= 0f || fh <= 0f) continue;
+
+            float ox = -gw * cs * 0.5f;
+            float oz = -gd * cs * 0.5f;
+            if (!(GetDictVal(bData, "floors") is List<object> floors)) continue;
+
+            Dictionary<string, object> f0 = null;
+            for (int fi = 0; fi < floors.Count; fi++)
+            {
+                if (floors[fi] is Dictionary<string, object> fd && Mathf.RoundToInt(ToFloat(GetDictVal(fd, "floorIndex"))) == 0)
+                {
+                    f0 = fd;
+                    break;
+                }
+            }
+            if (f0 == null) continue;
+            var tiles = GetDictVal(f0, "tiles") as List<object>;
+            if (!(GetDictVal(f0, "openings") is List<object> ops)) continue;
+
+            var candidates = new List<(int rank, Vector3 edgeWorld, Vector3 outWorld, bool isDoor)>();
+            for (int oi = 0; oi < ops.Count; oi++)
+            {
+                if (!(ops[oi] is Dictionary<string, object> op)) continue;
+                int tx = Mathf.RoundToInt(ToFloat(GetDictVal(op, "x")));
+                int tz = Mathf.RoundToInt(ToFloat(GetDictVal(op, "z")));
+                string dir = (Convert.ToString(GetDictVal(op, "dir"), CultureInfo.InvariantCulture) ?? string.Empty).Trim().ToUpperInvariant();
+                string kind = (Convert.ToString(GetDictVal(op, "kind"), CultureInfo.InvariantCulture) ?? string.Empty).Trim().ToUpperInvariant();
+                if (!TryDirVec(dir, out float dx, out float dz)) continue;
+                if (tiles != null && !IsEmptyVoidTile(tiles, tx + Mathf.RoundToInt(dx), tz + Mathf.RoundToInt(dz), gw, gd)) continue;
+
+                bool isDoor = kind == "D_EXT";
+                bool isWin = kind == "WIN_SHOP" || kind == "WIN" || kind == "W_LARGE" || kind == "WINDOW";
+                if (!isDoor && !isWin) continue;
+
+                Vector3 edgeWorld = root.TransformPoint(new Vector3(ox + (tx + 0.5f + dx * 0.5f) * cs, 0f, oz + (tz + 0.5f + dz * 0.5f) * cs));
+                Vector3 outWorld = root.TransformDirection(new Vector3(dx, 0f, dz)).normalized;
+                int rank = isDoor ? 0 : (kind == "WIN_SHOP" ? 1 : 2);
+                candidates.Add((rank, edgeWorld, outWorld, isDoor));
+            }
+
+            candidates.Sort((a, b) => a.rank.CompareTo(b.rank));
+            float[] dists = { 3.5f, 4.5f, 5.5f, 6.5f };
+            float[] yaws = { 0f, 16f, -16f };
+
+            for (int ci = 0; ci < candidates.Count; ci++)
+            {
+                var c = candidates[ci];
+                float baseY = c.edgeWorld.y;
+                Vector3 lookPt = new Vector3(c.edgeWorld.x, baseY + 1.40f, c.edgeWorld.z);
+
+                for (int di = 0; di < dists.Length; di++)
+                {
+                    for (int yi = 0; yi < yaws.Length; yi++)
+                    {
+                        Vector3 dir = Quaternion.Euler(0f, yaws[yi], 0f) * c.outWorld;
+                        Vector3 candCam = new Vector3(c.edgeWorld.x, baseY + 1.70f, c.edgeWorld.z) + dir * dists[di];
+                        if (Physics.CheckSphere(candCam, 0.25f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                        // Ensure camera is truly outside (no attic/ceiling/roof slab directly overhead within 2.5m)
+                        if (Physics.Raycast(candCam, Vector3.up, 2.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                        if (Physics.Linecast(candCam, lookPt, out RaycastHit lHit, ~0, QueryTriggerInteraction.Ignore)
+                            && Vector3.Distance(lHit.point, lookPt) > 0.65f)
+                        {
+                            continue;
+                        }
+
+                        // Find closest collider near this F0 portal/window (prefer PoiDoor_F0_*)
+                        Collider bestCol = null;
+                        float bestDist = float.MaxValue;
+                        for (int ki = 0; ki < allCols.Count; ki++)
+                        {
+                            Collider col = allCols[ki];
+                            if (col == null || !col.enabled || col.isTrigger || !col.gameObject.activeInHierarchy) continue;
+                            if (col is TerrainCollider || col is CharacterController) continue;
+                            if (!col.transform.IsChildOf(root)) continue;
+                            bool isPoiDoor = GetPath(col.transform).IndexOf("PoiDoor_F0_", StringComparison.Ordinal) >= 0;
+                            float d = Vector3.Distance(col.bounds.center, lookPt) - (isPoiDoor ? 1.0f : 0f);
+                            if (d < bestDist) { bestDist = d; bestCol = col; }
+                        }
+
+                        if (bestCol == null) continue;
+
+                        targetCol = bestCol;
+                        camPos = candCam;
+                        lookAt = lookPt;
+                        float[] hs = c.isDoor ? new[] { 0.60f, 1.20f, 1.65f } : new[] { 1.10f, 1.45f, 1.85f };
+                        float halfSpan = c.isDoor ? 0.70f : WindowWallProbeHalfSpan;
+                        for (int hi = 0; hi < hs.Length; hi++)
+                        {
+                            Vector3 pt = new Vector3(c.edgeWorld.x, baseY + hs[hi], c.edgeWorld.z);
+                            Vector3 start = pt + c.outWorld * halfSpan;
+                            bool blocked = TryFindClosestBallisticHit(start, -c.outWorld, halfSpan * 2f, ballisticMask, out RaycastHit bh);
+                            markers.Add(new RayMarker
+                            {
+                                Start = start,
+                                Hit = blocked ? bh.point : (pt - c.outWorld * halfSpan),
+                                IsAirHit = blocked,
+                            });
+                            if (blocked) airCnt++; else solidCnt++;
+                        }
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     private static Collider FindDeterministicShotTarget(List<Collider> allCols, ShotSlot slot, string forcedPath)
@@ -1547,6 +2067,8 @@ public static class MapBallisticColliderDiagnosticRunner
             if (c == null || !c.enabled || c.isTrigger || !c.gameObject.activeInHierarchy) continue;
             if (c is TerrainCollider || c is CharacterController || ShouldIgnoreCollider(c)) continue;
             string p = GetPath(c.transform);
+            if (slot.ExcludedPathTokens != null && ContainsAnyIgnoreCase(p, slot.ExcludedPathTokens)) continue;
+            if (slot.RequiredPathTokens != null && !ContainsAnyIgnoreCase(p, slot.RequiredPathTokens)) continue;
             bool hitPrimary = ContainsAnyIgnoreCase(p, slot.PrimaryTokens);
             bool hitFallback = !hitPrimary && ContainsAnyIgnoreCase(p, slot.FallbackTokens);
             if (!hitPrimary && !hitFallback) continue;
@@ -1659,63 +2181,85 @@ public static class MapBallisticColliderDiagnosticRunner
         return markers;
     }
 
-    private static void PickShotCamera(Transform tf, Bounds visualBounds, ShotSlot slot, out Vector3 camPos, out Vector3 lookAt)
+    private static void PickShotCamera(Collider target, Bounds visualBounds, ShotSlot slot, out Vector3 camPos, out Vector3 lookAt)
     {
+        Transform tf = target.transform;
         lookAt = visualBounds.center;
         float radius = Mathf.Max(0.8f, visualBounds.extents.magnitude);
-        float dist = Mathf.Clamp(Mathf.Max(3.5f, radius * 2.4f), 3.5f, slot.PreferInterior ? 5.2f : 26f);
+        float baseDist = Mathf.Clamp(Mathf.Max(3.5f, radius * 2.4f), 3.5f, slot.PreferInterior ? 3.5f : 26f);
 
         Vector3 right = tf.right; right.y = 0f; if (right.sqrMagnitude < 1e-4f) right = Vector3.right; right.Normalize();
         Vector3 fwd = tf.forward; fwd.y = 0f; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();
 
-        Vector3[] preferredDirs = slot.Side34View
-            ? new[]
-            {
-                (right * 0.85f + fwd * 0.52f).normalized,
-                (-right * 0.85f + fwd * 0.52f).normalized,
-                (right * 0.85f - fwd * 0.52f).normalized,
-                (-right * 0.85f - fwd * 0.52f).normalized,
-            }
-            : new[]
-            {
-                (fwd * 0.78f + right * 0.62f).normalized,
-                (-fwd * 0.78f + right * 0.62f).normalized,
-                (fwd * 0.78f - right * 0.62f).normalized,
-                (-fwd * 0.78f - right * 0.62f).normalized,
-            };
-
-        float elev = 0.90f + Mathf.Clamp(radius * 0.14f, 0f, 3.2f);
-        camPos = lookAt + preferredDirs[0] * dist + Vector3.up * elev;
-        bool foundClear = false;
-        float bestClearDist = -1f;
-        Vector3 bestPullback = camPos;
-        for (int i = 0; i < preferredDirs.Length; i++)
+        Vector3[] azimuthDirs = new Vector3[8];
+        float startYaw = slot.Side34View ? 60f : 35f;
+        for (int i = 0; i < 8; i++)
         {
-            Vector3 cand = lookAt + preferredDirs[i] * dist + Vector3.up * elev;
-            if (!Physics.Linecast(cand, lookAt, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore)
-                || Vector3.Distance(hit.point, lookAt) <= radius + 0.75f)
+            float ang = (startYaw + i * 45f) * Mathf.Deg2Rad;
+            azimuthDirs[i] = (fwd * Mathf.Cos(ang) + right * Mathf.Sin(ang)).normalized;
+        }
+
+        float[] distances = slot.PreferInterior
+            ? new[] { 3.4f, 2.8f, 2.3f, 1.85f }
+            : new[] { baseDist, Mathf.Max(3.5f, baseDist * 0.78f), Mathf.Max(2.8f, baseDist * 0.60f) };
+        float[] elevations = slot.PreferInterior
+            ? new[] { 0.45f, 0.72f, 0.25f }
+            : new[] { 0.90f + Mathf.Clamp(radius * 0.14f, 0f, 3.2f) };
+
+        Transform targetRoot = FindCategoryRoot(tf, slot.Category) ?? tf;
+        bool IsUnobstructed(Vector3 cand, Vector3 look)
+        {
+            if (Physics.CheckSphere(cand, 0.22f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            if (!Physics.Linecast(cand, look, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore)) return true;
+            if (hit.collider == target) return true;
+            if (hit.collider.transform == targetRoot || hit.collider.transform.IsChildOf(targetRoot)) return true;
+            return Vector3.Distance(hit.point, look) <= 0.35f;
+        }
+
+        camPos = lookAt + azimuthDirs[0] * distances[0] + Vector3.up * elevations[0];
+        for (int ei = 0; ei < elevations.Length; ei++)
+        {
+            for (int di = 0; di < distances.Length; di++)
             {
-                camPos = cand;
-                foundClear = true;
-                break;
-            }
-            if (slot.PreferInterior)
-            {
-                Vector3 toCand = (cand - lookAt).normalized;
-                if (Physics.Raycast(lookAt, toCand, out RaycastHit wallHit, dist, ~0, QueryTriggerInteraction.Ignore))
+                for (int ai = 0; ai < azimuthDirs.Length; ai++)
                 {
-                    if (wallHit.distance > bestClearDist)
+                    Vector3 cand = lookAt + azimuthDirs[ai] * distances[di] + Vector3.up * elevations[ei];
+                    if (IsUnobstructed(cand, lookAt))
                     {
-                        bestClearDist = wallHit.distance;
-                        bestPullback = lookAt + toCand * Mathf.Max(1.4f, wallHit.distance - 0.35f) + Vector3.up * 0.55f;
+                        camPos = cand;
+                        return;
                     }
                 }
             }
         }
-        if (!foundClear && slot.PreferInterior && bestClearDist > 1.0f)
+
+        // Fallback: choose longest unobstructed ray inside room / near target
+        float bestClearDist = -1f;
+        Vector3 bestPullback = camPos;
+        for (int ai = 0; ai < azimuthDirs.Length; ai++)
         {
-            camPos = bestPullback;
+            Vector3 dir = (azimuthDirs[ai] + Vector3.up * (slot.PreferInterior ? 0.18f : 0.24f)).normalized;
+            float maxRay = distances[0];
+            if (Physics.Raycast(lookAt, dir, out RaycastHit wallHit, maxRay, ~0, QueryTriggerInteraction.Ignore))
+            {
+                float usable = wallHit.distance - 0.35f;
+                if (usable > bestClearDist)
+                {
+                    Vector3 cand = lookAt + dir * Mathf.Max(1.35f, usable);
+                    if (!Physics.CheckSphere(cand, 0.18f, ~0, QueryTriggerInteraction.Ignore))
+                    {
+                        bestClearDist = usable;
+                        bestPullback = cand;
+                    }
+                }
+            }
+            else
+            {
+                bestPullback = lookAt + dir * maxRay;
+                break;
+            }
         }
+        camPos = bestPullback;
     }
 
     private static GameObject BuildDiagnosticOverlay(Collider col, List<SolidMeshBinding> bindings, List<RayMarker> markers, bool isCyan)
@@ -2605,7 +3149,7 @@ public static class MapBallisticColliderDiagnosticRunner
 
         bool isNonSolid = isTrans || ContainsAnyIgnoreCase(mn, NonSolidMatTokens)
             || sn.IndexOf("Foliage", StringComparison.OrdinalIgnoreCase) >= 0;
-        bool isBark = ContainsAnyIgnoreCase(mn, BarkMatTokens) && !ContainsAnyIgnoreCase(mn, new[] { "foliage", "leaf" });
+        bool isBark = ContainsAnyIgnoreCase(mn, BarkMatTokens) && !ContainsAnyIgnoreCase(mn, CanopyExcludeTokens);
         var info = new MaterialInfo { IsAlphaZero = alphaZero, IsNonSolid = isNonSolid, IsBark = isBark };
         MatInfoCache[key] = info;
         return info;
@@ -2753,16 +3297,59 @@ public static class MapBallisticColliderDiagnosticRunner
         return false;
     }
 
-    private static bool IsSkippedForXRay(Transform tf)
+    private static bool IsSkippedForXRay(string mapName, Transform tf, string path, MeshRenderer mr)
     {
+        if (string.Equals(mapName, "Hub_Bunker", StringComparison.OrdinalIgnoreCase)
+            && path.IndexOf("BunkerDiorama", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            return true;
+        }
+
         string n = tf.name;
-        if (ContainsAnyIgnoreCase(n, GroundSurfaceSkipTokens)) return true;
-        if (n.IndexOf("Glass", StringComparison.OrdinalIgnoreCase) >= 0) return true;
-        if (n.IndexOf("Decal", StringComparison.OrdinalIgnoreCase) >= 0) return true;
-        if (n.IndexOf("Lamp", StringComparison.OrdinalIgnoreCase) >= 0) return true;
-        if (n.IndexOf("Bulb", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+        if (ContainsAnyIgnoreCase(path, XRayDecoExcludeTokens)) return true;
         if (n.IndexOf("Sign", StringComparison.OrdinalIgnoreCase) >= 0 && n.IndexOf("Gantry", StringComparison.OrdinalIgnoreCase) < 0) return true;
+        if (path.IndexOf("PoiDoor_", StringComparison.Ordinal) >= 0 && !IsOpaquePoiDoorPath(path)) return true;
+
+        if (mr != null && path.IndexOf("PoiDoor_", StringComparison.Ordinal) >= 0)
+        {
+            Material[] mats = mr.sharedMaterials;
+            bool anyOpaque = false;
+            if (mats != null)
+            {
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    MaterialInfo info = GetMaterialInfo(mats[i]);
+                    if (!info.IsAlphaZero && !info.IsNonSolid) { anyOpaque = true; break; }
+                }
+            }
+            if (!anyOpaque) return true;
+        }
+
         return false;
+    }
+
+    private static bool IsOpaquePoiDoorPath(string path)
+    {
+        return path.IndexOf("PoiDoor_", StringComparison.Ordinal) >= 0
+            && path.IndexOf("auto_slide_glass", StringComparison.OrdinalIgnoreCase) < 0
+            && path.IndexOf("glass_alu_double", StringComparison.OrdinalIgnoreCase) < 0
+            && path.IndexOf("tent_vestibule", StringComparison.OrdinalIgnoreCase) < 0;
+    }
+
+    private static bool IsLowLodSibling(Transform t)
+    {
+        string n = t.name;
+        if (!(n.EndsWith("_LOD1", StringComparison.OrdinalIgnoreCase)
+            || n.EndsWith("_LOD2", StringComparison.OrdinalIgnoreCase)
+            || n.EndsWith("_LOD3", StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        Transform parent = t.parent;
+        if (parent == null) return false;
+        string baseName = n.Substring(0, n.Length - 5);
+        return parent.Find(baseName + "_LOD0") != null || parent.Find(baseName) != null;
     }
 
     // =========================================================================
@@ -2858,10 +3445,12 @@ public static class MapBallisticColliderDiagnosticRunner
         switch (checkId)
         {
             case "ShootingAlphaWall":
-            case "ShootingAlphaWall_NoMesh": cc.airWallCount++; break;
+            case "ShootingAlphaWall_NoMesh":
+            case "MetalWallOverTopBlocked": cc.airWallCount++; break;
             case "TightBoundsOverhang": cc.overhangCount++; break;
             case "XRay_UncoveredSolidMesh":
-            case "XRay_SolidExteriorWall": cc.xrayCount++; break;
+            case "XRay_SolidExteriorWall":
+            case "SolidFenceXRay": cc.xrayCount++; break;
             case "FenceHedgeBallisticWall": cc.fenceOrHedgeBlockedCount++; break;
             case "TreeTrunkCapsuleMismatch":
             case "TreeCanopySolidCollider": cc.treeMismatchCount++; break;
@@ -2962,7 +3551,7 @@ public static class MapBallisticColliderDiagnosticRunner
             .ToList();
     }
 
-    private static string FormatCompactSummary(BallisticAuditReport report)
+    private static string FormatCompactSummary(BallisticAuditReport report, VisualBoundsDiffReport visualDiff)
     {
         var sb = new StringBuilder();
         sb.AppendFormat(CultureInfo.InvariantCulture,
@@ -2997,6 +3586,18 @@ public static class MapBallisticColliderDiagnosticRunner
         sb.Append(string.Join(", ", parts));
         sb.AppendFormat(CultureInfo.InvariantCulture, "\n  Screenshots={0}/{1}",
             report.screenshots.Count(s => s.captured), report.screenshots.Count);
+        if (visualDiff != null)
+        {
+            sb.AppendFormat(CultureInfo.InvariantCulture,
+                "\n  VisualSizeInvariant={0}, maxScaleDelta={1:F4}, maxSizeDelta={2:F4}, scaleHashesMatch={3}, boundsHashesMatch={4}, maps={5} (missing={6})",
+                visualDiff.visualSizeInvariant,
+                visualDiff.maxScaleDelta,
+                visualDiff.maxSizeDelta,
+                visualDiff.allScaleHashesMatch,
+                visualDiff.allBoundsHashesMatch,
+                visualDiff.mapsCompared,
+                visualDiff.mapsMissingInBaseline);
+        }
         return sb.ToString();
     }
 
@@ -3004,15 +3605,627 @@ public static class MapBallisticColliderDiagnosticRunner
     // SMALL UTILITIES & MINI JSON
     // =========================================================================
 
+    // =========================================================================
+    // MANUAL DETERMINISTIC JSON WRITERS / PARSERS (dynamic Roslyn-safe)
+    // =========================================================================
+
+    private static string SerializeAuditReportJson(BallisticAuditReport r)
+    {
+        var sb = new StringBuilder(65536);
+        sb.Append("{\n");
+        AppendKvStr(sb, 1, "runMode", r.runMode, true);
+        AppendKvStr(sb, 1, "capturedAtUtc", r.capturedAtUtc, true);
+        AppendKvStr(sb, 1, "outputDir", r.outputDir, true);
+        AppendKvInt(sb, 1, "movementOnlyLayerIndex", r.movementOnlyLayerIndex, true);
+        AppendKvBool(sb, 1, "movementOnlyLayerExists", r.movementOnlyLayerExists, true);
+        AppendKvInt(sb, 1, "ballisticMask", r.ballisticMask, true);
+        AppendKvInt(sb, 1, "totalFindings", r.totalFindings, true);
+        AppendKvInt(sb, 1, "totalAirWalls", r.totalAirWalls, true);
+        AppendKvInt(sb, 1, "totalOverhangs", r.totalOverhangs, true);
+        AppendKvInt(sb, 1, "totalXRays", r.totalXRays, true);
+        AppendKvInt(sb, 1, "totalFenceHedgeBlocked", r.totalFenceHedgeBlocked, true);
+        AppendKvInt(sb, 1, "totalTreeMismatches", r.totalTreeMismatches, true);
+        AppendKvInt(sb, 1, "totalWindowDoorBlocked", r.totalWindowDoorBlocked, true);
+        AppendKvInt(sb, 1, "totalGameplayAirTraps", r.totalGameplayAirTraps, true);
+
+        AppendIndent(sb, 1); sb.Append("\"globalCategories\": ");
+        AppendCategoryArray(sb, 1, r.globalCategories); sb.Append(",\n");
+
+        AppendIndent(sb, 1); sb.Append("\"maps\": [\n");
+        for (int i = 0; i < r.maps.Count; i++)
+        {
+            MapReport m = r.maps[i];
+            AppendIndent(sb, 2); sb.Append("{\n");
+            AppendKvStr(sb, 3, "mapName", m.mapName, true);
+            AppendKvStr(sb, 3, "scenePath", m.scenePath, true);
+            AppendIndent(sb, 3); sb.Append("\"physx\": {\n");
+            AppendKvInt(sb, 4, "boxColliderCount", m.physx.boxColliderCount, true);
+            AppendKvInt(sb, 4, "meshColliderCount", m.physx.meshColliderCount, true);
+            AppendKvInt(sb, 4, "meshColliderConvexCount", m.physx.meshColliderConvexCount, true);
+            AppendKvInt(sb, 4, "meshColliderConcaveCount", m.physx.meshColliderConcaveCount, true);
+            AppendKvInt(sb, 4, "capsuleColliderCount", m.physx.capsuleColliderCount, true);
+            AppendKvInt(sb, 4, "sphereColliderCount", m.physx.sphereColliderCount, true);
+            AppendKvInt(sb, 4, "triggerColliderCount", m.physx.triggerColliderCount, true);
+            AppendKvInt(sb, 4, "movementOnlyColliderCount", m.physx.movementOnlyColliderCount, true);
+            AppendKvLong(sb, 4, "meshColliderTotalTriangles", m.physx.meshColliderTotalTriangles, true);
+            AppendKvInt(sb, 4, "maxTrianglesOnSingleMeshCollider", m.physx.maxTrianglesOnSingleMeshCollider, true);
+            AppendKvStr(sb, 4, "maxMeshColliderPath", m.physx.maxMeshColliderPath, false);
+            AppendIndent(sb, 3); sb.Append("},\n");
+            AppendKvInt(sb, 3, "totalFindings", m.totalFindings, true);
+            AppendKvInt(sb, 3, "airWallFindings", m.airWallFindings, true);
+            AppendKvInt(sb, 3, "overhangFindings", m.overhangFindings, true);
+            AppendKvInt(sb, 3, "xrayFindings", m.xrayFindings, true);
+            AppendKvInt(sb, 3, "fenceHedgeChecked", m.fenceHedgeChecked, true);
+            AppendKvInt(sb, 3, "fenceHedgeBallisticBlocked", m.fenceHedgeBallisticBlocked, true);
+            AppendKvInt(sb, 3, "fenceHedgeMovementOpen", m.fenceHedgeMovementOpen, true);
+            AppendKvInt(sb, 3, "treesChecked", m.treesChecked, true);
+            AppendKvInt(sb, 3, "treesMismatch", m.treesMismatch, true);
+            AppendKvInt(sb, 3, "treesCanopySolid", m.treesCanopySolid, true);
+            AppendKvInt(sb, 3, "windowsChecked", m.windowsChecked, true);
+            AppendKvInt(sb, 3, "windowsBlocked", m.windowsBlocked, true);
+            AppendKvInt(sb, 3, "doorsChecked", m.doorsChecked, true);
+            AppendKvInt(sb, 3, "doorsBlocked", m.doorsBlocked, true);
+            AppendKvInt(sb, 3, "solidWallsChecked", m.solidWallsChecked, true);
+            AppendKvInt(sb, 3, "solidWallsXRay", m.solidWallsXRay, true);
+            AppendKvInt(sb, 3, "gameplayCollidersChecked", m.gameplayCollidersChecked, true);
+            AppendKvInt(sb, 3, "gameplayAirTraps", m.gameplayAirTraps, true);
+            AppendKvInt(sb, 3, "findingsTruncatedCount", m.findingsTruncatedCount, true);
+            AppendIndent(sb, 3); sb.Append("\"categories\": ");
+            AppendCategoryArray(sb, 3, m.categories); sb.Append(",\n");
+            List<BallisticFinding> topFindings = SelectTopFindingsPerMap(m.findings, 200);
+            AppendIndent(sb, 3); sb.Append("\"findings\": ");
+            AppendFindingArray(sb, 3, topFindings); sb.Append("\n");
+            AppendIndent(sb, 2); sb.Append(i + 1 < r.maps.Count ? "},\n" : "}\n");
+        }
+        AppendIndent(sb, 1); sb.Append("],\n");
+
+        AppendIndent(sb, 1); sb.Append("\"runtimePrefabs\": {\n");
+        AppendKvInt(sb, 2, "prefabsScanned", r.runtimePrefabs.prefabsScanned, true);
+        AppendKvInt(sb, 2, "propsScanned", r.runtimePrefabs.propsScanned, true);
+        AppendKvInt(sb, 2, "itemsScanned", r.runtimePrefabs.itemsScanned, true);
+        AppendKvInt(sb, 2, "enemiesScanned", r.runtimePrefabs.enemiesScanned, true);
+        AppendKvInt(sb, 2, "collidersChecked", r.runtimePrefabs.collidersChecked, true);
+        AppendKvInt(sb, 2, "enemyHitboxesSkipped", r.runtimePrefabs.enemyHitboxesSkipped, true);
+        AppendKvInt(sb, 2, "problemFindings", r.runtimePrefabs.problemFindings, true);
+        AppendIndent(sb, 2); sb.Append("\"findings\": ");
+        AppendFindingArray(sb, 2, SelectTopFindingsPerMap(r.runtimePrefabs.findings, 200)); sb.Append("\n");
+        AppendIndent(sb, 1); sb.Append("},\n");
+
+        AppendIndent(sb, 1); sb.Append("\"fbxProblemClasses\": [\n");
+        for (int i = 0; i < r.fbxProblemClasses.Count; i++)
+        {
+            FbxProblemClassSummary f = r.fbxProblemClasses[i];
+            AppendIndent(sb, 2); sb.Append("{\n");
+            AppendKvStr(sb, 3, "assetKey", f.assetKey, true);
+            AppendKvStr(sb, 3, "category", f.category, true);
+            AppendKvInt(sb, 3, "instanceCount", f.instanceCount, true);
+            AppendKvInt(sb, 3, "problemInstanceCount", f.problemInstanceCount, true);
+            AppendKvInt(sb, 3, "meshTriangles", f.meshTriangles, true);
+            AppendKvInt(sb, 3, "submeshCount", f.submeshCount, true);
+            AppendIndent(sb, 3); sb.Append("\"materialNames\": "); AppendStringArray(sb, f.materialNames); sb.Append(",\n");
+            AppendIndent(sb, 3); sb.Append("\"colliderTypes\": "); AppendStringArray(sb, f.colliderTypes); sb.Append(",\n");
+            AppendKvFloat(sb, 3, "avgAirHitRatio", f.avgAirHitRatio, true);
+            AppendKvFloat(sb, 3, "maxAirHitRatio", f.maxAirHitRatio, true);
+            AppendKvFloat(sb, 3, "maxOverhangMeters", f.maxOverhangMeters, true);
+            AppendIndent(sb, 3); sb.Append("\"mapsSeen\": "); AppendStringArray(sb, f.mapsSeen); sb.Append(",\n");
+            AppendKvStr(sb, 3, "samplePath", f.samplePath, false);
+            AppendIndent(sb, 2); sb.Append(i + 1 < r.fbxProblemClasses.Count ? "},\n" : "}\n");
+        }
+        AppendIndent(sb, 1); sb.Append("],\n");
+
+        AppendIndent(sb, 1); sb.Append("\"screenshots\": ");
+        AppendScreenshotMetaArray(sb, 1, r.screenshots); sb.Append("\n");
+        sb.Append("}\n");
+        return sb.ToString();
+    }
+
+    private static string SerializeVisualSnapshotJson(VisualBoundsSnapshotFile v)
+    {
+        var sb = new StringBuilder(65536);
+        sb.Append("{\n");
+        AppendKvStr(sb, 1, "runMode", v.runMode, true);
+        AppendKvStr(sb, 1, "capturedAtUtc", v.capturedAtUtc, true);
+        AppendIndent(sb, 1); sb.Append("\"maps\": [\n");
+        for (int i = 0; i < v.maps.Count; i++)
+        {
+            MapVisualSnapshot m = v.maps[i];
+            AppendIndent(sb, 2); sb.Append("{\n");
+            AppendKvStr(sb, 3, "mapName", m.mapName, true);
+            AppendKvInt(sb, 3, "allRenderersCount", m.allRenderersCount, true);
+            AppendKvDouble(sb, 3, "sumScaleX", m.sumScaleX, true);
+            AppendKvDouble(sb, 3, "sumScaleY", m.sumScaleY, true);
+            AppendKvDouble(sb, 3, "sumScaleZ", m.sumScaleZ, true);
+            AppendKvDouble(sb, 3, "sumSizeX", m.sumSizeX, true);
+            AppendKvDouble(sb, 3, "sumSizeY", m.sumSizeY, true);
+            AppendKvDouble(sb, 3, "sumSizeZ", m.sumSizeZ, true);
+            AppendKvStr(sb, 3, "allRenderersScaleHash", m.allRenderersScaleHash, true);
+            AppendKvStr(sb, 3, "allRenderersBoundsHash", m.allRenderersBoundsHash, true);
+            AppendKvInt(sb, 3, "entriesStored", m.entriesStored, true);
+            AppendIndent(sb, 3); sb.Append("\"categories\": [\n");
+            for (int c = 0; c < m.categories.Count; c++)
+            {
+                VisualCategorySnapshot vc = m.categories[c];
+                AppendIndent(sb, 4); sb.Append("{\n");
+                AppendKvStr(sb, 5, "category", vc.category, true);
+                AppendKvInt(sb, 5, "count", vc.count, true);
+                AppendKvDouble(sb, 5, "sumScaleX", vc.sumScaleX, true);
+                AppendKvDouble(sb, 5, "sumScaleY", vc.sumScaleY, true);
+                AppendKvDouble(sb, 5, "sumScaleZ", vc.sumScaleZ, true);
+                AppendKvDouble(sb, 5, "sumSizeX", vc.sumSizeX, true);
+                AppendKvDouble(sb, 5, "sumSizeY", vc.sumSizeY, true);
+                AppendKvDouble(sb, 5, "sumSizeZ", vc.sumSizeZ, true);
+                AppendKvStr(sb, 5, "scaleHash", vc.scaleHash, true);
+                AppendKvStr(sb, 5, "boundsHash", vc.boundsHash, false);
+                AppendIndent(sb, 4); sb.Append(c + 1 < m.categories.Count ? "},\n" : "}\n");
+            }
+            AppendIndent(sb, 3); sb.Append("],\n");
+            AppendIndent(sb, 3); sb.Append("\"entries\": [\n");
+            for (int e = 0; e < m.entries.Count; e++)
+            {
+                VisualEntry ve = m.entries[e];
+                AppendIndent(sb, 4);
+                sb.Append("{\"path\":"); AppendJsonStr(sb, ve.path);
+                sb.Append(",\"cat\":"); AppendJsonStr(sb, ve.cat);
+                sb.Append(",\"sx\":"); AppendJsonFloat(sb, ve.sx);
+                sb.Append(",\"sy\":"); AppendJsonFloat(sb, ve.sy);
+                sb.Append(",\"sz\":"); AppendJsonFloat(sb, ve.sz);
+                sb.Append(",\"bx\":"); AppendJsonFloat(sb, ve.bx);
+                sb.Append(",\"by\":"); AppendJsonFloat(sb, ve.by);
+                sb.Append(",\"bz\":"); AppendJsonFloat(sb, ve.bz);
+                sb.Append(",\"cx\":"); AppendJsonFloat(sb, ve.cx);
+                sb.Append(",\"cy\":"); AppendJsonFloat(sb, ve.cy);
+                sb.Append(",\"cz\":"); AppendJsonFloat(sb, ve.cz);
+                sb.Append(e + 1 < m.entries.Count ? "},\n" : "}\n");
+            }
+            AppendIndent(sb, 3); sb.Append("]\n");
+            AppendIndent(sb, 2); sb.Append(i + 1 < v.maps.Count ? "},\n" : "}\n");
+        }
+        AppendIndent(sb, 1); sb.Append("]\n");
+        sb.Append("}\n");
+        return sb.ToString();
+    }
+
+    private static VisualBoundsDiffReport ComputeVisualBoundsDiff(
+        string baselinePath,
+        string afterFixPath,
+        VisualBoundsSnapshotFile afterFixSnap)
+    {
+        var diff = new VisualBoundsDiffReport
+        {
+            baselinePath = baselinePath,
+            afterFixPath = afterFixPath,
+            allScaleHashesMatch = true,
+            allBoundsHashesMatch = true,
+            visualSizeInvariant = true,
+        };
+
+        if (!(MiniJson.Parse(File.ReadAllText(baselinePath)) is Dictionary<string, object> baseRoot)
+            || !(GetDictVal(baseRoot, "maps") is List<object> baseMaps))
+        {
+            diff.visualSizeInvariant = false;
+            diff.allScaleHashesMatch = false;
+            diff.allBoundsHashesMatch = false;
+            return diff;
+        }
+
+        var baseByMap = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < baseMaps.Count; i++)
+        {
+            if (!(baseMaps[i] is Dictionary<string, object> bm)) continue;
+            string mn = Convert.ToString(GetDictVal(bm, "mapName"), CultureInfo.InvariantCulture) ?? string.Empty;
+            if (!string.IsNullOrEmpty(mn)) baseByMap[mn] = bm;
+        }
+
+        for (int mi = 0; mi < afterFixSnap.maps.Count; mi++)
+        {
+            MapVisualSnapshot am = afterFixSnap.maps[mi];
+            var md = new VisualMapDiff { mapName = am.mapName, afterFixCount = am.allRenderersCount };
+            diff.maps.Add(md);
+
+            if (!baseByMap.TryGetValue(am.mapName, out Dictionary<string, object> bm))
+            {
+                md.foundInBaseline = false;
+                md.invariant = false;
+                diff.mapsMissingInBaseline++;
+                diff.visualSizeInvariant = false;
+                diff.allScaleHashesMatch = false;
+                diff.allBoundsHashesMatch = false;
+                continue;
+            }
+
+            diff.mapsCompared++;
+            md.foundInBaseline = true;
+            md.baselineCount = Mathf.RoundToInt(ToFloat(GetDictVal(bm, "allRenderersCount")));
+            md.countDelta = am.allRenderersCount - md.baselineCount;
+
+            string baseScaleHash = Convert.ToString(GetDictVal(bm, "allRenderersScaleHash"), CultureInfo.InvariantCulture) ?? string.Empty;
+            string baseBoundsHash = Convert.ToString(GetDictVal(bm, "allRenderersBoundsHash"), CultureInfo.InvariantCulture) ?? string.Empty;
+            md.scaleHashMatch = string.Equals(baseScaleHash, am.allRenderersScaleHash, StringComparison.OrdinalIgnoreCase);
+            md.boundsHashMatch = string.Equals(baseBoundsHash, am.allRenderersBoundsHash, StringComparison.OrdinalIgnoreCase);
+            if (!md.scaleHashMatch) diff.allScaleHashesMatch = false;
+            if (!md.boundsHashMatch) diff.allBoundsHashesMatch = false;
+
+            md.sumScaleDeltaX = Math.Round(am.sumScaleX - ToDouble(GetDictVal(bm, "sumScaleX")), 6);
+            md.sumScaleDeltaY = Math.Round(am.sumScaleY - ToDouble(GetDictVal(bm, "sumScaleY")), 6);
+            md.sumScaleDeltaZ = Math.Round(am.sumScaleZ - ToDouble(GetDictVal(bm, "sumScaleZ")), 6);
+            md.sumSizeDeltaX = Math.Round(am.sumSizeX - ToDouble(GetDictVal(bm, "sumSizeX")), 6);
+            md.sumSizeDeltaY = Math.Round(am.sumSizeY - ToDouble(GetDictVal(bm, "sumSizeY")), 6);
+            md.sumSizeDeltaZ = Math.Round(am.sumSizeZ - ToDouble(GetDictVal(bm, "sumSizeZ")), 6);
+
+            // Entry-level diff
+            var baseEntries = new Dictionary<string, (double sx, double sy, double sz, double bx, double by, double bz)>(StringComparer.Ordinal);
+            if (GetDictVal(bm, "entries") is List<object> bList)
+            {
+                for (int ei = 0; ei < bList.Count; ei++)
+                {
+                    if (!(bList[ei] is Dictionary<string, object> ed)) continue;
+                    string ep = Convert.ToString(GetDictVal(ed, "path"), CultureInfo.InvariantCulture) ?? string.Empty;
+                    if (string.IsNullOrEmpty(ep)) continue;
+                    baseEntries[ep] = (
+                        ToDouble(GetDictVal(ed, "sx")), ToDouble(GetDictVal(ed, "sy")), ToDouble(GetDictVal(ed, "sz")),
+                        ToDouble(GetDictVal(ed, "bx")), ToDouble(GetDictVal(ed, "by")), ToDouble(GetDictVal(ed, "bz")));
+                }
+            }
+
+            var seenAfter = new HashSet<string>(StringComparer.Ordinal);
+            var deltas = new List<VisualEntryDelta>();
+            for (int ei = 0; ei < am.entries.Count; ei++)
+            {
+                VisualEntry ae = am.entries[ei];
+                seenAfter.Add(ae.path);
+                if (!baseEntries.TryGetValue(ae.path, out var be))
+                {
+                    md.entriesAdded++;
+                    deltas.Add(new VisualEntryDelta { path = ae.path, status = "added" });
+                    continue;
+                }
+
+                md.entriesCompared++;
+                double sd = Math.Max(Math.Abs(ae.sx - be.sx), Math.Max(Math.Abs(ae.sy - be.sy), Math.Abs(ae.sz - be.sz)));
+                double bd = Math.Max(Math.Abs(ae.bx - be.bx), Math.Max(Math.Abs(ae.by - be.by), Math.Abs(ae.bz - be.bz)));
+                if (sd > md.maxScaleDelta) md.maxScaleDelta = sd;
+                if (bd > md.maxSizeDelta) md.maxSizeDelta = bd;
+                if (sd > VisualScaleDeltaTol || bd > VisualSizeDeltaTol)
+                {
+                    md.entriesChanged++;
+                    deltas.Add(new VisualEntryDelta { path = ae.path, status = "changed", scaleDelta = Math.Round(sd, 6), sizeDelta = Math.Round(bd, 6) });
+                }
+            }
+
+            foreach (string bp in baseEntries.Keys)
+            {
+                if (!seenAfter.Contains(bp))
+                {
+                    md.entriesMissing++;
+                    deltas.Add(new VisualEntryDelta { path = bp, status = "missing" });
+                }
+            }
+
+            // Aggregate deltas also factor into maxScaleDelta/maxSizeDelta if hashes differ without entry diff
+            double sumScaleMax = Math.Max(Math.Abs(md.sumScaleDeltaX), Math.Max(Math.Abs(md.sumScaleDeltaY), Math.Abs(md.sumScaleDeltaZ)));
+            double sumSizeMax = Math.Max(Math.Abs(md.sumSizeDeltaX), Math.Max(Math.Abs(md.sumSizeDeltaY), Math.Abs(md.sumSizeDeltaZ)));
+            if (md.maxScaleDelta < sumScaleMax && !md.scaleHashMatch) md.maxScaleDelta = sumScaleMax;
+            if (md.maxSizeDelta < sumSizeMax && !md.boundsHashMatch) md.maxSizeDelta = sumSizeMax;
+
+            md.topDeltas = deltas
+                .OrderByDescending(x => x.status == "changed" ? Math.Max(x.scaleDelta, x.sizeDelta) : double.MaxValue)
+                .ThenBy(x => x.path, StringComparer.Ordinal)
+                .Take(50)
+                .ToList();
+
+            md.invariant = md.countDelta == 0
+                && md.entriesMissing == 0
+                && md.entriesAdded == 0
+                && md.entriesChanged == 0
+                && md.maxScaleDelta <= VisualScaleDeltaTol
+                && md.maxSizeDelta <= VisualSizeDeltaTol;
+
+            if (md.maxScaleDelta > diff.maxScaleDelta) diff.maxScaleDelta = md.maxScaleDelta;
+            if (md.maxSizeDelta > diff.maxSizeDelta) diff.maxSizeDelta = md.maxSizeDelta;
+            if (!md.invariant) diff.visualSizeInvariant = false;
+        }
+
+        if (diff.mapsCompared < baseByMap.Count)
+        {
+            diff.visualSizeInvariant = false;
+        }
+
+        return diff;
+    }
+
+    private static string SerializeVisualBoundsDiffJson(VisualBoundsDiffReport d)
+    {
+        var sb = new StringBuilder(16384);
+        sb.Append("{\n");
+        AppendKvStr(sb, 1, "baselinePath", d.baselinePath, true);
+        AppendKvStr(sb, 1, "afterFixPath", d.afterFixPath, true);
+        AppendKvBool(sb, 1, "visualSizeInvariant", d.visualSizeInvariant, true);
+        AppendKvBool(sb, 1, "allScaleHashesMatch", d.allScaleHashesMatch, true);
+        AppendKvBool(sb, 1, "allBoundsHashesMatch", d.allBoundsHashesMatch, true);
+        AppendKvDouble(sb, 1, "maxScaleDelta", Math.Round(d.maxScaleDelta, 6), true);
+        AppendKvDouble(sb, 1, "maxSizeDelta", Math.Round(d.maxSizeDelta, 6), true);
+        AppendKvInt(sb, 1, "mapsCompared", d.mapsCompared, true);
+        AppendKvInt(sb, 1, "mapsMissingInBaseline", d.mapsMissingInBaseline, true);
+        AppendIndent(sb, 1); sb.Append("\"maps\": [\n");
+        for (int i = 0; i < d.maps.Count; i++)
+        {
+            VisualMapDiff m = d.maps[i];
+            AppendIndent(sb, 2); sb.Append("{\n");
+            AppendKvStr(sb, 3, "mapName", m.mapName, true);
+            AppendKvBool(sb, 3, "foundInBaseline", m.foundInBaseline, true);
+            AppendKvInt(sb, 3, "baselineCount", m.baselineCount, true);
+            AppendKvInt(sb, 3, "afterFixCount", m.afterFixCount, true);
+            AppendKvInt(sb, 3, "countDelta", m.countDelta, true);
+            AppendKvBool(sb, 3, "scaleHashMatch", m.scaleHashMatch, true);
+            AppendKvBool(sb, 3, "boundsHashMatch", m.boundsHashMatch, true);
+            AppendKvDouble(sb, 3, "sumScaleDeltaX", m.sumScaleDeltaX, true);
+            AppendKvDouble(sb, 3, "sumScaleDeltaY", m.sumScaleDeltaY, true);
+            AppendKvDouble(sb, 3, "sumScaleDeltaZ", m.sumScaleDeltaZ, true);
+            AppendKvDouble(sb, 3, "sumSizeDeltaX", m.sumSizeDeltaX, true);
+            AppendKvDouble(sb, 3, "sumSizeDeltaY", m.sumSizeDeltaY, true);
+            AppendKvDouble(sb, 3, "sumSizeDeltaZ", m.sumSizeDeltaZ, true);
+            AppendKvDouble(sb, 3, "maxScaleDelta", Math.Round(m.maxScaleDelta, 6), true);
+            AppendKvDouble(sb, 3, "maxSizeDelta", Math.Round(m.maxSizeDelta, 6), true);
+            AppendKvInt(sb, 3, "entriesCompared", m.entriesCompared, true);
+            AppendKvInt(sb, 3, "entriesChanged", m.entriesChanged, true);
+            AppendKvInt(sb, 3, "entriesMissing", m.entriesMissing, true);
+            AppendKvInt(sb, 3, "entriesAdded", m.entriesAdded, true);
+            AppendKvBool(sb, 3, "invariant", m.invariant, true);
+            AppendIndent(sb, 3); sb.Append("\"topDeltas\": [\n");
+            for (int di = 0; di < m.topDeltas.Count; di++)
+            {
+                VisualEntryDelta ed = m.topDeltas[di];
+                AppendIndent(sb, 4);
+                sb.Append("{\"path\":"); AppendJsonStr(sb, ed.path);
+                sb.Append(",\"status\":"); AppendJsonStr(sb, ed.status);
+                sb.Append(",\"scaleDelta\":"); AppendJsonDouble(sb, ed.scaleDelta);
+                sb.Append(",\"sizeDelta\":"); AppendJsonDouble(sb, ed.sizeDelta);
+                sb.Append(di + 1 < m.topDeltas.Count ? "},\n" : "}\n");
+            }
+            AppendIndent(sb, 3); sb.Append("]\n");
+            AppendIndent(sb, 2); sb.Append(i + 1 < d.maps.Count ? "},\n" : "}\n");
+        }
+        AppendIndent(sb, 1); sb.Append("]\n");
+        sb.Append("}\n");
+        return sb.ToString();
+    }
+
+    private static string SerializeScreenshotTargetsJson(List<ScreenshotMeta> targets)
+    {
+        var sb = new StringBuilder(4096);
+        sb.Append("{\n");
+        AppendIndent(sb, 1); sb.Append("\"targets\": ");
+        AppendScreenshotMetaArray(sb, 1, targets);
+        sb.Append("\n}\n");
+        return sb.ToString();
+    }
+
+    private static List<BallisticFinding> SelectTopFindingsPerMap(List<BallisticFinding> src, int maxCount)
+    {
+        if (src == null || src.Count <= maxCount) return src ?? new List<BallisticFinding>();
+        var selected = new List<BallisticFinding>(maxCount);
+        var used = new HashSet<BallisticFinding>();
+        // Pass 1: keep up to 15 samples per (checkId, category) pair so every failure class is represented
+        var perBucket = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var ordered = src.OrderByDescending(f => f.airHitRatio)
+            .ThenByDescending(f => f.maxOverhangMeters)
+            .ThenBy(f => f.path, StringComparer.Ordinal)
+            .ToList();
+        for (int i = 0; i < ordered.Count && selected.Count < maxCount; i++)
+        {
+            BallisticFinding f = ordered[i];
+            string bk = f.checkId + "|" + f.category;
+            perBucket.TryGetValue(bk, out int cnt);
+            if (cnt >= 15) continue;
+            perBucket[bk] = cnt + 1;
+            selected.Add(f);
+            used.Add(f);
+        }
+        for (int i = 0; i < ordered.Count && selected.Count < maxCount; i++)
+        {
+            if (used.Add(ordered[i])) selected.Add(ordered[i]);
+        }
+        return selected;
+    }
+
+    private static void AppendCategoryArray(StringBuilder sb, int indent, List<CategoryCount> list)
+    {
+        sb.Append("[\n");
+        for (int i = 0; i < list.Count; i++)
+        {
+            CategoryCount c = list[i];
+            AppendIndent(sb, indent + 1);
+            sb.Append("{\"category\":"); AppendJsonStr(sb, c.category);
+            sb.Append(",\"totalFindings\":"); sb.Append(c.totalFindings.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"airWallCount\":"); sb.Append(c.airWallCount.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"overhangCount\":"); sb.Append(c.overhangCount.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"xrayCount\":"); sb.Append(c.xrayCount.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"fenceOrHedgeBlockedCount\":"); sb.Append(c.fenceOrHedgeBlockedCount.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"treeMismatchCount\":"); sb.Append(c.treeMismatchCount.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"windowDoorBlockedCount\":"); sb.Append(c.windowDoorBlockedCount.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"gameplayAirTrapCount\":"); sb.Append(c.gameplayAirTrapCount.ToString(CultureInfo.InvariantCulture));
+            sb.Append(i + 1 < list.Count ? "},\n" : "}\n");
+        }
+        AppendIndent(sb, indent); sb.Append(']');
+    }
+
+    private static void AppendFindingArray(StringBuilder sb, int indent, List<BallisticFinding> list)
+    {
+        sb.Append("[\n");
+        for (int i = 0; i < list.Count; i++)
+        {
+            BallisticFinding f = list[i];
+            AppendIndent(sb, indent + 1);
+            sb.Append("{\"mapName\":"); AppendJsonStr(sb, f.mapName);
+            sb.Append(",\"checkId\":"); AppendJsonStr(sb, f.checkId);
+            sb.Append(",\"category\":"); AppendJsonStr(sb, f.category);
+            sb.Append(",\"assetKey\":"); AppendJsonStr(sb, f.assetKey);
+            sb.Append(",\"path\":"); AppendJsonStr(sb, f.path);
+            sb.Append(",\"colliderType\":"); AppendJsonStr(sb, f.colliderType);
+            sb.Append(",\"layerName\":"); AppendJsonStr(sb, f.layerName);
+            sb.Append(",\"x\":"); AppendJsonFloat(sb, f.x);
+            sb.Append(",\"y\":"); AppendJsonFloat(sb, f.y);
+            sb.Append(",\"z\":"); AppendJsonFloat(sb, f.z);
+            sb.Append(",\"totalRaysHit\":"); sb.Append(f.totalRaysHit.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"airHits\":"); sb.Append(f.airHits.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"airHitRatio\":"); AppendJsonFloat(sb, f.airHitRatio);
+            sb.Append(",\"maxAirGapMeters\":"); AppendJsonFloat(sb, f.maxAirGapMeters);
+            sb.Append(",\"maxOverhangMeters\":"); AppendJsonFloat(sb, f.maxOverhangMeters);
+            sb.Append(",\"detail\":"); AppendJsonStr(sb, f.detail);
+            sb.Append(i + 1 < list.Count ? "},\n" : "}\n");
+        }
+        AppendIndent(sb, indent); sb.Append(']');
+    }
+
+    private static void AppendScreenshotMetaArray(StringBuilder sb, int indent, List<ScreenshotMeta> list)
+    {
+        sb.Append("[\n");
+        for (int i = 0; i < list.Count; i++)
+        {
+            ScreenshotMeta s = list[i];
+            AppendIndent(sb, indent + 1);
+            sb.Append("{\"fileName\":"); AppendJsonStr(sb, s.fileName);
+            sb.Append(",\"mapName\":"); AppendJsonStr(sb, s.mapName);
+            sb.Append(",\"targetPath\":"); AppendJsonStr(sb, s.targetPath);
+            sb.Append(",\"category\":"); AppendJsonStr(sb, s.category);
+            sb.Append(",\"colliderType\":"); AppendJsonStr(sb, s.colliderType);
+            sb.Append(",\"layerName\":"); AppendJsonStr(sb, s.layerName);
+            sb.Append(",\"camX\":"); AppendJsonFloat(sb, s.camX);
+            sb.Append(",\"camY\":"); AppendJsonFloat(sb, s.camY);
+            sb.Append(",\"camZ\":"); AppendJsonFloat(sb, s.camZ);
+            sb.Append(",\"lookX\":"); AppendJsonFloat(sb, s.lookX);
+            sb.Append(",\"lookY\":"); AppendJsonFloat(sb, s.lookY);
+            sb.Append(",\"lookZ\":"); AppendJsonFloat(sb, s.lookZ);
+            sb.Append(",\"solidRays\":"); sb.Append(s.solidRays.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"airRays\":"); sb.Append(s.airRays.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"airHitRatio\":"); AppendJsonFloat(sb, s.airHitRatio);
+            sb.Append(",\"captured\":"); sb.Append(s.captured ? "true" : "false");
+            sb.Append(",\"note\":"); AppendJsonStr(sb, s.note);
+            sb.Append(i + 1 < list.Count ? "},\n" : "}\n");
+        }
+        AppendIndent(sb, indent); sb.Append(']');
+    }
+
+    private static void AppendStringArray(StringBuilder sb, List<string> list)
+    {
+        sb.Append('[');
+        if (list != null)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                AppendJsonStr(sb, list[i]);
+            }
+        }
+        sb.Append(']');
+    }
+
+    private static void AppendIndent(StringBuilder sb, int level)
+    {
+        for (int i = 0; i < level; i++) sb.Append("  ");
+    }
+
+    private static void AppendKvStr(StringBuilder sb, int indent, string key, string val, bool comma)
+    {
+        AppendIndent(sb, indent); AppendJsonStr(sb, key); sb.Append(": "); AppendJsonStr(sb, val); sb.Append(comma ? ",\n" : "\n");
+    }
+
+    private static void AppendKvInt(StringBuilder sb, int indent, string key, int val, bool comma)
+    {
+        AppendIndent(sb, indent); AppendJsonStr(sb, key); sb.Append(": "); sb.Append(val.ToString(CultureInfo.InvariantCulture)); sb.Append(comma ? ",\n" : "\n");
+    }
+
+    private static void AppendKvLong(StringBuilder sb, int indent, string key, long val, bool comma)
+    {
+        AppendIndent(sb, indent); AppendJsonStr(sb, key); sb.Append(": "); sb.Append(val.ToString(CultureInfo.InvariantCulture)); sb.Append(comma ? ",\n" : "\n");
+    }
+
+    private static void AppendKvBool(StringBuilder sb, int indent, string key, bool val, bool comma)
+    {
+        AppendIndent(sb, indent); AppendJsonStr(sb, key); sb.Append(": "); sb.Append(val ? "true" : "false"); sb.Append(comma ? ",\n" : "\n");
+    }
+
+    private static void AppendKvFloat(StringBuilder sb, int indent, string key, float val, bool comma)
+    {
+        AppendIndent(sb, indent); AppendJsonStr(sb, key); sb.Append(": "); AppendJsonFloat(sb, val); sb.Append(comma ? ",\n" : "\n");
+    }
+
+    private static void AppendKvDouble(StringBuilder sb, int indent, string key, double val, bool comma)
+    {
+        AppendIndent(sb, indent); AppendJsonStr(sb, key); sb.Append(": "); AppendJsonDouble(sb, val); sb.Append(comma ? ",\n" : "\n");
+    }
+
+    private static void AppendJsonFloat(StringBuilder sb, float v)
+    {
+        if (float.IsNaN(v) || float.IsInfinity(v)) { sb.Append('0'); return; }
+        sb.Append(v.ToString("0.####", CultureInfo.InvariantCulture));
+    }
+
+    private static void AppendJsonDouble(StringBuilder sb, double v)
+    {
+        if (double.IsNaN(v) || double.IsInfinity(v)) { sb.Append('0'); return; }
+        sb.Append(v.ToString("0.####", CultureInfo.InvariantCulture));
+    }
+
+    private static void AppendJsonStr(StringBuilder sb, string s)
+    {
+        sb.Append('"');
+        if (!string.IsNullOrEmpty(s))
+        {
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                switch (c)
+                {
+                    case '"': sb.Append("\\\""); break;
+                    case '\\': sb.Append("\\\\"); break;
+                    case '\b': sb.Append("\\b"); break;
+                    case '\f': sb.Append("\\f"); break;
+                    case '\n': sb.Append("\\n"); break;
+                    case '\r': sb.Append("\\r"); break;
+                    case '\t': sb.Append("\\t"); break;
+                    default:
+                        if (c < 0x20) sb.AppendFormat(CultureInfo.InvariantCulture, "\\u{0:x4}", (int)c);
+                        else sb.Append(c);
+                        break;
+                }
+            }
+        }
+        sb.Append('"');
+    }
+
     private static Dictionary<string, ScreenshotMeta> LoadSavedScreenshotTargets(string path)
     {
         if (!File.Exists(path)) return null;
-        ScreenshotTargetFile data = JsonUtility.FromJson<ScreenshotTargetFile>(File.ReadAllText(path));
-        if (data == null || data.targets == null) return null;
+        if (!(MiniJson.Parse(File.ReadAllText(path)) is Dictionary<string, object> root)) return null;
+        if (!(GetDictVal(root, "targets") is List<object> list)) return null;
         var dict = new Dictionary<string, ScreenshotMeta>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < data.targets.Count; i++)
-            if (data.targets[i] != null && !string.IsNullOrEmpty(data.targets[i].fileName))
-                dict[data.targets[i].fileName] = data.targets[i];
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (!(list[i] is Dictionary<string, object> d)) continue;
+            string fn = Convert.ToString(GetDictVal(d, "fileName"), CultureInfo.InvariantCulture) ?? string.Empty;
+            if (string.IsNullOrEmpty(fn)) continue;
+            dict[fn] = new ScreenshotMeta
+            {
+                fileName = fn,
+                mapName = Convert.ToString(GetDictVal(d, "mapName"), CultureInfo.InvariantCulture) ?? string.Empty,
+                targetPath = Convert.ToString(GetDictVal(d, "targetPath"), CultureInfo.InvariantCulture) ?? string.Empty,
+                category = Convert.ToString(GetDictVal(d, "category"), CultureInfo.InvariantCulture) ?? string.Empty,
+                colliderType = Convert.ToString(GetDictVal(d, "colliderType"), CultureInfo.InvariantCulture) ?? string.Empty,
+                layerName = Convert.ToString(GetDictVal(d, "layerName"), CultureInfo.InvariantCulture) ?? string.Empty,
+                camX = ToFloat(GetDictVal(d, "camX")),
+                camY = ToFloat(GetDictVal(d, "camY")),
+                camZ = ToFloat(GetDictVal(d, "camZ")),
+                lookX = ToFloat(GetDictVal(d, "lookX")),
+                lookY = ToFloat(GetDictVal(d, "lookY")),
+                lookZ = ToFloat(GetDictVal(d, "lookZ")),
+                solidRays = Mathf.RoundToInt(ToFloat(GetDictVal(d, "solidRays"))),
+                airRays = Mathf.RoundToInt(ToFloat(GetDictVal(d, "airRays"))),
+                airHitRatio = ToFloat(GetDictVal(d, "airHitRatio")),
+                captured = GetDictVal(d, "captured") is bool b && b,
+                note = Convert.ToString(GetDictVal(d, "note"), CultureInfo.InvariantCulture) ?? string.Empty,
+            };
+        }
         return dict;
     }
 
@@ -3038,17 +4251,49 @@ public static class MapBallisticColliderDiagnosticRunner
         }
     }
 
-    private static bool IsFloorTile(List<object> tiles, int x, int z, int gw, int gd)
+    private static bool IsEmptyVoidTile(List<object> tiles, int x, int z, int gw, int gd)
     {
-        if (x < 0 || z < 0 || x >= gw || z >= gd || z >= tiles.Count) return false;
-        if (!(tiles[z] is List<object> row) || x >= row.Count) return false;
+        if (x < 0 || z < 0 || x >= gw || z >= gd || z >= tiles.Count) return true;
+        if (!(tiles[z] is List<object> row) || x >= row.Count) return true;
         string v = Convert.ToString(row[x], CultureInfo.InvariantCulture) ?? string.Empty;
-        return !string.IsNullOrEmpty(v) && v != "." && v != " ";
+        return string.IsNullOrEmpty(v) || v == "0" || v == "." || v == " ";
+    }
+
+    private static string GetOppositeDir(string dir)
+    {
+        switch ((dir ?? string.Empty).Trim().ToUpperInvariant())
+        {
+            case "N": return "S";
+            case "S": return "N";
+            case "E": return "W";
+            case "W": return "E";
+            default: return string.Empty;
+        }
+    }
+
+    private static string ResolveBuildingJsonPath(string buildingsDir, string archetypesDir, string buildingId)
+    {
+        string direct = Path.Combine(buildingsDir, $"{buildingId}.json");
+        if (File.Exists(direct)) return direct;
+        string arch = Path.Combine(archetypesDir, $"{buildingId}.json");
+        if (File.Exists(arch)) return arch;
+        return null;
     }
 
     private static object GetDictVal(Dictionary<string, object> d, string key)
     {
         return d != null && d.TryGetValue(key, out object v) ? v : null;
+    }
+
+    private static double ToDouble(object o)
+    {
+        if (o == null) return 0.0;
+        if (o is double d) return d;
+        if (o is float f) return f;
+        if (o is long l) return l;
+        if (o is int iv) return iv;
+        double.TryParse(Convert.ToString(o, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed);
+        return parsed;
     }
 
     private static float ToFloat(object o)

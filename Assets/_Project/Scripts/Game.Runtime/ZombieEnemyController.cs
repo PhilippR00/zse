@@ -1719,7 +1719,7 @@ namespace ZSE.Game.Runtime
                 dir / dist,
                 _losHitsBuffer,
                 dist,
-                Physics.DefaultRaycastLayers,
+                ZsePhysicsLayers.BallisticRaycastMask,
                 QueryTriggerInteraction.Ignore);
 
             float nearestDist = float.MaxValue;

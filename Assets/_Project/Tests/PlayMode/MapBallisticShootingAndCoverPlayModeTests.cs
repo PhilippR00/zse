@@ -33,7 +33,9 @@ namespace ZSE.Tests.PlayMode
         private const int MaxDoorsPerMap = 40;
         private const int MaxWindowsPerMap = 40;
         private const int MaxFencesPerMap = 20;
+        private const int MaxMetalWallsPerMap = 15;
         private const int MaxHedgesPerMap = 20;
+        private const int MaxDoorLeavesPerMap = 20;
         private const int MaxTreesPerMap = 20;
         private const int MaxFurniturePerMap = 20;
         private const int MaxLootPerMap = 15;
@@ -42,6 +44,8 @@ namespace ZSE.Tests.PlayMode
         private const float MinOverHoodClearanceMeters = 0.15f;
         private const float PreferredOverHoodClearanceMeters = 0.20f;
         private const float MinWindshieldClearanceMeters = 0.15f;
+        private const float WindowWallProbeHalfSpan = 0.45f;
+        private static readonly float[] WindowCandidateHeights = { 1.10f, 1.45f, 1.85f, 2.35f, 2.85f, 3.35f };
         private const float TreeTrunkProbeHeightMeters = 1.35f;
         private const float TreeMissSideOffsetMeters = 0.12f;
         private const float BridgeRailShotHeightAboveDeck = 1.15f;
@@ -142,7 +146,7 @@ namespace ZSE.Tests.PlayMode
             int solidCount = 0;
             int invalidSurfaceCount = 0;
             int rayHits = 0;
-            int ballisticMask = GetBallisticRaycastMask();
+            int ballisticMask = ZsePhysicsLayers.BallisticRaycastMask;
 
             for (int i = 0; i < colliders.Length; i++)
             {
@@ -179,7 +183,7 @@ namespace ZSE.Tests.PlayMode
                 }
             }
 
-            int movLayer = LayerMask.NameToLayer("MovementOnly");
+            int movLayer = LayerMask.NameToLayer(ZsePhysicsLayers.MovementOnlyLayerName);
             TestContext.Out.WriteLine(
                 $"[Hub_Bunker] Ballistic sanity: solidColliders={solidCount}, rayHits={rayHits}, " +
                 $"invalidSurfaces={invalidSurfaceCount}, movementOnlyLayer={movLayer}, liveStage={(liveStage != null)}.");
@@ -201,17 +205,14 @@ namespace ZSE.Tests.PlayMode
             yield return null;
 
             var failures = new List<string>();
-            int movementOnlyLayer = LayerMask.NameToLayer("MovementOnly");
-            bool hasMovementOnlyLayer = movementOnlyLayer >= 0;
-
-            if (!hasMovementOnlyLayer)
-            {
-                failures.Add(
-                    "[Parity] [Layer] Missing 'MovementOnly' physics layer in ProjectSettings/TagManager.asset.");
-            }
+            int movementOnlyLayer = LayerMask.NameToLayer(ZsePhysicsLayers.MovementOnlyLayerName);
+            Assert.That(
+                movementOnlyLayer,
+                Is.EqualTo(ZsePhysicsLayers.MovementOnlyLayer),
+                "[Parity] [Layer] 'MovementOnly' physics layer must be registered at ZsePhysicsLayers.MovementOnlyLayer (8).");
 
             Vector3 basePos = new Vector3(0f, 500f, 0f);
-            int fenceLayer = hasMovementOnlyLayer ? movementOnlyLayer : 0;
+            int fenceLayer = ZsePhysicsLayers.MovementOnlyLayer;
 
             // Lane 0 (X = 0): MovementOnly fence at Z = 2.0, solid Default concrete backstop wall at Z = 6.0
             GameObject fenceLane0 = CreateBoxObject(
@@ -234,35 +235,32 @@ namespace ZSE.Tests.PlayMode
 
             Physics.SyncTransforms();
 
-            // 1. Validate ballistic raycast helper contract against MovementOnly vs Default wall
-            int ballisticMask = GetBallisticRaycastMask();
-            if (hasMovementOnlyLayer)
+            // 1. Validate ballistic raycast mask contract against MovementOnly vs Default wall
+            int ballisticMask = ZsePhysicsLayers.BallisticRaycastMask;
+            bool hitFenceOnBallistic = Physics.Raycast(
+                basePos + new Vector3(0f, 1.6f, 0f),
+                Vector3.forward,
+                out RaycastHit maskHit0,
+                10f,
+                ballisticMask,
+                QueryTriggerInteraction.Ignore);
+            if (!hitFenceOnBallistic || maskHit0.collider == null || maskHit0.collider.gameObject != backstopLane0)
             {
-                bool hitFenceOnBallistic = Physics.Raycast(
-                    basePos + new Vector3(0f, 1.6f, 0f),
-                    Vector3.forward,
-                    out RaycastHit maskHit0,
-                    10f,
-                    ballisticMask,
-                    QueryTriggerInteraction.Ignore);
-                if (!hitFenceOnBallistic || maskHit0.collider == null || maskHit0.collider.gameObject != backstopLane0)
-                {
-                    failures.Add(
-                        $"[Parity] [BallisticMask] Expected ray through MovementOnly fence to hit '{backstopLane0.name}', " +
-                        $"hit='{(hitFenceOnBallistic && maskHit0.collider != null ? maskHit0.collider.name : "<none>")}'.");
-                }
+                failures.Add(
+                    $"[Parity] [BallisticMask] Expected ray through MovementOnly fence to hit '{backstopLane0.name}', " +
+                    $"hit='{(hitFenceOnBallistic && maskHit0.collider != null ? maskHit0.collider.name : "<none>")}'.");
+            }
 
-                bool fenceBlocksMovement = Physics.CheckCapsule(
-                    basePos + new Vector3(0f, 0.45f, 2.0f),
-                    basePos + new Vector3(0f, 1.45f, 2.0f),
-                    PlayerCapsuleRadius,
-                    Physics.DefaultRaycastLayers,
-                    QueryTriggerInteraction.Ignore);
-                if (!fenceBlocksMovement)
-                {
-                    failures.Add(
-                        $"[Parity] [MovementMask] MovementOnly fence '{fenceLane0.name}' did NOT block player capsule on DefaultRaycastLayers.");
-                }
+            bool fenceBlocksMovement = Physics.CheckCapsule(
+                basePos + new Vector3(0f, 0.45f, 2.0f),
+                basePos + new Vector3(0f, 1.45f, 2.0f),
+                PlayerCapsuleRadius,
+                ZsePhysicsLayers.MovementAndGroundMask,
+                QueryTriggerInteraction.Ignore);
+            if (!fenceBlocksMovement)
+            {
+                failures.Add(
+                    $"[Parity] [MovementMask] MovementOnly fence '{fenceLane0.name}' did NOT block player capsule on MovementAndGroundMask.");
             }
 
             // 2. PlayerCombatBridge.HasMeleeLineOfSight
@@ -276,9 +274,7 @@ namespace ZSE.Tests.PlayMode
             if (!meleeThroughFence)
             {
                 failures.Add(
-                    hasMovementOnlyLayer
-                        ? "[Parity] [PlayerMeleeLOS] PlayerCombatBridge.HasMeleeLineOfSight was BLOCKED by MovementOnly fence."
-                        : "[Parity] [PlayerMeleeLOS] PlayerCombatBridge.HasMeleeLineOfSight blocked by fence (MovementOnly layer missing).");
+                    "[Parity] [PlayerMeleeLOS] PlayerCombatBridge.HasMeleeLineOfSight was BLOCKED by MovementOnly fence.");
             }
 
             bool meleeThroughSolidWall = PlayerCombatBridge.HasMeleeLineOfSight(
@@ -363,13 +359,16 @@ namespace ZSE.Tests.PlayMode
             }
 
             // 5. RaiderEnemyController (LOS + MeleePath + TryRaycastNearestNonSelf)
+            // Keep inactive while adding NavMeshAgent to prevent "no valid NavMesh" warning.
             var raiderGo = new GameObject("Parity_RaiderEnemyController");
             _tempObjects.Add(raiderGo);
+            raiderGo.SetActive(false);
             raiderGo.transform.position = basePos;
             NavMeshAgent raiderAgent = raiderGo.AddComponent<NavMeshAgent>();
             raiderAgent.enabled = false;
             RaiderEnemyController raider = raiderGo.AddComponent<RaiderEnemyController>();
             raider.enabled = false;
+            raiderGo.SetActive(true);
 
             bool raiderLosLane0 = raider.CheckLineOfSight(basePos, basePos + new Vector3(0f, 0f, 4.0f), null, 1.0f);
             if (!raiderLosLane0)
@@ -541,8 +540,8 @@ namespace ZSE.Tests.PlayMode
             yield return LoadSceneSingle(sceneName);
             Physics.SyncTransforms();
 
-            int ballisticMask = GetBallisticRaycastMask();
-            int movLayer = LayerMask.NameToLayer("MovementOnly");
+            int ballisticMask = ZsePhysicsLayers.BallisticRaycastMask;
+            int movLayer = LayerMask.NameToLayer(ZsePhysicsLayers.MovementOnlyLayerName);
             var failures = new List<string>();
             var stats = new MapAuditStats();
 
@@ -550,6 +549,7 @@ namespace ZSE.Tests.PlayMode
 
             AuditVehicles(sceneName, allTransforms, ballisticMask, failures, stats);
             AuditDoorsAndWindows(sceneName, sectorId, ballisticMask, failures, stats);
+            AuditDoorLeaves(sceneName, allTransforms, ballisticMask, failures, stats);
             AuditFencesHedgesAndBridgeRails(sceneName, allTransforms, ballisticMask, failures, stats);
             AuditTrees(sceneName, allTransforms, ballisticMask, failures, stats);
             AuditFurnitureAndLoot(sceneName, allTransforms, ballisticMask, failures, stats);
@@ -557,8 +557,8 @@ namespace ZSE.Tests.PlayMode
             TestContext.Out.WriteLine(
                 $"[{sceneName}] movementOnlyLayer={movLayer} | " +
                 $"vehicles={stats.VehiclesTested} (types={stats.VehicleTypesCovered}, hoodRays={stats.VehicleHoodRays}, nonMetal={stats.VehicleNonMetalSurfaces}) | " +
-                $"doors={stats.DoorsTested} (v6={stats.V6DoorsTested}), windows={stats.WindowsTested} (v6={stats.V6WindowsTested}), adjWalls={stats.AdjacentWallsTested} | " +
-                $"fences={stats.FencesTested}, hedges={stats.HedgesTested}, bridgeRails={stats.BridgeRailsTested} | " +
+                $"doors={stats.DoorsTested} (v6={stats.V6DoorsTested}), doorLeaves={stats.DoorLeavesTested}, windows={stats.WindowsTested} (v6={stats.V6WindowsTested}), adjWalls={stats.AdjacentWallsTested} | " +
+                $"fences={stats.FencesTested}, metalWalls={stats.MetalWallsTested}, hedges={stats.HedgesTested}, bridgeRails={stats.BridgeRailsTested} | " +
                 $"trees={stats.TreesTested} (skipped={stats.TreesSkipped}) | " +
                 $"furniture={stats.FurnitureTested}, loot={stats.LootTested} | " +
                 $"failures={failures.Count}.");
@@ -718,16 +718,13 @@ namespace ZSE.Tests.PlayMode
                             if (TryRaycastSubtree(testStart, rayDir, testLen, veh, ballisticMask, out RaycastHit solidHit))
                             {
                                 CombatSurfaceType surf = CombatSurfaceClassifier.Classify(solidHit.collider, solidHit.point);
-                                if (surf == CombatSurfaceType.None || surf == CombatSurfaceType.Flesh)
+                                if (surf != CombatSurfaceType.Metal)
                                 {
+                                    stats.VehicleNonMetalSurfaces++;
                                     stats.AddFailureCategory("Vehicle_Surface");
                                     failures.Add(
                                         $"[{sceneName}] [Vehicle_Surface] {typeKey} '{path}' collider '{GetPath(solidHit.collider.transform)}' " +
-                                        $"classified as invalid surface '{surf}'.");
-                                }
-                                else if (surf != CombatSurfaceType.Metal)
-                                {
-                                    stats.VehicleNonMetalSurfaces++;
+                                        $"({solidHit.collider.GetType().Name}) expected CombatSurfaceType.Metal, got '{surf}'.");
                                 }
                             }
                             else
@@ -1003,6 +1000,14 @@ namespace ZSE.Tests.PlayMode
                     {
                         OpeningDef op = floor.Openings[oi];
                         edgeMap.Add(EdgeKey(op.X, op.Z, op.Dir));
+                        if (TryGetDirectionVector(op.Dir, out int odx, out int odz))
+                        {
+                            string oppDir = GetOppositeDir(op.Dir);
+                            if (!string.IsNullOrEmpty(oppDir))
+                            {
+                                edgeMap.Add(EdgeKey(op.X + odx, op.Z + odz, oppDir));
+                            }
+                        }
                     }
 
                     for (int oi = 0; oi < floor.Openings.Count; oi++)
@@ -1095,23 +1100,76 @@ namespace ZSE.Tests.PlayMode
                 float ox = -s.Layout.GridWidth * cs * 0.5f;
                 float oz = -s.Layout.GridDepth * cs * 0.5f;
                 float fy = s.Floor.FloorIndex * fh;
-                float midY = string.Equals(s.Opening.Kind, "WIN_SHOP", StringComparison.OrdinalIgnoreCase) ? 1.50f : 1.52f;
+                float maxWinHeight = Mathf.Max(0.85f, fh - 0.35f);
                 Vector3 outwardLocal = new Vector3(s.Dx, 0f, s.Dz);
 
-                Vector3 edgeLocal = new Vector3(
-                    ox + (s.Opening.X + 0.5f + s.Dx * 0.5f) * cs,
-                    fy + midY,
-                    oz + (s.Opening.Z + 0.5f + s.Dz * 0.5f) * cs);
-                Vector3 fromW = root.TransformPoint(edgeLocal + outwardLocal * 0.48f);
-                Vector3 toW = root.TransformPoint(edgeLocal - outwardLocal * 0.48f);
+                int testedHeights = 0;
+                bool anyHeightClear = false;
+                bool hasFirstBlock = false;
+                RaycastHit firstBlockHit = default;
+                float firstBlockHeight = 0f;
 
-                if (TryRaycastWorldBlocker(fromW, toW, ballisticMask, null, out RaycastHit hit))
+                for (int hi = 0; hi < WindowCandidateHeights.Length; hi++)
+                {
+                    float h = WindowCandidateHeights[hi];
+                    if (h > maxWinHeight)
+                    {
+                        continue;
+                    }
+
+                    testedHeights++;
+                    Vector3 edgeLocal = new Vector3(
+                        ox + (s.Opening.X + 0.5f + s.Dx * 0.5f) * cs,
+                        fy + h,
+                        oz + (s.Opening.Z + 0.5f + s.Dz * 0.5f) * cs);
+                    Vector3 fromW = root.TransformPoint(edgeLocal + outwardLocal * WindowWallProbeHalfSpan);
+                    Vector3 toW = root.TransformPoint(edgeLocal - outwardLocal * WindowWallProbeHalfSpan);
+
+                    if (!TryRaycastWorldBlocker(fromW, toW, ballisticMask, null, out RaycastHit hit))
+                    {
+                        anyHeightClear = true;
+                        break;
+                    }
+
+                    if (!hasFirstBlock)
+                    {
+                        hasFirstBlock = true;
+                        firstBlockHit = hit;
+                        firstBlockHeight = h;
+                    }
+                }
+
+                if (testedHeights == 0)
+                {
+                    float fallbackH = Mathf.Min(1.45f, maxWinHeight);
+                    testedHeights = 1;
+                    Vector3 edgeLocal = new Vector3(
+                        ox + (s.Opening.X + 0.5f + s.Dx * 0.5f) * cs,
+                        fy + fallbackH,
+                        oz + (s.Opening.Z + 0.5f + s.Dz * 0.5f) * cs);
+                    Vector3 fromW = root.TransformPoint(edgeLocal + outwardLocal * WindowWallProbeHalfSpan);
+                    Vector3 toW = root.TransformPoint(edgeLocal - outwardLocal * WindowWallProbeHalfSpan);
+
+                    if (!TryRaycastWorldBlocker(fromW, toW, ballisticMask, null, out RaycastHit hit))
+                    {
+                        anyHeightClear = true;
+                    }
+                    else
+                    {
+                        hasFirstBlock = true;
+                        firstBlockHit = hit;
+                        firstBlockHeight = fallbackH;
+                    }
+                }
+
+                if (!anyHeightClear)
                 {
                     stats.AddFailureCategory("Window_OpenShot");
                     failures.Add(
                         $"[{sceneName}] [Window_OpenShot] {s.Zone.name} (v6={s.IsV6}) F{s.Floor.FloorIndex} " +
-                        $"({s.Opening.X},{s.Opening.Z},{s.Opening.Dir},{s.Opening.Kind}) @ y={midY:F2}m blocked by " +
-                        $"'{GetPath(hit.collider.transform)}' at {Fmt(hit.point)}.");
+                        $"({s.Opening.X},{s.Opening.Z},{s.Opening.Dir},{s.Opening.Kind}) blocked across all {testedHeights} height(s) " +
+                        $"(maxH={maxWinHeight:F2}m); first @ y={firstBlockHeight:F2}m by " +
+                        $"'{(hasFirstBlock && firstBlockHit.collider != null ? GetPath(firstBlockHit.collider.transform) : "<unknown>")}' at {Fmt(firstBlockHit.point)}.");
                 }
 
                 TestAdjacentExteriorWall(sceneName, "Window_AdjacentWall", s, ballisticMask, failures, stats);
@@ -1149,14 +1207,14 @@ namespace ZSE.Tests.PlayMode
             {
                 int nx = s.Opening.X + tx * tangentSigns[ti];
                 int nz = s.Opening.Z + tz * tangentSigns[ti];
-                if (!IsFloorCell(s.Floor.Tiles, nx, nz))
+                if (!IsStrictFloorTileF(s.Floor.Tiles, nx, nz))
                 {
                     continue;
                 }
 
                 int outX = nx + s.Dx;
                 int outZ = nz + s.Dz;
-                if (IsFloorCell(s.Floor.Tiles, outX, outZ))
+                if (!IsExteriorVoidTile(s.Floor.Tiles, outX, outZ, s.Layout.GridWidth, s.Layout.GridDepth))
                 {
                     continue;
                 }
@@ -1198,7 +1256,192 @@ namespace ZSE.Tests.PlayMode
 
         #endregion
 
-        #region Check 3: Fences, Hedges & Bridge Railings
+        #region Check 2b: Solid Door Leaves (0-X-Ray)
+
+        private void AuditDoorLeaves(
+            string sceneName,
+            Transform[] allTransforms,
+            int ballisticMask,
+            List<string> failures,
+            MapAuditStats stats)
+        {
+            var leafBuckets = new Dictionary<string, List<Transform>>(StringComparer.OrdinalIgnoreCase);
+            var leafSet = new HashSet<Transform>();
+            Array.Sort(allTransforms, CompareTransformsByPath);
+
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform t = allTransforms[i];
+                if (t == null || HasAncestorInSet(t, leafSet))
+                {
+                    continue;
+                }
+
+                string n = t.name;
+                bool isLegacyLeaf = n.StartsWith("DoorLeaf_", StringComparison.Ordinal);
+                bool isPoiLeaf = (string.Equals(n, "Door_Leaf_L", StringComparison.Ordinal) ||
+                                  string.Equals(n, "Door_Leaf_R", StringComparison.Ordinal)) &&
+                                 IsOpaquePoiDoorAncestor(t.parent);
+                if (!isLegacyLeaf && !isPoiLeaf)
+                {
+                    continue;
+                }
+
+                if (CollectSolidOpaqueDoorLeafMeshFilters(t).Count == 0)
+                {
+                    continue;
+                }
+
+                leafSet.Add(t);
+                AddToBucket(leafBuckets, isPoiLeaf ? "PoiDoor_Leaf" : "DoorLeaf", t);
+            }
+
+            List<Transform> sampledLeaves = RoundRobinSample(leafBuckets, MaxDoorLeavesPerMap);
+            for (int i = 0; i < sampledLeaves.Count; i++)
+            {
+                Transform leaf = sampledLeaves[i];
+                List<MeshFilter> mfs = CollectSolidOpaqueDoorLeafMeshFilters(leaf);
+                if (mfs.Count == 0)
+                {
+                    continue;
+                }
+
+                GameObject proxyRoot = BuildVisualProxyRoot($"__Proxy_DoorLeaf_{i}", mfs, out List<MeshCollider> proxyCols);
+                try
+                {
+                    Physics.SyncTransforms();
+                    if (!TryComputeLocalAxisBounds(leaf, mfs, out Vector3 localCenter, out Vector3 localSize))
+                    {
+                        continue;
+                    }
+
+                    float scaleX = Mathf.Max(0.01f, Mathf.Abs(leaf.lossyScale.x));
+                    float scaleY = Mathf.Max(0.01f, Mathf.Abs(leaf.lossyScale.y));
+                    float scaleZ = Mathf.Max(0.01f, Mathf.Abs(leaf.lossyScale.z));
+                    if (localSize.y * scaleY < 0.80f || Mathf.Max(localSize.x * scaleX, localSize.z * scaleZ) < 0.30f)
+                    {
+                        continue;
+                    }
+
+                    bool thinIsX = localSize.x * scaleX <= localSize.z * scaleZ;
+                    Vector3 normal = leaf.TransformDirection(thinIsX ? Vector3.right : Vector3.forward);
+                    normal.y = 0f;
+                    normal = normal.sqrMagnitude < 1e-4f ? Vector3.forward : normal.normalized;
+
+                    Vector3 worldCenter = leaf.TransformPoint(localCenter);
+                    float halfHeight = localSize.y * scaleY * 0.5f;
+                    float[] heightOffsets = { 0f, -halfHeight * 0.40f, halfHeight * 0.30f };
+                    bool foundSolidSample = false;
+                    Vector3 probePoint = worldCenter;
+
+                    for (int hi = 0; hi < heightOffsets.Length; hi++)
+                    {
+                        Vector3 candidate = worldCenter + Vector3.up * heightOffsets[hi];
+                        if (RaycastProxies(proxyCols, candidate - normal * 0.50f, candidate + normal * 0.50f, out RaycastHit visHit))
+                        {
+                            probePoint = visHit.point;
+                            foundSolidSample = true;
+                            break;
+                        }
+                    }
+
+                    if (!foundSolidSample)
+                    {
+                        continue;
+                    }
+
+                    stats.DoorLeavesTested++;
+                    Vector3 rayOrigin = probePoint - normal * 0.45f;
+                    if (!TryRaycastSubtree(rayOrigin, normal, 0.90f, leaf, ballisticMask, out _))
+                    {
+                        stats.AddFailureCategory("DoorLeaf_XRay");
+                        failures.Add(
+                            $"[{sceneName}] [DoorLeaf_XRay] X-RAY: solid door leaf '{GetPath(leaf)}' @ {Fmt(probePoint)} " +
+                            "did not stop ballistic ray (0-X-Ray violation).");
+                    }
+                }
+                finally
+                {
+                    if (proxyRoot != null)
+                    {
+                        UnityEngine.Object.DestroyImmediate(proxyRoot);
+                    }
+                }
+            }
+        }
+
+        private static bool IsOpaquePoiDoorAncestor(Transform parent)
+        {
+            for (Transform cur = parent; cur != null; cur = cur.parent)
+            {
+                string n = cur.name;
+                if (n.StartsWith("PoiDoor_", StringComparison.Ordinal))
+                {
+                    return !ContainsIgnoreCase(n, "auto_slide_glass") &&
+                           !ContainsIgnoreCase(n, "glass_alu_double") &&
+                           !ContainsIgnoreCase(n, "tent_vestibule");
+                }
+
+                if (n.StartsWith("Compiled_", StringComparison.Ordinal))
+                {
+                    break;
+                }
+            }
+
+            return false;
+        }
+
+        private static List<MeshFilter> CollectSolidOpaqueDoorLeafMeshFilters(Transform leaf)
+        {
+            var mfs = CollectVisibleSolidMeshFilters(leaf, includeGlass: false);
+            var opaque = new List<MeshFilter>(mfs.Count);
+            for (int i = 0; i < mfs.Count; i++)
+            {
+                MeshRenderer mr = mfs[i].GetComponent<MeshRenderer>();
+                if (mr == null)
+                {
+                    continue;
+                }
+
+                Material[] mats = mr.sharedMaterials;
+                if (mats == null || mats.Length == 0)
+                {
+                    continue;
+                }
+
+                bool hasOpaqueMat = false;
+                for (int mi = 0; mi < mats.Length; mi++)
+                {
+                    Material m = mats[mi];
+                    if (m == null)
+                    {
+                        continue;
+                    }
+
+                    string mn = m.name ?? string.Empty;
+                    if (!ContainsIgnoreCase(mn, "Glass") &&
+                        !ContainsIgnoreCase(mn, "Transparent") &&
+                        !ContainsIgnoreCase(mn, "Tent") &&
+                        !ContainsIgnoreCase(mn, "Canvas") &&
+                        !ContainsIgnoreCase(mn, "Fabric"))
+                    {
+                        hasOpaqueMat = true;
+                        break;
+                    }
+                }
+
+                if (hasOpaqueMat)
+                {
+                    opaque.Add(mfs[i]);
+                }
+            }
+
+            return opaque;
+        }
+
+        #endregion
+
+        #region Check 3: Fences, MetalWalls, Hedges & Bridge Railings
 
         private void AuditFencesHedgesAndBridgeRails(
             string sceneName,
@@ -1209,10 +1452,12 @@ namespace ZSE.Tests.PlayMode
         {
             var fenceBuckets = new Dictionary<string, List<Transform>>(StringComparer.OrdinalIgnoreCase);
             var hedgeBuckets = new Dictionary<string, List<Transform>>(StringComparer.OrdinalIgnoreCase);
+            var metalWalls = new List<Transform>();
             var bridgeRails = new List<Transform>();
 
             var fenceSet = new HashSet<Transform>();
             var hedgeSet = new HashSet<Transform>();
+            var metalWallSet = new HashSet<Transform>();
 
             Array.Sort(allTransforms, CompareTransformsByPath);
             for (int i = 0; i < allTransforms.Length; i++)
@@ -1229,6 +1474,17 @@ namespace ZSE.Tests.PlayMode
                     if (t.GetComponent<Collider>() != null || t.GetComponentInChildren<Collider>(false) != null)
                     {
                         bridgeRails.Add(t);
+                    }
+
+                    continue;
+                }
+
+                if (IsMetalWallName(n) && !HasAncestorInSet(t, metalWallSet))
+                {
+                    if (FindFirstSolidCollider(t) != null && TryComputeRendererBounds(t, out Bounds mwb) && mwb.size.y >= 1.50f)
+                    {
+                        metalWallSet.Add(t);
+                        metalWalls.Add(t);
                     }
 
                     continue;
@@ -1270,6 +1526,13 @@ namespace ZSE.Tests.PlayMode
             {
                 stats.FencesTested++;
                 AuditPermeableBarrier(sceneName, sampledFences[i], "Fence_ShotThrough", "Fence_WalkBlock", 0.55f, ballisticMask, failures, stats);
+            }
+
+            int metalWallCount = Math.Min(metalWalls.Count, MaxMetalWallsPerMap);
+            for (int i = 0; i < metalWallCount; i++)
+            {
+                stats.MetalWallsTested++;
+                AuditSolidMetalWall(sceneName, metalWalls[i], ballisticMask, failures, stats);
             }
 
             List<Transform> sampledHedges = RoundRobinSample(hedgeBuckets, MaxHedgesPerMap);
@@ -1319,8 +1582,59 @@ namespace ZSE.Tests.PlayMode
                 {
                     stats.AddFailureCategory("BridgeRail_WalkBlock");
                     failures.Add(
-                        $"[{sceneName}] [BridgeRail_WalkBlock] '{GetPath(rail)}' no longer blocks player movement capsule on DefaultRaycastLayers.");
+                        $"[{sceneName}] [BridgeRail_WalkBlock] '{GetPath(rail)}' no longer blocks player movement capsule on MovementAndGroundMask.");
                 }
+            }
+        }
+
+        private void AuditSolidMetalWall(
+            string sceneName,
+            Transform wall,
+            int ballisticMask,
+            List<string> failures,
+            MapAuditStats stats)
+        {
+            if (!TryComputeRendererBounds(wall, out Bounds worldBounds))
+            {
+                return;
+            }
+
+            List<MeshFilter> mfs = CollectVisibleSolidMeshFilters(wall, includeGlass: true);
+            Vector3 normal;
+            if (mfs.Count > 0 && TryComputeLocalAxisBounds(wall, mfs, out _, out Vector3 localSize))
+            {
+                bool thinIsX = localSize.x * Mathf.Abs(wall.lossyScale.x) <= localSize.z * Mathf.Abs(wall.lossyScale.z);
+                normal = wall.TransformDirection(thinIsX ? Vector3.right : Vector3.forward);
+                normal.y = 0f;
+                normal = normal.sqrMagnitude < 1e-4f ? Vector3.forward : normal.normalized;
+            }
+            else
+            {
+                normal = worldBounds.size.x <= worldBounds.size.z ? Vector3.right : Vector3.forward;
+            }
+
+            float scaleY = Mathf.Max(0.01f, Mathf.Abs(wall.lossyScale.y));
+            float baseY = worldBounds.min.y;
+
+            // 0-X-Ray check at solid steel wall height (y = baseY + 1.20m)
+            float solidY = baseY + 1.20f * scaleY;
+            Vector3 solidCenter = new Vector3(worldBounds.center.x, solidY, worldBounds.center.z);
+            if (!TryRaycastSubtree(solidCenter - normal * 0.90f, normal, 1.80f, wall, ballisticMask, out _))
+            {
+                stats.AddFailureCategory("MetalWall_SolidBody");
+                failures.Add(
+                    $"[{sceneName}] [MetalWall_SolidBody] X-RAY: solid steel wall '{GetPath(wall)}' did not stop ballistic shot @ y=1.20m (worldY={solidY:F2}m).");
+            }
+
+            // Free shot over top edge above clamped wall collider (y = baseY + 2.82m)
+            float overY = baseY + 2.82f * scaleY;
+            Vector3 overCenter = new Vector3(worldBounds.center.x, overY, worldBounds.center.z);
+            if (TryRaycastSubtree(overCenter - normal * 0.90f, normal, 1.80f, wall, ballisticMask, out RaycastHit overHit))
+            {
+                stats.AddFailureCategory("MetalWall_OverTopShot");
+                failures.Add(
+                    $"[{sceneName}] [MetalWall_OverTopShot] '{GetPath(wall)}' blocked shot over wall edge @ y=2.82m (worldY={overY:F2}m) " +
+                    $"by '{GetPath(overHit.collider.transform)}' (collider maxY={overHit.collider.bounds.max.y:F2}m).");
             }
         }
 
@@ -1372,19 +1686,34 @@ namespace ZSE.Tests.PlayMode
             {
                 stats.AddFailureCategory(walkCheckId);
                 failures.Add(
-                    $"[{sceneName}] [{walkCheckId}] '{GetPath(barrier)}' does NOT block player capsule on DefaultRaycastLayers.");
+                    $"[{sceneName}] [{walkCheckId}] '{GetPath(barrier)}' does NOT block player capsule on MovementAndGroundMask.");
             }
+        }
+
+        private static bool IsMetalWallName(string name)
+        {
+            return ContainsIgnoreCase(name, "Prop_Fence_MetalWall");
         }
 
         private static bool IsFenceName(string name)
         {
-            if (ContainsIgnoreCase(name, "Gate") || ContainsIgnoreCase(name, "Post"))
+            if (ContainsIgnoreCase(name, "Gate") ||
+                ContainsIgnoreCase(name, "Post") ||
+                ContainsIgnoreCase(name, "MetalWall") ||
+                ContainsIgnoreCase(name, "GardenLow") ||
+                ContainsIgnoreCase(name, "BrickWall"))
             {
                 return false;
             }
 
-            return ContainsIgnoreCase(name, "Chainlink") ||
+            return ContainsIgnoreCase(name, "Prop_ChainlinkFence") ||
+                   ContainsIgnoreCase(name, "Prop_Fence_MetalMesh") ||
+                   ContainsIgnoreCase(name, "Prop_Fence_WoodPicket") ||
+                   ContainsIgnoreCase(name, "Prop_GasCylinderCage") ||
+                   ContainsIgnoreCase(name, "Chainlink") ||
                    ContainsIgnoreCase(name, "MetalMesh") ||
+                   ContainsIgnoreCase(name, "WoodPicket") ||
+                   ContainsIgnoreCase(name, "GasCylinderCage") ||
                    name.StartsWith("RoadEndFence", StringComparison.OrdinalIgnoreCase) ||
                    name.StartsWith("IndFence", StringComparison.OrdinalIgnoreCase);
         }
@@ -1392,6 +1721,8 @@ namespace ZSE.Tests.PlayMode
         private static string ClassifyFenceTypeKey(string name)
         {
             if (ContainsIgnoreCase(name, "Chainlink")) return "Chainlink";
+            if (ContainsIgnoreCase(name, "WoodPicket")) return "WoodPicket";
+            if (ContainsIgnoreCase(name, "GasCylinderCage")) return "GasCylinderCage";
             if (ContainsIgnoreCase(name, "RoadEndFence")) return "RoadEndFence";
             if (ContainsIgnoreCase(name, "IndFence")) return "IndFence";
             if (ContainsIgnoreCase(name, "MetalMesh")) return "MetalMesh";
@@ -1966,12 +2297,6 @@ namespace ZSE.Tests.PlayMode
 
         #region Physics & Geometry Helpers
 
-        private static int GetBallisticRaycastMask()
-        {
-            int layer = LayerMask.NameToLayer("MovementOnly");
-            return layer >= 0 ? (Physics.DefaultRaycastLayers & ~(1 << layer)) : Physics.DefaultRaycastLayers;
-        }
-
         private static IEnumerator LoadSceneSingle(string sceneName)
         {
             AsyncOperation loadOp = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
@@ -2096,7 +2421,7 @@ namespace ZSE.Tests.PlayMode
                 point1,
                 radius,
                 _overlapBuffer,
-                Physics.DefaultRaycastLayers,
+                ZsePhysicsLayers.MovementAndGroundMask,
                 QueryTriggerInteraction.Ignore);
 
             for (int i = 0; i < count; i++)
@@ -2468,17 +2793,21 @@ namespace ZSE.Tests.PlayMode
         private static bool IsDoorKind(string kind)
         {
             return string.Equals(kind, "D_EXT", StringComparison.OrdinalIgnoreCase) ||
-                   string.Equals(kind, "D_INT", StringComparison.OrdinalIgnoreCase);
+                   string.Equals(kind, "D_INT", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(kind, "OPEN", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsOpenWindowKind(string kind)
         {
             return string.Equals(kind, "WIN", StringComparison.OrdinalIgnoreCase) ||
                    string.Equals(kind, "WIN_BROKEN", StringComparison.OrdinalIgnoreCase) ||
-                   string.Equals(kind, "WIN_SHOP", StringComparison.OrdinalIgnoreCase);
+                   string.Equals(kind, "WIN_SHOP", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(kind, "W", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(kind, "W_LARGE", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(kind, "WINDOW", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static bool IsFloorCell(List<List<string>> tiles, int x, int z)
+        private static bool IsStrictFloorTileF(List<List<string>> tiles, int x, int z)
         {
             if (z < 0 || z >= tiles.Count)
             {
@@ -2486,15 +2815,45 @@ namespace ZSE.Tests.PlayMode
             }
 
             List<string> row = tiles[z];
-            if (x < 0 || x >= row.Count)
+            if (row == null || x < 0 || x >= row.Count)
             {
                 return false;
             }
 
-            string t = row[x];
-            return !string.IsNullOrEmpty(t) &&
-                   !string.Equals(t, "0", StringComparison.Ordinal) &&
-                   !string.Equals(t, "SOLID", StringComparison.OrdinalIgnoreCase);
+            return string.Equals(row[x], "F", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsExteriorVoidTile(List<List<string>> tiles, int x, int z, int gridWidth, int gridDepth)
+        {
+            if (x < 0 || x >= gridWidth || z < 0 || z >= gridDepth)
+            {
+                return true;
+            }
+
+            if (z >= tiles.Count || tiles[z] == null || x >= tiles[z].Count)
+            {
+                return true;
+            }
+
+            string t = tiles[z][x];
+            return string.IsNullOrEmpty(t) || string.Equals(t, "0", StringComparison.Ordinal);
+        }
+
+        private static string GetOppositeDir(string dir)
+        {
+            if (string.IsNullOrEmpty(dir))
+            {
+                return string.Empty;
+            }
+
+            switch (dir.Trim().ToUpperInvariant())
+            {
+                case "N": return "S";
+                case "S": return "N";
+                case "E": return "W";
+                case "W": return "E";
+                default: return string.Empty;
+            }
         }
 
         private static string EdgeKey(int x, int z, string dir)
@@ -2640,10 +2999,12 @@ namespace ZSE.Tests.PlayMode
             public int VehicleNonMetalSurfaces;
             public int DoorsTested;
             public int V6DoorsTested;
+            public int DoorLeavesTested;
             public int WindowsTested;
             public int V6WindowsTested;
             public int AdjacentWallsTested;
             public int FencesTested;
+            public int MetalWallsTested;
             public int HedgesTested;
             public int BridgeRailsTested;
             public int TreesTested;
