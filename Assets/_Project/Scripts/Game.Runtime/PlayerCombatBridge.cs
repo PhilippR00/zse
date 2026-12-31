@@ -291,6 +291,7 @@ namespace ZSE.Game.Runtime
                 _isAdsActive = false;
                 _adsToggleActive = false;
                 _clientBurstShotsRemaining = 0;
+                _combatState?.CancelActiveReload();
             }
         }
 
@@ -2062,6 +2063,11 @@ namespace ZSE.Game.Runtime
             _combatState?.CancelActiveReload();
         }
 
+        public void SyncElapsedClock(double raidElapsedSeconds)
+        {
+            _combatState?.SyncElapsedClock(raidElapsedSeconds);
+        }
+
         public GameObject GetMountedAttachmentObject(WeaponAttachmentFlags singleFlag)
         {
             return _mountedModsByFlag.TryGetValue(singleFlag, out GameObject go) ? go : null;
@@ -2266,11 +2272,11 @@ namespace ZSE.Game.Runtime
                             bool pelletKilled;
                             if (target is ZombieEnemyController zombieTarget)
                             {
-                                pelletKilled = zombieTarget.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone, stats.WeaponId, isMelee: false, out mitigatedByArmor, stats.ArmorPenetrationBonus);
+                                pelletKilled = zombieTarget.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone, stats.WeaponId, isMelee: false, out mitigatedByArmor, stats.ArmorPenetrationBonus, origin);
                             }
                             else if (target is RaiderEnemyController raiderTarget)
                             {
-                                pelletKilled = raiderTarget.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone, stats.WeaponId, isMelee: false, out mitigatedByArmor, stats.ArmorPenetrationBonus);
+                                pelletKilled = raiderTarget.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone, stats.WeaponId, isMelee: false, out mitigatedByArmor, stats.ArmorPenetrationBonus, origin);
                             }
                             else
                             {
@@ -2583,10 +2589,13 @@ namespace ZSE.Game.Runtime
                 _meleeCandidatesScratch[j + 1] = key;
             }
 
-            WeaponStatsSnapshot meleeStats = ActiveMeleeStats;
+            bool isUnarmed = result.WeaponSlot == ActiveWeaponSlot.Unarmed;
+            WeaponStatsSnapshot meleeStats = isUnarmed
+                ? PlayerCombatState.BuildUnarmedStatsSnapshot(_combatState != null ? _combatState.ProgressionModifiers : PlayerProgressionModifiers.Identity)
+                : ActiveMeleeStats;
             string meleeId = meleeStats.WeaponId;
             CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(meleeId);
-            bool isBlade = profile.MeleeCategory == MeleeWeaponCategory.Blade;
+            bool isBlade = !isUnarmed && profile.MeleeCategory == MeleeWeaponCategory.Blade;
             ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
             ZseProceduralAudio audio = ResolveAudio();
             bool isCrouching = IsCrouchingForCombat;

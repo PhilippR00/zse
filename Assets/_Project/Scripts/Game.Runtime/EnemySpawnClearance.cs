@@ -680,6 +680,8 @@ namespace ZSE.Game.Runtime
                    Contains(n, "Walkway") ||
                    Contains(n, "Driveway") ||
                    Contains(n, "BridgeDeck") ||
+                   Contains(n, "Railyard_BallastBed") ||
+                   Contains(n, "HelipadDeck") ||
                    Contains(n, "Curb");
         }
 

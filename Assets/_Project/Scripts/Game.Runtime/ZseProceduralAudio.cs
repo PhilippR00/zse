@@ -1877,8 +1877,10 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            WeaponStatsSnapshot meleeStats = _combat != null ? _combat.ActiveMeleeStats : default;
-            AudioClip meleeClip = SelectMeleeClip(meleeStats.WeaponId, hitTarget, out float meleeVol);
+            string meleeId = result.WeaponSlot == ActiveWeaponSlot.Unarmed
+                ? "unarmed"
+                : (_combat != null ? _combat.ActiveMeleeStats.WeaponId : string.Empty);
+            AudioClip meleeClip = SelectMeleeClip(meleeId, hitTarget, out float meleeVol);
             PlayOneShotSafe(meleeClip, meleeVol, UnityEngine.Random.Range(0.94f, 1.06f));
 
             if (killedTarget)

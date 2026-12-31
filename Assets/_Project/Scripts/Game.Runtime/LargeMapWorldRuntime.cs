@@ -230,9 +230,9 @@ namespace ZSE.Game.Runtime
 
         private const float LootWallClearanceHeightOffset = 0.35f;
         private const float LootWallClearanceRadiusMeters = 0.32f;
-        private static readonly float[] LootNudgeRadii = { 0.45f, 0.75f };
-        private static readonly float[] LootNudgeDirX = { 1f, 0.70710678f, 0f, -0.70710678f, -1f, -0.70710678f, 0f, 0.70710678f };
-        private static readonly float[] LootNudgeDirZ = { 0f, 0.70710678f, 1f, 0.70710678f, 0f, -0.70710678f, -1f, -0.70710678f };
+        private readonly float[] _lootNudgeRadii = { 0.45f, 0.75f };
+        private readonly float[] _lootNudgeDirX = { 1f, 0.70710678f, 0f, -0.70710678f, -1f, -0.70710678f, 0f, 0.70710678f };
+        private readonly float[] _lootNudgeDirZ = { 0f, 0.70710678f, 1f, 0.70710678f, 0f, -0.70710678f, -1f, -0.70710678f };
         private const float StreamEvalIntervalSeconds = 0.5f;
         private const float RaiderLightBudgetIntervalSeconds = 0.25f;
         private const float WanderingHordeTickIntervalSeconds = 0.25f;
@@ -1410,8 +1410,15 @@ namespace ZSE.Game.Runtime
                    hn.StartsWith("Plazas_Cobble", StringComparison.Ordinal) ||
                    hn.StartsWith("Driveways_Pavers", StringComparison.Ordinal) ||
                    hn.StartsWith("Walkways_Pavers", StringComparison.Ordinal) ||
+                   hn.StartsWith("Alleys_", StringComparison.Ordinal) ||
+                   hn.StartsWith("Railyard_BallastBed", StringComparison.Ordinal) ||
+                   hn.StartsWith("BridgeDeck_", StringComparison.Ordinal) ||
+                   hn.StartsWith("BridgeRamp_", StringComparison.Ordinal) ||
+                   hn.StartsWith("HelipadDeck_", StringComparison.Ordinal) ||
+                   hn.StartsWith("HelipadRamp_", StringComparison.Ordinal) ||
                    hn.IndexOf("Sidewalk", StringComparison.OrdinalIgnoreCase) >= 0 ||
                    hn.IndexOf("Roads_Asphalt", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   hn.IndexOf("Roads_Cobble", StringComparison.OrdinalIgnoreCase) >= 0 ||
                    hn.Equals("Ground", StringComparison.OrdinalIgnoreCase) ||
                    hn.StartsWith("Ground_", StringComparison.OrdinalIgnoreCase) ||
                    hn.EndsWith("_Ground", StringComparison.OrdinalIgnoreCase);
@@ -1466,13 +1473,13 @@ namespace ZSE.Game.Runtime
             }
 
             // Deterministic 2-ring x 8-direction horizontal nudge (0.45 m / 0.75 m) with 0 GC allocations.
-            for (int r = 0; r < LootNudgeRadii.Length; r++)
+            for (int r = 0; r < _lootNudgeRadii.Length; r++)
             {
-                float radius = LootNudgeRadii[r];
+                float radius = _lootNudgeRadii[r];
                 for (int d = 0; d < 8; d++)
                 {
-                    float cx = groundedPos.x + LootNudgeDirX[d] * radius;
-                    float cz = groundedPos.z + LootNudgeDirZ[d] * radius;
+                    float cx = groundedPos.x + _lootNudgeDirX[d] * radius;
+                    float cz = groundedPos.z + _lootNudgeDirZ[d] * radius;
                     Vector3 candGround;
                     Collider candSupport = null;
 
@@ -2075,9 +2082,27 @@ namespace ZSE.Game.Runtime
                               + activeTerrain.transform.position.y;
                 }
                 Vector3 rawPos = new Vector3(member.SpawnPosition.X, groundY + 0.5f, member.SpawnPosition.Z);
-                if (activeTerrain == null && Physics.Raycast(rawPos + Vector3.up * 20f, Vector3.down, out RaycastHit groundHit, 60f))
+                if (activeTerrain == null)
                 {
-                    rawPos = groundHit.point;
+                    int hitCount = Physics.RaycastNonAlloc(
+                        rawPos + Vector3.up * 20f,
+                        Vector3.down,
+                        _clearanceRayHits,
+                        60f,
+                        Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore);
+                    float nearestDist = float.MaxValue;
+                    for (int h = 0; h < hitCount; h++)
+                    {
+                        RaycastHit cand = _clearanceRayHits[h];
+                        if (cand.collider == null || cand.collider.isTrigger) continue;
+                        if (cand.distance < nearestDist)
+                        {
+                            nearestDist = cand.distance;
+                            rawPos = cand.point;
+                            groundY = cand.point.y;
+                        }
+                    }
                 }
 
                 if (!NavMesh.SamplePosition(rawPos, out NavMeshHit navHit, 12f, NavMesh.AllAreas))

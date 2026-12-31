@@ -2744,8 +2744,14 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < count; i++)
             {
                 Collider col = hits[i].collider;
-                if (col == null) continue;
+                if (col == null || col is CharacterController) continue;
                 if (playerRoot != null && (col.transform == playerRoot || col.transform.IsChildOf(playerRoot))) continue;
+                if (col.GetComponentInParent<ZombieEnemyController>() != null ||
+                    col.GetComponentInParent<RaiderEnemyController>() != null ||
+                    col.GetComponentInParent<CoopRemotePlayerAvatar>() != null)
+                {
+                    continue;
+                }
                 float hy = hits[i].point.y;
                 if (hasTerrain && hy < terrainY - 0.35f) continue;
                 if (hy > fallbackY + 1.4f) continue;
@@ -4744,6 +4750,7 @@ namespace ZSE.Game.Runtime
             PlayerCombatState combat = _combatBridge.CombatState;
             if (dmgRes.LifeStateAfter == PlayerLifeState.Downed)
             {
+                _combatBridge.CancelActiveReload();
                 // Clamp CombatState to 1 HP so PlayerDied/Solo instant death stays suppressed while Downed.
                 int clampDelta = Math.Max(0, combat.CurrentHp - 1);
                 if (clampDelta > 0)
@@ -5496,7 +5503,7 @@ namespace ZSE.Game.Runtime
                             {
                                 CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(zombie, hit.collider, hit.point, p0, segDir, isMelee: false);
                                 int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, headshotMult);
-                                bool pelletKilled = zombie.ApplyHostDamage(finalDmg, hit.point, segDir, pelletKnockback, hitZone, weaponId, isMelee: false, out bool mitigatedByArmor, snap.ArmorPenetrationBonus);
+                                bool pelletKilled = zombie.ApplyHostDamage(finalDmg, hit.point, segDir, pelletKnockback, hitZone, weaponId, isMelee: false, out bool mitigatedByArmor, snap.ArmorPenetrationBonus, origin);
                                 CombatSurfaceType impactSurface = mitigatedByArmor ? CombatSurfaceType.Metal : CombatSurfaceType.Flesh;
                                 hitAny = true;
                                 lastSurfaceType = impactSurface;
@@ -5547,7 +5554,7 @@ namespace ZSE.Game.Runtime
                             {
                                 CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(raider, hit.collider, hit.point, p0, segDir, isMelee: false);
                                 int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, headshotMult);
-                                bool pelletKilled = raider.ApplyHostDamage(finalDmg, hit.point, segDir, pelletKnockback, hitZone, weaponId, isMelee: false, out bool raiderMitigatedByArmor, snap.ArmorPenetrationBonus);
+                                bool pelletKilled = raider.ApplyHostDamage(finalDmg, hit.point, segDir, pelletKnockback, hitZone, weaponId, isMelee: false, out bool raiderMitigatedByArmor, snap.ArmorPenetrationBonus, origin);
                                 CombatSurfaceType raiderSurface = raiderMitigatedByArmor ? CombatSurfaceType.Metal : CombatSurfaceType.Flesh;
                                 hitAny = true;
                                 lastSurfaceType = raiderSurface;

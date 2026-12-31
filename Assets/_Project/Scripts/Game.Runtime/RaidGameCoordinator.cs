@@ -731,6 +731,7 @@ namespace ZSE.Game.Runtime
             if (_session != null && _session.Phase == GameLoopPhase.InRaid)
             {
                 _currentRaidElapsedSeconds += Time.deltaTime;
+                _combatBridge?.SyncElapsedClock(_currentRaidElapsedSeconds);
                 _directionalDamageTracker.Tick(Time.deltaTime);
                 if (_toastRemainingSeconds > 0f)
                 {

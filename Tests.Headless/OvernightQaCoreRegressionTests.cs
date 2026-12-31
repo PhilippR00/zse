@@ -497,5 +497,26 @@ namespace ZSE.Core.Simulation.Tests
             Assert.That(combat.AmmoInMagazine, Is.EqualTo(magBefore));
             Assert.That(combat.AmmoInReserve, Is.EqualTo(resBefore));
         }
+
+        [Test]
+        public void R3_03_SyncElapsedClock_PreventsNegativeAgeNoiseBusRejection()
+        {
+            var combat = new PlayerCombatState(CombatAndNoiseConfig.Default());
+            combat.ResetForRaid(hasMelee: true, hasFirearm: true, totalAmmo: 12);
+            var noiseBus = new NoiseEventBus();
+
+            // Simulate 3s elapsed in coordinator while PlayerController was disabled (e.g. inventory open)
+            combat.SyncElapsedClock(3.0);
+            noiseBus.Emit(new SimVector3(5f, 0f, 5f), 40f, 1.0f, NoiseSourceType.Gunshot, 3.0, 1);
+
+            bool heard = noiseBus.TryFindStrongestAudibleEvent(
+                new SimVector3(0f, 0f, 0f),
+                combat.ElapsedTimeSeconds,
+                maxAgeSeconds: 2.5,
+                listenerHearingMultiplier: 1.0f,
+                out NoiseEvent evt);
+            Assert.That(heard, Is.True, "Synced clock must allow NoiseBus to hear tripwire/client events emitted on raid clock.");
+            Assert.That(evt.TimestampSeconds, Is.EqualTo(3.0).Within(1e-6));
+        }
     }
 }

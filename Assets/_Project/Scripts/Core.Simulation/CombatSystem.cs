@@ -2249,6 +2249,19 @@ namespace ZSE.Core.Simulation
             CancelReload();
         }
 
+        /// <summary>
+        /// R3-03: Keeps CombatState's monotonic simulation clock in lockstep with RaidGameCoordinator's
+        /// elapsed raid time even when the local PlayerController is disabled (inventory/downed/spectator),
+        /// preventing NoiseBus events from being rejected as negative-age future events.
+        /// </summary>
+        public void SyncElapsedClock(double raidElapsedSeconds)
+        {
+            if (!double.IsNaN(raidElapsedSeconds) && !double.IsInfinity(raidElapsedSeconds) && raidElapsedSeconds > ElapsedTimeSeconds)
+            {
+                ElapsedTimeSeconds = raidElapsedSeconds;
+            }
+        }
+
         public void SetReserveAmmo(int reserve)
         {
             AmmoInReserve = Math.Max(0, reserve);
