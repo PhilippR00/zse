@@ -850,7 +850,13 @@ namespace ZSE.Game.Runtime
 
         public void NotifyLobbyNetworkStateSpawned(CoopLobbyNetworkState spawned)
         {
-            if (spawned == null || spawned.IsServer)
+            NetworkManager nm = ActiveNetworkManager;
+            if (spawned == null || spawned.IsServer || _lobbyState.IsHost || (nm != null && nm.IsServer))
+            {
+                return;
+            }
+
+            if (nm != null && spawned.NetworkManager != null && spawned.NetworkManager != nm)
             {
                 return;
             }
@@ -862,7 +868,6 @@ namespace ZSE.Game.Runtime
                 BindLobbyNetEvents(_lobbyNetState);
             }
 
-            NetworkManager nm = ActiveNetworkManager;
             if (nm != null && nm.IsConnectedClient && _lobbyNetState.IsSpawned)
             {
                 BindSceneManagerCallbacks(nm);
@@ -1176,6 +1181,28 @@ namespace ZSE.Game.Runtime
             ActiveSteamBackend.SetRichPresence(statusTxt, joinableLobbyId, players, maxPlayers);
         }
 
+        /// <summary>
+        /// Builds the canonical NGO NetworkConfig shared by both Co-op Host and Clients so
+        /// NetworkConfig.GetConfig() always produces an identical ForceSamePrefabs hash regardless
+        /// of whether a peer previously loaded a Raid scene (whose NetworkManager carries DefaultNetworkPrefabs).
+        /// </summary>
+        public static NetworkConfig CreateCanonicalCoopNetworkConfig(NetworkTransport transport)
+        {
+            return new NetworkConfig
+            {
+                ProtocolVersion = 0,
+                NetworkTransport = transport,
+                PlayerPrefab = null,
+                Prefabs = new NetworkPrefabs(),
+                TickRate = 30,
+                ConnectionApproval = false,
+                ForceSamePrefabs = true,
+                EnableSceneManagement = true,
+                EnsureNetworkVariableLengthSafety = false,
+                RpcHashSize = HashSize.VarIntFourBytes
+            };
+        }
+
         private void EnsureNetworkManagerAndTransport(
             CoopTransportMode transportMode,
             string address,
@@ -1184,10 +1211,18 @@ namespace ZSE.Game.Runtime
             ulong targetHostSteamId)
         {
             NetworkManager nm = _managedNetworkManager;
+            if (nm != null && (nm == _destroyingNetworkManager || nm.ShutdownInProgress))
+            {
+                nm = null;
+            }
+
             if (nm == null)
             {
                 NetworkManager candidate = NetworkManager.Singleton;
-                if (candidate != null && candidate != _destroyingNetworkManager && !candidate.ShutdownInProgress)
+                if (candidate != null &&
+                    candidate != _destroyingNetworkManager &&
+                    !candidate.ShutdownInProgress &&
+                    !candidate.IsListening)
                 {
                     nm = candidate;
                 }
@@ -1201,14 +1236,11 @@ namespace ZSE.Game.Runtime
                 _managedSteamTransport = nmGo.AddComponent<SteamNetworkingSocketsTransport>();
                 nm = nmGo.AddComponent<NetworkManager>();
                 nm.SetSingleton();
-                nm.NetworkConfig = new NetworkConfig
-                {
-                    NetworkTransport = transportMode == CoopTransportMode.SteamP2pLobby
-                        ? (NetworkTransport)_managedSteamTransport
-                        : _managedUnityTransport,
-                    EnableSceneManagement = true,
-                    ConnectionApproval = false
-                };
+                NetworkTransport selectedTransport = transportMode == CoopTransportMode.SteamP2pLobby
+                    ? (NetworkTransport)_managedSteamTransport
+                    : _managedUnityTransport;
+                nm.NetworkConfig = CreateCanonicalCoopNetworkConfig(selectedTransport);
+                nm.ConnectionApprovalCallback = null;
                 _managedNetworkManager = nm;
                 _ownsNetworkManagerGameObject = true;
             }
@@ -1218,11 +1250,20 @@ namespace ZSE.Game.Runtime
                 _managedUnityTransport = nm.GetComponent<UnityTransport>() ?? nm.gameObject.AddComponent<UnityTransport>();
                 _managedSteamTransport = nm.GetComponent<SteamNetworkingSocketsTransport>() ?? nm.gameObject.AddComponent<SteamNetworkingSocketsTransport>();
 
-                if (nm.NetworkConfig != null)
+                NetworkTransport selectedTransport = transportMode == CoopTransportMode.SteamP2pLobby
+                    ? (NetworkTransport)_managedSteamTransport
+                    : _managedUnityTransport;
+                if (!nm.IsListening)
                 {
-                    nm.NetworkConfig.NetworkTransport = transportMode == CoopTransportMode.SteamP2pLobby
-                        ? (NetworkTransport)_managedSteamTransport
-                        : _managedUnityTransport;
+                    // Issue #248: Replace any stale NetworkConfig (e.g. from a leftover Map01..Map06 scene
+                    // NetworkManager carrying DefaultNetworkPrefabs.asset) with the canonical Co-op config
+                    // so Host and Client never fail ConnectionRequestMessage.CompareConfig().
+                    nm.NetworkConfig = CreateCanonicalCoopNetworkConfig(selectedTransport);
+                    nm.ConnectionApprovalCallback = null;
+                }
+                else if (nm.NetworkConfig != null)
+                {
+                    nm.NetworkConfig.NetworkTransport = selectedTransport;
                     nm.NetworkConfig.EnableSceneManagement = true;
                 }
             }
@@ -1604,6 +1645,28 @@ namespace ZSE.Game.Runtime
                     if (clientId != nm.LocalClientId)
                     {
                         CoopActionResult res = _lobbyState.HandleMemberDisconnected(clientId);
+                        string hostFeedback = res.MessageDe;
+                        if (!res.Succeeded && string.Equals(res.ReasonCode, "MEMBER_NOT_FOUND", StringComparison.Ordinal))
+                        {
+                            string handshakeDetail = FormatHandshakeDisconnectDetail(nm, clientId);
+                            hostFeedback = string.Format(CultureInfo.InvariantCulture, "{0} ({1})", res.MessageDe, handshakeDetail);
+                            ulong configHash = nm.NetworkConfig != null ? nm.NetworkConfig.GetConfig(false) : 0UL;
+                            int prefabCount = nm.NetworkConfig != null && nm.NetworkConfig.Prefabs != null && nm.NetworkConfig.Prefabs.Prefabs != null
+                                ? nm.NetworkConfig.Prefabs.Prefabs.Count
+                                : 0;
+                            NetworkTransport activeTransport = nm.NetworkConfig != null ? nm.NetworkConfig.NetworkTransport : null;
+                            string transportEvt = activeTransport != null ? activeTransport.DisconnectEvent.ToString() : "None";
+                            string transportMsg = activeTransport != null ? activeTransport.DisconnectEventMessage : string.Empty;
+                            Debug.LogWarning(string.Format(
+                                CultureInfo.InvariantCulture,
+                                "[ZSE Coop] Handshake-Trennung vor Lobby-Beitritt: clientId={0}, configHash={1}, prefabs={2}, transportEvent={3}, transportMsg='{4}', disconnectReason='{5}'.",
+                                clientId,
+                                configHash,
+                                prefabCount,
+                                transportEvt,
+                                transportMsg,
+                                nm.DisconnectReason));
+                        }
 
                         // Clean up active Raid participant & remote 3D avatar if disconnecting mid-raid or mid-load.
                         RaidAuthorityNetworkState raidNet = FindAnyObjectByType<RaidAuthorityNetworkState>();
@@ -1621,7 +1684,7 @@ namespace ZSE.Game.Runtime
 
                         PushLobbyToNetworkIfHost();
                         PushActiveSteamMetadataIfHost();
-                        SetFeedback(res.MessageDe, isWarning: true);
+                        SetFeedback(hostFeedback, isWarning: true);
                         NotifyLobbyChanged();
                     }
 
@@ -1821,7 +1884,7 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                if (_managedUnityTransport != null && (nm == null || nm.ShutdownInProgress))
+                if (_managedUnityTransport != null && nm == null)
                 {
                     _managedUnityTransport.Shutdown();
                 }
@@ -1840,6 +1903,14 @@ namespace ZSE.Game.Runtime
                     _managedSteamTransport = null;
                     _ownsNetworkManagerGameObject = false;
                 }
+                else if (!_ownsNetworkManagerGameObject)
+                {
+                    // Clear references to unowned scene NetworkManagers (e.g. leftover Map01..Map06 singleton)
+                    // so immediate same-frame restarts skip it while ShutdownInProgress is true.
+                    _managedNetworkManager = null;
+                    _managedUnityTransport = null;
+                    _managedSteamTransport = null;
+                }
             }
 
             _directIpBackend.Shutdown();
@@ -1850,6 +1921,22 @@ namespace ZSE.Game.Runtime
             {
                 NotifyLobbyChanged();
             }
+        }
+
+        private static string FormatHandshakeDisconnectDetail(NetworkManager nm, ulong clientId)
+        {
+            string reason = nm != null ? nm.DisconnectReason : string.Empty;
+            NetworkTransport transport = nm != null && nm.NetworkConfig != null ? nm.NetworkConfig.NetworkTransport : null;
+            string transportMsg = transport != null ? transport.DisconnectEventMessage : string.Empty;
+            string detail = !string.IsNullOrWhiteSpace(transportMsg) ? transportMsg.Trim() : (reason != null ? reason.Trim() : string.Empty);
+            if (detail.Length > 120)
+            {
+                detail = detail.Substring(0, 120) + "...";
+            }
+
+            return string.IsNullOrEmpty(detail)
+                ? string.Format(CultureInfo.InvariantCulture, "Client #{0} · Handshake abgebrochen", clientId)
+                : string.Format(CultureInfo.InvariantCulture, "Client #{0} · {1}", clientId, detail);
         }
 
         private bool IsActiveSceneARaidSectorScene()

@@ -156,18 +156,26 @@ def _hazard_band(
     cz: float,
     length: float,
     height: float,
-    thick: float,
+    depth: float,
+    face_dir: str = "",
+    seg_w: float = 0.55,
     axis: str = "X",
     stripes: int = 8,
+    skip_ranges: Optional[list[tuple[float, float]]] = None,
 ) -> None:
-    seg = length / float(max(2, stripes))
-    for i in range(max(2, stripes)):
+    """Segmented yellow/black hazard stripe band with optional world-axis door skip intervals."""
+    n = max(2, int(stripes))
+    seg = length / float(n)
+    for i in range(n):
         off = -length * 0.5 + (i + 0.5) * seg
+        pos_axis = (cx if axis.upper() == "X" else cz) + off
+        if skip_ranges and any(r0 <= pos_axis + seg * 0.5 and pos_axis - seg * 0.5 <= r1 for r0, r1 in skip_ranges):
+            continue
         mat_s = M_ACC_YELLOW if i % 2 == 0 else M_METAL_DARK
         if axis.upper() == "X":
-            b.add_box_unity("V6_Detail_NoCol", cx + off, cy, cz, seg - 0.01, height, thick, mat_s)
+            b.add_box_unity("V6_Detail_NoCol", cx + off, cy, cz, seg - 0.01, height, depth, mat_s)
         else:
-            b.add_box_unity("V6_Detail_NoCol", cx, cy, cz + off, thick, height, seg - 0.01, mat_s)
+            b.add_box_unity("V6_Detail_NoCol", cx, cy, cz + off, depth, height, seg - 0.01, mat_s)
 
 
 def _louver_bank(
@@ -429,10 +437,10 @@ def build_pumpwerk_rechen() -> str:
     b.add_sectional_door(-1.0, 0.0, -7.22, width=3.6, height=3.55, face_dir="S", panel_mat=M_BARN_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
     b.add_sectional_door(10.22, 0.0, 0.0, width=2.20, height=3.55, face_dir="E", panel_mat=M_BARN_DARK, frame_mat=M_ACC_YELLOW, glass_mat=M_GLASS, open_fraction=0.78, slats=7)
 
-    # Massive exterior flanged intake/discharge pipe manifolds emerging toward the clarifiers (West/SW!)
-    for pz, rad, col_f in ((-5.4, 0.28, M_ACC_BLUE), (-4.4, 0.22, M_ACC_YELLOW), (-3.5, 0.22, M_ACC_BLUE)):
+    # Massive exterior flanged intake/discharge pipe manifolds emerging toward the clarifiers (West/SW, strictly south of D_EXT (2,1,W) at z=-4.0!)
+    for pz, rad, col_f in ((-6.35, 0.24, M_ACC_BLUE), (-5.70, 0.20, M_ACC_YELLOW), (-5.12, 0.18, M_ACC_BLUE)):
         b.add_industrial_pipes(
-            [(-6.0, 2.2, pz), (-8.8, 2.2, pz), (-8.8, 0.65, pz), (-10.6, 0.65, pz)],
+            [(-6.0, 1.95, pz), (-8.8, 1.95, pz), (-8.8, 0.65, pz), (-10.6, 0.65, pz)],
             radius=rad, mat_name=M_RUST, flange_mat=col_f, add_flanges=True,
         )
     # Vertical sludge riser pipes along South wall
@@ -503,9 +511,9 @@ def build_schleusenhaus() -> str:
         width=4.4, depth=5.2, height=3.15,
         wall_mat=M_PETROL_DARK, frame_mat=M_METAL_DARK, glass_mat=M_GLASS_TINT, roof_mat=M_METAL_DARK, cant_angle_deg=11.0,
     )
-    # Massive diagonal reinforced-concrete cantilever support brackets under cabin (strictly outside x=8.0)
+    # Massive diagonal reinforced-concrete cantilever support brackets under cabin (strictly outside x=8.18 wall face!)
     for sz in (-2.5, 0.9):
-        b.add_beam_between_unity("V6_Detail_NoCol", (8.06, 1.85, sz), (11.6, cab_base + 0.15, sz), 0.36, 0.42, M_BUNKER_DARK, bevel=0.02)
+        b.add_beam_between_unity("V6_Detail_NoCol", (8.24, 1.85, sz), (11.6, cab_base + 0.15, sz), 0.36, 0.42, M_BUNKER_DARK, bevel=0.02)
     # Steel catwalk grating wrap + yellow safety handrail around the cantilevered cabin base
     b.add_box_unity("V6_Detail_NoCol", 10.4, cab_base - 0.08, cab_cz, 4.8, 0.12, 6.2, M_GRATING)
     for rz in (-3.85, 2.25):
@@ -517,7 +525,7 @@ def build_schleusenhaus() -> str:
 
     # South entrance canopy & amber lock-warning beacon masts + radar mast
     b.add_entrance_canopy(1.0, -6.0, width=4.6, depth=2.3, y_mount=3.20, face_dir="S", deck_mat=M_PETROL_DARK, trim_mat=M_ACC_RED, steel_mat=M_STEEL_TRUSS, posts=True)
-    _hazard_band(b, 1.0, 0.30, -6.24, 6.8, 0.24, 0.06, axis="X", stripes=10)
+    _hazard_band(b, 1.0, 0.30, -6.24, 6.8, 0.24, 0.06, axis="X", stripes=10, skip_ranges=[(0.12, 1.88)])
     b.add_cyl_unity("V6_Detail_NoCol", 11.1, 7.65, -0.8, 0.09, 0.22, M_EMIT_AMBER, segs=10)
     b.add_cyl_unity("V6_Detail_NoCol", 3.5, 9.75, 2.8, 0.06, 3.8, M_METAL_ZINC, segs=8)
     b.add_box_unity("V6_Detail_NoCol", 3.5, 11.2, 2.8, 1.6, 0.06, 0.06, M_METAL_DARK)
@@ -679,10 +687,10 @@ def build_trafo_nord() -> str:
     b.build_interior_walls(int_mat_fn=lambda fi, rid, rt: M_BOARD_LIGHT, wt_int=0.20, door_trim_mat=M_METAL_DARK, skirting_mat=M_ACC_YELLOW)
     b.build_roof("shed", M_BITUMEN, trim_mat=M_METAL_DARK, gable_mat=M_PETROL_DARK, overhang=0.45, pitch_deg=9.0, ridge_axis="X")
 
-    # Petrol-dark top fascia band + high-voltage hazard stripe band
+    # Petrol-dark top fascia band + high-voltage hazard stripe band (skipping D_EXT (1,0,S) at x=-4.0 & (6,1,E) at z=-3.0!)
     b.add_belt_cornice(4.48, M_PETROL_DARK, proj=0.10, height=0.42, floor_idx=0)
-    _hazard_band(b, 0.0, 0.34, -6.24, 13.6, 0.28, 0.06, axis="X", stripes=14)
-    _hazard_band(b, 7.24, 0.34, 0.0, 11.6, 0.28, 0.06, axis="Z", stripes=12)
+    _hazard_band(b, 0.0, 0.34, -6.24, 13.6, 0.28, 0.06, axis="X", stripes=14, skip_ranges=[(-4.88, -3.12)])
+    _hazard_band(b, 7.24, 0.34, 0.0, 11.6, 0.28, 0.06, axis="Z", stripes=12, skip_ranges=[(-3.88, -2.12)])
 
     # Large industrial steel ventilation louver banks (clear of windows & doors!)
     _louver_bank(b, -7.24, 2.85, -1.0, width=2.8, height=2.6, face_dir="W", slats=8)

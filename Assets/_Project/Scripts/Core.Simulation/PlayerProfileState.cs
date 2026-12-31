@@ -448,6 +448,117 @@ namespace ZSE.Core.Simulation
             return true;
         }
 
+        public bool TryMoveOrSwapWeaponSlots(
+            int sourceSlotIndex,
+            int targetSlotIndex,
+            out string messageDe,
+            bool targetSlotActive = true,
+            WeaponCatalogConfig weaponCatalog = null)
+        {
+            if ((sourceSlotIndex != 0 && sourceSlotIndex != 1) || (targetSlotIndex != 0 && targetSlotIndex != 1))
+            {
+                messageDe = "Ungültiger Waffenslot.";
+                return false;
+            }
+
+            if (sourceSlotIndex == targetSlotIndex)
+            {
+                messageDe = string.Empty;
+                return true;
+            }
+
+            ReconcileStashGridWithLegacyContainer();
+            SyncWeaponSlotInstanceIds();
+
+            string srcWeaponId = GetSelectedWeaponIdInSlot(sourceSlotIndex);
+            string srcAmmoId = GetSelectedAmmoItemIdInSlot(sourceSlotIndex);
+            string srcInstId = GetSelectedInstanceIdInSlot(sourceSlotIndex);
+            WeaponAttachmentFlags srcMods = GetEquippedAttachmentsInSlot(sourceSlotIndex);
+
+            if (string.IsNullOrWhiteSpace(srcWeaponId) || Stash.GetCount(srcWeaponId) <= 0)
+            {
+                messageDe = "Keine ausgerüstete Waffe im Quell-Slot.";
+                return false;
+            }
+
+            string dstWeaponId = GetSelectedWeaponIdInSlot(targetSlotIndex);
+            string dstAmmoId = GetSelectedAmmoItemIdInSlot(targetSlotIndex);
+            string dstInstId = GetSelectedInstanceIdInSlot(targetSlotIndex);
+            WeaponAttachmentFlags dstMods = GetEquippedAttachmentsInSlot(targetSlotIndex);
+
+            bool sameWeaponInBoth = !string.IsNullOrWhiteSpace(dstWeaponId) &&
+                                    string.Equals(srcWeaponId, dstWeaponId, StringComparison.Ordinal);
+            if (sameWeaponInBoth && targetSlotActive && sourceSlotIndex == 1 && Stash.GetCount(srcWeaponId) < 2)
+            {
+                messageDe = "Keine ausgerüstete Waffe im Quell-Slot.";
+                return false;
+            }
+
+            bool hasDstWeapon = targetSlotActive &&
+                                !string.IsNullOrWhiteSpace(dstWeaponId) &&
+                                Stash.GetCount(dstWeaponId) >= (sameWeaponInBoth ? 2 : 1);
+
+            WeaponCatalogConfig catalog = weaponCatalog;
+            bool srcIsFirearm = IsFirearmWeaponId(srcWeaponId);
+            if (srcIsFirearm)
+            {
+                if (catalog != null)
+                {
+                    srcMods = catalog.SanitizeAttachmentsForWeapon(srcWeaponId, srcMods);
+                    if (string.IsNullOrWhiteSpace(srcAmmoId) && catalog.TryGetWeapon(srcWeaponId, out WeaponDefinition srcDef))
+                    {
+                        srcAmmoId = ResolveAmmoForWeapon(isFirearm: true, srcDef);
+                    }
+                }
+            }
+            else
+            {
+                srcAmmoId = string.Empty;
+                srcMods = WeaponAttachmentFlags.None;
+            }
+
+            string srcName = _config.GetDisplayName(srcWeaponId);
+
+            if (!hasDstWeapon)
+            {
+                AssignWeaponSlotState(targetSlotIndex, srcWeaponId, srcAmmoId, srcInstId, srcMods);
+                ClearSelectedWeaponInSlot(sourceSlotIndex);
+                messageDe = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} in Slot {1} verschoben.",
+                    srcName,
+                    targetSlotIndex + 1);
+                return true;
+            }
+
+            bool dstIsFirearm = IsFirearmWeaponId(dstWeaponId);
+            if (dstIsFirearm)
+            {
+                if (catalog != null)
+                {
+                    dstMods = catalog.SanitizeAttachmentsForWeapon(dstWeaponId, dstMods);
+                    if (string.IsNullOrWhiteSpace(dstAmmoId) && catalog.TryGetWeapon(dstWeaponId, out WeaponDefinition dstDef))
+                    {
+                        dstAmmoId = ResolveAmmoForWeapon(isFirearm: true, dstDef);
+                    }
+                }
+            }
+            else
+            {
+                dstAmmoId = string.Empty;
+                dstMods = WeaponAttachmentFlags.None;
+            }
+
+            AssignWeaponSlotState(targetSlotIndex, srcWeaponId, srcAmmoId, srcInstId, srcMods);
+            AssignWeaponSlotState(sourceSlotIndex, dstWeaponId, dstAmmoId, dstInstId, dstMods);
+
+            string dstName = _config.GetDisplayName(dstWeaponId);
+            messageDe = string.Equals(srcWeaponId, dstWeaponId, StringComparison.Ordinal)
+                ? string.Format(CultureInfo.InvariantCulture, "Waffen-Slots getauscht: {0}.", srcName)
+                : string.Format(CultureInfo.InvariantCulture, "Waffen-Slots getauscht: {0} ↔ {1}.", srcName, dstName);
+            return true;
+        }
+
         private void AssignWeaponSlotState(
             int slotIndex,
             string weaponId,

@@ -346,9 +346,13 @@ namespace ZSE.Game.Runtime
 
             int slotIndex = slot == ActiveWeaponSlot.Melee ? 0 : 1;
             string weaponId = _session.Profile.GetSelectedWeaponIdInSlot(slotIndex);
+            int otherSlotIndex = slotIndex == 0 ? 1 : 0;
+            string otherWeaponId = _session.Profile.GetSelectedWeaponIdInSlot(otherSlotIndex);
+            bool otherEquipped = (otherSlotIndex == 0 ? _takeMelee : _takeFirearm) && !string.IsNullOrWhiteSpace(otherWeaponId);
+            bool sameWeaponInBoth = slotIndex == 1 && otherEquipped && string.Equals(otherWeaponId, weaponId, StringComparison.Ordinal);
             bool isEquipped = (slotIndex == 0 ? _takeMelee : _takeFirearm) &&
                               !string.IsNullOrWhiteSpace(weaponId) &&
-                              _session.Profile.Stash.GetCount(weaponId) > 0;
+                              _session.Profile.Stash.GetCount(weaponId) >= (sameWeaponInBoth ? 2 : 1);
             if (!isEquipped)
             {
                 return;
@@ -367,7 +371,8 @@ namespace ZSE.Game.Runtime
             }
 
             int srcKind = slotIndex == 0 ? 4 : 5;
-            BeginHubItemDrag(evt, srcKind, weaponId, string.Empty, quantity: 1, splitMode: false);
+            string instId = _session.Profile.GetSelectedInstanceIdInSlot(slotIndex);
+            BeginHubItemDrag(evt, srcKind, weaponId, instId, quantity: 1, splitMode: false);
             evt.StopPropagation();
         }
 
@@ -398,6 +403,36 @@ namespace ZSE.Game.Runtime
             }
 
             string displayName = WeaponUiFormatter.GetWeaponDisplayName(weaponDef.WeaponId, iCfg);
+
+            if (srcKind == 4 || srcKind == 5)
+            {
+                int sourceSlotIndex = srcKind == 4 ? 0 : 1;
+                int targetSlotIndex = targetSlot == ActiveWeaponSlot.Melee ? 0 : 1;
+                if (sourceSlotIndex == targetSlotIndex)
+                {
+                    return false;
+                }
+
+                PlayerProfileState profile = _session != null ? _session.Profile : null;
+                string srcWeaponId = profile != null ? profile.GetSelectedWeaponIdInSlot(sourceSlotIndex) : string.Empty;
+                bool srcEquipped = (sourceSlotIndex == 0 ? _takeMelee : _takeFirearm) &&
+                                   !string.IsNullOrWhiteSpace(srcWeaponId) &&
+                                   string.Equals(srcWeaponId, weaponDef.WeaponId, StringComparison.Ordinal);
+                int minRequired = 1;
+                if (sourceSlotIndex == 1 && _takeMelee && profile != null &&
+                    string.Equals(profile.SelectedSlot1WeaponId, srcWeaponId, StringComparison.Ordinal))
+                {
+                    minRequired = 2;
+                }
+
+                if (!srcEquipped || profile == null || profile.Stash.GetCount(srcWeaponId) < minRequired)
+                {
+                    errorMessageDe = string.Format(CultureInfo.InvariantCulture, "{0} ist nicht ausgerüstet.", displayName);
+                    return false;
+                }
+
+                return true;
+            }
 
             if (srcKind == 2 || srcKind == 3)
             {
@@ -482,6 +517,38 @@ namespace ZSE.Game.Runtime
             else
             {
                 SetLoadoutModFeedback(localMsg, isWarning: true);
+            }
+        }
+
+        private void MoveOrSwapWeaponSlots(int sourceSlotIndex, int targetSlotIndex)
+        {
+            if (_session == null || _session.Profile == null || sourceSlotIndex == targetSlotIndex)
+            {
+                return;
+            }
+
+            PlayerProfileState profile = _session.Profile;
+            bool targetWasActive = (targetSlotIndex == 0 ? _takeMelee : _takeFirearm) &&
+                                   !string.IsNullOrWhiteSpace(profile.GetSelectedWeaponIdInSlot(targetSlotIndex));
+            WeaponCatalogConfig wCfg = _session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+
+            EmitClickFeedback();
+            if (profile.TryMoveOrSwapWeaponSlots(sourceSlotIndex, targetSlotIndex, out string msgDe, targetWasActive, wCfg))
+            {
+                _takeMelee = !string.IsNullOrWhiteSpace(profile.SelectedSlot1WeaponId);
+                _takeFirearm = !string.IsNullOrWhiteSpace(profile.SelectedSlot2WeaponId);
+                if (!string.IsNullOrWhiteSpace(msgDe))
+                {
+                    SetLoadoutModFeedback(msgDe, isWarning: false);
+                }
+
+                ClampLoadoutToStash();
+                PersistDualSlotLoadoutChange();
+                Render();
+            }
+            else if (!string.IsNullOrWhiteSpace(msgDe))
+            {
+                SetLoadoutModFeedback(msgDe, isWarning: true);
             }
         }
 
@@ -1547,11 +1614,17 @@ namespace ZSE.Game.Runtime
 
             if (_session == null) return;
 
-            // Check drop on Melee weapon slot (Issue #42 / #125)
+            // Check drop on Melee weapon slot (Issue #42 / #125 / #249)
             if (_loadoutMeleeDropSlot != null && _loadoutMeleeDropSlot.worldBound.Contains(pointerPos))
             {
                 if (srcKind == 4)
                 {
+                    return;
+                }
+
+                if (srcKind == 5)
+                {
+                    MoveOrSwapWeaponSlots(sourceSlotIndex: 1, targetSlotIndex: 0);
                     return;
                 }
 
@@ -1577,11 +1650,17 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // Check drop on Firearm weapon slot (Issue #42 / #125)
+            // Check drop on Firearm weapon slot (Issue #42 / #125 / #249)
             if (_loadoutFirearmDropSlot != null && _loadoutFirearmDropSlot.worldBound.Contains(pointerPos))
             {
                 if (srcKind == 5)
                 {
+                    return;
+                }
+
+                if (srcKind == 4)
+                {
+                    MoveOrSwapWeaponSlots(sourceSlotIndex: 0, targetSlotIndex: 1);
                     return;
                 }
 

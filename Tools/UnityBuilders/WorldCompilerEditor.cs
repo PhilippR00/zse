@@ -8797,7 +8797,7 @@ public static class WorldCompilerEditor
             if (rt.Contains("clinic_waiting") || rt.Contains("waiting_lounge"))
                 return new[] { $"{PropRoot}/Prop_SofaTable_V3.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropV5IntRoot}/Prop_FloorLamp_V5.fbx", $"{PropV5IntRoot}/Prop_TvSideboard_V5.fbx" };
             if (rt.Contains("triage_supply"))
-                return new[] { $"{PropRoot}/Prop_HospitalBed_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
+                return new[] { $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
             if (rt.Contains("triage_airlock"))
                 return new[] { $"{PropV5SectorRoot}/Prop_S04_MedCartIvCluster_V5.fbx", $"{PropV5SectorRoot}/Prop_S04_OxygenRack_V5.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
             if (rt.Contains("water_lab"))

@@ -550,6 +550,143 @@ namespace ZSE.Tests.PlayMode
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator Issue248_LeftoverSceneNetworkManagerWithDefaultPrefabs_NormalizesConfigHashAndAcceptsFreshClient()
+        {
+            _tempSaveRoot = Path.Combine(Path.GetTempPath(), "zse_issue248_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_tempSaveRoot);
+
+            yield return LoadSceneAsync(HubScenePath);
+
+            ZseGameApp app = ZseGameApp.Instance ?? UnityEngine.Object.FindAnyObjectByType<ZseGameApp>();
+            Assert.That(app, Is.Not.Null);
+            app.ConfigureIsolatedSaveStore(_tempSaveRoot, reloadCatalog: true);
+            app.CreateProfile("DRAKTON_HOST");
+            yield return null;
+
+            GameObject lobbyPrefab = Resources.Load<GameObject>("Network/CoopLobbyNetworkState");
+            Assert.That(lobbyPrefab, Is.Not.Null);
+#if UNITY_EDITOR
+            GameObject raidCorePrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Project/Prefabs/Core/RaidCoreSystems.prefab");
+            Assert.That(raidCorePrefab, Is.Not.Null);
+#endif
+
+            // Simulate a leftover Map01..Map06 scene NetworkManager persisting in DontDestroyOnLoad after a solo raid,
+            // carrying DefaultNetworkPrefabs (RaidCoreSystems + CoopLobbyNetworkState) and drifted config values.
+            var leftoverGo = new GameObject("NetworkManager");
+            GameObject clientGo = null;
+            CoopSessionController coop = app.EnsureCoopSession();
+            try
+            {
+                UnityEngine.Object.DontDestroyOnLoad(leftoverGo);
+                var leftoverUtp = leftoverGo.AddComponent<Unity.Netcode.Transports.UTP.UnityTransport>();
+                leftoverUtp.SetConnectionData("127.0.0.1", 7794, "0.0.0.0");
+                NetworkManager leftoverNm = leftoverGo.AddComponent<NetworkManager>();
+                leftoverNm.SetSingleton();
+
+                // Fresh-launch client reference config (only CoopLobbyNetworkState, canonical defaults)
+                var refConfig = CoopSessionController.CreateCanonicalCoopNetworkConfig(leftoverUtp);
+                refConfig.Prefabs.Add(new NetworkPrefab { Prefab = lobbyPrefab });
+                ulong canonicalHash = refConfig.GetConfig(false);
+
+#if UNITY_EDITOR
+                var prefabsOnlyConfig = CoopSessionController.CreateCanonicalCoopNetworkConfig(leftoverUtp);
+                prefabsOnlyConfig.Prefabs.Add(new NetworkPrefab { Prefab = lobbyPrefab });
+                prefabsOnlyConfig.Prefabs.Add(new NetworkPrefab { Prefab = raidCorePrefab });
+                Assert.That(prefabsOnlyConfig.GetConfig(false), Is.Not.EqualTo(canonicalHash),
+                    "DefaultNetworkPrefabs (RaidCoreSystems + CoopLobbyNetworkState) must produce a different hash than CoopLobbyNetworkState alone.");
+#endif
+
+                leftoverNm.NetworkConfig = new NetworkConfig
+                {
+                    ProtocolVersion = 9,
+                    NetworkTransport = leftoverUtp,
+                    TickRate = 60,
+                    ConnectionApproval = true,
+                    ForceSamePrefabs = true,
+                    EnableSceneManagement = false
+                };
+                leftoverNm.AddNetworkPrefab(lobbyPrefab);
+#if UNITY_EDITOR
+                leftoverNm.AddNetworkPrefab(raidCorePrefab);
+#endif
+                ulong dirtyHash = leftoverNm.NetworkConfig.GetConfig(false);
+                Assert.That(dirtyHash, Is.Not.EqualTo(canonicalHash),
+                    "Dirty leftover Raid NetworkConfig must differ from canonical Co-op config before normalization.");
+
+                CoopActionResult hostRes = coop.StartDirectIpHostLobby(7794);
+                yield return null;
+                Assert.That(hostRes.Succeeded, Is.True, hostRes.MessageDe);
+                Assert.That(coop.ActiveNetworkManager, Is.Not.Null);
+                Assert.That(coop.ActiveNetworkManager.NetworkConfig.ConnectionApproval, Is.False);
+                Assert.That(coop.ActiveNetworkManager.NetworkConfig.ProtocolVersion, Is.EqualTo(0));
+                Assert.That(coop.ActiveNetworkManager.NetworkConfig.TickRate, Is.EqualTo(30U));
+                Assert.That(coop.ActiveNetworkManager.NetworkConfig.ForceSamePrefabs, Is.True);
+                Assert.That(coop.ActiveNetworkManager.NetworkConfig.EnableSceneManagement, Is.True);
+                Assert.That(coop.ActiveNetworkManager.NetworkConfig.Prefabs.NetworkPrefabsLists.Count, Is.EqualTo(0));
+                Assert.That(coop.ActiveNetworkManager.NetworkConfig.Prefabs.Prefabs.Count, Is.EqualTo(1));
+                Assert.That(coop.ActiveNetworkManager.NetworkConfig.GetConfig(false), Is.EqualTo(canonicalHash),
+                    "Reused leftover NetworkManager must match fresh-launch peer's canonical NetworkConfig hash.");
+
+                // Connect a real second NGO client using the canonical Co-op config over loopback UDP.
+                clientGo = new GameObject("FreshLaunchClientNm");
+                var clientUtp = clientGo.AddComponent<Unity.Netcode.Transports.UTP.UnityTransport>();
+                clientUtp.SetConnectionData("127.0.0.1", 7794);
+                NetworkManager clientNm = clientGo.AddComponent<NetworkManager>();
+                clientNm.NetworkConfig = CoopSessionController.CreateCanonicalCoopNetworkConfig(clientUtp);
+                clientNm.AddNetworkPrefab(lobbyPrefab);
+                Assert.That(clientNm.StartClient(), Is.True);
+
+                float deadline = Time.realtimeSinceStartup + 5.0f;
+                while (coop.LobbyState.MemberCount < 2 && Time.realtimeSinceStartup < deadline)
+                {
+                    yield return null;
+                }
+
+                Assert.That(coop.LobbyState.MemberCount, Is.EqualTo(2),
+                    "Fresh client must complete handshake and join Host lobby even after Host reused a dirty scene NetworkManager. Feedback: " + coop.LastFeedbackMessage);
+                Assert.That(coop.LastFeedbackMessage, Does.Not.Contain("Unbekannter Client getrennt"));
+
+                clientNm.Shutdown(discardMessageQueue: true);
+                yield return null;
+                UnityEngine.Object.DestroyImmediate(clientGo);
+                clientGo = null;
+
+                // Same-frame Stop + Restart must skip shutting-down unowned leftover NetworkManager cleanly.
+                Assert.That(coop.StopCoopSession().Succeeded, Is.True);
+                Assert.That(coop.StartDirectIpHostLobby(7795).Succeeded, Is.True);
+                yield return null;
+                Assert.That(coop.IsHostListening, Is.True);
+                Assert.That(coop.ActiveNetworkManager.NetworkConfig.GetConfig(false), Is.EqualTo(canonicalHash));
+                coop.StopCoopSession();
+                yield return null;
+            }
+            finally
+            {
+                if (clientGo != null)
+                {
+                    NetworkManager leftoverClientNm = clientGo.GetComponent<NetworkManager>();
+                    if (leftoverClientNm != null && leftoverClientNm.IsListening)
+                    {
+                        leftoverClientNm.Shutdown(discardMessageQueue: true);
+                    }
+
+                    UnityEngine.Object.DestroyImmediate(clientGo);
+                }
+
+                if (coop != null && coop.LobbyState.IsLobbyActive)
+                {
+                    coop.StopCoopSession();
+                }
+
+                if (leftoverGo != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(leftoverGo);
+                }
+            }
+        }
+
         private static IEnumerator LoadSceneAsync(string scenePath)
         {
 #if UNITY_EDITOR

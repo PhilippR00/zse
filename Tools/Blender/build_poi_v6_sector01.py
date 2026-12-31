@@ -792,7 +792,11 @@ def build_sanitaetszelt_sued() -> str:
     for sgn_x in (-1.0, 1.0):
         for sgn_z in (-1.0, 1.0):
             p_top = (sgn_x * 8.16, 3.86, -1.0 + sgn_z * 5.16)
-            p_peg = (sgn_x * 8.16, 0.0, -1.0 + sgn_z * 6.55)
+            # Route NE corner guy rope eastward (clear of annex East D_EXT (5,5,E) approach along z=5.0)
+            if sgn_x > 0 and sgn_z > 0:
+                p_peg = (sgn_x * 9.55, 0.0, -1.0 + sgn_z * 5.16)
+            else:
+                p_peg = (sgn_x * 8.16, 0.0, -1.0 + sgn_z * 6.55)
             b.add_beam_between_unity("V6_Detail_NoCol", p_top, p_peg, 0.02, 0.02, M_METAL_DARK)
             b.add_cyl_unity("V6_Detail_NoCol", p_peg[0], 0.14, p_peg[2], 0.03, 0.30, M_METAL_ZINC, segs=6)
     # Visible ridge beam & eave purlin bars along main SG50 marquee (exact hip ridge length!)
@@ -864,10 +868,13 @@ def build_wachposten_so() -> str:
         for bi in range(4):
             mat_b = M_ACC_YELLOW if bi % 2 == 0 else M_METAL_DARK
             b.add_box_unity("V6_Detail_NoCol", px, 0.20 + bi * 0.26, -9.04, 0.24, 0.24, 0.24, mat_b)
-    # Horizontal black/yellow hazard stripe bar along South parapet base
+    # Horizontal black/yellow hazard stripe bar along South parapet base (skip D_EXT (1,0,S) at x=-4.0!)
     for si in range(7):
+        sx = -6.0 + si * 2.0
+        if abs(sx - (-4.0)) < 1.1:
+            continue
         mat_s = M_ACC_YELLOW if si % 2 == 0 else M_METAL_DARK
-        b.add_box_unity("V6_Detail_NoCol", -6.0 + si * 2.0, 0.34, -5.24, 1.98, 0.24, 0.06, mat_s)
+        b.add_box_unity("V6_Detail_NoCol", sx, 0.34, -5.24, 1.98, 0.24, 0.06, mat_s)
 
     # Protruding armored tinted-glass observation bay (Beobachtungskanzel) on South-East corner!
     b.add_box_unity("V6_HeroSolid_Col", 4.8, 0.55, -5.65, 3.2, 1.10, 1.30, M_CONC_DARK, bevel=0.04)

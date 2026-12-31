@@ -132,5 +132,42 @@ namespace ZSE.Tests.EditMode
             Assert.That(ip, Is.EqualTo("127.0.0.1"));
             Assert.That(port, Is.EqualTo(7777));
         }
+
+        [Test]
+        public void Issue248_UnknownClientDisconnectDuringHandshake_LeavesHostLobbyIntactAndAllowsSubsequentJoin()
+        {
+            var lobby = new CoopLobbyState();
+            Assert.That(lobby.StartHosting(
+                0UL,
+                new CoopJoinRequest("Drakton", 18, 79284, 64, "5.56 Karabiner", false, true),
+                "sector_01_lindenstrasse",
+                RaidTimeOfDayPreset.LateAutumnDay,
+                transportMode: CoopTransportMode.SteamP2pLobby,
+                lobbyId: 109775249000123456UL,
+                hostSteamId: 76561198000000777UL,
+                appId: 480U).Succeeded, Is.True);
+
+            int revisionBefore = lobby.StateRevision;
+            CoopActionResult unknownDisconnect = lobby.HandleMemberDisconnected(1UL);
+            Assert.That(unknownDisconnect.Succeeded, Is.False);
+            Assert.That(unknownDisconnect.ReasonCode, Is.EqualTo("MEMBER_NOT_FOUND"));
+            Assert.That(unknownDisconnect.MessageDe, Is.EqualTo("Unbekannter Client getrennt."));
+            Assert.That(lobby.StateRevision, Is.EqualTo(revisionBefore));
+            Assert.That(lobby.IsHost, Is.True);
+            Assert.That(lobby.MemberCount, Is.EqualTo(1));
+            Assert.That(lobby.GetSlot(0).IsReady, Is.True);
+
+            // Subsequent valid client handshake joins slot 1 and disconnects cleanly
+            CoopActionResult joinRes = lobby.TryAddClient(
+                2UL,
+                new CoopJoinRequest("FallenOne", 12, 12000, 20, "9mm Pistole", false));
+            Assert.That(joinRes.Succeeded, Is.True);
+            Assert.That(lobby.MemberCount, Is.EqualTo(2));
+
+            CoopActionResult cleanDisconnect = lobby.HandleMemberDisconnected(2UL);
+            Assert.That(cleanDisconnect.Succeeded, Is.True);
+            Assert.That(cleanDisconnect.ReasonCode, Is.EqualTo("CLIENT_DISCONNECTED"));
+            Assert.That(lobby.MemberCount, Is.EqualTo(1));
+        }
     }
 }

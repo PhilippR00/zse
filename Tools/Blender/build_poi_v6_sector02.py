@@ -392,11 +392,12 @@ def build_grundschule() -> str:
             (6.0, 14.0, -8.0, -5.8, 8.4),
         ],
     )
-    # Sandstone belt cornices & rhythmic pilasters along main North & South facades
+    # Sandstone belt cornices & rhythmic pilasters along main North & South facades (clear of North D_EXT (11,7,N) at x=9.0 & windows!)
     b.add_belt_cornice(4.18, M_SANDSTONE, proj=0.14, height=0.26, floor_idx=0)
     b.add_belt_cornice(8.34, M_SANDSTONE_LIGHT, proj=0.16, height=0.22, floor_idx=1)
     b.add_facade_pilasters(-13.8, -8.2, 13.8, -8.2, 0.0, 8.3, 6, 0.42, 0.14, M_SANDSTONE, "S")
-    b.add_facade_pilasters(-13.8, 8.12, 13.8, 8.12, 0.0, 8.3, 7, 0.42, 0.14, M_SANDSTONE, "N")
+    for px in (-13.8, -11.0, -6.0, -2.0, 2.0, 6.0, 13.8):
+        b.add_box_unity("V6_Detail_NoCol", px, 4.15, 8.34, 0.42, 8.3, 0.14, M_SANDSTONE, bevel=0.015, vc_mode="trim")
 
     # Iconic Wilhelminian Mittelrisalit Clock Gable projecting gently over South central courtyard!
     b.add_box_unity("V6_Detail_NoCol", 0.0, 9.85, -6.12, 7.6, 2.9, 0.72, M_CLINKER_WARM, bevel=0.04, vc_mode="ext_wall")
@@ -638,10 +639,11 @@ def build_kirche_pfarrheim() -> str:
         b.add_box_unity("V6_Detail_NoCol", 12.28, 4.2, bz, 0.62, 8.4, 0.56, M_SANDSTONE_DARK, bevel=0.04)
 
     # Interior Gothic Nave Piers & Pointed Transverse Vault Arches soaring 8.8m high!
+    # cx=2.0, length=12.0, bays=3 places piers at x=-4.0, 0.0, +4.0, +8.0 (strictly clear of D_INT doors at x=+1.0, +3.0, +7.0!)
     b.add_church_nave_arches(
-        cx=1.0, cz=0.0, length=12.0, width=7.2,
+        cx=2.0, cz=0.0, length=12.0, width=7.2,
         y_base=0.0, y_spring=5.2, y_apex=8.45,
-        bays=4, stone_mat=M_SANDSTONE, rib_mat=M_SANDSTONE_DARK, axis="X",
+        bays=3, stone_mat=M_SANDSTONE, rib_mat=M_SANDSTONE_DARK, axis="X",
     )
     # Organ Pipes towering atop the wooden F1 Orgelempore gallery (x=-7.0, z=0.0, y=4.4..8.0)!
     b.add_box_unity("V6_Detail_NoCol", -7.8, 5.45, 0.0, 0.75, 2.1, 4.2, M_GYM_WOOD_DARK, bevel=0.02)
