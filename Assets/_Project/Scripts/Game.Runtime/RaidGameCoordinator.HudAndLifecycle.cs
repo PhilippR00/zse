@@ -32,6 +32,7 @@ namespace ZSE.Game.Runtime
             if (_participantSystem != null && !_participantSystem.IsSoloSession)
             {
                 _participantSystem.MarkExtracted(LocalClientId, isInfected);
+                NotifyUnnotifiedDeadClientsOnHost();
                 if (!_participantSystem.AreAllSquadMembersFinished())
                 {
                     EnterHostSpectatorPendingFinish(wasExtraction: true, isInfected: isInfected, deathOutcome: RaidOutcome.Extracted);
@@ -85,6 +86,7 @@ namespace ZSE.Game.Runtime
             if (_participantSystem != null && !_participantSystem.IsSoloSession)
             {
                 _participantSystem.MarkDead(LocalClientId, deathOutcome);
+                NotifyUnnotifiedDeadClientsOnHost();
                 if (!_participantSystem.AreAllSquadMembersFinished())
                 {
                     EnterHostSpectatorPendingFinish(wasExtraction: false, isInfected: false, deathOutcome: deathOutcome);
@@ -384,20 +386,20 @@ namespace ZSE.Game.Runtime
             bool? targetRotated = null,
             bool? targetInSecureContainer = null)
         {
-            if (_session == null || _session.CurrentRaid == null || string.IsNullOrWhiteSpace(instanceId))
+            if (_session == null || _session.CurrentRaid == null || string.IsNullOrWhiteSpace(instanceId) ||
+                IsLocalPlayerDownedOrDead() || IsLocalItemUseActive)
             {
                 return false;
             }
 
-            string activeAmmoId = GetActiveRaidAmmoItemId();
             InventoryGrid sourceGrid = inSecureContainer ? _session.CurrentRaid.SecureGrid : _session.CurrentRaid.BackpackGrid;
             GridItemPlacement sourceItem = sourceGrid.FindByInstanceId(instanceId);
-            bool affectsActiveAmmo = _combatBridge != null &&
-                                     sourceItem != null &&
-                                     string.Equals(sourceItem.ItemId, activeAmmoId, StringComparison.Ordinal);
-            if (affectsActiveAmmo && IsAuthority)
+            bool affectsEquippedAmmo = _combatBridge != null &&
+                                       sourceItem != null &&
+                                       IsEquippedFirearmCaliber(_session.CurrentRaid, sourceItem.ItemId);
+            if (affectsEquippedAmmo && IsAuthority)
             {
-                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, activeAmmoId);
+                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, sourceItem.ItemId);
             }
 
             if (!_session.TrySplitRaidItem(inSecureContainer, instanceId, out GridItemPlacement newStack, targetX, targetY, targetRotated, targetInSecureContainer))
@@ -410,7 +412,7 @@ namespace ZSE.Game.Runtime
                 _inventoryOverlay?.SetFeedback(blockedRaidOnlySplit
                     ? "Nur In-Raid — kann nicht im Secure Container verstaut werden!"
                     : "Kein freier Platz zum Teilen!");
-                if (affectsActiveAmmo)
+                if (affectsEquippedAmmo)
                 {
                     RefreshInventoryOverlay();
                 }
@@ -424,23 +426,27 @@ namespace ZSE.Game.Runtime
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
                 if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
                 {
-                    _cachedNetAuth.RequestClientInventorySplitServerRpc(newStack.ItemId, newStack.Quantity, inSecureContainer);
                     if (destSecure != inSecureContainer)
                     {
-                        _cachedNetAuth.RequestClientInventoryTransferServerRpc(newStack.ItemId, newStack.Quantity, (ushort)newStack.Attachments, inSecureContainer);
+                        _cachedNetAuth.RequestClientInventoryCrossGridSplitServerRpc(
+                            newStack.ItemId,
+                            newStack.Quantity,
+                            inSecureContainer,
+                            destSecure);
+                    }
+                    else
+                    {
+                        _cachedNetAuth.RequestClientInventorySplitServerRpc(newStack.ItemId, newStack.Quantity, inSecureContainer);
                     }
                 }
             }
 
-            if (affectsActiveAmmo)
+            if (affectsEquippedAmmo && destSecure != inSecureContainer)
             {
-                if (destSecure != inSecureContainer)
+                _combatBridge.ReconcileAllSlotsAmmoWithBackpack(_session.CurrentRaid, newStack.ItemId);
+                if (IsAuthority)
                 {
-                    _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, activeAmmoId);
-                    if (IsAuthority)
-                    {
-                        RefreshRaidHud();
-                    }
+                    RefreshRaidHud();
                 }
             }
 
@@ -476,6 +482,15 @@ namespace ZSE.Game.Runtime
                     CoopDamageResult res = _participantSystem.ApplyDamage(hostId, 9999f);
                     if (res.LifeStateAfter == PlayerLifeState.Downed)
                     {
+                        // MS3-01: Cancel active item use, revive hold, reload, and close inventory when Host goes Downed.
+                        _survival?.CancelActiveItemUse();
+                        _combatBridge?.CancelActiveReload();
+                        if (_isHoldingRevive)
+                        {
+                            StopLocalReviveHold();
+                        }
+                        SetInventoryOverlayOpen(false);
+                        _playerController?.ApplyLifeStateCameraPose(PlayerLifeState.Downed, 10f);
                         ShowToast("AM BODEN! Warte auf Wiederbelebung durch Mitspieler [E]!", 4.0f);
                         RefreshRaidHud();
                         return;
@@ -521,6 +536,17 @@ namespace ZSE.Game.Runtime
         {
             DetachFireModeSubscription();
             DetachItemUseCancelSubscription();
+            DetachGameSettingsSubscription();
+            if (_worldDropPouchBodyMaterial != null)
+            {
+                Destroy(_worldDropPouchBodyMaterial);
+                _worldDropPouchBodyMaterial = null;
+            }
+            if (_worldDropPouchTrimMaterial != null)
+            {
+                Destroy(_worldDropPouchTrimMaterial);
+                _worldDropPouchTrimMaterial = null;
+            }
         }
 
         private void HandleFireModeChanged(WeaponFireMode mode)
@@ -728,6 +754,9 @@ namespace ZSE.Game.Runtime
                 isNightRaidOverride);
         }
 
+        private string _lastAuthClientAmmoCaliber = string.Empty;
+        private int _lastAuthClientAmmoTotal = -1;
+
         public void ApplyAuthoritativeClientRaidOutcomeDetailed(
             bool extracted,
             bool isInfected,
@@ -736,11 +765,22 @@ namespace ZSE.Game.Runtime
             int raiderKills,
             int headshotKills,
             float raidDurationSeconds,
-            bool isNightRaid)
+            bool isNightRaid,
+            byte outcomeOverride = 255)
         {
-            RaidOutcome deathOutcome = extracted
-                ? (isInfected ? RaidOutcome.ExtractedInfected : RaidOutcome.Extracted)
-                : RaidOutcome.Died;
+            RaidOutcome deathOutcome;
+            if (extracted)
+            {
+                deathOutcome = isInfected ? RaidOutcome.ExtractedInfected : RaidOutcome.Extracted;
+            }
+            else if (outcomeOverride >= (byte)RaidOutcome.Died && outcomeOverride <= (byte)RaidOutcome.DiedMia)
+            {
+                deathOutcome = (RaidOutcome)outcomeOverride;
+            }
+            else
+            {
+                deathOutcome = RaidOutcome.Died;
+            }
             ApplyAuthoritativeClientRaidOutcomeCore(
                 extracted,
                 isInfected,
@@ -1018,7 +1058,7 @@ namespace ZSE.Game.Runtime
             if (_raidHud != null)
             {
                 _raidHud.SetHudVisible(inRaid);
-                _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen);
+                _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen || AlphaBugReportController.IsAnyModalOpenOrCapturing);
                 if (ZseGameApp.Instance != null)
                 {
                     SyncHudPreferencesFromSettings(ZseGameApp.Instance.GameSettings);
@@ -1102,6 +1142,11 @@ namespace ZSE.Game.Runtime
                 antidotes,
                 timerDisplay,
                 timerCritical);
+
+            if (_raidHud != null)
+            {
+                _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen || AlphaBugReportController.IsAnyModalOpenOrCapturing);
+            }
 
             if (_infection != null)
             {
@@ -1256,6 +1301,15 @@ namespace ZSE.Game.Runtime
         private string _lastPushedSectorCode = string.Empty;
         private string _lastPushedSectorName = string.Empty;
         private bool _lastPushedIsNight;
+
+        private void DetachGameSettingsSubscription()
+        {
+            if (_subscribedSettingsApp != null)
+            {
+                _subscribedSettingsApp.SettingsChanged -= HandleCoordinatorGameSettingsChanged;
+                _subscribedSettingsApp = null;
+            }
+        }
 
         private void EnsureGameSettingsSubscription()
         {
@@ -1536,7 +1590,7 @@ namespace ZSE.Game.Runtime
                 PushContractTrackerToHudIfDirty();
             }
             _raidHud.SetHudVisible(showHud);
-            _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen);
+            _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen || AlphaBugReportController.IsAnyModalOpenOrCapturing);
             float clientAdsBlend = showHud && !_spectatorState.IsSpectating && _combatBridge != null && _combatBridge.enabled ? _combatBridge.AdsBlend01 : 0f;
             bool clientFirearmActive = _combatBridge != null && _combatBridge.CombatState != null && _combatBridge.CombatState.ActiveSlot == ActiveWeaponSlot.Firearm;
             _raidHud.SetAdsCrosshairBlend(clientAdsBlend);
@@ -1570,18 +1624,8 @@ namespace ZSE.Game.Runtime
 
                 if (_combatBridge != null && _combatBridge.CombatState != null)
                 {
-                    ActiveWeaponSlot rawReplicatedSlot = snap.WeaponIndex switch
-                    {
-                        1 => ActiveWeaponSlot.Firearm,
-                        2 => ActiveWeaponSlot.Unarmed,
-                        _ => ActiveWeaponSlot.Melee
-                    };
-                    ActiveWeaponSlot effectiveSlot = _combatBridge.ResolveEffectiveReplicatedWeaponSlot(rawReplicatedSlot);
-                    byte effectiveSlotIdx = snap.ActiveSlotIndex <= 2 ? snap.ActiveSlotIndex : snap.WeaponIndex;
-                    if (effectiveSlot != rawReplicatedSlot)
-                    {
-                        effectiveSlotIdx = (byte)Mathf.Clamp(_combatBridge.CombatState.ActiveSlotIndex, 0, 2);
-                    }
+                    byte rawSlotIdx = snap.ActiveSlotIndex <= 2 ? snap.ActiveSlotIndex : snap.WeaponIndex;
+                    byte effectiveSlotIdx = _combatBridge.ResolveEffectiveReplicatedSlotIndex(rawSlotIdx);
 
                     WeaponFireMode snapS1Mode = (WeaponFireMode)snap.Slot1FireMode;
                     WeaponFireMode snapS2Mode = (WeaponFireMode)snap.Slot2FireMode;
@@ -1607,6 +1651,36 @@ namespace ZSE.Game.Runtime
                     if (slotChanged)
                     {
                         _combatBridge.SyncWeaponVisuals();
+                    }
+
+                    // MS1-02 (race-safe): Only mirror authoritative spent shots into local BackpackGrid when
+                    // the Host confirmed our current slot (effectiveSlotIdx == rawSlotIdx) and Host total ammo
+                    // strictly decreased vs both the prior authoritative snapshot AND current local count.
+                    // This prevents 1-RTT ammo duplication on Drop/Transfer, loot deletion on pickup, and
+                    // cross-caliber corruption during optimistic dual-slot switches.
+                    if (_session != null && _session.CurrentRaid != null &&
+                        effectiveSlotIdx == rawSlotIdx &&
+                        _combatBridge.CombatState.ActiveSlot == ActiveWeaponSlot.Firearm &&
+                        !string.IsNullOrWhiteSpace(_combatBridge.CombatState.ActiveAmmoItemId))
+                    {
+                        string activeAmmoId = _combatBridge.CombatState.ActiveAmmoItemId;
+                        int hostTotal = _combatBridge.CombatState.GetTotalAmmoForCaliber(activeAmmoId);
+                        int localCount = _session.CurrentRaid.BackpackGrid.GetCount(activeAmmoId);
+                        if (string.Equals(_lastAuthClientAmmoCaliber, activeAmmoId, StringComparison.Ordinal) &&
+                            _lastAuthClientAmmoTotal >= 0 &&
+                            hostTotal < _lastAuthClientAmmoTotal &&
+                            hostTotal < localCount)
+                        {
+                            _session.CurrentRaid.SyncAmmoCount(activeAmmoId, hostTotal);
+                        }
+
+                        _lastAuthClientAmmoCaliber = activeAmmoId;
+                        _lastAuthClientAmmoTotal = hostTotal;
+                    }
+                    else if (effectiveSlotIdx != rawSlotIdx)
+                    {
+                        _lastAuthClientAmmoCaliber = string.Empty;
+                        _lastAuthClientAmmoTotal = -1;
                     }
                 }
 
@@ -1829,9 +1903,11 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            _spectatorPresentClientIdsBuffer.Clear();
             for (int i = 0; i < _hudSquadPosesBuffer.Count; i++)
             {
                 CoopPlayerPoseNetData pose = _hudSquadPosesBuffer[i];
+                _spectatorPresentClientIdsBuffer.Add(pose.ClientId);
                 CoopRaidParticipantState p = _clientSpectatorMirror.GetParticipant(pose.ClientId) ??
                     _clientSpectatorMirror.RegisterParticipant(
                         pose.ClientId,
@@ -1854,26 +1930,29 @@ namespace ZSE.Game.Runtime
                     pose.FirearmWeaponId,
                     (WeaponAttachmentFlags)pose.AttachmentFlags);
 
-                if (poseLife == PlayerLifeState.Downed && p.LifeState == PlayerLifeState.Alive)
+                if (poseLife != p.LifeState)
                 {
-                    _clientSpectatorMirror.ApplyDamage(pose.ClientId, 9999f);
-                }
-                else if (poseLife == PlayerLifeState.Dead && p.LifeState != PlayerLifeState.Dead)
-                {
-                    _clientSpectatorMirror.MarkDead(pose.ClientId);
-                }
-                else if (poseLife == PlayerLifeState.Extracted && p.LifeState != PlayerLifeState.Extracted)
-                {
-                    _clientSpectatorMirror.MarkExtracted(pose.ClientId, pose.IsInfected);
-                }
-                else if (poseLife == PlayerLifeState.Alive && p.LifeState == PlayerLifeState.Downed)
-                {
-                    _clientSpectatorMirror.TryStartOrHoldRevive(LocalClientId, pose.ClientId, 10.0, distanceMeters: 0.5f);
+                    _clientSpectatorMirror.ApplyReplicatedLifeState(pose.ClientId, poseLife, pose.IsInfected);
                 }
 
                 if (p.CanMoveAndAct)
                 {
                     _clientSpectatorMirror.UpdateValidatedPosition(pose.ClientId, pose.Position.x, pose.Position.y, pose.Position.z);
+                }
+            }
+
+            // R1-02: Mark teammates that vanished from SquadPoses (disconnected) so spectator camera switches off ghost targets.
+            for (int i = 0; i < _clientSpectatorMirror.Participants.Count; i++)
+            {
+                CoopRaidParticipantState mirrored = _clientSpectatorMirror.Participants[i];
+                if (mirrored == null || mirrored.ClientId == LocalClientId || mirrored.IsDisconnected)
+                {
+                    continue;
+                }
+
+                if (!_spectatorPresentClientIdsBuffer.Contains(mirrored.ClientId))
+                {
+                    _clientSpectatorMirror.RemoveOrDisconnectParticipant(mirrored.ClientId);
                 }
             }
 
@@ -2103,6 +2182,13 @@ namespace ZSE.Game.Runtime
             bool infected = localSnap != null && localSnap.Infection != null && localSnap.Infection.IsInfected;
 
             ExitSpectatorModeIfActive();
+            // MS1-01: Clear spectator summary suppression BEFORE SyncSceneState so RaidSummary is visible
+            // when a client leaves early after choosing "MITSPIELER ZUSCHAUEN" -> "VERLASSEN".
+            _clientViewingSpectatorInsteadOfSummary = false;
+            _hubOverlay?.SetSummaryTemporarilyHiddenForSpectator(false);
+            _hubOverlay?.SetCoopSpectateAvailability(false, "Raid verlassen · Stash & Profil aktualisiert");
+            UnityEngine.Cursor.lockState = CursorLockMode.None;
+            UnityEngine.Cursor.visible = true;
 
             if (!_clientOutcomeRecorded)
             {
@@ -2454,6 +2540,38 @@ namespace ZSE.Game.Runtime
                         break;
                     }
                 }
+            }
+        }
+
+        public void ReplayVisitedPoisToClient(ulong targetClientId)
+        {
+            if (!IsAuthority || targetClientId == LocalClientId || _visitedPoiIdsThisRaid.Count == 0)
+            {
+                return;
+            }
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth == null || !_cachedNetAuth.IsSpawned)
+            {
+                return;
+            }
+
+            string sectorId = ResolveActiveSectorId();
+            int riskLevel = ResolveActiveSectorRiskLevel();
+            bool isNight = _atmosphere != null && _atmosphere.IsNight;
+            foreach (string poiId in _visitedPoiIdsThisRaid)
+            {
+                if (string.IsNullOrWhiteSpace(poiId)) continue;
+                var evt = new CoopSquadContractEventNetData
+                {
+                    EventKind = CoopSquadContractEventNetData.KindVisitPoi,
+                    SubType = 0,
+                    SectorRiskLevel = riskLevel,
+                    IsNight = isNight,
+                    SectorId = sectorId ?? string.Empty,
+                    PoiId = poiId
+                };
+                _cachedNetAuth.SendSquadContractEventToClient(targetClientId, evt);
             }
         }
 

@@ -369,7 +369,14 @@ namespace ZSE.Game.Runtime
                     : new GameSettingsStore(_customSettingsRootOverride);
             }
 
-            _settingsStore.Save(_gameSettings);
+            try
+            {
+                _settingsStore.Save(_gameSettings);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to persist game settings: {ex.Message}");
+            }
             _lastAppliedDisplay = DisplaySettingsApplier.Apply(_gameSettings);
             AudioSettingsApplier.Apply(_gameSettings, Application.isFocused, EnsureMasterMixer());
 
@@ -492,6 +499,10 @@ namespace ZSE.Game.Runtime
         public void UpdateSelectedLoadout(LoadoutSelection loadout)
         {
             InitializeIfNeeded();
+            if (!CanEditLocalHubProfile)
+            {
+                return;
+            }
             _selectedLoadout = loadout;
             SyncActiveProfileFromSessionAndSave("LOADOUT GESPEICHERT");
             _coopSession?.SyncLocalProfileToLobby();
@@ -732,6 +743,10 @@ namespace ZSE.Game.Runtime
         public bool SelectSector(string sectorId)
         {
             InitializeIfNeeded();
+            if (!CanEditLocalHubProfile)
+            {
+                return false;
+            }
             SectorDefinition sector = _sectorCatalog.FindById(sectorId);
             if (sector == null)
             {
@@ -748,6 +763,10 @@ namespace ZSE.Game.Runtime
         public void SetTimeOfDay(RaidTimeOfDayPreset preset)
         {
             InitializeIfNeeded();
+            if (!CanEditLocalHubProfile)
+            {
+                return;
+            }
             _selectedTimeOfDay = preset;
             SyncActiveProfileFromSessionAndSave("EINSATZZEIT GESPEICHERT");
             _coopSession?.SyncHostMissionSelection(_selectedSectorId, _selectedTimeOfDay);
@@ -1433,7 +1452,9 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (!_session.Profile.HasPendingSkillTreeMigrationNotice)
+            bool pendingOnProfile = _session.Profile.HasPendingSkillTreeMigrationNotice;
+            bool pendingOnCatalog = _catalog != null && _catalog.ActiveProfile != null && _catalog.ActiveProfile.PendingSkillTreeMigrationNotice;
+            if (!pendingOnProfile && !pendingOnCatalog)
             {
                 return;
             }
@@ -1629,6 +1650,11 @@ namespace ZSE.Game.Runtime
 
         public void ReturnToHubBunker(bool loadScene = true)
         {
+            if (loadScene && SceneLoadingOverlayController.Instance != null && SceneLoadingOverlayController.Instance.IsTransitionRunning)
+            {
+                return;
+            }
+
             InitializeIfNeeded();
             if (_session != null)
             {
@@ -1684,8 +1710,21 @@ namespace ZSE.Game.Runtime
         public void RequestQuitApplication()
         {
             InitializeIfNeeded();
+            // R4-03: Safety net — if still InRaid when quitting directly, finalize as DiedMia so Secure Container items return to Stash.
+            if (_session != null && _session.Phase == GameLoopPhase.InRaid && _session.CurrentRaid != null)
+            {
+                _session.CompleteDeath(RaidOutcome.DiedMia, 0.0, 0);
+            }
+
             SyncActiveProfileFromSessionAndSave("SPIELSTAND VOR BEENDEN GESPEICHERT");
-            _settingsStore?.Save(GameSettings);
+            try
+            {
+                _settingsStore?.Save(GameSettings);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[ZseGameApp] Failed to save game settings on quit: {ex.Message}");
+            }
             _coopSession?.StopCoopSession();
             Time.timeScale = 1f;
 
@@ -1827,9 +1866,17 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            _saveStore.SaveCatalog(_catalog);
-            string hhmm = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
-            LastSaveStatusMessage = string.Format(CultureInfo.InvariantCulture, "{0} · {1}", statusLabel, hhmm);
+            try
+            {
+                _saveStore.SaveCatalog(_catalog);
+                string hhmm = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+                LastSaveStatusMessage = string.Format(CultureInfo.InvariantCulture, "{0} · {1}", statusLabel, hhmm);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[ZseGameApp] Failed to persist profile catalog ({statusLabel}): {ex.Message}");
+                LastSaveStatusMessage = "SPEICHERFEHLER!";
+            }
         }
 
         private void NotifyStateChanged()

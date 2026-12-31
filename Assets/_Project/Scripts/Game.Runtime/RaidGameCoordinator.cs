@@ -107,6 +107,8 @@ namespace ZSE.Game.Runtime
         private readonly List<ActiveClientItemUseMeta> _itemUseTickBuffer = new List<ActiveClientItemUseMeta>(4);
         private readonly List<string> _completedItemUseFeedbackBuffer = new List<string>(4);
         private readonly Dictionary<ulong, ClientSpreadBloomState> _clientSpreadBloomByClientId = new Dictionary<ulong, ClientSpreadBloomState>(4);
+        private readonly HashSet<ulong> _notifiedOutcomeClientIds = new HashSet<ulong>();
+        private readonly HashSet<ulong> _spectatorPresentClientIdsBuffer = new HashSet<ulong>();
         private readonly List<CoopSquadContractEventNetData> _pendingRemoteContractEvents = new List<CoopSquadContractEventNetData>(8);
         private PlayerProgressionModifiers _activeProgressionModifiers = PlayerProgressionModifiers.Identity;
         private RaidContractTracker _contractTracker;
@@ -220,11 +222,25 @@ namespace ZSE.Game.Runtime
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
                 if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
                 {
+                    if (_cachedNetAuth.ExtractionIsLoud.Value)
+                    {
+                        return true;
+                    }
+
                     if (_cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap) &&
                         snap.Extracting == 2)
                     {
                         return true;
                     }
+
+                    CoopParticipantSnapshotNetData s0 = _cachedNetAuth.ParticipantSnapshot0.Value;
+                    if (s0.Occupied && s0.Extracting == 2) return true;
+                    CoopParticipantSnapshotNetData s1 = _cachedNetAuth.ParticipantSnapshot1.Value;
+                    if (s1.Occupied && s1.Extracting == 2) return true;
+                    CoopParticipantSnapshotNetData s2 = _cachedNetAuth.ParticipantSnapshot2.Value;
+                    if (s2.Occupied && s2.Extracting == 2) return true;
+                    CoopParticipantSnapshotNetData s3 = _cachedNetAuth.ParticipantSnapshot3.Value;
+                    if (s3.Occupied && s3.Extracting == 2) return true;
                 }
 
                 return false;
@@ -594,6 +610,7 @@ namespace ZSE.Game.Runtime
             }
             _spectatorCamera.CycleTargetRequested += HandleSpectatorCycleTargetRequested;
             _spectatorCamera.PointerOverInteractiveUiProbe = IsPointerOverInteractiveRaidHud;
+            _spectatorCamera.IsExternalModalOpenProbe = () => IsAnyRaidModalOpen;
 
             if (_inventoryOverlay != null)
             {
@@ -693,9 +710,11 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
-                // BUG-058: Keep client's local flashlight battery & spotlight ticking cleanly
+                // BUG-058 / MS2-02: Keep client's local flashlight battery & spotlight ticking cleanly and sync any
+                // state change (night auto-on, battery depletion, ToD toggle) to Host so AI sight & 3P cones stay accurate.
                 float clientFlashlightDrainMul = _combatBridge != null ? _combatBridge.ActiveTacticalLightDrainMultiplier : 1.0f;
                 _atmosphere?.Tick(Time.deltaTime * clientFlashlightDrainMul);
+                SyncClientFlashlightStateToHostIfChanged();
                 if (_clientMoveSlowRemainingSeconds > 0f)
                 {
                     _clientMoveSlowRemainingSeconds = Mathf.Max(0f, _clientMoveSlowRemainingSeconds - Time.deltaTime);
@@ -715,6 +734,7 @@ namespace ZSE.Game.Runtime
             if (_session != null && _session.Phase == GameLoopPhase.InRaid)
             {
                 _currentRaidElapsedSeconds += Time.deltaTime;
+                _combatBridge?.SyncElapsedClock(_currentRaidElapsedSeconds);
                 _directionalDamageTracker.Tick(Time.deltaTime);
                 if (_toastRemainingSeconds > 0f)
                 {
@@ -778,6 +798,10 @@ namespace ZSE.Game.Runtime
                 {
                     HandleInteractionInput();
                 }
+                else
+                {
+                    HandleSpectatorEscapeInput();
+                }
                 RefreshRaidHud();
             }
         }
@@ -785,6 +809,7 @@ namespace ZSE.Game.Runtime
         private void OnDisable()
         {
             DetachItemUseCancelSubscription();
+            DetachGameSettingsSubscription();
             if (_hubOverlay != null)
             {
                 _hubOverlay.ReturnToHubRequested -= HandleReturnToHubRequested;

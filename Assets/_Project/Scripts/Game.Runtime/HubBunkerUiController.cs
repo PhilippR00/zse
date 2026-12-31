@@ -1118,6 +1118,7 @@ namespace ZSE.Game.Runtime
 
         public void SetMainMenuVisible(bool showMainMenu)
         {
+            CancelHubItemDrag();
             bool enteringHub = _showMainMenu && !showMainMenu;
             _showMainMenu = showMainMenu;
             _pendingDeleteProfileId = string.Empty;
@@ -1130,6 +1131,7 @@ namespace ZSE.Game.Runtime
 
         public void SelectTab(HubBunkerTab tab, bool notify = true)
         {
+            CancelHubItemDrag();
             HideItemTooltip();
             bool changed = _activeTab != tab;
             if (changed && _activeTab == HubBunkerTab.Modding)
@@ -1467,6 +1469,7 @@ namespace ZSE.Game.Runtime
             _loadoutSlot2ModBtn = Root.Q<Button>("loadout-slot2-mod-btn");
             _loadoutFistsAutoBadge = Root.Q<Label>("loadout-fists-auto-badge");
             _itemTooltip = Root.Q("hub-item-tooltip");
+            _tooltipGeometryHooked = false;
             _ammoAvailSub = Root.Q<Label>("ammo-avail-sub");
             _ammoCountValue = Root.Q<Label>("ammo-count-value");
             _loadoutToCraftingButton = Root.Q<Button>("loadout-to-crafting-button");
@@ -1756,6 +1759,8 @@ namespace ZSE.Game.Runtime
             {
                 Root.RegisterCallback<PointerMoveEvent>(OnHubDragPointerMove);
                 Root.RegisterCallback<PointerUpEvent>(OnHubDragPointerUp);
+                Root.RegisterCallback<PointerCaptureOutEvent>(OnHubDragPointerCaptureOut);
+                Root.RegisterCallback<PointerCancelEvent>(OnHubDragPointerCancel);
                 Root.RegisterCallback<KeyDownEvent>(OnHubDragKeyDown);
             }
             if (_coopTransportSteamBtn != null) _coopTransportSteamBtn.clicked += HandleCoopSelectSteamTransport;
@@ -1895,7 +1900,14 @@ namespace ZSE.Game.Runtime
             {
                 Root.UnregisterCallback<PointerMoveEvent>(OnHubDragPointerMove);
                 Root.UnregisterCallback<PointerUpEvent>(OnHubDragPointerUp);
+                Root.UnregisterCallback<PointerCaptureOutEvent>(OnHubDragPointerCaptureOut);
+                Root.UnregisterCallback<PointerCancelEvent>(OnHubDragPointerCancel);
                 Root.UnregisterCallback<KeyDownEvent>(OnHubDragKeyDown);
+            }
+            if (_itemTooltip != null && _tooltipGeometryHooked)
+            {
+                _itemTooltip.UnregisterCallback<GeometryChangedEvent>(HandleTooltipGeometryChanged);
+                _tooltipGeometryHooked = false;
             }
             CancelHubItemDrag();
             if (_coopTransportSteamBtn != null) _coopTransportSteamBtn.clicked -= HandleCoopSelectSteamTransport;
@@ -2490,12 +2502,15 @@ namespace ZSE.Game.Runtime
         private void HandleSkillMigrationDismiss()
         {
             EmitClickFeedback();
+            // MS1-09: Update live session profile immediately (for standalone UI views/tests), but leave
+            // _catalog.ActiveProfile.PendingSkillTreeMigrationNotice for ZseGameApp.DismissSkillTreeMigrationNotice()
+            // so the event handler reliably persists the dismissal to disk.
             if (_session != null && _session.Profile != null)
             {
                 _session.Profile.DismissSkillTreeMigrationNotice();
             }
 
-            if (_catalog != null && _catalog.ActiveProfile != null)
+            if (SkillTreeMigrationNoticeDismissed == null && _catalog != null && _catalog.ActiveProfile != null)
             {
                 _catalog.ActiveProfile.PendingSkillTreeMigrationNotice = false;
             }

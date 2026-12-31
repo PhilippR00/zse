@@ -697,7 +697,7 @@ namespace ZSE.Core.Simulation
                         int py = SimpleJsonCodec.TryGetInt(pObj, "y", out int parsedY) ? Math.Max(0, parsedY) : 0;
                         bool pRot = SimpleJsonCodec.TryGetBool(pObj, "rotated", out bool parsedRot) && parsedRot;
                         WeaponAttachmentFlags pAtt = SimpleJsonCodec.TryGetInt(pObj, "attachments", out int parsedAtt) && parsedAtt > 0
-                            ? (WeaponAttachmentFlags)parsedAtt
+                            ? ((WeaponAttachmentFlags)parsedAtt & WeaponAttachmentFlags.AllAttachmentsMask)
                             : WeaponAttachmentFlags.None;
                         list.Add(new GridPlacementSaveData(pItemId.Trim(), pQty, px, py, pRot, pAtt));
                     }
@@ -822,7 +822,7 @@ namespace ZSE.Core.Simulation
 
             int schemaVersion = SimpleJsonCodec.TryGetInt(obj, "schemaVersion", out int parsedVersion) && parsedVersion > 0
                 ? parsedVersion
-                : ProfileSaveRecord.CurrentSchemaVersion;
+                : 1;
 
             SimpleJsonCodec.TryGetString(obj, "createdUtc", out string createdUtc);
             SimpleJsonCodec.TryGetString(obj, "lastPlayedUtc", out string lastPlayedUtc);

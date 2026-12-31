@@ -70,6 +70,7 @@ namespace ZSE.Game.Runtime
         private int _ignoreMouseLookFrames;
         private float _ignoreMouseLookUntilUnscaledTime;
         private bool _inventoryOverlayOpen;
+        private int _lastEscapeConsumedFrame = -1;
         private float _moveSpeedMultiplier = 1.0f;
         private float _mouseSensitivityMultiplier = ControlsSettingsState.DefaultMouseSensitivity;
         private Vector3 _standingCameraTargetLocalPos;
@@ -305,7 +306,8 @@ namespace ZSE.Game.Runtime
 
             if (!_useSimulatedInput && !Application.isBatchMode)
             {
-                SetCursorLock(true);
+                bool modalBlocksLock = _inventoryOverlayOpen || AlphaBugReportController.IsAnyModalOpenOrCapturing;
+                SetCursorLock(!modalBlocksLock);
             }
 
             ZseGameApp app = ZseGameApp.Instance;
@@ -662,6 +664,11 @@ namespace ZSE.Game.Runtime
             _externalKnockbackRemainingSeconds = 0f;
         }
 
+        public void NotifyEscapeConsumedThisFrame()
+        {
+            _lastEscapeConsumedFrame = Time.frameCount;
+        }
+
         public void SetInventoryOverlayOpen(bool isOpen)
         {
             _inventoryOverlayOpen = isOpen;
@@ -669,9 +676,18 @@ namespace ZSE.Game.Runtime
             {
                 SetCursorLock(false);
             }
-            else if (enabled && !_useSimulatedInput && !Application.isBatchMode)
+            else
             {
-                SetCursorLock(true);
+                Keyboard kb = Keyboard.current;
+                if (kb != null && kb.escapeKey != null && kb.escapeKey.wasPressedThisFrame)
+                {
+                    _lastEscapeConsumedFrame = Time.frameCount;
+                }
+
+                if (enabled && !_useSimulatedInput && !Application.isBatchMode && !AlphaBugReportController.IsAnyModalOpenOrCapturing)
+                {
+                    SetCursorLock(true);
+                }
             }
         }
 
@@ -981,7 +997,7 @@ namespace ZSE.Game.Runtime
                 ApplyCameraRigRotation();
             }
 
-            if (!_useSimulatedInput && !uiModalBlocked && !consumedClickForRelock)
+            if (!_useSimulatedInput && !uiModalBlocked && !consumedClickForRelock && _cameraLifeState == PlayerLifeState.Alive)
             {
                 HandleCombatInputs();
             }
@@ -996,7 +1012,7 @@ namespace ZSE.Game.Runtime
             Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
 
-            if (kb != null && kb.escapeKey.wasPressedThisFrame)
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && _lastEscapeConsumedFrame != Time.frameCount)
             {
                 SetCursorLock(false);
                 return false;

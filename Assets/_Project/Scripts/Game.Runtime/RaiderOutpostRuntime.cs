@@ -2039,7 +2039,8 @@ namespace ZSE.Game.Runtime
                 }
 
                 string n = t.name;
-                if (n.StartsWith("DoorLeaf_", StringComparison.Ordinal))
+                if (n.StartsWith("DoorLeaf_", StringComparison.Ordinal) ||
+                    n.StartsWith("PoiDoor_", StringComparison.Ordinal))
                 {
                     if (t.position.y < minY || t.position.y > maxY)
                     {

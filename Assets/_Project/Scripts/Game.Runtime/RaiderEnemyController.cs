@@ -538,9 +538,12 @@ namespace ZSE.Game.Runtime
             Vector3 selfForward = transform.forward;
             BuildHostileTargetCandidates(selfPos);
 
-            double simClock = _playerCombat.CombatState != null
+            double combatClock = _playerCombat != null && _playerCombat.CombatState != null
                 ? _playerCombat.CombatState.ElapsedTimeSeconds
-                : _coordinator.CurrentRaidElapsedSeconds;
+                : 0.0;
+            double simClock = _coordinator != null
+                ? System.Math.Max(_coordinator.CurrentRaidElapsedSeconds, combatClock)
+                : combatClock;
 
             RaiderTickDecision decision = _state.Tick(
                 stepDt,
@@ -608,7 +611,7 @@ namespace ZSE.Game.Runtime
             CombatHitZone hitZone)
         {
             Vector3 horizDir = NormalizeHorizontalDirection(attackDirection, -transform.forward);
-            Vector3 attackerWorldPos = transform.position - (horizDir * 2.0f);
+            Vector3 attackerWorldPos = transform.position - (horizDir * 18.0f);
             LastHitWasMitigatedByArmor = false;
             return ApplyHostDamageInternal(
                 damage,
@@ -630,7 +633,8 @@ namespace ZSE.Game.Runtime
             string weaponId,
             bool isMelee,
             out bool wasMitigatedByArmor,
-            float armorPenetrationBonus = 0f)
+            float armorPenetrationBonus = 0f,
+            Vector3? explicitAttackerWorldPos = null)
         {
             ArmorMitigationResult mitigation = EvaluateArmorMitigation(damage, hitZone, weaponId, isMelee, armorPenetrationBonus);
             wasMitigatedByArmor = mitigation.WasMitigatedByArmor;
@@ -640,7 +644,9 @@ namespace ZSE.Game.Runtime
                 ? knockbackImpulseMeters * ArmorMitigatedKnockbackMultiplier
                 : knockbackImpulseMeters;
             Vector3 horizDir = NormalizeHorizontalDirection(attackDirection, -transform.forward);
-            Vector3 attackerWorldPos = transform.position - (horizDir * 2.0f);
+            Vector3 attackerWorldPos = explicitAttackerWorldPos.HasValue
+                ? explicitAttackerWorldPos.Value
+                : transform.position - (horizDir * (isMelee ? 2.0f : 22.0f));
             return ApplyHostDamageInternal(
                 mitigation.FinalDamage,
                 hitPoint,
@@ -800,15 +806,15 @@ namespace ZSE.Game.Runtime
             {
                 _agent.enabled = false;
                 _agent.baseOffset = 0f;
-                // Issue #129 / #207 / #211: Validate NavMesh with exact agentTypeID + areaMask filter BEFORE enabling NavMeshAgent.
+                // Issue #129 / #207 / #211 / R2-03: Validate NavMesh with bounded vertical delta + excluded structure filter BEFORE enabling NavMeshAgent.
                 if (EnemySpawnClearance.TryBindNavAgentToNavMesh(
                         _agent,
                         _spawnPosition,
                         NavMeshRebindRadiusMeters,
-                        maxVerticalDeltaMeters: -1f,
+                        maxVerticalDeltaMeters: 1.8f,
                         transform,
                         _clearanceRayBuffer,
-                        checkExcludedStructure: false,
+                        checkExcludedStructure: true,
                         out Vector3 targetSpawnPos))
                 {
                     _agent.Warp(targetSpawnPos);
@@ -1069,6 +1075,17 @@ namespace ZSE.Game.Runtime
             if (_coordinator != null)
             {
                 IReadOnlyList<ZombieEnemyController> zombies = _coordinator.ActiveZombies;
+                bool raiderIsNight = _coordinator.Atmosphere != null && _coordinator.Atmosphere.IsNight;
+                AtmosphereConfig atmCfg = _coordinator.Atmosphere != null ? _coordinator.Atmosphere.Config : AtmosphereConfig.Default();
+                // MS2-05: Evaluate Raider->Zombie night sight using the Raider's own flashlight state,
+                // never the Host player's flashlight or stealth skill multiplier.
+                float zombieSightMul = AtmosphereAndFlashlightState.ComputeEnemySightRangeMultiplier(
+                    atmCfg,
+                    raiderIsNight,
+                    IsFlashlightLit,
+                    nightEnemySightMultiplier: 1.0f);
+                float zombieMaxSight = (_state.Config.SightRangeMeters * zombieSightMul) + 4f;
+                float zombieMaxSightSq = zombieMaxSight * zombieMaxSight;
                 for (int i = 0; i < zombies.Count; i++)
                 {
                     ZombieEnemyController z = zombies[i];
@@ -1080,12 +1097,12 @@ namespace ZSE.Game.Runtime
                     Vector3 zPos = z.WorldPosition;
                     Vector3 dz = zPos - selfPos;
                     dz.y = 0f;
-                    if (dz.sqrMagnitude > maxSightSq)
+                    if (dz.sqrMagnitude > zombieMaxSightSq)
                     {
                         continue;
                     }
 
-                    bool hasLos = !_isEnclosedInObstacle && CheckLineOfSight(selfPos, zPos, z.transform);
+                    bool hasLos = !_isEnclosedInObstacle && CheckLineOfSight(selfPos, zPos, z.transform, zombieSightMul);
                     _candidateZombiesBuffer.Add(z);
                     _candidatesBuffer.Add(new AiTargetCandidate(
                         z.EnemyId,
@@ -1093,7 +1110,8 @@ namespace ZSE.Game.Runtime
                         new SimVector3(zPos.x, zPos.y, zPos.z),
                         true,
                         hasLos,
-                        1.0f));
+                        1.0f,
+                        zombieSightMul));
                 }
             }
         }
@@ -1169,7 +1187,7 @@ namespace ZSE.Game.Runtime
                                     notifyNetwork: true,
                                     weaponId: activeWeaponId);
                             }
-                            else
+                            else if (!TryApplyInterveningRangedHit(origin, spreadDir, rayHit, decision.AttackDamage, decision.BleedChanceOnPlayerHit, activeWeaponId))
                             {
                                 CombatSurfaceType envSurf = CombatSurfaceClassifier.Classify(rayHit.collider, rayHit.point);
                                 PlayRaiderAttackVfxAndAudio(
@@ -1279,7 +1297,7 @@ namespace ZSE.Game.Runtime
                                     notifyNetwork: true,
                                     weaponId: activeWeaponId);
                             }
-                            else
+                            else if (!TryApplyInterveningRangedHit(origin, spreadDir, rayHit, decision.AttackDamage, decision.BleedChanceOnPlayerHit, activeWeaponId))
                             {
                                 CombatSurfaceType envSurf = CombatSurfaceClassifier.Classify(rayHit.collider, rayHit.point);
                                 PlayRaiderAttackVfxAndAudio(
@@ -1956,6 +1974,15 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
+                // R3-06: Fellow raiders/zombies must not block line-of-sight unless they are the intended target.
+                bool isIntendedTarget = targetTransform != null && (ht == targetTransform || ht.IsChildOf(targetTransform));
+                if (!isIntendedTarget &&
+                    (h.collider.GetComponentInParent<RaiderEnemyController>() != null ||
+                     h.collider.GetComponentInParent<ZombieEnemyController>() != null))
+                {
+                    continue;
+                }
+
                 if (h.distance < nearestDist)
                 {
                     nearestDist = h.distance;
@@ -1977,6 +2004,72 @@ namespace ZSE.Game.Runtime
 
             blockingHit = nearest;
             hasBlockingHit = true;
+            return false;
+        }
+
+        private bool TryApplyInterveningRangedHit(
+            Vector3 origin,
+            Vector3 spreadDir,
+            RaycastHit rayHit,
+            int damage,
+            float bleedChance,
+            string activeWeaponId)
+        {
+            if (rayHit.collider == null || rayHit.transform == null)
+            {
+                return false;
+            }
+
+            // R3-11: Check if an intervening squad member stepped into the line of fire.
+            for (int i = 0; i < _squadTargetsBuffer.Count; i++)
+            {
+                RaidGameCoordinator.SquadCombatTarget sq = _squadTargetsBuffer[i];
+                if (sq.Transform != null && (rayHit.transform == sq.Transform || rayHit.transform.IsChildOf(sq.Transform)))
+                {
+                    _coordinator?.NotifySquadMemberAttackedByRaider(
+                        sq.ClientId,
+                        damage,
+                        bleedChance,
+                        _state.Style,
+                        transform.position);
+                    PlayRaiderAttackVfxAndAudio(
+                        origin,
+                        spreadDir,
+                        rayHit.point,
+                        rayHit.normal.sqrMagnitude > 0.0001f ? rayHit.normal : -spreadDir,
+                        CombatSurfaceType.Flesh,
+                        CombatHitZone.Body,
+                        isRanged: true,
+                        isKill: false,
+                        notifyNetwork: true,
+                        weaponId: activeWeaponId);
+                    return true;
+                }
+            }
+
+            ZombieEnemyController interveningZombie = rayHit.collider.GetComponentInParent<ZombieEnemyController>();
+            if (interveningZombie != null && interveningZombie.IsAlive)
+            {
+                bool zKilled = interveningZombie.ApplyHostDamage(
+                    damage,
+                    rayHit.point,
+                    spreadDir,
+                    0.36f,
+                    CombatHitZone.Body);
+                PlayRaiderAttackVfxAndAudio(
+                    origin,
+                    spreadDir,
+                    rayHit.point,
+                    rayHit.normal.sqrMagnitude > 0.0001f ? rayHit.normal : -spreadDir,
+                    CombatSurfaceType.Flesh,
+                    CombatHitZone.Body,
+                    isRanged: true,
+                    isKill: zKilled,
+                    notifyNetwork: true,
+                    weaponId: activeWeaponId);
+                return true;
+            }
+
             return false;
         }
 
@@ -2339,6 +2432,10 @@ namespace ZSE.Game.Runtime
                 settleElapsed,
                 DeadCorpseFallDuration,
                 _corpseGroundHitsBuffer);
+            if (!HasActiveAnimator || settleElapsed >= DeadCorpseFallDuration + 0.15f)
+            {
+                _isDeadCorpseSettling = false;
+            }
         }
 
         private void UpdateProceduralMotion(float dt, RaiderTickDecision decision)

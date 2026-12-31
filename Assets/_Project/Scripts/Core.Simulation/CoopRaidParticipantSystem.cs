@@ -1994,6 +1994,7 @@ namespace ZSE.Core.Simulation
             CancelReviveForRescuer(clientId);
             ClearParticipantReloadState(p);
             ClearParticipantItemUseState(p);
+            p.ExtractionState?.CancelExtraction();
 
             if (IsSoloSession)
             {
@@ -2111,6 +2112,26 @@ namespace ZSE.Core.Simulation
             }
 
             return cancelled;
+        }
+
+        /// <summary>
+        /// MS3-02: Stamps server heartbeat on host-local revive holds so CancelStaleRevives
+        /// cleanly recovers if host opens a modal or loses focus mid-revive.
+        /// </summary>
+        public void StampReviveHeartbeat(ulong rescuerClientId, ulong targetClientId, float serverNowSeconds)
+        {
+            if (!SimMath.IsFinite(serverNowSeconds) || serverNowSeconds <= 0f)
+            {
+                return;
+            }
+
+            CoopRaidParticipantState target = GetParticipant(targetClientId);
+            if (target != null &&
+                target.LifeState == PlayerLifeState.Downed &&
+                target.ActiveReviverClientId == rescuerClientId)
+            {
+                target.LastReviveAdvanceServerTime = Math.Max(0.0001f, serverNowSeconds);
+            }
         }
 
         public CoopReviveStepResult TryStartOrHoldRevive(
@@ -2923,6 +2944,65 @@ namespace ZSE.Core.Simulation
                 }
             }
 
+            return true;
+        }
+
+        /// <summary>
+        /// Mirrors an authoritative replicated life state on a client-side spectator mirror without going through
+        /// damage/revive distance or rescuer-alive rules (which fail when the local observer is Dead/Extracted).
+        /// </summary>
+        public bool ApplyReplicatedLifeState(ulong clientId, PlayerLifeState lifeState, bool isInfected = false)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null)
+            {
+                return false;
+            }
+
+            if (lifeState == PlayerLifeState.Alive)
+            {
+                p.LifeState = PlayerLifeState.Alive;
+                if (p.Health <= 0.001f)
+                {
+                    p.Health = Math.Min(p.MaxHealth, Config.ReviveRestoredHealth);
+                }
+                p.BleedoutRemainingSeconds = 0f;
+                p.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
+                p.ReviveProgress01 = 0f;
+                p.Outcome = CoopPlayerRaidOutcome.InRaid;
+                return true;
+            }
+
+            if (lifeState == PlayerLifeState.Downed)
+            {
+                p.LifeState = PlayerLifeState.Downed;
+                p.Health = 0f;
+                if (p.BleedoutRemainingSeconds <= 0f)
+                {
+                    p.BleedoutRemainingSeconds = Config.BleedoutDurationSeconds;
+                }
+                p.ExtractionState?.CancelExtraction();
+                p.Outcome = CoopPlayerRaidOutcome.InRaid;
+                return true;
+            }
+
+            if (lifeState == PlayerLifeState.Extracted)
+            {
+                p.LifeState = PlayerLifeState.Extracted;
+                p.BleedoutRemainingSeconds = 0f;
+                p.ExtractionState?.CancelExtraction();
+                p.Outcome = isInfected ? CoopPlayerRaidOutcome.ExtractedInfected : CoopPlayerRaidOutcome.Extracted;
+                return true;
+            }
+
+            p.LifeState = PlayerLifeState.Dead;
+            p.Health = 0f;
+            p.BleedoutRemainingSeconds = 0f;
+            p.ExtractionState?.CancelExtraction();
+            if (p.Outcome == CoopPlayerRaidOutcome.InRaid || p.Outcome == CoopPlayerRaidOutcome.InLobby)
+            {
+                p.Outcome = CoopPlayerRaidOutcome.Died;
+            }
             return true;
         }
 

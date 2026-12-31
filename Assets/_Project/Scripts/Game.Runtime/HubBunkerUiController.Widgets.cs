@@ -498,11 +498,37 @@ namespace ZSE.Game.Runtime
             PositionItemTooltip(pointerPanelPos);
         }
 
+        private Vector2 _lastTooltipPointerPos;
+        private bool _tooltipGeometryHooked;
+
+        private void HandleTooltipGeometryChanged(GeometryChangedEvent evt)
+        {
+            if (_itemTooltip == null || _itemTooltip.ClassListContains("hidden"))
+            {
+                return;
+            }
+
+            if (Mathf.Abs(evt.newRect.width - evt.oldRect.width) <= 0.5f &&
+                Mathf.Abs(evt.newRect.height - evt.oldRect.height) <= 0.5f)
+            {
+                return;
+            }
+
+            PositionItemTooltip(_lastTooltipPointerPos);
+        }
+
         private void PositionItemTooltip(Vector2 pointerPanelPos)
         {
+            _lastTooltipPointerPos = pointerPanelPos;
             if (_itemTooltip == null || Root == null)
             {
                 return;
+            }
+
+            if (!_tooltipGeometryHooked)
+            {
+                _itemTooltip.RegisterCallback<GeometryChangedEvent>(HandleTooltipGeometryChanged);
+                _tooltipGeometryHooked = true;
             }
 
             Rect rootRect = Root.worldBound;

@@ -44,6 +44,7 @@ namespace ZSE.Game.Runtime
         /// (spectator card buttons). Such clicks are handled by the UI button itself and must not ALSO cycle.
         /// </summary>
         public Func<Vector2, bool> PointerOverInteractiveUiProbe { get; set; }
+        public Func<bool> IsExternalModalOpenProbe { get; set; }
 
         /// <summary>Issue #39: Last resolved cycle direction from raw input (-1/0/+1), exposed for diagnostics/tests.</summary>
         public int LastResolvedCycleDirection { get; private set; }
@@ -124,14 +125,16 @@ namespace ZSE.Game.Runtime
                                  PointerOverInteractiveUiProbe != null &&
                                  PointerOverInteractiveUiProbe(mouse.position.ReadValue());
 
-            // Issue #39: One deterministic Core rule (keys always; clicks only outside HUD buttons; nothing behind modals).
+            // Issue #39 + R5-07: One deterministic Core rule (keys always; clicks only outside HUD buttons; nothing behind modals).
+            bool modalOpen = AlphaBugReportController.IsAnyModalOpenOrCapturing ||
+                             (IsExternalModalOpenProbe != null && IsExternalModalOpenProbe());
             int direction = ZSE.Core.Simulation.CoopSpectatorState.ResolveCycleInputDirection(
                 prevKey,
                 nextKey,
                 primaryClick,
                 secondaryClick,
                 pointerOverUi,
-                AlphaBugReportController.IsAnyModalOpenOrCapturing);
+                modalOpen);
             if (direction != 0)
             {
                 LastResolvedCycleDirection = direction;

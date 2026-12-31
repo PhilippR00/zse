@@ -230,9 +230,9 @@ namespace ZSE.Game.Runtime
 
         private const float LootWallClearanceHeightOffset = 0.35f;
         private const float LootWallClearanceRadiusMeters = 0.32f;
-        private static readonly float[] LootNudgeRadii = { 0.45f, 0.75f };
-        private static readonly float[] LootNudgeDirX = { 1f, 0.70710678f, 0f, -0.70710678f, -1f, -0.70710678f, 0f, 0.70710678f };
-        private static readonly float[] LootNudgeDirZ = { 0f, 0.70710678f, 1f, 0.70710678f, 0f, -0.70710678f, -1f, -0.70710678f };
+        private readonly float[] _lootNudgeRadii = { 0.45f, 0.75f };
+        private readonly float[] _lootNudgeDirX = { 1f, 0.70710678f, 0f, -0.70710678f, -1f, -0.70710678f, 0f, 0.70710678f };
+        private readonly float[] _lootNudgeDirZ = { 0f, 0.70710678f, 1f, 0.70710678f, 0f, -0.70710678f, -1f, -0.70710678f };
         private const float StreamEvalIntervalSeconds = 0.5f;
         private const float RaiderLightBudgetIntervalSeconds = 0.25f;
         private const float WanderingHordeTickIntervalSeconds = 0.25f;
@@ -626,6 +626,17 @@ namespace ZSE.Game.Runtime
                 UpdateRaiderSpotLightBudget(coordinator);
             }
 
+            if (_livingWorldConfig != null && _livingWorldConfig.Enabled)
+            {
+                _hordeTickAccumulator += deltaTime;
+                if (_hordeTickAccumulator >= WanderingHordeTickIntervalSeconds)
+                {
+                    float stepDt = _hordeTickAccumulator;
+                    _hordeTickAccumulator = 0f;
+                    TickWanderingHordes(stepDt, coordinator);
+                }
+            }
+
             _streamEvalCooldown -= deltaTime;
             if (_streamEvalCooldown <= 0f)
             {
@@ -639,14 +650,6 @@ namespace ZSE.Game.Runtime
 
             if (_livingWorldConfig != null && _livingWorldConfig.Enabled)
             {
-                _hordeTickAccumulator += deltaTime;
-                if (_hordeTickAccumulator >= WanderingHordeTickIntervalSeconds)
-                {
-                    float stepDt = _hordeTickAccumulator;
-                    _hordeTickAccumulator = 0f;
-                    TickWanderingHordes(stepDt, coordinator);
-                }
-
                 _hordeRallySyncCooldown -= deltaTime;
                 if (_hordeRallySyncCooldown <= 0f)
                 {
@@ -1386,7 +1389,7 @@ namespace ZSE.Game.Runtime
                    col.GetComponentInParent<ThirdPersonCapsuleController>() != null;
         }
 
-        private static bool IsValidOutdoorGroundCollider(Collider col)
+        public static bool IsValidOutdoorGroundCollider(Collider col)
         {
             if (col == null)
             {
@@ -1410,8 +1413,15 @@ namespace ZSE.Game.Runtime
                    hn.StartsWith("Plazas_Cobble", StringComparison.Ordinal) ||
                    hn.StartsWith("Driveways_Pavers", StringComparison.Ordinal) ||
                    hn.StartsWith("Walkways_Pavers", StringComparison.Ordinal) ||
+                   hn.StartsWith("Alleys_", StringComparison.Ordinal) ||
+                   hn.StartsWith("Railyard_BallastBed", StringComparison.Ordinal) ||
+                   hn.StartsWith("BridgeDeck_", StringComparison.Ordinal) ||
+                   hn.StartsWith("BridgeRamp_", StringComparison.Ordinal) ||
+                   hn.StartsWith("HelipadDeck_", StringComparison.Ordinal) ||
+                   hn.StartsWith("HelipadRamp_", StringComparison.Ordinal) ||
                    hn.IndexOf("Sidewalk", StringComparison.OrdinalIgnoreCase) >= 0 ||
                    hn.IndexOf("Roads_Asphalt", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   hn.IndexOf("Roads_Cobble", StringComparison.OrdinalIgnoreCase) >= 0 ||
                    hn.Equals("Ground", StringComparison.OrdinalIgnoreCase) ||
                    hn.StartsWith("Ground_", StringComparison.OrdinalIgnoreCase) ||
                    hn.EndsWith("_Ground", StringComparison.OrdinalIgnoreCase);
@@ -1466,13 +1476,13 @@ namespace ZSE.Game.Runtime
             }
 
             // Deterministic 2-ring x 8-direction horizontal nudge (0.45 m / 0.75 m) with 0 GC allocations.
-            for (int r = 0; r < LootNudgeRadii.Length; r++)
+            for (int r = 0; r < _lootNudgeRadii.Length; r++)
             {
-                float radius = LootNudgeRadii[r];
+                float radius = _lootNudgeRadii[r];
                 for (int d = 0; d < 8; d++)
                 {
-                    float cx = groundedPos.x + LootNudgeDirX[d] * radius;
-                    float cz = groundedPos.z + LootNudgeDirZ[d] * radius;
+                    float cx = groundedPos.x + _lootNudgeDirX[d] * radius;
+                    float cz = groundedPos.z + _lootNudgeDirZ[d] * radius;
                     Vector3 candGround;
                     Collider candSupport = null;
 
@@ -1619,6 +1629,8 @@ namespace ZSE.Game.Runtime
                 goName.StartsWith("IntWall_", StringComparison.Ordinal) ||
                 goName.StartsWith("CombinedShell_ExtWall_", StringComparison.Ordinal) ||
                 goName.StartsWith("CombinedShell_IntWall_", StringComparison.Ordinal) ||
+                goName.StartsWith("V6_ExtWall", StringComparison.OrdinalIgnoreCase) ||
+                goName.StartsWith("V6_IntWall", StringComparison.OrdinalIgnoreCase) ||
                 goName.StartsWith("Corner_", StringComparison.Ordinal))
             {
                 return true;
@@ -1633,6 +1645,8 @@ namespace ZSE.Game.Runtime
             string pn = parent.name;
             return pn.StartsWith("ExtWall_", StringComparison.Ordinal) ||
                    pn.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                   pn.StartsWith("V6_ExtWall", StringComparison.OrdinalIgnoreCase) ||
+                   pn.StartsWith("V6_IntWall", StringComparison.OrdinalIgnoreCase) ||
                    pn.StartsWith("Corner_", StringComparison.Ordinal);
         }
 
@@ -1644,7 +1658,8 @@ namespace ZSE.Game.Runtime
             }
 
             string goName = col.gameObject.name;
-            if (goName.StartsWith("CombinedShell_Floor_", StringComparison.Ordinal))
+            if (goName.StartsWith("CombinedShell_Floor_", StringComparison.Ordinal) ||
+                goName.StartsWith("V6_Floor", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
@@ -1695,6 +1710,11 @@ namespace ZSE.Game.Runtime
             return string.IsNullOrEmpty(name) ||
                    name.StartsWith("ExtWall_", StringComparison.Ordinal) ||
                    name.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                   name.StartsWith("V6_ExtWall", StringComparison.OrdinalIgnoreCase) ||
+                   name.StartsWith("V6_IntWall", StringComparison.OrdinalIgnoreCase) ||
+                   name.StartsWith("V6_Ceiling", StringComparison.OrdinalIgnoreCase) ||
+                   name.StartsWith("V6_Roof", StringComparison.OrdinalIgnoreCase) ||
+                   name.StartsWith("PoiDoor_", StringComparison.OrdinalIgnoreCase) ||
                    name.StartsWith("Corner_", StringComparison.Ordinal) ||
                    name.StartsWith("Ceiling_", StringComparison.Ordinal) ||
                    name.StartsWith("Roof", StringComparison.Ordinal) ||
@@ -1741,7 +1761,22 @@ namespace ZSE.Game.Runtime
                         continue;
                     }
 
+                    // MS2-03: Exclude elevated skybridges/overpasses (e.g. Map04 Klinik Skybridge spanning r_klinik_innenweg)
+                    // from ground-level POI footprint OBBs so outdoor zombies/loot under the bridge are never blocked.
+                    string colName = col.gameObject.name;
+                    string parentName = col.transform.parent != null ? col.transform.parent.name : string.Empty;
+                    if (colName.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        parentName.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        continue;
+                    }
+
                     Bounds b = col.bounds;
+                    if (b.min.y > zone.transform.position.y + 2.6f)
+                    {
+                        continue;
+                    }
+
                     for (int corner = 0; corner < 8; corner++)
                     {
                         Vector3 wc = new Vector3(
@@ -2075,9 +2110,27 @@ namespace ZSE.Game.Runtime
                               + activeTerrain.transform.position.y;
                 }
                 Vector3 rawPos = new Vector3(member.SpawnPosition.X, groundY + 0.5f, member.SpawnPosition.Z);
-                if (activeTerrain == null && Physics.Raycast(rawPos + Vector3.up * 20f, Vector3.down, out RaycastHit groundHit, 60f))
+                if (activeTerrain == null)
                 {
-                    rawPos = groundHit.point;
+                    int hitCount = Physics.RaycastNonAlloc(
+                        rawPos + Vector3.up * 20f,
+                        Vector3.down,
+                        _clearanceRayHits,
+                        60f,
+                        Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore);
+                    float nearestDist = float.MaxValue;
+                    for (int h = 0; h < hitCount; h++)
+                    {
+                        RaycastHit cand = _clearanceRayHits[h];
+                        if (cand.collider == null || cand.collider.isTrigger) continue;
+                        if (cand.distance < nearestDist)
+                        {
+                            nearestDist = cand.distance;
+                            rawPos = cand.point;
+                            groundY = cand.point.y;
+                        }
+                    }
                 }
 
                 if (!NavMesh.SamplePosition(rawPos, out NavMeshHit navHit, 12f, NavMesh.AllAreas))
@@ -2841,12 +2894,12 @@ namespace ZSE.Game.Runtime
             float actSq = ExfilActivateRadiusMeters * ExfilActivateRadiusMeters;
             float deactSq = ExfilDeactivateRadiusMeters * ExfilDeactivateRadiusMeters;
 
-            // Pass 1: dematerialize distant exfil guard belts first so their slots under HardActiveZombieCap
-            // are immediately available before materializing newly approached exfil zones.
+            // Pass 1: dematerialize distant exfil guard belts (including partially materialized belts) first so their
+            // slots under HardActiveZombieCap are immediately available before materializing newly approached exfil zones.
             for (int i = 0; i < _exfilGroups.Count; i++)
             {
                 ExfilGuardGroupState group = _exfilGroups[i];
-                if (group.IsMaterialized && ComputeNearestSquadDistanceSqXZ(group.Center) > deactSq)
+                if ((group.IsMaterialized || group.ActiveZombies.Count > 0) && ComputeNearestSquadDistanceSqXZ(group.Center) > deactSq)
                 {
                     DematerializeExfilGroup(group, coordinator);
                 }
@@ -2903,9 +2956,19 @@ namespace ZSE.Game.Runtime
                 activeCount = CountTotalLivingActiveZombies(coordinator);
             }
 
+            // MS2-01: Guarantee a minimum exfil guard presence even if uncapped building zones + Issue #211
+            // despawn-protected roamers pushed activeCount to HardActiveZombieCap, while respecting Issue #211.
+            int guaranteedMinGuards = Math.Min(group.PlannedSpecs.Count, group.IsLoud ? 6 : 4);
+            int spawnedThisPass = 0;
             for (int slot = 0; slot < group.PlannedSpecs.Count; slot++)
             {
-                if (!group.AliveFlags[slot] || HasActiveExfilZombieForSlot(group, slot) || activeCount >= _livingWorldConfig.HardActiveZombieCap)
+                if (!group.AliveFlags[slot] || HasActiveExfilZombieForSlot(group, slot))
+                {
+                    continue;
+                }
+
+                bool belowGuaranteedFloor = group.ActiveZombies.Count < guaranteedMinGuards;
+                if (!belowGuaranteedFloor && activeCount >= _livingWorldConfig.HardActiveZombieCap)
                 {
                     continue;
                 }
@@ -2940,9 +3003,20 @@ namespace ZSE.Game.Runtime
                 group.ActiveSlots.Add(slot);
                 _activeExfilGuardZombies.Add(ctrl);
                 activeCount++;
+                spawnedThisPass++;
             }
 
-            group.IsMaterialized = group.ActiveZombies.Count > 0 || alivePlannedCount == 0;
+            // MS2-01: Only consider the exfil belt fully materialized once all alive planned slots are active
+            // (or none remain), so cap-deferred slots backfill on subsequent ticks once cap headroom returns.
+            int remainingUnspawnedAlive = 0;
+            for (int slot = 0; slot < group.AliveFlags.Length; slot++)
+            {
+                if (group.AliveFlags[slot] && !HasActiveExfilZombieForSlot(group, slot))
+                {
+                    remainingUnspawnedAlive++;
+                }
+            }
+            group.IsMaterialized = remainingUnspawnedAlive == 0 || (spawnedThisPass == 0 && group.ActiveZombies.Count > 0 && activeCount < _livingWorldConfig.HardActiveZombieCap);
         }
 
         private void DematerializeExfilGroup(ExfilGuardGroupState group, RaidGameCoordinator coordinator)

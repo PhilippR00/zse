@@ -113,6 +113,7 @@ namespace ZSE.Game.Runtime
         private bool _isSprintingForBob;
         private bool _hasPendingClientWeaponSwitch;
         private ActiveWeaponSlot _pendingClientWeaponSlot;
+        private byte _pendingClientSlotIndex = 2;
         private float _pendingClientWeaponSwitchDeadline;
         private bool _hasPendingClientFireMode;
         private WeaponFireMode _pendingClientFireMode;
@@ -290,6 +291,7 @@ namespace ZSE.Game.Runtime
                 _isAdsActive = false;
                 _adsToggleActive = false;
                 _clientBurstShotsRemaining = 0;
+                _combatState?.CancelActiveReload();
             }
         }
 
@@ -583,10 +585,6 @@ namespace ZSE.Game.Runtime
             UpdateAimDownSights(dt);
             StepWeaponSwayAndBreath(dt);
             UpdateWeaponAnimation(dt);
-            if (_fpArmsController != null && _fpArmsController.IsArmsVisible)
-            {
-                _fpArmsController.SolveArmsNow(_adsBlend01);
-            }
         }
 
         private void LateUpdate()
@@ -903,6 +901,7 @@ namespace ZSE.Game.Runtime
                     netAuth.RequestClientWeaponSwitchServerRpc(rpcSlot);
                     _hasPendingClientWeaponSwitch = true;
                     _pendingClientWeaponSlot = _combatState.ActiveSlot;
+                    _pendingClientSlotIndex = rpcSlot;
                     _pendingClientWeaponSwitchDeadline = Time.unscaledTime + 0.45f;
                     _clientBurstShotsRemaining = 0;
                     _clientAutoFireCooldown = 0f;
@@ -1146,6 +1145,22 @@ namespace ZSE.Game.Runtime
             return _pendingClientWeaponSlot;
         }
 
+        public byte ResolveEffectiveReplicatedSlotIndex(byte hostReplicatedSlotIndex)
+        {
+            if (!_hasPendingClientWeaponSwitch)
+            {
+                return hostReplicatedSlotIndex;
+            }
+
+            if (hostReplicatedSlotIndex == _pendingClientSlotIndex || Time.unscaledTime >= _pendingClientWeaponSwitchDeadline)
+            {
+                _hasPendingClientWeaponSwitch = false;
+                return hostReplicatedSlotIndex;
+            }
+
+            return _pendingClientSlotIndex;
+        }
+
         public WeaponFireMode ResolveEffectiveReplicatedFireMode(WeaponFireMode hostMode)
         {
             if (!_hasPendingClientFireMode)
@@ -1165,6 +1180,10 @@ namespace ZSE.Game.Runtime
         public bool RequestCycleFireMode()
         {
             EnsureInitialized();
+            if (ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive) || !_weaponMotionState.CanFireOrAds)
+            {
+                return false;
+            }
             if (!IsAuthority)
             {
                 if (!_combatState.CanToggleFireMode)
@@ -1310,6 +1329,7 @@ namespace ZSE.Game.Runtime
                         // BUG-062: Protect optimistic client switch against stale 1-frame snapshot snap-back
                         _hasPendingClientWeaponSwitch = true;
                         _pendingClientWeaponSlot = slot;
+                        _pendingClientSlotIndex = slotIdx;
                         _pendingClientWeaponSwitchDeadline = Time.unscaledTime + 0.45f;
                         _clientBurstShotsRemaining = 0;
                         _clientAutoFireCooldown = 0f;
@@ -1392,6 +1412,16 @@ namespace ZSE.Game.Runtime
 
             if (!IsAuthority)
             {
+                // MS3-09: Only send reload RPC and drop ADS/burst when the active firearm can actually reload.
+                if (_combatState.IsDead ||
+                    _combatState.ActiveSlot != ActiveWeaponSlot.Firearm ||
+                    _combatState.IsReloading ||
+                    _combatState.AmmoInReserve <= 0 ||
+                    _combatState.AmmoInMagazine >= _combatState.ActiveFirearmMagazineCapacity)
+                {
+                    return false;
+                }
+
                 RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
                 if (netAuth != null && netAuth.IsSpawned)
                 {
@@ -2028,6 +2058,26 @@ namespace ZSE.Game.Runtime
             _combatState.SyncAmmoFromBackpackCount(backpackTotal);
         }
 
+        public void ReconcileAllSlotsAmmoWithBackpack(ActiveRaidLoadout loadout, string filterAmmoItemId = null)
+        {
+            if (loadout == null || _combatState == null)
+            {
+                return;
+            }
+
+            _combatState.ReconcileAllSlotsAmmoWithBackpack(loadout, filterAmmoItemId);
+        }
+
+        public void CancelActiveReload()
+        {
+            _combatState?.CancelActiveReload();
+        }
+
+        public void SyncElapsedClock(double raidElapsedSeconds)
+        {
+            _combatState?.SyncElapsedClock(raidElapsedSeconds);
+        }
+
         public GameObject GetMountedAttachmentObject(WeaponAttachmentFlags singleFlag)
         {
             return _mountedModsByFlag.TryGetValue(singleFlag, out GameObject go) ? go : null;
@@ -2232,11 +2282,11 @@ namespace ZSE.Game.Runtime
                             bool pelletKilled;
                             if (target is ZombieEnemyController zombieTarget)
                             {
-                                pelletKilled = zombieTarget.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone, stats.WeaponId, isMelee: false, out mitigatedByArmor, stats.ArmorPenetrationBonus);
+                                pelletKilled = zombieTarget.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone, stats.WeaponId, isMelee: false, out mitigatedByArmor, stats.ArmorPenetrationBonus, origin);
                             }
                             else if (target is RaiderEnemyController raiderTarget)
                             {
-                                pelletKilled = raiderTarget.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone, stats.WeaponId, isMelee: false, out mitigatedByArmor, stats.ArmorPenetrationBonus);
+                                pelletKilled = raiderTarget.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone, stats.WeaponId, isMelee: false, out mitigatedByArmor, stats.ArmorPenetrationBonus, origin);
                             }
                             else
                             {
@@ -2549,10 +2599,13 @@ namespace ZSE.Game.Runtime
                 _meleeCandidatesScratch[j + 1] = key;
             }
 
-            WeaponStatsSnapshot meleeStats = ActiveMeleeStats;
+            bool isUnarmed = result.WeaponSlot == ActiveWeaponSlot.Unarmed;
+            WeaponStatsSnapshot meleeStats = isUnarmed
+                ? PlayerCombatState.BuildUnarmedStatsSnapshot(_combatState != null ? _combatState.ProgressionModifiers : PlayerProgressionModifiers.Identity)
+                : ActiveMeleeStats;
             string meleeId = meleeStats.WeaponId;
             CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(meleeId);
-            bool isBlade = profile.MeleeCategory == MeleeWeaponCategory.Blade;
+            bool isBlade = !isUnarmed && profile.MeleeCategory == MeleeWeaponCategory.Blade;
             ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
             ZseProceduralAudio audio = ResolveAudio();
             bool isCrouching = IsCrouchingForCombat;
@@ -3281,6 +3334,13 @@ namespace ZSE.Game.Runtime
             return !string.IsNullOrEmpty(path) ? Resources.Load<GameObject>(path) : null;
         }
 
+        private bool IsAnyUiModalBlockingCombat()
+        {
+            return (_cachedInventoryOverlay != null && _cachedInventoryOverlay.IsOpen) ||
+                   (_cachedPlayerController != null && _cachedPlayerController.IsInventoryOverlayOpen) ||
+                   AlphaBugReportController.IsAnyModalOpenOrCapturing;
+        }
+
         private void UpdateAimDownSights(float dt)
         {
             EnsureCameraAndUiReferences();
@@ -3292,7 +3352,7 @@ namespace ZSE.Game.Runtime
                           !_combatState.IsReloading &&
                           !ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive) &&
                           _weaponMotionState.CanFireOrAds &&
-                          (_cachedInventoryOverlay == null || !_cachedInventoryOverlay.IsOpen);
+                          !IsAnyUiModalBlockingCombat();
 
             bool wantsAds = false;
             if (canAds)
@@ -3430,7 +3490,7 @@ namespace ZSE.Game.Runtime
                                    _combatState.ActiveSlot == ActiveWeaponSlot.Firearm;
 
             bool wantsHoldBreath = false;
-            if (_isAdsActive && isFirearmActive && !ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive))
+            if (_isAdsActive && isFirearmActive && !ItemUseMovementRules.AreCombatActionsBlocked(_isItemUseActive) && !IsAnyUiModalBlockingCombat())
             {
                 if (_breathHoldOverrideForTests.HasValue)
                 {

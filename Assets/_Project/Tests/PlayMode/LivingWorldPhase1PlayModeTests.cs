@@ -268,9 +268,10 @@ namespace ZSE.Tests.PlayMode
             Assert.That(largeMap.ActiveOutdoorRoamerCount, Is.GreaterThan(0),
                 "Expected outdoor roamer ring to spawn active roamers on Map01.");
 
-            // Move near the closest ExtractionZoneBehaviour to guarantee exfil guard streaming activates.
+            // Move near a deterministic ExtractionZoneBehaviour to guarantee exfil guard streaming activates.
             ExtractionZoneBehaviour[] exfils = Object.FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Exclude);
             Assert.That(exfils.Length, Is.GreaterThanOrEqualTo(1));
+            System.Array.Sort(exfils, (a, b) => string.CompareOrdinal(a.gameObject.name, b.gameObject.name));
             ExtractionZoneBehaviour targetExfil = exfils[0];
             TeleportPlayer(player, targetExfil.transform.position + Vector3.up * 0.5f);
             largeMap.TickHost(0.6f, player.transform.position, coordinator);

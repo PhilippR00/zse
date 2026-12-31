@@ -1009,6 +1009,11 @@ namespace ZSE.Core.Simulation
 
             int repLevel = profile != null ? trader.GetReputationLevel(profile) : 1;
             int unitPrice = trader.ComputeUnitSellPriceCredits(itemDef, repLevel);
+            if (unitPrice <= 0)
+            {
+                return 0;
+            }
+
             if (progressionModifiers != null)
             {
                 float mul = progressionModifiers.GetTraderSellPriceMultiplier(itemDef.Category);
@@ -1018,7 +1023,8 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            return unitPrice * quantity;
+            long total = (long)unitPrice * quantity;
+            return total > int.MaxValue ? int.MaxValue : (int)total;
         }
 
         public static TradeTransactionResult TrySellFromStash(
@@ -1070,23 +1076,29 @@ namespace ZSE.Core.Simulation
 
             int totalPayout = ComputeSellTotalCredits(profile, trader.TraderId, itemDef.Id, quantity, tCfg, iCfg, progressionModifiers);
 
-            if (!profile.TryRemoveFromStash(itemDef.Id, quantity, out WeaponAttachmentFlags soldBoundMods))
+            var soldPerUnitMods = new List<WeaponAttachmentFlags>();
+            if (!profile.TryRemoveFromStash(itemDef.Id, quantity, out _, soldPerUnitMods))
             {
                 return new TradeTransactionResult(false, false, TradeFailureReason.InsufficientItemQuantity,
                     trader.TraderId, itemDef.Id, 0, 0, repBefore, repBefore, "Konnte Gegenstand nicht aus Stash entfernen.");
             }
 
-            // Issue #1 & #18: Immediately clear sold weapon from Einsatz-Loadout and safely return any mounted mods to Stash.
+            // Issue #1 & #18 & R3-04/R4-06 & CR-03: Clear any equipped slot whose sold weapon instance left stash
+            // WITHOUT double-refunding, then deterministically return every mounted attachment from every sold weapon instance to Stash.
+            bool anySoldSlotCleared = profile.ClearDepletedEquippedSlotsWithoutRefundingMods(itemDef.Id);
             WeaponReconcileResult weaponReconcile = profile.ReconcileEquippedWeaponsWithStash(weaponCatalog);
             int extraReturnedMods = 0;
-            if (soldBoundMods != WeaponAttachmentFlags.None && !weaponReconcile.FirearmCleared)
+            if (soldPerUnitMods.Count > 0)
             {
                 WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
-                List<string> modIds = catalog.ExpandAttachmentItemIds(soldBoundMods);
-                for (int i = 0; i < modIds.Count; i++)
+                for (int u = 0; u < soldPerUnitMods.Count; u++)
                 {
-                    profile.AddToStash(modIds[i], 1);
-                    extraReturnedMods++;
+                    List<string> modIds = catalog.ExpandAttachmentItemIds(soldPerUnitMods[u]);
+                    for (int i = 0; i < modIds.Count; i++)
+                    {
+                        profile.AddToStash(modIds[i], 1);
+                        extraReturnedMods++;
+                    }
                 }
             }
             int totalReturnedMods = weaponReconcile.ReturnedModsCount + extraReturnedMods;
@@ -1111,7 +1123,7 @@ namespace ZSE.Core.Simulation
                     itemDef.DisplayName,
                     totalPayout);
 
-            if (weaponReconcile.AnyCleared)
+            if (anySoldSlotCleared || weaponReconcile.AnyCleared)
             {
                 msg += totalReturnedMods > 0
                     ? string.Format(

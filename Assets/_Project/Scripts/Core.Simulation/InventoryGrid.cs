@@ -1004,6 +1004,15 @@ namespace ZSE.Core.Simulation
 
         public int RemoveUpToByItemId(string itemId, int maxQuantity, out WeaponAttachmentFlags removedCombinedAttachments)
         {
+            return RemoveUpToByItemId(itemId, maxQuantity, out removedCombinedAttachments, removedPerUnitAttachments: null);
+        }
+
+        public int RemoveUpToByItemId(
+            string itemId,
+            int maxQuantity,
+            out WeaponAttachmentFlags removedCombinedAttachments,
+            List<WeaponAttachmentFlags> removedPerUnitAttachments)
+        {
             removedCombinedAttachments = WeaponAttachmentFlags.None;
             if (string.IsNullOrWhiteSpace(itemId) || maxQuantity <= 0)
             {
@@ -1045,6 +1054,13 @@ namespace ZSE.Core.Simulation
                 p.Quantity -= take;
                 remaining -= take;
                 removedCombinedAttachments |= p.Attachments;
+                if (removedPerUnitAttachments != null && p.Attachments != WeaponAttachmentFlags.None)
+                {
+                    for (int u = 0; u < take; u++)
+                    {
+                        removedPerUnitAttachments.Add(p.Attachments);
+                    }
+                }
                 if (p.Quantity <= 0)
                 {
                     _placements.RemoveAt(i);
@@ -1189,15 +1205,20 @@ namespace ZSE.Core.Simulation
                     return true;
                 }
 
-                if (!destination.TryPlaceNew(item.ItemId, item.Quantity, targetX.Value, targetY.Value, rot, config, out _, item.Attachments))
+                if (!destination.TryPlaceNew(item.ItemId, item.Quantity, targetX.Value, targetY.Value, rot, config, out GridItemPlacement placed, item.Attachments))
                 {
                     return false;
                 }
 
-                source._placements.Remove(item);
-                if (source.IsListMode)
+                int movedQty = placed != null ? placed.Quantity : item.Quantity;
+                item.Quantity -= movedQty;
+                if (item.Quantity <= 0)
                 {
-                    source.ReindexListPlacements();
+                    source._placements.Remove(item);
+                    if (source.IsListMode)
+                    {
+                        source.ReindexListPlacements();
+                    }
                 }
 
                 return true;
@@ -1327,9 +1348,16 @@ namespace ZSE.Core.Simulation
                         continue;
                     }
 
-                    if (!TryPlaceNew(entry.ItemId, entry.Quantity, entry.X, entry.Y, entry.IsRotated, effective, out _, entry.Attachments))
+                    GetItemDimensions(entry.ItemId, effective, out _, out _, out int maxStack);
+                    int firstChunk = Math.Min(maxStack, entry.Quantity);
+                    int remainder = entry.Quantity - firstChunk;
+                    if (!TryPlaceNew(entry.ItemId, firstChunk, entry.X, entry.Y, entry.IsRotated, effective, out _, entry.Attachments))
                     {
                         TryAutoAdd(entry.ItemId, entry.Quantity, effective, entry.Attachments);
+                    }
+                    else if (remainder > 0)
+                    {
+                        TryAutoAdd(entry.ItemId, remainder, effective, entry.Attachments);
                     }
                 }
 

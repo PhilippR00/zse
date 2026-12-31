@@ -53,6 +53,7 @@ namespace ZSE.Game.Runtime
         private int _lastReloadVersion = -1;
 
         private VisualElement _rootContainer;
+        private VisualElement _topLeftCol;
         private Label _fpsCounterLabel;
         private VisualElement _raidTimerCard;
         private Label _raidSectorLabel;
@@ -522,12 +523,16 @@ namespace ZSE.Game.Runtime
             if (_visible)
             {
                 Keyboard kb = Keyboard.current;
-                if (kb != null && kb.f1Key != null && kb.f1Key.wasPressedThisFrame)
+                bool hotkeysAllowed = kb != null &&
+                                      !_crosshairSuppressed &&
+                                      !AlphaBugReportController.IsAnyModalOpenOrCapturing &&
+                                      !IsTextInputFocused();
+                if (hotkeysAllowed && kb.f1Key != null && kb.f1Key.wasPressedThisFrame)
                 {
                     ToggleControlsHelp();
                 }
 
-                if (kb != null && kb.jKey != null && kb.jKey.wasPressedThisFrame && !_crosshairSuppressed && !IsTextInputFocused())
+                if (hotkeysAllowed && kb.jKey != null && kb.jKey.wasPressedThisFrame)
                 {
                     ToggleContractTracker();
                 }
@@ -900,13 +905,22 @@ namespace ZSE.Game.Runtime
         private void ApplyHudScale()
         {
             var scale = new StyleScale(new Scale(new Vector3(_hudScale, _hudScale, 1f)));
-            ApplyCornerScale(_raidTimerCard, scale, 0f, 0f);
-            ApplyCornerScale(_contractTrackerCard, scale, 0f, 0f);
+            // CR-07: Scale the top-left flex column as one unit so raid-timer, squad-status,
+            // and contract-tracker never overlap at 115% HUD scale with 3-4 squad members.
+            if (_topLeftCol != null)
+            {
+                ApplyCornerScale(_topLeftCol, scale, 0f, 0f);
+            }
+            else
+            {
+                ApplyCornerScale(_raidTimerCard, scale, 0f, 0f);
+                ApplyCornerScale(_contractTrackerCard, scale, 0f, 0f);
+                ApplyCornerScale(_squadStatusCard, scale, 0f, 0f);
+            }
             ApplyCornerScale(_fpsCounterLabel, scale, 0f, 0f);
             ApplyCornerScale(_statusClusterCard, scale, 100f, 0f);
             ApplyCornerScale(_controlsHelpPanel, scale, 100f, 0f);
             ApplyCornerScale(_topCenterStack, scale, 50f, 0f);
-            ApplyCornerScale(_squadStatusCard, scale, 0f, 0f);
             ApplyCornerScale(_vitalsCard, scale, 0f, 100f);
             ApplyCornerScale(_weaponCard, scale, 100f, 100f);
         }
@@ -1325,6 +1339,7 @@ namespace ZSE.Game.Runtime
             _visibleCompassPoiLabels.Clear();
             _renderedContractTrackerRowCount = 0;
             _renderedCompassPoiMarkerCount = 0;
+            RenderContractTracker();
             Render();
         }
 
@@ -1344,6 +1359,7 @@ namespace ZSE.Game.Runtime
             }
 
             _rootContainer = Root.Q("raid-hud-root");
+            _topLeftCol = Root.Q("top-left-col");
             _fpsCounterLabel = Root.Q<Label>("hud-fps-counter");
             _raidTimerCard = Root.Q("raid-timer-card");
             _raidSectorLabel = Root.Q<Label>("raid-sector-label");
@@ -1546,6 +1562,7 @@ namespace ZSE.Game.Runtime
             _compassVisualsDirty = true;
             _compassPoiMarkersDirty = true;
 
+            RenderContractTracker();
             Render();
         }
 
@@ -1990,7 +2007,23 @@ namespace ZSE.Game.Runtime
         private bool IsTextInputFocused()
         {
             Focusable focused = Root != null && Root.focusController != null ? Root.focusController.focusedElement : null;
-            return focused is TextField;
+            if (focused is TextField || focused is TextInputBaseField<string>)
+            {
+                return true;
+            }
+
+            VisualElement ve = focused as VisualElement;
+            while (ve != null)
+            {
+                if (ve is TextField || ve is TextInputBaseField<string>)
+                {
+                    return true;
+                }
+
+                ve = ve.parent;
+            }
+
+            return false;
         }
 
         private void UpdateCompassExfilMarker(Label marker, float angleDeg, ref bool lastVisible)
@@ -2118,7 +2151,8 @@ namespace ZSE.Game.Runtime
                 HideAllCompassPoiMarkers();
             }
 
-            RenderContractTracker();
+            // R6-01: RenderContractTracker() is called on dirty changes (SetContractTrackerEntries/Visible/Toggle/OnUIReloaded),
+            // never every frame inside Render(), preventing per-frame VisualElement churn.
             RenderStatusCluster();
             RenderControlsHelpVisibility();
 

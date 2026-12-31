@@ -215,6 +215,11 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            if (overlay.IsTransitionRunning)
+            {
+                return;
+            }
+
             overlay.StartSoloTransition(sceneName, context);
         }
 
@@ -233,6 +238,10 @@ namespace ZSE.Game.Runtime
                 SceneLoadingOverlayController overlay = EnsureInstance();
                 if (overlay != null)
                 {
+                    if (overlay.IsTransitionRunning)
+                    {
+                        return;
+                    }
                     overlay.StartCoopTransitionTracking(networkManager, context);
                 }
             }

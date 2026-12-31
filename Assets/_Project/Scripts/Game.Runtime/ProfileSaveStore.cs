@@ -169,6 +169,8 @@ namespace ZSE.Game.Runtime
 
             string profilePath = GetProfileFilePath(profileId);
             bool removedFile = TryDeleteFile(profilePath);
+            // MS3-06: Also remove the .bak copy so deleted profiles cannot resurrect on catalog recovery.
+            bool removedBackup = TryDeleteFile(profilePath + ".bak");
 
             if (removedFromCatalog || File.Exists(CatalogFilePath))
             {
@@ -177,7 +179,7 @@ namespace ZSE.Game.Runtime
                 WriteAllTextAtomic(CatalogFilePath, catalogJson);
             }
 
-            return removedFromCatalog || removedFile;
+            return removedFromCatalog || removedFile || removedBackup;
         }
 
         private ProfileCatalogState RecoverCatalogFromProfileFiles()
@@ -191,8 +193,10 @@ namespace ZSE.Game.Runtime
             string[] files = Directory.GetFiles(ProfilesDirectoryPath, "*.json");
             Array.Sort(files, StringComparer.OrdinalIgnoreCase);
 
+            var processedBasePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < files.Length; i++)
             {
+                processedBasePaths.Add(files[i]);
                 if (TryLoadProfileFromPath(files[i], out ProfileSaveRecord profile, out string error))
                 {
                     recovered.UpsertProfile(profile, selectIfNoneActive: true);
@@ -209,6 +213,23 @@ namespace ZSE.Game.Runtime
                 if (!string.IsNullOrEmpty(error))
                 {
                     Debug.LogWarning($"[ZSE] Skipping invalid profile file '{files[i]}': {error}");
+                }
+            }
+
+            // MS3-06: Also recover orphan .json.bak files when the primary .json was lost mid-crash.
+            string[] backupFiles = Directory.GetFiles(ProfilesDirectoryPath, "*.json.bak");
+            Array.Sort(backupFiles, StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < backupFiles.Length; i++)
+            {
+                string primaryPath = backupFiles[i].Substring(0, backupFiles[i].Length - ".bak".Length);
+                if (processedBasePaths.Contains(primaryPath))
+                {
+                    continue;
+                }
+
+                if (TryLoadProfileFromPath(backupFiles[i], out ProfileSaveRecord backupProfile, out _))
+                {
+                    recovered.UpsertProfile(backupProfile, selectIfNoneActive: true);
                 }
             }
 
