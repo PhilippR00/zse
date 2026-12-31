@@ -55,8 +55,8 @@ namespace ZSE.Tests.PlayMode
 
             var entries = new List<RaidContractTrackerEntry>
             {
-                new RaidContractTrackerEntry("c1", "Apotheke sichern", "Besuche Linden-Apotheke", 0, 1, false, true),
-                new RaidContractTrackerEntry("c2", "Beißer abwehren", "Eliminiere Zombies", 2, 5, false, false)
+                new RaidContractTrackerEntry("c1", "trader_medic", "Apotheke sichern", false, "obj1", "Besuche Linden-Apotheke", 0, 0, 1, false, false, "0/1"),
+                new RaidContractTrackerEntry("c2", "trader_quartermaster", "Beißer abwehren", false, "obj2", "Eliminiere Zombies", 2, 0, 5, false, false, "2/5")
             };
             controller.SetContractTrackerVisible(true);
             controller.SetContractTrackerEntries(entries);
