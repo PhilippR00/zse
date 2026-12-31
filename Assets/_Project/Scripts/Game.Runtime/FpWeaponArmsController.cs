@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.Rendering;
+using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
 {
@@ -76,11 +77,21 @@ namespace ZSE.Game.Runtime
         private float _unarmedSwingArc01;
         private float _unarmedWindup01;
         private bool _unarmedPunchLeft;
+        private float _unarmedIdlePhase;
+        private float _unarmedStridePhase;
+        private float _unarmedMoveBlend01;
+        private float _unarmedSprintBlend01;
+        private float _unarmedCrouchBlend01;
+        private float _unarmedBobIntensity = 1f;
         private bool _initialized;
 
         public bool HasValidRig => _initialized && _armsInstance != null && _rightArm.IsValid && _leftArm.IsValid;
         public bool IsArmsVisible => _armsVisible && _armsInstance != null && _armsInstance.activeInHierarchy;
         public bool IsUnarmedFistsMode => _isUnarmedFistsMode;
+        public float UnarmedIdlePhase => _unarmedIdlePhase;
+        public float UnarmedStridePhase => _unarmedStridePhase;
+        public float UnarmedMoveBlend01 => _unarmedMoveBlend01;
+        public float UnarmedSprintBlend01 => _unarmedSprintBlend01;
         public bool HasBoundPose => _isUnarmedFistsMode || _anchorGripR != null;
         public WeaponGripType ActiveGripType => _activeGripType;
         public bool IsUsingVerticalGrip => _isUsingVerticalGrip;
@@ -163,6 +174,12 @@ namespace ZSE.Game.Runtime
             _isUnarmedFistsMode = false;
             _unarmedSwingArc01 = 0f;
             _unarmedWindup01 = 0f;
+            _unarmedIdlePhase = 0f;
+            _unarmedStridePhase = 0f;
+            _unarmedMoveBlend01 = 0f;
+            _unarmedSprintBlend01 = 0f;
+            _unarmedCrouchBlend01 = 0f;
+            _unarmedBobIntensity = 1f;
 
             if (activeWeaponGo == null || visualEntry == null || visualEntry.AssetVersion < 2)
             {
@@ -214,6 +231,12 @@ namespace ZSE.Game.Runtime
             _isUsingVerticalGrip = false;
             _unarmedSwingArc01 = 0f;
             _unarmedWindup01 = 0f;
+            _unarmedIdlePhase = 0f;
+            _unarmedStridePhase = 0f;
+            _unarmedMoveBlend01 = 0f;
+            _unarmedSprintBlend01 = 0f;
+            _unarmedCrouchBlend01 = 0f;
+            _unarmedBobIntensity = 1f;
 
             EnsureInitialized(armsPrefabOverride);
             if (!HasValidRig)
@@ -235,6 +258,26 @@ namespace ZSE.Game.Runtime
             _unarmedSwingArc01 = float.IsNaN(swingArc01) || float.IsInfinity(swingArc01) ? 0f : Mathf.Clamp01(swingArc01);
             _unarmedWindup01 = float.IsNaN(windup01) || float.IsInfinity(windup01) ? 0f : Mathf.Clamp01(windup01);
             _unarmedPunchLeft = isLeftPunch;
+        }
+
+        /// <summary>
+        /// Feeds stateless locomotion parameters for the unarmed boxing guard animation (Issue #237).
+        /// Does not advance phase inside SolveArmsNow so repeated LateUpdate solves remain strictly drift-free.
+        /// </summary>
+        public void SetUnarmedLocomotionMotion(
+            float idlePhaseRad,
+            float stridePhaseRad,
+            float moveBlend01,
+            float sprintBlend01,
+            float crouchBlend01,
+            float bobIntensity = 1f)
+        {
+            _unarmedIdlePhase = float.IsNaN(idlePhaseRad) || float.IsInfinity(idlePhaseRad) ? 0f : idlePhaseRad;
+            _unarmedStridePhase = float.IsNaN(stridePhaseRad) || float.IsInfinity(stridePhaseRad) ? 0f : stridePhaseRad;
+            _unarmedMoveBlend01 = float.IsNaN(moveBlend01) || float.IsInfinity(moveBlend01) ? 0f : Mathf.Clamp01(moveBlend01);
+            _unarmedSprintBlend01 = float.IsNaN(sprintBlend01) || float.IsInfinity(sprintBlend01) ? 0f : Mathf.Clamp01(sprintBlend01);
+            _unarmedCrouchBlend01 = float.IsNaN(crouchBlend01) || float.IsInfinity(crouchBlend01) ? 0f : Mathf.Clamp01(crouchBlend01);
+            _unarmedBobIntensity = float.IsNaN(bobIntensity) || float.IsInfinity(bobIntensity) ? 1f : Mathf.Clamp(bobIntensity, 0f, 1.5f);
         }
 
         private static Transform ResolveLeftGripAnchor(Transform weaponRoot, out bool isVerticalGrip)
@@ -453,6 +496,38 @@ namespace ZSE.Game.Runtime
             Vector3 lWristCam = new Vector3(-0.24f, -0.26f, 0.40f);
             Vector3 lFwdCam = new Vector3(0.28f, 0.64f, 0.71f).normalized;
             Vector3 lPalmCam = new Vector3(0.88f, -0.22f, -0.42f).normalized;
+
+            // Stateless idle breathing, walk bob, counter-phase boxing arm swing & sprint pump (Issue #237)
+            float punchSuppress01 = Mathf.Clamp01(Mathf.Max(arc, windup));
+            FpUnarmedMotionPose motion = FpUnarmedMotionCurves.Evaluate(
+                _unarmedIdlePhase,
+                _unarmedStridePhase,
+                _unarmedMoveBlend01,
+                _unarmedSprintBlend01,
+                _unarmedCrouchBlend01,
+                _unarmedBobIntensity,
+                punchSuppress01);
+
+            rWristCam.x += motion.RightPosX;
+            rWristCam.y += motion.RightPosY;
+            rWristCam.z = Mathf.Max(FpUnarmedMotionCurves.MinSafeWristZ, rWristCam.z + motion.RightPosZ);
+            lWristCam.x += motion.LeftPosX;
+            lWristCam.y += motion.LeftPosY;
+            lWristCam.z = Mathf.Max(FpUnarmedMotionCurves.MinSafeWristZ, lWristCam.z + motion.LeftPosZ);
+
+            if (Mathf.Abs(motion.RightPitchDeg) > 0.001f || Mathf.Abs(motion.RightYawDeg) > 0.001f)
+            {
+                Quaternion rMotionRot = Quaternion.Euler(motion.RightPitchDeg, motion.RightYawDeg, 0f);
+                rFwdCam = (rMotionRot * rFwdCam).normalized;
+                rPalmCam = (rMotionRot * rPalmCam).normalized;
+            }
+
+            if (Mathf.Abs(motion.LeftPitchDeg) > 0.001f || Mathf.Abs(motion.LeftYawDeg) > 0.001f)
+            {
+                Quaternion lMotionRot = Quaternion.Euler(motion.LeftPitchDeg, motion.LeftYawDeg, 0f);
+                lFwdCam = (lMotionRot * lFwdCam).normalized;
+                lPalmCam = (lMotionRot * lPalmCam).normalized;
+            }
 
             // Animate jab/cross punch cleanly forward along aim axis while keeping off-hand tucked
             if (arc > 0.0001f || windup > 0.0001f)

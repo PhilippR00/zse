@@ -537,6 +537,74 @@ namespace ZSE.Core.Simulation.Tests
             Assert.That(sway.BreathRatio01, Is.EqualTo(1f).Within(0.001f));
         }
 
+        [Test]
+        public void Issue237_FpUnarmedMotionCurves_IdleWalkSprintCrouchPunchAndSafetyBounds()
+        {
+            // Exact zero at default bind state, bobIntensity=0, and full punch override
+            AssertUnarmedPoseZero(FpUnarmedMotionCurves.Evaluate(0f, 0f, 0f, 0f, 0f, 1f, 0f));
+            AssertUnarmedPoseZero(FpUnarmedMotionCurves.Evaluate(1.5f, 1.5f, 1f, 1f, 0f, 0f, 0f));
+            AssertUnarmedPoseZero(FpUnarmedMotionCurves.Evaluate(1.5f, 1.5f, 1f, 1f, 0f, 1f, 1f));
+
+            // NaN / Infinity inputs are sanitized cleanly
+            FpUnarmedMotionPose sanitized = FpUnarmedMotionCurves.Evaluate(float.NaN, float.PositiveInfinity, float.NaN, float.NegativeInfinity, float.NaN, float.NaN, float.NaN);
+            AssertUnarmedPoseZero(sanitized);
+
+            // Idle breathing produces gentle live motion at rest
+            FpUnarmedMotionPose idlePeak = FpUnarmedMotionCurves.Evaluate((float)(System.Math.PI * 0.5), 0f, 0f, 0f, 0f, 1f, 0f);
+            Assert.That(idlePeak.RightPosY, Is.InRange(0.005f, 0.015f));
+            Assert.That(idlePeak.LeftPosY, Is.InRange(0.004f, 0.015f));
+
+            // Walk bob: clear footstep dip + counter-phase L/R pump in Z and Y
+            FpUnarmedMotionPose walkA = FpUnarmedMotionCurves.Evaluate(0f, (float)(System.Math.PI * 0.5), 1f, 0f, 0f, 1f, 0f);
+            FpUnarmedMotionPose walkB = FpUnarmedMotionCurves.Evaluate(0f, (float)(System.Math.PI * 1.5), 1f, 0f, 0f, 1f, 0f);
+            Assert.That(walkA.RightPosZ, Is.GreaterThan(0.020f));
+            Assert.That(walkA.LeftPosZ, Is.EqualTo(-walkA.RightPosZ).Within(0.0001f));
+            Assert.That(walkA.RightPosZ - walkB.RightPosZ, Is.GreaterThanOrEqualTo(0.050f));
+            Assert.That(walkA.RightPosY, Is.GreaterThan(walkA.LeftPosY));
+
+            // Sprint cadence & amplitude exceed walk clearly
+            float walkSpeed = FpUnarmedMotionCurves.ComputeStrideSpeedRadPerSec(0f, 0f);
+            float sprintSpeed = FpUnarmedMotionCurves.ComputeStrideSpeedRadPerSec(1f, 0f);
+            float crouchSpeed = FpUnarmedMotionCurves.ComputeStrideSpeedRadPerSec(0f, 1f);
+            Assert.That(sprintSpeed, Is.GreaterThan(walkSpeed * 1.4f));
+            Assert.That(crouchSpeed, Is.LessThan(walkSpeed));
+
+            FpUnarmedMotionPose sprintA = FpUnarmedMotionCurves.Evaluate(0f, (float)(System.Math.PI * 0.5), 1f, 1f, 0f, 1f, 0f);
+            Assert.That(sprintA.RightPosZ, Is.GreaterThan(walkA.RightPosZ * 1.8f));
+            Assert.That(System.Math.Abs(sprintA.RightPitchDeg), Is.GreaterThan(System.Math.Abs(walkA.RightPitchDeg)));
+
+            // Crouch dampens walk amplitude
+            FpUnarmedMotionPose crouchWalk = FpUnarmedMotionCurves.Evaluate(0f, (float)(System.Math.PI * 0.5), 1f, 0f, 1f, 1f, 0f);
+            Assert.That(crouchWalk.RightPosZ, Is.EqualTo(walkA.RightPosZ * FpUnarmedMotionCurves.CrouchAmplitudeMultiplier).Within(0.0005f));
+
+            // Punch suppression smoothly releases back into locomotion
+            FpUnarmedMotionPose halfSuppressed = FpUnarmedMotionCurves.Evaluate(0f, (float)(System.Math.PI * 0.5), 1f, 1f, 0f, 1f, 0.5f);
+            Assert.That(halfSuppressed.RightPosZ, Is.EqualTo(sprintA.RightPosZ * 0.5f).Within(0.0005f));
+
+            // Full 2pi sweep keeps both wrists safely in front of MinSafeWristZ
+            for (int i = 0; i <= 64; i++)
+            {
+                float phase = (float)(i * System.Math.PI * 2.0 / 64.0);
+                FpUnarmedMotionPose p = FpUnarmedMotionCurves.Evaluate(phase, phase, 1f, 1f, 0f, 1.5f, 0f);
+                Assert.That(0.36f + p.RightPosZ, Is.GreaterThanOrEqualTo(FpUnarmedMotionCurves.MinSafeWristZ));
+                Assert.That(0.40f + p.LeftPosZ, Is.GreaterThanOrEqualTo(FpUnarmedMotionCurves.MinSafeWristZ));
+            }
+        }
+
+        private static void AssertUnarmedPoseZero(FpUnarmedMotionPose pose)
+        {
+            Assert.AreEqual(0f, pose.RightPosX);
+            Assert.AreEqual(0f, pose.RightPosY);
+            Assert.AreEqual(0f, pose.RightPosZ);
+            Assert.AreEqual(0f, pose.LeftPosX);
+            Assert.AreEqual(0f, pose.LeftPosY);
+            Assert.AreEqual(0f, pose.LeftPosZ);
+            Assert.AreEqual(0f, pose.RightPitchDeg);
+            Assert.AreEqual(0f, pose.RightYawDeg);
+            Assert.AreEqual(0f, pose.LeftPitchDeg);
+            Assert.AreEqual(0f, pose.LeftYawDeg);
+        }
+
         private static void AssertPoseZero(FpWeaponPoseOffset pose)
         {
             Assert.AreEqual(0f, pose.PosX);

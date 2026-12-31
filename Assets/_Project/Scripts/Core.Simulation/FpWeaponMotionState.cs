@@ -500,4 +500,143 @@ namespace ZSE.Core.Simulation
             TargetWeaponId = string.Empty;
         }
     }
+
+    /// <summary>
+    /// Stateless camera-space wrist and guard-angle offsets for first-person unarmed boxing fists.
+    /// Zero UnityEngine references and zero static mutable/reference fields.
+    /// </summary>
+    public readonly struct FpUnarmedMotionPose
+    {
+        public float RightPosX { get; }
+        public float RightPosY { get; }
+        public float RightPosZ { get; }
+        public float LeftPosX { get; }
+        public float LeftPosY { get; }
+        public float LeftPosZ { get; }
+        public float RightPitchDeg { get; }
+        public float RightYawDeg { get; }
+        public float LeftPitchDeg { get; }
+        public float LeftYawDeg { get; }
+
+        public FpUnarmedMotionPose(
+            float rightPosX,
+            float rightPosY,
+            float rightPosZ,
+            float leftPosX,
+            float leftPosY,
+            float leftPosZ,
+            float rightPitchDeg,
+            float rightYawDeg,
+            float leftPitchDeg,
+            float leftYawDeg)
+        {
+            RightPosX = SimMath.SanitizeFinite(rightPosX, 0f);
+            RightPosY = SimMath.SanitizeFinite(rightPosY, 0f);
+            RightPosZ = SimMath.SanitizeFinite(rightPosZ, 0f);
+            LeftPosX = SimMath.SanitizeFinite(leftPosX, 0f);
+            LeftPosY = SimMath.SanitizeFinite(leftPosY, 0f);
+            LeftPosZ = SimMath.SanitizeFinite(leftPosZ, 0f);
+            RightPitchDeg = SimMath.SanitizeFinite(rightPitchDeg, 0f);
+            RightYawDeg = SimMath.SanitizeFinite(rightYawDeg, 0f);
+            LeftPitchDeg = SimMath.SanitizeFinite(leftPitchDeg, 0f);
+            LeftYawDeg = SimMath.SanitizeFinite(leftYawDeg, 0f);
+        }
+
+        public static FpUnarmedMotionPose Zero => default;
+    }
+
+    /// <summary>
+    /// Deterministic procedural breathing, walk bob, counter-phase arm swing, sprint pump,
+    /// and crouch dampening curves for first-person unarmed fists ([3] Fäuste).
+    /// Returns exact Zero at idlePhaseRad=0 and moveBlend01=0, and yields cleanly during punches.
+    /// </summary>
+    public static class FpUnarmedMotionCurves
+    {
+        public const float IdleSpeedRadPerSec = 1.65f;
+        public const float WalkStrideSpeedRadPerSec = 7.60f;
+        public const float SprintStrideSpeedRadPerSec = 11.80f;
+        public const float CrouchStrideSpeedMultiplier = 0.72f;
+        public const float CrouchAmplitudeMultiplier = 0.55f;
+        public const float MinSafeWristZ = 0.24f;
+
+        public static float ComputeStrideSpeedRadPerSec(float sprintBlend01, float crouchBlend01)
+        {
+            float sprint = SimMath.ClampFinite(sprintBlend01, 0f, 1f, 0f);
+            float crouch = SimMath.ClampFinite(crouchBlend01, 0f, 1f, 0f);
+            float baseSpeed = WalkStrideSpeedRadPerSec + ((SprintStrideSpeedRadPerSec - WalkStrideSpeedRadPerSec) * sprint);
+            return baseSpeed * (1f + ((CrouchStrideSpeedMultiplier - 1f) * crouch));
+        }
+
+        public static FpUnarmedMotionPose Evaluate(
+            float idlePhaseRad,
+            float stridePhaseRad,
+            float moveBlend01,
+            float sprintBlend01,
+            float crouchBlend01,
+            float bobIntensity = 1f,
+            float punchSuppress01 = 0f)
+        {
+            float idlePhase = SimMath.SanitizeFinite(idlePhaseRad, 0f);
+            float stridePhase = SimMath.SanitizeFinite(stridePhaseRad, 0f);
+            float move = SimMath.ClampFinite(moveBlend01, 0f, 1f, 0f);
+            float sprint = SimMath.ClampFinite(sprintBlend01, 0f, 1f, 0f);
+            float crouch = SimMath.ClampFinite(crouchBlend01, 0f, 1f, 0f);
+            float intensity = SimMath.ClampFinite(bobIntensity, 0f, 1.5f, 1f);
+            float suppress = 1f - SimMath.ClampFinite(punchSuppress01, 0f, 1f, 0f);
+
+            if (intensity <= 0.0001f || suppress <= 0.0001f)
+            {
+                return FpUnarmedMotionPose.Zero;
+            }
+
+            float crouchMul = 1f + ((CrouchAmplitudeMultiplier - 1f) * crouch);
+            float idleAmp = crouchMul * intensity * suppress;
+            float moveAmp = move * crouchMul * intensity * suppress;
+
+            // Subtle breathing sway (zero at idlePhase=0 so base guard bind pose stays untouched).
+            float idleSin = (float)Math.Sin(idlePhase);
+            float idleHalfSin = (float)Math.Sin(idlePhase * 0.5f);
+            float idleRX = idleHalfSin * 0.0035f * idleAmp;
+            float idleRY = idleSin * 0.0085f * idleAmp;
+            float idleRZ = idleSin * 0.0045f * idleAmp;
+            float idleLX = idleHalfSin * 0.0035f * idleAmp;
+            float idleLY = idleSin * 0.0070f * idleAmp;
+            float idleLZ = -idleSin * 0.0020f * idleAmp;
+            float idlePitchR = -idleSin * 1.1f * idleAmp;
+            float idlePitchL = -idleSin * 0.9f * idleAmp;
+
+            if (moveAmp <= 0.0001f)
+            {
+                return new FpUnarmedMotionPose(
+                    idleRX, idleRY, idleRZ,
+                    idleLX, idleLY, idleLZ,
+                    idlePitchR, 0f,
+                    idlePitchL, 0f);
+            }
+
+            // C1-smooth double-frequency footstep dip + counter-phase boxing-guard arm pump.
+            float s = (float)Math.Sin(stridePhase);
+            float stepDip = -(0.5f - (0.5f * (float)Math.Cos(2.0 * stridePhase)));
+
+            float dipAmp = (0.018f + ((0.028f - 0.018f) * sprint)) * moveAmp;
+            float sprintDropY = -0.010f * sprint * moveAmp;
+            float liftAmp = (0.014f + ((0.022f - 0.014f) * sprint)) * moveAmp;
+            float swayX = (0.016f + ((0.024f - 0.016f) * sprint)) * moveAmp * s;
+            float pumpZ = (0.028f + ((0.058f - 0.028f) * sprint)) * moveAmp * s;
+            float pitchAmp = (4.5f + ((10.0f - 4.5f) * sprint)) * moveAmp;
+            float yawAmp = (3.5f + ((6.0f - 3.5f) * sprint)) * moveAmp;
+
+            return new FpUnarmedMotionPose(
+                rightPosX: idleRX + swayX,
+                rightPosY: idleRY + sprintDropY + (dipAmp * stepDip) + (liftAmp * s),
+                rightPosZ: idleRZ + pumpZ,
+                leftPosX: idleLX + swayX,
+                leftPosY: idleLY + sprintDropY + (dipAmp * stepDip) - (liftAmp * s),
+                leftPosZ: idleLZ - pumpZ,
+                rightPitchDeg: idlePitchR - (pitchAmp * s),
+                rightYawDeg: -yawAmp * s,
+                leftPitchDeg: idlePitchL + (pitchAmp * s),
+                leftYawDeg: -yawAmp * s);
+        }
+    }
 }

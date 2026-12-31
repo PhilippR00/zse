@@ -2819,6 +2819,16 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public static class SkillTreeSystem
     {
+        public const string FirearmsBasePathId = "base";
+
+        public static bool IsFirearmsTrackScoped(SkillDefinition skill)
+        {
+            return skill != null &&
+                   skill.Discipline == SkillDiscipline.Firearms &&
+                   !string.IsNullOrWhiteSpace(skill.PathId) &&
+                   !string.Equals(skill.PathId, FirearmsBasePathId, StringComparison.OrdinalIgnoreCase);
+        }
+
         public static string GetDisciplineLabelDe(SkillDiscipline discipline)
         {
             return discipline switch
@@ -2853,6 +2863,69 @@ namespace ZSE.Core.Simulation
             }
 
             return total;
+        }
+
+        /// <summary>
+        /// Counts invested points eligible for a Firearms weapon specialization track:
+        /// strictly shared Firearms base skills (Grundlagen, pathId "base" or empty)
+        /// plus skills belonging to the exact same specialization track pathId.
+        /// Points in other Firearms tracks never unlock this track's tiers.
+        /// </summary>
+        public static int GetSpentPointsInFirearmsTrack(
+            PlayerProfileState profile,
+            string trackPathId,
+            CrewAndSkillsConfig config)
+        {
+            if (profile == null)
+            {
+                return 0;
+            }
+
+            string normalizedTrack = trackPathId != null ? trackPathId.Trim() : string.Empty;
+            bool includeSpecialization = !string.IsNullOrEmpty(normalizedTrack) &&
+                                         !string.Equals(normalizedTrack, FirearmsBasePathId, StringComparison.OrdinalIgnoreCase);
+
+            CrewAndSkillsConfig cfg = config ?? CrewAndSkillsConfig.Default();
+            int total = 0;
+            for (int i = 0; i < cfg.Skills.Count; i++)
+            {
+                SkillDefinition def = cfg.Skills[i];
+                if (def.Discipline != SkillDiscipline.Firearms)
+                {
+                    continue;
+                }
+
+                bool isBase = string.IsNullOrWhiteSpace(def.PathId) ||
+                              string.Equals(def.PathId, FirearmsBasePathId, StringComparison.OrdinalIgnoreCase);
+                bool isSameTrack = includeSpecialization &&
+                                   string.Equals(def.PathId, normalizedTrack, StringComparison.OrdinalIgnoreCase);
+                if (isBase || isSameTrack)
+                {
+                    total += Math.Clamp(profile.GetSkillRank(def.SkillId), 0, def.MaxRank);
+                }
+            }
+
+            return total;
+        }
+
+        /// <summary>
+        /// Single source of truth for the branch-point total that gates a skill's tier unlock:
+        /// Firearms specialization skills count only Grundlagen + their own track;
+        /// all other disciplines keep their discipline-wide total.
+        /// </summary>
+        public static int GetSpentPointsForSkillBranch(
+            PlayerProfileState profile,
+            SkillDefinition skill,
+            CrewAndSkillsConfig config)
+        {
+            if (profile == null || skill == null)
+            {
+                return 0;
+            }
+
+            return IsFirearmsTrackScoped(skill)
+                ? GetSpentPointsInFirearmsTrack(profile, skill.PathId, config)
+                : GetSpentPointsInDiscipline(profile, skill.Discipline, config);
         }
 
         public static SkillPointSummary ComputeSkillPoints(PlayerProfileState profile, CrewAndSkillsConfig config)
@@ -2905,16 +2978,31 @@ namespace ZSE.Core.Simulation
 
             if (skill.RequiredBranchPoints > 0)
             {
-                int spentInBranch = GetSpentPointsInDiscipline(profile, skill.Discipline, cfg);
+                int spentInBranch = GetSpentPointsForSkillBranch(profile, skill, cfg);
                 if (spentInBranch < skill.RequiredBranchPoints)
                 {
                     reason = SkillActionFailureReason.InsufficientBranchPoints;
-                    reasonDe = string.Format(
-                        CultureInfo.InvariantCulture,
-                        "Benötigt {0} Punkte in {1} (aktuell {2}).",
-                        skill.RequiredBranchPoints,
-                        GetDisciplineLabelDe(skill.Discipline),
-                        spentInBranch);
+                    if (IsFirearmsTrackScoped(skill))
+                    {
+                        string trackLabel = !string.IsNullOrWhiteSpace(skill.PathLabelDe)
+                            ? skill.PathLabelDe
+                            : skill.PathId;
+                        reasonDe = string.Format(
+                            CultureInfo.InvariantCulture,
+                            "Benötigt {0} Punkte in Grundlagen + {1} (aktuell {2}).",
+                            skill.RequiredBranchPoints,
+                            trackLabel,
+                            spentInBranch);
+                    }
+                    else
+                    {
+                        reasonDe = string.Format(
+                            CultureInfo.InvariantCulture,
+                            "Benötigt {0} Punkte in {1} (aktuell {2}).",
+                            skill.RequiredBranchPoints,
+                            GetDisciplineLabelDe(skill.Discipline),
+                            spentInBranch);
+                    }
                     return false;
                 }
             }
