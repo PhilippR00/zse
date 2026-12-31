@@ -5062,8 +5062,7 @@ public static class WorldCompilerEditor
                 }
 
                 Quaternion stairRot = Quaternion.Euler(0f, stairYaw, 0f);
-                GameObject stairVis = SpawnModule($"{ModRoot}/Mod_Stair_Flight_6m.fbx", $"Stair_{Str(st["id"])}", structureRoot.transform, stairOrigin, stairRot, mats, addCollider: true);
-                MarkIgnoreNavMeshBuild(stairVis);
+                GameObject stairVis = SpawnModule($"{ModRoot}/Mod_Stair_Flight_6m.fbx", $"Stair_{Str(st["id"])}", structureRoot.transform, stairOrigin, stairRot, mats, addCollider: false);
                 MarkStaticModule(stairVis);
 
                 float runMeters = runCells.Count * cs;
@@ -5073,7 +5072,7 @@ public static class WorldCompilerEditor
                 rampGo.transform.SetParent(structureRoot.transform, false);
                 rampGo.transform.localPosition = stairOrigin + stairRot * new Vector3(runMeters * 0.5f, fh * 0.5f - 0.14f, 0f);
                 rampGo.transform.localRotation = stairRot * Quaternion.Euler(0f, 0f, slopeAngleDeg);
-                rampGo.layer = MovementOnlyLayer;
+                rampGo.layer = 0;
                 BoxCollider bc = rampGo.AddComponent<BoxCollider>();
                 bc.size = new Vector3(slopeLen, 0.26f, cs - 0.12f);
                 MarkStaticModule(rampGo);
@@ -23637,10 +23636,9 @@ public static class WorldCompilerEditor
 
                 float runMeters = runCells.Count * cs;
                 Quaternion stairRot = Quaternion.Euler(0f, stairYaw, 0f);
-                GameObject stairVis = SpawnModule($"{ModRoot}/Mod_Stair_Flight_6m.fbx", $"Stair_{Str(st["id"])}", structureRoot.transform, stairOrigin, stairRot, mats, addCollider: true);
+                GameObject stairVis = SpawnModule($"{ModRoot}/Mod_Stair_Flight_6m.fbx", $"Stair_{Str(st["id"])}", structureRoot.transform, stairOrigin, stairRot, mats, addCollider: false);
                 stairVis.transform.localScale = new Vector3(runMeters / 6.0f, fh / 3.5f, 1.0f);
                 RematerializeStairRenderers(stairVis, stairMat, metalDarkMat);
-                MarkIgnoreNavMeshBuild(stairVis);
                 MarkStaticModule(stairVis);
 
                 float slopeLen = Mathf.Sqrt(runMeters * runMeters + fh * fh) + 0.25f;
@@ -23649,7 +23647,7 @@ public static class WorldCompilerEditor
                 rampGo.transform.SetParent(structureRoot.transform, false);
                 rampGo.transform.localPosition = stairOrigin + stairRot * new Vector3(runMeters * 0.5f, fh * 0.5f - 0.14f, 0f);
                 rampGo.transform.localRotation = stairRot * Quaternion.Euler(0f, 0f, slopeAngleDeg);
-                rampGo.layer = MovementOnlyLayer;
+                rampGo.layer = 0;
                 BoxCollider bc = rampGo.AddComponent<BoxCollider>();
                 bc.size = new Vector3(slopeLen, 0.26f, cs - 0.12f);
                 MarkStaticModule(rampGo);
@@ -23963,11 +23961,11 @@ public static class WorldCompilerEditor
         }
 
         PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, mergedBlockedBounds, doorClearancesPerFloor, isPipelineV4);
-        // Attach deferred solid opaque PoiDoor_* leaf MeshColliders AFTER interior prop placement (100% invariant VisualSize).
-        for (int di = 0; di < deferredPoiDoorLeaves.Count; di++)
+        // Attach deferred solid opaque PoiDoor_* leaf MeshColliders AFTER interior prop placement (100% invariant VisualSize)
+        // and strip colliders on leaves that intersect any doorway traversal capsule (wide 2-cell portals / Skybridge).
+        if (deferredPoiDoorLeaves.Count > 0)
         {
-            AttachPoiDoorLeafColliders(deferredPoiDoorLeaves[di].leafL);
-            AttachPoiDoorLeafColliders(deferredPoiDoorLeaves[di].leafR);
+            AttachDeferredPoiDoorLeafColliders(buildingRoot.transform, deferredPoiDoorLeaves, doorClearancesPerFloor, fh);
         }
 
         bool TryRaycastOverheadV6CeilingY(float localX, float localZ, int fIdx, out float localCeilY)
@@ -26615,6 +26613,121 @@ public static class WorldCompilerEditor
         }
 
         foreach (GameObject blocked in blockedLeaves)
+        {
+            if (addedCollidersByLeaf.TryGetValue(blocked, out List<Collider> cols))
+            {
+                for (int ci = 0; ci < cols.Count; ci++)
+                {
+                    if (cols[ci] != null) UnityEngine.Object.DestroyImmediate(cols[ci]);
+                }
+            }
+        }
+    }
+
+    private static void AttachDeferredPoiDoorLeafColliders(
+        Transform buildingRoot,
+        List<(Transform leafL, Transform leafR)> deferredLeaves,
+        Dictionary<int, List<DoorClearanceSpec>> doorClearancesPerFloor,
+        float floorHeight)
+    {
+        if (buildingRoot == null || deferredLeaves == null || deferredLeaves.Count == 0) return;
+
+        var leafByCollider = new Dictionary<Collider, Transform>();
+        var addedCollidersByLeaf = new Dictionary<Transform, List<Collider>>();
+
+        void RegisterLeaf(Transform leaf)
+        {
+            if (leaf == null || addedCollidersByLeaf.ContainsKey(leaf)) return;
+            AttachPoiDoorLeafColliders(leaf);
+
+            MeshCollider[] mcs = leaf.GetComponentsInChildren<MeshCollider>(true);
+            if (mcs == null || mcs.Length == 0) return;
+            var list = new List<Collider>(mcs.Length);
+            for (int mi = 0; mi < mcs.Length; mi++)
+            {
+                MeshCollider mc = mcs[mi];
+                if (mc == null) continue;
+                leafByCollider[mc] = leaf;
+                list.Add(mc);
+            }
+            if (list.Count > 0) addedCollidersByLeaf[leaf] = list;
+        }
+
+        for (int i = 0; i < deferredLeaves.Count; i++)
+        {
+            RegisterLeaf(deferredLeaves[i].leafL);
+            RegisterLeaf(deferredLeaves[i].leafR);
+        }
+
+        if (leafByCollider.Count == 0) return;
+        Physics.SyncTransforms();
+
+        var blockedLeaves = new HashSet<Transform>();
+        float[] probeOffsets = { -1.05f, -0.55f, 0f, 0.55f, 1.05f };
+        float[] tangentOffsets = { -0.25f, 0f, 0.25f };
+        const float capsuleRadius = 0.45f;
+        const float castLen = 2.10f;
+        const int defaultLayerMask = 1 << 0;
+
+        foreach (var kv in doorClearancesPerFloor)
+        {
+            int fIdx = kv.Key;
+            List<DoorClearanceSpec> floorDoors = kv.Value;
+            if (floorDoors == null || floorDoors.Count == 0) continue;
+            float fy = fIdx * floorHeight;
+
+            for (int di = 0; di < floorDoors.Count; di++)
+            {
+                DoorClearanceSpec d = floorDoors[di];
+                Vector3 nLocal = d.NormalLocal;
+                nLocal.y = 0f;
+                if (nLocal.sqrMagnitude < 1e-6f) continue;
+                nLocal.Normalize();
+
+                Vector3 tLocal = d.TangentLocal;
+                tLocal.y = 0f;
+                if (tLocal.sqrMagnitude < 1e-6f) tLocal = Vector3.Cross(Vector3.up, nLocal);
+                tLocal.Normalize();
+
+                Vector3 baseCenter = d.CenterLocal;
+                baseCenter.y = fy;
+                Vector3 nWorld = buildingRoot.TransformDirection(nLocal).normalized;
+
+                for (int ti = 0; ti < tangentOffsets.Length; ti++)
+                {
+                    Vector3 latBase = baseCenter + tLocal * tangentOffsets[ti];
+
+                    for (int pi = 0; pi < probeOffsets.Length; pi++)
+                    {
+                        Vector3 centerPt = latBase + nLocal * probeOffsets[pi];
+                        Vector3 pBotW = buildingRoot.TransformPoint(centerPt + Vector3.up * 0.35f);
+                        Vector3 pTopW = buildingRoot.TransformPoint(centerPt + Vector3.up * 1.45f);
+                        Collider[] hits = Physics.OverlapCapsule(pBotW, pTopW, capsuleRadius, defaultLayerMask, QueryTriggerInteraction.Ignore);
+                        for (int hi = 0; hi < hits.Length; hi++)
+                        {
+                            if (hits[hi] != null && leafByCollider.TryGetValue(hits[hi], out Transform hitLeaf))
+                            {
+                                blockedLeaves.Add(hitLeaf);
+                            }
+                        }
+                    }
+
+                    Vector3 startBotW = buildingRoot.TransformPoint(latBase - nLocal * 1.05f + Vector3.up * 0.35f);
+                    Vector3 startTopW = buildingRoot.TransformPoint(latBase - nLocal * 1.05f + Vector3.up * 1.45f);
+                    RaycastHit[] castHits = Physics.CapsuleCastAll(startBotW, startTopW, capsuleRadius, nWorld, castLen, defaultLayerMask, QueryTriggerInteraction.Ignore);
+                    for (int hi = 0; hi < castHits.Length; hi++)
+                    {
+                        Collider hitCol = castHits[hi].collider;
+                        if (hitCol != null && leafByCollider.TryGetValue(hitCol, out Transform hitLeaf))
+                        {
+                            blockedLeaves.Add(hitLeaf);
+                        }
+                    }
+                }
+            }
+        }
+
+        foreach (Transform blocked in blockedLeaves)
         {
             if (addedCollidersByLeaf.TryGetValue(blocked, out List<Collider> cols))
             {

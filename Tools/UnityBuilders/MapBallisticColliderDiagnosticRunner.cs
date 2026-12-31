@@ -156,7 +156,7 @@ public static class MapBallisticColliderDiagnosticRunner
         "Prop_KiddiePoolToys_V5", "Prop_EvacLuggage_V4", "Prop_CampfireRing_V5",
         "Prop_GardenPlanterCluster_V5", "Prop_BikeRack_V3", "Prop_ShoppingCart_V4",
         "Portal_Beacon", "Tunnel_CableTray", "S05_RailTrack",
-        "S05_CheckpointGate_Arch_Mat_AmberEmissive", "Fountain_BeaconBand", "Fountain_BeaconCageBase", "Heli_WindTopBeacon", "BrS_Cutwater_",
+        "S05_CheckpointGate_Arch_Mat_AmberEmissive", "Fountain_BeaconBand", "Fountain_BeaconCageBase", "Fountain_BeaconCap", "Heli_WindTopBeacon", "BrS_Cutwater_",
         "V6_Detail", "V6_Glass", "Heli_CardinalTick", "HeroExfilVisual",
         "Door_Frame", "auto_slide_glass", "glass_alu_double", "tent_vestibule",
         "Railing", "BridgeRail", "Downspout", "Gutter", "Trim", "Curb",
@@ -799,6 +799,37 @@ public static class MapBallisticColliderDiagnosticRunner
             if (category == "RailingsAndGameplayColliders")
             {
                 mapRep.gameplayCollidersChecked++;
+                if (onBallistic && col.gameObject.name.StartsWith("StairRampCollider_", StringComparison.Ordinal))
+                {
+                    string suffix = col.gameObject.name.Substring("StairRampCollider_".Length);
+                    Transform stairTf = col.transform.parent != null ? col.transform.parent.Find("Stair_" + suffix) : null;
+                    List<SolidMeshBinding> stairBindings = stairTf != null
+                        ? CollectAllSubtreeBindings(stairTf, excludeLod1Plus: true)
+                        : new List<SolidMeshBinding>();
+                    if (stairBindings.Count == 0)
+                    {
+                        mapRep.gameplayAirTraps++;
+                        agg.ProblemInstanceCount++;
+                        RecordFinding(mapRep, catMap, spec.MapName, "GameplayAirTrap", category, assetKey, path, colType,
+                            LayerMask.LayerToName(col.gameObject.layer), col.bounds.center, 0, 0, 1.0f,
+                            col.bounds.extents.magnitude, 0f, $"StairRampCollider_{suffix} has no sibling solid mesh Stair_{suffix}.");
+                    }
+                    else
+                    {
+                        Bounds stairBounds = ComputeVisualBounds(stairBindings, col.bounds);
+                        float topFloat = col.bounds.max.y - stairBounds.max.y;
+                        if (topFloat > 0.06f)
+                        {
+                            mapRep.gameplayAirTraps++;
+                            agg.ProblemInstanceCount++;
+                            RecordFinding(mapRep, catMap, spec.MapName, "GameplayAirTrap", category, assetKey, path, colType,
+                                LayerMask.LayerToName(col.gameObject.layer), col.bounds.center, 1, 1, 1.0f,
+                                topFloat, topFloat, $"StairRampCollider_{suffix} top ({col.bounds.max.y:F2}m) floats {topFloat:F3}m above Stair_{suffix} ({stairBounds.max.y:F2}m).");
+                        }
+                    }
+                    continue;
+                }
+
                 if (onBallistic && (col is BoxCollider || col is CapsuleCollider || col is SphereCollider))
                 {
                     if (bindings.Count == 0)
@@ -1236,6 +1267,8 @@ public static class MapBallisticColliderDiagnosticRunner
         var checkedRoots = new HashSet<Transform>();
         int totalLegacyDoorLeaves = 0;
         int coveredLegacyDoorLeaves = 0;
+        int totalPoiDoorLeaves = 0;
+        int coveredPoiDoorLeaves = 0;
 
         for (int i = 0; i < rends.Count; i++)
         {
@@ -1245,6 +1278,13 @@ public static class MapBallisticColliderDiagnosticRunner
             if (!mr.TryGetComponent(out MeshFilter mf) || mf.sharedMesh == null) continue;
             string mrPath = GetPath(mr.transform);
             if (IsSkippedForXRay(mapName, mr.transform, mrPath, mr)) continue;
+
+            // Stair_* (Mod_Stair_Flight_6m): solid flight slab is covered by sibling Layer-0 StairRampCollider_<id>;
+            // thin stair handrails remain open for realistic shooting over railings.
+            if (HasSiblingBallisticStairRampCollider(mr.transform, ballisticMask))
+            {
+                continue;
+            }
 
             bool isLegacyDoorLeaf = mr.name.StartsWith("DoorLeaf_", StringComparison.Ordinal);
             bool isOpaquePoiLeaf = (string.Equals(mr.name, "Door_Leaf_L", StringComparison.Ordinal) || string.Equals(mr.name, "Door_Leaf_R", StringComparison.Ordinal)
@@ -1272,6 +1312,16 @@ public static class MapBallisticColliderDiagnosticRunner
                 continue;
             }
 
+            if (isOpaquePoiLeaf)
+            {
+                totalPoiDoorLeaves++;
+                if (hasMatchingDefaultMc)
+                {
+                    coveredPoiDoorLeaves++;
+                }
+                continue;
+            }
+
             if (hasMatchingDefaultMc)
             {
                 continue;
@@ -1280,7 +1330,7 @@ public static class MapBallisticColliderDiagnosticRunner
             string cat = ClassifyTransform(mr.transform, null);
             bool isSolidFenceWall = ContainsAnyIgnoreCase(mrPath, SolidWallOnlyNoXRayTokens);
 
-            if (!isSolidFenceWall && !isOpaquePoiLeaf)
+            if (!isSolidFenceWall)
             {
                 if (cat == "Trees" || cat == "FencesAndHedges" || cat == "OtherStructure") continue;
                 if (cat == "StreetAndIndustrialProps" && mr.bounds.size.magnitude < 0.45f) continue;
@@ -1288,7 +1338,7 @@ public static class MapBallisticColliderDiagnosticRunner
             }
 
             // Check representative solid triangles per object root (avoid checking 20 tiny sub-parts on one car)
-            Transform checkKey = isOpaquePoiLeaf ? mr.transform : (FindCategoryRoot(mr.transform, cat) ?? mr.transform);
+            Transform checkKey = FindCategoryRoot(mr.transform, cat) ?? mr.transform;
             if (!checkedRoots.Add(checkKey)) continue;
 
             // Sample solid visible centroid from first solid mesh binding on this renderer
@@ -1342,6 +1392,39 @@ public static class MapBallisticColliderDiagnosticRunner
                 (float)(totalLegacyDoorLeaves - coveredLegacyDoorLeaves) / totalLegacyDoorLeaves, 0f, 0f,
                 $"Only {coveredLegacyDoorLeaves}/{totalLegacyDoorLeaves} ({coveredLegacyDoorLeaves * 100f / totalLegacyDoorLeaves:F1}%) residential DoorLeaf_* have a ballistic collider (min 90%).");
         }
+
+        if (totalPoiDoorLeaves > 0 && coveredPoiDoorLeaves * 20 < totalPoiDoorLeaves * 17)
+        {
+            mapRep.xrayFindings++;
+            RecordFinding(mapRep, catMap, mapName, "XRay_UncoveredSolidMesh", "WindowsAndDoors",
+                "PoiDoor_Leaf", mapName, "None", "Default", Vector3.zero, totalPoiDoorLeaves,
+                totalPoiDoorLeaves - coveredPoiDoorLeaves,
+                (float)(totalPoiDoorLeaves - coveredPoiDoorLeaves) / totalPoiDoorLeaves, 0f, 0f,
+                $"Only {coveredPoiDoorLeaves}/{totalPoiDoorLeaves} ({coveredPoiDoorLeaves * 100f / totalPoiDoorLeaves:F1}%) opaque PoiDoor_* leaves have a ballistic collider (min 85%).");
+        }
+    }
+
+    private static bool HasSiblingBallisticStairRampCollider(Transform t, int ballisticMask)
+    {
+        for (Transform cur = t; cur != null; cur = cur.parent)
+        {
+            if (cur.name.StartsWith("Stair_", StringComparison.Ordinal))
+            {
+                string suffix = cur.name.Substring("Stair_".Length);
+                Transform rampTf = cur.parent != null ? cur.parent.Find("StairRampCollider_" + suffix) : null;
+                if (rampTf != null && rampTf.gameObject.activeInHierarchy)
+                {
+                    Collider rc = rampTf.GetComponent<Collider>();
+                    if (rc != null && rc.enabled && !rc.isTrigger && (ballisticMask & (1 << rc.gameObject.layer)) != 0)
+                    {
+                        return true;
+                    }
+                }
+                break;
+            }
+            if (IsMapLevelContainer(cur) || cur.name.StartsWith("Compiled_", StringComparison.Ordinal)) break;
+        }
+        return false;
     }
 
     private static bool IsEquivalentMesh(Mesh a, Mesh b)

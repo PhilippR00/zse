@@ -2263,6 +2263,9 @@ namespace ZSE.Tests.EditMode
 
                 int totalDoorLeaves = 0;
                 int coveredDoorLeaves = 0;
+                int totalPoiDoorLeaves = 0;
+                int coveredPoiDoorLeaves = 0;
+                var checkedStairRoots = new HashSet<Transform>();
 
                 for (int i = 0; i < renderers.Count; i++)
                 {
@@ -2286,17 +2289,62 @@ namespace ZSE.Tests.EditMode
                     float maxDim = Mathf.Max(mr.bounds.size.x, Mathf.Max(mr.bounds.size.y, mr.bounds.size.z));
                     if (maxDim < 0.25f) continue;
 
+                    // Stepped Stair_* meshes keep addCollider=false for smooth climbing; verify downward ballistic ray hits sibling Layer-0 StairRampCollider_*
+                    Transform stairRoot = FindAncestorStartingWith(mr.transform, "Stair_");
+                    if (stairRoot != null && !stairRoot.name.StartsWith("StairRampCollider_", StringComparison.Ordinal) && stairRoot.parent != null)
+                    {
+                        string stairSuffix = stairRoot.name.Substring("Stair_".Length);
+                        Transform rampTf = stairRoot.parent.Find("StairRampCollider_" + stairSuffix);
+                        if (rampTf != null && rampTf.TryGetComponent(out Collider rampCol) && IsOnBallisticLayer(rampCol))
+                        {
+                            if (checkedStairRoots.Add(stairRoot))
+                            {
+                                Bounds stairBounds = ComputeHierarchyMeshBounds(stairRoot);
+                                Vector3 probeTop = new Vector3(stairBounds.center.x, stairBounds.max.y + 0.50f, stairBounds.center.z);
+                                float probeDist = stairBounds.size.y + 1.50f;
+                                bool hitRamp = false;
+                                RaycastHit[] hits = Physics.RaycastAll(probeTop, Vector3.down, probeDist, ballisticMask, QueryTriggerInteraction.Ignore);
+                                for (int hi = 0; hi < hits.Length; hi++)
+                                {
+                                    if (hits[hi].collider == rampCol)
+                                    {
+                                        hitRamp = true;
+                                        break;
+                                    }
+                                }
+
+                                if (!hitRamp)
+                                {
+                                    violations.Add(FormatViolation(
+                                        mapName,
+                                        "Check2b_StairRampXRayHole",
+                                        GetPath(stairRoot),
+                                        stairBounds.center,
+                                        "StairRampCollider",
+                                        $"Downward ballistic ray through center of '{stairRoot.name}' missed sibling Layer-0 '{rampTf.name}'."));
+                                }
+                            }
+                            continue;
+                        }
+                    }
+
                     MeshFilter mf = mr.GetComponent<MeshFilter>();
                     if (mf == null || mf.sharedMesh == null) continue;
 
                     bool isResidentialDoorLeaf = HasAncestorNamePrefix(mr.transform, "DoorLeaf_");
+                    bool isOpaquePoiDoorLeaf = !isResidentialDoorLeaf
+                        && HasAncestorNamePrefix(mr.transform, "PoiDoor_")
+                        && (HasAncestorNamePrefix(mr.transform, "Door_Leaf_L") || HasAncestorNamePrefix(mr.transform, "Door_Leaf_R"));
                     if (isResidentialDoorLeaf)
                         totalDoorLeaves++;
+                    else if (isOpaquePoiDoorLeaf)
+                        totalPoiDoorLeaves++;
 
                     // Fast path: active non-trigger concave MeshCollider on layer Default with same/equivalent sharedMesh guarantees 100% 0-X-Ray
                     if (HasOwnMatchingDefaultConcaveMeshCollider(mr, mf.sharedMesh, mcScratch))
                     {
                         if (isResidentialDoorLeaf) coveredDoorLeaves++;
+                        else if (isOpaquePoiDoorLeaf) coveredPoiDoorLeaves++;
                         continue;
                     }
 
@@ -2304,6 +2352,7 @@ namespace ZSE.Tests.EditMode
                     if (solidSubmeshes.Count == 0)
                     {
                         if (isResidentialDoorLeaf) totalDoorLeaves--;
+                        else if (isOpaquePoiDoorLeaf) totalPoiDoorLeaves--;
                         continue;
                     }
 
@@ -2311,6 +2360,7 @@ namespace ZSE.Tests.EditMode
                     if (bvh == null || bvh.Tris.Length == 0)
                     {
                         if (isResidentialDoorLeaf) totalDoorLeaves--;
+                        else if (isOpaquePoiDoorLeaf) totalPoiDoorLeaves--;
                         continue;
                     }
 
@@ -2340,6 +2390,13 @@ namespace ZSE.Tests.EditMode
                         continue;
                     }
 
+                    if (isOpaquePoiDoorLeaf)
+                    {
+                        if (testedSamples > 0 && uncovered == 0)
+                            coveredPoiDoorLeaves++;
+                        continue;
+                    }
+
                     if (testedSamples > 0 && uncovered > 0)
                     {
                         violations.Add(FormatViolation(
@@ -2362,6 +2419,18 @@ namespace ZSE.Tests.EditMode
                         Vector3.zero,
                         "DoorLeafAggregate",
                         $"Only {coveredDoorLeaves}/{totalDoorLeaves} ({coveredDoorLeaves * 100f / totalDoorLeaves:F1}%) residential DoorLeaf_* meshes have ballistic coverage (required >= 90%)."));
+                }
+
+                // Aggregate 0-X-Ray gate for opaque PoiDoor_* leaves (allows ~8-12 wide-portal/Skybridge leaves cleared for CapsuleCast walkthrough)
+                if (totalPoiDoorLeaves > 0 && coveredPoiDoorLeaves * 100 < totalPoiDoorLeaves * 85)
+                {
+                    violations.Add(FormatViolation(
+                        mapName,
+                        "Check2b_PoiDoorLeafCoverageTooLow",
+                        "PoiDoor_*/Door_Leaf_*",
+                        Vector3.zero,
+                        "PoiDoorLeafAggregate",
+                        $"Only {coveredPoiDoorLeaves}/{totalPoiDoorLeaves} ({coveredPoiDoorLeaves * 100f / totalPoiDoorLeaves:F1}%) opaque PoiDoor_* leaf meshes have ballistic coverage (required >= 85%)."));
                 }
             }
 
@@ -3786,6 +3855,13 @@ namespace ZSE.Tests.EditMode
 
                     if (!IsOnBallisticLayer(col)) continue;
 
+                    // StairRampCollider_<id> intentionally sits on Layer 0 (Default) while sibling stepped Stair_<id> stays addCollider=false
+                    if (name.StartsWith("StairRampCollider_", StringComparison.Ordinal))
+                    {
+                        AuditBallisticStairRampCollider(mapName, col, violations);
+                        continue;
+                    }
+
                     // On ballistic mask: must have congruent visible solid mesh within <= 0.06m
                     CollectBackingSolidBindings(col, meshCache, bindings, allowParentFallback: false);
                     if (bindings.Count == 0)
@@ -3807,6 +3883,125 @@ namespace ZSE.Tests.EditMode
                             col.bounds.center,
                             col.GetType().Name,
                             $"Whitelisted gameplay collider '{name}' overhangs its visible solid mesh by {maxOver:F3}m (>{Check2BoundsMarginMeters:F2}m): {detail}."));
+                    }
+                }
+            }
+
+            private static Transform FindAncestorStartingWith(Transform tf, string prefix)
+            {
+                for (Transform cur = tf; cur != null; cur = cur.parent)
+                {
+                    if (cur.name.StartsWith(prefix, StringComparison.Ordinal))
+                        return cur;
+                }
+
+                return null;
+            }
+
+            private static Bounds ComputeHierarchyMeshBounds(Transform root)
+            {
+                MeshRenderer[] rends = root.GetComponentsInChildren<MeshRenderer>(false);
+                bool any = false;
+                Bounds b = default;
+                for (int i = 0; i < rends.Length; i++)
+                {
+                    MeshRenderer r = rends[i];
+                    if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || IsLowLodSibling(r.transform)) continue;
+                    if (!any) { b = r.bounds; any = true; }
+                    else b.Encapsulate(r.bounds);
+                }
+
+                return b;
+            }
+
+            private static void AuditBallisticStairRampCollider(string mapName, Collider col, List<string> violations)
+            {
+                string name = col.gameObject.name;
+                string suffix = name.Substring("StairRampCollider_".Length);
+                Transform stairTf = col.transform.parent != null ? col.transform.parent.Find("Stair_" + suffix) : null;
+                if (stairTf == null)
+                {
+                    violations.Add(FormatViolation(
+                        mapName,
+                        "Check5_BallisticAirTrap",
+                        GetPath(col.transform),
+                        col.bounds.center,
+                        col.GetType().Name,
+                        $"Layer-0 '{name}' is missing sibling solid stair mesh 'Stair_{suffix}'."));
+                    return;
+                }
+
+                MeshRenderer[] stairRends = stairTf.GetComponentsInChildren<MeshRenderer>(false);
+                bool anyVis = false;
+                Bounds stairWorldBounds = default;
+                Matrix4x4 stairW2L = stairTf.worldToLocalMatrix;
+                Bounds stairLocalBounds = default;
+                for (int i = 0; i < stairRends.Length; i++)
+                {
+                    MeshRenderer mr = stairRends[i];
+                    if (mr == null || !mr.enabled || !mr.gameObject.activeInHierarchy || IsLowLodSibling(mr.transform)) continue;
+                    MeshFilter mf = mr.GetComponent<MeshFilter>();
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    Bounds mlb = mf.sharedMesh.bounds;
+                    Bounds inStair = TransformLocalAabb(mlb.min, mlb.max, stairW2L * mr.transform.localToWorldMatrix);
+                    if (!anyVis)
+                    {
+                        stairWorldBounds = mr.bounds;
+                        stairLocalBounds = inStair;
+                        anyVis = true;
+                    }
+                    else
+                    {
+                        stairWorldBounds.Encapsulate(mr.bounds);
+                        stairLocalBounds.Encapsulate(inStair.min);
+                        stairLocalBounds.Encapsulate(inStair.max);
+                    }
+                }
+
+                if (!anyVis)
+                {
+                    violations.Add(FormatViolation(
+                        mapName,
+                        "Check5_BallisticAirTrap",
+                        GetPath(col.transform),
+                        col.bounds.center,
+                        col.GetType().Name,
+                        $"Sibling 'Stair_{suffix}' has no active visible MeshRenderer."));
+                    return;
+                }
+
+                float topOver = col.bounds.max.y - stairWorldBounds.max.y;
+                if (topOver > Check2BoundsMarginMeters)
+                {
+                    violations.Add(FormatViolation(
+                        mapName,
+                        "Check5_BallisticAirTrap",
+                        GetPath(col.transform),
+                        col.bounds.center,
+                        col.GetType().Name,
+                        $"StairRampCollider top ({col.bounds.max.y:F2}m) floats {topOver:F3}m (>0.06m) above 'Stair_{suffix}' ({stairWorldBounds.max.y:F2}m)."));
+                }
+
+                if (col is BoxCollider bc)
+                {
+                    Bounds rampInStair = TransformLocalAabb(
+                        bc.center - bc.size * 0.5f,
+                        bc.center + bc.size * 0.5f,
+                        stairW2L * bc.transform.localToWorldMatrix);
+                    Vector3 sc = stairTf.lossyScale;
+                    float sx = Mathf.Abs(sc.x);
+                    float sz = Mathf.Abs(sc.z);
+                    float overLong = Mathf.Max(stairLocalBounds.min.x - rampInStair.min.x, rampInStair.max.x - stairLocalBounds.max.x) * sx;
+                    float overLat = Mathf.Max(stairLocalBounds.min.z - rampInStair.min.z, rampInStair.max.z - stairLocalBounds.max.z) * sz;
+                    if (overLong > 0.15f || overLat > Check2BoundsMarginMeters)
+                    {
+                        violations.Add(FormatViolation(
+                            mapName,
+                            "Check5_BallisticAirTrap",
+                            GetPath(col.transform),
+                            col.bounds.center,
+                            "BoxCollider",
+                            $"StairRampCollider footprint exceeds 'Stair_{suffix}': longitudinal={overLong:F3}m (tol=0.15m), lateral={overLat:F3}m (tol=0.06m)."));
                     }
                 }
             }
