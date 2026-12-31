@@ -1386,7 +1386,7 @@ namespace ZSE.Game.Runtime
                    col.GetComponentInParent<ThirdPersonCapsuleController>() != null;
         }
 
-        private static bool IsValidOutdoorGroundCollider(Collider col)
+        public static bool IsValidOutdoorGroundCollider(Collider col)
         {
             if (col == null)
             {
