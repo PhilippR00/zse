@@ -2536,9 +2536,9 @@ namespace ZSE.Game.Runtime
                 var evt = new CoopSquadContractEventNetData
                 {
                     EventKind = CoopSquadContractEventNetData.KindVisitPoi,
-                    Amount = 0,
+                    SubType = 0,
                     SectorRiskLevel = riskLevel,
-                    IsNightRaid = isNight,
+                    IsNight = isNight,
                     SectorId = sectorId ?? string.Empty,
                     PoiId = poiId
                 };

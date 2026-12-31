@@ -1075,13 +1075,13 @@ namespace ZSE.Game.Runtime
             if (_coordinator != null)
             {
                 IReadOnlyList<ZombieEnemyController> zombies = _coordinator.ActiveZombies;
-                bool isNight = _coordinator.Atmosphere != null && _coordinator.Atmosphere.IsNight;
+                bool raiderIsNight = _coordinator.Atmosphere != null && _coordinator.Atmosphere.IsNight;
                 AtmosphereConfig atmCfg = _coordinator.Atmosphere != null ? _coordinator.Atmosphere.Config : AtmosphereConfig.Default();
                 // MS2-05: Evaluate Raider->Zombie night sight using the Raider's own flashlight state,
                 // never the Host player's flashlight or stealth skill multiplier.
                 float zombieSightMul = AtmosphereAndFlashlightState.ComputeEnemySightRangeMultiplier(
                     atmCfg,
-                    isNight,
+                    raiderIsNight,
                     IsFlashlightLit,
                     nightEnemySightMultiplier: 1.0f);
                 float zombieMaxSight = (_state.Config.SightRangeMeters * zombieSightMul) + 4f;

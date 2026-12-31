@@ -1612,7 +1612,7 @@ namespace ZSE.Game.Runtime
             if (_coordinator != null)
             {
                 IReadOnlyList<RaiderEnemyController> raiders = _coordinator.ActiveRaiders;
-                bool isNight = _coordinator.Atmosphere != null && _coordinator.Atmosphere.IsNight;
+                bool zombieIsNight = _coordinator.Atmosphere != null && _coordinator.Atmosphere.IsNight;
                 AtmosphereConfig atmCfg = _coordinator.Atmosphere != null ? _coordinator.Atmosphere.Config : AtmosphereConfig.Default();
                 for (int i = 0; i < raiders.Count; i++)
                 {
@@ -1626,7 +1626,7 @@ namespace ZSE.Game.Runtime
                     // never the Host player's flashlight or stealth skill multiplier.
                     float raiderSightMul = AtmosphereAndFlashlightState.ComputeEnemySightRangeMultiplier(
                         atmCfg,
-                        isNight,
+                        zombieIsNight,
                         r.IsFlashlightLit,
                         nightEnemySightMultiplier: 1.0f);
                     float sightRange = (_state.Config.SightRangeMeters * raiderSightMul) + 3f;

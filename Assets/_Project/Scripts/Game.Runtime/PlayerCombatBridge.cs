@@ -1417,7 +1417,7 @@ namespace ZSE.Game.Runtime
                     _combatState.ActiveSlot != ActiveWeaponSlot.Firearm ||
                     _combatState.IsReloading ||
                     _combatState.AmmoInReserve <= 0 ||
-                    _combatState.AmmoInMagazine >= _combatState.ActiveFirearmStats.MagazineSize)
+                    _combatState.AmmoInMagazine >= ActiveFirearmStats.MagazineSize)
                 {
                     return false;
                 }
