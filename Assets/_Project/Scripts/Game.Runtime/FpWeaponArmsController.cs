@@ -12,6 +12,7 @@ namespace ZSE.Game.Runtime
     /// in Hip, ADS, recoil, and melee swing with zero floating and zero 1-frame lag.
     /// Automatically hides when a legacy v1 weapon is active.
     /// </summary>
+    [DefaultExecutionOrder(50)]
     public sealed class FpWeaponArmsController : MonoBehaviour
     {
         private struct FingerChain
@@ -85,6 +86,20 @@ namespace ZSE.Game.Runtime
         public bool IsUsingVerticalGrip => _isUsingVerticalGrip;
         public bool HasLeftGripAnchor => _anchorGripL != null;
         public float ReloadLeftHandBlend01 => _reloadLeftHandBlend01;
+        public int SolveCount { get; private set; }
+
+        /// <summary>
+        /// R6-07: Lightweight ADS blend setter used by PlayerCombatBridge so FpWeaponArmsController.LateUpdate
+        /// (DefaultExecutionOrder 50, strictly after ThirdPersonCapsuleController &amp; PlayerCombatBridge)
+        /// performs exactly one IK solve per frame instead of 2-3x.
+        /// </summary>
+        public void SetAdsBlend(float adsBlend01)
+        {
+            if (adsBlend01 >= 0f)
+            {
+                _lastAdsBlend01 = Mathf.Clamp01(adsBlend01);
+            }
+        }
 
         public void SetReloadLeftHandOverride(float blend01, Vector3 weaponPivotLocalOffset)
         {
@@ -299,6 +314,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            SolveCount++;
             Transform camSpace = _armsInstance.transform.parent != null ? _armsInstance.transform.parent : transform;
 
             if (_isUnarmedFistsMode)

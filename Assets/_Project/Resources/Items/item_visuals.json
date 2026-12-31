@@ -29,6 +29,24 @@
       "groundLiftMeters": 0.005
     },
     {
+      "itemId": "ammo_762",
+      "fbxName": "Item_Ammo_556",
+      "prefabName": "Item_Ammo_556",
+      "materialName": "Mat_Item_Ammo_556",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "ammo_308",
+      "fbxName": "Item_Ammo_556",
+      "prefabName": "Item_Ammo_556",
+      "materialName": "Mat_Item_Ammo_556",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    },
+    {
       "itemId": "med_antidote",
       "fbxName": "Item_Med_Antidote",
       "prefabName": "Item_Med_Antidote",

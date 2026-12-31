@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using NUnit.Framework;
 using ZSE.Core.Simulation;
 
@@ -622,6 +623,116 @@ namespace ZSE.Core.Simulation.Tests
             Assert.That(session.Profile.SelectedSlot2WeaponId, Is.Empty);
             Assert.That(res.MessageDe, Does.Contain("Aus Einsatz-Loadout entfernt"),
                 "Selling an equipped weapon must still notify the player that it was removed from the loadout.");
+        }
+
+        [Test]
+        public void R4_04_AllTraderOffers_AcrossAllRepLevelsAndMaxEconomySkills_NeverAllowArbitrage()
+        {
+            ItemsAndLoadoutsConfig iCfg = ItemsAndLoadoutsConfig.Default();
+            CrewAndSkillsConfig crewSkillsCfg = CrewAndSkillsConfig.Default();
+
+            // Check both compiled Default() catalog and live Data/traders.json if accessible from test runner CWD.
+            var catalogs = new List<(string Label, TraderCatalogConfig Config)>
+            {
+                ("Default", TraderCatalogConfig.Default())
+            };
+
+            string repoRoot = TestContext.CurrentContext.TestDirectory;
+            for (int up = 0; up < 6 && !string.IsNullOrEmpty(repoRoot); up++)
+            {
+                string tradersJsonPath = Path.Combine(repoRoot, "Assets", "_Project", "Data", "traders.json");
+                if (File.Exists(tradersJsonPath))
+                {
+                    var options = new System.Text.Json.JsonSerializerOptions { IncludeFields = true, PropertyNameCaseInsensitive = true };
+                    TraderCatalogConfigData raw = System.Text.Json.JsonSerializer.Deserialize<TraderCatalogConfigData>(
+                        File.ReadAllText(tradersJsonPath), options);
+                    Assert.That(raw, Is.Not.Null, "Failed to parse Assets/_Project/Data/traders.json.");
+                    catalogs.Add(("traders.json", TraderCatalogConfig.FromData(raw)));
+                    break;
+                }
+                repoRoot = Path.GetDirectoryName(repoRoot);
+            }
+
+            // Build max-economy modifiers (every economy/trade skill at MaxRank + Mechanic crew hired).
+            var maxEcoProfile = new PlayerProfileState(iCfg);
+            maxEcoProfile.AddCredits(100000);
+            for (int i = 0; i < crewSkillsCfg.Skills.Count; i++)
+            {
+                SkillDefinition sk = crewSkillsCfg.Skills[i];
+                if (sk.TraderBuyDiscountPerRank > 0f || sk.TraderSellPriceBonusPerRank > 0f || sk.TraderLootSellPriceBonusPerRank > 0f)
+                {
+                    maxEcoProfile.SetSkillRank(sk.SkillId, sk.MaxRank);
+                }
+            }
+            CrewSystem.TryHireRole(maxEcoProfile, "crew_mechanic", crewSkillsCfg);
+            PlayerProgressionModifiers maxEcoMods = SkillTreeSystem.ComputeModifiers(maxEcoProfile, crewSkillsCfg);
+            Assert.That(maxEcoMods.TraderBuyPriceMultiplier, Is.LessThan(0.85f), "Expected active buy discount in max-economy profile.");
+            Assert.That(maxEcoMods.TraderSellPriceGeneralMultiplier, Is.GreaterThan(1.15f), "Expected active sell bonus in max-economy profile.");
+
+            PlayerProgressionModifiers[] modProfiles = { null, maxEcoMods };
+
+            foreach ((string label, TraderCatalogConfig tCfg) in catalogs)
+            {
+                for (int mi = 0; mi < modProfiles.Length; mi++)
+                {
+                    PlayerProgressionModifiers mods = modProfiles[mi];
+                    string modTag = mods == null ? "0-Skills" : "MaxEcoSkills+Mechanic";
+
+                    for (int rep = 1; rep <= TraderDefinition.MaxReputationLevel; rep++)
+                    {
+                        var profile = new PlayerProfileState(iCfg);
+                        for (int ti = 0; ti < tCfg.Traders.Count; ti++)
+                        {
+                            TraderDefinition td = tCfg.Traders[ti];
+                            profile.SetTraderVolume(td.TraderId, td.GetRequiredVolumeCreditsForLevel(rep));
+                            int reqContracts = td.GetRequiredContractsForLevel(rep);
+                            for (int c = 0; c < reqContracts; c++)
+                            {
+                                profile.AddTraderContractCompletion(td.TraderId, 25);
+                            }
+                            Assert.That(td.GetReputationLevel(profile), Is.EqualTo(rep));
+                        }
+
+                        for (int bi = 0; bi < tCfg.Traders.Count; bi++)
+                        {
+                            TraderDefinition buyTrader = tCfg.Traders[bi];
+                            for (int oi = 0; oi < buyTrader.Offers.Count; oi++)
+                            {
+                                TraderOfferDefinition offer = buyTrader.Offers[oi];
+                                int effectiveBuy = TraderService.ComputeBuyOfferPriceCredits(offer, mods);
+                                int maxAllowedSell = (int)Math.Floor(effectiveBuy * TraderService.AntiArbitrageMaxSellToBuyRatio);
+
+                                for (int si = 0; si < tCfg.Traders.Count; si++)
+                                {
+                                    TraderDefinition sellTrader = tCfg.Traders[si];
+                                    int effectiveSell = TraderService.ComputeSellTotalCredits(
+                                        profile, sellTrader.TraderId, offer.ItemId, offer.BundleQuantity, tCfg, iCfg, mods);
+
+                                    Assert.That(effectiveSell, Is.LessThanOrEqualTo(maxAllowedSell),
+                                        $"[{label} | {modTag} | Rep {rep}] Arbitrage violation: buy '{offer.OfferId}' ({offer.BundleQuantity}x {offer.ItemId}) from '{buyTrader.TraderId}' for {effectiveBuy} CR, sell to '{sellTrader.TraderId}' for {effectiveSell} CR > floor({effectiveBuy}*0.90)={maxAllowedSell} CR.");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // End-to-end transaction verification for medic_serum_bundle at Rep 5 + Max Economy skills
+            TraderCatalogConfig liveCfg = catalogs[catalogs.Count - 1].Config;
+            TraderDefinition medic = liveCfg.FindById("trader_medic");
+            maxEcoProfile.SetTraderVolume("trader_medic", medic.RepLevel5VolumeCredits);
+            for (int c = 0; c < medic.RepLevel5RequiredContracts; c++)
+            {
+                maxEcoProfile.AddTraderContractCompletion("trader_medic", 25);
+            }
+            maxEcoProfile.MarkStoryContractCompleted("contract_medic_06");
+            int creditsBefore = maxEcoProfile.Credits;
+            TradeTransactionResult buyRes = TraderService.TryBuyOffer(maxEcoProfile, "trader_medic", "medic_serum_bundle", liveCfg, iCfg, maxEcoMods);
+            Assert.That(buyRes.Succeeded, Is.True, buyRes.MessageDe);
+            TradeTransactionResult sellRes = TraderService.TrySellFromStash(maxEcoProfile, "trader_medic", "med_antidote", 2, liveCfg, iCfg, maxEcoMods);
+            Assert.That(sellRes.Succeeded, Is.True, sellRes.MessageDe);
+            Assert.That(maxEcoProfile.Credits, Is.LessThan(creditsBefore),
+                "Buying medic_serum_bundle at Rep 5 + Max Economy skills and immediately reselling must strictly lose credits.");
         }
     }
 }
