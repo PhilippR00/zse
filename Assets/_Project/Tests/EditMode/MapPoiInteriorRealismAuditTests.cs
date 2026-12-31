@@ -366,8 +366,8 @@ namespace ZSE.Tests.EditMode
                         if (string.IsNullOrEmpty(pref)) continue;
 
                         string objNameLow = tf.name.ToLowerInvariant();
-                        // Explicitly medical rooms (e.g., clinic_exam inside Walkable_kl_* on Map04_Klinik) legitimately host medical props.
-                        if (objNameLow.Contains("clinic_exam")) continue;
+                        // Explicitly medical rooms (e.g., clinic_exam / triage_airlock inside Walkable_kl_* on Map04_Klinik) legitimately host medical props.
+                        if (objNameLow.Contains("clinic_exam") || objNameLow.Contains("triage_airlock")) continue;
 
                         for (int ti = 0; ti < medicalPropTokens.Length; ti++)
                         {

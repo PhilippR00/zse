@@ -1163,7 +1163,8 @@ namespace ZSE.Game.Runtime
                         _clearanceRayBuffer,
                         out float supportY,
                         maxAboveMeters: 1.15f,
-                        maxBelowMeters: 0.50f))
+                        maxBelowMeters: 0.50f,
+                        allowStairs: false))
                 {
                     float desiredOffset = supportY - baseNavPos.y;
                     if (desiredOffset >= MinSunkenSurfaceOffsetMeters)

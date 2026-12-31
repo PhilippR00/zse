@@ -511,7 +511,7 @@ namespace ZSE.Game.Runtime
                     _clearanceRayBuffer,
                     out float liftedSurfaceY,
                     minSinkMeters: 0.08f,
-                    maxSinkMeters: 1.15f))
+                    maxSinkMeters: 0.22f))
             {
                 var liftedProbe = new Vector3(candidateNavPos.x, liftedSurfaceY, candidateNavPos.z);
                 if (NavMesh.SamplePosition(liftedProbe, out NavMeshHit upperHit, 0.65f, NavMesh.AllAreas) &&

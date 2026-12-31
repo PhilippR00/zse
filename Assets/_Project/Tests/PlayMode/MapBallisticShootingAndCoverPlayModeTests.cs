@@ -1148,13 +1148,15 @@ namespace ZSE.Tests.PlayMode
                 Vector3 outwardLocal = new Vector3(s.Dx, 0f, s.Dz);
                 Vector3 tangentLocal = new Vector3(-s.Dz, 0f, s.Dx);
 
+                bool isIntactV6Window = s.IsV6 && !string.Equals(s.Opening.Kind, "WIN_BROKEN", StringComparison.OrdinalIgnoreCase);
                 int testedRays = 0;
                 bool anyClear = false;
+                bool anyV6GlassHit = false;
                 bool hasFirstBlock = false;
                 RaycastHit firstBlockHit = default;
                 float firstBlockHeight = 0f;
 
-                for (float h = WindowHeightScanStart; h <= maxWinHeight + 0.001f && !anyClear; h += WindowHeightScanStep)
+                for (float h = WindowHeightScanStart; h <= maxWinHeight + 0.001f && !anyClear && !anyV6GlassHit; h += WindowHeightScanStep)
                 {
                     for (int li = 0; li < WindowLateralOffsets.Length; li++)
                     {
@@ -1172,6 +1174,14 @@ namespace ZSE.Tests.PlayMode
                             break;
                         }
 
+                        if (isIntactV6Window && hit.collider != null &&
+                            hit.collider.name.IndexOf("V6_Glass_Col", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            // Issue #236: Intact POI V6 glazed windows intentionally block bullets and zombies via V6_Glass_Col.
+                            anyV6GlassHit = true;
+                            break;
+                        }
+
                         if (!hasFirstBlock)
                         {
                             hasFirstBlock = true;
@@ -1181,7 +1191,7 @@ namespace ZSE.Tests.PlayMode
                     }
                 }
 
-                if (!anyClear)
+                if (!anyClear && !anyV6GlassHit)
                 {
                     stats.AddFailureCategory("Window_OpenShot");
                     failures.Add(
