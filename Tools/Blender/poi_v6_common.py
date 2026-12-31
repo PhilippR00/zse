@@ -1538,9 +1538,19 @@ class PoiV6Builder:
                 0.075, win_w + 0.14, ext_mat, segs=10,
                 rot_z_deg=90.0, rot_y_deg=yaw, vc_mode="detail",
             )
-            # Clear vinyl inset (intact glazing -> V6_Glass_Col)
             gc = Vector((ex, ym, ez)) + out_n * glass_off
-            self.add_box_unity("V6_Glass_Col", gc.x, gc.y, gc.z, win_w - 0.08, win_h - 0.08, 0.02, glass_mat, rot_y_deg=yaw)
+            if op_kind == "WIN_BROKEN":
+                # Broken vinyl/window corners -> shards only in V6_Glass_NoCol so shots pass cleanly
+                shard_positions = [(-0.34, -0.32, 0.24, 0.22), (0.34, 0.30, 0.26, 0.24), (-0.30, 0.32, 0.20, 0.18), (0.30, -0.34, 0.22, 0.16)]
+                for sx_f, sy_f, sw, sh in shard_positions:
+                    sp = gc + tangent * (sx_f * win_w) + Vector((0.0, sy_f * win_h, 0.0))
+                    p0 = sp - tangent * (sw * 0.5) - Vector((0.0, sh * 0.5, 0.0))
+                    p1 = sp + tangent * (sw * 0.5) - Vector((0.0, sh * 0.35, 0.0))
+                    p2 = sp + tangent * (self.rng.uniform(-0.04, 0.04)) + Vector((0.0, sh * 0.55, 0.0))
+                    self.add_tri_unity("V6_Glass_NoCol", (p0.x, p0.y, p0.z), (p1.x, p1.y, p1.z), (p2.x, p2.y, p2.z), glass_mat, double_sided=True)
+            else:
+                # Intact clear vinyl inset -> V6_Glass_Col
+                self.add_box_unity("V6_Glass_Col", gc.x, gc.y, gc.z, win_w - 0.08, win_h - 0.08, 0.02, glass_mat, rot_y_deg=yaw)
             return
 
         if style == "bunker_slit":

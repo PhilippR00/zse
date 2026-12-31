@@ -2245,6 +2245,14 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertIn("upper_slab", common_src)
         self.assertIn("double_sided", common_src)
         self.assertIn("seal_h", common_src)
+        # tent_flap must emit WIN_BROKEN shards in V6_Glass_NoCol rather than returning early with V6_Glass_Col
+        self.assertGreaterEqual(common_src.count('if op_kind == "WIN_BROKEN":'), 2)
+        tent_block = common_src.split('if style == "tent_flap":', 1)[1].split("return", 1)[0]
+        self.assertIn('if op_kind == "WIN_BROKEN":', tent_block)
+        self.assertIn("V6_Glass_NoCol", tent_block)
+        # serum_labor must not place a freestanding glass panel across interior door (3,2,E)/(4,2,W)
+        s06_src = (blender_dir / "build_poi_v6_sector06.py").read_text(encoding="utf-8")
+        self.assertNotIn('"V6_Glass_Col", -5.0, 1.65, -3.9', s06_src)
 
         # 2) Intact glazing MUST use V6_Glass_Col; only shards / tiny bottles / skybridge remain NoCol
         for py_path in [blender_dir / "poi_v6_common.py"] + [

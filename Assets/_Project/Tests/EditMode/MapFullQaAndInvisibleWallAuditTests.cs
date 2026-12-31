@@ -1319,7 +1319,11 @@ namespace ZSE.Tests.EditMode
 
                     bool isChainDeco = combined.IndexOf("Chain", StringComparison.OrdinalIgnoreCase) >= 0
                         && combined.IndexOf("Chainlink", StringComparison.OrdinalIgnoreCase) < 0;
+                    bool isIntactPoiV6Glass =
+                        name.StartsWith("V6_Glass", StringComparison.OrdinalIgnoreCase) &&
+                        name.IndexOf("_NoCol", StringComparison.OrdinalIgnoreCase) < 0;
                     bool isSolidV5FalsePositive =
+                        isIntactPoiV6Glass ||
                         combined.IndexOf("Composter", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         combined.IndexOf("CableSpool", StringComparison.OrdinalIgnoreCase) >= 0;
                     bool matchesDecoName = !isSolidV5FalsePositive && (isChainDeco

@@ -437,11 +437,10 @@ def build_serum_labor() -> str:
     # Roof biohazard warning beacon
     b.add_cyl_unity("V6_Detail_NoCol", 12.2, ry + 1.2, 8.2, 0.16, 0.34, M_EMIT_AMBER, segs=12)
 
-    # Cleanroom interior linear LED light bars & subtle glass observation screens
+    # Cleanroom interior linear LED light bars (floating frosted glass screen at x=-5.0 removed: blocked D_INT (3,2,E)!)
     for lx in (-10.0, -5.0, 0.0, 5.0):
         b.add_box_unity("V6_Detail_NoCol", lx, 4.04, 0.0, 3.2, 0.05, 0.22, M_EMIT_COOL)
         b.add_box_unity("V6_Detail_NoCol", lx, 8.24, 0.0, 3.2, 0.05, 0.22, M_EMIT_COOL)
-    b.add_box_unity("V6_Glass_Col", -5.0, 1.65, -3.9, 0.04, 2.2, 3.4, M_GLASS_FROST)
 
     # SERUM-LABOR Sign (Slot 0) on East canopy, South, West & North facades + 3D bio/med cross
     _sign(b, 17.64, 4.02, -4.0, width=5.6, height=1.18, depth=0.14, face_dir="E", slot_idx=0, frame_mat=M_ACC_YELLOW)

@@ -257,8 +257,8 @@ namespace ZSE.Tests.EditMode
                         for (int oi = 0; oi < floorObjects.Count; oi++)
                         {
                             var fo = floorObjects[oi];
-                            if (fo.bounds.max.y <= minBlockY) continue;
-                            if (Mathf.Abs(fo.bounds.min.y - poster.bounds.min.y) > 2.2f && fo.bounds.min.y > poster.bounds.max.y) continue;
+                            // Require real vertical overlap on the same floor (prevents F1 props at y=13.7m from flagging F0 posters at y=10.8m).
+                            if (fo.bounds.min.y >= poster.bounds.max.y || fo.bounds.max.y <= minBlockY) continue;
 
                             Vector3 rel = fo.bounds.center - poster.bounds.center;
                             float fwdDist = Vector3.Dot(new Vector3(rel.x, 0f, rel.z), outward);
@@ -365,10 +365,20 @@ namespace ZSE.Tests.EditMode
                         string pref = GetPrefabAssetName(tf.gameObject);
                         if (string.IsNullOrEmpty(pref)) continue;
 
+                        string objNameLow = tf.name.ToLowerInvariant();
+                        // Explicitly medical rooms (e.g., clinic_exam inside Walkable_kl_* on Map04_Klinik) legitimately host medical props.
+                        if (objNameLow.Contains("clinic_exam")) continue;
+
                         for (int ti = 0; ti < medicalPropTokens.Length; ti++)
                         {
                             if (pref.IndexOf(medicalPropTokens[ti], StringComparison.OrdinalIgnoreCase) >= 0)
                             {
+                                // Breathing-air / decon cylinder racks are valid inside cleanroom_airlock & decon rooms on Map06_Chemiepark.
+                                if (medicalPropTokens[ti].Equals("Prop_S04_OxygenRack", StringComparison.OrdinalIgnoreCase) &&
+                                    (objNameLow.Contains("cleanroom_airlock") || objNameLow.Contains("decon") || objNameLow.Contains("dekon")))
+                                {
+                                    continue;
+                                }
                                 violations.Add($"{bld.name}: Non-medical POI contains medical prop '{tf.name}' ({pref}).");
                                 break;
                             }

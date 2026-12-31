@@ -6144,9 +6144,9 @@ public static class WorldCompilerEditor
                     Vector3 tangent = new Vector3(Mathf.Abs(wd.dz), 0f, Mathf.Abs(wd.dx));
 
                     float tightDepth = radDepth + 0.04f;
-                    float exclDepth = Mathf.Max(0.50f, radDepth + 0.35f);
+                    float exclDepth = Mathf.Max(0.28f, radDepth + 0.16f);
                     Vector3 tightSizeXZ = tangent * (radHalfW * 2f) + new Vector3(Mathf.Abs(wd.dx), 0f, Mathf.Abs(wd.dz)) * tightDepth;
-                    Vector3 exclSizeXZ = tangent * (radHalfW * 2f + 0.25f) + new Vector3(Mathf.Abs(wd.dx), 0f, Mathf.Abs(wd.dz)) * exclDepth;
+                    Vector3 exclSizeXZ = tangent * (radHalfW * 2f + 0.10f) + new Vector3(Mathf.Abs(wd.dx), 0f, Mathf.Abs(wd.dz)) * exclDepth;
 
                     Bounds tightB = new Bounds(
                         wallFace + inward * (tightDepth * 0.5f) + Vector3.up * (radTopH * 0.5f),
@@ -7357,8 +7357,9 @@ public static class WorldCompilerEditor
                 }
             }
 
-            // Issue #232: Never place a loot container in front of / colliding with a pre-planned radiator!
-            if (radiatorLocalBounds != null)
+            // Issue #232: Prefer non-radiator wall spots first (strict pass); in fallback pass keep loot wall-snapped
+            // inside the room rather than pushing it off the wall (>0.55m / CheckN), and let clutter skip the radiator!
+            if (strictDoor && radiatorLocalBounds != null)
             {
                 for (int ri = 0; ri < radiatorLocalBounds.Count; ri++)
                 {
@@ -7421,6 +7422,16 @@ public static class WorldCompilerEditor
             });
         }
 
+        bool HitsPlannedRadiator(Bounds b)
+        {
+            if (radiatorLocalBounds == null) return false;
+            for (int ri = 0; ri < radiatorLocalBounds.Count; ri++)
+            {
+                if (b.Intersects(radiatorLocalBounds[ri])) return true;
+            }
+            return false;
+        }
+
         float[] wallLateralShifts = { 0f, -0.22f, 0.22f };
 
         foreach (bool strict in new[] { true, false })
@@ -7476,6 +7487,7 @@ public static class WorldCompilerEditor
                             continue;
 
                         float score = 1000f;
+                        if (!HitsPlannedRadiator(candBox)) score += 200f;
                         if (!isWin[bIdx]) score += 60f;
                         if (!isWin[sIdx]) score += 40f;
                         if (HasOpenRoomCellAhead(cell.x, cell.z, backW.dx, backW.dz)) score += 25f;
@@ -7508,6 +7520,7 @@ public static class WorldCompilerEditor
                             continue;
 
                         float score = 500f;
+                        if (!HitsPlannedRadiator(candBox)) score += 200f;
                         if (!isWin[w]) score += 80f;
                         if (HasOpenRoomCellAhead(cell.x, cell.z, wd.dx, wd.dz)) score += 25f;
                         if (Mathf.Abs(shift) < 0.01f) score += 5f;
@@ -8100,7 +8113,9 @@ public static class WorldCompilerEditor
                                 }
 
                                 // 1b. Issue #231: Hard Radiator Exclusion Check — zero armchairs, chairs, boxes, shelves or tables overlapping radiators!
-                                if (!exactBlocked && floorRadiatorBounds != null)
+                                //     Essential beds (and compact rooms <= 5 cells) keep priority and omit only the conflicting radiator in clutter pass.
+                                bool allowRadiatorOverride = propIsBed || cells.Count <= 5;
+                                if (!exactBlocked && !allowRadiatorOverride && floorRadiatorBounds != null)
                                 {
                                     for (int ri = 0; ri < floorRadiatorBounds.Count; ri++)
                                     {
@@ -8780,7 +8795,7 @@ public static class WorldCompilerEditor
             if (rt.Contains("gym_foyer") || rt.Contains("arcade_porch"))
                 return new[] { $"{PropRoot}/Prop_OfficeDesk.fbx", $"{V2ModelRoot}/Prop_ParkBench.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
             if (rt.Contains("clinic_waiting") || rt.Contains("waiting_lounge"))
-                return new[] { $"{PropRoot}/Prop_SofaTable_V3.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropV5IntRoot}/Prop_FloorLamp_V5.fbx", $"{V2ModelRoot}/Prop_ParkBench.fbx" };
+                return new[] { $"{PropRoot}/Prop_SofaTable_V3.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx", $"{PropV5IntRoot}/Prop_Bookshelf_V5.fbx", $"{PropV5IntRoot}/Prop_FloorLamp_V5.fbx", $"{PropV5IntRoot}/Prop_TvSideboard_V5.fbx" };
             if (rt.Contains("triage_supply"))
                 return new[] { $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
             if (rt.Contains("triage_airlock"))
@@ -24462,8 +24477,13 @@ public static class WorldCompilerEditor
                     foreach (MeshFilter mf in hpInst.GetComponentsInChildren<MeshFilter>(true))
                     {
                         if (mf == null || mf.sharedMesh == null || mf.GetComponent<Collider>() != null) continue;
-                        if (mf.gameObject.name.IndexOf("Glass", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            mf.gameObject.name.EndsWith("_NoCol", StringComparison.OrdinalIgnoreCase)) continue;
+                        string mfn = mf.gameObject.name;
+                        bool isHeroGlassCol = mfn.StartsWith("V6_Glass", StringComparison.OrdinalIgnoreCase) &&
+                                              mfn.IndexOf("_NoCol", StringComparison.OrdinalIgnoreCase) < 0;
+                        if (!isHeroGlassCol &&
+                            (mfn.IndexOf("Glass", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             mfn.IndexOf("_NoCol", StringComparison.OrdinalIgnoreCase) >= 0)) continue;
+                        if (isHeroGlassCol) mf.gameObject.layer = 0;
                         MeshCollider mc = mf.gameObject.AddComponent<MeshCollider>();
                         mc.sharedMesh = mf.sharedMesh;
                         mc.convex = false;
