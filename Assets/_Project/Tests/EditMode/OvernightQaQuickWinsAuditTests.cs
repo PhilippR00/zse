@@ -2,11 +2,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using ZSE.Core.Simulation;
-using ZSE.Game.Runtime;
 
 namespace ZSE.Tests.EditMode
 {
@@ -91,24 +91,42 @@ namespace ZSE.Tests.EditMode
             Assert.That(resBytes, Is.EqualTo(dataBytes),
                 "Resources/Items/item_visuals.json must stay byte-identical to Data/item_visuals.json.");
 
-            ItemVisualCatalog.ClearCache();
-            ItemVisualCatalog catalog = ItemVisualCatalog.TryFromJson(File.ReadAllText(DataItemVisualsPath));
+            Type catalogType = Type.GetType("ZSE.Game.Runtime.ItemVisualCatalog, ZSE.Game.Runtime");
+            Assert.That(catalogType, Is.Not.Null, "Could not locate ZSE.Game.Runtime.ItemVisualCatalog.");
+            Type entryType = Type.GetType("ZSE.Game.Runtime.ItemVisualEntry, ZSE.Game.Runtime");
+            Assert.That(entryType, Is.Not.Null, "Could not locate ZSE.Game.Runtime.ItemVisualEntry.");
+
+            MethodInfo clearCache = catalogType.GetMethod("ClearCache", BindingFlags.Public | BindingFlags.Static);
+            clearCache?.Invoke(null, null);
+
+            MethodInfo tryFromJson = catalogType.GetMethod("TryFromJson", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
+            MethodInfo defaultMethod = catalogType.GetMethod("Default", BindingFlags.Public | BindingFlags.Static);
+            MethodInfo tryGetItem = catalogType.GetMethod("TryGetItem", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(string), entryType.MakeByRefType() }, null);
+            PropertyInfo worldPathProp = entryType.GetProperty("WorldResourcePath", BindingFlags.Public | BindingFlags.Instance);
+            Assert.That(tryFromJson, Is.Not.Null);
+            Assert.That(defaultMethod, Is.Not.Null);
+            Assert.That(tryGetItem, Is.Not.Null);
+            Assert.That(worldPathProp, Is.Not.Null);
+
+            object catalog = tryFromJson.Invoke(null, new object[] { File.ReadAllText(DataItemVisualsPath) });
             Assert.That(catalog, Is.Not.Null, "Failed to parse Data/item_visuals.json.");
-            ItemVisualCatalog defaults = ItemVisualCatalog.Default();
+            object defaults = defaultMethod.Invoke(null, null);
+            Assert.That(defaults, Is.Not.Null);
 
-            Assert.That(catalog.TryGetItem("ammo_762", out ItemVisualEntry ammo762), Is.True,
-                "R4-13: ammo_762 must have an explicit entry in item_visuals.json.");
-            Assert.That(catalog.TryGetItem("ammo_308", out ItemVisualEntry ammo308), Is.True,
-                "R4-13: ammo_308 must have an explicit entry in item_visuals.json.");
-            Assert.That(defaults.TryGetItem("ammo_762", out _), Is.True,
-                "R4-13: ItemVisualCatalog.Default() must include ammo_762.");
-            Assert.That(defaults.TryGetItem("ammo_308", out _), Is.True,
-                "R4-13: ItemVisualCatalog.Default() must include ammo_308.");
+            object[] a762Args = { "ammo_762", null };
+            Assert.That((bool)tryGetItem.Invoke(catalog, a762Args), Is.True, "R4-13: ammo_762 must have an explicit entry in item_visuals.json.");
+            object[] a308Args = { "ammo_308", null };
+            Assert.That((bool)tryGetItem.Invoke(catalog, a308Args), Is.True, "R4-13: ammo_308 must have an explicit entry in item_visuals.json.");
 
-            Assert.That(Resources.Load<GameObject>(ammo762.WorldResourcePath), Is.Not.Null,
-                $"R4-13: ammo_762 prefab '{ammo762.WorldResourcePath}' failed to load.");
-            Assert.That(Resources.Load<GameObject>(ammo308.WorldResourcePath), Is.Not.Null,
-                $"R4-13: ammo_308 prefab '{ammo308.WorldResourcePath}' failed to load.");
+            object[] a762DefArgs = { "ammo_762", null };
+            Assert.That((bool)tryGetItem.Invoke(defaults, a762DefArgs), Is.True, "R4-13: ItemVisualCatalog.Default() must include ammo_762.");
+            object[] a308DefArgs = { "ammo_308", null };
+            Assert.That((bool)tryGetItem.Invoke(defaults, a308DefArgs), Is.True, "R4-13: ItemVisualCatalog.Default() must include ammo_308.");
+
+            string ammo762Path = (string)worldPathProp.GetValue(a762Args[1]);
+            string ammo308Path = (string)worldPathProp.GetValue(a308Args[1]);
+            Assert.That(Resources.Load<GameObject>(ammo762Path), Is.Not.Null, $"R4-13: ammo_762 prefab '{ammo762Path}' failed to load.");
+            Assert.That(Resources.Load<GameObject>(ammo308Path), Is.Not.Null, $"R4-13: ammo_308 prefab '{ammo308Path}' failed to load.");
 
             ItemsAndLoadoutsConfigData itemsRaw = JsonUtility.FromJson<ItemsAndLoadoutsConfigData>(File.ReadAllText(ItemsJsonPath));
             ItemsAndLoadoutsConfig itemsCfg = ItemsAndLoadoutsConfig.FromData(itemsRaw);
@@ -123,15 +141,17 @@ namespace ZSE.Tests.EditMode
                     continue;
                 }
 
-                if (!catalog.TryGetItem(item.Id, out ItemVisualEntry entry))
+                object[] lookupArgs = { item.Id, null };
+                if (!(bool)tryGetItem.Invoke(catalog, lookupArgs) || lookupArgs[1] == null)
                 {
                     missing.Add($"{item.Id} (missing from item_visuals.json)");
                     continue;
                 }
 
-                if (Resources.Load<GameObject>(entry.WorldResourcePath) == null)
+                string wp = (string)worldPathProp.GetValue(lookupArgs[1]);
+                if (Resources.Load<GameObject>(wp) == null)
                 {
-                    missing.Add($"{item.Id} (Resources prefab '{entry.WorldResourcePath}' missing)");
+                    missing.Add($"{item.Id} (Resources prefab '{wp}' missing)");
                 }
             }
 
