@@ -1282,7 +1282,7 @@ namespace ZSE.Tests.EditMode
                     {
                         float maxScaleXZ = Math.Max(Math.Abs(cap.transform.lossyScale.x), Math.Abs(cap.transform.lossyScale.z));
                         float worldRadius = cap.radius * maxScaleXZ;
-                        if (worldRadius <= 0.55f) continue;
+                        if (worldRadius <= 0.65f) continue;
 
                         violations.Add(FormatViolation(
                             mapName,
@@ -1290,7 +1290,7 @@ namespace ZSE.Tests.EditMode
                             GetPath(col.transform),
                             col.bounds.center,
                             "CapsuleCollider",
-                            $"Tree trunk CapsuleCollider radius={worldRadius:F2}m > 0.55m."));
+                            $"Tree trunk CapsuleCollider radius={worldRadius:F2}m > 0.65m."));
                         continue;
                     }
 

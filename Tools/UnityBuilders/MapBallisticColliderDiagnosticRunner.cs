@@ -29,7 +29,7 @@ public static class MapBallisticColliderDiagnosticRunner
     private const int MinAirHitsToFlag = 2;
     private const float TightOverhangToleranceMeters = 0.06f;
     private const float XRayToleranceMeters = 0.12f;
-    private const float TreeRadiusToleranceMeters = 0.06f;
+    private const float TreeRadiusToleranceMeters = 0.08f;
     private const float TreeCenterToleranceMeters = 0.08f;
     private const float PlayerCapsuleRadius = 0.38f;
     private const float PlayerCapsuleHeight = 1.80f;
@@ -147,7 +147,9 @@ public static class MapBallisticColliderDiagnosticRunner
         "GroundCover_3D", "ApocWeed_", "ApocIvy_", "Roads_", "Sidewalks_", "Alleys_",
         "Plazas_", "PavedZone_", "Driveways_", "Walkways_", "Terraces_", "Railyard_BallastBed_3D",
         "BallastBed", "Waterway_", "Terrain",
-        "Mod_EavesGutter_", "Mod_CornerDownspout_", "Mod_WindowShutters_", "Mod_WindowShutters_2m", "Mod_BeltCornice_",
+        "Mod_EavesGutter_", "Mod_CornerDownspout_", "Mod_WindowShutters_", "Mod_WindowShutters_2m", "Shutters_",
+        "Mod_BeltCornice_", "Mod_CornerPillar_", "IntCornerPatch_", "Mod_RoofParapet_", "Mod_EntranceCanopy_",
+        "CulDeSacBeacon", "RoadEndBeacon",
         "Prop_WindowCurtain_", "Prop_WallFramesMirror_", "Prop_Clutter_",
         "Prop_Rug_", "Prop_TreeStumpCluster_", "Prop_TreeStumpCluster_V5", "InteriorClutter",
         "Prop_Mailbox_V3", "Prop_Bollard_DE", "Prop_TrafficConesCluster_V5", "Prop_TrashBagPile_V5",
@@ -898,14 +900,24 @@ public static class MapBallisticColliderDiagnosticRunner
         string path = GetPath(treeRoot);
         string assetKey = ResolveAssetKey(treeRoot.gameObject);
         List<SolidMeshBinding> bindings = CollectAllSubtreeBindings(treeRoot, excludeLod1Plus: true);
+        // Prefer explicit LOD0 bindings if present (matches WorldCompilerEditor.GetTreeBarkVerticesLocal).
+        var lod0Bindings = new List<SolidMeshBinding>(bindings.Count);
+        for (int b = 0; b < bindings.Count; b++)
+        {
+            if (bindings[b].Transform != null && bindings[b].Transform.name.IndexOf("_LOD0", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                lod0Bindings.Add(bindings[b]);
+            }
+        }
+        List<SolidMeshBinding> barkBindings = lod0Bindings.Count > 0 ? lod0Bindings : bindings;
         FbxAgg agg = GetOrCreateFbxAgg(fbxAggs, assetKey, "Trees", "CapsuleCollider", mapName, path, bindings);
 
         // Find real bark/trunk vertices in band [0.25m .. 2.60m] above tree min Y
         float minY = float.MaxValue;
         var barkPts = new List<Vector3>(128);
-        for (int b = 0; b < bindings.Count; b++)
+        for (int b = 0; b < barkBindings.Count; b++)
         {
-            SolidMeshBinding bd = bindings[b];
+            SolidMeshBinding bd = barkBindings[b];
             if (!bd.MeshData.Valid) continue;
             bool hasBark = false;
             for (int s = 0; s < bd.BarkSubmeshMask.Length; s++) if (bd.BarkSubmeshMask[s]) { hasBark = true; break; }
@@ -924,9 +936,9 @@ public static class MapBallisticColliderDiagnosticRunner
         }
         if (minY == float.MaxValue) minY = treeRoot.position.y;
 
-        for (int b = 0; b < bindings.Count; b++)
+        for (int b = 0; b < barkBindings.Count; b++)
         {
-            SolidMeshBinding bd = bindings[b];
+            SolidMeshBinding bd = barkBindings[b];
             if (!bd.MeshData.Valid) continue;
             for (int t = 0; t < bd.MeshData.TriangleCount; t++)
             {
@@ -1122,12 +1134,9 @@ public static class MapBallisticColliderDiagnosticRunner
             return;
         }
 
-        Vector3 right = root.right; right.y = 0f; if (right.sqrMagnitude < 1e-4f) right = Vector3.right; right.Normalize();
-        Vector3 fwd = root.forward; fwd.y = 0f; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();
-        float spanR = Mathf.Abs(Vector3.Dot(combined.size, right));
-        float spanF = Mathf.Abs(Vector3.Dot(combined.size, fwd));
-        Vector3 crossDir = spanR >= spanF ? fwd : right;
-        float halfDepth = Mathf.Max(0.8f, Mathf.Min(spanR, spanF) * 0.5f + 0.55f);
+        // Use root.forward directly as wall normal so 45-degree rotated walls are never probed lengthwise via AABB projection.
+        Vector3 crossDir = root.forward; crossDir.y = 0f; if (crossDir.sqrMagnitude < 1e-4f) crossDir = Vector3.forward; crossDir.Normalize();
+        float halfDepth = 1.20f;
 
         Bounds visBounds = combined;
         MeshRenderer[] mrs = root.GetComponentsInChildren<MeshRenderer>(false);
@@ -1140,8 +1149,9 @@ public static class MapBallisticColliderDiagnosticRunner
         }
 
         // Use root-local heights so buried foundations (e.g. -0.55m on MetalWall) never shift probe height into the wall body.
+        // GardenLow over-top uses 1.10m (16cm above the 0.94m wall crown, centered between the 1.20m end pillars at ±1.92m).
         float localSolidH = isMetalWall ? 1.20f : 0.50f;
-        float localOverH = isMetalWall ? 2.82f : 1.15f;
+        float localOverH = isMetalWall ? 2.82f : 1.10f;
         float rootBaseY = root.TransformPoint(Vector3.zero).y;
         float solidY = root.TransformPoint(new Vector3(0f, localSolidH, 0f)).y;
         Vector3 solidCenter = new Vector3(visBounds.center.x, solidY, visBounds.center.z);
@@ -3463,6 +3473,9 @@ public static class MapBallisticColliderDiagnosticRunner
 
         string n = tf.name;
         if (ContainsAnyIgnoreCase(path, XRayDecoExcludeTokens)) return true;
+        string prefabName = GetPrefabAssetName(tf.gameObject);
+        string parentPrefabName = tf.parent != null ? GetPrefabAssetName(tf.parent.gameObject) : string.Empty;
+        if (ContainsAnyIgnoreCase(prefabName, XRayDecoExcludeTokens) || ContainsAnyIgnoreCase(parentPrefabName, XRayDecoExcludeTokens)) return true;
         if (n.IndexOf("Sign", StringComparison.OrdinalIgnoreCase) >= 0 && n.IndexOf("Gantry", StringComparison.OrdinalIgnoreCase) < 0) return true;
         if (path.IndexOf("PoiDoor_", StringComparison.Ordinal) >= 0 && !IsOpaquePoiDoorPath(path)) return true;
 

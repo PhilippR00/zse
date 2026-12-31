@@ -386,6 +386,63 @@ namespace ZSE.Tests.EditMode
                 return nodeIndex;
             }
 
+            public bool TryFindClosestWorldRayHit(
+                Matrix4x4 worldToLocal,
+                Vector3 worldOrigin,
+                Vector3 worldDir,
+                float maxWorldDist,
+                out float hitWorldDist)
+            {
+                hitWorldDist = float.MaxValue;
+                if (_nodes.Length == 0) return false;
+
+                Vector3 localOrigin = worldToLocal.MultiplyPoint3x4(worldOrigin);
+                Vector3 localDir = worldToLocal.MultiplyVector(worldDir);
+                float dirLen = localDir.magnitude;
+                if (dirLen < 1e-6f) return false;
+                Vector3 localDirNorm = localDir / dirLen;
+
+                float bestLocal = maxWorldDist * dirLen;
+                bool any = false;
+                Vector3 invDir = new Vector3(
+                    Mathf.Abs(localDirNorm.x) > 1e-8f ? 1f / localDirNorm.x : float.PositiveInfinity,
+                    Mathf.Abs(localDirNorm.y) > 1e-8f ? 1f / localDirNorm.y : float.PositiveInfinity,
+                    Mathf.Abs(localDirNorm.z) > 1e-8f ? 1f / localDirNorm.z : float.PositiveInfinity);
+
+                Span<int> stack = stackalloc int[64];
+                int sp = 0;
+                stack[sp++] = 0;
+                while (sp > 0)
+                {
+                    int ni = stack[--sp];
+                    BvhNode node = _nodes[ni];
+                    if (!RayAabb(localOrigin, localDirNorm, invDir, node.Min, node.Max, 0f, bestLocal))
+                        continue;
+
+                    if (node.Count > 0)
+                    {
+                        int end = node.LeftOrFirst + node.Count;
+                        for (int i = node.LeftOrFirst; i < end; i++)
+                        {
+                            if (RayTriangleDoubleSided(localOrigin, localDirNorm, Tris[_indices[i]], out float t) && t <= bestLocal)
+                            {
+                                bestLocal = t;
+                                any = true;
+                            }
+                        }
+                    }
+                    else if (sp + 2 < stack.Length)
+                    {
+                        stack[sp++] = node.LeftOrFirst;
+                        stack[sp++] = node.LeftOrFirst + 1;
+                    }
+                }
+
+                if (!any) return false;
+                hitWorldDist = bestLocal / dirLen;
+                return true;
+            }
+
             public bool HasRayHitNearWorldDist(
                 Matrix4x4 worldToLocal,
                 Matrix4x4 localToWorld,
@@ -1021,6 +1078,10 @@ namespace ZSE.Tests.EditMode
                 "Prop_Rug_",
                 "Prop_TreeStumpCluster_",
                 "Mod_BeltCornice_",
+                "Mod_CornerPillar_",
+                "IntCornerPatch_",
+                "Mod_RoofParapet_",
+                "Mod_EntranceCanopy_",
                 "Prop_Mailbox_V3",
                 "Prop_Bollard_DE",
                 "Prop_TrafficConesCluster_V5",
@@ -1517,12 +1578,13 @@ namespace ZSE.Tests.EditMode
                 MeshBvhCache meshCache,
                 List<SolidMeshBinding> outBindings,
                 bool allowParentFallback,
-                Transform prefabRoot = null)
+                Transform prefabRoot = null,
+                bool useNativeTransformMatrices = false)
             {
                 outBindings.Clear();
                 var rends = new List<MeshRenderer>(16);
                 col.GetComponentsInChildren(prefabRoot != null, rends);
-                AddSolidBindingsFromRenderers(rends, meshCache, outBindings, prefabRoot);
+                AddSolidBindingsFromRenderers(rends, meshCache, outBindings, prefabRoot, useNativeTransformMatrices);
 
                 if (outBindings.Count > 0 || !allowParentFallback) return;
 
@@ -1530,7 +1592,7 @@ namespace ZSE.Tests.EditMode
                 if (parent != null && !IsLargeContainer(parent))
                 {
                     parent.GetComponentsInChildren(prefabRoot != null, rends);
-                    AddSolidBindingsFromRenderers(rends, meshCache, outBindings, prefabRoot);
+                    AddSolidBindingsFromRenderers(rends, meshCache, outBindings, prefabRoot, useNativeTransformMatrices);
                     if (outBindings.Count > 0) return;
                 }
 
@@ -1540,7 +1602,7 @@ namespace ZSE.Tests.EditMode
                     if (prefRoot != null && prefRoot != col.gameObject && !IsLargeContainer(prefRoot.transform))
                     {
                         prefRoot.GetComponentsInChildren(false, rends);
-                        AddSolidBindingsFromRenderers(rends, meshCache, outBindings, prefabRoot: null);
+                        AddSolidBindingsFromRenderers(rends, meshCache, outBindings, prefabRoot: null, useNativeTransformMatrices: false);
                     }
                 }
             }
@@ -1549,7 +1611,8 @@ namespace ZSE.Tests.EditMode
                 List<MeshRenderer> rends,
                 MeshBvhCache meshCache,
                 List<SolidMeshBinding> outBindings,
-                Transform prefabRoot)
+                Transform prefabRoot,
+                bool useNativeTransformMatrices)
             {
                 var submeshes = new List<int>(8);
                 for (int i = 0; i < rends.Count; i++)
@@ -1567,10 +1630,12 @@ namespace ZSE.Tests.EditMode
                     MeshTriBvh bvh = meshCache.GetOrBuild(mf.sharedMesh, submeshes);
                     if (bvh == null || bvh.Tris.Length == 0) continue;
 
-                    Matrix4x4 l2w = prefabRoot != null
+                    Matrix4x4 l2w = (prefabRoot != null && !useNativeTransformMatrices)
                         ? ComputeRelativeMatrix(mr.transform, prefabRoot)
                         : mr.transform.localToWorldMatrix;
-                    Matrix4x4 w2l = l2w.inverse;
+                    Matrix4x4 w2l = (prefabRoot != null && !useNativeTransformMatrices)
+                        ? l2w.inverse
+                        : mr.transform.worldToLocalMatrix;
                     Vector3 sx = l2w.GetColumn(0);
                     Vector3 sy = l2w.GetColumn(1);
                     Vector3 sz = l2w.GetColumn(2);
@@ -2054,6 +2119,8 @@ namespace ZSE.Tests.EditMode
                     if (!isPrimitive && !isNonMatchingMesh) continue;
                     if (IsIgnoredCollider(col)) continue;
                     if (IsWhitelistedGameplayCollider(col)) continue;
+                    // Trees have their own exact bark-trunk cylinder audit in Check3
+                    if (col is CapsuleCollider && IsTreeObject(col.transform)) continue;
 
                     CollectBackingSolidBindings(col, meshCache, bindings, allowParentFallback: true);
                     string assetLabel = GetAssetLabel(col.gameObject);
@@ -2488,7 +2555,7 @@ namespace ZSE.Tests.EditMode
                         continue;
                     }
 
-                    // 2. Solid low garden wall (Prop_Wall_GardenLow_4m): 0 X-Ray at y=0.50m, free above top at y=1.15m
+                    // 2. Solid low garden wall (Prop_Wall_GardenLow_4m): 0 X-Ray at y=0.50m, free above top at y=1.10m (between 1.20m end pillars)
                     if (combined.IndexOf("Prop_Wall_GardenLow_4m", StringComparison.OrdinalIgnoreCase) >= 0 &&
                         !HasAncestorInSet(tf, auditedBarriers))
                     {
@@ -2496,7 +2563,7 @@ namespace ZSE.Tests.EditMode
                         if (HasAnyActiveNonTriggerCollider(cols))
                         {
                             auditedBarriers.Add(tf);
-                            AuditSolidWallBallistics(mapName, tf, cols, ballisticMask, bodyHeight: 0.50f, overTopHeight: 1.15f, movementOnlyLayer, violations);
+                            AuditSolidWallBallistics(mapName, tf, cols, ballisticMask, bodyHeight: 0.50f, overTopHeight: 1.10f, movementOnlyLayer, violations);
                         }
                         continue;
                     }
@@ -2677,6 +2744,46 @@ namespace ZSE.Tests.EditMode
                 return b;
             }
 
+            private static void GetFenceWallPanelAxes(Transform root, Collider[] cols, out Vector3 panelAlong, out Vector3 panelCross, out float halfLen, out float halfDepth)
+            {
+                // Use root.right / root.forward directly so 45°-rotated walls never shoot lengthwise along their thin edge
+                panelAlong = root.right;
+                panelAlong.y = 0f;
+                if (panelAlong.sqrMagnitude < 1e-4f) panelAlong = Vector3.right; else panelAlong.Normalize();
+
+                panelCross = root.forward;
+                panelCross.y = 0f;
+                if (panelCross.sqrMagnitude < 1e-4f) panelCross = Vector3.forward; else panelCross.Normalize();
+
+                Matrix4x4 rW2L = root.worldToLocalMatrix;
+                bool any = false;
+                Vector3 lMin = Vector3.zero;
+                Vector3 lMax = Vector3.zero;
+                for (int i = 0; i < cols.Length; i++)
+                {
+                    Collider c = cols[i];
+                    if (c == null || !c.enabled || c.isTrigger || !c.gameObject.activeInHierarchy) continue;
+                    GetLocalColliderBox(c, out Vector3 lc, out Vector3 ls);
+                    if (ls.sqrMagnitude < 1e-8f) continue;
+                    Matrix4x4 m = rW2L * c.transform.localToWorldMatrix;
+                    Bounds b = TransformLocalAabb(lc - ls * 0.5f, lc + ls * 0.5f, m);
+                    if (!any) { lMin = b.min; lMax = b.max; any = true; }
+                    else { lMin = Vector3.Min(lMin, b.min); lMax = Vector3.Max(lMax, b.max); }
+                }
+
+                if (any)
+                {
+                    Vector3 ext = (lMax - lMin) * 0.5f;
+                    halfLen = Mathf.Max(0.25f, ext.x * Mathf.Abs(root.lossyScale.x));
+                    halfDepth = Mathf.Max(0.10f, ext.z * Mathf.Abs(root.lossyScale.z));
+                }
+                else
+                {
+                    halfLen = 2.0f;
+                    halfDepth = 0.25f;
+                }
+            }
+
             private static void AuditTransparentBarrier(
                 string mapName,
                 Transform root,
@@ -2706,11 +2813,12 @@ namespace ZSE.Tests.EditMode
                 }
 
                 Bounds cb = ComputeCombinedColliderBounds(cols);
-                GetHorizontalPanelAxes(root, cb, out Vector3 along, out Vector3 normal, out float halfLen, out float halfDepth);
+                GetFenceWallPanelAxes(root, cols, out Vector3 along, out Vector3 normal, out float halfLen, out float halfDepth);
 
                 float usableHalf = Mathf.Max(0.15f, halfLen - 0.35f);
+                // 4m open garden gates have total span ±2.0m, open doorway ±0.75m, solid/mesh side wings around ±1.50m
                 float[] offsets = isOpenGate
-                    ? new[] { -Mathf.Max(0.25f, usableHalf), 0f, Mathf.Max(0.25f, usableHalf) }
+                    ? new[] { -1.50f, 0f, 1.50f }
                     : (usableHalf >= 0.55f ? new[] { -Mathf.Min(0.8f, usableHalf), 0f, Mathf.Min(0.8f, usableHalf) } : new[] { 0f });
 
                 int totalRays = 0;
@@ -2718,6 +2826,7 @@ namespace ZSE.Tests.EditMode
                 Vector3 sampleHitPos = cb.center;
                 float rayLen = Mathf.Max(1.2f, halfDepth * 2f + 1.2f);
                 float startDist = Mathf.Max(0.6f, halfDepth + 0.6f);
+                Vector3 anchorXZ = new Vector3(root.position.x, cb.center.y, root.position.z);
 
                 for (int oi = 0; oi < offsets.Length; oi++)
                 {
@@ -2726,7 +2835,7 @@ namespace ZSE.Tests.EditMode
                         float y = cb.min.y + heights[hi];
                         if (y > cb.max.y - 0.10f) continue;
 
-                        Vector3 origin = new Vector3(cb.center.x, y, cb.center.z) + along * offsets[oi] - normal * startDist;
+                        Vector3 origin = new Vector3(anchorXZ.x, y, anchorXZ.z) + along * offsets[oi] - normal * startDist;
                         totalRays++;
                         RaycastHit[] hits = Physics.RaycastAll(origin, normal, rayLen, ballisticMask, QueryTriggerInteraction.Ignore);
                         for (int k = 0; k < hits.Length; k++)
@@ -2756,12 +2865,12 @@ namespace ZSE.Tests.EditMode
                 float p1Y = cb.min.y + 0.38f;
                 float p2Y = Mathf.Max(p1Y + 0.05f, Mathf.Min(cb.max.y - 0.1f, cb.min.y + 1.25f));
                 float[] probeOffsets = isOpenGate
-                    ? new[] { -Mathf.Max(0.25f, usableHalf), Mathf.Max(0.25f, usableHalf) }
+                    ? new[] { -1.50f, 1.50f }
                     : new[] { 0f };
                 bool movementBlocked = false;
                 for (int pi = 0; pi < probeOffsets.Length; pi++)
                 {
-                    Vector3 center = cb.center + along * probeOffsets[pi];
+                    Vector3 center = (isOpenGate ? anchorXZ : cb.center) + along * probeOffsets[pi];
                     Collider[] overlaps = Physics.OverlapCapsule(
                         new Vector3(center.x, p1Y, center.z),
                         new Vector3(center.x, p2Y, center.z),
@@ -2817,8 +2926,7 @@ namespace ZSE.Tests.EditMode
                     }
                 }
 
-                Bounds cb = ComputeCombinedColliderBounds(cols);
-                GetHorizontalPanelAxes(root, cb, out Vector3 along, out Vector3 normal, out float halfLen, out float halfDepth);
+                GetFenceWallPanelAxes(root, cols, out Vector3 along, out Vector3 normal, out float halfLen, out float halfDepth);
                 float usableHalf = Mathf.Max(0.15f, halfLen - 0.35f);
                 float[] offsets = usableHalf >= 0.55f
                     ? new[] { -Mathf.Min(0.8f, usableHalf), 0f, Mathf.Min(0.8f, usableHalf) }
@@ -2828,10 +2936,11 @@ namespace ZSE.Tests.EditMode
 
                 float bodyWorldY = root.TransformPoint(new Vector3(0f, bodyHeight, 0f)).y;
                 float overWorldY = root.TransformPoint(new Vector3(0f, overTopHeight, 0f)).y;
+                Vector3 anchor = root.position;
 
                 for (int oi = 0; oi < offsets.Length; oi++)
                 {
-                    Vector3 basePt = new Vector3(cb.center.x, bodyWorldY, cb.center.z) + along * offsets[oi] - normal * startDist;
+                    Vector3 basePt = new Vector3(anchor.x, bodyWorldY, anchor.z) + along * offsets[oi] - normal * startDist;
                     // Body ray MUST be stopped by wall (0 X-Ray) — height relative to root (ignores buried foundations)
                     Vector3 bodyOrigin = new Vector3(basePt.x, bodyWorldY, basePt.z);
                     bool hitBody = false;
@@ -2901,17 +3010,17 @@ namespace ZSE.Tests.EditMode
                     }
                 }
 
-                Bounds cb = ComputeCombinedColliderBounds(cols);
-                GetHorizontalPanelAxes(root, cb, out Vector3 along, out Vector3 normal, out float halfLen, out float halfDepth);
-                float wingOffset = Mathf.Max(0.25f, halfLen - 0.35f);
-                float[] offsets = { -wingOffset, wingOffset };
+                GetFenceWallPanelAxes(root, cols, out Vector3 along, out Vector3 normal, out _, out float halfDepth);
+                // 4m open brick gate: open doorway ±0.75m, solid masonry wings centered around ±1.50m along root.right
+                float[] offsets = { -1.50f, 1.50f };
                 float startDist = Mathf.Max(0.6f, halfDepth + 0.6f);
                 float rayLen = Mathf.Max(1.2f, halfDepth * 2f + 1.2f);
-
                 float bodyWorldY = root.TransformPoint(new Vector3(0f, bodyHeight, 0f)).y;
+                Vector3 anchor = root.position;
+
                 for (int oi = 0; oi < offsets.Length; oi++)
                 {
-                    Vector3 origin = new Vector3(cb.center.x, bodyWorldY, cb.center.z) + along * offsets[oi] - normal * startDist;
+                    Vector3 origin = new Vector3(anchor.x, bodyWorldY, anchor.z) + along * offsets[oi] - normal * startDist;
                     bool hitWing = false;
                     RaycastHit[] hits = Physics.RaycastAll(origin, normal, rayLen, ballisticMask, QueryTriggerInteraction.Ignore);
                     for (int k = 0; k < hits.Length; k++)
@@ -3222,28 +3331,7 @@ namespace ZSE.Tests.EditMode
                             }
                         }
                     }
-                    else if (n.StartsWith("ExfilTunnelPortal_", StringComparison.Ordinal))
-                    {
-                        Vector3 fwd = tf.forward;
-                        fwd.y = 0f;
-                        if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; else fwd.Normalize();
-                        float baseY = tf.position.y;
-                        for (int hi = 0; hi < DoorRayHeights.Length; hi++)
-                        {
-                            Vector3 from = new Vector3(tf.position.x, baseY + DoorRayHeights[hi], tf.position.z) - fwd * 1.1f;
-                            if (TryHitBallisticBlocker(from, fwd, 2.2f, ballisticMask, out RaycastHit hit))
-                            {
-                                violations.Add(FormatViolation(
-                                    mapName,
-                                    "Check4_ExfilTunnelBlockedOnBallistic",
-                                    GetPath(tf),
-                                    hit.point,
-                                    hit.collider.GetType().Name,
-                                    $"ExfilTunnel ray h={DoorRayHeights[hi]:F2}m blocked by '{GetPath(hit.collider.transform)}'."));
-                                break;
-                            }
-                        }
-                    }
+                    // Issue #168: ExfilTunnelPortal_* intentionally uses closed steel roll-gates at map edges — skip.
                 }
 
                 Assert.That(visitedRoots.Count, Is.GreaterThan(0), $"[{mapName}] [Check4] Expected >= 1 compiled building with JSON.");
@@ -3726,7 +3814,7 @@ namespace ZSE.Tests.EditMode
                             if (!isPrimitive && !isNonMatchingMesh) continue;
                             if (IsIgnoredCollider(col)) continue;
 
-                            CollectBackingSolidBindings(col, meshCache, bindings, allowParentFallback: true, prefabRoot: prefabRoot);
+                            CollectBackingSolidBindings(col, meshCache, bindings, allowParentFallback: true, prefabRoot: prefabRoot, useNativeTransformMatrices: true);
                             if (bindings.Count == 0)
                             {
                                 violations.Add(FormatViolation(
@@ -3739,8 +3827,8 @@ namespace ZSE.Tests.EditMode
                                 continue;
                             }
 
-                            Matrix4x4 colL2W = ComputeRelativeMatrix(col.transform, prefabRoot);
-                            Matrix4x4 colW2L = colL2W.inverse;
+                            Matrix4x4 colL2W = col.transform.localToWorldMatrix;
+                            Matrix4x4 colW2L = col.transform.worldToLocalMatrix;
                             GetLocalColliderBox(col, out Vector3 lc, out Vector3 ls);
                             Bounds colPrefabBounds = TransformLocalAabb(lc - ls * 0.5f, lc + ls * 0.5f, colL2W);
 
@@ -3759,22 +3847,18 @@ namespace ZSE.Tests.EditMode
                                 continue;
                             }
 
-                            // Strictly analytic prefab-root-space silhouette check matching DiagnosticRunner.AuditRuntimePrefabs (zero col.bounds usage)
-                            EvaluateColliderSilhouetteRays(
+                            // 1:1 parity with DiagnosticRunner.AuditRuntimePrefabs (native transform matrices + gap = bestMeshDist - colDist <= 0.10m + 4x4 grid)
+                            EvaluatePrefabSilhouetteParity(
                                 col,
                                 colL2W,
                                 colW2L,
                                 colPrefabBounds,
                                 bindings,
-                                strictShotHeight: false,
-                                usePhysicsRaycast: false,
                                 out int totalHits,
                                 out int airHits,
                                 out float maxAirDist,
-                                out int shotHeightAirHits,
-                                out float maxShotHeightAirDist,
                                 out Vector3 worstAirPos,
-                                prefabAnalyticGrid: true);
+                                out string diagDetail);
 
                             if (totalHits > 0)
                             {
@@ -3789,14 +3873,13 @@ namespace ZSE.Tests.EditMode
                                         col.GetType().Name,
                                         string.Format(
                                             CultureInfo.InvariantCulture,
-                                            "airHits/totalHits={0}/{1} ({2:F1}%) | maxAirDist={3:F2}m | shotHeightAir={4} (max={5:F2}m) | prefab={6}",
+                                            "airHits/totalHits={0}/{1} ({2:F1}%) | maxAirDist={3:F2}m | prefab={4} | {5}",
                                             airHits,
                                             totalHits,
                                             ratio * 100f,
                                             maxAirDist,
-                                            shotHeightAirHits,
-                                            maxShotHeightAirDist,
-                                            assetPath)));
+                                            assetPath,
+                                            diagDetail)));
                                 }
                             }
 
@@ -3902,6 +3985,113 @@ namespace ZSE.Tests.EditMode
 
                 Assert.That(propCount, Is.GreaterThan(0), "[RuntimePrefabs] Expected >= 1 prop/item prefab.");
                 Assert.That(enemyCount, Is.GreaterThan(0), "[RuntimePrefabs] Expected >= 1 enemy prefab.");
+            }
+
+            private static void EvaluatePrefabSilhouetteParity(
+                Collider col,
+                Matrix4x4 colL2W,
+                Matrix4x4 colW2L,
+                Bounds colBounds,
+                List<SolidMeshBinding> bindings,
+                out int totalHits,
+                out int airHits,
+                out float maxAirDist,
+                out Vector3 worstAirPos,
+                out string diagDetail)
+            {
+                totalHits = 0;
+                airHits = 0;
+                maxAirDist = 0f;
+                worstAirPos = colBounds.center;
+                diagDetail = string.Empty;
+
+                GetLocalColliderBox(col, out Vector3 lCenter, out Vector3 lSize);
+                if (lSize.x < 1e-4f || lSize.y < 1e-4f || lSize.z < 1e-4f) return;
+
+                Vector3 e = lSize * 0.5f;
+                const float pad = 0.25f;
+                float[] g = { -0.75f, -0.25f, 0.25f, 0.75f };
+                Vector3[] normals = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
+                float maxScale = Mathf.Max(
+                    colL2W.GetColumn(0).magnitude,
+                    Mathf.Max(colL2W.GetColumn(1).magnitude, colL2W.GetColumn(2).magnitude));
+
+                bool capturedFirstAir = false;
+                for (int ni = 0; ni < normals.Length; ni++)
+                {
+                    Vector3 n = normals[ni];
+                    Vector3 u = Mathf.Abs(n.y) > 0.5f ? Vector3.right : Vector3.up;
+                    Vector3 v = Vector3.Cross(n, u);
+                    float nExt = Mathf.Abs(Vector3.Dot(e, n));
+                    float uExt = Mathf.Abs(Vector3.Dot(e, u));
+                    float vExt = Mathf.Abs(Vector3.Dot(e, v));
+                    float maxDist = (nExt + pad) * 2.2f * maxScale;
+
+                    for (int ui = 0; ui < g.Length; ui++)
+                    {
+                        for (int vi = 0; vi < g.Length; vi++)
+                        {
+                            Vector3 localOrigin = lCenter + n * (nExt + pad) + u * (uExt * g[ui]) + v * (vExt * g[vi]);
+                            Vector3 worldOrigin = colL2W.MultiplyPoint3x4(localOrigin);
+                            Vector3 worldDir = colL2W.MultiplyVector(-n).normalized;
+
+                            if (!RaycastSingleColliderAnalytic(col, colL2W, colW2L, worldOrigin, worldDir, maxDist, out float colDist, out Vector3 hitPt))
+                                continue;
+                            totalHits++;
+
+                            bool hitMesh = false;
+                            float bestMeshDist = float.MaxValue;
+                            for (int bi = 0; bi < bindings.Count; bi++)
+                            {
+                                if (bindings[bi].Bvh.TryFindClosestWorldRayHit(bindings[bi].WorldToLocal, worldOrigin, worldDir, maxDist, out float md) &&
+                                    md < bestMeshDist)
+                                {
+                                    bestMeshDist = md;
+                                    hitMesh = true;
+                                }
+                            }
+
+                            float gap;
+                            bool isAir;
+                            if (!hitMesh)
+                            {
+                                isAir = true;
+                                gap = Mathf.Min(colBounds.size.magnitude, 2.0f);
+                            }
+                            else
+                            {
+                                gap = bestMeshDist - colDist;
+                                isAir = gap > Check1NormalTolMeters;
+                            }
+
+                            if (isAir)
+                            {
+                                airHits++;
+                                if (gap > maxAirDist)
+                                {
+                                    maxAirDist = gap;
+                                    worstAirPos = hitPt;
+                                }
+
+                                if (!capturedFirstAir)
+                                {
+                                    capturedFirstAir = true;
+                                    Bounds mb0 = bindings[0].WorldBounds;
+                                    diagDetail = string.Format(
+                                        CultureInfo.InvariantCulture,
+                                        "colPos={0}, meshPos={1}, colBounds={2}, meshBounds={3}, hitMesh={4}, colDist={5:F3}, meshDist={6:F3}",
+                                        (Vector3)colL2W.GetColumn(3),
+                                        (Vector3)bindings[0].LocalToWorld.GetColumn(3),
+                                        colBounds.center,
+                                        mb0.center,
+                                        hitMesh,
+                                        colDist,
+                                        hitMesh ? bestMeshDist : -1f);
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             private static bool TryComputePrefabVisualBounds(GameObject prefab, out Bounds bounds)

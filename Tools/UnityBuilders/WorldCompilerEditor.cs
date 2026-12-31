@@ -21059,6 +21059,10 @@ public static class WorldCompilerEditor
         mr.sharedMaterials = trisGable.Count > 0
             ? new[] { roofMat, gableWallMat ?? roofMat }
             : new[] { roofMat };
+        MeshCollider mc = go.AddComponent<MeshCollider>();
+        mc.sharedMesh = mesh;
+        mc.convex = false;
+        MarkNotWalkableNavMeshModifier(go);
         return go;
     }
 
@@ -26813,7 +26817,16 @@ public static class WorldCompilerEditor
     private static bool IsWaterSubmeshRenderer(MeshRenderer mr)
     {
         if (mr == null) return false;
-        if (mr.gameObject.name.IndexOf("Water", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+        string n = mr.gameObject.name ?? string.Empty;
+        if (n.IndexOf("Waterway_", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            n.IndexOf("WaterSurface", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            n.IndexOf("ClarifierWater", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            n.IndexOf("PondWater", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            n.IndexOf("PoolWater", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            n.IndexOf("RiverWater", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            return true;
+        }
         Material[] shared = mr.sharedMaterials;
         for (int i = 0; i < shared.Length; i++)
         {
