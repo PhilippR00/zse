@@ -1315,7 +1315,7 @@ namespace ZSE.Tests.EditMode
             {
                 outBindings.Clear();
                 var rends = new List<MeshRenderer>(16);
-                col.GetComponentsInChildren(includeInactive: prefabRoot != null, results: rends);
+                col.GetComponentsInChildren(prefabRoot != null, rends);
                 AddSolidBindingsFromRenderers(rends, meshCache, outBindings, rootInvMatrixOverride, prefabRoot);
 
                 if (outBindings.Count > 0 || !allowParentFallback) return;
@@ -1323,7 +1323,7 @@ namespace ZSE.Tests.EditMode
                 Transform parent = col.transform.parent;
                 if (parent != null && !IsLargeContainer(parent))
                 {
-                    parent.GetComponentsInChildren(includeInactive: prefabRoot != null, results: rends);
+                    parent.GetComponentsInChildren(prefabRoot != null, rends);
                     AddSolidBindingsFromRenderers(rends, meshCache, outBindings, rootInvMatrixOverride, prefabRoot);
                     if (outBindings.Count > 0) return;
                 }
@@ -1333,7 +1333,7 @@ namespace ZSE.Tests.EditMode
                     GameObject prefRoot = PrefabUtility.GetNearestPrefabInstanceRoot(col.gameObject);
                     if (prefRoot != null && prefRoot != col.gameObject && !IsLargeContainer(prefRoot.transform))
                     {
-                        prefRoot.GetComponentsInChildren(includeInactive: false, results: rends);
+                        prefRoot.GetComponentsInChildren(false, rends);
                         AddSolidBindingsFromRenderers(rends, meshCache, outBindings, rootInvMatrixOverride: null, prefabRoot: null);
                     }
                 }
