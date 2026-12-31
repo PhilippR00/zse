@@ -28,7 +28,6 @@ MonoBehaviour:
   - {fileID: 7833122117494664109}
   - {fileID: 3386125942996296649}
   m_RendererFeatureMap: ad6b866f10d7b46cc96307cd9aeffd2el
-  xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3
   m_PrepassLayerMask:
@@ -95,7 +94,7 @@ MonoBehaviour:
   m_Active: 1
   m_Settings:
     AOMethod: 0
-    Downsample: 1
+    Downsample: 0
     AfterOpaque: 0
     Source: 1
     NormalSamples: 1

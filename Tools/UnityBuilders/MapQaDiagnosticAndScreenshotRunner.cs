@@ -2228,6 +2228,15 @@ public static class MapQaDiagnosticAndScreenshotRunner
 
                 using (new NightPresetScope())
                 {
+                    // VIS-01: Match SuburbAtmosphereController close-range proximity dampening for interior night proof shots
+                    Vector3 lookDir = (iLook - iPos).normalized;
+                    float proxDist = 5.5f;
+                    if (Physics.SphereCast(iPos, 0.22f, lookDir, out RaycastHit flashHit, 5.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    {
+                        proxDist = Mathf.Max(0.75f, flashHit.distance);
+                    }
+                    float proxScale = proxDist < 5.49f ? Mathf.Clamp((3.60f * proxDist * proxDist) / 72.0f, 0.08f, 1.0f) : 1.0f;
+                    flash.intensity = 72.0f * proxScale;
                     flash.enabled = true;
                     RenderShot(cam, iPos, iLook, Path.Combine(outDir, "05_interior_night.png"));
                     flash.enabled = false;

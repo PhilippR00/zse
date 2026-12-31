@@ -134,10 +134,10 @@ namespace ZSE.Tests.EditMode
                 }
 
                 var so = new UnityEditor.SerializedObject(worldRuntime);
-                var anchorsProp = so.FindProperty("_looseWorldItemAnchors");
+                var anchorsProp = so.FindProperty("_looseItemAnchors");
                 if (anchorsProp == null || !anchorsProp.isArray)
                 {
-                    failures.Add($"{scene.name}: missing _looseWorldItemAnchors serialized array");
+                    failures.Add($"{scene.name}: missing _looseItemAnchors serialized array");
                     continue;
                 }
 
