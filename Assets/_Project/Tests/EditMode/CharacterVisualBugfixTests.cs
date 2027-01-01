@@ -13,6 +13,7 @@ namespace ZSE.Tests.EditMode
     /// - #159 Survivor back-of-head skull intact (not collapsed vertically behind ear) and headgear blendshape guard.
     /// - #162 Zombie neck skin topology intact across all 9 zombie FBXs (no stretched shard triangles).
     /// - #163 Runner zombies wear vivid signal-red T-shirts in baked textures, materials, and runtime MPB tinting.
+    /// - #266 Survivor left &amp; right shoulder patches intact, symmetric, non-collapsed, and outward-facing.
     /// </summary>
     [TestFixture]
     public sealed class CharacterVisualBugfixTests
@@ -318,6 +319,122 @@ namespace ZSE.Tests.EditMode
                 UnityEngine.Object.DestroyImmediate(pbrMat);
                 UnityEngine.Object.DestroyImmediate(litMat);
                 UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void SurvivorShoulderPatches_AreSymmetric_Intact_AndOutwardFacing_Issue266()
+        {
+            string zonePath = $"{CharacterTexturesDir}/T_Char_V3_Viktor_Outfit_ZoneMask.png";
+            Assert.That(File.Exists(SurvivorFbxPath), Is.True, $"Missing '{SurvivorFbxPath}'.");
+            Assert.That(File.Exists(zonePath), Is.True, $"Missing '{zonePath}'.");
+
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(SurvivorFbxPath);
+            Assert.That(fbx, Is.Not.Null, $"Could not load '{SurvivorFbxPath}'.");
+
+            SkinnedMeshRenderer l2Smr = FindSkinnedMeshByPrefix(fbx, "L2_Outer_FieldJacket_LOD0");
+            Assert.That(l2Smr, Is.Not.Null, "Missing L2_Outer_FieldJacket_LOD0 SkinnedMeshRenderer.");
+            Mesh mesh = l2Smr.sharedMesh;
+            Assert.That(mesh, Is.Not.Null);
+
+            Vector3[] verts = mesh.vertices;
+            Vector3[] normals = mesh.normals;
+            Vector2[] uvs = mesh.uv;
+            int[] tris = mesh.triangles;
+            Assert.That(uvs.Length, Is.EqualTo(verts.Length), "L2 mesh must expose UV0 matching vertices.");
+            Assert.That(normals.Length, Is.EqualTo(verts.Length), "L2 mesh must expose vertex normals.");
+
+            Texture2D zoneTex = LoadReadablePng(zonePath);
+            try
+            {
+                int leftTris = 0, rightTris = 0;
+                Bounds leftBounds = default, rightBounds = default;
+                bool hasLeft = false, hasRight = false;
+                float leftOuterAbsX = -1f, rightOuterAbsX = -1f;
+                Vector3 leftOuterNormal = Vector3.zero, rightOuterNormal = Vector3.zero;
+                float leftMaxEdge = 0f, rightMaxEdge = 0f;
+
+                for (int i = 0; i < tris.Length; i += 3)
+                {
+                    int ia = tris[i];
+                    int ib = tris[i + 1];
+                    int ic = tris[i + 2];
+                    Vector2 uvC = (uvs[ia] + uvs[ib] + uvs[ic]) / 3f;
+                    Color zc = zoneTex.GetPixelBilinear(uvC.x, uvC.y);
+                    // GearZone_PatchFabric writes pure blue (0, 0, 1) into ZoneMask.
+                    if (zc.b < 0.85f || zc.r > 0.15f || zc.g > 0.15f)
+                    {
+                        continue;
+                    }
+
+                    Vector3 a = fbx.transform.InverseTransformPoint(l2Smr.transform.TransformPoint(verts[ia]));
+                    Vector3 b = fbx.transform.InverseTransformPoint(l2Smr.transform.TransformPoint(verts[ib]));
+                    Vector3 c = fbx.transform.InverseTransformPoint(l2Smr.transform.TransformPoint(verts[ic]));
+                    float area = Vector3.Cross(b - a, c - a).magnitude * 0.5f;
+                    if (area < 1e-6f)
+                    {
+                        continue;
+                    }
+
+                    Vector3 center = (a + b + c) / 3f;
+                    Vector3 avgN = fbx.transform.InverseTransformDirection(
+                        l2Smr.transform.TransformDirection(normals[ia] + normals[ib] + normals[ic])).normalized;
+                    float maxEdge = Mathf.Max(
+                        Vector3.Distance(a, b),
+                        Mathf.Max(Vector3.Distance(b, c), Vector3.Distance(c, a)));
+
+                    if (center.x >= 0f)
+                    {
+                        leftTris++;
+                        if (!hasLeft) { leftBounds = new Bounds(a, Vector3.zero); hasLeft = true; }
+                        leftBounds.Encapsulate(a); leftBounds.Encapsulate(b); leftBounds.Encapsulate(c);
+                        if (maxEdge > leftMaxEdge) leftMaxEdge = maxEdge;
+                        if (Mathf.Abs(center.x) > leftOuterAbsX)
+                        {
+                            leftOuterAbsX = Mathf.Abs(center.x);
+                            leftOuterNormal = avgN;
+                        }
+                    }
+                    else
+                    {
+                        rightTris++;
+                        if (!hasRight) { rightBounds = new Bounds(a, Vector3.zero); hasRight = true; }
+                        rightBounds.Encapsulate(a); rightBounds.Encapsulate(b); rightBounds.Encapsulate(c);
+                        if (maxEdge > rightMaxEdge) rightMaxEdge = maxEdge;
+                        if (Mathf.Abs(center.x) > rightOuterAbsX)
+                        {
+                            rightOuterAbsX = Mathf.Abs(center.x);
+                            rightOuterNormal = avgN;
+                        }
+                    }
+                }
+
+                Assert.That(hasLeft && hasRight, Is.True, "Both upper-arm shoulder patches must exist in L2 (#266).");
+                Assert.That(leftTris, Is.GreaterThanOrEqualTo(40), $"Left patch fabric triangles collapsed ({leftTris}) (#266).");
+                Assert.That(rightTris, Is.GreaterThanOrEqualTo(40), $"Right patch fabric triangles collapsed ({rightTris}) (#266).");
+
+                // Outermost fabric face normals must point strictly outward (+X on x>=0 side, -X on x<0 side).
+                // Catches inverted basis winding (patch_x = patch_z.cross(-patch_n)) that backface-culled patches in Unity.
+                Assert.That(leftOuterNormal.x, Is.GreaterThan(0.45f),
+                    $"Left (+X) shoulder patch outermost normal points inward/skewed ({leftOuterNormal}) (#266).");
+                Assert.That(rightOuterNormal.x, Is.LessThan(-0.45f),
+                    $"Right (-X) shoulder patch outermost normal points inward/skewed ({rightOuterNormal}) (#266).");
+
+                // No protruding razor-fin shards; symmetric height/width/depth across both sleeves.
+                Assert.That(leftBounds.size.y, Is.InRange(0.030f, 0.055f), $"Left patch height abnormal ({leftBounds.size.y:F4}m) (#266).");
+                Assert.That(rightBounds.size.y, Is.InRange(0.030f, 0.055f), $"Right patch height abnormal ({rightBounds.size.y:F4}m) (#266).");
+                Assert.That(Mathf.Abs(leftBounds.size.x - rightBounds.size.x), Is.LessThan(0.008f),
+                    $"Left/Right patch X-thickness asymmetric ({leftBounds.size.x:F4} vs {rightBounds.size.x:F4}) (#266).");
+                Assert.That(Mathf.Abs(leftBounds.size.y - rightBounds.size.y), Is.LessThan(0.008f),
+                    $"Left/Right patch height asymmetric ({leftBounds.size.y:F4} vs {rightBounds.size.y:F4}) (#266).");
+                Assert.That(Mathf.Abs(leftBounds.size.z - rightBounds.size.z), Is.LessThan(0.008f),
+                    $"Left/Right patch width asymmetric ({leftBounds.size.z:F4} vs {rightBounds.size.z:F4}) (#266).");
+                Assert.That(leftMaxEdge, Is.LessThan(0.065f), $"Left patch has stretched shard edge ({leftMaxEdge:F4}m) (#266).");
+                Assert.That(rightMaxEdge, Is.LessThan(0.065f), $"Right patch has stretched shard edge ({rightMaxEdge:F4}m) (#266).");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(zoneTex);
             }
         }
 

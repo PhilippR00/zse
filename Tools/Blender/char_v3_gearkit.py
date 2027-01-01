@@ -1837,7 +1837,10 @@ def build_plate_carrier_asset(mats):
 # Asset 5: ZSE_Gear_CoopPatch (Curved 7.5x5.0cm Tactical Velcro Patch)
 # ---------------------------------------------------------------------------
 
-def _shield_rect_loop(width=0.075, height=0.050, segs=36):
+COOP_PATCH_SLEEVE_RADIUS = 0.070
+
+
+def _shield_rect_loop(width=0.075, height=0.050, segs=24):
     """Tactical rounded-rectangle patch silhouette with subtle softened corners."""
     pts = []
     hw = width * 0.5
@@ -1868,8 +1871,8 @@ def build_coop_patch_asset(mats):
       - Raised rounded merrowed embroidered border bead w/ subtle stitch texture (GearZone_PatchBorder)
       - Subtle embroidered inner chevron stripe (reads unmistakably as a callsign patch!)
     """
-    sleeve_r = 0.070
-    perim_2d = _shield_rect_loop(width=0.075, height=0.050, segs=40)
+    sleeve_r = COOP_PATCH_SLEEVE_RADIUS
+    perim_2d = _shield_rect_loop(width=0.075, height=0.050, segs=24)
 
     def bend(x, y, z):
         # Bend gently inward toward +Y around upper arm cylinder radius
@@ -1878,13 +1881,16 @@ def build_coop_patch_asset(mats):
     def make_patch_layer(lname, scale_xy, y_front, y_back, mat):
         bm = bmesh.new()
         vf = [bm.verts.new(bend(px * scale_xy, y_front, pz * scale_xy)) for px, pz in perim_2d]
+        # Intermediate front ring cuts sleeve chord sag ~4x so fitted patch hugs the arm flush.
+        vm = [bm.verts.new(bend(px * scale_xy * 0.55, y_front - 0.00018, pz * scale_xy * 0.55)) for px, pz in perim_2d]
         vb = [bm.verts.new(bend(px * scale_xy, y_back, pz * scale_xy)) for px, pz in perim_2d]
-        cf = bm.verts.new(bend(0.0, y_front - 0.0004, 0.0))
+        cf = bm.verts.new(bend(0.0, y_front - 0.0003, 0.0))
         cb = bm.verts.new(bend(0.0, y_back, 0.0))
         n = len(vf)
         for i in range(n):
             inext = (i + 1) % n
-            bm.faces.new((vf[i], vf[inext], cf))
+            bm.faces.new((vf[i], vf[inext], vm[inext], vm[i]))
+            bm.faces.new((vm[i], vm[inext], cf))
             bm.faces.new((vb[inext], vb[i], cb))
             bm.faces.new((vf[i], vb[i], vb[inext], vf[inext]))
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -1905,24 +1911,28 @@ def build_coop_patch_asset(mats):
     # 3) Raised merrowed embroidered perimeter border bead with subtle organic stitch bumpiness
     border_pts = []
     for i, (px, pz) in enumerate(perim_2d):
-        stitch_wave = 0.00022 * math.sin(i * 2.4)
+        stitch_wave = 0.00018 * math.sin(i * 2.4)
         border_pts.append(bend(px * 0.955, -0.0027 + stitch_wave, pz * 0.955))
-    border = _make_tube_wire("Patch_MerrowBorder", border_pts, wire_r=0.0023, segs=6, closed_loop=True, mat=mats["patch_border"])
+    border = _make_tube_wire("Patch_MerrowBorder", border_pts, wire_r=0.0023, segs=5, closed_loop=True, mat=mats["patch_border"])
 
-    # 4) Low-profile flat embroidered tactical callsign chevron stripe (sits flush in fabric face!)
+    # 4) Crisp low-profile embroidered tactical callsign chevron stripe (proud above fabric face!)
     chev_pts = [
-        bend(-0.024, -0.0031, -0.009),
-        bend(-0.012, -0.0031,  0.001),
-        bend(0.0,    -0.0032,  0.010),
-        bend(0.012,  -0.0031,  0.001),
-        bend(0.024,  -0.0031, -0.009),
+        bend(-0.024, -0.0039, -0.0090),
+        bend(-0.018, -0.0039, -0.0042),
+        bend(-0.012, -0.0039,  0.0006),
+        bend(-0.006, -0.0040,  0.0054),
+        bend(0.0,    -0.0040,  0.0102),
+        bend(0.006,  -0.0040,  0.0054),
+        bend(0.012,  -0.0039,  0.0006),
+        bend(0.018,  -0.0039, -0.0042),
+        bend(0.024,  -0.0039, -0.0090),
     ]
     chev_nrms = [Vector((0.0, -1.0, 0.0))] * len(chev_pts)
-    chev_profs = [_pillow_profile(0.0040, 0.0008, segs=6)] * len(chev_pts)
+    chev_profs = [_pillow_profile(0.0040, 0.00095, segs=4)] * len(chev_pts)
     chevron = _make_profile_sweep("Patch_Chevron", chev_pts, chev_nrms, chev_profs, mat=mats["patch_border"])
 
     patch = _join_objs([velcro, fabric, border, chevron], "ZSE_Gear_CoopPatch")
-    _smart_unwrap(patch, angle_deg=66.0, margin=0.020)
+    _smart_unwrap(patch, angle_deg=66.0, margin=0.055)
     _set_smooth(patch, True)
     return patch
 
@@ -5563,6 +5573,7 @@ def fit_coop_patches_to_jacket(jacket_obj, rig, patch_obj=None, blend_path=GEARK
     Conforms left & right ZSE_Gear_CoopPatch meshes flush onto the upper-arm sleeves of jacket_obj
     via outside-in raycast and binds them via Multi-Bone DATA_TRANSFER.
     """
+    bpy.context.view_layer.update()
     sides = []
     for sign, side, arm_b, fore_b in (
         (1.0, "L", "mixamorig:LeftArm", "mixamorig:LeftForeArm"),
@@ -5596,33 +5607,35 @@ def fit_coop_patches_to_jacket(jacket_obj, rig, patch_obj=None, blend_path=GEARK
         if norm_w.dot(out_dir) < 0.0:
             norm_w = -norm_w
         patch_n = (norm_w * 0.72 + out_dir * 0.28).normalized()
-        # Local patch: -Y = outward face, +X = horizontal width, +Z = vertical height (down arm)
+        # Local patch: -Y = outward face, +X = horizontal width, +Z = vertical height (up arm).
+        # Right-handed basis [patch_x, -patch_n, patch_z] has det = +1 so outward normals stay outward (#266).
         patch_z = (-arm_axis - patch_n * (-arm_axis).dot(patch_n)).normalized()
-        patch_x = patch_z.cross(-patch_n).normalized()
+        patch_x = (-patch_n).cross(patch_z).normalized()
 
         inv_j = jacket_obj.matrix_world.inverted()
         mw_j = jacket_obj.matrix_world
         nmat_j = mw_j.to_3x3().inverted().transposed()
 
-        # Conform every vertex directly onto curved sleeve surface preserving patch thickness!
+        # Conform every vertex directly onto curved sleeve surface while preserving true layer thickness!
         for v in p.data.vertices:
             lx, ly, lz = v.co.x, v.co.y, v.co.z
+            # Strip build_coop_patch_asset's +x^2/(2R) pre-bend so edges don't flatten & Z-fight (#266).
+            pre_bend_y = (lx * lx) / (2.0 * COOP_PATCH_SLEEVE_RADIUS)
+            ly_flat = ly - pre_bend_y
+            layer_offset = max(0.0, 0.0006 - ly_flat) + 0.0018
             # Base projection point hovering outside sleeve along patch tangent plane
             plane_pt = loc_w + patch_x * lx + patch_z * lz
-            rhit, rloc, rnorm = _world_to_local_raycast(jacket_obj, plane_pt + patch_n * 0.14, -patch_n)
+            rhit, rloc, _rnorm = _world_to_local_raycast(jacket_obj, plane_pt + patch_n * 0.14, -patch_n)
             if not rhit:
-                h_cp, loc_cp, norm_cp, _ = jacket_obj.closest_point_on_mesh(inv_j @ plane_pt)
+                h_cp, loc_cp, _norm_cp, _ = jacket_obj.closest_point_on_mesh(inv_j @ plane_pt)
                 if h_cp:
                     rloc = mw_j @ loc_cp
-                    rnorm = (nmat_j @ norm_cp).normalized()
                     rhit = True
             if rhit:
-                if rnorm.dot(patch_n) < 0.0:
-                    rnorm = -rnorm
-                # ly <= 0 means outer face of patch; negate so patch protrudes cleanly (+2.9mm) off sleeve!
-                v.co = rloc + rnorm * (max(0.0, -ly) + 0.0029)
+                # Offset strictly along uniform patch_n so velcro/fabric/border/chevron never cross or kink.
+                v.co = rloc + patch_n * layer_offset
             else:
-                v.co = plane_pt - patch_n * ly
+                v.co = plane_pt + patch_n * layer_offset
         p.data.update()
         sides.append(p)
 
