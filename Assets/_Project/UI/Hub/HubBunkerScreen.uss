@@ -4148,15 +4148,16 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-shrink: 1;
     flex-basis: auto;
     min-height: 0;
-    margin-top: 2px;
-    margin-bottom: 4px;
-    padding-right: 0;
+    margin-top: 0;
+    margin-bottom: 2px;
+    padding: 0;
     overflow: hidden;
 }
 
 .crew-bottom-dock .crew-summary-line {
     font-size: 11px;
-    margin-bottom: 2px;
+    padding: 0;
+    margin: 0 0 3px 0;
 }
 
 .crew-portrait-frame {
@@ -4197,7 +4198,12 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .crew-balance-card > .module-card-top {
     flex-shrink: 0;
-    margin-bottom: 4px;
+    margin-bottom: 3px;
+}
+
+.crew-balance-card .crew-role-name {
+    padding: 0;
+    margin: 0;
 }
 
 
